@@ -96,6 +96,7 @@
 					<field attribute="resolution"/>
 					<field attribute="mode"/>
 					<field attribute="feeder"/>
+					<field attribute="skipBlankPages"/>
 					<field attribute="options"/>
 				</form>
 			</panel>
