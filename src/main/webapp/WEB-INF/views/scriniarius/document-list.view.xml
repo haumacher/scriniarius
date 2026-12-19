@@ -30,7 +30,7 @@
 			<de>Dokumente</de>
 		</title>
 		<commands>
-			<generic-command
+			<generic-command key="F2"
 				image="css:bi bi-printer"
 				inputs="scanner, dossier"
 				placement="TOOLBAR"
