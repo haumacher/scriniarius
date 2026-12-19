@@ -53,6 +53,10 @@
 					<property name="feeder"
 						type="tl.core:String"
 					/>
+					<!-- Whether the feeder scans both sides of a sheet: two pages of the stack are one sheet. -->
+					<property name="duplex"
+						type="tl.core:Boolean"
+					/>
 					<!-- Whether blank pages of a stack from the feeder are left out. -->
 					<property name="skipBlankPages"
 						type="tl.core:Boolean"

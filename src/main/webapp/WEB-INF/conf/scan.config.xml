@@ -58,14 +58,14 @@
 }]]></implementation>
 					</configured-script>
 
-					<configured-script name="scanWith">
+					<configured-script name="scanSheets">
 						<label>
-							<en>Scan with a scanner</en>
-							<de>Mit einem Scanner scannen</de>
+							<en>Scan sheets with a scanner</en>
+							<de>Blätter mit einem Scanner scannen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Scans with the given scanner and its settings: all sheets lying in its feeder, if it has one, the page lying on it otherwise. Blank pages of a stack are left out, if the scanner is set so. The result is the list of the pages as pictures.</p>]]></en>
-							<de><![CDATA[<p>Scannt mit dem gegebenen Scanner und dessen Einstellungen: alle Blätter in seinem Einzug, wenn er einen hat, sonst die aufliegende Seite. Leere Seiten eines Stapels werden ausgelassen, wenn der Scanner so eingestellt ist. Das Ergebnis ist die Liste der Seiten als Bilder.</p>]]></de>
+							<en><![CDATA[<p>Scans with the given scanner and its settings: all sheets lying in its feeder, if it has one, the page lying on it otherwise. The result is a list with one entry for each sheet: the list of its pages as pictures, two pages for a sheet scanned on both sides. Blank pages are left out, a sheet without a page left as well, if the scanner is set so.</p>]]></en>
+							<de><![CDATA[<p>Scannt mit dem gegebenen Scanner und dessen Einstellungen: alle Blätter in seinem Einzug, wenn er einen hat, sonst die aufliegende Seite. Das Ergebnis ist eine Liste mit einem Eintrag je Blatt: der Liste seiner Seiten als Bilder, zwei Seiten für ein beidseitig gescanntes Blatt. Leere Seiten werden ausgelassen, ein Blatt ohne verbleibende Seite ebenso, wenn der Scanner so eingestellt ist.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="scanner"
@@ -90,14 +90,44 @@
   feeder = $scanner.get(`scan:ScannerProfile#feeder`);
   options = $scanner.get(`scan:ScannerProfile#options`);
   if($feeder == null || $feeder.isEmpty(),
-    [scanPage($device, $resolution, $mode, $options)],
+    [[scanPage($device, $resolution, $mode, $options)]],
     {
       stack = scanStack($device, $resolution, $mode, $feeder, $options);
-      pages = if($scanner.get(`scan:ScannerProfile#skipBlankPages`) == true, $stack.filter(page -> !scanBlank($page)), $stack);
-      if($pages.isEmpty(), throw(#('All {0} scanned pages are blank.'@en, 'Alle {0} gescannten Seiten sind leer.'@de).fill($stack.size())));
-      $pages;
+      total = $stack.size();
+      sides = if($scanner.get(`scan:ScannerProfile#duplex`) == true, 2, 1);
+      skip = $scanner.get(`scan:ScannerProfile#skipBlankPages`) == true;
+      sheets = count(0, $total)
+        .filter(i -> $i % $sides == 0)
+        .map(i -> $stack.subList($i, if($i + $sides > $total, $total, $i + $sides)))
+        .map(sheet -> if($skip, $sheet.filter(page -> !scanBlank($page)), $sheet))
+        .filter(sheet -> !$sheet.isEmpty());
+      if($sheets.isEmpty(), throw(#('All {0} scanned pages are blank.'@en, 'Alle {0} gescannten Seiten sind leer.'@de).fill($total)));
+      $sheets;
     });
 }]]></implementation>
+					</configured-script>
+
+					<configured-script name="scanWith">
+						<label>
+							<en>Scan with a scanner</en>
+							<de>Mit einem Scanner scannen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Scans with the given scanner like <code>scanSheets</code>. The result is the list of all pages as pictures, in the order of the stack.</p>]]></en>
+							<de><![CDATA[<p>Scannt mit dem gegebenen Scanner wie <code>scanSheets</code>. Das Ergebnis ist die Liste aller Seiten als Bilder, in der Reihenfolge des Stapels.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="scanner"
+								mandatory="true"
+								type="scan:ScannerProfile"
+							>
+								<description>
+									<en>The scanner to use.</en>
+									<de>Der zu verwendende Scanner.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[scanSheets($scanner).flatten()]]></implementation>
 					</configured-script>
 
 					<configured-script name="scanPdf">

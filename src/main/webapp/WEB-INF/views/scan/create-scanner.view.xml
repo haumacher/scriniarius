@@ -24,6 +24,7 @@
 			<field attribute="resolution"/>
 			<field attribute="mode"/>
 			<field attribute="feeder"/>
+			<field attribute="duplex"/>
 			<field attribute="skipBlankPages"/>
 			<field attribute="options"/>
 			<commands>
