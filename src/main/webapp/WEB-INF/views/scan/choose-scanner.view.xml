@@ -19,6 +19,7 @@
 				<column attribute="name"/>
 				<column attribute="resolution"/>
 				<column attribute="mode"/>
+				<column attribute="feeder"/>
 			</columns>
 			<rows>all(`scan:ScannerProfile`)</rows>
 		</table>

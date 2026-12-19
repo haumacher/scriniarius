@@ -4,13 +4,17 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
 
 import com.top_logic.basic.StringServices;
 import com.top_logic.basic.config.annotation.Label;
+import com.top_logic.basic.config.annotation.Mandatory;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.model.search.expr.config.operations.ScriptPrefix;
@@ -19,7 +23,7 @@ import com.top_logic.util.error.TopLogicException;
 
 /**
  * TL-Script functions scanning paper with a scanner connected to the machine the application runs
- * on.
+ * on: a single page, or the stack of sheets in the document feeder.
  *
  * <p>
  * The scanner is called through the program <code>scanimage</code> of SANE, which must be installed
@@ -38,8 +42,11 @@ public class ScanFunctions extends TLScriptFunctions {
 	/** The file name of a scanned page. */
 	public static final String PAGE_NAME = "scan.jpg";
 
-	/** The time in seconds after which a scan is given up. */
+	/** The time in seconds after which the scan of a page is given up. */
 	public static final int TIMEOUT_SECONDS = 180;
+
+	/** The time in seconds after which the scan of a stack of sheets is given up. */
+	public static final int STACK_TIMEOUT_SECONDS = 1800;
 
 	private static final int DEFAULT_RESOLUTION = 300;
 
@@ -68,6 +75,73 @@ public class ScanFunctions extends TLScriptFunctions {
 	 */
 	@Label("Scan a page")
 	public static BinaryData page(String device, Double resolution, String mode, String options) {
+		List<String> command = command(device, resolution, mode, options);
+		try {
+			File page = File.createTempFile("scan", ".jpg");
+			try {
+				command.add("--output-file=" + page.getAbsolutePath());
+				run(command, TIMEOUT_SECONDS, () -> page.length() > 0);
+				return page(page);
+			} finally {
+				Files.deleteIfExists(page.toPath());
+			}
+		} catch (IOException ex) {
+			throw new TopLogicException(I18NConstants.ERROR_SCAN_FAILED__MSG.fill(ex.getMessage()), ex);
+		}
+	}
+
+	/**
+	 * Scans all sheets lying in the document feeder of the scanner.
+	 *
+	 * <p>
+	 * Example: <code>scanStack("airscan:e0:Brother ADS-4300N", 300, "Color", "ADF Duplex")</code>
+	 * </p>
+	 *
+	 * @param device
+	 *        The name of the scanner as <code>scanimage -L</code> lists it. Without a name, the
+	 *        default scanner is used.
+	 * @param resolution
+	 *        The resolution in dots per inch. Without a value, 300.
+	 * @param mode
+	 *        The scan mode of the scanner, usually <code>Color</code>, <code>Gray</code> or
+	 *        <code>Lineart</code>. Without a value, the default of the scanner.
+	 * @param source
+	 *        The name of the document feeder among the sources of the scanner, as
+	 *        <code>scanimage --help</code> lists them for the device, for example <code>ADF</code>
+	 *        or <code>ADF Duplex</code>.
+	 * @param options
+	 *        Further options of <code>scanimage</code>, separated by spaces.
+	 * @return The scanned pages as JPEG pictures, in the order of the stack.
+	 */
+	@Label("Scan a stack of sheets")
+	public static List<BinaryData> stack(String device, Double resolution, String mode, @Mandatory String source,
+			String options) {
+		List<String> command = command(device, resolution, mode, options);
+		command.add("--source=" + plain(source));
+		try {
+			Path directory = Files.createTempDirectory("scan");
+			try {
+				command.add("--batch=" + directory.resolve("%06d.jpg"));
+				run(command, STACK_TIMEOUT_SECONDS, () -> directory.toFile().list().length > 0);
+				File[] files = directory.toFile().listFiles();
+				Arrays.sort(files);
+				List<BinaryData> pages = new ArrayList<>();
+				for (File file : files) {
+					pages.add(page(file));
+				}
+				return pages;
+			} finally {
+				for (File file : directory.toFile().listFiles()) {
+					Files.deleteIfExists(file.toPath());
+				}
+				Files.deleteIfExists(directory);
+			}
+		} catch (IOException ex) {
+			throw new TopLogicException(I18NConstants.ERROR_SCAN_FAILED__MSG.fill(ex.getMessage()), ex);
+		}
+	}
+
+	private static List<String> command(String device, Double resolution, String mode, String options) {
 		List<String> command = new ArrayList<>();
 		command.add(SCAN_COMMAND);
 		if (!StringServices.isEmpty(device)) {
@@ -84,33 +158,34 @@ public class ScanFunctions extends TLScriptFunctions {
 				command.add(option);
 			}
 		}
+		return command;
+	}
 
+	/**
+	 * Runs the scan program and fails with what it reported, if it failed or delivered nothing.
+	 */
+	private static void run(List<String> command, int timeoutSeconds, BooleanSupplier delivered) throws IOException {
+		File errors = File.createTempFile("scan", ".log");
 		try {
-			File page = File.createTempFile("scan", ".jpg");
-			File errors = File.createTempFile("scan", ".log");
-			try {
-				command.add("--output-file=" + page.getAbsolutePath());
-				Process process = start(command, errors);
-				if (!process.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-					process.destroyForcibly();
-					throw new TopLogicException(I18NConstants.ERROR_SCAN_TIMEOUT__SECONDS.fill(TIMEOUT_SECONDS));
-				}
-				if (process.exitValue() != 0 || page.length() == 0) {
-					String message = Files.readString(errors.toPath(), StandardCharsets.UTF_8).trim();
-					throw new TopLogicException(I18NConstants.ERROR_SCAN_FAILED__MSG.fill(message));
-				}
-				return BinaryDataFactory.createBinaryData(Files.readAllBytes(page.toPath()), PAGE_CONTENT_TYPE,
-					PAGE_NAME);
-			} finally {
-				Files.deleteIfExists(page.toPath());
-				Files.deleteIfExists(errors.toPath());
+			Process process = start(command, errors);
+			if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
+				process.destroyForcibly();
+				throw new TopLogicException(I18NConstants.ERROR_SCAN_TIMEOUT__SECONDS.fill(timeoutSeconds));
 			}
-		} catch (IOException ex) {
-			throw new TopLogicException(I18NConstants.ERROR_SCAN_FAILED__MSG.fill(ex.getMessage()), ex);
+			if (process.exitValue() != 0 || !delivered.getAsBoolean()) {
+				String message = Files.readString(errors.toPath(), StandardCharsets.UTF_8).trim();
+				throw new TopLogicException(I18NConstants.ERROR_SCAN_FAILED__MSG.fill(message));
+			}
 		} catch (InterruptedException ex) {
 			Thread.currentThread().interrupt();
 			throw new TopLogicException(I18NConstants.ERROR_SCAN_FAILED__MSG.fill(ex.getMessage()), ex);
+		} finally {
+			Files.deleteIfExists(errors.toPath());
 		}
+	}
+
+	private static BinaryData page(File file) throws IOException {
+		return BinaryDataFactory.createBinaryData(Files.readAllBytes(file.toPath()), PAGE_CONTENT_TYPE, PAGE_NAME);
 	}
 
 	private static Process start(List<String> command, File errors) {

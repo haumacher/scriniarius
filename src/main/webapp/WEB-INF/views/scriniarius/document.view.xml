@@ -74,14 +74,14 @@
 							</executability>
 							<start-job job="scanning">
 								<function>scanWith($scanner)</function>
-								<with-result as="page">
+								<with-result as="scanned">
 									<with-transaction>
 										<commitMessage>
 											<en>Scanned a further page.</en>
 											<de>Weitere Seite gescannt.</de>
 										</commitMessage>
 										<execute-script><function><![CDATA[{
-				$document.add(`scriniarius:Document#pages`, new(`scriniarius:Page`)..set(`scriniarius:Page#image`, $page));
+				$document.set(`scriniarius:Document#pages`, concat($document.get(`scriniarius:Document#pages`), $scanned.map(image -> new(`scriniarius:Page`)..set(`scriniarius:Page#image`, $image))));
 				$document.set(`scriniarius:Document#file`, scanPdf(
 					$document.get(`scriniarius:Document#pages`).map(p -> $p.get(`scriniarius:Page#image`)),
 					label($document.get(`scriniarius:Document#file`))));
