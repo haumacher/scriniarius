@@ -13,7 +13,10 @@
 			min-size="320"
 			size="45"
 		>
-			<panel fill="true">
+			<panel
+				fill="true"
+				minimizable="true"
+			>
 				<title>
 					<en>Tags</en>
 					<de>Schlagwörter</de>
@@ -76,7 +79,7 @@
 			</panel>
 		</selector>
 		<detail>
-			<panel>
+			<panel minimizable="true">
 				<title>
 					<en>Tag</en>
 					<de>Schlagwort</de>

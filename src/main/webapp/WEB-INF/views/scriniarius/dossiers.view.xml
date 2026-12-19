@@ -24,7 +24,10 @@
 			min-size="260"
 			size="24"
 		>
-			<panel fill="true">
+			<panel
+				fill="true"
+				minimizable="true"
+			>
 				<title>
 					<en>Dossiers</en>
 					<de>Akten</de>
