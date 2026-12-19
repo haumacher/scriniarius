@@ -11,6 +11,13 @@
 	views/tl-chat/albert.view.xml, see the developer article ai/adding-albert.
 -->
 <view xmlns:config="http://www.top-logic.com/ns/config/6.0">
+	<channels>
+		<!-- The number of documents in no dossier, the badge of the "unfiled" item. -->
+		<derived-channel name="unfiledCount"
+			expr="all(`scriniarius:Document`).filter(d -> $d.get(`scriniarius:Document#dossiers`).isEmpty()).size()"
+			observed-types="scriniarius:Document"
+		/>
+	</channels>
 	<sidebar config:ref="sidebar">
 		<header config:override="true">
 			<text>
@@ -31,6 +38,7 @@
 		<items>
 			<section id="application">
 				<nav-item id="unfiled"
+					badge="unfiledCount"
 					icon="css:bi bi-inbox"
 				>
 					<label>

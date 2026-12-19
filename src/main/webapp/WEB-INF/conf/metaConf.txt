@@ -4,3 +4,4 @@ scriniarius.conf.xml
 scan.config.xml
 scriniarius.security.config.xml
 scriniarius.mcp.config.xml
+scriniarius.search.config.xml

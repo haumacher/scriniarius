@@ -151,8 +151,12 @@ Members of the household:
 
   persons = all(`tl.accounts:Person`).filter(p -> $reading["persons"].filter(name -> $same(label($p), $name)).size() > 0);
 
+  /* A document put into a restricted dossier stays where it was put: a further dossier would show it to others. */
+  present = $document.get(`scriniarius:Document#dossiers`);
+  proposed = if($present.filter(d -> $d.get(`scriniarius:Dossier#restricted`)).isEmpty(), $reading["dossiers"], []);
+
   /* Walks each path from the areas down, creating what is missing. The state is the list of the areas, the created ones included, and the dossiers found so far. */
-  filed = $reading["dossiers"].reduce(
+  filed = $proposed.reduce(
     [all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#parent`) == null), []],
     state -> path -> {
       names = $path.split(separator: "/", trim: true).filter(name -> $name != "");
@@ -173,7 +177,7 @@ Members of the household:
   $document.set(`scriniarius:Document#correspondent`, $correspondent);
   $document.set(`scriniarius:Document#tags`, $tags);
   $document.set(`scriniarius:Document#persons`, $persons);
-  $document.set(`scriniarius:Document#dossiers`, concat($document.get(`scriniarius:Document#dossiers`), $filed).toSet());
+  $document.set(`scriniarius:Document#dossiers`, concat($present, $filed).toSet());
   $document.set(`scriniarius:Document#amount`, $reading["amount"]);
   $document.set(`scriniarius:Document#currency`, $reading["currency"]);
   $document.set(`scriniarius:Document#reference`, $reading["reference"]);

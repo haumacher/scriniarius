@@ -69,6 +69,29 @@
 						</generic-command>
 						<generic-command
 							clique="more"
+							image="css:bi bi-file-earmark-zip"
+							inputs="dossier, rows"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Export as ZIP</en>
+								<de>Als ZIP exportieren</de>
+							</label>
+							<executability>
+								<null-input-disabled/>
+							</executability>
+							<execute-script><function><![CDATA[zipArchive(
+	name: $dossier.get(`scriniarius:Dossier#name`) + ".zip",
+	entries: $rows
+		.map(d -> $d.get(`scriniarius:Document#file`))
+		.filter(f -> $f != null)
+		.map(f -> zipEntry(contents: $f)))]]></function></execute-script>
+							<with-result>
+								<download/>
+							</with-result>
+						</generic-command>
+						<generic-command
+							clique="more"
 							image="css:bi bi-trash"
 							inputs="dossier"
 							placement="TOOLBAR"
