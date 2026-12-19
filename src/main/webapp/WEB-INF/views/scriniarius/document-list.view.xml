@@ -2,7 +2,7 @@
 
 <!--
 	A table of the documents in the "rows" channel, writing the selected one into the "selection"
-	channel, with the commands adding documents: scanning the page on the scanner or the stack in its feeder as a new document and uploading
+	channel, with the commands adding documents: scanning the page on the scanner or the stack in its feeder as a new document, scanning each sheet of the stack as a document of its own, and uploading
 	files. Each added document is read and filed by the language model in the background; a
 	reading that ends after a further page was added is dropped, since the filing of that page
 	follows. While the "dossier" channel holds a dossier, a document added is put into that dossier
@@ -141,6 +141,66 @@
 					</with-result>
 				</with-transaction>
 			</upload-command>
+			<generic-command
+				clique="more"
+				image="css:bi bi-files"
+				inputs="scanner, dossier"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Scan each sheet as a document</en>
+					<de>Jedes Blatt als Dokument scannen</de>
+				</label>
+				<access>
+					<create type="scriniarius:Document"/>
+				</access>
+				<executability>
+					<visible-if expr="$scanner != null and $scanner.get(`scan:ScannerProfile#feeder`) != null and !$scanner.get(`scan:ScannerProfile#feeder`).isEmpty()"/>
+				</executability>
+				<start-job job="scanning">
+					<function>scanSheets($scanner)</function>
+					<with-result as="sheets">
+						<with-transaction>
+							<commitMessage>
+								<en>Scanned documents.</en>
+								<de>Dokumente gescannt.</de>
+							</commitMessage>
+							<execute-script><function><![CDATA[{
+	scanned = "Scan " + dateFormat("yyyy-MM-dd HH:mm").format(now());
+	count(0, $sheets.size()).map(i -> {
+		name = $scanned + " - " + ($i + 1);
+		doc = new(`scriniarius:Document`);
+		$doc.set(`scriniarius:Document#name`, $name);
+		$doc.set(`scriniarius:Document#pages`, $sheets[$i].map(image -> new(`scriniarius:Page`)..set(`scriniarius:Page#image`, $image)));
+		$doc.set(`scriniarius:Document#file`, scanPdf($sheets[$i], $name));
+		$doc.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
+		if($dossier != null, $doc.set(`scriniarius:Document#dossiers`, [$dossier]));
+		$doc;
+	});
+}]]></function></execute-script>
+							<with-result as="documents">
+								<start-job job="filing">
+									<body class="com.top_logic.layout.view.job.ChunkedScriptJobBody"
+										chunk-size="1"
+									>
+										<init>$documents</init>
+										<elements>$state</elements>
+										<steps>
+											<step>
+												<label>
+													<en>Filing the documents</en>
+													<de>Dokumente ablegen</de>
+												</label>
+												<expr><![CDATA[$chunk.foreach(document -> scriniariusFile($document, try(scriniariusRead($document), msg -> { "error": toString($msg) })))]]></expr>
+											</step>
+										</steps>
+									</body>
+								</start-job>
+							</with-result>
+						</with-transaction>
+					</with-result>
+				</start-job>
+			</generic-command>
 			<generic-command
 				clique="more"
 				image="css:bi bi-printer"
