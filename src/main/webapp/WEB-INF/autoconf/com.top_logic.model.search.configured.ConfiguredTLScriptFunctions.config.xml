@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The TL-Script functions of the application: the filing, which reads a document with the
+	language model and stores what it found.
+-->
+<application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<services>
+		<config service-class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
+			<instance class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
+				<scripts>
+					<configured-script name="scriniariusRead">
+						<label>
+							<en>Read a document</en>
+							<de>Dokument lesen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Lets the language model read the file of a document. The result is a dictionary describing the document: its title, date, kind, correspondent, dossiers, persons, tags, amount, dates, a summary and its text. Nothing is stored; <code>scriniariusFile</code> stores the result.</p>]]></en>
+							<de><![CDATA[<p>Lässt das Sprachmodell die Datei eines Dokuments lesen. Das Ergebnis ist ein Wörterbuch, das das Dokument beschreibt: Titel, Datum, Art, Korrespondent, Akten, Personen, Schlagwörter, Betrag, Termine, eine Zusammenfassung und den Text. Gespeichert wird nichts; <code>scriniariusFile</code> speichert das Ergebnis.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document to read.</en>
+									<de>Das zu lesende Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  names = type -> all($type).map(x -> $x.get(`scriniarius:Dossier#name`));
+  nullable = type -> { "type": [$type, "null"] };
+  texts = { "type": "array", "items": { "type": "string" } };
+  day = { "type": ["string", "null"], "description": "A date written YYYY-MM-DD." };
+  kinds = ["invoice", "receipt", "contract", "policy", "statement", "payslip", "tax", "medical", "certificate", "identity", "manual", "letter", "other"];
+  properties = {
+    "title": { "type": "string", "description": "A short title a person would search for, e.g. 'Electricity bill 2026'." },
+    "documentDate": $day,
+    "kind": { "type": "string", "enum": $kinds },
+    "correspondent": $nullable("string"),
+    "dossiers": $texts,
+    "persons": $texts,
+    "tags": $texts,
+    "amount": $nullable("number"),
+    "currency": $nullable("string"),
+    "reference": $nullable("string"),
+    "dueDate": $day,
+    "cancellationDate": $day,
+    "expiryDate": $day,
+    "keepUntil": $day,
+    "summary": { "type": "string" },
+    "text": { "type": "string" }
+  };
+  instructions = """You file the papers of a private household. Read the attached document and describe it as JSON.
+
+- title: a short title a person would search for. summary: two or three sentences. Write both in the language of the document.
+- text: the complete text of the document, line by line as it is written.
+- documentDate: the date written on the document.
+- correspondent: who the document comes from (a company, an authority, a person outside the household). Use the name of a known correspondent if it is the same one; otherwise the name as short as it is commonly used.
+- dossiers: the matters the document belongs to, each written as a path "Area / Matter", e.g. "Work / ACME Ltd." or "Taxes / 2026". Use a known dossier wherever one fits. Propose a new one only if none fits, below a known area if possible, named in the language of the known dossiers or else of the document. A document may belong to several dossiers, e.g. a tradesman's invoice to the flat and to the tax year.
+- persons: the members of the household the document concerns, by their names as listed.
+- tags: known tags that fit; a new tag only if it is clearly useful.
+- amount and currency: the total to pay or paid, the currency as ISO code.
+- reference: the invoice, policy, contract or customer number the correspondent uses.
+- dueDate: when a payment or an answer is due. cancellationDate: the last day to give notice. expiryDate: when the document loses its validity. keepUntil: the day until which it should be kept for legal or practical reasons, if that is clear.
+- A value the document does not state is null, a list without entries is empty. Do not guess.
+
+Today is """ + dateFormat("yyyy-MM-dd").format(today()) + """.
+
+Known dossiers:
+""" + all(`scriniarius:Dossier`).map(d -> $d.get(`scriniarius:Dossier#path`)).sort().join("\n") + """
+
+Known correspondents:
+""" + all(`scriniarius:Correspondent`).map(c -> $c.get(`scriniarius:Correspondent#name`)).sort().join("\n") + """
+
+Known tags:
+""" + all(`scriniarius:Tag`).map(t -> $t.get(`scriniarius:Tag#name`)).sort().join("\n") + """
+
+Members of the household:
+""" + all(`tl.accounts:Person`).map(p -> label($p)).sort().join("\n");
+  answer = aiChat(
+    [
+      { "role": "system", "content": $instructions },
+      { "role": "user", "content": $document.get(`scriniarius:Document#file`) }
+    ],
+    null,
+    {
+      "name": "document",
+      "schema": {
+        "type": "object",
+        "properties": $properties,
+        "required": $properties.keySet().toList(),
+        "additionalProperties": false
+      }
+    });
+  parseJson($answer);
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusFile">
+						<label>
+							<en>File a document</en>
+							<de>Dokument ablegen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Stores what <code>scriniariusRead</code> found in a document: its describing attributes, its correspondent, its tags and its dossiers. A correspondent, a tag or a dossier that does not exist yet is created. A reading with the entry <code>error</code> marks the filing of the document as failed with that message.</p>]]></en>
+							<de><![CDATA[<p>Speichert, was <code>scriniariusRead</code> in einem Dokument gefunden hat: seine beschreibenden Attribute, seinen Korrespondenten, seine Schlagwörter und seine Akten. Ein Korrespondent, ein Schlagwort oder eine Akte, die es noch nicht gibt, wird angelegt. Eine Lesung mit dem Eintrag <code>error</code> markiert die Ablage des Dokuments mit dieser Meldung als fehlgeschlagen.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document to file.</en>
+									<de>Das abzulegende Dokument.</de>
+								</description>
+							</parameter>
+							<parameter name="reading"
+								mandatory="true"
+							>
+								<description>
+									<en>The result of scriniariusRead for the document.</en>
+									<de>Das Ergebnis von scriniariusRead für das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[if($reading["error"] != null, {
+  $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#failed`);
+  $document.set(`scriniarius:Document#filingMessage`, $reading["error"]);
+  $document;
+}, {
+  same = a -> b -> $a.trim().toLowerCase() == $b.trim().toLowerCase();
+  day = text -> if($text == null || $text == "", null, dateFormat("yyyy-MM-dd").parse($text));
+
+  correspondentName = $reading["correspondent"];
+  correspondent = if($correspondentName == null || $correspondentName == "", null, {
+    known = all(`scriniarius:Correspondent`).filter(c -> $same($c.get(`scriniarius:Correspondent#name`), $correspondentName)).firstElement();
+    if($known == null, new(`scriniarius:Correspondent`)..set(`scriniarius:Correspondent#name`, $correspondentName), $known);
+  });
+
+  knownTags = all(`scriniarius:Tag`);
+  tags = $reading["tags"].map(name -> {
+    known = $knownTags.filter(t -> $same($t.get(`scriniarius:Tag#name`), $name)).firstElement();
+    if($known == null, new(`scriniarius:Tag`)..set(`scriniarius:Tag#name`, $name), $known);
+  });
+
+  persons = all(`tl.accounts:Person`).filter(p -> $reading["persons"].filter(name -> $same(label($p), $name)).size() > 0);
+
+  /* Walks each path from the areas down, creating what is missing. The state is the list of the areas, the created ones included, and the dossiers found so far. */
+  filed = $reading["dossiers"].reduce(
+    [all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#parent`) == null), []],
+    state -> path -> {
+      names = $path.split(separator: "/", trim: true).filter(name -> $name != "");
+      knownArea = $state[0].filter(d -> $same($d.get(`scriniarius:Dossier#name`), $names[0])).firstElement();
+      area = if($knownArea == null, new(`scriniarius:Dossier`)..set(`scriniarius:Dossier#name`, $names[0]), $knownArea);
+      dossier = $names.subList(1).reduce($area, parent -> name -> {
+        known = $parent.get(`scriniarius:Dossier#children`).filter(d -> $same($d.get(`scriniarius:Dossier#name`), $name)).firstElement();
+        if($known == null,
+          new(`scriniarius:Dossier`)..set(`scriniarius:Dossier#name`, $name)..set(`scriniarius:Dossier#parent`, $parent),
+          $known);
+      });
+      [if($knownArea == null, concat($state[0], [$area]), $state[0]), concat($state[1], [$dossier])];
+    })[1];
+
+  $document.set(`scriniarius:Document#name`, $reading["title"]);
+  $document.set(`scriniarius:Document#documentDate`, $day($reading["documentDate"]));
+  $document.set(`scriniarius:Document#kind`, resolveModelPart("scriniarius:DocumentKind#" + $reading["kind"]));
+  $document.set(`scriniarius:Document#correspondent`, $correspondent);
+  $document.set(`scriniarius:Document#tags`, $tags);
+  $document.set(`scriniarius:Document#persons`, $persons);
+  $document.set(`scriniarius:Document#dossiers`, concat($document.get(`scriniarius:Document#dossiers`), $filed).toSet());
+  $document.set(`scriniarius:Document#amount`, $reading["amount"]);
+  $document.set(`scriniarius:Document#currency`, $reading["currency"]);
+  $document.set(`scriniarius:Document#reference`, $reading["reference"]);
+  $document.set(`scriniarius:Document#dueDate`, $day($reading["dueDate"]));
+  $document.set(`scriniarius:Document#cancellationDate`, $day($reading["cancellationDate"]));
+  $document.set(`scriniarius:Document#expiryDate`, $day($reading["expiryDate"]));
+  $document.set(`scriniarius:Document#keepUntil`, $day($reading["keepUntil"]));
+  $document.set(`scriniarius:Document#summary`, $reading["summary"]);
+  $document.set(`scriniarius:Document#fullText`, $reading["text"]);
+  $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#filed`);
+  $document.set(`scriniarius:Document#filingMessage`, null);
+  $document;
+})]]></implementation>
+					</configured-script>
+				</scripts>
+			</instance>
+		</config>
+	</services>
+</application>

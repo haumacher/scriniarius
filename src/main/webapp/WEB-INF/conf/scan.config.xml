@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- The TL-Script functions of scanning that are written in TL-Script. -->
+<application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<services>
+		<config service-class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
+			<instance class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
+				<scripts>
+					<configured-script name="scanWith">
+						<label>
+							<en>Scan a page with a scanner</en>
+							<de>Seite mit einem Scanner scannen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Scans the page lying on the given scanner with its settings. The result is the page as a picture.</p>]]></en>
+							<de><![CDATA[<p>Scannt die Seite, die auf dem gegebenen Scanner liegt, mit dessen Einstellungen. Das Ergebnis ist die Seite als Bild.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="scanner"
+								mandatory="true"
+								type="scan:ScannerProfile"
+							>
+								<description>
+									<en>The scanner to use.</en>
+									<de>Der zu verwendende Scanner.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[scanPage(
+  $scanner.get(`scan:ScannerProfile#device`),
+  $scanner.get(`scan:ScannerProfile#resolution`),
+  switch ($scanner.get(`scan:ScannerProfile#mode`)) {
+    `scan:ScanMode#Color`: "Color";
+    `scan:ScanMode#Gray`: "Gray";
+    `scan:ScanMode#Lineart`: "Lineart";
+    default: null;
+  },
+  $scanner.get(`scan:ScannerProfile#options`))]]></implementation>
+					</configured-script>
+
+					<configured-script name="scanPdf">
+						<label>
+							<en>PDF file of scanned pages</en>
+							<de>PDF-Datei aus gescannten Seiten</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>A PDF file showing each of the given pictures on a page of its own.</p>]]></en>
+							<de><![CDATA[<p>Eine PDF-Datei, die jedes der gegebenen Bilder auf einer eigenen Seite zeigt.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="pages"
+								multiple="true"
+								type="tl.core:Binary"
+							>
+								<description>
+									<en>The pictures of the pages, in their order.</en>
+									<de>Die Bilder der Seiten in ihrer Reihenfolge.</de>
+								</description>
+							</parameter>
+							<parameter name="name"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The name of the file.</en>
+									<de>Der Name der Datei.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[pdfFile(
+  html: "<html><head><style>img { display: block; width: 100%; } div { page-break-before: always; }</style></head><body>"
+    + $pages.map(page -> "<img src=\"data:" + binaryContentType($page) + ";base64," + base64Encode($page) + "\"/>").join("<div></div>")
+    + "</body></html>",
+  name: $name,
+  pageSize: "A4",
+  marginLeft: 0, marginRight: 0, marginTop: 0, marginBottom: 0,
+  offline: true)]]></implementation>
+					</configured-script>
+				</scripts>
+			</instance>
+		</config>
+	</services>
+</application>

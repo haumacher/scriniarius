@@ -2,14 +2,26 @@
 
 <!--
 	A table of the documents in the "rows" channel, writing the selected one into the "selection"
-	channel, with the commands adding documents. A document added while the "dossier" channel holds
-	a dossier is put into that dossier.
+	channel, with the commands adding documents: scanning a page as a new document, scanning a
+	further page of the selected scanned document, and uploading files. Each added document is
+	read and filed by the language model in the background. A document added while the "dossier"
+	channel holds a dossier is put into that dossier as well.
 -->
 <view>
 	<channels>
 		<channel name="rows"/>
 		<channel name="selection"/>
 		<channel name="dossier"/>
+		<channel name="scanning"/>
+		<channel name="filing"/>
+		<derived-channel name="scanner"
+			expr="all(`scan:ScannerProfile`).sort((s -> $s.get(`scan:ScannerProfile#name`)).comparator()).firstElement()"
+			observed-types="scan:ScannerProfile"
+		/>
+		<derived-channel name="scannedDocument"
+			expr="if($selection == null || $selection.get(`scriniarius:Document#pages`).isEmpty(), null, $selection)"
+			inputs="selection"
+		/>
 	</channels>
 	<panel
 		fill="true"
@@ -20,6 +32,103 @@
 			<de>Dokumente</de>
 		</title>
 		<commands>
+			<generic-command
+				image="css:bi bi-printer"
+				inputs="scanner, dossier"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Scan</en>
+					<de>Scannen</de>
+				</label>
+				<executability>
+					<disabled-if expr="if($scanner == null, #('No scanner is set up.'@en, 'Es ist kein Scanner eingerichtet.'@de), null)"/>
+				</executability>
+				<access>
+					<create type="scriniarius:Document"/>
+				</access>
+				<start-job job="scanning">
+					<function>scanWith($scanner)</function>
+					<with-result as="page">
+						<with-transaction>
+							<commitMessage>
+								<en>Scanned a document.</en>
+								<de>Dokument gescannt.</de>
+							</commitMessage>
+							<execute-script><function><![CDATA[{
+	name = "Scan " + dateFormat("yyyy-MM-dd HH:mm").format(now());
+	doc = new(`scriniarius:Document`);
+	$doc.set(`scriniarius:Document#name`, $name);
+	$doc.set(`scriniarius:Document#pages`, [new(`scriniarius:Page`)..set(`scriniarius:Page#image`, $page)]);
+	$doc.set(`scriniarius:Document#file`, scanPdf([$page], $name));
+	$doc.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
+	if($dossier != null, $doc.set(`scriniarius:Document#dossiers`, [$dossier]));
+	$doc;
+}]]></function></execute-script>
+							<with-result as="document">
+								<write-channel name="selection"/>
+								<start-job job="filing">
+									<function><![CDATA[try(scriniariusRead($document), msg -> { "error": toString($msg) })]]></function>
+									<with-result as="reading">
+										<with-transaction>
+											<commitMessage>
+												<en>Filed document.</en>
+												<de>Dokument abgelegt.</de>
+											</commitMessage>
+											<execute-script function="scriniariusFile($document, $reading)"/>
+										</with-transaction>
+									</with-result>
+								</start-job>
+							</with-result>
+						</with-transaction>
+					</with-result>
+				</start-job>
+			</generic-command>
+			<generic-command
+				image="css:bi bi-file-earmark-plus"
+				inputs="scannedDocument as document, scanner"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Add page</en>
+					<de>Seite hinzufügen</de>
+				</label>
+				<executability>
+					<null-input-disabled/>
+					<disabled-if expr="if($scanner == null, #('No scanner is set up.'@en, 'Es ist kein Scanner eingerichtet.'@de), null)"/>
+				</executability>
+				<start-job job="scanning">
+					<function>scanWith($scanner)</function>
+					<with-result as="page">
+						<with-transaction>
+							<commitMessage>
+								<en>Scanned a further page.</en>
+								<de>Weitere Seite gescannt.</de>
+							</commitMessage>
+							<execute-script><function><![CDATA[{
+	$document.add(`scriniarius:Document#pages`, new(`scriniarius:Page`)..set(`scriniarius:Page#image`, $page));
+	$document.set(`scriniarius:Document#file`, scanPdf(
+		$document.get(`scriniarius:Document#pages`).map(p -> $p.get(`scriniarius:Page#image`)),
+		label($document.get(`scriniarius:Document#file`))));
+	$document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
+	$document;
+}]]></function></execute-script>
+						</with-transaction>
+						<start-job job="filing">
+							<function><![CDATA[try(scriniariusRead($document), msg -> { "error": toString($msg) })]]></function>
+							<with-result as="reading">
+								<with-transaction>
+									<commitMessage>
+										<en>Filed document.</en>
+										<de>Dokument abgelegt.</de>
+									</commitMessage>
+									<execute-script function="scriniariusFile($document, $reading)"/>
+								</with-transaction>
+							</with-result>
+						</start-job>
+					</with-result>
+				</start-job>
+			</generic-command>
 			<upload-command
 				accept="image/*,.pdf"
 				image="css:bi bi-upload"
@@ -47,11 +156,49 @@
 	if($dossier != null, $doc.set(`scriniarius:Document#dossiers`, [$dossier]));
 	$doc;
 }]]></function></execute-script>
-					<with-result>
+					<with-result as="document">
 						<write-channel name="selection"/>
+						<start-job job="filing">
+							<function><![CDATA[try(scriniariusRead($document), msg -> { "error": toString($msg) })]]></function>
+							<with-result as="reading">
+								<with-transaction>
+									<commitMessage>
+										<en>Filed document.</en>
+										<de>Dokument abgelegt.</de>
+									</commitMessage>
+									<execute-script function="scriniariusFile($document, $reading)"/>
+								</with-transaction>
+							</with-result>
+						</start-job>
 					</with-result>
 				</with-transaction>
 			</upload-command>
+			<generic-command
+				clique="more"
+				image="css:bi bi-magic"
+				inputs="selection as document"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>File again</en>
+					<de>Erneut ablegen</de>
+				</label>
+				<executability>
+					<null-input-disabled/>
+				</executability>
+				<start-job job="filing">
+					<function><![CDATA[try(scriniariusRead($document), msg -> { "error": toString($msg) })]]></function>
+					<with-result as="reading">
+						<with-transaction>
+							<commitMessage>
+								<en>Filed document.</en>
+								<de>Dokument abgelegt.</de>
+							</commitMessage>
+							<execute-script function="scriniariusFile($document, $reading)"/>
+						</with-transaction>
+					</with-result>
+				</start-job>
+			</generic-command>
 			<generic-command
 				clique="more"
 				image="css:bi bi-trash"
