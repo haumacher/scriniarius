@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<view>
+	<channels>
+		<channel name="selected"/>
+	</channels>
+	<split-panel
+		orientation="horizontal"
+		resizable="true"
+	>
+		<panes>
+			<pane
+				min-size="320"
+				size="50"
+				unit="%"
+			>
+				<panel fill="true">
+					<title>
+						<en>Correspondents</en>
+						<de>Korrespondenten</de>
+					</title>
+					<commands>
+						<generic-command
+							image="css:bi bi-plus-lg"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>New correspondent</en>
+								<de>Neuer Korrespondent</de>
+							</label>
+							<access>
+								<create type="scriniarius:Correspondent"/>
+							</access>
+							<with-transaction>
+								<execute-script function="{ created = new(`scriniarius:Correspondent`); $created.set(`scriniarius:Correspondent#name`, #('New correspondent'@en, 'Neuer Korrespondent'@de).translate()); $created; }"/>
+								<with-result>
+									<write-channel name="selected"/>
+								</with-result>
+							</with-transaction>
+						</generic-command>
+						<generic-command
+							clique="more"
+							image="css:bi bi-trash"
+							inputs="selected"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Delete</en>
+								<de>Löschen</de>
+							</label>
+							<executability>
+								<null-input-disabled/>
+							</executability>
+							<delete-object/>
+							<write-channel
+								clear="true"
+								name="selected"
+							/>
+						</generic-command>
+					</commands>
+					<table
+						filter-bar="true"
+						observed-types="scriniarius:Correspondent"
+						selection="selected"
+						types="scriniarius:Correspondent"
+					>
+						<columns>
+							<column attribute="name"/>
+							<column attribute="address"/>
+						</columns>
+						<rows>all(`scriniarius:Correspondent`)</rows>
+					</table>
+				</panel>
+			</pane>
+			<pane
+				size="50"
+				unit="%"
+			>
+				<panel>
+					<title>
+						<en>Correspondent</en>
+						<de>Korrespondent</de>
+					</title>
+					<form
+						input="selected"
+						label-position="side"
+						max-columns="1"
+						with-inset="true"
+					>
+						<field attribute="name"/>
+						<field attribute="address"/>
+						<field attribute="notes"/>
+					</form>
+				</panel>
+			</pane>
+		</panes>
+	</split-panel>
+</view>

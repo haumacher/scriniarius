@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	A table of the documents in the "rows" channel, writing the selected one into the "selection"
+	channel, with the commands adding documents. A document added while the "dossier" channel holds
+	a dossier is put into that dossier.
+-->
+<view>
+	<channels>
+		<channel name="rows"/>
+		<channel name="selection"/>
+		<channel name="dossier"/>
+	</channels>
+	<panel
+		fill="true"
+		maximizable="true"
+	>
+		<title>
+			<en>Documents</en>
+			<de>Dokumente</de>
+		</title>
+		<commands>
+			<upload-command
+				accept="image/*,.pdf"
+				image="css:bi bi-upload"
+				inputs="dossier"
+				multiple="true"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Upload</en>
+					<de>Hochladen</de>
+				</label>
+				<access>
+					<create type="scriniarius:Document"/>
+				</access>
+				<with-transaction>
+					<commitMessage>
+						<en>Uploaded document {0}.</en>
+						<de>Dokument {0} hochgeladen.</de>
+					</commitMessage>
+					<execute-script><function><![CDATA[{
+	doc = new(`scriniarius:Document`);
+	$doc.set(`scriniarius:Document#name`, label($file));
+	$doc.set(`scriniarius:Document#file`, $file);
+	$doc.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
+	if($dossier != null, $doc.set(`scriniarius:Document#dossiers`, [$dossier]));
+	$doc;
+}]]></function></execute-script>
+					<with-result>
+						<write-channel name="selection"/>
+					</with-result>
+				</with-transaction>
+			</upload-command>
+			<generic-command
+				clique="more"
+				image="css:bi bi-trash"
+				inputs="selection as document"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Delete document</en>
+					<de>Dokument löschen</de>
+				</label>
+				<executability>
+					<null-input-disabled/>
+				</executability>
+				<delete-object/>
+				<write-channel
+					clear="true"
+					name="selection"
+				/>
+			</generic-command>
+		</commands>
+		<table
+			filter-bar="true"
+			inputs="rows"
+			observed-types="scriniarius:Document"
+			selection="selection"
+			types="scriniarius:Document"
+		>
+			<columns>
+				<column attribute="name"/>
+				<column attribute="documentDate"/>
+				<column attribute="kind"/>
+				<column attribute="correspondent"/>
+				<column attribute="dossiers"/>
+				<column attribute="amount"/>
+				<column attribute="filingState"/>
+				<column attribute="added"
+					sort="DESC"
+				/>
+			</columns>
+			<rows>$rows</rows>
+		</table>
+	</panel>
+</view>

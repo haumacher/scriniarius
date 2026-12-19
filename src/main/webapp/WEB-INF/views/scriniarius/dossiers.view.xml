@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dossiers as a tree. Beside it, the selected dossier with its documents - those of its
+	sub-dossiers included - and the selected document.
+-->
+<view>
+	<channels>
+		<channel name="selected"/>
+		<channel name="document"/>
+		<derived-channel name="dossier"
+			expr="if($selected.instanceOf(`scriniarius:Dossier`), $selected, null)"
+			inputs="selected"
+		/>
+		<derived-channel name="rows"
+			inputs="dossier"
+			observed-types="scriniarius:Document,scriniarius:Dossier"
+		>
+			<expr><![CDATA[if($dossier == null, [], recursion($dossier, d -> $d.get(`scriniarius:Dossier#children`)).map(d -> $d.get(`scriniarius:Dossier#documents`)).flatten().toSet())]]></expr>
+		</derived-channel>
+	</channels>
+	<split-panel
+		orientation="horizontal"
+		resizable="true"
+	>
+		<panes>
+			<pane
+				min-size="240"
+				size="22"
+				unit="%"
+			>
+				<panel fill="true">
+					<title>
+						<en>Dossiers</en>
+						<de>Akten</de>
+					</title>
+					<commands>
+						<generic-command
+							image="css:bi bi-plus-lg"
+							inputs="dossier as parent"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>New dossier</en>
+								<de>Neue Akte</de>
+							</label>
+							<access>
+								<create type="scriniarius:Dossier"/>
+							</access>
+							<execute-script>
+								<function><![CDATA[{
+	draft = new(`scriniarius:Dossier`, transient: true);
+	$draft.set(`scriniarius:Dossier#parent`, $parent);
+	$draft;
+}]]></function>
+								<with-result>
+									<open-dialog
+										bind-input-to="model"
+										close-on-backdrop="false"
+										dialog-view="scriniarius/create-dossier.view.xml"
+									>
+										<bind
+											channel="selection"
+											to="selected"
+										/>
+									</open-dialog>
+								</with-result>
+							</execute-script>
+						</generic-command>
+						<generic-command
+							clique="more"
+							image="css:bi bi-trash"
+							inputs="dossier"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Delete dossier</en>
+								<de>Akte löschen</de>
+							</label>
+							<executability>
+								<null-input-disabled/>
+								<disabled-if expr="if($dossier.get(`scriniarius:Dossier#children`).isEmpty(), null, #('The dossier has sub-dossiers.'@en, 'Die Akte hat Unterakten.'@de))"/>
+							</executability>
+							<delete-object/>
+							<write-channel
+								clear="true"
+								name="selected"
+							/>
+						</generic-command>
+					</commands>
+					<tree
+						observed-types="scriniarius:Dossier"
+						selection="selected"
+					>
+						<root>`scriniarius:Dossier`</root>
+						<children><![CDATA[if($node == `scriniarius:Dossier`, all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#parent`) == null), $node.get(`scriniarius:Dossier#children`)).sort(d -> $d.get(`scriniarius:Dossier#name`))]]></children>
+						<parents><![CDATA[if($node == `scriniarius:Dossier`, null, { parent = $node.get(`scriniarius:Dossier#parent`); if($parent == null, `scriniarius:Dossier`, $parent); })]]></parents>
+					</tree>
+				</panel>
+			</pane>
+			<pane
+				min-size="320"
+				size="33"
+				unit="%"
+			>
+				<split-panel
+					orientation="vertical"
+					resizable="true"
+				>
+					<panes>
+						<pane
+							size="40"
+							unit="%"
+						>
+							<panel>
+								<title>
+									<en>Dossier</en>
+									<de>Akte</de>
+								</title>
+								<form
+									input="dossier"
+									label-position="side"
+									max-columns="1"
+									with-inset="true"
+								>
+									<field attribute="name"/>
+									<field attribute="parent"/>
+									<field attribute="description"/>
+									<field attribute="from"/>
+									<field attribute="until"/>
+									<field attribute="closed"/>
+									<field attribute="restricted"/>
+									<field attribute="members"/>
+								</form>
+							</panel>
+						</pane>
+						<pane
+							size="60"
+							unit="%"
+						>
+							<view-ref view="scriniarius/document-list.view.xml">
+								<bind
+									channel="rows"
+									to="rows"
+								/>
+								<bind
+									channel="selection"
+									to="document"
+								/>
+								<bind
+									channel="dossier"
+									to="dossier"
+								/>
+							</view-ref>
+						</pane>
+					</panes>
+				</split-panel>
+			</pane>
+			<pane
+				size="45"
+				unit="%"
+			>
+				<view-ref view="scriniarius/document.view.xml">
+					<bind
+						channel="document"
+						to="document"
+					/>
+				</view-ref>
+			</pane>
+		</panes>
+	</split-panel>
+</view>

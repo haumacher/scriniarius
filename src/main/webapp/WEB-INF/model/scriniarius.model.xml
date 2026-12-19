@@ -9,27 +9,320 @@
 			/>
 		</annotations>
 		<types>
+			<enum name="DocumentKind">
+				<classifier name="invoice"/>
+				<classifier name="receipt"/>
+				<classifier name="contract"/>
+				<classifier name="policy"/>
+				<classifier name="statement"/>
+				<classifier name="payslip"/>
+				<classifier name="tax"/>
+				<classifier name="medical"/>
+				<classifier name="certificate"/>
+				<classifier name="identity"/>
+				<classifier name="manual"/>
+				<classifier name="letter"/>
+				<classifier name="other"/>
+			</enum>
 
-			<!-- Put your application types here, for example: -->
-			<!-- 
-			<class name="A">
+			<enum name="FilingState">
+				<classifier name="pending">
+					<annotations>
+						<color role="info"/>
+					</annotations>
+				</classifier>
+				<classifier name="filed">
+					<annotations>
+						<color role="success"/>
+					</annotations>
+				</classifier>
+				<classifier name="failed">
+					<annotations>
+						<color role="error"/>
+					</annotations>
+				</classifier>
+			</enum>
+
+			<!--
+				A matter of the household that documents belong to: an employment, a holiday, a tax
+				year, a flat. Dossiers form a tree; a dossier without parent is an area of life.
+			-->
+			<class name="Dossier">
+				<annotations>
+					<main-properties properties="name,from,until,closed"/>
+				</annotations>
 				<attributes>
-					<property name="name" type="tl.core:String" mandatory="true"/>
+					<property name="name"
+						mandatory="true"
+						type="tl.core:String"
+					/>
+					<property name="description"
+						type="tl.core:Text"
+					/>
+					<reference name="parent"
+						inverse-reference="children"
+						kind="forwards"
+						type="Dossier"
+					/>
+					<reference name="children"
+						inverse-reference="parent"
+						kind="backwards"
+						multiple="true"
+						type="Dossier"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="com.top_logic.model.util.NoAttributeCycle"/>
+							</constraints>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+					<!-- The names of the dossier and its ancestors, e.g. "Work / ACME Ltd.". -->
+					<property name="path"
+						type="tl.core:String"
+					>
+						<annotations>
+							<storage-algorithm>
+								<query>
+									<expr><![CDATA[d -> {
+	parent = $d.get(`scriniarius:Dossier#parent`);
+	name = $d.get(`scriniarius:Dossier#name`);
+	if($parent == null, $name, $parent.get(`scriniarius:Dossier#path`) + " / " + $name);
+}]]></expr>
+								</query>
+							</storage-algorithm>
+						</annotations>
+					</property>
+					<property name="from"
+						type="tl.core:Date"
+					/>
+					<property name="until"
+						type="tl.core:Date"
+					/>
+					<property name="closed"
+						type="tl.core:Boolean"
+					/>
+					<!--
+						A restricted dossier and its documents are visible to its members only; any
+						other dossier is shared by the household.
+					-->
+					<property name="restricted"
+						type="tl.core:Boolean"
+					/>
+					<reference name="members"
+						kind="forwards"
+						multiple="true"
+						type="tl.accounts:Person"
+					/>
+					<reference name="documents"
+						inverse-reference="dossiers"
+						kind="backwards"
+						multiple="true"
+						type="Document"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
 				</attributes>
 			</class>
-			
-			<class name="B">
-				<generalizations>
-					<generalization type="A"/>
-				</generalizations>
-				
+
+			<!-- Who a document comes from: an insurer, a bank, an authority, a shop. -->
+			<class name="Correspondent">
+				<annotations>
+					<main-properties properties="name"/>
+				</annotations>
 				<attributes>
-					<property name="x" type="tl.core:Integer"/>
-					<reference name="others" type="A" multiple="true"/>
+					<property name="name"
+						mandatory="true"
+						type="tl.core:String"
+					/>
+					<property name="address"
+						type="tl.core:Text"
+					/>
+					<property name="notes"
+						type="tl.core:Text"
+					/>
+					<reference name="documents"
+						inverse-reference="correspondent"
+						kind="backwards"
+						multiple="true"
+						type="Document"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
 				</attributes>
 			</class>
-		 -->
 
+			<class name="Tag">
+				<annotations>
+					<main-properties properties="name"/>
+				</annotations>
+				<attributes>
+					<property name="name"
+						mandatory="true"
+						type="tl.core:String"
+					/>
+					<reference name="documents"
+						inverse-reference="tags"
+						kind="backwards"
+						multiple="true"
+						type="Document"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+				</attributes>
+			</class>
+
+			<!--
+				A scanned or uploaded paper. A document in no dossier is unfiled. The filing fills
+				the describing attributes from the content of the file.
+			-->
+			<class name="Document">
+				<annotations>
+					<main-properties properties="name,documentDate,kind,correspondent,dossiers"/>
+				</annotations>
+				<attributes>
+					<property name="name"
+						mandatory="true"
+						type="tl.core:String"
+					/>
+					<property name="file"
+						type="tl.core:Binary"
+					/>
+					<property name="documentDate"
+						type="tl.core:Date"
+					/>
+					<reference name="kind"
+						kind="forwards"
+						type="DocumentKind"
+					/>
+					<reference name="correspondent"
+						inverse-reference="documents"
+						kind="forwards"
+						type="Correspondent"
+					/>
+					<reference name="dossiers"
+						inverse-reference="documents"
+						kind="forwards"
+						multiple="true"
+						type="Dossier"
+					>
+						<annotations>
+							<options>
+								<options-by-expression function="self -> all(`scriniarius:Dossier`).sort(d -> $d.get(`scriniarius:Dossier#path`))"/>
+							</options>
+						</annotations>
+					</reference>
+					<reference name="persons"
+						kind="forwards"
+						multiple="true"
+						type="tl.accounts:Person"
+					/>
+					<reference name="tags"
+						inverse-reference="documents"
+						kind="forwards"
+						multiple="true"
+						type="Tag"
+					/>
+					<property name="amount"
+						type="tl.core:Double"
+					/>
+					<property name="currency"
+						type="tl.core:String"
+					/>
+					<!-- The number the correspondent identifies the matter by: invoice, policy or customer number. -->
+					<property name="reference"
+						type="tl.core:String"
+					/>
+					<property name="dueDate"
+						type="tl.core:Date"
+					/>
+					<property name="expiryDate"
+						type="tl.core:Date"
+					/>
+					<property name="cancellationDate"
+						type="tl.core:Date"
+					/>
+					<property name="keepUntil"
+						type="tl.core:Date"
+					/>
+					<!-- The earliest of the dates above that is not in the past. -->
+					<property name="nextDate"
+						type="tl.core:Date"
+					>
+						<annotations>
+							<storage-algorithm>
+								<query>
+									<expr><![CDATA[d -> {
+	today = today();
+	[
+		$d.get(`scriniarius:Document#dueDate`),
+		$d.get(`scriniarius:Document#cancellationDate`),
+		$d.get(`scriniarius:Document#expiryDate`),
+		$d.get(`scriniarius:Document#keepUntil`)
+	].filter(x -> $x != null && $x >= $today).sort().firstElement();
+}]]></expr>
+								</query>
+							</storage-algorithm>
+						</annotations>
+					</property>
+					<!-- Where the paper original is kept. -->
+					<property name="paperLocation"
+						type="tl.core:String"
+					/>
+					<property name="summary"
+						type="tl.core:Text"
+					/>
+					<property name="notes"
+						type="tl.core:Text"
+					/>
+					<property name="fullText"
+						type="tl.core:Text"
+					/>
+					<reference name="filingState"
+						kind="forwards"
+						type="FilingState"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</reference>
+					<property name="filingMessage"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+					<reference name="owner"
+						kind="forwards"
+						type="tl.accounts:Person"
+					>
+						<annotations>
+							<default-value>
+								<default-by-expression value="context -> currentUser()"/>
+							</default-value>
+							<visibility value="read-only"/>
+						</annotations>
+					</reference>
+					<property name="added"
+						type="tl.core:DateTime"
+					>
+						<annotations>
+							<storage-algorithm>
+								<query>
+									<expr><![CDATA[d -> $d.createRevision().get(`tl.core:Revision#date`)]]></expr>
+								</query>
+							</storage-algorithm>
+						</annotations>
+					</property>
+				</attributes>
+			</class>
 		</types>
 	</module>
 </model>
