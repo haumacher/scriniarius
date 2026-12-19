@@ -32,7 +32,7 @@
 								<create type="scan:ScannerProfile"/>
 							</access>
 							<with-transaction>
-								<execute-script function="{ created = new(`scan:ScannerProfile`); $created.set(`scan:ScannerProfile#name`, #('New scanner'@en, 'Neuer Scanner'@de).translate()); $created; }"/>
+								<execute-script function="{ created = new(`scan:ScannerProfile`); $created.set(`scan:ScannerProfile#name`, #('New scanner'@en, 'Neuer Scanner'@de).localize()); $created; }"/>
 								<with-result>
 									<write-channel name="selected"/>
 								</with-result>

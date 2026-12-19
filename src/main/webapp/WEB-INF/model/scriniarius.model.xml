@@ -7,8 +7,14 @@
 				implementation-package="com.top_logic.scriniarius.model.impl"
 				interface-package="com.top_logic.scriniarius.model"
 			/>
+			<singletons>
+				<singleton type="Household"/>
+			</singletons>
 		</annotations>
 		<types>
+			<!-- What all users share: a dossier that is not restricted is as accessible as the household. -->
+			<class name="Household"/>
+
 			<enum name="DocumentKind">
 				<classifier name="invoice"/>
 				<classifier name="receipt"/>
@@ -127,6 +133,16 @@
 				</attributes>
 			</class>
 
+			<!-- A scanned page of a document. -->
+			<class name="Page">
+				<attributes>
+					<property name="image"
+						mandatory="true"
+						type="tl.core:Binary"
+					/>
+				</attributes>
+			</class>
+
 			<!-- Who a document comes from: an insurer, a bank, an authority, a shop. -->
 			<class name="Correspondent">
 				<annotations>
@@ -194,6 +210,18 @@
 					<property name="file"
 						type="tl.core:Binary"
 					/>
+					<!-- The scanned pages the file was made of, in their order. -->
+					<reference name="pages"
+						composite="true"
+						kind="forwards"
+						multiple="true"
+						ordered="true"
+						type="Page"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
 					<property name="documentDate"
 						type="tl.core:Date"
 					/>
@@ -214,7 +242,7 @@
 					>
 						<annotations>
 							<options>
-								<options-by-expression function="self -> all(`scriniarius:Dossier`).sort(d -> $d.get(`scriniarius:Dossier#path`))"/>
+								<options-by-expression function="self -> all(`scriniarius:Dossier`).sort((d -> $d.get(`scriniarius:Dossier#path`)).comparator())"/>
 							</options>
 						</annotations>
 					</reference>

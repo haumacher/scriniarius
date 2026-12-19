@@ -93,7 +93,7 @@
 						selection="selected"
 					>
 						<root>`scriniarius:Dossier`</root>
-						<children><![CDATA[if($node == `scriniarius:Dossier`, all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#parent`) == null), $node.get(`scriniarius:Dossier#children`)).sort(d -> $d.get(`scriniarius:Dossier#name`))]]></children>
+						<children><![CDATA[if($node == `scriniarius:Dossier`, all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#parent`) == null), $node.get(`scriniarius:Dossier#children`)).sort((d -> $d.get(`scriniarius:Dossier#name`)).comparator())]]></children>
 						<parents><![CDATA[if($node == `scriniarius:Dossier`, null, { parent = $node.get(`scriniarius:Dossier#parent`); if($parent == null, `scriniarius:Dossier`, $parent); })]]></parents>
 					</tree>
 				</panel>

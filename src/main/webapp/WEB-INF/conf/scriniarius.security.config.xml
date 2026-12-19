@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	Who works with what.
+
+	Every user works with the correspondents, the tags, the scanners and the dossiers that are not
+	restricted. A restricted dossier is left to its members; a dossier below it that is not
+	restricted itself follows it. A document is accessible to whoever may access one of its dossiers,
+	and to the user who added it. Every user sees the accounts, to name persons and members.
+-->
+<application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<services>
+		<config service-class="com.top_logic.base.services.InitialRolesManager">
+			<instance>
+				<roles>
+					<role name="scriniarius.Member">
+						<description>
+							<en>Works with a dossier and its documents. The members of a dossier hold this role on the dossier, the user who added a document holds it on the document.</en>
+							<de>Arbeitet mit einer Akte und ihren Dokumenten. Die Mitglieder einer Akte haben diese Rolle auf der Akte, der Nutzer, der ein Dokument hinzugefügt hat, hat sie auf dem Dokument.</de>
+						</description>
+					</role>
+				</roles>
+			</instance>
+		</config>
+
+		<config service-class="com.top_logic.model.security.SecurityConfigurationService">
+			<instance>
+				<security-config>
+					<module name="scriniarius">
+						<grant operation="Read" roles="SecurityStructure.user, scriniarius.Member"/>
+						<grant operation="Write" roles="SecurityStructure.user, scriniarius.Member"/>
+						<grant operation="Create" roles="SecurityStructure.user, scriniarius.Member"/>
+						<grant operation="Delete" roles="SecurityStructure.user, scriniarius.Member"/>
+					</module>
+					<module name="scan">
+						<grant operation="Read" roles="SecurityStructure.user"/>
+						<grant operation="Write" roles="SecurityStructure.user"/>
+						<grant operation="Create" roles="SecurityStructure.user"/>
+						<grant operation="Delete" roles="SecurityStructure.user"/>
+					</module>
+					<class name="scriniarius:Dossier">
+						<access-parent>
+							<any-of>
+								<self/>
+								<script expr="dossier -> if($dossier.get(`scriniarius:Dossier#restricted`), null, $dossier.get(`scriniarius:Dossier#parent`) || `scriniarius#ROOT`)"/>
+							</any-of>
+						</access-parent>
+					</class>
+					<class name="scriniarius:Document">
+						<access-parent>
+							<any-of>
+								<self/>
+								<target reference="scriniarius:Document#dossiers"/>
+							</any-of>
+						</access-parent>
+					</class>
+					<class name="scriniarius:Page">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
+					<class name="tl.accounts:Person">
+						<grant
+							inherit="true"
+							operation="Read"
+							roles="SecurityStructure.user"
+						/>
+					</class>
+				</security-config>
+			</instance>
+		</config>
+
+		<config service-class="com.top_logic.tool.boundsec.manager.AccessManager">
+			<instance>
+				<role-rules>
+					<rules>
+						<singleton-rule id="scriniarius.UsersOfHousehold"
+							role="SecurityStructure.user"
+							target="scriniarius#ROOT"
+						>
+							<group-with-name name="user"/>
+						</singleton-rule>
+						<rule id="scriniarius.UsersOfCorrespondents"
+							inherit="true"
+							meta-element="scriniarius:Correspondent"
+							role="SecurityStructure.user"
+						>
+							<group-with-name name="user"/>
+						</rule>
+						<rule id="scriniarius.UsersOfTags"
+							inherit="true"
+							meta-element="scriniarius:Tag"
+							role="SecurityStructure.user"
+						>
+							<group-with-name name="user"/>
+						</rule>
+						<rule id="scriniarius.UsersOfScanners"
+							inherit="true"
+							meta-element="scan:ScannerProfile"
+							role="SecurityStructure.user"
+						>
+							<group-with-name name="user"/>
+						</rule>
+						<rule id="scriniarius.UsersOfAccounts"
+							inherit="true"
+							meta-element="tl.accounts:Person"
+							role="SecurityStructure.user"
+						>
+							<group-with-name name="user"/>
+						</rule>
+						<rule id="scriniarius.MembersOfDossier"
+							inherit="true"
+							meta-element="scriniarius:Dossier"
+							role="scriniarius.Member"
+						>
+							<path>
+								<step attribute="scriniarius:Dossier#members"/>
+							</path>
+						</rule>
+						<rule id="scriniarius.OwnerOfDocument"
+							inherit="true"
+							meta-element="scriniarius:Document"
+							role="scriniarius.Member"
+						>
+							<path>
+								<step attribute="scriniarius:Document#owner"/>
+							</path>
+						</rule>
+					</rules>
+				</role-rules>
+			</instance>
+		</config>
+
+		<!--
+			Albert and a client of the MCP endpoint read and change the data of the archive for every
+			user, within the rights of that user.
+		-->
+		<config service-class="com.top_logic.ai.core.security.AiToolAccessService">
+			<instance class="com.top_logic.ai.core.security.AiToolAccessService">
+				<tool-access>
+					<role name="SecurityStructure.user">
+						<grants>
+							<grant group="model.read"/>
+							<grant group="data.read"/>
+							<grant group="data.write"/>
+							<grant group="script"/>
+						</grants>
+						<denies>
+							<deny group="egress"/>
+							<deny group="model.structure"/>
+							<deny group="agent.authoring"/>
+						</denies>
+					</role>
+				</tool-access>
+				<baseline/>
+				<background-allowlist>
+					<grant group="model.read"/>
+					<grant group="data.read"/>
+				</background-allowlist>
+				<agent-access default="none">
+					<role name="SecurityStructure.user">
+						<grants>
+							<grant agents="TL_SingleAgent"/>
+						</grants>
+					</role>
+				</agent-access>
+			</instance>
+		</config>
+	</services>
+</application>

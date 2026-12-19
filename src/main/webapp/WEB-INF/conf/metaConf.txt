@@ -1,3 +1,6 @@
 db-default.xml
 top-logic.singleBranch.config.xml
 scriniarius.conf.xml
+scan.config.xml
+scriniarius.security.config.xml
+scriniarius.mcp.config.xml
