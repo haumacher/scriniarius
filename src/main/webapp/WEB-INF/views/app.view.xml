@@ -74,6 +74,15 @@
 					</label>
 					<view-ref view="scriniarius/deadlines.view.xml"/>
 				</nav-item>
+				<nav-item id="duplicates"
+					icon="css:bi bi-copy"
+				>
+					<label>
+						<en>Duplicates</en>
+						<de>Duplikate</de>
+					</label>
+					<view-ref view="scriniarius/duplicates.view.xml"/>
+				</nav-item>
 				<nav-item id="correspondents"
 					icon="css:bi bi-building"
 				>

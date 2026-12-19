@@ -47,6 +47,7 @@
 						<field attribute="persons"/>
 						<field attribute="tags"/>
 						<field attribute="summary"/>
+						<field attribute="duplicateOf"/>
 						<group
 							border="subtle"
 							collapsible="true"

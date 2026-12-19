@@ -279,6 +279,19 @@
 					<property name="keepUntil"
 						type="tl.core:Date"
 					/>
+					<!-- The earlier document with the same content, as the filing found it. -->
+					<reference name="duplicateOf"
+						kind="forwards"
+						type="Document"
+					/>
+					<!-- Short mark of the uploaded file, by which an upload of the same file is found. -->
+					<property name="fingerprint"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
 					<!-- The earliest of the dates above that is not in the past. -->
 					<property name="nextDate"
 						type="tl.core:Date"

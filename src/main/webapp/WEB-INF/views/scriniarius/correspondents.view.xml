@@ -28,15 +28,20 @@
 								<en>New correspondent</en>
 								<de>Neuer Korrespondent</de>
 							</label>
-							<access>
-								<create type="scriniarius:Correspondent"/>
-							</access>
-							<with-transaction>
-								<execute-script function="{ created = new(`scriniarius:Correspondent`); $created.set(`scriniarius:Correspondent#name`, #('New correspondent'@en, 'Neuer Korrespondent'@de).localize()); $created; }"/>
+							<create-transient type="scriniarius:Correspondent">
 								<with-result>
-									<write-channel name="selected"/>
+									<open-dialog
+										bind-input-to="model"
+										close-on-backdrop="false"
+										dialog-view="scriniarius/create-correspondent.view.xml"
+									>
+										<bind
+											channel="selection"
+											to="selected"
+										/>
+									</open-dialog>
 								</with-result>
-							</with-transaction>
+							</create-transient>
 						</generic-command>
 						<generic-command
 							clique="more"

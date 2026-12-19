@@ -28,15 +28,20 @@
 								<en>New tag</en>
 								<de>Neues Schlagwort</de>
 							</label>
-							<access>
-								<create type="scriniarius:Tag"/>
-							</access>
-							<with-transaction>
-								<execute-script function="{ created = new(`scriniarius:Tag`); $created.set(`scriniarius:Tag#name`, #('New tag'@en, 'Neues Schlagwort'@de).localize()); $created; }"/>
+							<create-transient type="scriniarius:Tag">
 								<with-result>
-									<write-channel name="selected"/>
+									<open-dialog
+										bind-input-to="model"
+										close-on-backdrop="false"
+										dialog-view="scriniarius/create-tag.view.xml"
+									>
+										<bind
+											channel="selection"
+											to="selected"
+										/>
+									</open-dialog>
 								</with-result>
-							</with-transaction>
+							</create-transient>
 						</generic-command>
 						<generic-command
 							clique="more"

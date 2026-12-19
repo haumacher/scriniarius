@@ -28,15 +28,20 @@
 								<en>New scanner</en>
 								<de>Neuer Scanner</de>
 							</label>
-							<access>
-								<create type="scan:ScannerProfile"/>
-							</access>
-							<with-transaction>
-								<execute-script function="{ created = new(`scan:ScannerProfile`); $created.set(`scan:ScannerProfile#name`, #('New scanner'@en, 'Neuer Scanner'@de).localize()); $created; }"/>
+							<create-transient type="scan:ScannerProfile">
 								<with-result>
-									<write-channel name="selected"/>
+									<open-dialog
+										bind-input-to="model"
+										close-on-backdrop="false"
+										dialog-view="scan/create-scanner.view.xml"
+									>
+										<bind
+											channel="selection"
+											to="selected"
+										/>
+									</open-dialog>
 								</with-result>
-							</with-transaction>
+							</create-transient>
 						</generic-command>
 						<generic-command
 							clique="more"
