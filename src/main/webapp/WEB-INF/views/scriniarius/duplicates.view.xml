@@ -10,42 +10,37 @@
 			observed-types="scriniarius:Document"
 		/>
 	</channels>
-	<split-panel
-		orientation="horizontal"
-		resizable="true"
-	>
-		<panes>
-			<pane
-				min-size="320"
-				size="40"
-				unit="%"
-			>
-				<view-ref view="scriniarius/document-list.view.xml">
-					<bind
-						channel="rows"
-						to="rows"
-					/>
-					<bind
-						channel="selection"
-						to="document"
-					/>
-					<bind
-						channel="dossier"
-						to="noDossier"
-					/>
-				</view-ref>
-			</pane>
-			<pane
-				size="60"
-				unit="%"
-			>
-				<view-ref view="scriniarius/document.view.xml">
-					<bind
-						channel="document"
-						to="document"
-					/>
-				</view-ref>
-			</pane>
-		</panes>
-	</split-panel>
+	<adaptive-detail selection="document">
+		<home-label>
+			<en>Duplicates</en>
+			<de>Duplikate</de>
+		</home-label>
+		<selector
+			min-size="320"
+			size="38"
+		>
+			<view-ref view="scriniarius/document-list.view.xml">
+				<bind
+					channel="rows"
+					to="rows"
+				/>
+				<bind
+					channel="selection"
+					to="document"
+				/>
+				<bind
+					channel="dossier"
+					to="noDossier"
+				/>
+			</view-ref>
+		</selector>
+		<detail>
+			<view-ref view="scriniarius/document.view.xml">
+				<bind
+					channel="document"
+					to="document"
+				/>
+			</view-ref>
+		</detail>
+	</adaptive-detail>
 </view>

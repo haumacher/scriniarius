@@ -4,104 +4,99 @@
 	<channels>
 		<channel name="selected"/>
 	</channels>
-	<split-panel
-		orientation="horizontal"
-		resizable="true"
-	>
-		<panes>
-			<pane
-				min-size="320"
-				size="50"
-				unit="%"
-			>
-				<panel fill="true">
-					<title>
-						<en>Scanners</en>
-						<de>Scanner</de>
-					</title>
-					<commands>
-						<generic-command
-							image="css:bi bi-plus-lg"
-							placement="TOOLBAR"
-						>
-							<label>
-								<en>New scanner</en>
-								<de>Neuer Scanner</de>
-							</label>
-							<create-transient type="scan:ScannerProfile">
-								<with-result>
-									<open-dialog
-										bind-input-to="model"
-										close-on-backdrop="false"
-										dialog-view="scan/create-scanner.view.xml"
-									>
-										<bind
-											channel="selection"
-											to="selected"
-										/>
-									</open-dialog>
-								</with-result>
-							</create-transient>
-						</generic-command>
-						<generic-command
-							clique="more"
-							image="css:bi bi-trash"
-							inputs="selected"
-							placement="TOOLBAR"
-						>
-							<label>
-								<en>Delete</en>
-								<de>Löschen</de>
-							</label>
-							<executability>
-								<null-input-disabled/>
-							</executability>
-							<delete-object/>
-							<write-channel
-								clear="true"
-								name="selected"
-							/>
-						</generic-command>
-					</commands>
-					<table
-						filter-bar="true"
-						observed-types="scan:ScannerProfile"
-						selection="selected"
-						types="scan:ScannerProfile"
+	<adaptive-detail selection="selected">
+		<home-label>
+			<en>Scanners</en>
+			<de>Scanner</de>
+		</home-label>
+		<selector
+			min-size="320"
+			size="50"
+		>
+			<panel fill="true">
+				<title>
+					<en>Scanners</en>
+					<de>Scanner</de>
+				</title>
+				<commands>
+					<generic-command
+						image="css:bi bi-plus-lg"
+						placement="TOOLBAR"
 					>
-						<columns>
-							<column attribute="name"/>
-							<column attribute="device"/>
-							<column attribute="resolution"/>
-							<column attribute="mode"/>
-						</columns>
-						<rows>all(`scan:ScannerProfile`)</rows>
-					</table>
-				</panel>
-			</pane>
-			<pane
-				size="50"
-				unit="%"
-			>
-				<panel>
-					<title>
-						<en>Scanner</en>
-						<de>Scanner</de>
-					</title>
-					<form
-						input="selected"
-						label-position="side"
-						max-columns="1"
-						with-inset="true"
+						<label>
+							<en>New scanner</en>
+							<de>Neuer Scanner</de>
+						</label>
+						<create-transient type="scan:ScannerProfile">
+							<with-result>
+								<open-dialog
+									bind-input-to="model"
+									close-on-backdrop="false"
+									dialog-view="scan/create-scanner.view.xml"
+								>
+									<bind
+										channel="selection"
+										to="selected"
+									/>
+								</open-dialog>
+							</with-result>
+						</create-transient>
+					</generic-command>
+					<generic-command
+						clique="more"
+						image="css:bi bi-trash"
+						inputs="selected"
+						placement="TOOLBAR"
 					>
-						<field attribute="name"/>
-						<field attribute="device"/>
-						<field attribute="resolution"/>
-						<field attribute="mode"/>
-						<field attribute="options"/>
-					</form>
-				</panel>
-			</pane>
-		</panes>
-	</split-panel>
+						<label>
+							<en>Delete</en>
+							<de>Löschen</de>
+						</label>
+						<executability>
+							<null-input-disabled/>
+						</executability>
+						<delete-object/>
+						<write-channel
+							clear="true"
+							name="selected"
+						/>
+					</generic-command>
+				</commands>
+				<table
+					filter-bar="true"
+					observed-types="scan:ScannerProfile"
+					selection="selected"
+					types="scan:ScannerProfile"
+				>
+					<columns>
+						<column attribute="name"/>
+						<column attribute="device"/>
+						<column attribute="resolution"/>
+						<column attribute="mode"/>
+					</columns>
+					<rows>all(`scan:ScannerProfile`)</rows>
+				</table>
+			</panel>
+		</selector>
+		<detail>
+			<panel>
+				<title>
+					<en>Scanner</en>
+					<de>Scanner</de>
+				</title>
+				<form
+					input="selected"
+					label-position="side"
+					max-columns="1"
+					with-inset="true"
+				>
+					<field attribute="name"/>
+					<field attribute="device"/>
+					<field attribute="resolution"/>
+					<field attribute="mode"/>
+					<field attribute="options"/>
+				</form>
+			</panel>
+		</detail>
+	</adaptive-detail>
 </view>

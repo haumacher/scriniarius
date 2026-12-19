@@ -2,12 +2,19 @@
 
 <!--
 	The document in the "document" channel: its describing attributes in a form beside the preview
-	of its file - a picture in the image element, a PDF file in the PDF viewer.
+	of its file - a picture in the image element, a PDF file in the PDF viewer - with the commands
+	acting on it: scanning a further page, having it read and filed again, deleting it.
 -->
 <view>
 	<channels>
 		<channel name="document"
 			type="scriniarius:Document"
+		/>
+		<channel name="scanning"/>
+		<channel name="filing"/>
+		<derived-channel name="scanner"
+			expr="scanPreferred()"
+			observed-types="scan:ScannerProfile, scan:ScannerPreference"
 		/>
 		<derived-channel name="file"
 			expr="$document.get(`scriniarius:Document#file`)"
@@ -33,6 +40,125 @@
 						<en>Document</en>
 						<de>Dokument</de>
 					</title>
+					<commands>
+						<generic-command
+							image="css:bi bi-box-arrow-up-right"
+							inputs="document"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Open original</en>
+								<de>Original öffnen</de>
+							</label>
+							<executability>
+								<visible-if expr="$document != null and $document.get(`scriniarius:Document#duplicateOf`) != null"/>
+							</executability>
+							<execute-script function="$document.get(`scriniarius:Document#duplicateOf`)">
+								<with-result>
+									<write-channel name="document"/>
+								</with-result>
+							</execute-script>
+						</generic-command>
+						<generic-command
+							image="css:bi bi-file-earmark-plus"
+							inputs="document, scanner"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Add page</en>
+								<de>Seite hinzufügen</de>
+							</label>
+							<executability>
+								<visible-if expr="$document != null and !$document.get(`scriniarius:Document#pages`).isEmpty()"/>
+								<disabled-if expr="if($scanner == null, #('No scanner is chosen.'@en, 'Es ist kein Scanner gewählt.'@de), null)"/>
+							</executability>
+							<start-job job="scanning">
+								<function>scanWith($scanner)</function>
+								<with-result as="page">
+									<with-transaction>
+										<commitMessage>
+											<en>Scanned a further page.</en>
+											<de>Weitere Seite gescannt.</de>
+										</commitMessage>
+										<execute-script><function><![CDATA[{
+				$document.add(`scriniarius:Document#pages`, new(`scriniarius:Page`)..set(`scriniarius:Page#image`, $page));
+				$document.set(`scriniarius:Document#file`, scanPdf(
+					$document.get(`scriniarius:Document#pages`).map(p -> $p.get(`scriniarius:Page#image`)),
+					label($document.get(`scriniarius:Document#file`))));
+				$document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
+				$document;
+			}]]></function></execute-script>
+									</with-transaction>
+									<start-job job="filing">
+										<function><![CDATA[{
+				pages = $document.get(`scriniarius:Document#pages`).size();
+				reading = try(scriniariusRead($document), msg -> { "error": toString($msg) });
+				{ "pages": $pages, "reading": $reading };
+			}]]></function>
+										<with-result as="read">
+											<with-transaction>
+												<commitMessage>
+													<en>Filed document.</en>
+													<de>Dokument abgelegt.</de>
+												</commitMessage>
+												<execute-script function="if($read['pages'] == $document.get(`scriniarius:Document#pages`).size(), scriniariusFile($document, $read['reading']), $document)"/>
+											</with-transaction>
+										</with-result>
+									</start-job>
+								</with-result>
+							</start-job>
+						</generic-command>
+						<generic-command
+							clique="more"
+							image="css:bi bi-magic"
+							inputs="document"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>File again</en>
+								<de>Erneut ablegen</de>
+							</label>
+							<executability>
+								<null-input-disabled/>
+							</executability>
+							<start-job job="filing">
+								<function><![CDATA[{
+				pages = $document.get(`scriniarius:Document#pages`).size();
+				reading = try(scriniariusRead($document), msg -> { "error": toString($msg) });
+				{ "pages": $pages, "reading": $reading };
+			}]]></function>
+								<with-result as="read">
+									<with-transaction>
+										<commitMessage>
+											<en>Filed document.</en>
+											<de>Dokument abgelegt.</de>
+										</commitMessage>
+										<execute-script function="if($read['pages'] == $document.get(`scriniarius:Document#pages`).size(), scriniariusFile($document, $read['reading']), $document)"/>
+									</with-transaction>
+								</with-result>
+							</start-job>
+						</generic-command>
+						<generic-command
+							clique="more"
+							image="css:bi bi-trash"
+							inputs="document"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Delete document</en>
+								<de>Dokument löschen</de>
+							</label>
+							<executability>
+								<null-input-disabled/>
+							</executability>
+							<delete-object/>
+							<write-channel
+								clear="true"
+								name="document"
+							/>
+						</generic-command>
+					</commands>
+					<job-status input="scanning"/>
 					<form
 						input="document"
 						label-position="side"

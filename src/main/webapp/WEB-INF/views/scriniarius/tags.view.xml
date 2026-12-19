@@ -4,97 +4,92 @@
 	<channels>
 		<channel name="selected"/>
 	</channels>
-	<split-panel
-		orientation="horizontal"
-		resizable="true"
-	>
-		<panes>
-			<pane
-				min-size="320"
-				size="50"
-				unit="%"
-			>
-				<panel fill="true">
-					<title>
-						<en>Tags</en>
-						<de>Schlagwörter</de>
-					</title>
-					<commands>
-						<generic-command
-							image="css:bi bi-plus-lg"
-							placement="TOOLBAR"
-						>
-							<label>
-								<en>New tag</en>
-								<de>Neues Schlagwort</de>
-							</label>
-							<create-transient type="scriniarius:Tag">
-								<with-result>
-									<open-dialog
-										bind-input-to="model"
-										close-on-backdrop="false"
-										dialog-view="scriniarius/create-tag.view.xml"
-									>
-										<bind
-											channel="selection"
-											to="selected"
-										/>
-									</open-dialog>
-								</with-result>
-							</create-transient>
-						</generic-command>
-						<generic-command
-							clique="more"
-							image="css:bi bi-trash"
-							inputs="selected"
-							placement="TOOLBAR"
-						>
-							<label>
-								<en>Delete</en>
-								<de>Löschen</de>
-							</label>
-							<executability>
-								<null-input-disabled/>
-							</executability>
-							<delete-object/>
-							<write-channel
-								clear="true"
-								name="selected"
-							/>
-						</generic-command>
-					</commands>
-					<table
-						filter-bar="true"
-						observed-types="scriniarius:Tag"
-						selection="selected"
-						types="scriniarius:Tag"
+	<adaptive-detail selection="selected">
+		<home-label>
+			<en>Tags</en>
+			<de>Schlagwörter</de>
+		</home-label>
+		<selector
+			min-size="320"
+			size="45"
+		>
+			<panel fill="true">
+				<title>
+					<en>Tags</en>
+					<de>Schlagwörter</de>
+				</title>
+				<commands>
+					<generic-command
+						image="css:bi bi-plus-lg"
+						placement="TOOLBAR"
 					>
-						<columns>
-							<column attribute="name"/>
-						</columns>
-						<rows>all(`scriniarius:Tag`)</rows>
-					</table>
-				</panel>
-			</pane>
-			<pane
-				size="50"
-				unit="%"
-			>
-				<panel>
-					<title>
-						<en>Tag</en>
-						<de>Schlagwort</de>
-					</title>
-					<form
-						input="selected"
-						label-position="side"
-						max-columns="1"
-						with-inset="true"
+						<label>
+							<en>New tag</en>
+							<de>Neues Schlagwort</de>
+						</label>
+						<create-transient type="scriniarius:Tag">
+							<with-result>
+								<open-dialog
+									bind-input-to="model"
+									close-on-backdrop="false"
+									dialog-view="scriniarius/create-tag.view.xml"
+								>
+									<bind
+										channel="selection"
+										to="selected"
+									/>
+								</open-dialog>
+							</with-result>
+						</create-transient>
+					</generic-command>
+					<generic-command
+						clique="more"
+						image="css:bi bi-trash"
+						inputs="selected"
+						placement="TOOLBAR"
 					>
-						<field attribute="name"/>
-					</form>
-				</panel>
-			</pane>
-		</panes>
-	</split-panel>
+						<label>
+							<en>Delete</en>
+							<de>Löschen</de>
+						</label>
+						<executability>
+							<null-input-disabled/>
+						</executability>
+						<delete-object/>
+						<write-channel
+							clear="true"
+							name="selected"
+						/>
+					</generic-command>
+				</commands>
+				<table
+					filter-bar="true"
+					observed-types="scriniarius:Tag"
+					selection="selected"
+					types="scriniarius:Tag"
+				>
+					<columns>
+						<column attribute="name"/>
+					</columns>
+					<rows>all(`scriniarius:Tag`)</rows>
+				</table>
+			</panel>
+		</selector>
+		<detail>
+			<panel>
+				<title>
+					<en>Tag</en>
+					<de>Schlagwort</de>
+				</title>
+				<form
+					input="selected"
+					label-position="side"
+					max-columns="1"
+					with-inset="true"
+				>
+					<field attribute="name"/>
+				</form>
+			</panel>
+		</detail>
+	</adaptive-detail>
 </view>

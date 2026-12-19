@@ -20,6 +20,10 @@
 	</services>
 
 	<configs>
+		<!-- A visitor without an account sees the login and nothing else. -->
+		<config config:interface="com.top_logic.layout.view.ViewConfig"
+			login-view="login-page.view.xml"
+		/>
 		<config config:interface="com.top_logic.basic.db.schema.setup.config.ApplicationTypes">
 			<type-systems>
 				<type-system name="Default">

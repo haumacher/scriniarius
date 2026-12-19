@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- The dialog in which a user chooses the scanner to scan with. -->
+<view>
+	<channels>
+		<channel name="chosen"/>
+	</channels>
+	<window width="640px">
+		<title>
+			<en>Choose scanner</en>
+			<de>Scanner wählen</de>
+		</title>
+		<table
+			observed-types="scan:ScannerProfile"
+			selection="chosen"
+			types="scan:ScannerProfile"
+		>
+			<columns>
+				<column attribute="name"/>
+				<column attribute="resolution"/>
+				<column attribute="mode"/>
+			</columns>
+			<rows>all(`scan:ScannerProfile`)</rows>
+		</table>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button>
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-check-lg"
+					inputs="chosen"
+				>
+					<label>
+						<en>Choose</en>
+						<de>Auswählen</de>
+					</label>
+					<executability>
+						<null-input-disabled/>
+					</executability>
+					<with-transaction>
+						<commitMessage>
+							<en>Chose a scanner.</en>
+							<de>Scanner gewählt.</de>
+						</commitMessage>
+						<execute-script function="scanPrefer($chosen)"/>
+					</with-transaction>
+					<close-dialog/>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

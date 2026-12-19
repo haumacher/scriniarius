@@ -8,6 +8,56 @@
 		<config service-class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
 			<instance class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
 				<scripts>
+					<configured-script name="scanPreferred">
+						<label>
+							<en>Scanner of the user</en>
+							<de>Scanner des Nutzers</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The scanner the current user scans with: the one the user chose with <code>scanPrefer</code>, or else the only scanner there is. Nothing if the user has to choose first.</p>]]></en>
+							<de><![CDATA[<p>Der Scanner, mit dem der aktuelle Nutzer scannt: der mit <code>scanPrefer</code> gewählte, sonst der einzige vorhandene. Nichts, wenn der Nutzer erst wählen muss.</p>]]></de>
+						</description>
+						<implementation><![CDATA[{
+  user = currentUser();
+  chosen = all(`scan:ScannerPreference`)
+    .filter(p -> $p.get(`scan:ScannerPreference#user`) == $user)
+    .map(p -> $p.get(`scan:ScannerPreference#scanner`))
+    .filter(s -> $s != null)
+    .firstElement();
+  scanners = all(`scan:ScannerProfile`);
+  if($chosen != null, $chosen, if($scanners.size() == 1, $scanners.firstElement(), null));
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scanPrefer">
+						<label>
+							<en>Choose the scanner of the user</en>
+							<de>Scanner des Nutzers wählen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Makes the given scanner the one the current user scans with.</p>]]></en>
+							<de><![CDATA[<p>Macht den gegebenen Scanner zu dem, mit dem der aktuelle Nutzer scannt.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="scanner"
+								mandatory="true"
+								type="scan:ScannerProfile"
+							>
+								<description>
+									<en>The scanner to scan with.</en>
+									<de>Der Scanner, mit dem gescannt wird.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  user = currentUser();
+  present = all(`scan:ScannerPreference`).filter(p -> $p.get(`scan:ScannerPreference#user`) == $user).firstElement();
+  preference = if($present != null, $present, new(`scan:ScannerPreference`)..set(`scan:ScannerPreference#user`, $user));
+  $preference.set(`scan:ScannerPreference#scanner`, $scanner);
+  $scanner;
+}]]></implementation>
+					</configured-script>
+
 					<configured-script name="scanWith">
 						<label>
 							<en>Scan a page with a scanner</en>

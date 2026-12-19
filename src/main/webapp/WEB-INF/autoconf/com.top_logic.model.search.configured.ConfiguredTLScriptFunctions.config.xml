@@ -223,9 +223,10 @@ Members of the household:
     .sort((d -> $d.get(`scriniarius:Document#added`)).comparator())
     .firstElement());
 
-  /* A document put into a restricted dossier stays where it was put: a further dossier would show it to others. */
-  present = $document.get(`scriniarius:Document#dossiers`);
-  proposed = if($present.filter(d -> $d.get(`scriniarius:Dossier#restricted`)).isEmpty(), $reading["dossiers"], []);
+  /* The dossiers a person chose stay, those of an earlier filing are replaced. A document put into a dossier with members, or below one, stays where it was put: a further dossier would show it to others. */
+  before = $document.get(`scriniarius:Document#filedDossiers`);
+  present = $document.get(`scriniarius:Document#dossiers`).filter(d -> $before.filter(b -> $b == $d).isEmpty());
+  proposed = if($present.filter(d -> !recursion($d, x -> $x.get(`scriniarius:Dossier#parent`)).filter(x -> !$x.get(`scriniarius:Dossier#members`).isEmpty()).isEmpty()).isEmpty(), $reading["dossiers"], []);
 
   /* Walks each path from the areas down, creating what is missing. The state is the list of the areas, the created ones included, and the dossiers found so far. */
   filed = $proposed.reduce(
@@ -247,9 +248,10 @@ Members of the household:
   $document.set(`scriniarius:Document#documentDate`, $day($reading["documentDate"]));
   $document.set(`scriniarius:Document#kind`, resolveModelPart("scriniarius:DocumentKind#" + $reading["kind"]));
   $document.set(`scriniarius:Document#correspondent`, $correspondent);
-  $document.set(`scriniarius:Document#tags`, $tags);
-  $document.set(`scriniarius:Document#persons`, $persons);
+  $document.set(`scriniarius:Document#tags`, concat($document.get(`scriniarius:Document#tags`), $tags).toSet());
+  $document.set(`scriniarius:Document#persons`, concat($document.get(`scriniarius:Document#persons`), $persons).toSet());
   $document.set(`scriniarius:Document#dossiers`, concat($present, $filed).toSet());
+  $document.set(`scriniarius:Document#filedDossiers`, $filed.filter(d -> $present.filter(p -> $p == $d).isEmpty()).toSet());
   $document.set(`scriniarius:Document#amount`, $reading["amount"]);
   $document.set(`scriniarius:Document#currency`, $reading["currency"]);
   $document.set(`scriniarius:Document#reference`, $reading["reference"]);
