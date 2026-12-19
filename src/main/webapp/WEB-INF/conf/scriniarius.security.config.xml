@@ -3,9 +3,9 @@
 <!--
 	Who works with what.
 
-	Every user works with the correspondents, the tags, the scanners and the dossiers that are not
-	restricted. A restricted dossier is left to its members; a dossier below it that is not
-	restricted itself follows it. A document is accessible to whoever may access one of its dossiers,
+	Every user works with the correspondents, the tags, the scanners and the dossiers without
+	members. A dossier with members is left to these; a dossier without members below it follows
+	it. A document is accessible to whoever may access one of its dossiers,
 	and to the user who added it. Every user sees the accounts, to name persons and members.
 -->
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
@@ -44,7 +44,7 @@
 						<access-parent>
 							<any-of>
 								<self/>
-								<script expr="dossier -> if($dossier.get(`scriniarius:Dossier#restricted`), null, $dossier.get(`scriniarius:Dossier#parent`) || `scriniarius#ROOT`)"/>
+								<script expr="dossier -> if($dossier.get(`scriniarius:Dossier#members`).isEmpty(), $dossier.get(`scriniarius:Dossier#parent`) || `scriniarius#ROOT`, null)"/>
 							</any-of>
 						</access-parent>
 					</class>
@@ -99,6 +99,13 @@
 						<rule id="scriniarius.UsersOfScanners"
 							inherit="true"
 							meta-element="scan:ScannerProfile"
+							role="SecurityStructure.user"
+						>
+							<group-with-name name="user"/>
+						</rule>
+						<rule id="scriniarius.UsersOfScannerPreferences"
+							inherit="true"
+							meta-element="scan:ScannerPreference"
 							role="SecurityStructure.user"
 						>
 							<group-with-name name="user"/>

@@ -52,6 +52,21 @@
 					/>
 				</attributes>
 			</class>
+
+			<!-- The scanner a user scans with. -->
+			<class name="ScannerPreference">
+				<attributes>
+					<reference name="user"
+						kind="forwards"
+						mandatory="true"
+						type="tl.accounts:Person"
+					/>
+					<reference name="scanner"
+						kind="forwards"
+						type="ScannerProfile"
+					/>
+				</attributes>
+			</class>
 		</types>
 	</module>
 </model>

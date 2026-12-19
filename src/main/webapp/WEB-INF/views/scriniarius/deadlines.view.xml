@@ -8,54 +8,49 @@
 	<channels>
 		<channel name="document"/>
 	</channels>
-	<split-panel
-		orientation="horizontal"
-		resizable="true"
-	>
-		<panes>
-			<pane
-				min-size="320"
-				size="45"
-				unit="%"
-			>
-				<panel fill="true">
-					<title>
-						<en>Dates ahead</en>
-						<de>Anstehende Termine</de>
-					</title>
-					<table
-						filter-bar="true"
-						observed-types="scriniarius:Document"
-						selection="document"
-						types="scriniarius:Document"
-					>
-						<columns>
-							<column attribute="nextDate"
-								sort="ASC"
-							/>
-							<column attribute="name"/>
-							<column attribute="correspondent"/>
-							<column attribute="amount"/>
-							<column attribute="dueDate"/>
-							<column attribute="cancellationDate"/>
-							<column attribute="expiryDate"/>
-							<column attribute="keepUntil"/>
-						</columns>
-						<rows>all(`scriniarius:Document`).filter(d -> $d.get(`scriniarius:Document#nextDate`) != null)</rows>
-					</table>
-				</panel>
-			</pane>
-			<pane
-				size="55"
-				unit="%"
-			>
-				<view-ref view="scriniarius/document.view.xml">
-					<bind
-						channel="document"
-						to="document"
-					/>
-				</view-ref>
-			</pane>
-		</panes>
-	</split-panel>
+	<adaptive-detail selection="document">
+		<home-label>
+			<en>Dates</en>
+			<de>Termine</de>
+		</home-label>
+		<selector
+			min-size="320"
+			size="42"
+		>
+			<panel fill="true">
+				<title>
+					<en>Dates ahead</en>
+					<de>Anstehende Termine</de>
+				</title>
+				<table
+					filter-bar="true"
+					observed-types="scriniarius:Document"
+					selection="document"
+					types="scriniarius:Document"
+				>
+					<columns>
+						<column attribute="nextDate"
+							sort="ASC"
+						/>
+						<column attribute="name"/>
+						<column attribute="correspondent"/>
+						<column attribute="amount"/>
+						<column attribute="dueDate"/>
+						<column attribute="cancellationDate"/>
+						<column attribute="expiryDate"/>
+						<column attribute="keepUntil"/>
+					</columns>
+					<rows>all(`scriniarius:Document`).filter(d -> $d.get(`scriniarius:Document#nextDate`) != null)</rows>
+				</table>
+			</panel>
+		</selector>
+		<detail>
+			<view-ref view="scriniarius/document.view.xml">
+				<bind
+					channel="document"
+					to="document"
+				/>
+			</view-ref>
+		</detail>
+	</adaptive-detail>
 </view>

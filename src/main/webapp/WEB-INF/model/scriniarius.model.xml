@@ -12,7 +12,7 @@
 			</singletons>
 		</annotations>
 		<types>
-			<!-- What all users share: a dossier that is not restricted is as accessible as the household. -->
+			<!-- What all users share: a dossier without members is as accessible as the household. -->
 			<class name="Household"/>
 
 			<enum name="DocumentKind">
@@ -109,12 +109,9 @@
 						type="tl.core:Boolean"
 					/>
 					<!--
-						A restricted dossier and its documents are visible to its members only; any
-						other dossier is shared by the household.
+						A dossier with members and its documents are visible to these only; a dossier
+						without members is shared by the household.
 					-->
-					<property name="restricted"
-						type="tl.core:Boolean"
-					/>
 					<reference name="members"
 						kind="forwards"
 						multiple="true"
@@ -279,6 +276,16 @@
 					<property name="keepUntil"
 						type="tl.core:Date"
 					/>
+					<!-- The dossiers the filing put the document into, which the next filing replaces. -->
+					<reference name="filedDossiers"
+						kind="forwards"
+						multiple="true"
+						type="Dossier"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
 					<!-- The earlier document with the same content, as the filing found it. -->
 					<reference name="duplicateOf"
 						kind="forwards"
