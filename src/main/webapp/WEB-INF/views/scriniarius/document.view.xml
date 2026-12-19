@@ -35,7 +35,10 @@
 				size="50"
 				unit="%"
 			>
-				<panel maximizable="true">
+				<panel
+					maximizable="true"
+					minimizable="true"
+				>
 					<title>
 						<en>Document</en>
 						<de>Dokument</de>
@@ -59,7 +62,7 @@
 								</with-result>
 							</execute-script>
 						</generic-command>
-						<generic-command key="F8"
+						<generic-command
 							image="css:bi bi-file-earmark-plus"
 							inputs="document, scanner"
 							placement="TOOLBAR"
@@ -219,6 +222,7 @@
 				<panel
 					detachable="true"
 					maximizable="true"
+					minimizable="true"
 				>
 					<title>
 						<en>Preview</en>

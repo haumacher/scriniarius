@@ -13,7 +13,10 @@
 			min-size="320"
 			size="50"
 		>
-			<panel fill="true">
+			<panel
+				fill="true"
+				minimizable="true"
+			>
 				<title>
 					<en>Scanners</en>
 					<de>Scanner</de>
@@ -80,7 +83,7 @@
 			</panel>
 		</selector>
 		<detail>
-			<panel>
+			<panel minimizable="true">
 				<title>
 					<en>Scanner</en>
 					<de>Scanner</de>
