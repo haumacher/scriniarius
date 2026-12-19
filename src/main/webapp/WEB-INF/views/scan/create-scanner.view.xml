@@ -23,6 +23,7 @@
 			<field attribute="device"/>
 			<field attribute="resolution"/>
 			<field attribute="mode"/>
+			<field attribute="feeder"/>
 			<field attribute="options"/>
 			<commands>
 				<generic-command

@@ -60,12 +60,12 @@
 
 					<configured-script name="scanWith">
 						<label>
-							<en>Scan a page with a scanner</en>
-							<de>Seite mit einem Scanner scannen</de>
+							<en>Scan with a scanner</en>
+							<de>Mit einem Scanner scannen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Scans the page lying on the given scanner with its settings. The result is the page as a picture.</p>]]></en>
-							<de><![CDATA[<p>Scannt die Seite, die auf dem gegebenen Scanner liegt, mit dessen Einstellungen. Das Ergebnis ist die Seite als Bild.</p>]]></de>
+							<en><![CDATA[<p>Scans with the given scanner and its settings: all sheets lying in its feeder, if it has one, the page lying on it otherwise. The result is the list of the pages as pictures.</p>]]></en>
+							<de><![CDATA[<p>Scannt mit dem gegebenen Scanner und dessen Einstellungen: alle Blätter in seinem Einzug, wenn er einen hat, sonst die aufliegende Seite. Das Ergebnis ist die Liste der Seiten als Bilder.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="scanner"
@@ -78,16 +78,21 @@
 								</description>
 							</parameter>
 						</parameters>
-						<implementation><![CDATA[scanPage(
-  $scanner.get(`scan:ScannerProfile#device`),
-  $scanner.get(`scan:ScannerProfile#resolution`),
-  switch ($scanner.get(`scan:ScannerProfile#mode`)) {
+						<implementation><![CDATA[{
+  device = $scanner.get(`scan:ScannerProfile#device`);
+  resolution = $scanner.get(`scan:ScannerProfile#resolution`);
+  mode = switch ($scanner.get(`scan:ScannerProfile#mode`)) {
     `scan:ScanMode#Color`: "Color";
     `scan:ScanMode#Gray`: "Gray";
     `scan:ScanMode#Lineart`: "Lineart";
     default: null;
-  },
-  $scanner.get(`scan:ScannerProfile#options`))]]></implementation>
+  };
+  feeder = $scanner.get(`scan:ScannerProfile#feeder`);
+  options = $scanner.get(`scan:ScannerProfile#options`);
+  if($feeder == null || $feeder.isEmpty(),
+    [scanPage($device, $resolution, $mode, $options)],
+    scanStack($device, $resolution, $mode, $feeder, $options));
+}]]></implementation>
 					</configured-script>
 
 					<configured-script name="scanPdf">

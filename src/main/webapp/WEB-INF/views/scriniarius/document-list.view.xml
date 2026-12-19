@@ -2,7 +2,7 @@
 
 <!--
 	A table of the documents in the "rows" channel, writing the selected one into the "selection"
-	channel, with the commands adding documents: scanning a page as a new document and uploading
+	channel, with the commands adding documents: scanning the page on the scanner or the stack in its feeder as a new document and uploading
 	files. Each added document is read and filed by the language model in the background; a
 	reading that ends after a further page was added is dropped, since the filing of that page
 	follows. While the "dossier" channel holds a dossier, a document added is put into that dossier
@@ -49,7 +49,7 @@
 					<else>
 						<start-job job="scanning">
 							<function>scanWith($scanner)</function>
-							<with-result as="page">
+							<with-result as="scanned">
 								<with-transaction>
 									<commitMessage>
 										<en>Scanned a document.</en>
@@ -59,8 +59,8 @@
 			name = "Scan " + dateFormat("yyyy-MM-dd HH:mm").format(now());
 			doc = new(`scriniarius:Document`);
 			$doc.set(`scriniarius:Document#name`, $name);
-			$doc.set(`scriniarius:Document#pages`, [new(`scriniarius:Page`)..set(`scriniarius:Page#image`, $page)]);
-			$doc.set(`scriniarius:Document#file`, scanPdf([$page], $name));
+			$doc.set(`scriniarius:Document#pages`, $scanned.map(image -> new(`scriniarius:Page`)..set(`scriniarius:Page#image`, $image)));
+			$doc.set(`scriniarius:Document#file`, scanPdf($scanned, $name));
 			$doc.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
 			if($dossier != null, $doc.set(`scriniarius:Document#dossiers`, [$dossier]));
 			$doc;

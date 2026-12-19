@@ -16,7 +16,7 @@
 			<!-- The settings one scanner is called with. -->
 			<class name="ScannerProfile">
 				<annotations>
-					<main-properties properties="name,device,resolution,mode"/>
+					<main-properties properties="name,device,resolution,mode,feeder"/>
 				</annotations>
 				<attributes>
 					<property name="name"
@@ -46,6 +46,13 @@
 							</default-value>
 						</annotations>
 					</reference>
+					<!--
+						The name of the document feeder among the sources of the device, e.g. "ADF Duplex".
+						With a feeder, a scan takes all sheets lying in it.
+					-->
+					<property name="feeder"
+						type="tl.core:String"
+					/>
 					<!-- Further options of "scanimage", separated by spaces, e.g. "-x 210 -y 297". -->
 					<property name="options"
 						type="tl.core:String"
