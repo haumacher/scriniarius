@@ -85,10 +85,11 @@
 	entries: $rows
 		.map(d -> $d.get(`scriniarius:Document#file`))
 		.filter(f -> $f != null)
-		.map(f -> zipEntry(contents: $f)))]]></function></execute-script>
-							<with-result>
-								<download/>
-							</with-result>
+		.map(f -> zipEntry(contents: $f)))]]></function>
+								<with-result>
+									<download/>
+								</with-result>
+							</execute-script>
 						</generic-command>
 						<generic-command
 							clique="more"
