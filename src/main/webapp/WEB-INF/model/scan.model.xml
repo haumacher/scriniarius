@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The scanners of the installation. The module is independent of the types of the application:
+	a scanner profile only says how a scanner is called, and the scan command results in a file.
+-->
+<model xmlns="http://www.top-logic.com/ns/dynamic-types/6.0">
+	<module name="scan">
+		<types>
+			<enum name="ScanMode">
+				<classifier name="Color"/>
+				<classifier name="Gray"/>
+				<classifier name="Lineart"/>
+			</enum>
+
+			<!-- The settings one scanner is called with. -->
+			<class name="ScannerProfile">
+				<annotations>
+					<main-properties properties="name,device,resolution,mode"/>
+				</annotations>
+				<attributes>
+					<property name="name"
+						mandatory="true"
+						type="tl.core:String"
+					/>
+					<!-- The device name as "scanimage -L" lists it; empty for the default device. -->
+					<property name="device"
+						type="tl.core:String"
+					/>
+					<property name="resolution"
+						type="tl.core:Integer"
+					>
+						<annotations>
+							<default-value>
+								<int value="300"/>
+							</default-value>
+						</annotations>
+					</property>
+					<reference name="mode"
+						kind="forwards"
+						type="ScanMode"
+					>
+						<annotations>
+							<default-value>
+								<classifier value="Color"/>
+							</default-value>
+						</annotations>
+					</reference>
+					<!-- Further options of "scanimage", separated by spaces, e.g. "-x 210 -y 297". -->
+					<property name="options"
+						type="tl.core:String"
+					/>
+				</attributes>
+			</class>
+		</types>
+	</module>
+</model>

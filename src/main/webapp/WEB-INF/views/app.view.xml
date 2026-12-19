@@ -3,9 +3,8 @@
 <!--
 	The application shell of tl-layout-view, extended by a same-path overlay naming the application in
 	the app bar and the header of the sidebar; the footer of the sidebar keeps the TopLogic credit.
-	The sidebar items leading to the pages of the application go into the application section of the
-	shell: <section id="application"> <nav-item id="..."> ... </nav-item> </section> among the items
-	of the sidebar.
+	The sidebar items leading to the pages of the application stand in the application section of
+	the shell.
 
 	The item "albert" shows the chat page of the assistant Albert that tl-chat ships
 	(tl-chat/albert.view.xml). To change the page, write a same-path overlay
@@ -31,6 +30,69 @@
 		</header-collapsed>
 		<items>
 			<section id="application">
+				<nav-item id="unfiled"
+					icon="css:bi bi-inbox"
+				>
+					<label>
+						<en>Unfiled</en>
+						<de>Nicht abgelegt</de>
+					</label>
+					<view-ref view="scriniarius/unfiled.view.xml"/>
+				</nav-item>
+				<nav-item id="dossiers"
+					icon="css:bi bi-folder2-open"
+				>
+					<label>
+						<en>Dossiers</en>
+						<de>Akten</de>
+					</label>
+					<view-ref view="scriniarius/dossiers.view.xml"/>
+				</nav-item>
+				<nav-item id="documents"
+					icon="css:bi bi-files"
+				>
+					<label>
+						<en>Documents</en>
+						<de>Dokumente</de>
+					</label>
+					<view-ref view="scriniarius/documents.view.xml"/>
+				</nav-item>
+				<nav-item id="deadlines"
+					icon="css:bi bi-calendar-event"
+				>
+					<label>
+						<en>Dates</en>
+						<de>Termine</de>
+					</label>
+					<view-ref view="scriniarius/deadlines.view.xml"/>
+				</nav-item>
+				<nav-item id="correspondents"
+					icon="css:bi bi-building"
+				>
+					<label>
+						<en>Correspondents</en>
+						<de>Korrespondenten</de>
+					</label>
+					<view-ref view="scriniarius/correspondents.view.xml"/>
+				</nav-item>
+				<nav-item id="tags"
+					icon="css:bi bi-tags"
+				>
+					<label>
+						<en>Tags</en>
+						<de>Schlagwörter</de>
+					</label>
+					<view-ref view="scriniarius/tags.view.xml"/>
+				</nav-item>
+				<nav-item id="scanners"
+					icon="css:bi bi-printer"
+				>
+					<label>
+						<en>Scanners</en>
+						<de>Scanner</de>
+					</label>
+					<view-ref view="scan/scanners.view.xml"/>
+				</nav-item>
 				<nav-item id="albert"
 					icon="css:bi bi-chat-dots"
 				>

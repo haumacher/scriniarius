@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<view>
+	<channels>
+		<channel name="selected"/>
+	</channels>
+	<split-panel
+		orientation="horizontal"
+		resizable="true"
+	>
+		<panes>
+			<pane
+				min-size="320"
+				size="50"
+				unit="%"
+			>
+				<panel fill="true">
+					<title>
+						<en>Scanners</en>
+						<de>Scanner</de>
+					</title>
+					<commands>
+						<generic-command
+							image="css:bi bi-plus-lg"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>New scanner</en>
+								<de>Neuer Scanner</de>
+							</label>
+							<access>
+								<create type="scan:ScannerProfile"/>
+							</access>
+							<with-transaction>
+								<execute-script function="{ created = new(`scan:ScannerProfile`); $created.set(`scan:ScannerProfile#name`, #('New scanner'@en, 'Neuer Scanner'@de).translate()); $created; }"/>
+								<with-result>
+									<write-channel name="selected"/>
+								</with-result>
+							</with-transaction>
+						</generic-command>
+						<generic-command
+							clique="more"
+							image="css:bi bi-trash"
+							inputs="selected"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Delete</en>
+								<de>Löschen</de>
+							</label>
+							<executability>
+								<null-input-disabled/>
+							</executability>
+							<delete-object/>
+							<write-channel
+								clear="true"
+								name="selected"
+							/>
+						</generic-command>
+					</commands>
+					<table
+						filter-bar="true"
+						observed-types="scan:ScannerProfile"
+						selection="selected"
+						types="scan:ScannerProfile"
+					>
+						<columns>
+							<column attribute="name"/>
+							<column attribute="device"/>
+							<column attribute="resolution"/>
+							<column attribute="mode"/>
+						</columns>
+						<rows>all(`scan:ScannerProfile`)</rows>
+					</table>
+				</panel>
+			</pane>
+			<pane
+				size="50"
+				unit="%"
+			>
+				<panel>
+					<title>
+						<en>Scanner</en>
+						<de>Scanner</de>
+					</title>
+					<form
+						input="selected"
+						label-position="side"
+						max-columns="1"
+						with-inset="true"
+					>
+						<field attribute="name"/>
+						<field attribute="device"/>
+						<field attribute="resolution"/>
+						<field attribute="mode"/>
+						<field attribute="options"/>
+					</form>
+				</panel>
+			</pane>
+		</panes>
+	</split-panel>
+</view>

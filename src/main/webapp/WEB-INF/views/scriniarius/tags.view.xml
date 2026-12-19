@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<view>
+	<channels>
+		<channel name="selected"/>
+	</channels>
+	<split-panel
+		orientation="horizontal"
+		resizable="true"
+	>
+		<panes>
+			<pane
+				min-size="320"
+				size="50"
+				unit="%"
+			>
+				<panel fill="true">
+					<title>
+						<en>Tags</en>
+						<de>Schlagwörter</de>
+					</title>
+					<commands>
+						<generic-command
+							image="css:bi bi-plus-lg"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>New tag</en>
+								<de>Neues Schlagwort</de>
+							</label>
+							<access>
+								<create type="scriniarius:Tag"/>
+							</access>
+							<with-transaction>
+								<execute-script function="{ created = new(`scriniarius:Tag`); $created.set(`scriniarius:Tag#name`, #('New tag'@en, 'Neues Schlagwort'@de).translate()); $created; }"/>
+								<with-result>
+									<write-channel name="selected"/>
+								</with-result>
+							</with-transaction>
+						</generic-command>
+						<generic-command
+							clique="more"
+							image="css:bi bi-trash"
+							inputs="selected"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Delete</en>
+								<de>Löschen</de>
+							</label>
+							<executability>
+								<null-input-disabled/>
+							</executability>
+							<delete-object/>
+							<write-channel
+								clear="true"
+								name="selected"
+							/>
+						</generic-command>
+					</commands>
+					<table
+						filter-bar="true"
+						observed-types="scriniarius:Tag"
+						selection="selected"
+						types="scriniarius:Tag"
+					>
+						<columns>
+							<column attribute="name"/>
+						</columns>
+						<rows>all(`scriniarius:Tag`)</rows>
+					</table>
+				</panel>
+			</pane>
+			<pane
+				size="50"
+				unit="%"
+			>
+				<panel>
+					<title>
+						<en>Tag</en>
+						<de>Schlagwort</de>
+					</title>
+					<form
+						input="selected"
+						label-position="side"
+						max-columns="1"
+						with-inset="true"
+					>
+						<field attribute="name"/>
+					</form>
+				</panel>
+			</pane>
+		</panes>
+	</split-panel>
+</view>

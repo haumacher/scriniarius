@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The document in the "document" channel: its describing attributes in a form beside the preview
+	of its file - a picture in the image element, a PDF file in the PDF viewer.
+-->
+<view>
+	<channels>
+		<channel name="document"
+			type="scriniarius:Document"
+		/>
+		<derived-channel name="file"
+			expr="$document.get(`scriniarius:Document#file`)"
+			inputs="document"
+		/>
+		<derived-channel name="contentType"
+			expr="if($document == null || $document.get(`scriniarius:Document#file`) == null, null, binaryContentType($document.get(`scriniarius:Document#file`)))"
+			inputs="document"
+		/>
+	</channels>
+	<split-panel
+		orientation="horizontal"
+		resizable="true"
+	>
+		<panes>
+			<pane
+				min-size="320"
+				size="40"
+				unit="%"
+			>
+				<panel maximizable="true">
+					<title>
+						<en>Document</en>
+						<de>Dokument</de>
+					</title>
+					<form
+						input="document"
+						label-position="side"
+						max-columns="1"
+						with-inset="true"
+					>
+						<field attribute="name"/>
+						<field attribute="documentDate"/>
+						<field attribute="kind"/>
+						<field attribute="correspondent"/>
+						<field attribute="dossiers"/>
+						<field attribute="persons"/>
+						<field attribute="tags"/>
+						<field attribute="summary"/>
+						<group
+							border="subtle"
+							collapsible="true"
+						>
+							<label>
+								<en>Amount and dates</en>
+								<de>Betrag und Termine</de>
+							</label>
+							<field attribute="amount"/>
+							<field attribute="currency"/>
+							<field attribute="reference"/>
+							<field attribute="dueDate"/>
+							<field attribute="cancellationDate"/>
+							<field attribute="expiryDate"/>
+							<field attribute="keepUntil"/>
+						</group>
+						<group
+							border="subtle"
+							collapsed="true"
+							collapsible="true"
+						>
+							<label>
+								<en>More</en>
+								<de>Weiteres</de>
+							</label>
+							<field attribute="paperLocation"/>
+							<field attribute="notes"/>
+							<field attribute="file"/>
+							<field attribute="filingState"/>
+							<field attribute="filingMessage"/>
+							<field attribute="owner"/>
+							<field attribute="added"/>
+							<field attribute="fullText"/>
+						</group>
+					</form>
+				</panel>
+			</pane>
+			<pane
+				min-size="360"
+				size="60"
+				unit="%"
+			>
+				<panel
+					detachable="true"
+					maximizable="true"
+				>
+					<title>
+						<en>Preview</en>
+						<de>Vorschau</de>
+					</title>
+					<switch input="contentType">
+						<case test="$contentType != null &amp;&amp; $contentType.stringStartsWith('image/')">
+							<image input="file">
+								<alt>
+									<en>The scanned page.</en>
+									<de>Die gescannte Seite.</de>
+								</alt>
+							</image>
+						</case>
+						<case test="$contentType != null &amp;&amp; $contentType.stringStartsWith('application/pdf')">
+							<pdf input="file"/>
+						</case>
+						<case test="$contentType != null">
+							<inset>
+								<fields>
+									<value-input
+										readonly="true"
+										type="tl.core:Binary"
+										value="file"
+									>
+										<label>
+											<en>File</en>
+											<de>Datei</de>
+										</label>
+									</value-input>
+								</fields>
+							</inset>
+						</case>
+						<default>
+							<inset>
+								<text>
+									<label>
+										<en>No document selected.</en>
+										<de>Kein Dokument gewählt.</de>
+									</label>
+								</text>
+							</inset>
+						</default>
+					</switch>
+				</panel>
+			</pane>
+		</panes>
+	</split-panel>
+</view>
