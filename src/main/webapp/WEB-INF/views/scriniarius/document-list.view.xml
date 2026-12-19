@@ -219,6 +219,7 @@
 				/>
 			</generic-command>
 		</commands>
+		<job-status input="scanning"/>
 		<table
 			filter-bar="true"
 			inputs="rows"

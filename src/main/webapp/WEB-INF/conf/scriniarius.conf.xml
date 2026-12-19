@@ -3,5 +3,7 @@
 <!-- Main configuration file -->
 <root>
 	<alias>
+		<!-- The directory with the files of the embedding model of the search over the documents. -->
+		<entry name="%AI_INDEX_MODEL_DIR%" value="${env:tl_ai_index_model_dir:%VAR_PATH%/models/snowflake-arctic-embed-m-v2.0}"/>
 	</alias>
 </root>
