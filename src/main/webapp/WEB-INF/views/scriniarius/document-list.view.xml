@@ -55,6 +55,10 @@
 						<start-job job="scanning">
 							<function>scanWith($scanner)</function>
 							<with-result as="scanned">
+								<write-channel
+									clear="true"
+									name="scanning"
+								/>
 								<with-transaction>
 									<commitMessage>
 										<en>Scanned a document.</en>
@@ -115,6 +119,10 @@
 				<start-job job="scanning">
 					<function>scanWith($scanner)</function>
 					<with-result as="scanned">
+						<write-channel
+							clear="true"
+							name="scanning"
+						/>
 						<with-transaction>
 							<commitMessage>
 								<en>Scanned a further page.</en>
@@ -218,6 +226,10 @@
 				<start-job job="scanning">
 					<function>scanSheets($scanner)</function>
 					<with-result as="sheets">
+						<write-channel
+							clear="true"
+							name="scanning"
+						/>
 						<with-transaction>
 							<commitMessage>
 								<en>Scanned documents.</en>
