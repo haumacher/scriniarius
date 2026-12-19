@@ -78,6 +78,10 @@
 							<start-job job="scanning">
 								<function>scanWith($scanner)</function>
 								<with-result as="scanned">
+									<write-channel
+										clear="true"
+										name="scanning"
+									/>
 									<with-transaction>
 										<commitMessage>
 											<en>Scanned a further page.</en>
@@ -94,6 +98,7 @@
 									</with-transaction>
 									<start-job job="filing">
 										<function><![CDATA[{
+				$job.jobMessage(#('The document is being read.'@en, 'Das Dokument wird gelesen.'@de));
 				pages = $document.get(`scriniarius:Document#pages`).size();
 				reading = try(scriniariusRead($document), msg -> { "error": toString($msg) });
 				{ "pages": $pages, "reading": $reading };
@@ -106,6 +111,10 @@
 												</commitMessage>
 												<execute-script function="if($read['pages'] == $document.get(`scriniarius:Document#pages`).size(), scriniariusFile($document, $read['reading']), $document)"/>
 											</with-transaction>
+											<write-channel
+												clear="true"
+												name="filing"
+											/>
 										</with-result>
 									</start-job>
 								</with-result>
@@ -124,8 +133,16 @@
 							<executability>
 								<null-input-disabled/>
 							</executability>
+							<with-transaction>
+								<commitMessage>
+									<en>Filing the document again.</en>
+									<de>Dokument wird erneut abgelegt.</de>
+								</commitMessage>
+								<execute-script function="$document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`)"/>
+							</with-transaction>
 							<start-job job="filing">
 								<function><![CDATA[{
+				$job.jobMessage(#('The document is being read.'@en, 'Das Dokument wird gelesen.'@de));
 				pages = $document.get(`scriniarius:Document#pages`).size();
 				reading = try(scriniariusRead($document), msg -> { "error": toString($msg) });
 				{ "pages": $pages, "reading": $reading };
@@ -138,6 +155,10 @@
 										</commitMessage>
 										<execute-script function="if($read['pages'] == $document.get(`scriniarius:Document#pages`).size(), scriniariusFile($document, $read['reading']), $document)"/>
 									</with-transaction>
+									<write-channel
+										clear="true"
+										name="filing"
+									/>
 								</with-result>
 							</start-job>
 						</generic-command>
@@ -162,6 +183,7 @@
 						</generic-command>
 					</commands>
 					<job-status input="scanning"/>
+					<job-status input="filing"/>
 					<form
 						input="document"
 						label-position="side"
