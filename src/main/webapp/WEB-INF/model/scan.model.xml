@@ -53,6 +53,16 @@
 					<property name="feeder"
 						type="tl.core:String"
 					/>
+					<!-- Whether blank pages of a stack from the feeder are left out. -->
+					<property name="skipBlankPages"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<default-value>
+								<boolean value="true"/>
+							</default-value>
+						</annotations>
+					</property>
 					<!-- Further options of "scanimage", separated by spaces, e.g. "-x 210 -y 297". -->
 					<property name="options"
 						type="tl.core:String"

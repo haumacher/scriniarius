@@ -64,8 +64,8 @@
 							<de>Mit einem Scanner scannen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Scans with the given scanner and its settings: all sheets lying in its feeder, if it has one, the page lying on it otherwise. The result is the list of the pages as pictures.</p>]]></en>
-							<de><![CDATA[<p>Scannt mit dem gegebenen Scanner und dessen Einstellungen: alle Blätter in seinem Einzug, wenn er einen hat, sonst die aufliegende Seite. Das Ergebnis ist die Liste der Seiten als Bilder.</p>]]></de>
+							<en><![CDATA[<p>Scans with the given scanner and its settings: all sheets lying in its feeder, if it has one, the page lying on it otherwise. Blank pages of a stack are left out, if the scanner is set so. The result is the list of the pages as pictures.</p>]]></en>
+							<de><![CDATA[<p>Scannt mit dem gegebenen Scanner und dessen Einstellungen: alle Blätter in seinem Einzug, wenn er einen hat, sonst die aufliegende Seite. Leere Seiten eines Stapels werden ausgelassen, wenn der Scanner so eingestellt ist. Das Ergebnis ist die Liste der Seiten als Bilder.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="scanner"
@@ -91,7 +91,12 @@
   options = $scanner.get(`scan:ScannerProfile#options`);
   if($feeder == null || $feeder.isEmpty(),
     [scanPage($device, $resolution, $mode, $options)],
-    scanStack($device, $resolution, $mode, $feeder, $options));
+    {
+      stack = scanStack($device, $resolution, $mode, $feeder, $options);
+      pages = if($scanner.get(`scan:ScannerProfile#skipBlankPages`) == true, $stack.filter(page -> !scanBlank($page)), $stack);
+      if($pages.isEmpty(), throw(#('All {0} scanned pages are blank.'@en, 'Alle {0} gescannten Seiten sind leer.'@de).fill($stack.size())));
+      $pages;
+    });
 }]]></implementation>
 					</configured-script>
 

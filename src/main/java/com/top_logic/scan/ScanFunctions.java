@@ -1,7 +1,9 @@
 package com.top_logic.scan;
 
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -10,7 +12,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import javax.imageio.ImageIO;
 
 import com.top_logic.basic.StringServices;
 import com.top_logic.basic.config.annotation.Label;
@@ -18,6 +23,7 @@ import com.top_logic.basic.config.annotation.Mandatory;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.model.search.expr.config.operations.ScriptPrefix;
+import com.top_logic.model.search.expr.config.operations.SideEffectFree;
 import com.top_logic.model.search.expr.config.operations.TLScriptFunctions;
 import com.top_logic.util.error.TopLogicException;
 
@@ -48,7 +54,22 @@ public class ScanFunctions extends TLScriptFunctions {
 	/** The time in seconds after which the scan of a stack of sheets is given up. */
 	public static final int STACK_TIMEOUT_SECONDS = 1800;
 
+	/** The share of dark points from which on a page is not blank, if none is given. */
+	public static final double DEFAULT_BLANK_SHARE = 0.0002;
+
 	private static final int DEFAULT_RESOLUTION = 300;
+
+	/** The share of the width and height of a page left out at each edge when looking for writing. */
+	private static final double BLANK_MARGIN = 0.08;
+
+	/** Every how many points in each direction a page is looked at when looking for writing. */
+	private static final int BLANK_STEP = 3;
+
+	/** The brightness, of 255, below which a point is dark. */
+	private static final int DARK_BRIGHTNESS = 128;
+
+	/** An option among the further options: a word, in which double quotes enclose parts with spaces. */
+	private static final Pattern OPTION = Pattern.compile("(?:[^\\s\"]|\"[^\"]*\")+");
 
 	/** A value passed to the scan program: no option of its own, no control character. */
 	private static final Pattern PLAIN_VALUE = Pattern.compile("[^-\\p{Cntrl}][^\\p{Cntrl}]*");
@@ -70,7 +91,7 @@ public class ScanFunctions extends TLScriptFunctions {
 	 *        <code>Lineart</code>. Without a value, the default of the scanner.
 	 * @param options
 	 *        Further options of <code>scanimage</code>, separated by spaces, for example
-	 *        <code>-x 210 -y 297</code>.
+	 *        <code>-x 210 -y 297</code>. A value with spaces is written in double quotes.
 	 * @return The scanned page as a JPEG picture.
 	 */
 	@Label("Scan a page")
@@ -110,7 +131,8 @@ public class ScanFunctions extends TLScriptFunctions {
 	 *        <code>scanimage --help</code> lists them for the device, for example <code>ADF</code>
 	 *        or <code>ADF Duplex</code>.
 	 * @param options
-	 *        Further options of <code>scanimage</code>, separated by spaces.
+	 *        Further options of <code>scanimage</code>, separated by spaces. A value with spaces is written
+	 *        in double quotes.
 	 * @return The scanned pages as JPEG pictures, in the order of the stack.
 	 */
 	@Label("Scan a stack of sheets")
@@ -141,6 +163,55 @@ public class ScanFunctions extends TLScriptFunctions {
 		}
 	}
 
+	/**
+	 * Whether a scanned page is blank: practically nothing is written on it.
+	 *
+	 * <p>
+	 * The page counts as blank, if less than the given share of its points is dark. A margin of the
+	 * page is not looked at, so that punch holes and the shadow of the paper edge do not count.
+	 * </p>
+	 *
+	 * <p>
+	 * Example: <code>$pages.filter(page -> !scanBlank($page))</code>
+	 * </p>
+	 *
+	 * @param page
+	 *        The page as a picture.
+	 * @param share
+	 *        The share of dark points from which on a page is not blank. Without a value, 0.0002: a
+	 *        single written word is enough.
+	 * @return Whether the page is blank.
+	 */
+	@SideEffectFree
+	@Label("Whether a scanned page is blank")
+	public static boolean blank(@Mandatory BinaryData page, Double share) {
+		BufferedImage image;
+		try (InputStream in = page.getStream()) {
+			image = ImageIO.read(in);
+		} catch (IOException ex) {
+			throw new TopLogicException(I18NConstants.ERROR_SCAN_FAILED__MSG.fill(ex.getMessage()), ex);
+		}
+		if (image == null) {
+			throw new TopLogicException(I18NConstants.ERROR_NO_PICTURE__NAME.fill(page.getName()));
+		}
+		int marginX = (int) (image.getWidth() * BLANK_MARGIN);
+		int marginY = (int) (image.getHeight() * BLANK_MARGIN);
+		long points = 0;
+		long dark = 0;
+		for (int y = marginY; y < image.getHeight() - marginY; y += BLANK_STEP) {
+			for (int x = marginX; x < image.getWidth() - marginX; x += BLANK_STEP) {
+				int rgb = image.getRGB(x, y);
+				int brightness = (((rgb >> 16) & 0xFF) * 299 + ((rgb >> 8) & 0xFF) * 587 + (rgb & 0xFF) * 114) / 1000;
+				points++;
+				if (brightness < DARK_BRIGHTNESS) {
+					dark++;
+				}
+			}
+		}
+		double limit = share == null ? DEFAULT_BLANK_SHARE : share.doubleValue();
+		return points == 0 || ((double) dark) / points < limit;
+	}
+
 	private static List<String> command(String device, Double resolution, String mode, String options) {
 		List<String> command = new ArrayList<>();
 		command.add(SCAN_COMMAND);
@@ -154,8 +225,9 @@ public class ScanFunctions extends TLScriptFunctions {
 		}
 		command.add("--format=jpeg");
 		if (!StringServices.isEmpty(options)) {
-			for (String option : options.trim().split("\\s+")) {
-				command.add(option);
+			Matcher option = OPTION.matcher(options);
+			while (option.find()) {
+				command.add(option.group().replace("\"", ""));
 			}
 		}
 		return command;

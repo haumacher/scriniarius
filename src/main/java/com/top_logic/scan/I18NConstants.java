@@ -33,6 +33,12 @@ public class I18NConstants extends I18NConstantsBase {
 	 */
 	public static ResKey1 ERROR_INVALID_SCAN_OPTION__VALUE;
 
+	/**
+	 * @en The file "{0}" is not a picture.
+	 * @de Die Datei "{0}" ist kein Bild.
+	 */
+	public static ResKey1 ERROR_NO_PICTURE__NAME;
+
 	static {
 		initConstants(I18NConstants.class);
 	}
