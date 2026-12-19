@@ -149,9 +149,12 @@
 						<de>Dokument {0} hochgeladen.</de>
 					</commitMessage>
 					<execute-script><function><![CDATA[{
+	existing = scriniariusExisting($file);
+	if($existing != null, throw(#('The archive already has this file: {0}'@en, 'Diese Datei ist schon im Archiv: {0}'@de).fill(label($existing))));
 	doc = new(`scriniarius:Document`);
 	$doc.set(`scriniarius:Document#name`, label($file));
 	$doc.set(`scriniarius:Document#file`, $file);
+	$doc.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint($file));
 	$doc.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
 	if($dossier != null, $doc.set(`scriniarius:Document#dossiers`, [$dossier]));
 	$doc;

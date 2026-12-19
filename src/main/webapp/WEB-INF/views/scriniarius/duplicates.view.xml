@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- The documents the filing found to be a duplicate of an earlier one, beside the selected one. -->
+<view>
+	<channels>
+		<channel name="document"/>
+		<channel name="noDossier"/>
+		<derived-channel name="rows"
+			expr="all(`scriniarius:Document`).filter(d -> $d.get(`scriniarius:Document#duplicateOf`) != null)"
+			observed-types="scriniarius:Document"
+		/>
+	</channels>
+	<split-panel
+		orientation="horizontal"
+		resizable="true"
+	>
+		<panes>
+			<pane
+				min-size="320"
+				size="40"
+				unit="%"
+			>
+				<view-ref view="scriniarius/document-list.view.xml">
+					<bind
+						channel="rows"
+						to="rows"
+					/>
+					<bind
+						channel="selection"
+						to="document"
+					/>
+					<bind
+						channel="dossier"
+						to="noDossier"
+					/>
+				</view-ref>
+			</pane>
+			<pane
+				size="60"
+				unit="%"
+			>
+				<view-ref view="scriniarius/document.view.xml">
+					<bind
+						channel="document"
+						to="document"
+					/>
+				</view-ref>
+			</pane>
+		</panes>
+	</split-panel>
+</view>
