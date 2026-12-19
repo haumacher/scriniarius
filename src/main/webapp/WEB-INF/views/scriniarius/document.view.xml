@@ -184,6 +184,18 @@
 					</commands>
 					<job-status input="scanning"/>
 					<job-status input="filing"/>
+					<alert
+						inputs="document"
+						message-expr="$document.get(`scriniarius:Document#filingMessage`)"
+						observed-types="scriniarius:Document"
+						severity="error"
+						visible-if="$document != null and $document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#failed`"
+					>
+						<title>
+							<en>The document could not be read and filed.</en>
+							<de>Das Dokument konnte nicht gelesen und abgelegt werden.</de>
+						</title>
+					</alert>
 					<form
 						input="document"
 						label-position="side"
