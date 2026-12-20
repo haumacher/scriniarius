@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog telling the logged-in person how to open the application in a file manager. It shows
+	the invitation on the "model" channel, the result of webdavInvitation: the address, the login
+	name and, once "Create token" was pressed, the access token to enter as password.
+
+	Only the hash of a token is stored, so the token is shown this one time. The file manager reads
+	only: it shows what the person may see and changes nothing.
+-->
+<view>
+	<channels>
+		<channel name="model"/>
+		<derived-channel name="address"
+			expr="$model['address']"
+			inputs="model"
+		/>
+		<derived-channel name="davAddress"
+			expr="$model['davAddress']"
+			inputs="model"
+		/>
+		<derived-channel name="user"
+			expr="$model['user']"
+			inputs="model"
+		/>
+		<derived-channel name="token"
+			expr="$model['token']"
+			inputs="model"
+		/>
+	</channels>
+	<window
+		resizable="false"
+		width="520px"
+	>
+		<title>
+			<en>Open in the file manager</en>
+			<de>Im Dateimanager öffnen</de>
+		</title>
+		<inset>
+			<stack gap="default">
+				<text>
+					<label>
+						<en>The file manager of your computer shows what you may see here as folders and files, read-only. Connect it to the address below (Windows: "Map network drive"; macOS: Finder, "Connect to Server"; Linux: "Other locations", with the second address) and sign in with your login name and an access token as password.</en>
+						<de>Der Dateimanager Ihres Rechners zeigt das, was Sie hier sehen dürfen, als Ordner und Dateien an, schreibgeschützt. Verbinden Sie ihn mit der Adresse unten (Windows: „Netzlaufwerk verbinden“; macOS: Finder, „Mit Server verbinden“; Linux: „Andere Orte“, mit der zweiten Adresse) und melden Sie sich mit Ihrem Anmeldenamen und einem Zugriffstoken als Passwort an.</de>
+					</label>
+				</text>
+				<value-input
+					readonly="true"
+					type="tl.core:String"
+					value="address"
+				>
+					<label>
+						<en>Address</en>
+						<de>Adresse</de>
+					</label>
+				</value-input>
+				<value-input
+					readonly="true"
+					type="tl.core:String"
+					value="davAddress"
+				>
+					<label>
+						<en>Address (Linux)</en>
+						<de>Adresse (Linux)</de>
+					</label>
+				</value-input>
+				<value-input
+					readonly="true"
+					type="tl.core:String"
+					value="user"
+				>
+					<label>
+						<en>Login name</en>
+						<de>Anmeldename</de>
+					</label>
+				</value-input>
+				<switch input="token">
+					<case test="$token != null">
+						<stack gap="default">
+							<value-input
+								readonly="true"
+								type="tl.core:String"
+								value="token"
+							>
+								<label>
+									<en>Password (access token)</en>
+									<de>Passwort (Zugriffstoken)</de>
+								</label>
+							</value-input>
+							<text>
+								<label>
+									<en>Copy the token now: it is not shown again. You revoke it among the connected applications of the settings.</en>
+									<de>Kopieren Sie das Token jetzt: Es wird nicht wieder angezeigt. Sie widerrufen es unter den verbundenen Anwendungen der Einstellungen.</de>
+								</label>
+							</text>
+						</stack>
+					</case>
+				</switch>
+			</stack>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-key"
+					inputs="token"
+				>
+					<label>
+						<en>Create token</en>
+						<de>Token erzeugen</de>
+					</label>
+					<tooltip>
+						<en>Create an access token that allows a file manager to read, to be entered there as password</en>
+						<de>Ein Zugriffstoken anlegen, das einem Dateimanager das Lesen erlaubt und dort als Passwort einzugeben ist</de>
+					</tooltip>
+					<executability>
+						<visible-if expr="$token == null"/>
+					</executability>
+					<execute-script function="webdavInvitation(true)">
+						<with-result>
+							<write-channel name="model"/>
+						</with-result>
+					</execute-script>
+				</action>
+			</button>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-check-lg"
+				>
+					<label>
+						<en>Done</en>
+						<de>Fertig</de>
+					</label>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>
