@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog connecting the app ScanMe with the account of the logged-in person. It shows the
+	invitation on the "model" channel, the result of scanInboxInvitation: the address of the scan
+	inbox to type in, and the connect link to open on the device, as text and as QR code.
+
+	The dialog opens with a link without a token: the app then asks the person to sign in. "Link
+	with token" replaces it by a link holding a fresh personal access token, which connects the app
+	at once. Only the hash of a token is stored, so that link is shown this one time.
+-->
+<view>
+	<channels>
+		<channel name="model"/>
+		<derived-channel name="qr"
+			expr="$model['qr']"
+			inputs="model"
+		/>
+		<derived-channel name="link"
+			expr="$model['link']"
+			inputs="model"
+		/>
+		<derived-channel name="endpoint"
+			expr="$model['endpoint']"
+			inputs="model"
+		/>
+		<derived-channel name="token"
+			expr="$model['token']"
+			inputs="model"
+		/>
+	</channels>
+	<window
+		resizable="false"
+		width="460px"
+	>
+		<title>
+			<en>Connect ScanMe</en>
+			<de>ScanMe verbinden</de>
+		</title>
+		<inset>
+			<stack gap="default">
+				<switch input="token">
+					<case test="$token == null">
+						<text>
+							<label>
+								<en>Scan this QR code with the camera of the phone ScanMe is installed on, or enter the address in ScanMe. The app then asks you to sign in.</en>
+								<de>Scannen Sie diesen QR-Code mit der Kamera des Handys, auf dem ScanMe installiert ist, oder geben Sie die Adresse in ScanMe ein. Die App bittet Sie dann, sich anzumelden.</de>
+							</label>
+						</text>
+					</case>
+					<default>
+						<text>
+							<label>
+								<en>Scan this QR code with the camera of the phone ScanMe is installed on, or copy the link into ScanMe. The link holds an access token: it connects the app with your account at once, is shown this one time only, and must not get into other hands. You revoke the token among the connected applications of the settings.</en>
+								<de>Scannen Sie diesen QR-Code mit der Kamera des Handys, auf dem ScanMe installiert ist, oder kopieren Sie den Link in ScanMe. Der Link enthält ein Zugriffstoken: Er verbindet die App sofort mit Ihrem Konto, wird nur dieses eine Mal angezeigt und darf nicht in fremde Hände geraten. Sie widerrufen das Token unter den verbundenen Anwendungen der Einstellungen.</de>
+							</label>
+						</text>
+					</default>
+				</switch>
+				<stack align="center">
+					<image
+						fit="contain"
+						height="320px"
+						input="qr"
+						width="320px"
+					>
+						<alt>
+							<en>QR code connecting ScanMe with your account</en>
+							<de>QR-Code, der ScanMe mit Ihrem Konto verbindet</de>
+						</alt>
+					</image>
+				</stack>
+				<value-input
+					readonly="true"
+					type="tl.core:String"
+					value="endpoint"
+				>
+					<label>
+						<en>Address</en>
+						<de>Adresse</de>
+					</label>
+				</value-input>
+				<value-input
+					readonly="true"
+					type="tl.core:String"
+					value="link"
+				>
+					<label>
+						<en>Link</en>
+						<de>Link</de>
+					</label>
+					<annotations>
+						<multi-line
+							preformatted="true"
+							rows="3"
+						/>
+					</annotations>
+				</value-input>
+			</stack>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-key"
+					inputs="token"
+				>
+					<label>
+						<en>Link with token</en>
+						<de>Link mit Token</de>
+					</label>
+					<tooltip>
+						<en>Create an access token and put it into the link, so that the app is connected without signing in</en>
+						<de>Ein Zugriffstoken anlegen und in den Link aufnehmen, sodass die App ohne Anmeldung verbunden ist</de>
+					</tooltip>
+					<executability>
+						<visible-if expr="$token == null"/>
+					</executability>
+					<execute-script function="scanInboxInvitation(true)">
+						<with-result>
+							<write-channel name="model"/>
+						</with-result>
+					</execute-script>
+				</action>
+			</button>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-check-lg"
+				>
+					<label>
+						<en>Done</en>
+						<de>Fertig</de>
+					</label>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

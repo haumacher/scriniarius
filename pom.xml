@@ -12,10 +12,15 @@
 		inherit the TopLogic version, the versions of the TopLogic modules and the TopLogic
 		repositories from here; their packaging (tl-app, tl-fragment) builds each of them with the
 		configuration of the TopLogic parent POM.
+
+		The modules tl-scan-inbox and tl-scan-inbox-view do not depend on Scriniarius. They are built
+		here until they get a repository of their own.
 	-->
 	<packaging>pom</packaging>
 
 	<modules>
+		<module>tl-scan-inbox</module>
+		<module>tl-scan-inbox-view</module>
 		<module>scriniarius</module>
 	</modules>
 
@@ -35,6 +40,18 @@
 				<version>${tl.version}</version>
 				<type>pom</type>
 				<scope>import</scope>
+			</dependency>
+
+			<!-- The fragment modules of this build. -->
+			<dependency>
+				<groupId>com.top-logic</groupId>
+				<artifactId>tl-scan-inbox</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>com.top-logic</groupId>
+				<artifactId>tl-scan-inbox-view</artifactId>
+				<version>${project.version}</version>
 			</dependency>
 		</dependencies>
 	</dependencyManagement>

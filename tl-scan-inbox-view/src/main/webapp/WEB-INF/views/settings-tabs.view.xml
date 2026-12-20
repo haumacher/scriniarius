@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	Overlay contributing the tab "Scan devices" to the settings dialog defined by tl-layout-view
+	(WEB-INF/views/settings-tabs.view.xml): the devices on which the person connected a scan app
+	with their account, and the dialog that connects a further one. A same-path overlay, merged
+	onto the base in dependency order, so tl-layout-view needs no knowledge of this module.
+-->
+<view xmlns:config="http://www.top-logic.com/ns/config/6.0">
+	<tab-bar config:ref="settings-tabs">
+		<tabs>
+			<tab id="scan-devices"
+				config:operation="add"
+				config:position="end"
+				icon="css:bi bi-phone"
+			>
+				<label>
+					<en>Scan devices</en>
+					<de>Scan-Geräte</de>
+				</label>
+				<view-ref view="scan-inbox/devices.view.xml"/>
+			</tab>
+		</tabs>
+	</tab-bar>
+</view>

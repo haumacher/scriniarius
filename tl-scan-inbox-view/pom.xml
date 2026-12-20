@@ -1,0 +1,50 @@
+<?xml version="1.0"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<!-- The TopLogic version, the BOM import and the TopLogic repositories are declared there. -->
+	<parent>
+		<groupId>com.top-logic</groupId>
+		<artifactId>scriniarius-build</artifactId>
+		<version>1.0.0-SNAPSHOT</version>
+	</parent>
+
+	<artifactId>tl-scan-inbox-view</artifactId>
+	<name>${project.artifactId}</name>
+	<description>The pages of tl-scan-inbox for the React view UI: the devices of the logged-in account in the settings, and the dialog connecting the app ScanMe by a link or QR code.</description>
+
+	<!--
+		A TopLogic fragment module. The packaging tl-fragment of the tl-maven-plugin (declared with
+		extensions below) builds it with the configuration of the TopLogic parent POM
+		tl-parent-core, without inheriting from it.
+	-->
+	<packaging>tl-fragment</packaging>
+
+	<dependencies>
+		<dependency>
+			<groupId>com.top-logic</groupId>
+			<artifactId>tl-scan-inbox</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>com.top-logic</groupId>
+			<artifactId>tl-layout-view</artifactId>
+		</dependency>
+		<!-- The consent page of the sign-in through OAuth. -->
+		<dependency>
+			<groupId>com.top-logic</groupId>
+			<artifactId>tl-oauth-server-view</artifactId>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>com.top-logic</groupId>
+				<artifactId>tl-maven-plugin</artifactId>
+				<version>${tl.version}</version>
+				<!-- Provides the packaging of this project. -->
+				<extensions>true</extensions>
+			</plugin>
+		</plugins>
+	</build>
+</project>
