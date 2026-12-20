@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<!-- The TopLogic version, the BOM import and the TopLogic repositories are declared there. -->
+	<parent>
+		<groupId>de.haumacher</groupId>
+		<artifactId>scriniarius-build</artifactId>
+		<version>1.0.0-SNAPSHOT</version>
+	</parent>
+
+	<artifactId>scriniarius-webdav-view</artifactId>
+	<name>${project.artifactId}</name>
+	<description>The dialog of scriniarius-webdav for the React view UI that tells a person how to open the application in a file manager.</description>
+
+	<!--
+		A TopLogic fragment module. The packaging tl-fragment of the tl-maven-plugin (declared with
+		extensions below) builds it with the configuration of the TopLogic parent POM
+		tl-parent-core, without inheriting from it.
+	-->
+	<packaging>tl-fragment</packaging>
+
+	<dependencies>
+		<dependency>
+			<groupId>de.haumacher</groupId>
+			<artifactId>scriniarius-webdav</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>com.top-logic</groupId>
+			<artifactId>tl-layout-view</artifactId>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>com.top-logic</groupId>
+				<artifactId>tl-maven-plugin</artifactId>
+				<version>${tl.version}</version>
+				<!-- Provides the packaging of this project. -->
+				<extensions>true</extensions>
+			</plugin>
+		</plugins>
+	</build>
+</project>

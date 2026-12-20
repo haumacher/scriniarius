@@ -13,14 +13,16 @@
 		repositories from here; their packaging (tl-app, tl-fragment) builds each of them with the
 		configuration of the TopLogic parent POM.
 
-		The modules scriniarius-scan-inbox and scriniarius-scan-inbox-view do not depend on Scriniarius. They are built
-		here until they get a repository of their own.
+		The modules scriniarius-scan-inbox, scriniarius-webdav and their view modules do not depend on Scriniarius.
+		They are built here until they get a repository of their own.
 	-->
 	<packaging>pom</packaging>
 
 	<modules>
 		<module>scriniarius-scan-inbox</module>
 		<module>scriniarius-scan-inbox-view</module>
+		<module>scriniarius-webdav</module>
+		<module>scriniarius-webdav-view</module>
 		<module>scriniarius</module>
 	</modules>
 
@@ -51,6 +53,16 @@
 			<dependency>
 				<groupId>de.haumacher</groupId>
 				<artifactId>scriniarius-scan-inbox-view</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>de.haumacher</groupId>
+				<artifactId>scriniarius-webdav</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>de.haumacher</groupId>
+				<artifactId>scriniarius-webdav-view</artifactId>
 				<version>${project.version}</version>
 			</dependency>
 		</dependencies>

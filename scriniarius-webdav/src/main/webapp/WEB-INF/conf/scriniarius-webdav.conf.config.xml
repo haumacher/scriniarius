@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<services>
+		<config service-class="com.top_logic.basic.module.ModuleSystem">
+			<instance>
+				<modules>
+					<module key="de.haumacher.scriniarius.webdav.WebDavService$Module" value="true"/>
+				</modules>
+			</instance>
+		</config>
+
+		<!--
+			The file access. A file manager signs in with the login name of an account and a personal
+			access token of that account as password; the token needs the permission "webdav:read"
+			below.
+
+			What the folders and files are is the decision of the application: it configures "roots",
+			"children", "node-name" and "content". Without "roots", the top folder is empty.
+		-->
+		<config service-class="de.haumacher.scriniarius.webdav.WebDavService">
+			<instance class="de.haumacher.scriniarius.webdav.WebDavService">
+				<authentications>
+					<webdav-token-authentication domain="tokens"/>
+				</authentications>
+			</instance>
+		</config>
+
+		<!-- The permission of an access token that allows a file manager to read. -->
+		<config service-class="com.top_logic.element.accesstoken.AccessTokenPermissions">
+			<instance>
+				<permissions>
+					<permission name="webdav:read"
+						description="class.de.haumacher.scriniarius.webdav.I18NConstants.PERMISSION_READ_DESCRIPTION"
+						label="class.de.haumacher.scriniarius.webdav.I18NConstants.PERMISSION_READ"
+					/>
+				</permissions>
+			</instance>
+		</config>
+	</services>
+</application>

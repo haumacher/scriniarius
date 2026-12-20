@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<web-fragment
+	xmlns="http://java.sun.com/xml/ns/javaee"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xmlns:web="http://java.sun.com/xml/ns/javaee/web-app_2_5.xsd"
+	xsi:schemaLocation="http://java.sun.com/xml/ns/javaee/web-fragment_3_0.xsd"
+	id="scriniarius-webdav"
+	version="3.0"
+	metadata-complete="true"
+>
+	<name>scriniarius-webdav</name>
+	<!--
+		The WebDAV endpoint. It needs no login: every request carries the login name and an access
+		token as HTTP basic authentication, which the servlet checks.
+	-->
+	<servlet>
+		<servlet-name>WebDavServlet</servlet-name>
+		<servlet-class>de.haumacher.scriniarius.webdav.WebDavServlet</servlet-class>
+	</servlet>
+
+	<servlet-mapping>
+		<servlet-name>WebDavServlet</servlet-name>
+		<url-pattern>/dav</url-pattern>
+		<url-pattern>/dav/*</url-pattern>
+	</servlet-mapping>
+
+</web-fragment>
