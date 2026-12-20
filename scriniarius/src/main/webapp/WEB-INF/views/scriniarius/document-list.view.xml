@@ -6,7 +6,8 @@
 	files. Each added document is read and filed by the language model in the background; a
 	reading that ends after a further page was added is dropped, since the filing of that page
 	follows. While the "dossier" channel holds a dossier, a document added is put into that dossier
-	as well, and the commands of that dossier are offered: editing it, exporting the listed
+	and stays there: the filing describes it, but adds no dossier. The commands of that dossier are
+	offered: editing it, exporting the listed
 	documents as ZIP file, deleting it.
 -->
 <view>
