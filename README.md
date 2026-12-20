@@ -23,3 +23,29 @@ it into the right dossier. Nothing has to be sorted by hand.
 The user interface is available in English and German and works on a phone.
 
 Scriniarius is built with [TopLogic](https://github.com/top-logic/tl-engine).
+
+## Scanning from a phone
+
+The app ScanMe scans with a network scanner beside it or with the camera of a phone and hands the
+pages in. Connect it in *Scanners - Connect ScanMe* (or *Settings - Scan devices*): scan the QR
+code with the phone, or enter the address in the app and sign in. A scanner the app reaches can
+also be used from the browser: create a scanner with *Scanner of a device*, and *Scan* asks the app,
+which must be open on the device.
+
+## Layout of the repository
+
+A Maven build of three modules:
+
+- `scriniarius` - the application.
+- `tl-scan-inbox` - the endpoint `/scan` a scan app talks to, the devices of the users, the sign-in
+  of the app through OAuth or an access token. The protocol is `tl-scan-inbox/PROTOCOL.md`. The
+  module knows nothing of Scriniarius; what becomes of a scan is configured in
+  `scriniarius/src/main/webapp/WEB-INF/conf/scriniarius.scan-inbox.config.xml`.
+- `tl-scan-inbox-view` - its pages for the React UI: the devices in the settings, the dialog
+  connecting the app.
+
+The two `tl-scan-inbox` modules are meant for other TopLogic applications as well and move to a
+repository of their own later.
+
+    mvn install            # in the root: builds all modules
+    cd scriniarius && mvn  # starts the application; needs the modules installed by the line above

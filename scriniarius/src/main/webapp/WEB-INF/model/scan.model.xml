@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	The scanners of the installation. The module is independent of the types of the application:
-	a scanner profile only says how a scanner is called, and the scan command results in a file.
+	The scanners of the installation, and the scanners of the devices of its users. The module is
+	independent of the types of the application: a scanner profile only says how a scanner is
+	called, and the scan command results in a file.
 -->
 <model xmlns="http://www.top-logic.com/ns/dynamic-types/6.0">
 	<module name="scan">
@@ -71,6 +72,40 @@
 					<property name="options"
 						type="tl.core:String"
 					/>
+					<!--
+						The scanner of a device of the user that scans instead of a scanner connected to
+						the machine of the application: the app ScanMe on that device drives it (module
+						tl.scan.inbox). "device" and "options" are not used then, and "feeder" only
+						says whether the feeder is used.
+					-->
+					<reference name="remote"
+						kind="forwards"
+						type="tl.scan.inbox:DeviceScanner"
+					>
+						<annotations>
+							<options>
+								<options-by-expression function="self -> all(`tl.scan.inbox:Device`).filter(d -> $d.get(`tl.scan.inbox:Device#owner`) == currentUser()).map(d -> $d.get(`tl.scan.inbox:Device#scanners`)).flatten()"/>
+							</options>
+						</annotations>
+					</reference>
+					<!--
+						The user whose device scans. Only this user can scan with the profile; a
+						profile without one is a scanner of the installation, for everybody. Derived,
+						because another user may not read the device itself.
+					-->
+					<reference name="remoteOwner"
+						kind="forwards"
+						type="tl.accounts:Person"
+					>
+						<annotations>
+							<storage-algorithm>
+								<query>
+									<expr><![CDATA[s -> $s.get(`scan:ScannerProfile#remote`).get(`tl.scan.inbox:DeviceScanner#device`).get(`tl.scan.inbox:Device#owner`)]]></expr>
+								</query>
+							</storage-algorithm>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
 				</attributes>
 			</class>
 

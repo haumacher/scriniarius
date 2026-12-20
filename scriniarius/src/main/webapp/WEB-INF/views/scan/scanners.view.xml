@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
+<!--
+	The scanners: those connected to the machine of the application, for everybody, and those of
+	the devices of the logged-in user, which the app ScanMe on the device drives ("Scanner of a
+	device"). "Connect ScanMe" shows how to connect such a device.
+-->
 <view>
 	<channels>
 		<channel name="selected"/>
@@ -46,6 +51,27 @@
 						</create-transient>
 					</generic-command>
 					<generic-command
+						image="css:bi bi-qr-code"
+						placement="TOOLBAR"
+					>
+						<label>
+							<en>Connect ScanMe</en>
+							<de>ScanMe verbinden</de>
+						</label>
+						<tooltip>
+							<en>Connect the app ScanMe on a phone or computer with your account, to hand in scans from there and to scan with its scanners from here</en>
+							<de>Die App ScanMe auf einem Handy oder Rechner mit Ihrem Konto verbinden, um von dort Scans einzuliefern und von hier aus mit deren Scannern zu scannen</de>
+						</tooltip>
+						<execute-script function="scanInboxInvitation(false)">
+							<with-result>
+								<open-dialog
+									bind-input-to="model"
+									dialog-view="scan-inbox/connect.view.xml"
+								/>
+							</with-result>
+						</execute-script>
+					</generic-command>
+					<generic-command
 						clique="more"
 						image="css:bi bi-trash"
 						inputs="selected"
@@ -67,18 +93,19 @@
 				</commands>
 				<table
 					filter-bar="true"
-					observed-types="scan:ScannerProfile"
+					observed-types="scan:ScannerProfile, tl.scan.inbox:DeviceScanner"
 					selection="selected"
 					types="scan:ScannerProfile"
 				>
 					<columns>
 						<column attribute="name"/>
+						<column attribute="remote"/>
 						<column attribute="device"/>
 						<column attribute="resolution"/>
 						<column attribute="mode"/>
 						<column attribute="feeder"/>
 					</columns>
-					<rows>all(`scan:ScannerProfile`)</rows>
+					<rows>all(`scan:ScannerProfile`).filter(s -> $s.get(`scan:ScannerProfile#remoteOwner`) == null || $s.get(`scan:ScannerProfile#remoteOwner`) == currentUser())</rows>
 				</table>
 			</panel>
 		</selector>
@@ -95,6 +122,7 @@
 					with-inset="true"
 				>
 					<field attribute="name"/>
+					<field attribute="remote"/>
 					<field attribute="device"/>
 					<field attribute="resolution"/>
 					<field attribute="mode"/>

@@ -14,8 +14,8 @@
 							<de>Scanner des Nutzers</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The scanner the current user scans with: the one the user chose with <code>scanPrefer</code>, or else the only scanner there is. Nothing if the user has to choose first.</p>]]></en>
-							<de><![CDATA[<p>Der Scanner, mit dem der aktuelle Nutzer scannt: der mit <code>scanPrefer</code> gewählte, sonst der einzige vorhandene. Nichts, wenn der Nutzer erst wählen muss.</p>]]></de>
+							<en><![CDATA[<p>The scanner the current user scans with: the one the user chose with <code>scanPrefer</code>, or else the only scanner there is for the user. A scanner of a device of another user does not count. Nothing if the user has to choose first.</p>]]></en>
+							<de><![CDATA[<p>Der Scanner, mit dem der aktuelle Nutzer scannt: der mit <code>scanPrefer</code> gewählte, sonst der einzige, den es für den Nutzer gibt. Ein Scanner eines Geräts eines anderen Nutzers zählt nicht. Nichts, wenn der Nutzer erst wählen muss.</p>]]></de>
 						</description>
 						<implementation><![CDATA[{
   user = currentUser();
@@ -24,8 +24,9 @@
     .map(p -> $p.get(`scan:ScannerPreference#scanner`))
     .filter(s -> $s != null)
     .firstElement();
-  scanners = all(`scan:ScannerProfile`);
-  if($chosen != null, $chosen, if($scanners.size() == 1, $scanners.firstElement(), null));
+  usable = s -> $s.get(`scan:ScannerProfile#remoteOwner`) == null || $s.get(`scan:ScannerProfile#remoteOwner`) == $user;
+  scanners = all(`scan:ScannerProfile`).filter(s -> $usable($s));
+  if($chosen != null && $usable($chosen), $chosen, if($scanners.size() == 1, $scanners.firstElement(), null));
 }]]></implementation>
 					</configured-script>
 
@@ -64,8 +65,8 @@
 							<de>Blätter mit einem Scanner scannen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Scans with the given scanner and its settings: all sheets lying in its feeder, if it has one, the page lying on it otherwise. The result is a list with one entry for each sheet: the list of its pages as pictures, two pages for a sheet scanned on both sides. Blank pages are left out, a sheet without a page left as well, if the scanner is set so.</p>]]></en>
-							<de><![CDATA[<p>Scannt mit dem gegebenen Scanner und dessen Einstellungen: alle Blätter in seinem Einzug, wenn er einen hat, sonst die aufliegende Seite. Das Ergebnis ist eine Liste mit einem Eintrag je Blatt: der Liste seiner Seiten als Bilder, zwei Seiten für ein beidseitig gescanntes Blatt. Leere Seiten werden ausgelassen, ein Blatt ohne verbleibende Seite ebenso, wenn der Scanner so eingestellt ist.</p>]]></de>
+							<en><![CDATA[<p>Scans with the given scanner and its settings: all sheets lying in its feeder, if it has one, the page lying on it otherwise. A scanner of a device of the user is asked through the app ScanMe on that device, which must be open. The result is a list with one entry for each sheet: the list of its pages as pictures, two pages for a sheet scanned on both sides. Blank pages are left out, a sheet without a page left as well, if the scanner is set so.</p>]]></en>
+							<de><![CDATA[<p>Scannt mit dem gegebenen Scanner und dessen Einstellungen: alle Blätter in seinem Einzug, wenn er einen hat, sonst die aufliegende Seite. Ein Scanner eines Geräts des Nutzers wird über die App ScanMe auf diesem Gerät angesprochen, die dort geöffnet sein muss. Das Ergebnis ist eine Liste mit einem Eintrag je Blatt: der Liste seiner Seiten als Bilder, zwei Seiten für ein beidseitig gescanntes Blatt. Leere Seiten werden ausgelassen, ein Blatt ohne verbleibende Seite ebenso, wenn der Scanner so eingestellt ist.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="scanner"
@@ -89,7 +90,20 @@
   };
   feeder = $scanner.get(`scan:ScannerProfile#feeder`);
   options = $scanner.get(`scan:ScannerProfile#options`);
-  if($feeder == null || $feeder.isEmpty(),
+  remote = $scanner.get(`scan:ScannerProfile#remote`);
+  if($remote != null,
+    {
+      withFeeder = $feeder != null && !$feeder.isEmpty();
+      scanned = scanInboxScan($remote, $withFeeder, $scanner.get(`scan:ScannerProfile#duplex`) == true, $resolution, $mode);
+      if(!$withFeeder || $scanner.get(`scan:ScannerProfile#skipBlankPages`) != true, $scanned, {
+        sheets = $scanned
+          .map(sheet -> $sheet.filter(page -> !scanBlank($page)))
+          .filter(sheet -> !$sheet.isEmpty());
+        if($sheets.isEmpty(), throw(#('All {0} scanned pages are blank.'@en, 'Alle {0} gescannten Seiten sind leer.'@de).fill($scanned.flatten().size())));
+        $sheets;
+      });
+    },
+    if($feeder == null || $feeder.isEmpty(),
     [[scanPage($device, $resolution, $mode, $options)]],
     {
       stack = scanStack($device, $resolution, $mode, $feeder, $options);
@@ -103,7 +117,7 @@
         .filter(sheet -> !$sheet.isEmpty());
       if($sheets.isEmpty(), throw(#('All {0} scanned pages are blank.'@en, 'Alle {0} gescannten Seiten sind leer.'@de).fill($total)));
       $sheets;
-    });
+    }));
 }]]></implementation>
 					</configured-script>
 

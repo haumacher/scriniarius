@@ -20,6 +20,7 @@
 			with-inset="true"
 		>
 			<field attribute="name"/>
+			<field attribute="remote"/>
 			<field attribute="device"/>
 			<field attribute="resolution"/>
 			<field attribute="mode"/>
