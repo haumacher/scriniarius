@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	What a file manager sees at the endpoint /dav (module scriniarius-webdav), read-only: the dossiers as
+	folders with their sub-dossiers and documents, and the documents in no dossier. A user learns
+	the address in "Dossiers - Open in the file manager".
+
+	- "roots": two folders that are no objects, with the top dossiers and the unfiled documents.
+	- "children": the sub-dossiers of a dossier, then its documents. A document without a file is
+	  left out, since it would look like an empty folder.
+	- "node-name": the name of a dossier, the title of a document; the module adds the extension.
+	- "content": the file of a document.
+
+	The scripts run with the rights of the user: a dossier with members is a folder of these only.
+	A document in several dossiers is a file in each of them.
+-->
+<application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<services>
+		<config service-class="de.haumacher.scriniarius.webdav.WebDavService">
+			<instance>
+				<roots><![CDATA[[
+  {
+    "name": #('Dossiers'@en, 'Akten'@de).localize(),
+    "children": all(`scriniarius:Dossier`)
+      .filter(d -> $d.get(`scriniarius:Dossier#parent`) == null)
+      .sort((d -> $d.get(`scriniarius:Dossier#name`)).comparator())
+  },
+  {
+    "name": #('Unfiled'@en, 'Nicht abgelegt'@de).localize(),
+    "children": all(`scriniarius:Document`)
+      .filter(d -> $d.get(`scriniarius:Document#dossiers`).isEmpty() && $d.get(`scriniarius:Document#file`) != null)
+      .sort((d -> $d.get(`scriniarius:Document#name`)).comparator())
+  }
+]]]></roots>
+				<children><![CDATA[node -> if($node.instanceOf(`scriniarius:Dossier`),
+  concat(
+    $node.get(`scriniarius:Dossier#children`).sort((d -> $d.get(`scriniarius:Dossier#name`)).comparator()),
+    $node.get(`scriniarius:Dossier#documents`)
+      .filter(d -> $d.get(`scriniarius:Document#file`) != null)
+      .sort((d -> $d.get(`scriniarius:Document#name`)).comparator())),
+  [])]]></children>
+				<node-name><![CDATA[node -> if($node.instanceOf(`scriniarius:Dossier`), $node.get(`scriniarius:Dossier#name`), $node.get(`scriniarius:Document#name`))]]></node-name>
+				<content><![CDATA[node -> if($node.instanceOf(`scriniarius:Document`), $node.get(`scriniarius:Document#file`), null)]]></content>
+			</instance>
+		</config>
+	</services>
+</application>

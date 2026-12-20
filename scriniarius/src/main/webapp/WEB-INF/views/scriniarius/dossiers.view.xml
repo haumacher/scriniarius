@@ -34,6 +34,28 @@
 				</title>
 				<commands>
 					<generic-command
+						clique="more"
+						image="css:bi bi-folder-symlink"
+						placement="TOOLBAR"
+					>
+						<label>
+							<en>Open in the file manager</en>
+							<de>Im Dateimanager öffnen</de>
+						</label>
+						<tooltip>
+							<en>See the dossiers and documents as folders and files in the file manager of your computer</en>
+							<de>Die Akten und Dokumente als Ordner und Dateien im Dateimanager Ihres Rechners ansehen</de>
+						</tooltip>
+						<execute-script function="webdavInvitation(false)">
+							<with-result>
+								<open-dialog
+									bind-input-to="model"
+									dialog-view="webdav/open.view.xml"
+								/>
+							</with-result>
+						</execute-script>
+					</generic-command>
+					<generic-command
 						image="css:bi bi-plus-lg"
 						inputs="selected as parent"
 						placement="TOOLBAR"

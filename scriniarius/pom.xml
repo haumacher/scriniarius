@@ -71,6 +71,12 @@
 			<artifactId>scriniarius-scan-inbox-view</artifactId>
 		</dependency>
 
+		<!-- Shows the dossiers and documents to a file manager: the read-only WebDAV endpoint /dav. -->
+		<dependency>
+			<groupId>de.haumacher</groupId>
+			<artifactId>scriniarius-webdav-view</artifactId>
+		</dependency>
+
 		<!-- Tests -->
 		<dependency>
 			<groupId>com.top-logic</groupId>
