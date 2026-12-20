@@ -1,0 +1,118 @@
+<?xml version="1.0"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<!-- The TopLogic version, the BOM import and the TopLogic repositories are declared there. -->
+	<parent>
+		<groupId>de.haumacher</groupId>
+		<artifactId>scriniarius-build</artifactId>
+		<version>1.0.0-SNAPSHOT</version>
+	</parent>
+
+	<artifactId>scriniarius</artifactId>
+	<name>${project.artifactId}</name>
+
+	<!--
+		A TopLogic application. The packaging tl-app of the tl-maven-plugin (declared with
+		extensions below) builds it with the configuration of the TopLogic parent POM
+		tl-parent-app, without inheriting from it.
+	-->
+	<packaging>tl-app</packaging>
+
+	<licenses>
+		<license>
+			<name>AGPL-3.0-only</name>
+			<url>https://www.gnu.org/licenses/agpl-3.0.txt</url>
+		</license>
+	</licenses>
+
+	<properties>
+		<!--
+			Debian package of the application, built from src/main/deb by the build of the TopLogic
+			parent POM tl-parent-app. Set tl.deb.skip to false to build it. The further tl.deb.*
+			properties (maintainer, install directory, database schema, ...) have their defaults in
+			tl-parent-app.
+		-->
+		<tl.deb.skip>true</tl.deb.skip>
+
+		<!-- Deployment to APT repository. Set tl.deb.skipDeploy to false to upload the package. -->
+		<tl.deb.skipDeploy>true</tl.deb.skipDeploy>
+		<tl.deb.repositoryUrl>Enter URL here.</tl.deb.repositoryUrl>
+	</properties>
+
+	<dependencies>
+		<!-- TopLogic -->
+		<!-- React UI: the views of tl-layout-view, entry point /view/. -->
+		<dependency>
+			<groupId>com.top-logic</groupId>
+			<artifactId>tl-starter-react</artifactId>
+			<type>pom</type>
+		</dependency>
+		<dependency>
+			<groupId>com.top-logic</groupId>
+			<artifactId>tl-layout-view-selfservice</artifactId>
+		</dependency>
+		<!-- AI agents. The application configures the LLM providers its agents use. -->
+		<dependency>
+			<groupId>com.top-logic</groupId>
+			<artifactId>tl-starter-ai</artifactId>
+			<type>pom</type>
+		</dependency>
+		<!-- Hybrid (full-text and semantic) search over the objects of the application. -->
+		<dependency>
+			<groupId>com.top-logic</groupId>
+			<artifactId>tl-starter-ai-search</artifactId>
+			<type>pom</type>
+		</dependency>
+
+		<!-- Tests -->
+		<dependency>
+			<groupId>com.top-logic</groupId>
+			<artifactId>tl-basic</artifactId>
+			<type>test-jar</type>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>com.top-logic</groupId>
+			<artifactId>tl-core</artifactId>
+			<type>test-jar</type>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>com.top-logic</groupId>
+				<artifactId>tl-maven-plugin</artifactId>
+				<version>${tl.version}</version>
+				<!-- Provides the packaging of this project. -->
+				<extensions>true</extensions>
+			</plugin>
+		</plugins>
+	</build>
+
+	<distributionManagement>
+		<repository>
+			<id>my-releases</id>
+			<url>fill-out-here</url>
+			<releases>
+				<enabled>true</enabled>
+			</releases>
+			<snapshots>
+				<enabled>false</enabled>
+			</snapshots>
+		</repository>
+
+		<snapshotRepository>
+			<id>my-snapshots</id>
+			<url>fill-out-here</url>
+			<releases>
+				<enabled>false</enabled>
+			</releases>
+			<snapshots>
+				<enabled>true</enabled>
+			</snapshots>
+		</snapshotRepository>
+	</distributionManagement>
+</project>
