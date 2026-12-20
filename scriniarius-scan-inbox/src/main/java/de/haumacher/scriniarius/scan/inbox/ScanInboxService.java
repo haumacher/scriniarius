@@ -801,7 +801,23 @@ public class ScanInboxService extends ConfiguredManagedClass<ScanInboxService.Co
 		}
 		executor.execute(() -> {
 			try {
-				TLContextManager.inPersonContext(account, () -> process(stored, deviceName));
+				Object[] value = new Object[1];
+				TLContextManager.inPersonContext(account, () -> {
+					QueryExecutor process = processScript();
+					value[0] = process == null ? null : process.execute(present(stored));
+				});
+				// Stored in a session of its own, which sees what a person changed in the object
+				// while it was processed. A change in the very moment of storing fails; then again.
+				for (int attempt = 1;; attempt++) {
+					try {
+						TLContextManager.inPersonContext(account, () -> storeProcessed(stored, value[0], deviceName));
+						break;
+					} catch (RuntimeException ex) {
+						if (attempt == 3) {
+							throw ex;
+						}
+					}
+				}
 			} catch (Throwable ex) {
 				Logger.error("Processing a scan handed in by '" + deviceName + "' failed.", ex,
 					ScanInboxService.class);
@@ -809,17 +825,26 @@ public class ScanInboxService extends ConfiguredManagedClass<ScanInboxService.Co
 		});
 	}
 
-	private void process(List<TLObject> stored, String deviceName) {
-		QueryExecutor process = processScript();
-		Object value = process == null ? null : process.execute(stored);
+	private void storeProcessed(List<TLObject> stored, Object value, String deviceName) {
 		QueryExecutor onProcessed = onProcessedScript();
 		if (onProcessed == null) {
 			return;
 		}
 		try (Transaction tx = kb().beginTransaction(I18NConstants.TX_PROCESS_SCAN__DEVICE.fill(deviceName))) {
-			onProcessed.execute(stored, value);
+			onProcessed.execute(present(stored), value);
 			tx.commit();
 		}
+	}
+
+	/** Those of the given objects that were not deleted meanwhile. */
+	private static List<TLObject> present(List<TLObject> objects) {
+		List<TLObject> result = new ArrayList<>(objects.size());
+		for (TLObject object : objects) {
+			if (object.tValid()) {
+				result.add(object);
+			}
+		}
+		return result;
 	}
 
 	/**
