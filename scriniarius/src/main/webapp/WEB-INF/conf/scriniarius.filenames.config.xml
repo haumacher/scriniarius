@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	How the file of a document is called where the documents are shown as files, e.g. to a file
+	manager (scriniarius.webdav.config.xml). Each user says so with a pattern of their own
+	("Dossiers - More - File names"); the default puts the date first, so that a file manager sorts
+	the files of a folder by time.
+
+	Placeholders of a pattern:
+	- {date}: the date of the document, or the day it was added if it has none, as 2026-11-27.
+	- {title}: the title of the document.
+	- {correspondent}: the name of its correspondent.
+	- {kind}: its kind, e.g. "Invoice".
+	A placeholder without a value leaves nothing, and the separator after it goes with it:
+	"{date} {correspondent} - {title}" names a document without correspondent "2026-11-27 Title".
+-->
+<application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<services>
+		<config service-class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
+			<instance class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
+				<scripts>
+					<configured-script name="scriniariusFileNamePattern">
+						<label>
+							<en>File name pattern of the user</en>
+							<de>Dateinamen-Muster des Nutzers</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The pattern the current user chose for the names of document files with <code>scriniariusFileNamePatternSet</code>, or the default <code>{date} {title}</code>.</p>]]></en>
+							<de><![CDATA[<p>Das Muster, das der aktuelle Nutzer mit <code>scriniariusFileNamePatternSet</code> für die Namen der Dokumentdateien gewählt hat, sonst der Standard <code>{date} {title}</code>.</p>]]></de>
+						</description>
+						<implementation><![CDATA[{
+  user = currentUser();
+  chosen = all(`scriniarius:FileNaming`)
+    .filter(n -> $n.get(`scriniarius:FileNaming#user`) == $user)
+    .map(n -> $n.get(`scriniarius:FileNaming#pattern`))
+    .filter(p -> $p != null && !$p.trim().isEmpty())
+    .firstElement();
+  if($chosen == null, "{date} {title}", $chosen);
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusFileNamePatternSet">
+						<label>
+							<en>Choose the file name pattern of the user</en>
+							<de>Dateinamen-Muster des Nutzers wählen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Makes the given pattern the one the files of the documents are named by for the current user. An empty pattern brings the default back. Placeholders: <code>{date}</code>, <code>{title}</code>, <code>{correspondent}</code>, <code>{kind}</code>.</p>]]></en>
+							<de><![CDATA[<p>Macht das gegebene Muster zu dem, nach dem die Dateien der Dokumente für den aktuellen Nutzer benannt werden. Ein leeres Muster stellt den Standard wieder her. Platzhalter: <code>{date}</code>, <code>{title}</code>, <code>{correspondent}</code>, <code>{kind}</code>.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="pattern"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The pattern, e.g. "{date} {correspondent} - {title}".</en>
+									<de>Das Muster, z. B. "{date} {correspondent} - {title}".</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  user = currentUser();
+  present = all(`scriniarius:FileNaming`).filter(n -> $n.get(`scriniarius:FileNaming#user`) == $user).firstElement();
+  naming = if($present != null, $present, new(`scriniarius:FileNaming`)..set(`scriniarius:FileNaming#user`, $user));
+  $naming.set(`scriniarius:FileNaming#pattern`, if($pattern == null || $pattern.trim().isEmpty(), null, $pattern.trim()));
+  scriniariusFileNamePattern();
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusFileNameOf">
+						<label>
+							<en>File name by a pattern</en>
+							<de>Dateiname nach einem Muster</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The name a pattern gives a file, without extension: the placeholders <code>{date}</code>, <code>{title}</code>, <code>{correspondent}</code> and <code>{kind}</code> replaced by the given values. A placeholder without a value leaves nothing behind: the separator after it goes with it, as do brackets around it.</p>]]></en>
+							<de><![CDATA[<p>Der Name, den ein Muster einer Datei gibt, ohne Endung: die Platzhalter <code>{date}</code>, <code>{title}</code>, <code>{correspondent}</code> und <code>{kind}</code> durch die gegebenen Werte ersetzt. Ein Platzhalter ohne Wert hinterlässt nichts: Das Trennzeichen nach ihm entfällt mit ihm, ebenso Klammern um ihn.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="pattern"
+								mandatory="true"
+								type="tl.core:String"
+							/>
+							<parameter name="date"/>
+							<parameter name="title"
+								type="tl.core:String"
+							/>
+							<parameter name="correspondent"
+								type="tl.core:String"
+							/>
+							<parameter name="kind"
+								type="tl.core:String"
+							/>
+						</parameters>
+						<implementation><![CDATA[{
+  // Replaces a placeholder literally: neither the pattern nor the value is a regular expression.
+  // A missing value leaves a mark, so that what separated it from its neighbour can go with it.
+  gap = "∅∅";
+  put = text -> key -> value -> $text.split($key, false, -1).join(if($value == null || $value.trim().isEmpty(), $gap, $value));
+  day = if($date == null, null, dateFormat("yyyy-MM-dd").format($date));
+  filled = $put($put($put($put($pattern, "{date}", $day), "{title}", $title), "{correspondent}", $correspondent), "{kind}", $kind);
+  // A missing value takes the separator after it along, at the end the one before it, and
+  // brackets around it.
+  bare = regex("[(\\[]\\s*" + $gap + "\\s*[)\\]]").regexReplace($filled, $gap);
+  after = regex($gap + "[\\s\\-–_,.]*").regexReplace($bare, "");
+  spaced = regex("\\s+").regexReplace($after, " ");
+  name = regex("^[\\s\\-–_,]+|[\\s\\-–_,]+$").regexReplace($spaced, "");
+  if($name.isEmpty(), if($title == null || $title.trim().isEmpty(), if($day == null, "", $day), $title), $name);
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusFileName">
+						<label>
+							<en>File name of a document</en>
+							<de>Dateiname eines Dokuments</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>How the file of a document is called for the current user, without extension: the pattern of the user (<code>scriniariusFileNamePattern</code>) filled with the title, the correspondent and the kind of the document and with its date. A document without a date of its own takes the day it was added.</p>]]></en>
+							<de><![CDATA[<p>Wie die Datei eines Dokuments für den aktuellen Nutzer heißt, ohne Endung: das Muster des Nutzers (<code>scriniariusFileNamePattern</code>), gefüllt mit Titel, Korrespondent und Art des Dokuments und mit seinem Datum. Ein Dokument ohne eigenes Datum nimmt den Tag, an dem es erfasst wurde.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							/>
+							<parameter name="pattern"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The pattern to use instead of the one of the current user.</en>
+									<de>Das Muster, das statt dem des aktuellen Nutzers verwendet wird.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  own = $document.get(`scriniarius:Document#documentDate`);
+  correspondent = $document.get(`scriniarius:Document#correspondent`);
+  kind = $document.get(`scriniarius:Document#kind`);
+  scriniariusFileNameOf(
+    if($pattern == null, scriniariusFileNamePattern(), $pattern),
+    if($own == null, $document.get(`scriniarius:Document#added`), $own),
+    $document.get(`scriniarius:Document#name`),
+    if($correspondent == null, null, $correspondent.get(`scriniarius:Correspondent#name`)),
+    if($kind == null, null, label($kind)));
+}]]></implementation>
+					</configured-script>
+				</scripts>
+			</instance>
+		</config>
+	</services>
+</application>

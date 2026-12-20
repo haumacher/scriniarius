@@ -2,6 +2,7 @@ package de.haumacher.scriniarius.webdav;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -49,7 +50,7 @@ import com.top_logic.util.model.ModelService;
  * <p>
  * The names the scripts give are made fit for a file system: characters a file system refuses
  * are replaced, a file gets the extension of its content, and of several nodes of the same name in
- * a folder each gets its identifier appended.
+ * a folder the oldest keeps the name and the others are counted: "Letter.pdf", "Letter (2).pdf".
  * </p>
  */
 @ServiceDependencies({
@@ -339,18 +340,34 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 			uses.merge(name.toLowerCase(Locale.ROOT), Integer.valueOf(1), Integer::sum);
 		}
 
+		// Of several nodes of the same name the oldest keeps it, the others are counted: "(2)",
+		// "(3)". Names differing only in case are the same file to Windows and macOS.
+		Map<String, List<Integer>> sameName = new HashMap<>();
+		for (int n = 0; n < models.size(); n++) {
+			String key = names.get(n).toLowerCase(Locale.ROOT);
+			if (uses.get(key).intValue() > 1) {
+				sameName.computeIfAbsent(key, any -> new ArrayList<>()).add(Integer.valueOf(n));
+			}
+		}
+		for (List<Integer> group : sameName.values()) {
+			group.sort(Comparator.comparingLong((Integer n) -> age(models.get(n.intValue())))
+				.thenComparing(Comparator.naturalOrder()));
+			for (int position = 1; position < group.size(); position++) {
+				int n = group.get(position).intValue();
+				names.set(n, withSuffix(names.get(n), String.valueOf(position + 1), contents.get(n) != null));
+			}
+		}
+
 		List<Node> result = new ArrayList<>(models.size());
 		for (int n = 0; n < models.size(); n++) {
-			Object child = models.get(n);
-			String name = names.get(n);
-			// Names differing only in case are the same file to Windows and macOS.
-			if (uses.get(name.toLowerCase(Locale.ROOT)).intValue() > 1) {
-				name = withSuffix(name, child instanceof TLObject object
-					? IdentifierUtil.toExternalForm(object.tIdLocal()) : String.valueOf(n + 1), contents.get(n) != null);
-			}
-			result.add(new Node(child, name, contents.get(n)));
+			result.add(new Node(models.get(n), names.get(n), contents.get(n)));
 		}
 		return result;
+	}
+
+	/** A number that is smaller the earlier the object was created; 0 for what is no object. */
+	private static long age(Object model) {
+		return model instanceof TLObject object && !object.tTransient() ? object.tHandle().getCreateCommitNumber() : 0;
 	}
 
 	private String nameOf(Object model) {
