@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The devices that hand scans to the application. A scan on its way is not stored here: the
+	endpoint keeps it until it is complete and hands it to the application then.
+-->
+<model xmlns="http://www.top-logic.com/ns/dynamic-types/6.0">
+	<module name="tl.scan.inbox">
+		<types>
+			<!--
+				One installation of a scan client, e.g. the app ScanMe on a phone, connected by an
+				account. It belongs to this account: deleting the account deletes it.
+			-->
+			<class name="Device">
+				<annotations>
+					<main-properties properties="name,platform,lastSeen"/>
+				</annotations>
+				<attributes>
+					<reference name="owner"
+						deletion-policy="delete-referer"
+						kind="forwards"
+						mandatory="true"
+						type="tl.accounts:Person"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</reference>
+					<!-- The identifier the device made up for itself. -->
+					<property name="deviceId"
+						mandatory="true"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<property name="name"
+						mandatory="true"
+						type="tl.core:String"
+					/>
+					<!-- The system the client runs on, as it says: android, ios, linux, windows. -->
+					<property name="platform"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+					<property name="appVersion"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+					<property name="registered"
+						mandatory="true"
+						type="tl.core:DateTime"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+					<!-- When the device last talked to the application; written at most once in ten minutes. -->
+					<property name="lastSeen"
+						type="tl.core:DateTime"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+					<!-- The scanners the device reaches, as it reported them last. -->
+					<reference name="scanners"
+						composite="true"
+						kind="forwards"
+						multiple="true"
+						type="DeviceScanner"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</reference>
+				</attributes>
+			</class>
+
+			<!-- A scanner a device reaches: a network scanner beside it, its camera. -->
+			<class name="DeviceScanner">
+				<annotations>
+					<main-properties properties="name,kind,device"/>
+				</annotations>
+				<attributes>
+					<reference name="device"
+						inverse-reference="scanners"
+						kind="backwards"
+						type="Device"
+					/>
+					<!-- The identifier the device gave the scanner; names the scanner in a job. -->
+					<property name="scannerId"
+						mandatory="true"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<property name="name"
+						mandatory="true"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+					<!-- The way the device reaches the scanner, as it says: eSCL, WSD, SANE, Camera. -->
+					<property name="kind"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+					<!-- Whether the scanner has a document feeder. -->
+					<property name="feeder"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+					<!--
+						Whether the device reported the scanner when it last told its scanners. A scanner
+						that is gone is kept, because the application may refer to it, and a network
+						scanner is not found every time.
+					-->
+					<property name="available"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+					<!-- Whether the feeder scans both sides of a sheet. -->
+					<property name="duplex"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+				</attributes>
+			</class>
+		</types>
+	</module>
+</model>

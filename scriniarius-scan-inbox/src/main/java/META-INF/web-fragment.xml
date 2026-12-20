@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<web-fragment
+	xmlns="http://java.sun.com/xml/ns/javaee"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xmlns:web="http://java.sun.com/xml/ns/javaee/web-app_2_5.xsd"
+	xsi:schemaLocation="http://java.sun.com/xml/ns/javaee/web-fragment_3_0.xsd"
+	id="scriniarius-scan-inbox"
+	version="3.0"
+	metadata-complete="true"
+>
+	<name>scriniarius-scan-inbox</name>
+
+	<!--
+		The endpoint of the scan inbox, see PROTOCOL.md. It needs no login: every request but the
+		description of the endpoint carries a token, which the servlet checks.
+	-->
+	<servlet>
+		<servlet-name>ScanInboxServlet</servlet-name>
+		<servlet-class>de.haumacher.scriniarius.scan.inbox.ScanInboxServlet</servlet-class>
+	</servlet>
+
+	<servlet-mapping>
+		<servlet-name>ScanInboxServlet</servlet-name>
+		<url-pattern>/scan</url-pattern>
+		<url-pattern>/scan/*</url-pattern>
+	</servlet-mapping>
+
+</web-fragment>

@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The devices on which the logged-in person connected a scan app such as ScanMe with their
+	account (tl.scan.inbox:Device), with the scanners each of them reaches. "Connect" shows the
+	address and the link that connect a further device (scan-inbox/connect.view.xml). "Remove"
+	deletes the selected device; the access of the app ends when the person revokes its token or
+	sign-in among the connected applications.
+
+	The panel and the commands have ids, so that an application adds commands by an overlay.
+-->
+<view>
+	<channels>
+		<channel name="selectedDevice"/>
+	</channels>
+	<panel id="scan-devices">
+		<title>
+			<en>Scan devices</en>
+			<de>Scan-Geräte</de>
+		</title>
+		<commands>
+			<generic-command name="connect"
+				image="css:bi bi-qr-code"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Connect</en>
+					<de>Verbinden</de>
+				</label>
+				<tooltip>
+					<en>Connect the app ScanMe on a phone or computer with your account</en>
+					<de>Die App ScanMe auf einem Handy oder Rechner mit Ihrem Konto verbinden</de>
+				</tooltip>
+				<execute-script function="scanInboxInvitation(false)">
+					<with-result>
+						<open-dialog
+							bind-input-to="model"
+							dialog-view="scan-inbox/connect.view.xml"
+						/>
+					</with-result>
+				</execute-script>
+			</generic-command>
+			<generic-command name="remove"
+				image="css:bi bi-trash"
+				inputs="selectedDevice as device"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Remove</en>
+					<de>Entfernen</de>
+				</label>
+				<executability>
+					<null-input-disabled/>
+				</executability>
+				<confirm expr="#('Remove the device {0}? The scanners it reaches can no longer be used from here. To end the access of the app, revoke it among the connected applications.'@en, 'Gerät {0} entfernen? Die Scanner, die es erreicht, lassen sich von hier aus nicht mehr verwenden. Um den Zugriff der App zu beenden, widerrufen Sie ihn unter den verbundenen Anwendungen.'@de).fill($device.get(`tl.scan.inbox:Device#name`))"/>
+				<delete-object/>
+				<write-channel name="selectedDevice"
+					clear="true"
+				/>
+			</generic-command>
+		</commands>
+		<table
+			observed-types="tl.scan.inbox:Device, tl.scan.inbox:DeviceScanner"
+			selection="selectedDevice"
+			types="tl.scan.inbox:Device"
+		>
+			<columns>
+				<column attribute="name"/>
+				<column attribute="platform"/>
+				<computed-column name="deviceScanners">
+					<label>
+						<en>Scanners</en>
+						<de>Scanner</de>
+					</label>
+					<value><![CDATA[$row.get(`tl.scan.inbox:Device#scanners`)
+						.filter(s -> $s.get(`tl.scan.inbox:DeviceScanner#available`) == true)
+						.map(s -> $s.get(`tl.scan.inbox:DeviceScanner#name`))
+						.join(", ")]]></value>
+				</computed-column>
+				<column attribute="lastSeen"/>
+			</columns>
+			<rows><![CDATA[all(`tl.scan.inbox:Device`)
+				.filter(d -> $d.get(`tl.scan.inbox:Device#owner`) == currentUser())
+				.sort((d -> $d.get(`tl.scan.inbox:Device#name`)).comparator())]]></rows>
+		</table>
+	</panel>
+</view>
