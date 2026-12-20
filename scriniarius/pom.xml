@@ -77,6 +77,12 @@
 			<artifactId>tl-scan-inbox-view</artifactId>
 		</dependency>
 
+		<!-- Shows the dossiers and documents to a file manager: the read-only WebDAV endpoint /dav. -->
+		<dependency>
+			<groupId>com.top-logic</groupId>
+			<artifactId>tl-webdav-view</artifactId>
+		</dependency>
+
 		<!-- Tests -->
 		<dependency>
 			<groupId>com.top-logic</groupId>

@@ -32,9 +32,16 @@ code with the phone, or enter the address in the app and sign in. A scanner the 
 also be used from the browser: create a scanner with *Scanner of a device*, and *Scan* asks the app,
 which must be open on the device.
 
+## Opening the documents in a file manager
+
+*Dossiers - More - Open in the file manager* tells the address, the login name and an access token
+to enter in the file manager of a computer (Windows: "Map network drive", macOS: "Connect to
+Server", Linux: "Other locations"). The file manager then shows the dossiers as folders and the
+documents as files, read-only, and only what the user may see.
+
 ## Layout of the repository
 
-A Maven build of three modules:
+A Maven build of these modules:
 
 - `scriniarius` - the application.
 - `tl-scan-inbox` - the endpoint `/scan` a scan app talks to, the devices of the users, the sign-in
@@ -43,9 +50,14 @@ A Maven build of three modules:
   `scriniarius/src/main/webapp/WEB-INF/conf/scriniarius.scan-inbox.config.xml`.
 - `tl-scan-inbox-view` - its pages for the React UI: the devices in the settings, the dialog
   connecting the app.
+- `tl-webdav` - the read-only WebDAV endpoint `/dav` showing objects as folders and files to a file
+  manager, which signs in with the login name and an access token as password. The module knows
+  nothing of Scriniarius; the tree is configured in
+  `scriniarius/src/main/webapp/WEB-INF/conf/scriniarius.webdav.config.xml`.
+- `tl-webdav-view` - its dialog for the React UI.
 
-The two `tl-scan-inbox` modules are meant for other TopLogic applications as well and move to a
-repository of their own later.
+The `tl-scan-inbox` and `tl-webdav` modules are meant for other TopLogic applications as well and
+move to a repository of their own later.
 
     mvn install            # in the root: builds all modules
     cd scriniarius && mvn  # starts the application; needs the modules installed by the line above
