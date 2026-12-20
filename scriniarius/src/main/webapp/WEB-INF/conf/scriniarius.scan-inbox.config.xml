@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	What becomes of a scan the app ScanMe hands in at the endpoint /scan (module scriniarius-scan-inbox): a
+	document, filed like a document scanned or uploaded in the application. A user connects the app
+	in "Scanners - Connect ScanMe" or in the settings ("Scan devices").
+
+	- "targets": the dossiers the user may see, by their paths. The app offers them; a scan without
+	  a dossier is filed by the language model.
+	- "on-complete": creates the document, from the pages or from a PDF file handed in as a whole.
+	- "process" lets the language model read the documents after the app got its answer, and
+	  "on-processed" files them, as the commands of the document list do.
+-->
+<application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<services>
+		<config service-class="de.haumacher.scriniarius.scan.inbox.ScanInboxService">
+			<instance application-name="Scriniarius">
+				<targets><![CDATA[all(`scriniarius:Dossier`).sort((d -> $d.get(`scriniarius:Dossier#path`)).comparator())]]></targets>
+				<on-complete><![CDATA[sheets -> target -> title -> device -> {
+  pages = $sheets.flatten();
+  name = if($title == null || $title.isEmpty(), "Scan " + dateFormat("yyyy-MM-dd HH:mm").format(now()), $title);
+  pdf = $pages.filter(page -> binaryContentType($page) == "application/pdf").firstElement();
+  doc = new(`scriniarius:Document`);
+  $doc.set(`scriniarius:Document#name`, $name);
+  if($pdf != null, {
+    existing = scriniariusExisting($pdf);
+    if($existing != null, throw(#('The archive already has this file: {0}'@en, 'Diese Datei ist schon im Archiv: {0}'@de).fill(label($existing))));
+    $doc.set(`scriniarius:Document#file`, $pdf);
+    $doc.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint($pdf));
+  }, {
+    $doc.set(`scriniarius:Document#pages`, $pages.map(image -> new(`scriniarius:Page`)..set(`scriniarius:Page#image`, $image)));
+    $doc.set(`scriniarius:Document#file`, scanPdf($pages, $name));
+  });
+  $doc.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
+  if($target != null, $doc.set(`scriniarius:Document#dossiers`, [$target]));
+  $doc;
+}]]></on-complete>
+				<process><![CDATA[documents -> $documents.map(document -> {
+  "document": $document,
+  "pages": $document.get(`scriniarius:Document#pages`).size(),
+  "reading": try(scriniariusRead($document), msg -> { "error": toString($msg) })
+})]]></process>
+				<on-processed><![CDATA[documents -> readings -> $readings.foreach(read -> {
+  document = $read["document"];
+  if($read["pages"] == $document.get(`scriniarius:Document#pages`).size(), scriniariusFile($document, $read["reading"]));
+})]]></on-processed>
+			</instance>
+		</config>
+	</services>
+</application>

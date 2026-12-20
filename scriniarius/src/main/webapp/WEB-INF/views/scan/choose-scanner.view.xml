@@ -11,7 +11,7 @@
 			<de>Scanner wählen</de>
 		</title>
 		<table
-			observed-types="scan:ScannerProfile"
+			observed-types="scan:ScannerProfile, tl.scan.inbox:DeviceScanner"
 			selection="chosen"
 			types="scan:ScannerProfile"
 		>
@@ -21,7 +21,7 @@
 				<column attribute="mode"/>
 				<column attribute="feeder"/>
 			</columns>
-			<rows>all(`scan:ScannerProfile`)</rows>
+			<rows>all(`scan:ScannerProfile`).filter(s -> $s.get(`scan:ScannerProfile#remoteOwner`) == null || $s.get(`scan:ScannerProfile#remoteOwner`) == currentUser())</rows>
 		</table>
 		<actions>
 			<button>

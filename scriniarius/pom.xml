@@ -65,6 +65,12 @@
 			<type>pom</type>
 		</dependency>
 
+		<!-- Accepts scans from the app ScanMe: the endpoint /scan, the devices of the users. -->
+		<dependency>
+			<groupId>de.haumacher</groupId>
+			<artifactId>scriniarius-scan-inbox-view</artifactId>
+		</dependency>
+
 		<!-- Tests -->
 		<dependency>
 			<groupId>com.top-logic</groupId>
