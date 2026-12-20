@@ -4,6 +4,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.PrintWriter;
+import java.io.StringReader;
+import java.net.URI;
+import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -14,6 +17,16 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilderFactory;
+
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.xml.sax.InputSource;
 
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
@@ -24,6 +37,8 @@ import com.top_logic.base.accesscontrol.Login;
 import com.top_logic.base.accesscontrol.Login.AccountLockedException;
 import com.top_logic.basic.Logger;
 import com.top_logic.basic.io.binary.BinaryData;
+import com.top_logic.basic.io.binary.BinaryDataFactory;
+import com.top_logic.basic.mime.MimeTypesModule;
 import com.top_logic.basic.thread.ThreadContext;
 import com.top_logic.basic.thread.ThreadContextManager;
 import com.top_logic.basic.util.ResKey;
@@ -35,31 +50,46 @@ import com.top_logic.service.openapi.server.authentication.GrantedScopes;
 import com.top_logic.util.Resources;
 import com.top_logic.util.TLContextManager;
 import de.haumacher.scriniarius.webdav.WebDavService.Node;
+import de.haumacher.scriniarius.webdav.WebDavService.Refusal;
 
 /**
- * The read-only WebDAV endpoint <code>/dav</code>: shows the tree of the {@link WebDavService}
- * to a file manager.
+ * The WebDAV endpoint <code>/dav</code>: shows the tree of the {@link WebDavService} to a file
+ * manager and hands what the file manager changes to that service.
  *
  * <p>
  * It answers what a client needs to look around and to open files - <code>OPTIONS</code>,
- * <code>PROPFIND</code> with the depths 0 and 1, <code>GET</code> and <code>HEAD</code> - and
- * refuses everything that would change something with <code>403</code>. It announces the
- * compliance class 1 only, without locking, on which a file manager shows the files as
- * read-only.
+ * <code>PROPFIND</code> with the depths 0 and 1, <code>GET</code> and <code>HEAD</code>. Where
+ * the application configured changes, it takes <code>PUT</code>, <code>DELETE</code>,
+ * <code>MKCOL</code>, <code>MOVE</code> and <code>COPY</code> as well; otherwise it refuses
+ * these with <code>403</code> and announces the compliance class 1 only, on which a file manager
+ * shows the files as read-only.
+ * </p>
+ *
+ * <p>
+ * The file managers of Windows and macOS write only to a server that locks, and Windows sets
+ * times on what it wrote. The servlet therefore announces the class 2 and answers
+ * <code>LOCK</code>, <code>UNLOCK</code> and <code>PROPPATCH</code> with success, but it neither
+ * holds a lock against anybody nor stores a property: an object of the application is not
+ * locked by a file manager, and its times are those of its changes.
  * </p>
  *
  * <p>
  * Every request carries a login name and an access token as HTTP basic authentication. The
  * servlet resolves them with the authentications of the {@link WebDavService}, requires the
- * permission {@link WebDavService#READ_PERMISSION} and serves the request as that account.
+ * permission {@link WebDavService#READ_PERMISSION}, for a change
+ * {@link WebDavService#WRITE_PERMISSION}, and serves the request as that account.
  * </p>
  */
 public class WebDavServlet extends HttpServlet {
 
 	private static final String ALLOW = "OPTIONS, PROPFIND, GET, HEAD";
 
+	private static final String ALLOW_WRITING = ALLOW + ", PUT, DELETE, MKCOL, MOVE, COPY, PROPPATCH, LOCK, UNLOCK";
+
 	private static final Set<String> WRITING =
 		Set.of("PUT", "POST", "DELETE", "MKCOL", "MOVE", "COPY", "PROPPATCH", "LOCK", "UNLOCK", "PATCH");
+
+	private static final Pattern LOCK_TOKEN = Pattern.compile("<(opaquelocktoken:[^>]+)>");
 
 	private static final DateTimeFormatter HTTP_DATE =
 		DateTimeFormatter.RFC_1123_DATE_TIME.withZone(ZoneOffset.UTC).withLocale(Locale.ENGLISH);
@@ -78,13 +108,20 @@ public class WebDavServlet extends HttpServlet {
 	protected void service(HttpServletRequest req, HttpServletResponse resp) throws IOException {
 		String method = req.getMethod();
 		switch (method) {
-			case "OPTIONS" -> serve(req, resp, service -> options(resp));
-			case "PROPFIND" -> serve(req, resp, service -> propfind(service, req, resp));
-			case "GET" -> serve(req, resp, service -> get(service, req, resp, true));
-			case "HEAD" -> serve(req, resp, service -> get(service, req, resp, false));
+			case "OPTIONS" -> serve(req, resp, false, service -> options(service, resp));
+			case "PROPFIND" -> serve(req, resp, false, service -> propfind(service, req, resp));
+			case "GET" -> serve(req, resp, false, service -> get(service, req, resp, true));
+			case "HEAD" -> serve(req, resp, false, service -> get(service, req, resp, false));
+			case "PUT" -> change(req, resp, service -> put(service, req, resp));
+			case "DELETE" -> change(req, resp, service -> delete(service, req, resp));
+			case "MKCOL" -> change(req, resp, service -> mkcol(service, req, resp));
+			case "MOVE" -> change(req, resp, service -> transfer(service, req, resp, true));
+			case "COPY" -> change(req, resp, service -> transfer(service, req, resp, false));
+			case "LOCK" -> change(req, resp, service -> lock(service, req, resp));
+			case "UNLOCK" -> change(req, resp, service -> resp.setStatus(HttpServletResponse.SC_NO_CONTENT));
+			case "PROPPATCH" -> change(req, resp, service -> proppatch(service, req, resp));
 			default -> {
 				if (WRITING.contains(method)) {
-					// Refused before the credential is asked for: nothing is ever written here.
 					resp.sendError(HttpServletResponse.SC_FORBIDDEN);
 				} else {
 					resp.setHeader("Allow", ALLOW);
@@ -94,13 +131,26 @@ public class WebDavServlet extends HttpServlet {
 		}
 	}
 
+	/**
+	 * Serves a request that changes something. Where the application configured no change, it is
+	 * refused before the credential is asked for.
+	 */
+	private static void change(HttpServletRequest req, HttpServletResponse resp, Handler handler) throws IOException {
+		WebDavService service = WebDavService.getInstance();
+		if (service != null && !service.isWritable()) {
+			resp.sendError(HttpServletResponse.SC_FORBIDDEN);
+			return;
+		}
+		serve(req, resp, true, handler);
+	}
+
 	// ---------------------------------------------------------------------------------------------
 	// The methods
 	// ---------------------------------------------------------------------------------------------
 
-	private static void options(HttpServletResponse resp) {
-		resp.setHeader("DAV", "1");
-		resp.setHeader("Allow", ALLOW);
+	private static void options(WebDavService service, HttpServletResponse resp) {
+		resp.setHeader("DAV", service.isWritable() ? "1, 2" : "1");
+		resp.setHeader("Allow", service.isWritable() ? ALLOW_WRITING : ALLOW);
 		// What the Windows client looks for before it treats the server as WebDAV.
 		resp.setHeader("MS-Author-Via", "DAV");
 		resp.setStatus(HttpServletResponse.SC_OK);
@@ -131,11 +181,13 @@ public class WebDavServlet extends HttpServlet {
 		StringBuilder out = new StringBuilder();
 		out.append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<D:multistatus xmlns:D=\"DAV:\">\n");
 		String href = href(base, path, node.isFolder());
-		appendResponse(out, href, node, path.isEmpty() ? req.getContextPath().replace("/", "") : node.getName());
+		boolean writable = service.isWritable();
+		appendResponse(out, href, node, path.isEmpty() ? req.getContextPath().replace("/", "") : node.getName(),
+			writable);
 		if (node.isFolder() && !"0".equals(depth)) {
 			for (Node child : service.children(node)) {
 				String childHref = href + encode(child.getName()) + (child.isFolder() ? "/" : "");
-				appendResponse(out, childHref, child, child.getName());
+				appendResponse(out, childHref, child, child.getName(), writable);
 			}
 		}
 		out.append("</D:multistatus>\n");
@@ -146,7 +198,8 @@ public class WebDavServlet extends HttpServlet {
 		resp.getWriter().write(out.toString());
 	}
 
-	private static void appendResponse(StringBuilder out, String href, Node node, String displayName) {
+	private static void appendResponse(StringBuilder out, String href, Node node, String displayName,
+			boolean writable) {
 		Date modified = node.getModified();
 		Instant time = modified == null ? STARTED : modified.toInstant();
 		out.append(" <D:response>\n  <D:href>").append(xml(href)).append("</D:href>\n  <D:propstat>\n   <D:prop>\n");
@@ -165,7 +218,295 @@ public class WebDavServlet extends HttpServlet {
 				out.append("    <D:getetag>").append(xml(etag)).append("</D:getetag>\n");
 			}
 		}
+		if (writable) {
+			out.append("    <D:supportedlock><D:lockentry><D:lockscope><D:exclusive/></D:lockscope>"
+				+ "<D:locktype><D:write/></D:locktype></D:lockentry></D:supportedlock>\n");
+		}
 		out.append("   </D:prop>\n   <D:status>HTTP/1.1 200 OK</D:status>\n  </D:propstat>\n </D:response>\n");
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// The methods that change something
+	// ---------------------------------------------------------------------------------------------
+
+	private static void put(WebDavService service, HttpServletRequest req, HttpServletResponse resp)
+			throws IOException {
+		List<String> path = path(req);
+		if (path.isEmpty()) {
+			resp.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
+			return;
+		}
+		String name = path.get(path.size() - 1);
+		byte[] content = body(req, service.getConfig().getMaxFileSize());
+		if (content == null) {
+			resp.sendError(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
+			return;
+		}
+		if (WebDavService.isProbe(name)) {
+			// What a file manager stores on its own account is taken and dropped.
+			resp.setStatus(HttpServletResponse.SC_CREATED);
+			return;
+		}
+		Node folder = service.resolve(path.subList(0, path.size() - 1));
+		if (folder == null || !folder.isFolder()) {
+			resp.sendError(HttpServletResponse.SC_CONFLICT);
+			return;
+		}
+		Node node = service.resolve(path);
+		if (node != null && node.isFolder()) {
+			resp.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
+			return;
+		}
+		boolean present = node != null && !node.isPlaceholder();
+		if (present && "*".equals(req.getHeader("If-None-Match"))) {
+			resp.sendError(HttpServletResponse.SC_PRECONDITION_FAILED);
+			return;
+		}
+		if (content.length == 0) {
+			// An empty file is what a file manager creates before it sends the content: the
+			// application is not told, and a file that is there keeps its content.
+			if (node == null) {
+				service.createPlaceholder(path);
+			}
+			resp.setStatus(node == null ? HttpServletResponse.SC_CREATED : HttpServletResponse.SC_NO_CONTENT);
+			return;
+		}
+		BinaryData data = BinaryDataFactory.createBinaryData(content, contentType(req, name), name);
+		if (present) {
+			service.writeFile(node, data);
+			resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
+		} else {
+			service.createFile(folder, name, data);
+			resp.setStatus(HttpServletResponse.SC_CREATED);
+		}
+	}
+
+	/**
+	 * The body of the request, <code>null</code> if it is larger than the given size.
+	 */
+	private static byte[] body(HttpServletRequest req, long max) throws IOException {
+		if (req.getContentLengthLong() > max) {
+			return null;
+		}
+		try (InputStream in = req.getInputStream()) {
+			byte[] content = in.readNBytes((int) Math.min(max + 1, Integer.MAX_VALUE - 8));
+			return content.length > max ? null : content;
+		}
+	}
+
+	/**
+	 * The type of the content sent: what the file manager says, or what the name of the file
+	 * tells if the file manager says nothing specific.
+	 */
+	private static String contentType(HttpServletRequest req, String name) {
+		String type = req.getContentType();
+		if (type != null && type.indexOf(';') >= 0) {
+			type = type.substring(0, type.indexOf(';'));
+		}
+		type = type == null ? "" : type.strip().toLowerCase(Locale.ROOT);
+		if (type.isEmpty() || type.equals("application/octet-stream") || type.equals("application/x-www-form-urlencoded")) {
+			type = MimeTypesModule.getInstance().getMimeType(name);
+		}
+		return type == null || type.isEmpty() ? "application/octet-stream" : type;
+	}
+
+	private static void delete(WebDavService service, HttpServletRequest req, HttpServletResponse resp)
+			throws IOException {
+		List<String> path = path(req);
+		if (!path.isEmpty() && WebDavService.isProbe(path.get(path.size() - 1))) {
+			resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
+			return;
+		}
+		Node node = service.resolve(path);
+		if (node == null) {
+			resp.sendError(HttpServletResponse.SC_NOT_FOUND);
+			return;
+		}
+		if (path.isEmpty()) {
+			resp.sendError(HttpServletResponse.SC_FORBIDDEN);
+			return;
+		}
+		service.delete(node, service.resolve(path.subList(0, path.size() - 1)));
+		resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
+	}
+
+	private static void mkcol(WebDavService service, HttpServletRequest req, HttpServletResponse resp)
+			throws IOException {
+		List<String> path = path(req);
+		if (req.getContentLengthLong() > 0) {
+			resp.sendError(HttpServletResponse.SC_UNSUPPORTED_MEDIA_TYPE);
+			return;
+		}
+		if (path.isEmpty() || service.resolve(path) != null) {
+			resp.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
+			return;
+		}
+		String name = path.get(path.size() - 1);
+		Node folder = service.resolve(path.subList(0, path.size() - 1));
+		if (folder == null || !folder.isFolder()) {
+			resp.sendError(HttpServletResponse.SC_CONFLICT);
+			return;
+		}
+		if (WebDavService.isProbe(name)) {
+			resp.sendError(HttpServletResponse.SC_FORBIDDEN);
+			return;
+		}
+		service.createFolder(folder, name);
+		resp.setStatus(HttpServletResponse.SC_CREATED);
+	}
+
+	/**
+	 * <code>MOVE</code> and <code>COPY</code>.
+	 */
+	private static void transfer(WebDavService service, HttpServletRequest req, HttpServletResponse resp,
+			boolean move) throws IOException {
+		List<String> path = path(req);
+		List<String> destination = destination(req);
+		if (destination == null || destination.isEmpty()) {
+			resp.sendError(HttpServletResponse.SC_BAD_REQUEST);
+			return;
+		}
+		Node node = service.resolve(path);
+		if (node == null) {
+			resp.sendError(HttpServletResponse.SC_NOT_FOUND);
+			return;
+		}
+		String name = destination.get(destination.size() - 1);
+		if (path.isEmpty() || WebDavService.isProbe(name) || !move && node.isPlaceholder()) {
+			resp.sendError(HttpServletResponse.SC_FORBIDDEN);
+			return;
+		}
+		Node target = service.resolve(destination.subList(0, destination.size() - 1));
+		if (target == null || !target.isFolder()) {
+			resp.sendError(HttpServletResponse.SC_CONFLICT);
+			return;
+		}
+		Node present = service.resolve(destination);
+		if (present != null && !present.isPlaceholder() && present.getModel() != node.getModel()) {
+			// Nothing is replaced by moving something onto it: an object of the application would
+			// be lost for a file of the same name.
+			resp.sendError(HttpServletResponse.SC_PRECONDITION_FAILED);
+			return;
+		}
+		if (move) {
+			service.move(node, service.resolve(path.subList(0, path.size() - 1)), target, name);
+		} else {
+			service.copy(node, target, name);
+		}
+		resp.setStatus(HttpServletResponse.SC_CREATED);
+	}
+
+	/**
+	 * The names in the path of the <code>Destination</code> header below the endpoint,
+	 * <code>null</code> if it does not lead here.
+	 */
+	private static List<String> destination(HttpServletRequest req) {
+		String header = req.getHeader("Destination");
+		if (header == null) {
+			return null;
+		}
+		String raw;
+		try {
+			raw = URI.create(header.strip()).getRawPath();
+		} catch (IllegalArgumentException ex) {
+			return null;
+		}
+		String base = req.getContextPath() + req.getServletPath();
+		if (raw == null || !(raw.equals(base) || raw.startsWith(base + "/"))) {
+			return null;
+		}
+		List<String> result = new ArrayList<>();
+		for (String segment : raw.substring(base.length()).split("/")) {
+			if (!segment.isEmpty()) {
+				String name = URLDecoder.decode(segment.replace("+", "%2B"), StandardCharsets.UTF_8);
+				if (name.equals(".") || name.equals("..") || name.indexOf('/') >= 0) {
+					return null;
+				}
+				result.add(name);
+			}
+		}
+		return result;
+	}
+
+	/**
+	 * Answers a lock as granted without holding one, see the class comment. Locking a name that
+	 * is not there creates an empty file, as the protocol asks.
+	 */
+	private static void lock(WebDavService service, HttpServletRequest req, HttpServletResponse resp)
+			throws IOException {
+		List<String> path = path(req);
+		boolean created = false;
+		if (!path.isEmpty() && !WebDavService.isProbe(path.get(path.size() - 1)) && service.resolve(path) == null) {
+			Node folder = service.resolve(path.subList(0, path.size() - 1));
+			if (folder == null || !folder.isFolder()) {
+				resp.sendError(HttpServletResponse.SC_CONFLICT);
+				return;
+			}
+			service.createPlaceholder(path);
+			created = true;
+		}
+		// A lock that is renewed names its token.
+		String condition = req.getHeader("If");
+		Matcher named = condition == null ? null : LOCK_TOKEN.matcher(condition);
+		String token = named != null && named.find() ? named.group(1) : "opaquelocktoken:" + UUID.randomUUID();
+
+		resp.setStatus(created ? HttpServletResponse.SC_CREATED : HttpServletResponse.SC_OK);
+		resp.setHeader("Lock-Token", "<" + token + ">");
+		resp.setContentType("application/xml");
+		resp.setCharacterEncoding(StandardCharsets.UTF_8.name());
+		resp.getWriter().write("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+			+ "<D:prop xmlns:D=\"DAV:\"><D:lockdiscovery><D:activelock>"
+			+ "<D:locktype><D:write/></D:locktype><D:lockscope><D:exclusive/></D:lockscope>"
+			+ "<D:depth>0</D:depth><D:timeout>Second-3600</D:timeout>"
+			+ "<D:locktoken><D:href>" + xml(token) + "</D:href></D:locktoken>"
+			+ "<D:lockroot><D:href>" + xml(href(req.getContextPath() + req.getServletPath(), path, false))
+			+ "</D:href></D:lockroot>"
+			+ "</D:activelock></D:lockdiscovery></D:prop>\n");
+	}
+
+	/**
+	 * Answers that the properties were set without storing them, see the class comment.
+	 */
+	private static void proppatch(WebDavService service, HttpServletRequest req, HttpServletResponse resp)
+			throws IOException {
+		List<String> path = path(req);
+		Node node = service.resolve(path);
+		if (node == null) {
+			resp.sendError(HttpServletResponse.SC_NOT_FOUND);
+			return;
+		}
+		byte[] body = body(req, 1024 * 1024);
+		StringBuilder properties = new StringBuilder();
+		try {
+			DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+			factory.setNamespaceAware(true);
+			factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+			factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+			factory.setXIncludeAware(false);
+			factory.setExpandEntityReferences(false);
+			Document document = factory.newDocumentBuilder()
+				.parse(new InputSource(new StringReader(new String(body, StandardCharsets.UTF_8))));
+			org.w3c.dom.NodeList props = document.getElementsByTagNameNS("DAV:", "prop");
+			for (int n = 0; n < props.getLength(); n++) {
+				for (org.w3c.dom.Node child = props.item(n).getFirstChild(); child != null; child = child.getNextSibling()) {
+					if (child instanceof Element property && property.getLocalName() != null) {
+						String namespace = property.getNamespaceURI();
+						properties.append("<x:").append(xml(property.getLocalName())).append(" xmlns:x=\"")
+							.append(xml(namespace == null ? "" : namespace)).append("\"/>");
+					}
+				}
+			}
+		} catch (Exception ex) {
+			resp.sendError(HttpServletResponse.SC_BAD_REQUEST);
+			return;
+		}
+		resp.setStatus(207);
+		resp.setContentType("application/xml");
+		resp.setCharacterEncoding(StandardCharsets.UTF_8.name());
+		resp.getWriter().write("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<D:multistatus xmlns:D=\"DAV:\"><D:response><D:href>"
+			+ xml(href(req.getContextPath() + req.getServletPath(), path, node.isFolder()))
+			+ "</D:href><D:propstat><D:prop>" + properties
+			+ "</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>\n");
 	}
 
 	private static void get(WebDavService service, HttpServletRequest req, HttpServletResponse resp, boolean body)
@@ -345,7 +686,8 @@ public class WebDavServlet extends HttpServlet {
 	// Serving a request as an account
 	// ---------------------------------------------------------------------------------------------
 
-	private static void serve(HttpServletRequest req, HttpServletResponse resp, Handler handler) throws IOException {
+	private static void serve(HttpServletRequest req, HttpServletResponse resp, boolean change, Handler handler)
+			throws IOException {
 		WebDavService service = WebDavService.getInstance();
 		if (service == null) {
 			resp.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE, message(I18NConstants.ERROR_OFF));
@@ -389,10 +731,14 @@ public class WebDavServlet extends HttpServlet {
 			return;
 		}
 		Set<String> scopes = GrantedScopes.reported(req);
-		if (scopes != null
-			&& !AccessTokenPermissions.getInstance().withImplied(scopes).contains(WebDavService.READ_PERMISSION)) {
-			resp.sendError(HttpServletResponse.SC_FORBIDDEN, message(I18NConstants.ERROR_SCOPE_MISSING));
-			return;
+		if (scopes != null) {
+			Set<String> granted = AccessTokenPermissions.getInstance().withImplied(scopes);
+			boolean write = granted.contains(WebDavService.WRITE_PERMISSION);
+			if (change ? !write : !write && !granted.contains(WebDavService.READ_PERMISSION)) {
+				refuse(resp, HttpServletResponse.SC_FORBIDDEN,
+					message(change ? I18NConstants.ERROR_WRITE_SCOPE_MISSING : I18NConstants.ERROR_SCOPE_MISSING));
+				return;
+			}
 		}
 
 		try {
@@ -400,6 +746,10 @@ public class WebDavServlet extends HttpServlet {
 				handler.handle(service);
 				return null;
 			});
+		} catch (Refusal ex) {
+			if (!resp.isCommitted()) {
+				refuse(resp, ex.getStatus(), message(ex.getReason()));
+			}
 		} catch (RuntimeException ex) {
 			Logger.error("A WebDAV request failed: " + req.getMethod() + " " + req.getRequestURI(), ex,
 				WebDavServlet.class);
@@ -407,6 +757,16 @@ public class WebDavServlet extends HttpServlet {
 				resp.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
 			}
 		}
+	}
+
+	/**
+	 * Refuses with a reason a person can read, without the page of the container.
+	 */
+	private static void refuse(HttpServletResponse resp, int status, String reason) throws IOException {
+		resp.setStatus(status);
+		resp.setContentType("text/plain");
+		resp.setCharacterEncoding(StandardCharsets.UTF_8.name());
+		resp.getWriter().write(reason);
 	}
 
 	/**

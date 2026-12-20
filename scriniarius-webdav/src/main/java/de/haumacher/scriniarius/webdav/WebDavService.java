@@ -9,22 +9,32 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import jakarta.servlet.http.HttpServletResponse;
 
 import com.top_logic.basic.IdentifierUtil;
 import com.top_logic.basic.Logger;
+import com.top_logic.basic.TLID;
 import com.top_logic.basic.config.InstantiationContext;
 import com.top_logic.basic.config.annotation.Label;
 import com.top_logic.basic.config.annotation.Name;
+import com.top_logic.basic.config.annotation.defaults.LongDefault;
 import com.top_logic.basic.config.misc.TypedConfigUtil;
 import com.top_logic.basic.io.binary.BinaryData;
+import com.top_logic.basic.io.binary.BinaryDataFactory;
+import com.top_logic.basic.mime.MimeTypesModule;
 import com.top_logic.basic.module.ConfiguredManagedClass;
 import com.top_logic.basic.module.ServiceDependencies;
 import com.top_logic.basic.module.TypedRuntimeModule;
+import com.top_logic.basic.util.ResKey;
 import com.top_logic.element.accesstoken.AccessTokenPermissions;
 import com.top_logic.knowledge.service.HistoryUtils;
 import com.top_logic.knowledge.service.PersistencyLayer;
+import com.top_logic.knowledge.service.Transaction;
+import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.layout.provider.MetaLabelProvider;
 import com.top_logic.model.TLObject;
 import com.top_logic.model.search.expr.config.dom.Expr;
@@ -33,6 +43,9 @@ import com.top_logic.service.openapi.server.authentication.Authenticator;
 import com.top_logic.service.openapi.server.authentication.conf.ServerAuthentication;
 import com.top_logic.service.openapi.server.authentication.conf.ServerAuthentications;
 import com.top_logic.service.openapi.server.authentication.impl.NeverAuthenticated;
+import com.top_logic.util.TLContext;
+import com.top_logic.util.TLContextManager;
+import com.top_logic.util.error.TopLogicException;
 import com.top_logic.util.model.ModelService;
 
 /**
@@ -52,11 +65,30 @@ import com.top_logic.util.model.ModelService;
  * are replaced, a file gets the extension of its content, and of several nodes of the same name in
  * a folder the oldest keeps the name and the others are counted: "Letter.pdf", "Letter (2).pdf".
  * </p>
+ *
+ * <p>
+ * What a file manager may change is described by scripts as well: {@link Config#getCreateFile()
+ * create-file}, {@link Config#getWriteFile() write-file}, {@link Config#getCreateFolder()
+ * create-folder}, {@link Config#getMove() move}, {@link Config#getCopy() copy} and
+ * {@link Config#getDelete() delete}. Each runs in a transaction of its own, as the person the
+ * file manager signed in as; a change without its script is refused, and so is one whose script
+ * fails. Work that takes time on a new file is done by {@link Config#getProcess() process} and
+ * {@link Config#getOnProcessed() on-processed} after the file manager got its answer.
+ * </p>
+ *
+ * <p>
+ * The name a file manager gives a file is not the name the file keeps: the application names its
+ * objects itself. For a while after a change, the service therefore finds the object under the
+ * name the file manager used as well, since a file manager looks at a file it just wrote. An
+ * empty file - what some file managers create before they send the content - is remembered for a
+ * while without telling the application.
+ * </p>
  */
 @ServiceDependencies({
 	ModelService.Module.class,
 	PersistencyLayer.Module.class,
 	AccessTokenPermissions.Module.class,
+	MimeTypesModule.Module.class,
 })
 @Label("File access (WebDAV)")
 public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> {
@@ -66,6 +98,18 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 
 	/** Name of the access token permission that allows to read the files. */
 	public static final String READ_PERMISSION = "webdav:read";
+
+	/** Name of the access token permission that allows to change the files; it includes reading. */
+	public static final String WRITE_PERMISSION = "webdav:write";
+
+	/** How long an empty file a file manager created is remembered, in milliseconds. */
+	private static final long PLACEHOLDER_TIME = 10 * 60 * 1000L;
+
+	/** How long an object is found under the name a file manager gave it, in milliseconds. */
+	private static final long ALIAS_TIME = 30 * 60 * 1000L;
+
+	/** What stands for an empty file the application does not know of. */
+	private static final Object PLACEHOLDER = new Object();
 
 	/**
 	 * Names a file manager asks for on its own account in every folder. They are answered as not
@@ -132,6 +176,121 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		@Name(CONTENT)
 		Expr getContent();
 
+		/**
+		 * What becomes of a file put into a folder: a TL-Script function
+		 * <code>folder -&gt; name -&gt; content -&gt; ...</code> getting the folder (an object, a
+		 * dictionary of {@link #getRoots()}, or <code>null</code> for the top folder), the name
+		 * the file manager gave the file and its binary content. It results in the object that
+		 * now is the file. Without it, no file can be added.
+		 */
+		@Name("create-file")
+		Expr getCreateFile();
+
+		/**
+		 * What becomes of new content for a file: a TL-Script function
+		 * <code>node -&gt; content -&gt; ...</code>. Without it, no file can be overwritten.
+		 */
+		@Name("write-file")
+		Expr getWriteFile();
+
+		/**
+		 * What becomes of a new folder: a TL-Script function
+		 * <code>folder -&gt; name -&gt; ...</code> getting the folder it is created in and its
+		 * name, resulting in the object that now is the folder. Without it, no folder can be
+		 * created.
+		 */
+		@Name("create-folder")
+		Expr getCreateFolder();
+
+		/**
+		 * What becomes of moving or renaming: a TL-Script function
+		 * <code>node -&gt; source -&gt; target -&gt; name -&gt; ...</code> getting the object
+		 * moved, the folder it is taken from, the folder it is put into (the same for a mere
+		 * renaming) and its new name without extension, <code>null</code> if the name stays. An
+		 * object it results in is handed to {@link #getProcess()}. Without it, nothing can be
+		 * moved or renamed.
+		 */
+		@Name("move")
+		Expr getMove();
+
+		/**
+		 * What becomes of copying: a TL-Script function
+		 * <code>node -&gt; target -&gt; ...</code> getting the object copied and the folder the
+		 * copy is put into. Without it, nothing can be copied.
+		 */
+		@Name("copy")
+		Expr getCopy();
+
+		/**
+		 * What becomes of deleting: a TL-Script function <code>node -&gt; folder -&gt; ...</code>
+		 * getting the object and the folder it is deleted in. Without it, nothing can be
+		 * deleted.
+		 */
+		@Name("delete")
+		Expr getDelete();
+
+		/**
+		 * Work on a new file that takes time: a TL-Script function <code>node -&gt; ...</code>
+		 * called for each object {@link #getCreateFile()} and {@link #getMove()} resulted in. It
+		 * runs after the file manager got its answer, outside a transaction; its result is
+		 * handed to {@link #getOnProcessed()}.
+		 */
+		@Name("process")
+		Expr getProcess();
+
+		/**
+		 * Stores the result of {@link #getProcess()}: a TL-Script function
+		 * <code>node -&gt; result -&gt; ...</code>, run in a transaction. It is not called for an
+		 * object that was deleted meanwhile.
+		 */
+		@Name("on-processed")
+		Expr getOnProcessed();
+
+		/**
+		 * The size in bytes up to which a file is taken.
+		 */
+		@Name("max-file-size")
+		@LongDefault(100 * 1024 * 1024)
+		long getMaxFileSize();
+
+	}
+
+	/**
+	 * A change the endpoint refuses.
+	 */
+	public static final class Refusal extends RuntimeException {
+
+		private final int _status;
+
+		private final ResKey _reason;
+
+		/**
+		 * Creates a {@link Refusal}.
+		 *
+		 * @param status
+		 *        The HTTP status that tells the file manager.
+		 * @param reason
+		 *        The reason for a person.
+		 */
+		public Refusal(int status, ResKey reason) {
+			super(reason.toString());
+			_status = status;
+			_reason = reason;
+		}
+
+		/** The HTTP status that tells the file manager. */
+		public int getStatus() {
+			return _status;
+		}
+
+		/** The reason for a person. */
+		public ResKey getReason() {
+			return _reason;
+		}
+	}
+
+	private record Alias(TLID object, long since) {
+		// Pure data.
 	}
 
 	/**
@@ -145,10 +304,28 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 
 		private final BinaryData _content;
 
-		Node(Object model, String name, BinaryData content) {
+		private final List<String> _path;
+
+		Node(Object model, String name, BinaryData content, List<String> path) {
 			_model = model;
 			_name = name;
 			_content = content;
+			_path = path;
+		}
+
+		/** The names of the folders above the node and of the node itself; empty for the top folder. */
+		public List<String> getPath() {
+			return _path;
+		}
+
+		/** Whether the node is an empty file the application does not know of. */
+		public boolean isPlaceholder() {
+			return _model == PLACEHOLDER;
+		}
+
+		/** What the scripts get for the node: its object or dictionary, <code>null</code> for the top folder. */
+		Object scriptValue() {
+			return _model == PLACEHOLDER ? null : _model;
 		}
 
 		/** The object or dictionary the node stands for, <code>null</code> for the top folder. */
@@ -203,6 +380,16 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 
 	private volatile QueryExecutor _content;
 
+	private final Map<String, QueryExecutor> _changes = new ConcurrentHashMap<>();
+
+	/** The empty files file managers created, by account and path, with the time of their creation. */
+	private final Map<String, Long> _placeholders = new ConcurrentHashMap<>();
+
+	/** The objects found under a name a file manager gave them, by account and path. */
+	private final Map<String, Alias> _aliases = new ConcurrentHashMap<>();
+
+	private ExecutorService _executor;
+
 	/**
 	 * Creates a {@link WebDavService} from configuration.
 	 */
@@ -214,6 +401,31 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	protected void startUp() {
 		super.startUp();
 		_authenticator = buildAuthenticator();
+		_executor = Executors.newSingleThreadExecutor(task -> {
+			Thread thread = new Thread(task, "webdav-process");
+			thread.setDaemon(true);
+			return thread;
+		});
+	}
+
+	@Override
+	protected void shutDown() {
+		if (_executor != null) {
+			_executor.shutdownNow();
+			_executor = null;
+		}
+		_placeholders.clear();
+		_aliases.clear();
+		super.shutDown();
+	}
+
+	/**
+	 * Whether the application configured anything a file manager may change.
+	 */
+	public boolean isWritable() {
+		Config config = getConfig();
+		return config.getCreateFile() != null || config.getWriteFile() != null || config.getCreateFolder() != null
+			|| config.getMove() != null || config.getCopy() != null || config.getDelete() != null;
 	}
 
 	/**
@@ -263,7 +475,7 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	 * The top folder.
 	 */
 	public Node root() {
-		return new Node(null, "", null);
+		return new Node(null, "", null, List.of());
 	}
 
 	/**
@@ -279,11 +491,24 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 			if (!node.isFolder() || isProbe(name)) {
 				return null;
 			}
+			List<Node> children = children(node);
 			Node found = null;
-			for (Node child : children(node)) {
+			for (Node child : children) {
 				if (child.getName().equals(name)) {
 					found = child;
 					break;
+				}
+			}
+			if (found == null) {
+				// The name a file manager gave an object that the application calls differently.
+				Alias alias = alias(append(node.getPath(), name));
+				if (alias != null) {
+					for (Node child : children) {
+						if (child.getModel() instanceof TLObject object && alias.object().equals(object.tIdLocal())) {
+							found = new Node(object, name, child.getContent(), append(node.getPath(), name));
+							break;
+						}
+					}
 				}
 			}
 			if (found == null) {
@@ -360,9 +585,261 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 
 		List<Node> result = new ArrayList<>(models.size());
 		for (int n = 0; n < models.size(); n++) {
-			result.add(new Node(models.get(n), names.get(n), contents.get(n)));
+			result.add(new Node(models.get(n), names.get(n), contents.get(n), append(folder.getPath(), names.get(n))));
+		}
+
+		// The empty files the current user's file manager created in this folder.
+		String prefix = key(folder.getPath()) + (folder.getPath().isEmpty() ? "" : "/");
+		long now = System.currentTimeMillis();
+		for (Map.Entry<String, Long> entry : _placeholders.entrySet()) {
+			String key = entry.getKey();
+			if (now - entry.getValue().longValue() > PLACEHOLDER_TIME) {
+				_placeholders.remove(key);
+			} else if (key.startsWith(prefix) && key.indexOf('/', prefix.length()) < 0 && key.length() > prefix.length()) {
+				String name = key.substring(prefix.length());
+				if (result.stream().noneMatch(node -> node.getName().equals(name))) {
+					result.add(new Node(PLACEHOLDER, name,
+						BinaryDataFactory.createBinaryData(new byte[0], "application/octet-stream", name),
+						append(folder.getPath(), name)));
+				}
+			}
 		}
 		return result;
+	}
+
+	private static List<String> append(List<String> path, String name) {
+		List<String> result = new ArrayList<>(path.size() + 1);
+		result.addAll(path);
+		result.add(name);
+		return result;
+	}
+
+	/** The given path for the current user, as key of {@link #_placeholders} and {@link #_aliases}. */
+	private static String key(List<String> path) {
+		Person account = TLContext.currentUser();
+		String owner = account == null ? "" : IdentifierUtil.toExternalForm(account.tIdLocal());
+		return owner + '\n' + String.join("/", path);
+	}
+
+	private Alias alias(List<String> path) {
+		String key = key(path);
+		Alias alias = _aliases.get(key);
+		if (alias != null && System.currentTimeMillis() - alias.since() > ALIAS_TIME) {
+			_aliases.remove(key);
+			return null;
+		}
+		return alias;
+	}
+
+	private void remember(List<String> path, Object object) {
+		if (object instanceof TLObject node && !node.tTransient()) {
+			long now = System.currentTimeMillis();
+			_aliases.values().removeIf(alias -> now - alias.since() > ALIAS_TIME);
+			_aliases.put(key(path), new Alias(node.tIdLocal(), now));
+		}
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Changes
+	// ---------------------------------------------------------------------------------------------
+
+	/**
+	 * Remembers an empty file at the given path, without telling the application.
+	 */
+	public void createPlaceholder(List<String> path) {
+		_placeholders.put(key(path), Long.valueOf(System.currentTimeMillis()));
+	}
+
+	/**
+	 * Forgets the empty file at the given path, if there is one.
+	 */
+	public void removePlaceholder(List<String> path) {
+		_placeholders.remove(key(path));
+	}
+
+	/**
+	 * Puts a file into a folder.
+	 *
+	 * @param folder
+	 *        The folder.
+	 * @param name
+	 *        The name the file manager gave the file.
+	 * @param content
+	 *        The content of the file.
+	 */
+	public void createFile(Node folder, String name, BinaryData content) {
+		Object created = change("create-file", getConfig().getCreateFile(), I18NConstants.TX_CREATE_FILE__NAME.fill(name),
+			folder.scriptValue(), name, content);
+		List<String> path = append(folder.getPath(), name);
+		removePlaceholder(path);
+		remember(path, created);
+		processLater(created);
+	}
+
+	/**
+	 * Gives a file new content.
+	 */
+	public void writeFile(Node file, BinaryData content) {
+		change("write-file", getConfig().getWriteFile(), I18NConstants.TX_WRITE_FILE__NAME.fill(file.getName()),
+			file.scriptValue(), content);
+	}
+
+	/**
+	 * Creates a folder in a folder.
+	 */
+	public void createFolder(Node folder, String name) {
+		Object created = change("create-folder", getConfig().getCreateFolder(),
+			I18NConstants.TX_CREATE_FOLDER__NAME.fill(name), folder.scriptValue(), name);
+		remember(append(folder.getPath(), name), created);
+	}
+
+	/**
+	 * Moves a node into a folder, renames it, or both.
+	 *
+	 * @param node
+	 *        The node.
+	 * @param source
+	 *        The folder the node is in.
+	 * @param target
+	 *        The folder the node is put into; the same folder for a mere renaming.
+	 * @param name
+	 *        The name the file manager gives the node in the target folder.
+	 */
+	public void move(Node node, Node source, Node target, String name) {
+		List<String> path = append(target.getPath(), name);
+		if (node.isPlaceholder()) {
+			removePlaceholder(node.getPath());
+			createPlaceholder(path);
+			return;
+		}
+		String bare = withoutExtension(name, node.getContent());
+		boolean renamed = !bare.equals(withoutExtension(node.getName(), node.getContent()));
+		Object result = change("move", getConfig().getMove(), I18NConstants.TX_MOVE__NAME.fill(node.getName()),
+			node.scriptValue(), source.scriptValue(), target.scriptValue(), renamed ? bare : null);
+		removePlaceholder(path);
+		remember(path, node.getModel());
+		processLater(result);
+	}
+
+	/**
+	 * Copies a node into a folder.
+	 */
+	public void copy(Node node, Node target, String name) {
+		change("copy", getConfig().getCopy(), I18NConstants.TX_COPY__NAME.fill(node.getName()), node.scriptValue(),
+			target.scriptValue());
+		List<String> path = append(target.getPath(), name);
+		removePlaceholder(path);
+		remember(path, node.getModel());
+	}
+
+	/**
+	 * Deletes a node in a folder.
+	 */
+	public void delete(Node node, Node folder) {
+		if (node.isPlaceholder()) {
+			removePlaceholder(node.getPath());
+			return;
+		}
+		change("delete", getConfig().getDelete(), I18NConstants.TX_DELETE__NAME.fill(node.getName()),
+			node.scriptValue(), folder.scriptValue());
+	}
+
+	private Object change(String name, Expr script, ResKey message, Object... arguments) {
+		if (script == null || arguments[0] == null && !"create-file".equals(name) && !"create-folder".equals(name)) {
+			throw new Refusal(HttpServletResponse.SC_FORBIDDEN, I18NConstants.ERROR_NOT_CHANGEABLE);
+		}
+		QueryExecutor executor = _changes.computeIfAbsent(name, any -> QueryExecutor.compile(script));
+		try (Transaction tx = PersistencyLayer.getKnowledgeBase().beginTransaction(message)) {
+			Object result = executor.execute(arguments);
+			tx.commit();
+			return result;
+		} catch (TopLogicException ex) {
+			// What the script refuses, or what the person may not do.
+			throw new Refusal(HttpServletResponse.SC_FORBIDDEN, ex.getErrorKey());
+		}
+	}
+
+	/**
+	 * Does the work on new files that takes time, after the file manager got its answer.
+	 */
+	private void processLater(Object result) {
+		Config config = getConfig();
+		if (config.getProcess() == null && config.getOnProcessed() == null) {
+			return;
+		}
+		List<TLObject> nodes = new ArrayList<>();
+		if (result instanceof Collection<?> collection) {
+			for (Object element : collection) {
+				if (element instanceof TLObject object) {
+					nodes.add(object);
+				}
+			}
+		} else if (result instanceof TLObject object) {
+			nodes.add(object);
+		}
+		ExecutorService executor = _executor;
+		Person account = TLContext.currentUser();
+		if (nodes.isEmpty() || executor == null || account == null) {
+			return;
+		}
+		for (TLObject node : nodes) {
+			executor.execute(() -> {
+				try {
+					Object[] value = new Object[1];
+					TLContextManager.inPersonContext(account, () -> {
+						value[0] = read(node);
+					});
+					// Stored in a session of its own, which sees what a person changed in the
+					// object while it was read. A change in the very moment of storing fails;
+					// then again.
+					for (int attempt = 1;; attempt++) {
+						try {
+							TLContextManager.inPersonContext(account, () -> store(node, value[0]));
+							break;
+						} catch (RuntimeException ex) {
+							if (attempt == 3) {
+								throw ex;
+							}
+						}
+					}
+				} catch (Throwable ex) {
+					Logger.error("Processing a file a file manager added failed.", ex, WebDavService.class);
+				}
+			});
+		}
+	}
+
+	private Object read(TLObject node) {
+		Config config = getConfig();
+		if (config.getProcess() == null || !node.tValid()) {
+			return null;
+		}
+		return _changes.computeIfAbsent("process", any -> QueryExecutor.compile(config.getProcess())).execute(node);
+	}
+
+	private void store(TLObject node, Object value) {
+		Config config = getConfig();
+		// A file deleted while it was read has nothing to store.
+		if (config.getOnProcessed() == null || !node.tValid()) {
+			return;
+		}
+		QueryExecutor onProcessed =
+			_changes.computeIfAbsent("on-processed", any -> QueryExecutor.compile(config.getOnProcessed()));
+		try (Transaction tx = PersistencyLayer.getKnowledgeBase().beginTransaction(I18NConstants.TX_PROCESS)) {
+			onProcessed.execute(node, value);
+			tx.commit();
+		}
+	}
+
+	/** The given name of a file without the extension of its content; the name itself for a folder. */
+	private static String withoutExtension(String name, BinaryData content) {
+		if (content == null) {
+			return name;
+		}
+		String extension = extension(content.getName());
+		return !extension.isEmpty() && name.length() > extension.length()
+			&& name.toLowerCase(Locale.ROOT).endsWith(extension.toLowerCase(Locale.ROOT))
+				? name.substring(0, name.length() - extension.length()) : name;
 	}
 
 	/** A number that is smaller the earlier the object was created; 0 for what is no object. */
