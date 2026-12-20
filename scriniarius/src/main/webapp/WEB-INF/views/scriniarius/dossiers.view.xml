@@ -43,10 +43,10 @@
 							<de>Im Dateimanager öffnen</de>
 						</label>
 						<tooltip>
-							<en>See the dossiers and documents as folders and files in the file manager of your computer</en>
-							<de>Die Akten und Dokumente als Ordner und Dateien im Dateimanager Ihres Rechners ansehen</de>
+							<en>See the dossiers and documents as folders and files in the file manager of your computer, and put files into them there</en>
+							<de>Die Akten und Dokumente als Ordner und Dateien im Dateimanager Ihres Rechners ansehen und dort Dateien hineinlegen</de>
 						</tooltip>
-						<execute-script function="webdavInvitation(false)">
+						<execute-script function="webdavInvitation(false, false)">
 							<with-result>
 								<open-dialog
 									bind-input-to="model"

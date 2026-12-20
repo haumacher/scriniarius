@@ -32,12 +32,27 @@ code with the phone, or enter the address in the app and sign in. A scanner the 
 also be used from the browser: create a scanner with *Scanner of a device*, and *Scan* asks the app,
 which must be open on the device.
 
-## Opening the documents in a file manager
+## Working with the documents in a file manager
 
 *Dossiers - More - Open in the file manager* tells the address, the login name and an access token
 to enter in the file manager of a computer (Windows: "Map network drive", macOS: "Connect to
 Server", Linux: "Other locations"). The file manager then shows the dossiers as folders and the
-documents as files, read-only, and only what the user may see.
+documents as files, and only what the user may see. With a token for reading it changes nothing;
+with a token for changing it works on the archive:
+
+- A PDF or image put into the folder **Inbox** becomes a document that is read and filed. Once
+  filed, it is found in its dossier; what could not be filed stays in the inbox.
+- A file put into the folder of a **dossier** becomes a document of that dossier. It is read and
+  described, but stays where it was put.
+- Moving a document moves it to the other dossier; moved into the inbox, it is filed anew.
+  Copying it into a dossier puts the one document into both dossiers.
+- Renaming a document changes its title, renaming a folder the name of the dossier. A new folder
+  is a new dossier.
+- Deleting a document that lies in several dossiers takes it out of that dossier only; in its
+  last dossier it is deleted for good. A dossier can be deleted once it is empty.
+
+The same holds in the application: a document scanned or uploaded while a dossier is selected
+stays in that dossier and gets no further one from the filing.
 
 *File names* in the same menu says how the files are called, with a pattern of placeholders. The
 default `{date} {title}` puts the date of the document in front, or the day it was added if it has
