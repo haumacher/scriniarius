@@ -1,19 +1,41 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	What a file manager sees at the endpoint /dav (module tl-webdav), read-only: the dossiers as
-	folders with their sub-dossiers and documents, and the documents in no dossier. A user learns
-	the address in "Dossiers - Open in the file manager".
+	What a file manager sees and may change at the endpoint /dav (module tl-webdav): the dossiers
+	as folders with their sub-dossiers and documents, and an inbox. A user learns the address in
+	"Dossiers - Open in the file manager".
 
-	- "roots": two folders that are no objects, with the top dossiers and the unfiled documents.
+	Reading:
+
+	- "roots": two folders that are no objects, told apart by their "id": "dossiers" with the top
+	  dossiers, and "inbox" with the documents in no dossier.
 	- "children": the sub-dossiers of a dossier, then its documents. A document without a file is
 	  left out, since it would look like an empty folder.
 	- "node-name": the name of a dossier; for a document the name the user's pattern gives it
 	  (scriniarius.filenames.config.xml), by default "2026-11-27 Title". The module adds the extension.
 	- "content": the file of a document.
 
-	The scripts run with the rights of the user: a dossier with members is a folder of these only.
-	A document in several dossiers is a file in each of them.
+	Changing:
+
+	- "create-file": a PDF or image put into a dossier becomes a document of that dossier; the
+	  language model describes it and leaves it there. A file put into the inbox becomes a document
+	  the language model files, after which it is found in its dossier. A file the archive already
+	  has creates nothing: the document it is gets the dossier as a further one.
+	- "write-file": new content replaces the file of a document.
+	- "create-folder": a dossier, in a dossier or as a top one.
+	- "move": a document goes from the one dossier to the other, keeping its further dossiers; into
+	  the inbox it leaves all its dossiers and is filed anew. A dossier gets another parent. A new
+	  name is the name of the dossier, or the title of the document (scriniariusTitleOf).
+	- "copy": a document copied into a dossier is no second document: it gets that dossier as a
+	  further one.
+	- "delete": a document deleted in one of several dossiers only leaves that dossier; in its last
+	  dossier or in the inbox it is deleted. A dossier is deleted only when it is empty.
+	- "process" lets the language model read a new document after the file manager got its
+	  answer, and "on-processed" files it, as the commands of the document list do.
+
+	The scripts run with the rights of the user: a dossier with members is a folder of these only,
+	and what the user may not change in the application is refused here. A document in several
+	dossiers is a file in each of them.
 -->
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"
@@ -23,13 +45,15 @@
 			<instance>
 				<roots><![CDATA[[
   {
+    "id": "dossiers",
     "name": #('Dossiers'@en, 'Akten'@de).localize(),
     "children": all(`scriniarius:Dossier`)
       .filter(d -> $d.get(`scriniarius:Dossier#parent`) == null)
       .sort((d -> $d.get(`scriniarius:Dossier#name`)).comparator())
   },
   {
-    "name": #('Unfiled'@en, 'Nicht abgelegt'@de).localize(),
+    "id": "inbox",
+    "name": #('Inbox'@en, 'Eingang'@de).localize(),
     "children": all(`scriniarius:Document`)
       .filter(d -> $d.get(`scriniarius:Document#dossiers`).isEmpty() && $d.get(`scriniarius:Document#file`) != null)
       .sort((d -> scriniariusFileName($d)).comparator())
@@ -44,6 +68,87 @@
   [])]]></children>
 				<node-name><![CDATA[node -> if($node.instanceOf(`scriniarius:Dossier`), $node.get(`scriniarius:Dossier#name`), scriniariusFileName($node))]]></node-name>
 				<content><![CDATA[node -> if($node.instanceOf(`scriniarius:Document`), $node.get(`scriniarius:Document#file`), null)]]></content>
+				<create-file><![CDATA[folder -> name -> content -> {
+  dossier = if($folder.instanceOf(`scriniarius:Dossier`), $folder, null);
+  inbox = if($folder == null || $dossier != null, false, $folder["id"] == "inbox");
+  if($dossier == null && !$inbox, throw(#('Put the file into a dossier or into the inbox.'@en, 'Legen Sie die Datei in eine Akte oder in den Eingang.'@de)));
+  type = binaryContentType($content);
+  if($type != "application/pdf" && $type.split("/", false, -1)[0] != "image", throw(#('The archive takes PDF files and images only.'@en, 'Das Archiv nimmt nur PDF-Dateien und Bilder.'@de)));
+  existing = scriniariusExisting($content);
+  if($existing != null, {
+    if($dossier != null, $existing.set(`scriniarius:Document#dossiers`, concat($existing.get(`scriniarius:Document#dossiers`), [$dossier]).toSet()));
+    $existing;
+  }, {
+    doc = new(`scriniarius:Document`);
+    $doc.set(`scriniarius:Document#name`, regex("\\.[A-Za-z0-9]{1,8}$").regexReplace($name, ""));
+    $doc.set(`scriniarius:Document#file`, $content);
+    $doc.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint($content));
+    $doc.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
+    if($dossier != null, $doc.set(`scriniarius:Document#dossiers`, [$dossier]));
+    $doc;
+  });
+}]]></create-file>
+				<write-file><![CDATA[node -> content -> {
+  if(!$node.instanceOf(`scriniarius:Document`), throw(#('Only the file of a document can be replaced.'@en, 'Nur die Datei eines Dokuments lässt sich ersetzen.'@de)));
+  $node.set(`scriniarius:Document#file`, $content);
+  $node.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint($content));
+}]]></write-file>
+				<create-folder><![CDATA[folder -> name -> {
+  parent = if($folder.instanceOf(`scriniarius:Dossier`), $folder, null);
+  top = if($folder == null || $parent != null, false, $folder["id"] == "dossiers");
+  if($parent == null && !$top, throw(#('A dossier is created among the dossiers.'@en, 'Eine Akte wird unter den Akten angelegt.'@de)));
+  dossier = new(`scriniarius:Dossier`);
+  $dossier.set(`scriniarius:Dossier#name`, $name);
+  $dossier.set(`scriniarius:Dossier#parent`, $parent);
+  $dossier;
+}]]></create-folder>
+				<move><![CDATA[node -> source -> target -> name -> {
+  from = if($source.instanceOf(`scriniarius:Dossier`), $source, null);
+  to = if($target.instanceOf(`scriniarius:Dossier`), $target, null);
+  targetId = if($target == null || $to != null, null, $target["id"]);
+  moved = $source != $target;
+  if($node.instanceOf(`scriniarius:Dossier`), {
+    if($moved, {
+      if($to == null && $targetId != "dossiers", throw(#('A dossier belongs among the dossiers.'@en, 'Eine Akte gehört unter die Akten.'@de)));
+      if($to != null && !recursion($to, d -> $d.get(`scriniarius:Dossier#parent`)).filter(d -> $d == $node).isEmpty(), throw(#('A dossier cannot be moved into itself.'@en, 'Eine Akte lässt sich nicht in sich selbst verschieben.'@de)));
+      $node.set(`scriniarius:Dossier#parent`, $to);
+    });
+    if($name != null, $node.set(`scriniarius:Dossier#name`, $name));
+    null;
+  }, if($node.instanceOf(`scriniarius:Document`), {
+    if($name != null, $node.set(`scriniarius:Document#name`, scriniariusTitleOf($node, $name)));
+    if(!$moved, null, if($to != null, {
+      others = $node.get(`scriniarius:Document#dossiers`).filter(d -> $d != $from);
+      $node.set(`scriniarius:Document#dossiers`, concat($others, [$to]).toSet());
+      $node.set(`scriniarius:Document#filedDossiers`, $node.get(`scriniarius:Document#filedDossiers`).filter(d -> $d != $from && $d != $to));
+      null;
+    }, if($targetId == "inbox", {
+      $node.set(`scriniarius:Document#dossiers`, []);
+      $node.set(`scriniarius:Document#filedDossiers`, []);
+      $node.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
+      $node;
+    }, throw(#('A document belongs into a dossier or into the inbox.'@en, 'Ein Dokument gehört in eine Akte oder in den Eingang.'@de)))));
+  }, throw(#('This folder is fixed.'@en, 'Dieser Ordner ist fest.'@de))));
+}]]></move>
+				<copy><![CDATA[node -> target -> {
+  if(!$node.instanceOf(`scriniarius:Document`) || !$target.instanceOf(`scriniarius:Dossier`), throw(#('Only a document can be copied, and only into a dossier: it is then found in both dossiers.'@en, 'Kopieren lässt sich nur ein Dokument, und nur in eine Akte: Es liegt dann in beiden Akten.'@de)));
+  $node.set(`scriniarius:Document#dossiers`, concat($node.get(`scriniarius:Document#dossiers`), [$target]).toSet());
+}]]></copy>
+				<delete><![CDATA[node -> folder -> if($node.instanceOf(`scriniarius:Dossier`), {
+  if(!$node.get(`scriniarius:Dossier#children`).isEmpty() || !$node.get(`scriniarius:Dossier#documents`).isEmpty(), throw(#('The dossier is not empty.'@en, 'Die Akte ist nicht leer.'@de)));
+  $node.delete();
+}, if($node.instanceOf(`scriniarius:Document`), {
+  others = $node.get(`scriniarius:Document#dossiers`).filter(d -> $d != $folder);
+  if($folder.instanceOf(`scriniarius:Dossier`) && !$others.isEmpty(), {
+    $node.set(`scriniarius:Document#dossiers`, $others);
+    $node.set(`scriniarius:Document#filedDossiers`, $node.get(`scriniarius:Document#filedDossiers`).filter(d -> $d != $folder));
+  }, $node.delete());
+}, throw(#('This folder is fixed.'@en, 'Dieser Ordner ist fest.'@de))))]]></delete>
+				<process><![CDATA[document -> if($document.instanceOf(`scriniarius:Document`) && $document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`, {
+  "pages": $document.get(`scriniarius:Document#pages`).size(),
+  "reading": try(scriniariusRead($document), msg -> { "error": toString($msg) })
+}, null)]]></process>
+				<on-processed><![CDATA[document -> read -> if($read != null && $read["pages"] == $document.get(`scriniarius:Document#pages`).size(), scriniariusFile($document, $read["reading"]))]]></on-processed>
 			</instance>
 		</config>
 	</services>

@@ -146,6 +146,54 @@
     if($kind == null, null, label($kind)));
 }]]></implementation>
 					</configured-script>
+					<configured-script name="scriniariusTitleOf">
+						<label>
+							<en>Title from a file name</en>
+							<de>Titel aus einem Dateinamen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The title a document gets when its file is renamed to the given name: the part of the name that stands where the pattern of the current user has the title. What the pattern puts around the title - the date, the correspondent - is not taken into the title, provided the new name still carries it. A name that does not follow the pattern is the title as a whole.</p>]]></en>
+							<de><![CDATA[<p>Der Titel, den ein Dokument bekommt, wenn seine Datei auf den gegebenen Namen umbenannt wird: der Teil des Namens, der dort steht, wo das Muster des aktuellen Nutzers den Titel hat. Was das Muster um den Titel stellt – das Datum, den Korrespondenten –, kommt nicht in den Titel, sofern der neue Name es noch trägt. Ein Name, der dem Muster nicht folgt, ist als Ganzes der Titel.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							/>
+							<parameter name="name"
+								mandatory="true"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The new file name without extension.</en>
+									<de>Der neue Dateiname ohne Endung.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  // The name of the document with a mark as title tells what stands before and after the title.
+  mark = "⁂⁂⁂";
+  own = $document.get(`scriniarius:Document#documentDate`);
+  correspondent = $document.get(`scriniarius:Document#correspondent`);
+  kind = $document.get(`scriniarius:Document#kind`);
+  sample = scriniariusFileNameOf(
+    scriniariusFileNamePattern(),
+    if($own == null, $document.get(`scriniarius:Document#added`), $own),
+    $mark,
+    if($correspondent == null, null, $correspondent.get(`scriniarius:Correspondent#name`)),
+    if($kind == null, null, label($kind)));
+  parts = $sample.split($mark, false, -1);
+  if($parts.size() != 2, $name.trim(), {
+    before = $parts[0].length();
+    after = $parts[1].length();
+    length = $name.length();
+    if($length <= $before + $after, $name.trim(),
+      if($name.subString(0, $before) == $parts[0],
+        if($name.subString($length - $after) == $parts[1], $name.subString($before, $length - $after).trim(), $name.trim()),
+        $name.trim()));
+  });
+}]]></implementation>
+					</configured-script>
 				</scripts>
 			</instance>
 		</config>
