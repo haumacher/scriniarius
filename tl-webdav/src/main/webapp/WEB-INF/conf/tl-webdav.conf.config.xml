@@ -15,10 +15,13 @@
 		<!--
 			The file access. A file manager signs in with the login name of an account and a personal
 			access token of that account as password; the token needs the permission "webdav:read"
-			below.
+			below, to change something "webdav:write".
 
 			What the folders and files are is the decision of the application: it configures "roots",
-			"children", "node-name" and "content". Without "roots", the top folder is empty.
+			"children", "node-name" and "content". Without "roots", the top folder is empty. What a
+			file manager may change is its decision as well: "create-file", "write-file",
+			"create-folder", "move", "copy" and "delete", with "process" and "on-processed" for work
+			on new files that takes time. Without these, the endpoint is read-only.
 		-->
 		<config service-class="com.top_logic.webdav.WebDavService">
 			<instance class="com.top_logic.webdav.WebDavService">
@@ -28,13 +31,18 @@
 			</instance>
 		</config>
 
-		<!-- The permission of an access token that allows a file manager to read. -->
+		<!-- The permissions of an access token that allow a file manager to read, and to change. -->
 		<config service-class="com.top_logic.element.accesstoken.AccessTokenPermissions">
 			<instance>
 				<permissions>
 					<permission name="webdav:read"
 						description="class.com.top_logic.webdav.I18NConstants.PERMISSION_READ_DESCRIPTION"
 						label="class.com.top_logic.webdav.I18NConstants.PERMISSION_READ"
+					/>
+					<permission name="webdav:write"
+						description="class.com.top_logic.webdav.I18NConstants.PERMISSION_WRITE_DESCRIPTION"
+						implies="webdav:read"
+						label="class.com.top_logic.webdav.I18NConstants.PERMISSION_WRITE"
 					/>
 				</permissions>
 			</instance>

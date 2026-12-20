@@ -5,8 +5,9 @@
 	the invitation on the "model" channel, the result of webdavInvitation: the address, the login
 	name and, once "Create token" was pressed, the access token to enter as password.
 
-	Only the hash of a token is stored, so the token is shown this one time. The file manager reads
-	only: it shows what the person may see and changes nothing.
+	Only the hash of a token is stored, so the token is shown this one time. A token is created for
+	reading, or - where the application lets a file manager change something - for reading and
+	changing.
 -->
 <view>
 	<channels>
@@ -27,6 +28,14 @@
 			expr="$model['token']"
 			inputs="model"
 		/>
+		<derived-channel name="writable"
+			expr="$model['writable']"
+			inputs="model"
+		/>
+		<derived-channel name="writing"
+			expr="$model['writing']"
+			inputs="model"
+		/>
 	</channels>
 	<window
 		resizable="false"
@@ -40,8 +49,8 @@
 			<stack gap="default">
 				<text>
 					<label>
-						<en>The file manager of your computer shows what you may see here as folders and files, read-only. Connect it to the address below (Windows: "Map network drive"; macOS: Finder, "Connect to Server"; Linux: "Other locations", with the second address) and sign in with your login name and an access token as password.</en>
-						<de>Der Dateimanager Ihres Rechners zeigt das, was Sie hier sehen dürfen, als Ordner und Dateien an, schreibgeschützt. Verbinden Sie ihn mit der Adresse unten (Windows: „Netzlaufwerk verbinden“; macOS: Finder, „Mit Server verbinden“; Linux: „Andere Orte“, mit der zweiten Adresse) und melden Sie sich mit Ihrem Anmeldenamen und einem Zugriffstoken als Passwort an.</de>
+						<en>The file manager of your computer shows what you may see here as folders and files. Connect it to the address below (Windows: "Map network drive"; macOS: Finder, "Connect to Server"; Linux: "Other locations", with the second address) and sign in with your login name and an access token as password.</en>
+						<de>Der Dateimanager Ihres Rechners zeigt das, was Sie hier sehen dürfen, als Ordner und Dateien an. Verbinden Sie ihn mit der Adresse unten (Windows: „Netzlaufwerk verbinden“; macOS: Finder, „Mit Server verbinden“; Linux: „Andere Orte“, mit der zweiten Adresse) und melden Sie sich mit Ihrem Anmeldenamen und einem Zugriffstoken als Passwort an.</de>
 					</label>
 				</text>
 				<value-input
@@ -87,6 +96,24 @@
 									<de>Passwort (Zugriffstoken)</de>
 								</label>
 							</value-input>
+							<switch input="writing">
+								<case test="$writing == true">
+									<text>
+										<label>
+											<en>With this token, the file manager may add, move, rename and delete what you may change here.</en>
+											<de>Mit diesem Token darf der Dateimanager hinzufügen, verschieben, umbenennen und löschen, was Sie hier ändern dürfen.</de>
+										</label>
+									</text>
+								</case>
+								<default>
+									<text>
+										<label>
+											<en>With this token, the file manager reads only.</en>
+											<de>Mit diesem Token liest der Dateimanager nur.</de>
+										</label>
+									</text>
+								</default>
+							</switch>
 							<text>
 								<label>
 									<en>Copy the token now: it is not shown again. You revoke it among the connected applications of the settings.</en>
@@ -105,8 +132,8 @@
 					inputs="token"
 				>
 					<label>
-						<en>Create token</en>
-						<de>Token erzeugen</de>
+						<en>Token for reading</en>
+						<de>Token zum Lesen</de>
 					</label>
 					<tooltip>
 						<en>Create an access token that allows a file manager to read, to be entered there as password</en>
@@ -115,7 +142,30 @@
 					<executability>
 						<visible-if expr="$token == null"/>
 					</executability>
-					<execute-script function="webdavInvitation(true)">
+					<execute-script function="webdavInvitation(true, false)">
+						<with-result>
+							<write-channel name="model"/>
+						</with-result>
+					</execute-script>
+				</action>
+			</button>
+			<button>
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-pencil"
+					inputs="token, writable"
+				>
+					<label>
+						<en>Token for changing</en>
+						<de>Token zum Ändern</de>
+					</label>
+					<tooltip>
+						<en>Create an access token that allows a file manager to read and to add, move, rename and delete</en>
+						<de>Ein Zugriffstoken anlegen, das einem Dateimanager das Lesen sowie das Hinzufügen, Verschieben, Umbenennen und Löschen erlaubt</de>
+					</tooltip>
+					<executability>
+						<visible-if expr="$token == null and $writable == true"/>
+					</executability>
+					<execute-script function="webdavInvitation(true, true)">
 						<with-result>
 							<write-channel name="model"/>
 						</with-result>
