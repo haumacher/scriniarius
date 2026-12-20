@@ -164,8 +164,8 @@ Members of the household:
 							<de>Dokument ablegen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Stores what <code>scriniariusRead</code> found in a document: its describing attributes, its correspondent, its tags, its dossiers and the earlier document it is a duplicate of. A correspondent, a tag or a dossier that does not exist yet is created. A reading with the entry <code>error</code> marks the filing of the document as failed with that message.</p>]]></en>
-							<de><![CDATA[<p>Speichert, was <code>scriniariusRead</code> in einem Dokument gefunden hat: seine beschreibenden Attribute, seinen Korrespondenten, seine Schlagwörter, seine Akten und das frühere Dokument, dessen Duplikat es ist. Ein Korrespondent, ein Schlagwort oder eine Akte, die es noch nicht gibt, wird angelegt. Eine Lesung mit dem Eintrag <code>error</code> markiert die Ablage des Dokuments mit dieser Meldung als fehlgeschlagen.</p>]]></de>
+							<en><![CDATA[<p>Stores what <code>scriniariusRead</code> found in a document: its describing attributes, its correspondent, its tags, its dossiers and the earlier document it is a duplicate of. A document a person put into a dossier keeps that dossier and gets no further one. A correspondent, a tag or a dossier that does not exist yet is created. A reading with the entry <code>error</code> marks the filing of the document as failed with that message.</p>]]></en>
+							<de><![CDATA[<p>Speichert, was <code>scriniariusRead</code> in einem Dokument gefunden hat: seine beschreibenden Attribute, seinen Korrespondenten, seine Schlagwörter, seine Akten und das frühere Dokument, dessen Duplikat es ist. Ein Dokument, das eine Person in eine Akte gelegt hat, behält diese Akte und bekommt keine weitere. Ein Korrespondent, ein Schlagwort oder eine Akte, die es noch nicht gibt, wird angelegt. Eine Lesung mit dem Eintrag <code>error</code> markiert die Ablage des Dokuments mit dieser Meldung als fehlgeschlagen.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -223,10 +223,10 @@ Members of the household:
     .sort((d -> $d.get(`scriniarius:Document#added`)).comparator())
     .firstElement());
 
-  /* The dossiers a person chose stay, those of an earlier filing are replaced. A document put into a dossier with members, or below one, stays where it was put: a further dossier would show it to others. */
+  /* A document a person put into a dossier stays there, and only there: the language model describes it, but adds no dossier. The dossiers of an earlier filing are replaced. */
   before = $document.get(`scriniarius:Document#filedDossiers`);
   present = $document.get(`scriniarius:Document#dossiers`).filter(d -> $before.filter(b -> $b == $d).isEmpty());
-  proposed = if($present.filter(d -> !recursion($d, x -> $x.get(`scriniarius:Dossier#parent`)).filter(x -> !$x.get(`scriniarius:Dossier#members`).isEmpty()).isEmpty()).isEmpty(), $reading["dossiers"], []);
+  proposed = if($present.isEmpty(), $reading["dossiers"], []);
 
   /* Walks each path from the areas down, creating what is missing. The state is the list of the areas, the created ones included, and the dossiers found so far. */
   filed = $proposed.reduce(
