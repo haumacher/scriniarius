@@ -56,6 +56,21 @@
 						</execute-script>
 					</generic-command>
 					<generic-command
+						clique="more"
+						image="css:bi bi-input-cursor-text"
+						placement="TOOLBAR"
+					>
+						<label>
+							<en>File names</en>
+							<de>Dateinamen</de>
+						</label>
+						<tooltip>
+							<en>Say how the files of your documents are called in the file manager, e.g. with the date in front</en>
+							<de>Festlegen, wie die Dateien Ihrer Dokumente im Dateimanager heißen, z. B. mit dem Datum vorn</de>
+						</tooltip>
+						<open-dialog dialog-view="scriniarius/file-names.view.xml"/>
+					</generic-command>
+					<generic-command
 						image="css:bi bi-plus-lg"
 						inputs="selected as parent"
 						placement="TOOLBAR"

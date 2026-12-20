@@ -371,6 +371,26 @@
 					</property>
 				</attributes>
 			</class>
+
+			<!--
+				How a user wants the files of the documents to be called where they are shown as
+				files, e.g. to a file manager (scriniariusFileName). A user without one gets the
+				default pattern.
+			-->
+			<class name="FileNaming">
+				<attributes>
+					<reference name="user"
+						deletion-policy="delete-referer"
+						kind="forwards"
+						mandatory="true"
+						type="tl.accounts:Person"
+					/>
+					<!-- The name of a file with placeholders, e.g. "{date} {title}". -->
+					<property name="pattern"
+						type="tl.core:String"
+					/>
+				</attributes>
+			</class>
 		</types>
 	</module>
 </model>

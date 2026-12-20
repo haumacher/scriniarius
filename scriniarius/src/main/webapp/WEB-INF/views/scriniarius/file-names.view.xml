@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog in which a user says how the files of the documents are called where the documents
+	are shown as files, e.g. in a file manager: a pattern with placeholders, kept for the user by
+	scriniariusFileNamePatternSet. Below the pattern, an example shows what it makes of a document.
+-->
+<view>
+	<channels>
+		<channel name="pattern"
+			init="scriniariusFileNamePattern()"
+		/>
+		<derived-channel name="example"
+			expr="if($pattern == null || $pattern.trim().isEmpty(), null, scriniariusFileNameOf($pattern, dateFormat('yyyy-MM-dd').parse('2026-11-27'), #('Electricity bill'@en, 'Stromrechnung'@de).localize(), #('Municipal utilities'@en, 'Stadtwerke'@de).localize(), #('Invoice'@en, 'Rechnung'@de).localize()) + '.pdf')"
+			inputs="pattern"
+		/>
+	</channels>
+	<window
+		resizable="false"
+		width="520px"
+	>
+		<title>
+			<en>File names</en>
+			<de>Dateinamen</de>
+		</title>
+		<inset>
+			<stack gap="default">
+				<text>
+					<label>
+						<en>How the files of your documents are called in the file manager. Placeholders: {date} - the date of the document, or the day it was added if it has none, {title}, {correspondent}, {kind}. A date in front keeps the files of a folder in the order of time.</en>
+						<de>Wie die Dateien Ihrer Dokumente im Dateimanager heißen. Platzhalter: {date} - das Datum des Dokuments, oder der Tag der Erfassung, wenn es keines hat, {title}, {correspondent}, {kind}. Ein Datum vorn hält die Dateien eines Ordners in zeitlicher Reihenfolge.</de>
+					</label>
+				</text>
+				<value-input
+					type="tl.core:String"
+					value="pattern"
+				>
+					<label>
+						<en>Pattern</en>
+						<de>Muster</de>
+					</label>
+				</value-input>
+				<value-input
+					readonly="true"
+					type="tl.core:String"
+					value="example"
+				>
+					<label>
+						<en>Example</en>
+						<de>Beispiel</de>
+					</label>
+				</value-input>
+			</stack>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button>
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-check-lg"
+					inputs="pattern"
+				>
+					<label>
+						<en>Save</en>
+						<de>Speichern</de>
+					</label>
+					<with-transaction>
+						<commitMessage>
+							<en>Chose a file name pattern.</en>
+							<de>Muster für Dateinamen gewählt.</de>
+						</commitMessage>
+						<execute-script function="scriniariusFileNamePatternSet($pattern)"/>
+					</with-transaction>
+					<close-dialog/>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

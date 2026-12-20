@@ -110,6 +110,13 @@
 						>
 							<group-with-name name="user"/>
 						</rule>
+						<rule id="scriniarius.UsersOfFileNamings"
+							inherit="true"
+							meta-element="scriniarius:FileNaming"
+							role="SecurityStructure.user"
+						>
+							<group-with-name name="user"/>
+						</rule>
 						<rule id="scriniarius.UsersOfAccounts"
 							inherit="true"
 							meta-element="tl.accounts:Person"
