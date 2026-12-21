@@ -87,6 +87,13 @@
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
+		<!-- The scripted model provider: the tests of the filing run without a model and without a key. -->
+		<dependency>
+			<groupId>com.top-logic</groupId>
+			<artifactId>tl-ai-core</artifactId>
+			<type>test-jar</type>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 
 	<build>

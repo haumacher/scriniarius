@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 
 <root>
+	<alias>
+		<!--
+			The files of a test run (stored binaries, the search index, logs) have a directory of
+			their own below target. Without this entry they would go to ./tmp/app-data, the files of
+			the application started from this directory.
+		-->
+		<entry name="%STORAGE_PATH%" value="./target/test-app-data"/>
+	</alias>
 </root>

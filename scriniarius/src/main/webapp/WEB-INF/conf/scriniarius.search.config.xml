@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	Search over the documents by words and meaning, which Albert uses to find a document by what it
-	is about. Every search finds only documents the user may read.
+	Search over the documents and the dossiers by words and meaning, which Albert uses to find a
+	document by what it is about, and the filing to find the dossier a document belongs to
+	(findDossiers). Every search finds only documents and dossiers the user may read.
+
+	The index notices a change of the indexed types by itself: at the next start it builds a new
+	generation with every object of these types, in the background, while the old one still serves
+	the searches. So the dossiers that exist already get into the index without a migration.
 
 	The meaning side runs the model snowflake-arctic-embed-m-v2.0 in this JVM, once its files
 	model_int8.onnx and tokenizer.json are in %AI_INDEX_MODEL_DIR% (environment variable
@@ -37,6 +42,11 @@
 						<text attribute="fullText"/>
 						<text attribute="notes"/>
 						<text attribute="reference"/>
+					</type>
+					<type name="scriniarius:Dossier">
+						<text attribute="name"/>
+						<text attribute="path"/>
+						<text attribute="description"/>
 					</type>
 				</types>
 			</instance>

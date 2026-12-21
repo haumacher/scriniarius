@@ -4,6 +4,40 @@
 	Configuration options for testing scriniarius with JUnit.
  -->
 <application xmlns:config="http://www.top-logic.com/ns/config/6.0">
+	<services>
+		<!--
+			The tests of the filing run without a language model and without a key: a scripted
+			provider answers with what the test wrote and records what it was asked.
+		-->
+		<config service-class="com.top_logic.ai.core.provider.LLMProviderService"
+			config:override="true"
+		>
+			<instance class="com.top_logic.ai.core.provider.LLMProviderService">
+				<providers>
+					<provider class="com.top_logic.ai.core.provider.ScriptedProvider"
+						models="scripted-model"
+						name="scripted"
+					/>
+				</providers>
+				<model-catalog fetch-remote-catalog="false">
+					<model-overrides>
+						<model name="scripted-model"
+							context-window="200000"
+							max-output="8192"
+							reasoning="false"
+							temperature="false"
+							tool-call="true"
+						/>
+					</model-overrides>
+				</model-catalog>
+			</instance>
+		</config>
+
+		<config service-class="com.top_logic.ai.core.agent.AgentRuntimeService">
+			<instance default-model="scripted-model"/>
+		</config>
+	</services>
+
 	<configs>
 		<config config:interface="test.com.top_logic.basic.util.AbstractBasicTestAll$GlobalConfig"
 			test-comment="true"

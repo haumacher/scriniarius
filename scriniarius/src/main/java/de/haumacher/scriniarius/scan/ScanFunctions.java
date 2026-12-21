@@ -1,3 +1,6 @@
+/*
+ * Copyright (c) 2026 Bernhard Haumacher
+ */
 package de.haumacher.scriniarius.scan;
 
 import java.awt.image.BufferedImage;

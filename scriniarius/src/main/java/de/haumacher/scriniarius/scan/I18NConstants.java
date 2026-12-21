@@ -1,3 +1,6 @@
+/*
+ * Copyright (c) 2026 Bernhard Haumacher
+ */
 package de.haumacher.scriniarius.scan;
 
 import com.top_logic.basic.i18n.I18NConstantsBase;
