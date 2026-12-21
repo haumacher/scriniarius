@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog connecting an app on a device of the logged-in person to a folder of the file access,
+	so that the app puts files into that folder, e.g. the app ScanMe its scans into an inbox.
+
+	The dialog opens on a dictionary with "folder" (the folder, names separated by "/") and "label"
+	(what the app calls the connection) on the "model" channel. "Create code" replaces it by the
+	result of webdavConnection: a link holding the address of the folder, the login name and a fresh
+	access token, as text and as QR code. Only the hash of a token is stored, so the code is shown
+	this one time.
+-->
+<view>
+	<channels>
+		<channel name="model"/>
+		<derived-channel name="qr"
+			expr="$model['qr']"
+			inputs="model"
+		/>
+		<derived-channel name="link"
+			expr="$model['link']"
+			inputs="model"
+		/>
+		<derived-channel name="folder"
+			expr="$model['folder']"
+			inputs="model"
+		/>
+		<derived-channel name="label"
+			expr="$model['label']"
+			inputs="model"
+		/>
+	</channels>
+	<window
+		resizable="false"
+		width="460px"
+	>
+		<title>
+			<en>Connect an app</en>
+			<de>App verbinden</de>
+		</title>
+		<inset>
+			<stack gap="default">
+				<switch input="link">
+					<case test="$link == null">
+						<text>
+							<label>
+								<en>An app that sends files over WebDAV, such as ScanMe, is connected by a QR code: the code holds the address of the folder, your login name and an access token made for that app. Create the code when the device is at hand: it is shown one time only.</en>
+								<de>Eine App, die Dateien über WebDAV sendet, etwa ScanMe, wird über einen QR-Code verbunden: Der Code enthält die Adresse des Ordners, Ihren Anmeldenamen und ein Zugriffstoken, das für diese App angelegt wird. Erzeugen Sie den Code, wenn das Gerät bereitliegt: Er wird nur ein einziges Mal angezeigt.</de>
+							</label>
+						</text>
+					</case>
+					<default>
+						<stack gap="default">
+							<text>
+								<label>
+									<en>Scan this QR code with the app (ScanMe: add a destination, "Scan a QR code") or with the camera of the phone, or copy the link into the app. The code holds an access token: it must not get into other hands and is not shown again. You revoke the token among the connected applications of the settings.</en>
+									<de>Scannen Sie diesen QR-Code mit der App (ScanMe: Ziel hinzufügen, „Scan a QR code“) oder mit der Kamera des Handys, oder kopieren Sie den Link in die App. Der Code enthält ein Zugriffstoken: Er darf nicht in fremde Hände geraten und wird nicht wieder angezeigt. Sie widerrufen das Token unter den verbundenen Anwendungen der Einstellungen.</de>
+								</label>
+							</text>
+							<stack align="center">
+								<image
+									fit="contain"
+									height="320px"
+									input="qr"
+									width="320px"
+								>
+									<alt>
+										<en>QR code connecting an app to the folder</en>
+										<de>QR-Code, der eine App mit dem Ordner verbindet</de>
+									</alt>
+								</image>
+							</stack>
+							<value-input
+								readonly="true"
+								type="tl.core:String"
+								value="link"
+							>
+								<label>
+									<en>Link</en>
+									<de>Link</de>
+								</label>
+								<annotations>
+									<multi-line
+										preformatted="true"
+										rows="3"
+									/>
+								</annotations>
+							</value-input>
+						</stack>
+					</default>
+				</switch>
+			</stack>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-qr-code"
+					inputs="link, folder, label"
+				>
+					<label>
+						<en>Create code</en>
+						<de>Code erzeugen</de>
+					</label>
+					<tooltip>
+						<en>Create an access token for the app and show the code that connects it</en>
+						<de>Ein Zugriffstoken für die App anlegen und den Code anzeigen, der sie verbindet</de>
+					</tooltip>
+					<executability>
+						<visible-if expr="$link == null"/>
+					</executability>
+					<execute-script function="webdavConnection($folder, $label)">
+						<with-result>
+							<write-channel name="model"/>
+						</with-result>
+					</execute-script>
+				</action>
+			</button>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-check-lg"
+				>
+					<label>
+						<en>Done</en>
+						<de>Fertig</de>
+					</label>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

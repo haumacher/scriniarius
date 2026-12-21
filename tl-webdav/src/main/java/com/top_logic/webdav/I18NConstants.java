@@ -115,6 +115,22 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey ERROR_NO_ACCOUNT;
 
 	/**
+	 * @en App sending files ({0})
+	 */
+	public static ResKey1 TOKEN_NAME_APP__DATE;
+
+	/**
+	 * @en The application lets nothing be changed through the file access, so no app can send
+	 *     files to it.
+	 */
+	public static ResKey ERROR_NOT_WRITABLE;
+
+	/**
+	 * @en The QR code could not be drawn.
+	 */
+	public static ResKey ERROR_QR_CODE;
+
+	/**
 	 * @en File manager ({0})
 	 */
 	public static ResKey1 TOKEN_NAME__DATE;
