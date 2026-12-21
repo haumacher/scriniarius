@@ -145,8 +145,10 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		/**
 		 * What the top folder contains: a TL-Script expression without parameters resulting in a
 		 * list of nodes. A node is an object, or a dictionary
-		 * <code>{"name": ..., "children": [...]}</code> for a folder that is no object. Without
-		 * it, the top folder is empty.
+		 * <code>{"name": ..., "children": [...]}</code> for a folder that is no object. Such a
+		 * folder may have an <code>"id"</code>: it is found under that as well as under its name,
+		 * so that an address with the id keeps working where the name is in the language of the
+		 * user. Without the expression, the top folder is empty.
 		 */
 		@Name(ROOTS)
 		Expr getRoots();
@@ -508,6 +510,16 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 							found = new Node(object, name, child.getContent(), append(node.getPath(), name));
 							break;
 						}
+					}
+				}
+			}
+			if (found == null) {
+				// A folder that is no object is found under its "id" as well, which stays the same
+				// where its name is in the language of the user.
+				for (Node child : children) {
+					if (child.getModel() instanceof Map<?, ?> dictionary && name.equals(dictionary.get("id"))) {
+						found = new Node(dictionary, name, null, append(node.getPath(), name));
+						break;
 					}
 				}
 			}

@@ -80,10 +80,7 @@
 									<de>Link</de>
 								</label>
 								<annotations>
-									<multi-line
-										preformatted="true"
-										rows="3"
-									/>
+									<multi-line rows="3"/>
 								</annotations>
 							</value-input>
 						</stack>

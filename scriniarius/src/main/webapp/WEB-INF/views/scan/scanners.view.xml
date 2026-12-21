@@ -62,7 +62,7 @@
 							<en>Connect the app ScanMe on a phone or computer with your inbox, so that what is scanned there arrives here and is filed</en>
 							<de>Die App ScanMe auf einem Handy oder Rechner mit Ihrem Eingang verbinden, sodass dort Gescanntes hier ankommt und abgelegt wird</de>
 						</tooltip>
-						<execute-script function="{'folder': #('Inbox'@en, 'Eingang'@de).localize(), 'label': 'Scriniarius'}">
+						<execute-script function="{'folder': 'inbox', 'label': 'Scriniarius'}">
 							<with-result>
 								<open-dialog
 									bind-input-to="model"

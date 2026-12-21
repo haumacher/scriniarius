@@ -142,12 +142,14 @@ public class WebDavFunctions extends TLScriptFunctions {
 	 * </p>
 	 *
 	 * <p>
-	 * Example: <code>webdavConnection("Inbox", "My documents")["link"]</code>
+	 * Example: <code>webdavConnection("inbox", "My documents")["link"]</code>
 	 * </p>
 	 *
 	 * @param folder
 	 *        The folder the app sends to: the names from the top folder down, separated by
-	 *        <code>/</code>. Empty or <code>null</code> for the top.
+	 *        <code>/</code>. Empty or <code>null</code> for the top. A folder that is no object
+	 *        is best named by its <code>"id"</code>: its name may be in the language of the
+	 *        user, and the link must stay right when the user changes the language.
 	 * @param label
 	 *        What the app calls the connection, e.g. the name of the application. May be
 	 *        <code>null</code>.

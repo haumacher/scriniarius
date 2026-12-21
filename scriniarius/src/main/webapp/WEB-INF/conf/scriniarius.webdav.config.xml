@@ -8,7 +8,8 @@
 	Reading:
 
 	- "roots": two folders that are no objects, told apart by their "id": "dossiers" with the top
-	  dossiers, and "inbox" with the documents in no dossier.
+	  dossiers, and "inbox" with the documents in no dossier. The names are in the language of the
+	  user; the id is a second name of the folder, which the link of "Connect ScanMe" uses.
 	- "children": the sub-dossiers of a dossier, then its documents. A document without a file is
 	  left out, since it would look like an empty folder.
 	- "node-name": the name of a dossier; for a document the name the user's pattern gives it
