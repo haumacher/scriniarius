@@ -8,6 +8,9 @@
 /*/war
 /scriniarius/local.conf.xml
 /scriniarius/local.conf.config.xml
+/scriniarius/local-conf/*
+!/scriniarius/local-conf/README.md
+!/scriniarius/local-conf/*.template
 /scriniarius/src/main/webapp/script/top-logic.js
 /scriniarius/src/main/webapp/style/_*.css
 /*/.settings/com.gwtplugins.gwt.eclipse.core.prefs
