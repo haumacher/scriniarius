@@ -139,6 +139,9 @@ public class TestFiling extends BasicTestCase {
 		assertEquals("Electricity bill November", reading.get("title"));
 		assertEquals("Two requests: an archive that fits into the lists needs no tool.", 2,
 			ScriptedProvider.requests().size());
+		for (ProviderRequest request : ScriptedProvider.requests()) {
+			assertEquals("Both steps ask with the configured limit of output tokens.", 32000, request.maxOutputTokens());
+		}
 	}
 
 	/** A describe step that fails marks the document as failed, with the message. */
