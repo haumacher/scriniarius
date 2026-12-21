@@ -26,11 +26,11 @@ Scriniarius is built with [TopLogic](https://github.com/top-logic/tl-engine).
 
 ## Scanning from a phone
 
-The app ScanMe scans with a network scanner beside it or with the camera of a phone and hands the
-pages in. Connect it in *Scanners - Connect ScanMe* (or *Settings - Scan devices*): scan the QR
-code with the phone, or enter the address in the app and sign in. A scanner the app reaches can
-also be used from the browser: create a scanner with *Scanner of a device*, and *Scan* asks the app,
-which must be open on the device.
+The app ScanMe scans with a network scanner beside it or with the camera of a phone and sends the
+pages as a PDF file. Connect it in *Scanners - Connect ScanMe*: create the code and scan it in
+ScanMe where a destination is added. The code holds the address of your inbox, your login name and
+an access token made for the app; what ScanMe sends there is filed like a document scanned or
+uploaded here. You revoke the token among the connected applications of the settings.
 
 ## Working with the documents in a file manager
 
@@ -64,12 +64,6 @@ Further placeholders are `{correspondent}` and `{kind}`.
 A Maven build of these modules:
 
 - `scriniarius` - the application.
-- `scriniarius-scan-inbox` - the endpoint `/scan` a scan app talks to, the devices of the users, the sign-in
-  of the app through OAuth or an access token. The protocol is `scriniarius-scan-inbox/PROTOCOL.md`. The
-  module knows nothing of Scriniarius; what becomes of a scan is configured in
-  `scriniarius/src/main/webapp/WEB-INF/conf/scriniarius.scan-inbox.config.xml`.
-- `scriniarius-scan-inbox-view` - its pages for the React UI: the devices in the settings, the dialog
-  connecting the app.
 - `scriniarius-webdav` - the WebDAV endpoint `/dav` showing objects as folders and files to a file
   manager, which signs in with the login name and an access token as password. An app that sends
   files over WebDAV is connected to a folder by a link `davs://name:token@host/app/dav/folder/#label`
@@ -78,8 +72,8 @@ A Maven build of these modules:
   `scriniarius/src/main/webapp/WEB-INF/conf/scriniarius.webdav.config.xml`.
 - `scriniarius-webdav-view` - its dialogs for the React UI.
 
-The `scriniarius-scan-inbox` and `scriniarius-webdav` modules are meant for other TopLogic applications as well and
-move to a repository of their own later.
+The `scriniarius-webdav` modules are meant for other TopLogic applications as well and move to a repository
+of their own later.
 
     mvn install            # in the root: builds all modules
     cd scriniarius && mvn  # starts the application; needs the modules installed by the line above
