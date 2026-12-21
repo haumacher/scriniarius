@@ -70,11 +70,13 @@ A Maven build of these modules:
   `scriniarius/src/main/webapp/WEB-INF/conf/scriniarius.scan-inbox.config.xml`.
 - `scriniarius-scan-inbox-view` - its pages for the React UI: the devices in the settings, the dialog
   connecting the app.
-- `scriniarius-webdav` - the read-only WebDAV endpoint `/dav` showing objects as folders and files to a file
-  manager, which signs in with the login name and an access token as password. The module knows
-  nothing of Scriniarius; the tree is configured in
+- `scriniarius-webdav` - the WebDAV endpoint `/dav` showing objects as folders and files to a file
+  manager, which signs in with the login name and an access token as password. An app that sends
+  files over WebDAV is connected to a folder by a link `davs://name:token@host/app/dav/folder/#label`
+  shown as QR code (`webdavConnection`); this is how the scan app ScanMe is connected to the inbox
+  ("Scanners", "Connect ScanMe"). The module knows nothing of Scriniarius; the tree is configured in
   `scriniarius/src/main/webapp/WEB-INF/conf/scriniarius.webdav.config.xml`.
-- `scriniarius-webdav-view` - its dialog for the React UI.
+- `scriniarius-webdav-view` - its dialogs for the React UI.
 
 The `scriniarius-scan-inbox` and `scriniarius-webdav` modules are meant for other TopLogic applications as well and
 move to a repository of their own later.

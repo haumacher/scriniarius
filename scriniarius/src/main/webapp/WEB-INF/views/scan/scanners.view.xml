@@ -3,7 +3,8 @@
 <!--
 	The scanners: those connected to the machine of the application, for everybody, and those of
 	the devices of the logged-in user, which the app ScanMe on the device drives ("Scanner of a
-	device"). "Connect ScanMe" shows how to connect such a device.
+	device"). "Connect ScanMe" shows the code that connects the app to the inbox of the file
+	access (scriniarius.webdav.config.xml), where it sends its scans as to any WebDAV folder.
 -->
 <view>
 	<channels>
@@ -59,14 +60,14 @@
 							<de>ScanMe verbinden</de>
 						</label>
 						<tooltip>
-							<en>Connect the app ScanMe on a phone or computer with your account, to hand in scans from there and to scan with its scanners from here</en>
-							<de>Die App ScanMe auf einem Handy oder Rechner mit Ihrem Konto verbinden, um von dort Scans einzuliefern und von hier aus mit deren Scannern zu scannen</de>
+							<en>Connect the app ScanMe on a phone or computer with your inbox, so that what is scanned there arrives here and is filed</en>
+							<de>Die App ScanMe auf einem Handy oder Rechner mit Ihrem Eingang verbinden, sodass dort Gescanntes hier ankommt und abgelegt wird</de>
 						</tooltip>
-						<execute-script function="scanInboxInvitation(false)">
+						<execute-script function="{'folder': #('Inbox'@en, 'Eingang'@de).localize(), 'label': 'Scriniarius'}">
 							<with-result>
 								<open-dialog
 									bind-input-to="model"
-									dialog-view="scan-inbox/connect.view.xml"
+									dialog-view="webdav/connect.view.xml"
 								/>
 							</with-result>
 						</execute-script>
