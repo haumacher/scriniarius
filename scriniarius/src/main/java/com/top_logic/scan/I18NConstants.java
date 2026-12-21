@@ -1,3 +1,6 @@
+/*
+ * Copyright (c) 2026 Business Operation Systems GmbH. All Rights Reserved
+ */
 package com.top_logic.scan;
 
 import com.top_logic.basic.i18n.I18NConstantsBase;

@@ -1,3 +1,6 @@
+/*
+ * Copyright (c) 2026 Business Operation Systems GmbH. All Rights Reserved
+ */
 package com.top_logic.scan;
 
 import java.awt.image.BufferedImage;

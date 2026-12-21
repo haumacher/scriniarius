@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The tools of the filing. The language model that assigns a document to dossiers, correspondent
+	and tags (scriniariusAssign) looks up with them what its lists of the archive do not show. They
+	only read, take and answer paths and names instead of object identifiers, answer at most 30
+	entries and say when there are more. Each answers only what the account of the run may see.
+
+	A tool defined by a script belongs to no tool group by itself: scriniarius.security.config.xml
+	puts these into the group data.read.
+-->
+<application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<services>
+		<config service-class="com.top_logic.ai.tool.api.registry.ToolRegistryService">
+			<instance>
+				<tool-factories>
+					<factory name="scriniarius">
+						<implementation class="com.top_logic.ai.core.tools.registry.ScriptToolFactory">
+							<tools>
+								<tool name="listDossiers"
+									mode="READ"
+								>
+									<label>
+										<en>List sub-dossiers</en>
+										<de>Unterakten auflisten</de>
+									</label>
+									<description>
+										<en>Lists the sub-dossiers of the dossier with the given path, or the areas (the dossiers without parent) if no path is given. Answers "dossiers": for each its path, its description, the number of its documents and of its sub-dossiers, sorted by name, at most 30; "total": how many there are; "more": whether there are more than the listed ones. If there is no dossier with that path, the answer is "error" with the part of the path that was not found.</en>
+										<de>Listet die Unterakten der Akte mit dem gegebenen Pfad auf, oder die Bereiche (die Akten ohne übergeordnete Akte), wenn kein Pfad gegeben ist. Antwortet mit "dossiers": zu jeder ihr Pfad, ihre Beschreibung, die Anzahl ihrer Dokumente und ihrer Unterakten, nach Namen sortiert, höchstens 30; "total": wie viele es gibt; "more": ob es mehr als die aufgelisteten gibt. Gibt es keine Akte mit diesem Pfad, ist die Antwort "error" mit dem Teil des Pfads, der nicht gefunden wurde.</de>
+									</description>
+									<parameters>
+										<property name="path"
+											type="String"
+										>
+											<label>
+												<en>Path</en>
+												<de>Pfad</de>
+												<tooltip>
+													<en>The path of a dossier as it is listed, e.g. "Home / Electricity". Without it, the areas are listed.</en>
+													<de>Der Pfad einer Akte, wie er aufgelistet ist, z. B. "Home / Electricity". Ohne ihn werden die Bereiche aufgelistet.</de>
+												</tooltip>
+											</label>
+										</property>
+									</parameters>
+									<implementation><![CDATA[{
+  same = a -> b -> $a.trim().toLowerCase() == $b.trim().toLowerCase();
+  name = d -> $d.get(`scriniarius:Dossier#name`);
+  steps = if($path == null, [], $path.split(separator: "/", trim: true).filter(step -> $step != ""));
+  /* Walks the path from the areas down, as scriniariusFile does. */
+  found = $steps.reduce(
+    { "below": all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#parent`) == null), "at": null, "missing": null },
+    state -> step -> if($state["missing"] != null, $state, {
+      dossier = $state["below"].filter(d -> $same($name($d), $step)).firstElement();
+      if($dossier == null,
+        { "below": [], "at": $state["at"], "missing": $step },
+        { "below": $dossier.get(`scriniarius:Dossier#children`), "at": $dossier, "missing": null });
+    }));
+  if($found["missing"] != null,
+    { "error": "There is no dossier \"" + $found["missing"] + "\" " + if($found["at"] == null, "among the areas", "in \"" + $found["at"].get(`scriniarius:Dossier#path`) + "\"") + "." },
+    {
+      sorted = $found["below"].sort((d -> $name($d)).comparator());
+      {
+        "dossiers": if($sorted.size() > 30, $sorted.subList(0, 30), $sorted).map(d -> {
+          "path": $d.get(`scriniarius:Dossier#path`),
+          "description": $d.get(`scriniarius:Dossier#description`),
+          "documents": $d.get(`scriniarius:Dossier#documents`).size(),
+          "subDossiers": $d.get(`scriniarius:Dossier#children`).size()
+        }),
+        "total": $sorted.size(),
+        "more": $sorted.size() > 30
+      };
+    });
+}]]></implementation>
+								</tool>
+
+								<tool name="findDossiers"
+									mode="READ"
+								>
+									<label>
+										<en>Find dossiers</en>
+										<de>Akten finden</de>
+									</label>
+									<description>
+										<en>Finds dossiers by the words and the meaning of their name, path and description, in any language. Answers "dossiers": for each its path, its description and the number of its documents, the best match first, at most 30; "more": whether there are more matches than the listed ones.</en>
+										<de>Findet Akten nach den Wörtern und der Bedeutung ihres Namens, ihres Pfads und ihrer Beschreibung, in jeder Sprache. Antwortet mit "dossiers": zu jeder ihr Pfad, ihre Beschreibung und die Anzahl ihrer Dokumente, der beste Treffer zuerst, höchstens 30; "more": ob es mehr Treffer als die aufgelisteten gibt.</de>
+									</description>
+									<parameters>
+										<property name="query"
+											type="String"
+										>
+											<label>
+												<en>Query</en>
+												<de>Suchtext</de>
+												<tooltip>
+													<en>What the dossier is about, e.g. "electricity" or "car insurance".</en>
+													<de>Worum es in der Akte geht, z. B. "Strom" oder "Kfz-Versicherung".</de>
+												</tooltip>
+											</label>
+											<mandatory/>
+										</property>
+									</parameters>
+									<implementation><![CDATA[{
+  hits = aiIndexSearch($query, { "types": ["scriniarius:Dossier"], "limit": 31 });
+  {
+    "dossiers": if($hits.size() > 30, $hits.subList(0, 30), $hits).map(d -> {
+      "path": $d.get(`scriniarius:Dossier#path`),
+      "description": $d.get(`scriniarius:Dossier#description`),
+      "documents": $d.get(`scriniarius:Dossier#documents`).size()
+    }),
+    "more": $hits.size() > 30
+  };
+}]]></implementation>
+								</tool>
+
+								<tool name="listDocumentsOf"
+									mode="READ"
+								>
+									<label>
+										<en>List the documents of a correspondent</en>
+										<de>Dokumente eines Korrespondenten auflisten</de>
+									</label>
+									<description>
+										<en>Lists the documents of the correspondent with the given name, the most recently added first. Answers "documents": for each its title, its date, its kind and the paths of its dossiers, at most 30; "total": how many there are; "more": whether there are more than the listed ones. If no correspondent has that name, the answer is "error".</en>
+										<de>Listet die Dokumente des Korrespondenten mit dem gegebenen Namen auf, die zuletzt hinzugefügten zuerst. Antwortet mit "documents": zu jedem sein Titel, sein Datum, seine Art und die Pfade seiner Akten, höchstens 30; "total": wie viele es gibt; "more": ob es mehr als die aufgelisteten gibt. Hat kein Korrespondent diesen Namen, ist die Antwort "error".</de>
+									</description>
+									<parameters>
+										<property name="correspondent"
+											type="String"
+										>
+											<label>
+												<en>Correspondent</en>
+												<de>Korrespondent</de>
+												<tooltip>
+													<en>The name of a known correspondent as it is listed.</en>
+													<de>Der Name eines bekannten Korrespondenten, wie er aufgelistet ist.</de>
+												</tooltip>
+											</label>
+											<mandatory/>
+										</property>
+									</parameters>
+									<implementation><![CDATA[{
+  known = all(`scriniarius:Correspondent`)
+    .filter(c -> $c.get(`scriniarius:Correspondent#name`).trim().toLowerCase() == $correspondent.trim().toLowerCase())
+    .firstElement();
+  if($known == null,
+    { "error": "No correspondent is called \"" + $correspondent + "\". findNames finds correspondents by words of their name." },
+    {
+      documents = $known.get(`scriniarius:Correspondent#documents`)
+        .sort((d -> $d.get(`scriniarius:Document#added`)).comparator().desc());
+      {
+        "correspondent": $known.get(`scriniarius:Correspondent#name`),
+        "documents": if($documents.size() > 30, $documents.subList(0, 30), $documents).map(d -> {
+          date = $d.get(`scriniarius:Document#documentDate`);
+          kind = $d.get(`scriniarius:Document#kind`);
+          {
+            "title": $d.get(`scriniarius:Document#name`),
+            "date": if($date == null, null, dateFormat("yyyy-MM-dd").format($date)),
+            "kind": if($kind == null, null, $kind.get(`tl.model:TLClassifier#name`)),
+            "dossiers": $d.get(`scriniarius:Document#dossiers`).map(x -> $x.get(`scriniarius:Dossier#path`)).sort()
+          };
+        }),
+        "total": $documents.size(),
+        "more": $documents.size() > 30
+      };
+    });
+}]]></implementation>
+								</tool>
+
+								<tool name="findNames"
+									mode="READ"
+								>
+									<label>
+										<en>Find correspondents and tags</en>
+										<de>Korrespondenten und Schlagwörter finden</de>
+									</label>
+									<description>
+										<en>Finds the known correspondents and tags whose name contains all words of the query, whatever the case. Answers "correspondents" and "tags": the names, sorted, together at most 30; "more": whether there are more matches than the listed ones.</en>
+										<de>Findet die bekannten Korrespondenten und Schlagwörter, deren Name alle Wörter des Suchtexts enthält, unabhängig von Groß- und Kleinschreibung. Antwortet mit "correspondents" und "tags": die Namen, sortiert, zusammen höchstens 30; "more": ob es mehr Treffer als die aufgelisteten gibt.</de>
+									</description>
+									<parameters>
+										<property name="query"
+											type="String"
+										>
+											<label>
+												<en>Query</en>
+												<de>Suchtext</de>
+												<tooltip>
+													<en>One or more words of the name, e.g. "municipal utilities".</en>
+													<de>Ein oder mehrere Wörter des Namens, z. B. "Stadtwerke".</de>
+												</tooltip>
+											</label>
+											<mandatory/>
+										</property>
+									</parameters>
+									<implementation><![CDATA[{
+  words = $query.toLowerCase().split(separator: " ", trim: true).filter(word -> $word != "");
+  matching = names -> $names
+    .filter(name -> $words.filter(word -> !$name.toLowerCase().stringContains($word)).isEmpty())
+    .sort();
+  first = list -> n -> if($list.size() > $n, $list.subList(0, $n), $list);
+  correspondents = $matching(all(`scriniarius:Correspondent`).map(c -> $c.get(`scriniarius:Correspondent#name`)));
+  tags = $matching(all(`scriniarius:Tag`).map(t -> $t.get(`scriniarius:Tag#name`)));
+  /* Each list gets half of the 30 entries, and what the other one leaves. */
+  shownTags = $first($tags, max(15, 30 - $correspondents.size()));
+  shownCorrespondents = $first($correspondents, 30 - $shownTags.size());
+  {
+    "correspondents": $shownCorrespondents,
+    "tags": $shownTags,
+    "more": $shownCorrespondents.size() < $correspondents.size() || $shownTags.size() < $tags.size()
+  };
+}]]></implementation>
+								</tool>
+							</tools>
+						</implementation>
+					</factory>
+				</tool-factories>
+			</instance>
+		</config>
+	</services>
+</application>
