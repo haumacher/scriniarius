@@ -4,7 +4,6 @@ scriniarius.conf.xml
 scan.config.xml
 scriniarius.security.config.xml
 scriniarius.mcp.config.xml
-scriniarius.scan-inbox.config.xml
 scriniarius.filenames.config.xml
 scriniarius.webdav.config.xml
 scriniarius.search.config.xml

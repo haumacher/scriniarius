@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	ScanMe sends over WebDAV (module tl-webdav) and no longer speaks the scan inbox protocol: the
+	modules tl-scan-inbox and tl-oauth-server left the application. This removes what they stored.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Remove_scan_inbox"
+		module="scriniarius"
+	/>
+	<dependencies>
+		<dependency name="Ticket_29715_index_overflow"
+			module="tl"
+		/>
+		<dependency name="Ticket_29715_binary_attribute_values"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30419_changelog_storage_algorithms"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_27736_Upgrade_layout"
+			module="tl-monitoring"
+		/>
+		<dependency name="Ticket_30039_delete_password_reset_input"
+			module="tl-layout-view"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_30419_tl_security_auth_pac4j_migration_module"
+			module="tl-security-auth-pac4j"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="Ticket_30869_conversation_prompt"
+			module="tl-ai-core"
+		/>
+		<dependency name="Ticket_30367_remove_agent_access_tokens"
+			module="tl-layout-view-agent"
+		/>
+		<dependency name="Ticket_30801_tl_ai_a2a_migration_module"
+			module="tl-ai-a2a"
+		/>
+		<dependency name="Ticket_30419_create_mcp_server_model"
+			module="tl-ai-mcp-server"
+		/>
+		<dependency name="Ticket_30419_tl_ai_views_migration_module"
+			module="tl-ai-views"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-security-selfservice"
+		/>
+	</dependencies>
+	<processors>
+		<!--
+			A scanner profile no longer names a scanner of a device. A profile that did stays, as a
+			profile without a device name: it has to be deleted or given a scanner of the machine.
+		-->
+		<delete-reference name="scan:ScannerProfile#remoteOwner"/>
+		<delete-reference name="scan:ScannerProfile#remote"/>
+
+		<!-- The devices and their scanners, with their attribute values and the links to them. -->
+		<delete-module name="tl.scan.inbox"
+			type-tables="GenericObject"
+		/>
+
+		<!--
+			The OAuth server came with the scan inbox and has no other use here. Its tables are
+			deleted only as long as the application does not declare them: nothing happens if the
+			module tl-oauth-server becomes part of the application again.
+		-->
+		<if-tables-undeclared>
+			<tables>
+				<table object_name="OAuthClient"/>
+				<table object_name="OAuthGrant"/>
+				<table object_name="OAuthToken"/>
+				<table object_name="OAuthAuthorizationCode"/>
+				<table object_name="OAuthPendingAuthorization"/>
+			</tables>
+			<processors>
+				<!-- The objects with their attribute values and links. This needs the tables. -->
+				<delete-class name="tl.oauth.server:OAuthPendingAuthorization"
+					type-table="OAuthPendingAuthorization"
+				/>
+				<delete-class name="tl.oauth.server:OAuthAuthorizationCode"
+					type-table="OAuthAuthorizationCode"
+				/>
+				<delete-class name="tl.oauth.server:OAuthToken"
+					type-table="OAuthToken"
+				/>
+				<delete-class name="tl.oauth.server:OAuthGrant"
+					type-table="OAuthGrant"
+				/>
+				<delete-class name="tl.oauth.server:OAuthClient"
+					type-table="OAuthClient"
+				/>
+				<delete-table>
+					<table object_name="OAuthPendingAuthorization"/>
+					<table object_name="OAuthAuthorizationCode"/>
+					<table object_name="OAuthToken"/>
+					<table object_name="OAuthGrant"/>
+					<table object_name="OAuthClient"/>
+				</delete-table>
+				<!-- Fails rather than leaving a type behind that is not deleted above. -->
+				<delete-module name="tl.oauth.server"
+					fail-on-existing-types="true"
+				/>
+			</processors>
+		</if-tables-undeclared>
+	</processors>
+</migration>

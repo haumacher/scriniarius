@@ -71,13 +71,10 @@
 			<type>pom</type>
 		</dependency>
 
-		<!-- Accepts scans from the app ScanMe: the endpoint /scan, the devices of the users. -->
-		<dependency>
-			<groupId>com.top-logic</groupId>
-			<artifactId>tl-scan-inbox-view</artifactId>
-		</dependency>
-
-		<!-- Shows the dossiers and documents to a file manager: the read-only WebDAV endpoint /dav. -->
+		<!--
+			Shows the dossiers and documents to a file manager and takes files from it and from apps
+			that send over WebDAV, as the scan app ScanMe: the endpoint /dav.
+		-->
 		<dependency>
 			<groupId>com.top-logic</groupId>
 			<artifactId>tl-webdav-view</artifactId>

@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	The scanners: those connected to the machine of the application, for everybody, and those of
-	the devices of the logged-in user, which the app ScanMe on the device drives ("Scanner of a
-	device"). "Connect ScanMe" shows the code that connects the app to the inbox of the file
+	The scanners connected to the machine of the application. A phone or another computer scans
+	with the app ScanMe instead: "Connect ScanMe" shows the code that connects the app to the inbox of the file
 	access (scriniarius.webdav.config.xml), where it sends its scans as to any WebDAV folder.
 -->
 <view>
@@ -94,19 +93,18 @@
 				</commands>
 				<table
 					filter-bar="true"
-					observed-types="scan:ScannerProfile, tl.scan.inbox:DeviceScanner"
+					observed-types="scan:ScannerProfile"
 					selection="selected"
 					types="scan:ScannerProfile"
 				>
 					<columns>
 						<column attribute="name"/>
-						<column attribute="remote"/>
 						<column attribute="device"/>
 						<column attribute="resolution"/>
 						<column attribute="mode"/>
 						<column attribute="feeder"/>
 					</columns>
-					<rows>all(`scan:ScannerProfile`).filter(s -> $s.get(`scan:ScannerProfile#remoteOwner`) == null || $s.get(`scan:ScannerProfile#remoteOwner`) == currentUser())</rows>
+					<rows>all(`scan:ScannerProfile`)</rows>
 				</table>
 			</panel>
 		</selector>
@@ -123,7 +121,6 @@
 					with-inset="true"
 				>
 					<field attribute="name"/>
-					<field attribute="remote"/>
 					<field attribute="device"/>
 					<field attribute="resolution"/>
 					<field attribute="mode"/>
