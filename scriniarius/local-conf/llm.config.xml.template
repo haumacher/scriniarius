@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	Template for the language models of this installation. Copy it to 'llm.config.xml' in this
+	folder (git-ignored) and adapt it.
+
+	The providers are keyed by name: an entry with the name of a shipped provider (anthropic,
+	openai, mistral, xai) changes that provider, an entry with another name adds one. The key of
+	a provider is a named secret: the file of that name in ~/.top-logic/secrets or an environment
+	variable of that name. A provider without <api-key> sends its requests without a key.
+-->
+<application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<services>
+		<config service-class="com.top_logic.ai.core.provider.LLMProviderService">
+			<instance class="com.top_logic.ai.core.provider.LLMProviderService">
+				<providers>
+					<!-- A model behind an OpenAI-compatible address, e.g. a local server. -->
+					<provider class="com.top_logic.ai.core.provider.openai.OpenAICompatibleProviderConfig"
+						name="local"
+						base-url="http://localhost:8000"
+						models="my-model"
+					>
+						<api-key name="tl_local_llm_api_key"/>
+					</provider>
+				</providers>
+			</instance>
+		</config>
+
+		<!--
+			The model the filing and the agents run on, written provider/model. Without it, the
+			first model of the first provider with a key is used.
+		-->
+		<config service-class="com.top_logic.ai.core.agent.AgentRuntimeService">
+			<instance class="com.top_logic.ai.core.agent.AgentRuntimeService"
+				default-model="local/my-model"
+			/>
+		</config>
+	</services>
+</application>
