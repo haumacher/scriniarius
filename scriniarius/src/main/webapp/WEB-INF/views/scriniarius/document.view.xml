@@ -62,7 +62,7 @@
 								</with-result>
 							</execute-script>
 						</generic-command>
-						<generic-command
+						<generic-command key="F8"
 							image="css:bi bi-file-earmark-plus"
 							inputs="document, scanner"
 							placement="TOOLBAR"

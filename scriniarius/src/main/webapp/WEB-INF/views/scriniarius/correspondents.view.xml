@@ -45,25 +45,6 @@
 							</with-result>
 						</create-transient>
 					</generic-command>
-					<generic-command
-						clique="more"
-						image="css:bi bi-trash"
-						inputs="selected"
-						placement="TOOLBAR"
-					>
-						<label>
-							<en>Delete</en>
-							<de>Löschen</de>
-						</label>
-						<executability>
-							<null-input-disabled/>
-						</executability>
-						<delete-object/>
-						<write-channel
-							clear="true"
-							name="selected"
-						/>
-					</generic-command>
 				</commands>
 				<table
 					filter-bar="true"
@@ -85,6 +66,26 @@
 					<en>Correspondent</en>
 					<de>Korrespondent</de>
 				</title>
+				<commands>
+					<generic-command
+						image="css:bi bi-trash"
+						inputs="selected"
+						placement="TOOLBAR"
+					>
+						<label>
+							<en>Delete</en>
+							<de>Löschen</de>
+						</label>
+						<executability>
+							<null-input-disabled/>
+						</executability>
+						<delete-object/>
+						<write-channel
+							clear="true"
+							name="selected"
+						/>
+					</generic-command>
+				</commands>
 				<form
 					input="selected"
 					label-position="side"
