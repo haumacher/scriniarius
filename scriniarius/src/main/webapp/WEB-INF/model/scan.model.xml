@@ -7,6 +7,10 @@
 -->
 <model xmlns="http://www.top-logic.com/ns/dynamic-types/6.0">
 	<module name="scan">
+		<annotations>
+			<!-- The settings of scanners are not searched. -->
+			<fulltext-relevant value="false"/>
+		</annotations>
 		<types>
 			<enum name="ScanMode">
 				<classifier name="Color"/>

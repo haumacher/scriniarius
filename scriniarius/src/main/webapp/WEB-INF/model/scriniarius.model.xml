@@ -10,6 +10,8 @@
 			<singletons>
 				<singleton type="Household"/>
 			</singletons>
+			<!-- The search finds dossiers and documents, see scriniarius.search.config.xml. -->
+			<fulltext-relevant value="false"/>
 		</annotations>
 		<types>
 			<!-- What all users share: a dossier without members is as accessible as the household. -->
@@ -55,6 +57,7 @@
 			-->
 			<class name="Dossier">
 				<annotations>
+					<fulltext-relevant value="true"/>
 					<main-properties properties="name,from,until,closed"/>
 				</annotations>
 				<attributes>
@@ -69,7 +72,11 @@
 						inverse-reference="children"
 						kind="forwards"
 						type="Dossier"
-					/>
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+						</annotations>
+					</reference>
 					<reference name="children"
 						inverse-reference="parent"
 						kind="backwards"
@@ -77,6 +84,7 @@
 						type="Dossier"
 					>
 						<annotations>
+							<fulltext-relevant value="false"/>
 							<constraints>
 								<constraint class="com.top_logic.model.util.NoAttributeCycle"/>
 							</constraints>
@@ -116,7 +124,11 @@
 						kind="forwards"
 						multiple="true"
 						type="tl.accounts:Person"
-					/>
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+						</annotations>
+					</reference>
 					<reference name="documents"
 						inverse-reference="dossiers"
 						kind="backwards"
@@ -124,6 +136,7 @@
 						type="Document"
 					>
 						<annotations>
+							<fulltext-relevant value="false"/>
 							<visibility value="hidden"/>
 						</annotations>
 					</reference>
@@ -194,9 +207,13 @@
 			<!--
 				A scanned or uploaded paper. A document in no dossier is unfiled. The filing fills
 				the describing attributes from the content of the file.
+
+				The search leaves out the file, whose text is in fullText, and the dossiers: whoever
+				may see a document in one dossier must not find it by the name of another one.
 			-->
 			<class name="Document">
 				<annotations>
+					<fulltext-relevant value="true"/>
 					<main-properties properties="name,documentDate,kind,correspondent,dossiers"/>
 				</annotations>
 				<attributes>
@@ -206,7 +223,11 @@
 					/>
 					<property name="file"
 						type="tl.core:Binary"
-					/>
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+						</annotations>
+					</property>
 					<!-- The scanned pages the file was made of, in their order. -->
 					<reference name="pages"
 						composite="true"
@@ -216,6 +237,7 @@
 						type="Page"
 					>
 						<annotations>
+							<fulltext-relevant value="false"/>
 							<visibility value="hidden"/>
 						</annotations>
 					</reference>
@@ -238,6 +260,7 @@
 						type="Dossier"
 					>
 						<annotations>
+							<fulltext-relevant value="false"/>
 							<options>
 								<options-by-expression function="self -> all(`scriniarius:Dossier`).sort((d -> $d.get(`scriniarius:Dossier#path`)).comparator())"/>
 							</options>
@@ -283,6 +306,7 @@
 						type="Dossier"
 					>
 						<annotations>
+							<fulltext-relevant value="false"/>
 							<visibility value="hidden"/>
 						</annotations>
 					</reference>
@@ -290,12 +314,17 @@
 					<reference name="duplicateOf"
 						kind="forwards"
 						type="Document"
-					/>
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+						</annotations>
+					</reference>
 					<!-- Short mark of the uploaded file, by which an upload of the same file is found. -->
 					<property name="fingerprint"
 						type="tl.core:String"
 					>
 						<annotations>
+							<fulltext-relevant value="false"/>
 							<visibility value="hidden"/>
 						</annotations>
 					</property>
@@ -337,6 +366,7 @@
 						type="FilingState"
 					>
 						<annotations>
+							<fulltext-relevant value="false"/>
 							<visibility value="read-only"/>
 						</annotations>
 					</reference>
@@ -344,6 +374,7 @@
 						type="tl.core:String"
 					>
 						<annotations>
+							<fulltext-relevant value="false"/>
 							<visibility value="read-only"/>
 						</annotations>
 					</property>
@@ -352,6 +383,7 @@
 						type="tl.accounts:Person"
 					>
 						<annotations>
+							<fulltext-relevant value="false"/>
 							<default-value>
 								<default-by-expression value="context -> currentUser()"/>
 							</default-value>

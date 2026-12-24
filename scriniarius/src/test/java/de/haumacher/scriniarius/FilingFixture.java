@@ -18,7 +18,6 @@ import test.com.top_logic.knowledge.wrap.person.TestPerson;
 
 import com.top_logic.ai.core.agent.AgentRuntimeService;
 import com.top_logic.ai.core.security.AiToolAccessService;
-import com.top_logic.ai.index.AiIndexService;
 import com.top_logic.basic.config.ConfigurationException;
 import com.top_logic.basic.io.FileUtilities;
 import com.top_logic.knowledge.service.KnowledgeBase;
@@ -30,6 +29,7 @@ import com.top_logic.layout.provider.LabelProviderService;
 import com.top_logic.model.search.expr.config.ExprFormat;
 import com.top_logic.model.search.expr.query.Args;
 import com.top_logic.model.search.expr.query.QueryExecutor;
+import com.top_logic.search.SearchIndexService;
 import com.top_logic.tool.boundsec.wrap.Group;
 import com.top_logic.util.TLContextManager;
 import com.top_logic.util.model.ModelService;
@@ -70,7 +70,7 @@ final class FilingFixture {
 				ModelService.Module.INSTANCE,
 				AiToolAccessService.Module.INSTANCE,
 				AgentRuntimeService.Module.INSTANCE,
-				AiIndexService.Module.INSTANCE,
+				SearchIndexService.Module.INSTANCE,
 				LabelProviderService.Module.INSTANCE));
 		return new TestSetup(services) {
 			@Override
@@ -86,7 +86,7 @@ final class FilingFixture {
 	 * would be ahead of the new knowledge base and find nothing).
 	 */
 	private static void clearStorage() {
-		if (!AiIndexService.Module.INSTANCE.isActive()) {
+		if (!SearchIndexService.Module.INSTANCE.isActive()) {
 			FileUtilities.deleteR(TEST_STORAGE);
 		}
 	}
@@ -168,7 +168,7 @@ final class FilingFixture {
 	static void awaitIndex() {
 		long end = System.currentTimeMillis() + 60000;
 		while (true) {
-			Map<?, ?> status = (Map<?, ?>) eval(root(), "aiIndexStatus()");
+			Map<?, ?> status = (Map<?, ?>) eval(root(), "searchStatus()");
 			if (Boolean.TRUE.equals(status.get("ready")) && Boolean.FALSE.equals(status.get("rebuilding"))
 				&& ((Number) status.get("pendingRevisions")).longValue() == 0) {
 				return;
