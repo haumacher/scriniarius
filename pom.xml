@@ -26,7 +26,7 @@
 
 	<properties>
 		<!-- The TopLogic version: the version of the BOM tl-bom and of the tl-maven-plugin. -->
-		<tl.version>8.1.0-alpha3</tl.version>
+		<tl.version>8.1.0-alpha5</tl.version>
 
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 	</properties>

@@ -11,7 +11,7 @@
 	with the base configuration.
 
 	Secrets (database passwords, API keys, client secrets, ...) are no aliases:
-	the configuration references them by name (e.g. <api-key name="tl_openai_api_key"/>),
+	the configuration references them by name (e.g. <secret name="tl_openai_api_key"/>),
 	and the secret store reads them from the environment variable or system
 	property of that name, holding the plain value. A typed companion
 	'local.conf.config.xml' next to 'local.conf.xml' may configure another secret
