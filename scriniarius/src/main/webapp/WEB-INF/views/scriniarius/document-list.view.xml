@@ -2,8 +2,9 @@
 
 <!--
 	A table of the documents in the "rows" channel, writing the selected one into the "selection"
-	channel, with the commands adding documents: scanning the page on the scanner or the stack in its feeder as a new document, scanning each sheet of the stack as a document of its own, scanning a further page of the selected document, and uploading
-	files. Each added document is read and filed by the language model in the background; a
+	channel, with the commands adding documents: scanning the page on the scanner or the stack in its
+	feeder as a new document, scanning each sheet of the stack as a document of its own, and uploading
+	files. What acts on the selected document is offered at the document itself. Each added document is read and filed by the language model in the background; a
 	reading that ends after a further page was added is dropped, since the filing of that page
 	follows. While the "dossier" channel holds a dossier, a document added is put into that dossier
 	and stays there: the filing describes it, but adds no dossier. The commands of that dossier are
@@ -99,63 +100,6 @@
 						</start-job>
 					</else>
 				</if>
-			</generic-command>
-			<generic-command key="F8"
-				image="css:bi bi-file-earmark-plus"
-				inputs="selection as document, scanner"
-				placement="TOOLBAR"
-			>
-				<label>
-					<en>Add page</en>
-					<de>Seite hinzufügen</de>
-				</label>
-				<tooltip>
-					<en>Scan a further page of the selected document</en>
-					<de>Weitere Seite des gewählten Dokuments scannen</de>
-				</tooltip>
-				<executability>
-					<disabled-if expr="if($document == null || $document.get(`scriniarius:Document#pages`).isEmpty(), #('No scanned document is selected.'@en, 'Es ist kein gescanntes Dokument gewählt.'@de), null)"/>
-					<disabled-if expr="if($scanner == null, #('No scanner is chosen.'@en, 'Es ist kein Scanner gewählt.'@de), null)"/>
-				</executability>
-				<start-job job="scanning">
-					<function>scanWith($scanner)</function>
-					<with-result as="scanned">
-						<write-channel
-							clear="true"
-							name="scanning"
-						/>
-						<with-transaction>
-							<commitMessage>
-								<en>Scanned a further page.</en>
-								<de>Weitere Seite gescannt.</de>
-							</commitMessage>
-							<execute-script><function><![CDATA[{
-	$document.set(`scriniarius:Document#pages`, concat($document.get(`scriniarius:Document#pages`), $scanned.map(image -> new(`scriniarius:Page`)..set(`scriniarius:Page#image`, $image))));
-	$document.set(`scriniarius:Document#file`, scanPdf(
-		$document.get(`scriniarius:Document#pages`).map(p -> $p.get(`scriniarius:Page#image`)),
-		label($document.get(`scriniarius:Document#file`))));
-	$document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
-	$document;
-}]]></function></execute-script>
-						</with-transaction>
-						<start-job job="filing">
-							<function><![CDATA[{
-	pages = $document.get(`scriniarius:Document#pages`).size();
-	reading = try(scriniariusRead($document), msg -> { "error": toString($msg) });
-	{ "pages": $pages, "reading": $reading };
-}]]></function>
-							<with-result as="read">
-								<with-transaction>
-									<commitMessage>
-										<en>Filed document.</en>
-										<de>Dokument abgelegt.</de>
-									</commitMessage>
-									<execute-script function="if($read['pages'] == $document.get(`scriniarius:Document#pages`).size(), scriniariusFile($document, $read['reading']), $document)"/>
-								</with-transaction>
-							</with-result>
-						</start-job>
-					</with-result>
-				</start-job>
 			</generic-command>
 			<upload-command
 				accept="image/*,.pdf"
@@ -349,6 +293,7 @@ entries: $rows
 		<job-status input="scanning"/>
 		<table
 			filter-bar="true"
+			fixed-columns="1"
 			inputs="rows"
 			observed-types="scriniarius:Document"
 			selection="selection"
