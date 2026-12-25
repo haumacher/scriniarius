@@ -102,7 +102,7 @@
 						<column attribute="device"/>
 						<column attribute="resolution"/>
 						<column attribute="mode"/>
-						<column attribute="feeder"/>
+						<column attribute="source"/>
 					</columns>
 					<rows>all(`scan:ScannerProfile`)</rows>
 				</table>
@@ -122,10 +122,10 @@
 				>
 					<field attribute="name"/>
 					<field attribute="device"/>
+					<field attribute="source"/>
+					<field attribute="paperSize"/>
 					<field attribute="resolution"/>
 					<field attribute="mode"/>
-					<field attribute="feeder"/>
-					<field attribute="duplex"/>
 					<field attribute="skipBlankPages"/>
 					<field attribute="options"/>
 				</form>
