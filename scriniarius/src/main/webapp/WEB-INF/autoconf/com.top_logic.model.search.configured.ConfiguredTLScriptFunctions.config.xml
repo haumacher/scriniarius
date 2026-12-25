@@ -118,7 +118,7 @@
 - dueDate: when a payment or an answer is due. cancellationDate: the last day to give notice. expiryDate: when the document loses its validity. keepUntil: the day until which it should be kept for legal or practical reasons, if that is clear.
 - A value the document does not state is null. Do not guess."""
     + "\n\nToday is " + dateFormat("yyyy-MM-dd").format(today()) + ".";
-  answer = scriniariusChat(
+  answer = aiChat(
     [
       { "role": "system", "content": $instructions },
       { "role": "user", "content": $document.get(`scriniarius:Document#file`) }
@@ -134,7 +134,7 @@
       }
     },
     null,
-    scriniariusMaxOutputTokens());
+    maxTokens: scriniariusMaxOutputTokens());
   parseJson($answer);
 }]]></implementation>
 					</configured-script>
@@ -167,12 +167,6 @@
   children = d -> $d.get(`scriniarius:Dossier#children`);
   later = a -> b -> if($a == null || ($b != null && $b > $a), $b, $a);
   first = list -> n -> if($list.size() > $n, $list.subList(0, $n), $list);
-  /*
-   * Two rules for the functions defined here. A function held in a variable is applied explicitly,
-   * map(x -> $name($x)): map($name) would answer the function itself for every element. And a
-   * function is handed to another one in a variable, as is any argument that contains a function,
-   * unless it is the last argument: written in place, it is applied to the arguments after it.
-   */
 
   /* One pass over the documents: when each dossier, tag and correspondent got its latest document. */
   lastUse = all(`scriniarius:Document`)
@@ -204,9 +198,9 @@
   /* A list of names: all of them, or the most recently used ones that fit into the limit. */
   names = title -> use -> name -> list -> limit -> {
     total = $list.size();
-    complete = $section($head($title, $total, $total), $list.map(x -> $name($x)).sort());
+    complete = $section($head($title, $total, $total), $list.map($name).sort());
     if($complete.length() <= $limit, $complete, {
-      recent = $byUse($use, $name, $list).map(x -> $name($x));
+      recent = $byUse($use, $name, $list).map($name);
       shown = $recent.reduce([$room($title, $total), 0, true], taken -> entry -> {
         next = $taken[0] + 1 + $entry.length();
         if($taken[2] && $next <= $limit, [$next, $taken[1] + 1, true], [$taken[0], $taken[1], false]);
@@ -285,8 +279,7 @@
 
 					<!--
 						The limit of output tokens of the calls of the language model, read for everyone who
-						may read the archive, as scriniariusFilingBudget reads its variable. Temporary with
-						scriniariusChat (ScriniariusChatFunctions): the engine has no such limit to set yet.
+						may read the archive, as scriniariusFilingBudget reads its variable.
 					-->
 					<privileged-script name="scriniariusMaxOutputTokens"
 						command-group="Read"
@@ -297,8 +290,8 @@
 							<de>Grenze der Ausgabe-Token der Ablage</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The most output tokens one answer of the language model may have when a document is described or assigned: the value of the configuration variable <code>SCRINIARIUS_AI_MAX_OUTPUT_TOKENS</code>, 32000 unless the installation sets another one. It must not exceed the output limit of the model in use. A value that is no number is an error.</p>]]></en>
-							<de><![CDATA[<p>Die Anzahl der Ausgabe-Token, die eine Antwort des Sprachmodells höchstens haben darf, wenn ein Dokument beschrieben oder zugeordnet wird: der Wert der Konfigurationsvariablen <code>SCRINIARIUS_AI_MAX_OUTPUT_TOKENS</code>, 32000, solange die Installation keinen anderen setzt. Er darf die Ausgabegrenze des verwendeten Modells nicht überschreiten. Ein Wert, der keine Zahl ist, ist ein Fehler.</p>]]></de>
+							<en><![CDATA[<p>The most output tokens one answer of the language model may have when a document is described or assigned: the value of the configuration variable <code>SCRINIARIUS_AI_MAX_OUTPUT_TOKENS</code>, 32000 unless the installation sets another one. A model with a lower output limit is asked with its own. A value that is no number is an error.</p>]]></en>
+							<de><![CDATA[<p>Die Anzahl der Ausgabe-Token, die eine Antwort des Sprachmodells höchstens haben darf, wenn ein Dokument beschrieben oder zugeordnet wird: der Wert der Konfigurationsvariablen <code>SCRINIARIUS_AI_MAX_OUTPUT_TOKENS</code>, 32000, solange die Installation keinen anderen setzt. Ein Modell mit einer niedrigeren Ausgabegrenze wird mit seiner eigenen gefragt. Ein Wert, der keine Zahl ist, ist ein Fehler.</p>]]></de>
 						</description>
 						<implementation><![CDATA[numberFormat("0").parse(configVariable("SCRINIARIUS_AI_MAX_OUTPUT_TOKENS"))]]></implementation>
 					</privileged-script>
@@ -334,9 +327,7 @@
   text = value -> if($value == null, "", toString($value));
 
   /*
-   * The known correspondents sharing a word with the sender, those sharing the most first. The
-   * lists are held in variables before $first takes them: an argument that contains a function
-   * and is not the last one would be applied to the arguments after it.
+   * The known correspondents sharing a word with the sender, those sharing the most first.
    */
   sender = $text($description["sender"]);
   fillers = ["gmbh", "mbh", "ltd", "inc", "llc", "the", "and", "und", "der", "die", "das", "von", "for"];
@@ -391,7 +382,7 @@ Look up what the lists do not show with the tools: listDossiers lists the sub-do
 Propose a new dossier, a new correspondent or a new tag only if its list is complete or a search with the tools found none that fits."""
     + "\n\n" + scriniariusFilingContext(scriniariusFilingBudget())
     + "\n\nMembers of the household:\n" + all(`tl.accounts:Person`).map(p -> label($p)).sort().join("\n");
-  answer = scriniariusChat(
+  answer = aiChat(
     [
       { "role": "system", "content": $instructions },
       { "role": "user", "content": $document + "\n\n" + $known }
@@ -407,7 +398,7 @@ Propose a new dossier, a new correspondent or a new tag only if its list is comp
       }
     },
     ["scriniarius.listDossiers", "scriniarius.findDossiers", "scriniarius.listDocumentsOf", "scriniarius.findNames"],
-    scriniariusMaxOutputTokens());
+    maxTokens: scriniariusMaxOutputTokens());
   parseJson($answer);
 }]]></implementation>
 					</configured-script>

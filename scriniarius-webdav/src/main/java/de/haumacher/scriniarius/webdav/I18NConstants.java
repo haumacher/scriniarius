@@ -85,11 +85,6 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey ERROR_NO_CREDENTIALS;
 
 	/**
-	 * @en The login name or the access token is not accepted here.
-	 */
-	public static ResKey ERROR_NOT_ACCEPTED;
-
-	/**
 	 * @en The access token does not allow to read files.
 	 */
 	public static ResKey ERROR_SCOPE_MISSING;
@@ -98,16 +93,6 @@ public class I18NConstants extends I18NConstantsBase {
 	 * @en The file access is switched off.
 	 */
 	public static ResKey ERROR_OFF;
-
-	/**
-	 * @en The file access is configured without a way to sign in.
-	 */
-	public static ResKey ERROR_NO_AUTHENTICATION;
-
-	/**
-	 * @en The way to sign in "{0}" of the file access is not available.
-	 */
-	public static ResKey1 ERROR_AUTHENTICATION_UNAVAILABLE__NAME;
 
 	/**
 	 * @en You are not signed in.

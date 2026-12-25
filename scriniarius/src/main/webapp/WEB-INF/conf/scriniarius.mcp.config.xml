@@ -29,7 +29,9 @@
 				server-version="1.0.0"
 			>
 				<authentications>
-					<personal-access-token-authentication domain="tokens"/>
+					<personal-access-token-authentication domain="tokens"
+						scope-prefix="agent-endpoints:"
+					/>
 				</authentications>
 				<instructions><![CDATA[This server is Scriniarius, the document archive of a household (module "scriniarius"): scanned and uploaded documents (Document: title, file, date, kind, correspondent, persons, tags, amount, reference number, due / cancellation / expiry / keep-until dates, summary, full text) filed in dossiers (Dossier), a tree of areas of life and the concrete matters below them. A document may be in several dossiers; a document in no dossier is unfiled. Correspondent and Tag are shared lists. A dossier with members, and every dossier below it, is visible to these members only.
 

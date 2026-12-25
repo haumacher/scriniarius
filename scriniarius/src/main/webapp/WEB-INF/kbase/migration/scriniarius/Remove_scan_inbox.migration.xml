@@ -11,7 +11,12 @@
 		module="scriniarius"
 	/>
 	<dependencies>
-		<dependency name="Ticket_29715_index_overflow"
+		<!--
+			Not the latest version of "tl" at the time (Ticket_29715_index_overflow): with that one, an
+			update from 8.1.0-alpha3 skips the migration Ticket_30843_create_agent_file of "tl-ai-core"
+			(engine ticket #31001).
+		-->
+		<dependency name="Ticket_29715_drop_physical_resource"
 			module="tl"
 		/>
 		<dependency name="Ticket_29715_binary_attribute_values"

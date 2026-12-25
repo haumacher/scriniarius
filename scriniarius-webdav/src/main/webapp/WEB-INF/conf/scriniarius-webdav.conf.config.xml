@@ -26,7 +26,9 @@
 		<config service-class="de.haumacher.scriniarius.webdav.WebDavService">
 			<instance class="de.haumacher.scriniarius.webdav.WebDavService">
 				<authentications>
-					<webdav-token-authentication domain="tokens"/>
+					<personal-access-token-basic-authentication domain="tokens"
+						scope-prefix="webdav:"
+					/>
 				</authentications>
 			</instance>
 		</config>

@@ -33,20 +33,15 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpServletResponseWrapper;
 
-import com.top_logic.base.accesscontrol.Login;
-import com.top_logic.base.accesscontrol.Login.AccountLockedException;
 import com.top_logic.basic.Logger;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.basic.mime.MimeTypesModule;
-import com.top_logic.basic.thread.ThreadContext;
 import com.top_logic.basic.thread.ThreadContextManager;
 import com.top_logic.basic.util.ResKey;
 import com.top_logic.basic.xml.TagUtil;
-import com.top_logic.element.accesstoken.AccessTokenPermissions;
-import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.service.openapi.server.authentication.AuthenticationFailure;
-import com.top_logic.service.openapi.server.authentication.GrantedScopes;
+import com.top_logic.service.openapi.server.authentication.EndpointAuthentication;
 import com.top_logic.util.Resources;
 import com.top_logic.util.TLContextManager;
 import de.haumacher.scriniarius.webdav.WebDavService.Node;
@@ -700,21 +695,9 @@ public class WebDavServlet extends HttpServlet {
 			return;
 		}
 
-		Person account;
+		EndpointAuthentication.Caller caller;
 		try {
-			GrantedScopes.clear(req);
-			account = ThreadContext.<Person, AuthenticationFailure, RuntimeException> inSystemContext(
-				WebDavServlet.class, () -> {
-					Person resolved = service.getAuthenticator().authenticate(req, resp);
-					if (resolved != null) {
-						try {
-							Login.checkNotLocked(resolved);
-						} catch (AccountLockedException ex) {
-							throw new AuthenticationFailure(ex.getReason(), ex);
-						}
-					}
-					return resolved;
-				});
+			caller = EndpointAuthentication.resolve(service.getAuthenticator(), req, resp, WebDavServlet.class);
 		} catch (AuthenticationFailure ex) {
 			// The failure sets the challenge; the status is sent without the page of the container.
 			StatusCollector collector = new StatusCollector(resp);
@@ -725,14 +708,13 @@ public class WebDavServlet extends HttpServlet {
 			resp.getWriter().write(message(I18NConstants.ERROR_NO_CREDENTIALS));
 			return;
 		}
-		if (account == null) {
+		if (caller == null) {
 			// A credential without an account would act in system context; never here.
 			resp.sendError(HttpServletResponse.SC_FORBIDDEN, message(I18NConstants.ERROR_NO_ACCOUNT));
 			return;
 		}
-		Set<String> scopes = GrantedScopes.reported(req);
-		if (scopes != null) {
-			Set<String> granted = AccessTokenPermissions.getInstance().withImplied(scopes);
+		Set<String> granted = caller.scopes();
+		if (granted != null) {
 			boolean write = granted.contains(WebDavService.WRITE_PERMISSION);
 			if (change ? !write : !write && !granted.contains(WebDavService.READ_PERMISSION)) {
 				refuse(resp, HttpServletResponse.SC_FORBIDDEN,
@@ -742,7 +724,7 @@ public class WebDavServlet extends HttpServlet {
 		}
 
 		try {
-			TLContextManager.<Void, IOException, RuntimeException> inPersonContext(account, () -> {
+			TLContextManager.<Void, IOException, RuntimeException> inPersonContext(caller.account(), () -> {
 				handler.handle(service);
 				return null;
 			});

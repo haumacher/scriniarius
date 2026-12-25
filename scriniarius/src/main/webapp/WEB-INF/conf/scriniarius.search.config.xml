@@ -5,50 +5,28 @@
 	document by what it is about, and the filing to find the dossier a document belongs to
 	(findDossiers). Every search finds only documents and dossiers the user may read.
 
-	The index notices a change of the indexed types by itself: at the next start it builds a new
-	generation with every object of these types, in the background, while the old one still serves
-	the searches. So the dossiers that exist already get into the index without a migration.
+	What is indexed says the model: the module scriniarius leaves its classes out (<fulltext-relevant>),
+	Document and Dossier are in, without the attributes marked there. The index notices a change of
+	this by itself: it builds a new generation in the background, while the old one still serves the
+	searches.
 
 	The meaning side runs the model snowflake-arctic-embed-m-v2.0 in this JVM, once its files
-	model_int8.onnx and tokenizer.json are in %AI_INDEX_MODEL_DIR% (environment variable
-	tl_ai_index_model_dir). Without the files the index searches words only.
+	model_int8.onnx and tokenizer.json are in the directory named by the environment variable
+	tl_search_model_dir (default: models/snowflake-arctic-embed-m-v2.0 in the data directory); with
+	tl_search_model_download=true the application downloads them at its start. Without the files the
+	index searches words only.
 -->
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"
 >
 	<services>
-		<config service-class="com.top_logic.basic.module.ModuleSystem">
-			<instance>
-				<modules>
-					<module key="com.top_logic.ai.index.AiIndexService$Module" value="true"/>
-				</modules>
-			</instance>
-		</config>
-
-		<config service-class="com.top_logic.ai.index.AiIndexService">
-			<instance class="com.top_logic.ai.index.AiIndexService">
-				<embedder class="com.top_logic.ai.index.onnx.OnnxEmbedder"
-					dimensions="768"
-					model-dir="%AI_INDEX_MODEL_DIR%"
-					model-file="model_int8.onnx"
-					pooling="CLS"
-					query-prefix="query: "
-					threads="2"
-				/>
-				<types>
-					<type name="scriniarius:Document">
-						<text attribute="name"/>
-						<text attribute="summary"/>
-						<text attribute="fullText"/>
-						<text attribute="notes"/>
-						<text attribute="reference"/>
-					</type>
-					<type name="scriniarius:Dossier">
-						<text attribute="name"/>
-						<text attribute="path"/>
-						<text attribute="description"/>
-					</type>
-				</types>
+		<config service-class="com.top_logic.search.SearchIndexService">
+			<instance class="com.top_logic.search.SearchIndexService">
+				<embedders>
+					<embedder name="onnx"
+						threads="2"
+					/>
+				</embedders>
 			</instance>
 		</config>
 
