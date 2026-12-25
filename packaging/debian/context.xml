@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+	Configuration of Scriniarius in Tomcat. Saving this file deploys the app again; Tomcat keeps running.
+
+	To set a value, remove the comment marks around the entry and change its value. In a value, write
+	&amp; for &, &lt; for < and &quot; for ". A value set here wins over the one set in the UI, which then
+	cannot change it.
+
+	No secrets here: set them in Administration > System > Secrets, or put each into a file of its name
+	in /var/lib/scriniarius/secrets (owner tomcat, mode 0600).
+-->
+<Context docBase="/usr/share/scriniarius/scriniarius.war">
+	<!-- Where the data, the settings of the UI, the secrets and the log are. Tomcat may write only
+	     below these directories. -->
+	<Environment name="tl/tl_storage_path" value="/var/lib/scriniarius" type="java.lang.String" override="false"/>
+	<Environment name="tl/h2_name" value="/var/lib/scriniarius/h2;DB_CLOSE_ON_EXIT=FALSE" type="java.lang.String" override="false"/>
+	<Environment name="tl/tl_autoconf_dir" value="/var/lib/scriniarius/autoconf" type="java.lang.String" override="false"/>
+	<Environment name="tl/tl_secrets_dir" value="/var/lib/scriniarius/secrets" type="java.lang.String" override="false"/>
+	<Environment name="tl/tl_log_dir" value="/var/log/scriniarius" type="java.lang.String" override="false"/>
+
+	<!-- The user of the H2 database, for a database created with another one. Default: toplogic. -->
+	<!--
+	<Environment name="tl/h2_user" value="user" type="java.lang.String" override="false"/>
+	-->
+
+	<!-- The public address users open in the browser (the reverse proxy in front of Tomcat). Default: none. -->
+	<!--
+	<Environment name="tl/tl_host" value="https://scriniarius.example.org" type="java.lang.String" override="false"/>
+	-->
+
+	<!-- Mail. Default: no mail is sent. The protocol is smtps or smtp; STARTTLS is smtp with
+	     smtp_starttls=true. The password is the secret smtp_pass. Links in mails start with tl_host. -->
+	<!--
+	<Environment name="tl/smtp_active" value="true" type="java.lang.String" override="false"/>
+	<Environment name="tl/smtp_server" value="mail.example.org" type="java.lang.String" override="false"/>
+	<Environment name="tl/smtp_port" value="465" type="java.lang.String" override="false"/>
+	<Environment name="tl/smtp_protocol" value="smtps" type="java.lang.String" override="false"/>
+	<Environment name="tl/smtp_starttls" value="false" type="java.lang.String" override="false"/>
+	<Environment name="tl/smtp_user" value="scriniarius@example.org" type="java.lang.String" override="false"/>
+	<Environment name="tl/mail_sender" value="scriniarius@example.org" type="java.lang.String" override="false"/>
+	-->
+
+	<!-- The model the AI functions run on, written provider/model. Default: the first model of the first
+	     provider with a key. -->
+	<!--
+	<Environment name="tl/tl_ai_default_model" value="anthropic/claude-sonnet-5-5" type="java.lang.String" override="false"/>
+	-->
+
+	<!-- The models offered per provider, comma separated, the default first. The values are the defaults.
+	     The keys are the secrets tl_anthropic_api_key, tl_openai_api_key, tl_mistral_api_key and tl_xai_api_key.
+	     A provider with an address of its own is added in the UI (Service Editor). -->
+	<!--
+	<Environment name="tl/tl_anthropic_models" value="claude-sonnet-5-5,claude-opus-5-5,claude-haiku-5-5" type="java.lang.String" override="false"/>
+	<Environment name="tl/tl_openai_models" value="gpt-5.5,gpt-5.4-mini" type="java.lang.String" override="false"/>
+	<Environment name="tl/tl_mistral_models" value="mistral-medium-latest,mistral-small-latest" type="java.lang.String" override="false"/>
+	<Environment name="tl/tl_xai_models" value="grok-4.7,grok-4.3" type="java.lang.String" override="false"/>
+	-->
+
+	<!-- Characters of the lists of dossiers, tags and correspondents given to the model with every
+	     document. The value is the default. -->
+	<!--
+	<Environment name="tl/tl_scriniarius_filing_context_chars" value="12000" type="java.lang.String" override="false"/>
+	-->
+
+	<!-- The most output tokens of one answer when a document is filed. The value is the default. -->
+	<!--
+	<Environment name="tl/tl_scriniarius_ai_max_output_tokens" value="32000" type="java.lang.String" override="false"/>
+	-->
+
+	<!-- The reverse proxy whose X-Forwarded headers are trusted: one on this host. For a proxy on another
+	     host, add its address to internalProxies. -->
+	<Valve className="org.apache.catalina.valves.RemoteIpValve"
+		internalProxies="127\.\d{1,3}\.\d{1,3}\.\d{1,3}|0:0:0:0:0:0:0:1"
+		remoteIpHeader="X-Forwarded-For"
+		protocolHeader="X-Forwarded-Proto"
+		hostHeader="X-Forwarded-Host"
+	/>
+</Context>

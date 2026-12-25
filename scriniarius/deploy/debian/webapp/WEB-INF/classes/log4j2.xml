@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+	The log of the Debian package for the first moments of the start (deploy aspect debian), until
+	TopLogic's LoggerAdminBean loads WEB-INF/conf/logging/default.xml of this aspect, which writes the
+	same file: the app's own file /var/log/scriniarius/scriniarius.log instead of the console, which Debian's
+	Tomcat sends to the journal it shares with every other app of the Tomcat. Rolled daily into
+	scriniarius-<date>.log.gz, the newest 14 kept.
+
+	log4j finds this file through the class loader of the web app, which searches WEB-INF/classes
+	before WEB-INF/lib: it replaces the engine's log4j2.xml (tl-basic-logging-log4j, console only) in
+	this war alone. log4j lives in the war, so its configuration belongs to the app and nothing reaches
+	the JVM or the other apps of the Tomcat. The package creates /var/log/scriniarius and lets Tomcat
+	write it (packaging/debian, doc/debian.md). A local run (exec:java) does not use this aspect and
+	logs to the console.
+
+	log4j reads this file before TopLogic's aliases exist, so the directory is written literally here:
+	it must be the value of tl_log_dir in the package's /etc/scriniarius/context.xml
+	(packaging/debian/context.xml, checked by bin/build-deb.sh).
+-->
+<Configuration>
+	<Properties>
+		<Property name="dir">/var/log/scriniarius</Property>
+		<Property name="pattern.long">%date{ISO8601} %-5level [%thread]: %logger - %message%n%throwable</Property>
+	</Properties>
+	<Appenders>
+		<RollingFile name="FILE"
+			fileName="${dir}/scriniarius.log"
+			filePattern="${dir}/scriniarius-%d{yyyy-MM-dd}.log.gz"
+		>
+			<PatternLayout pattern="${pattern.long}" charset="UTF-8"/>
+			<Policies>
+				<TimeBasedTriggeringPolicy/>
+			</Policies>
+			<DefaultRolloverStrategy>
+				<Delete basePath="${dir}" maxDepth="1">
+					<IfFileName glob="scriniarius-*.log.gz">
+						<IfAccumulatedFileCount exceeds="14"/>
+					</IfFileName>
+				</Delete>
+			</DefaultRolloverStrategy>
+		</RollingFile>
+	</Appenders>
+	<Loggers>
+		<Root level="info">
+			<AppenderRef ref="FILE"/>
+		</Root>
+	</Loggers>
+</Configuration>

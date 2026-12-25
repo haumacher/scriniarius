@@ -26,22 +26,8 @@
 		</license>
 	</licenses>
 
-	<properties>
-		<!--
-			Debian package of the application, built from src/main/deb by the build of the TopLogic
-			parent POM tl-parent-app. Set tl.deb.skip to false to build it. The further tl.deb.*
-			properties (maintainer, install directory, database schema, ...) have their defaults in
-			tl-parent-app.
-		-->
-		<tl.deb.skip>true</tl.deb.skip>
-
-		<!-- Deployment to APT repository. Set tl.deb.skipDeploy to false to upload the package. -->
-		<tl.deb.skipDeploy>true</tl.deb.skipDeploy>
-		<tl.deb.repositoryUrl>Enter URL here.</tl.deb.repositoryUrl>
-	</properties>
-
 	<dependencies>
-		<!-- TopLogic -->
+		<!-- TopLogic, open source edition (AGPL-3.0). -->
 		<!-- React UI: the views of tl-layout-view, entry point /view/. -->
 		<dependency>
 			<groupId>com.top-logic</groupId>
@@ -95,6 +81,31 @@
 			<scope>test</scope>
 		</dependency>
 	</dependencies>
+
+	<profiles>
+		<!--
+			The war of the Debian package (bin/build-deb.sh, doc/debian.md): with the H2 driver and its
+			connection pool (deploy aspect deploy/debian) instead of the container's JNDI data source of the
+			engine's default war (tl.app.metaConfAddons.db), and without the development settings of
+			deploy/local. The location of the data and the database password come from
+			/etc/scriniarius/context.xml (tl_storage_path, h2_name) and /var/lib/scriniarius/secrets/h2_passwd.
+			Build: mvn install -Pdebian
+		-->
+		<profile>
+			<id>debian</id>
+			<properties>
+				<deployAspects>debian</deployAspects>
+				<tl.app.metaConfAddons.db></tl.app.metaConfAddons.db>
+			</properties>
+			<dependencies>
+				<dependency>
+					<groupId>com.h2database</groupId>
+					<artifactId>h2</artifactId>
+					<scope>runtime</scope>
+				</dependency>
+			</dependencies>
+		</profile>
+	</profiles>
 
 	<build>
 		<plugins>

@@ -1,0 +1,130 @@
+#!/bin/sh
+set -e
+
+# Configures Scriniarius in the running Tomcat 10 without ever restarting Tomcat (doc/debian.md): other
+# applications of the same Tomcat keep running through an installation, an upgrade and a change of
+# the settings.
+#
+# - The settings are the administrator's file /etc/scriniarius/context.xml (a conffile), a context
+#   descriptor whose entries reach the app as JNDI values (java:comp/env/tl/<name>, which TopLogic reads
+#   before system properties and environment variables). Tomcat's descriptor of the app is a symbolic
+#   link to it: creating the link deploys the app, and only the app; saving the file deploys it again.
+# - The secrets are files in $DATA_DIR/secrets, one per secret; the one of the database is generated here.
+# - tomcat10.service runs with ProtectSystem=strict. The drop-in grants the data directory and the log
+#   directory for the next start of Tomcat; a Tomcat that runs already gets them bound into its
+#   namespace with "systemctl bind" (systemd >= 248), instead of a restart.
+# - The app logs into its own file $LOG_DIR/scriniarius.log (the log4j2.xml of the war, rolled daily, 14
+#   kept), not into Tomcat's journal shared with the other applications.
+
+DATA_DIR=/var/lib/scriniarius
+SECRETS=$DATA_DIR/secrets
+DB=$DATA_DIR/h2.mv.db
+LOG_DIR=/var/log/scriniarius
+CONTEXT_FILE=/etc/scriniarius/context.xml
+CONTEXT_DIR=/etc/tomcat10/Catalina/localhost
+CONTEXT=$CONTEXT_DIR/scriniarius.xml
+
+# Writes the password of the database as the secret h2_passwd.
+write_db_password() {
+	(
+		umask 077
+		printf '%s' "$1" > "$SECRETS/.h2_passwd.new"
+	)
+	chown tomcat:tomcat "$SECRETS/.h2_passwd.new"
+	mv "$SECRETS/.h2_passwd.new" "$SECRETS/h2_passwd"
+}
+
+# The process id of the running Tomcat of the service, empty if it does not run under systemd.
+tomcat_pid() {
+	if [ -d /run/systemd/system ]; then
+		pid=$(systemctl show -p MainPID --value tomcat10 2>/dev/null || true)
+		if [ -n "$pid" ] && [ "$pid" != 0 ]; then
+			echo "$pid"
+		fi
+	fi
+}
+
+# Whether Tomcat can write the given directory: it does not run under systemd, or the directory is a
+# mount point in its namespace (the drop-in's ReadWritePaths at its start, or an earlier bind).
+writable() {
+	pid=$(tomcat_pid)
+	[ -z "$pid" ] && return 0
+	awk -v dir="$1" '$5 == dir { found = 1 } END { exit !found }' "/proc/$pid/mountinfo" 2>/dev/null
+}
+
+if [ "$1" = "configure" ]; then
+	install -d -o tomcat -g tomcat -m 0750 "$DATA_DIR"
+	# One file of mode 0600 per secret (tl_secrets_dir of context.xml); the page Administration > System >
+	# Secrets writes there, too.
+	install -d -o tomcat -g tomcat -m 0700 "$SECRETS"
+	# What an administrator saves in the UI: the services and configuration variables changed there
+	# (tl_autoconf_dir of context.xml). The engine loads it after WEB-INF/autoconf of the war.
+	install -d -o tomcat -g tomcat -m 0750 "$DATA_DIR/autoconf"
+	# As Tomcat's own logs: readable by the group adm, the rolled files keep the group.
+	install -d -o tomcat -g adm -m 2750 "$LOG_DIR"
+
+	NEW_DB=
+	if [ ! -e "$DB" ]; then
+		NEW_DB=1
+	fi
+	if [ ! -e "$SECRETS/h2_passwd" ]; then
+		if [ -n "$NEW_DB" ]; then
+			# The first start creates the database with it.
+			write_db_password "$(tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 24)"
+		else
+			# A database created without password, or a mistake of the administrator: a generated
+			# password could not fit either way.
+			echo "Scriniarius: $DB exists without $SECRETS/h2_passwd:" >&2
+			echo "Scriniarius: it is opened without a password. If it has one, write it into that file" >&2
+			echo "Scriniarius: (owner tomcat, mode 0600), then: dpkg-reconfigure scriniarius" >&2
+		fi
+	fi
+
+	install -d -o root -g tomcat -m 2775 /etc/tomcat10/Catalina "$CONTEXT_DIR"
+	if [ -d /run/systemd/system ]; then
+		# The drop-in applies from Tomcat's next start; the running one is not restarted.
+		systemctl daemon-reload || true
+	fi
+	blocked=
+	for dir in "$DATA_DIR" "$LOG_DIR"; do
+		if writable "$dir"; then
+			continue
+		fi
+		if systemctl bind tomcat10 "$dir" 2>/dev/null && writable "$dir"; then
+			echo "Scriniarius: $dir is bound into the running Tomcat (no restart)." >&2
+		else
+			blocked="$blocked $dir"
+		fi
+	done
+	if [ -n "$blocked" ]; then
+		# Without write access the app would fail at its start (or log nowhere): it waits for Tomcat's
+		# next start.
+		rm -f "$CONTEXT"
+		echo "Scriniarius: the running Tomcat cannot write$blocked, and this systemd cannot bind it" >&2
+		echo "Scriniarius: into Tomcat (systemctl bind). Scriniarius is installed but not deployed: restart" >&2
+		echo "Scriniarius: Tomcat when it suits its other applications (systemctl restart tomcat10)," >&2
+		echo "Scriniarius: then run dpkg-reconfigure scriniarius." >&2
+		exit 0
+	fi
+
+	if [ ! -e "$CONTEXT_FILE" ]; then
+		rm -f "$CONTEXT"
+		echo "Scriniarius: installed but NOT deployed: $CONTEXT_FILE is missing. Get it back with" >&2
+		echo "Scriniarius: apt-get install --reinstall -o Dpkg::Options::=--force-confmiss scriniarius" >&2
+		exit 0
+	fi
+
+	# Tomcat deploys the app when the link appears: a first installation, an upgrade (preinst stopped the
+	# old version and backed up the database) and dpkg-reconfigure.
+	ln -sfn "$CONTEXT_FILE" /etc/tomcat10/Catalina/.scriniarius.xml.new
+	mv -T /etc/tomcat10/Catalina/.scriniarius.xml.new "$CONTEXT"
+	echo "Scriniarius: deployed in the running Tomcat; Tomcat was not restarted." >&2
+	echo "Scriniarius: http://localhost:8080/scriniarius/view/ (the first start takes about a minute)." >&2
+	echo "Scriniarius: its log is $LOG_DIR/scriniarius.log." >&2
+	if [ -n "$NEW_DB" ]; then
+		echo "Scriniarius: the first start generates the password of the user root and writes it there:" >&2
+		echo "Scriniarius: grep 'Initial password' $LOG_DIR/scriniarius.log" >&2
+	fi
+fi
+
+exit 0

@@ -1,0 +1,98 @@
+#!/bin/sh
+set -e
+
+# Before an upgrade (doc/debian.md "Upgrading"): stop the app, not Tomcat, and back up the database.
+#
+# The app is stopped by taking its context descriptor away: Tomcat (autoDeploy) undeploys the app,
+# which closes the H2 database. The script waits until no process holds the database file open any
+# more, so that the backup is a consistent copy and the new war is unpacked while nothing runs. The
+# descriptor is a link to /etc/scriniarius/context.xml: postinst creates it again, which deploys the
+# new app in the running Tomcat. A failure here creates it again as well (postrm abort-upgrade does the
+# same for a failure after this script), and the old version runs on.
+
+DATA_DIR=/var/lib/scriniarius
+DB=$DATA_DIR/h2.mv.db
+CONTEXT_FILE=/etc/scriniarius/context.xml
+CONTEXT=/etc/tomcat10/Catalina/localhost/scriniarius.xml
+# Tomcat's unpacked copy of the war.
+UNPACKED=/var/lib/tomcat10/webapps/scriniarius
+BACKUPS=$DATA_DIR/backup
+# How many backups stay; older ones are deleted after a successful backup.
+KEEP=5
+# How long the app may take to stop (seconds).
+STOP_TIMEOUT=300
+
+# Whether a process (Tomcat) holds the database file open.
+db_in_use() {
+	for fd in /proc/[0-9]*/fd; do
+		if find "$fd" -maxdepth 1 -lname "$DB" 2>/dev/null | grep -q .; then
+			return 0
+		fi
+	done
+	return 1
+}
+
+# Whether a Tomcat runs (with or without systemd).
+tomcat_running() {
+	grep -lsa 'org[.]apache[.]catalina[.]startup[.]Bootstra[p]' /proc/[0-9]*/cmdline | grep -q .
+}
+
+# Deploys the old app again after a failed attempt.
+restore() {
+	if [ -n "$STOPPED" ] && [ -e "$CONTEXT_FILE" ]; then
+		ln -sfn "$CONTEXT_FILE" "$CONTEXT"
+	fi
+}
+
+case "$1" in
+	upgrade)
+		STOPPED=
+		if [ -e "$CONTEXT" ] || [ -L "$CONTEXT" ]; then
+			echo "Scriniarius: stopping the app (Tomcat keeps running) ..." >&2
+			rm -f "$CONTEXT"
+			STOPPED=1
+		fi
+		waited=0
+		while db_in_use; do
+			if [ "$waited" -ge "$STOP_TIMEOUT" ]; then
+				restore
+				echo "Scriniarius: the app did not stop within $STOP_TIMEOUT s (its database $DB is still open)." >&2
+				echo "Scriniarius: the upgrade is aborted, the old version runs again. Stop Tomcat" >&2
+				echo "Scriniarius: (systemctl stop tomcat10) and repeat the upgrade." >&2
+				exit 1
+			fi
+			sleep 1
+			waited=$((waited + 1))
+		done
+		# Tomcat's unpacked copy of the old war and its compiled state: the new war is unpacked anew.
+		# Tomcat deletes them itself after the app stopped; what is left after a minute (Tomcat not
+		# running, or autoDeploy off) is deleted here, never at the same time as Tomcat does it.
+		waited=0
+		while [ -d "$UNPACKED" ] && [ "$waited" -lt 60 ] && tomcat_running; do
+			sleep 1
+			waited=$((waited + 1))
+		done
+		rm -rf "$UNPACKED" /var/cache/tomcat10/Catalina/localhost/scriniarius
+
+		if [ -e "$DB" ]; then
+			install -d -o tomcat -g tomcat -m 0750 "$BACKUPS"
+			NAME="h2-$(echo "$2" | tr -c 'A-Za-z0-9.+\n-' '_')-$(date +%Y%m%d-%H%M%S).mv.db.gz"
+			echo "Scriniarius: backing up the database to $BACKUPS/$NAME ..." >&2
+			if ! gzip -c "$DB" > "$BACKUPS/$NAME.part"; then
+				rm -f "$BACKUPS/$NAME.part"
+				restore
+				echo "Scriniarius: the backup of the database failed (disk full?); the upgrade is aborted," >&2
+				echo "Scriniarius: the old version runs again." >&2
+				exit 1
+			fi
+			mv "$BACKUPS/$NAME.part" "$BACKUPS/$NAME"
+			chown tomcat:tomcat "$BACKUPS/$NAME"
+			chmod 0640 "$BACKUPS/$NAME"
+			ls -1t "$BACKUPS"/h2-*.mv.db.gz | tail -n +$((KEEP + 1)) | while read -r old; do
+				rm -f "$old"
+			done
+		fi
+		;;
+esac
+
+exit 0

@@ -1,0 +1,315 @@
+# The Debian package
+
+Scriniarius installs on Debian 13 (trixie) or newer, and on Ubuntu 24.04, as the package `scriniarius`. It
+runs the war in the distribution's Tomcat 10 (`tomcat10`, Jakarta EE 10) on Java 21
+(`java21-runtime-headless`, which TopLogic 8 requires; Debian 12 has no Java 21 of its own) and keeps
+its data in an H2 database under `/var/lib/scriniarius`. The packaging follows those of E-Home
+and Finanzen (`haumacher/ehome`, `haumacher/finanzen`).
+
+## Installing
+
+GitHub Pages serves a signed apt repository at <https://haumacher.github.io/scriniarius/> with one
+suite, `stable`: the newest two releases.
+
+```bash
+sudo curl -fsSLo /usr/share/keyrings/scriniarius-archive-keyring.gpg https://haumacher.github.io/scriniarius/scriniarius-archive-keyring.gpg
+echo "deb [signed-by=/usr/share/keyrings/scriniarius-archive-keyring.gpg] https://haumacher.github.io/scriniarius stable main" \
+  | sudo tee /etc/apt/sources.list.d/scriniarius.list
+sudo apt update && sudo apt install scriniarius
+sudo grep 'Initial password' /var/log/scriniarius/scriniarius.log   # after the first start, about a minute
+```
+
+A downloaded package (a release asset, or the artifact `scriniarius-deb` of a workflow run) installs
+with `sudo apt install ./scriniarius_<version>_all.deb`.
+
+The app is at `http://<host>:8080/scriniarius/view/`. Log in as `root` with the password in the log: the
+engine generates it when the first start creates the database (about a minute) and writes it to
+`/var/log/scriniarius/scriniarius.log`, once. There is no default password. Change it in the application
+afterwards.
+
+**The package never restarts Tomcat**, neither at the installation nor at an upgrade, a change of
+the settings or the removal: other applications of the same Tomcat keep running. The app is deployed
+by putting its context descriptor, a link to `/etc/scriniarius/context.xml`, into the directory
+Tomcat watches (`autoDeploy`, Debian's default) and undeployed by taking the link away. And
+**nothing of Scriniarius reaches the JVM**: its settings are JNDI entries of its own context
+(`java:comp/env/tl/<name>`, which TopLogic reads before system properties and environment
+variables), never environment variables of Tomcat, which every other TopLogic application of the
+same JVM would read as well.
+
+`tomcat10.service` runs with `ProtectSystem=strict`: the package's drop-in grants `/var/lib/scriniarius`
+and `/var/log/scriniarius` from Tomcat's next start (the log directory optional, so that a missing one
+never keeps Tomcat from starting), and a Tomcat that runs already gets each directory it cannot write
+bound into its namespace with `systemctl bind tomcat10 <directory>` (systemd 248 or newer; Debian 13
+has 257). Where that is not possible for one of the two, the package installs without deploying and
+says what to do (restart Tomcat when it suits, then `dpkg-reconfigure scriniarius`). Scriniarius shares the
+heap with the other applications of the Tomcat; sizing it is the administrator's choice (`JAVA_OPTS`
+in `/etc/default/tomcat10`, effective at Tomcat's next start). Tomcat runs on the system's default
+Java; where that is not Java 21, set `JAVA_HOME` there.
+
+## Configuration, data and logs
+
+| Path | What |
+| --- | --- |
+| `/usr/share/scriniarius/scriniarius.war` | The app. |
+| `/etc/scriniarius/context.xml` | The settings: Tomcat's context `/scriniarius` with one `<Environment name="tl/...">` entry per setting and the valve of the reverse proxy. A conffile of the package (`root:root`, mode 0644), so it holds no secrets. |
+| `/etc/tomcat10/Catalina/localhost/scriniarius.xml` | A symbolic link to it, created by `postinst`. The link deploys the app. |
+| `/usr/lib/systemd/system/tomcat10.service.d/scriniarius.conf` | Write access to the data and the log from Tomcat's next start (`ReadWritePaths`); nothing else. |
+| `/var/lib/scriniarius` | The data (owner `tomcat`, mode 0750): the database `h2.mv.db`, the files of larger documents (`var/blobs/`; small ones are in the database), the search index (`var/tl-search/`), the backups of the upgrades (`backup/`). |
+| `/var/lib/scriniarius/secrets` | The secrets, one file per secret named as it (owner `tomcat`, mode 0600, the directory 0700; `tl_secrets_dir`): the generated password of the database `h2_passwd`, and those set on the page *Administration › System › Secrets*, used from the next request on. |
+| `/var/lib/scriniarius/autoconf` | What an administrator saves in the UI: the services changed in the service editor (`*.config.xml`) and the variables of the page *Configuration and environment* (`variables.properties`), owner `tomcat`, mode 0750. Set as `tl_autoconf_dir` in `context.xml`. Loaded after the configuration of the war, so it survives an upgrade and `dpkg-reconfigure`, and stays at a purge. |
+| `/var/log/scriniarius` | The logs of the app (owner `tomcat`, group `adm`, mode 2750 as Tomcat's own logs), see below. |
+
+To change a setting, edit `/etc/scriniarius/context.xml`: every setting is there as a complete entry, most of
+them commented out with the default. Remove the comment marks and set the value. **Saving the file
+deploys the app again**, Tomcat keeps running; no further command is needed. (A file that is not
+well-formed takes the app down until it is corrected; Tomcat's log says why.) A setting there wins over the same one in the UI,
+which then cannot change it. Services and the variables without an entry are set in the UI.
+
+### Language models
+
+Filing needs a language model. The key of a provider the engine knows (Anthropic, OpenAI, Mistral, xAI)
+is set as a secret in *Administration › System › Secrets*; any other provider, such as a server of
+your own, is added in *Administration › System › Services*, service *LLM provider*. Without a provider a
+document is stored and marked as failed, and can be filed later.
+
+The search works on words. The search by meaning needs the files of an embedding model, which the
+package does not contain; the log names the directory they are expected in.
+
+### Logging
+
+The app writes into `/var/log/scriniarius`, its own directory, and nothing to the console, so its lines
+are not in Tomcat's journal (`journalctl -u tomcat10`), which it shares with the other applications:
+
+| File | Content | Rotation |
+| --- | --- | --- |
+| `scriniarius.log` | The log of the app (level `info`), from the first line of its start. | At midnight into `scriniarius-<YYYY-mm-dd>.log.gz`; the newest 14 are kept. |
+| `scheduler.log` | The engine's scheduler and its tasks. | At 1 MB into `scheduler.<n>.log`; five are kept. |
+| `memory.log` | The memory observer. | At 1 MB into `memory.<n>.log`; five are kept. |
+
+log4j rolls the files itself (no logrotate: log4j keeps the file open, `copytruncate` would lose
+lines). The directory is the engine's log directory, the alias `%LOG_PATH%`, set to
+`/var/log/scriniarius` by `tl_log_dir` of `context.xml` (the engine's default would be
+`/var/lib/scriniarius/logs`): the log viewer of the administration lists and downloads the same files. Two
+files of the deploy aspect `scriniarius/deploy/debian` write there: `WEB-INF/conf/logging/default.xml`,
+which TopLogic loads at startup in place of the engine's file of that name (console and
+`top-logic.*.log`), and `WEB-INF/classes/log4j2.xml` for the first moments before it, with the
+directory written literally, as log4j reads it before the aliases exist. `bin/build-deb.sh` checks
+that `context.xml`, both files and the systemd drop-in name the same directory. An upgrade appends to the
+same file; `apt purge` deletes the directory. Tomcat's own messages about the app (deployment,
+undeployment) stay in Tomcat's log (`/var/log/tomcat10`, the journal).
+
+### Database and secrets
+
+The war of the package uses the engine's H2 connection pool (`db-h2.xml`): the database file is
+`h2_name` of `context.xml`, its password the named secret `h2_passwd`. TopLogic 8 ships no default
+for it (a development database is created without password); the package generates one, 24 random
+characters, into `/var/lib/scriniarius/secrets/h2_passwd`, and the first start creates the database with
+it. The database opens only with that password: a copy of the database needs a copy of that file. When a
+database exists without that file, the package generates no password and says so; the database is
+opened without one.
+
+## Reverse proxy
+
+TLS and a public host name belong to a reverse proxy in front of Tomcat on the same host:
+`/usr/share/doc/scriniarius/nginx-scriniarius.conf` is an example for nginx (`X-Forwarded-*`, no buffering
+for the event stream of the UI, upload size). The context `/etc/scriniarius/context.xml` has Tomcat's
+`RemoteIpValve`, which takes the client's address, scheme and host from the `X-Forwarded-For`,
+`X-Forwarded-Proto` and `X-Forwarded-Host` headers of a proxy connecting from the loopback interface
+only; from any other address the headers are ignored. A proxy on another host needs its address in
+the valve's `internalProxies`. Set `tl_host` there to the public address.
+External agents send files to one-time addresses below `/scriniarius/mcp-upload/`, built from that
+address; the example does not log them, because the address contains its secret (valid for 15 minutes
+and one file). nginx limits the size of an upload: the example allows 512 MB for scans, uploads and
+files sent to `/scriniarius/dav`. Tomcat listens on all interfaces at port 8080 unless its `server.xml`
+says otherwise; that is Tomcat's configuration, not the package's.
+
+## Scanning
+
+Scanning calls the program `scanimage` of SANE. The package recommends `sane-utils` and
+`sane-airscan` (network scanners that speak eSCL or WSD), which `apt` installs with it unless told
+otherwise; everything but scanning works without them. The program runs as the user `tomcat`:
+`sudo -u tomcat scanimage -L` lists the scanners it sees. A USB scanner needs that user in the group
+`scanner` (`sudo adduser tomcat scanner`), effective at Tomcat's next start.
+
+## Moving an archive from a development checkout
+
+The checkout must be on the same version as the package or an older one. As `root`:
+
+1. Stop the application of the checkout. Install the package, then remove the link
+   `/etc/tomcat10/Catalina/localhost/scriniarius.xml` and wait until
+   `/var/lib/tomcat10/webapps/scriniarius` is gone.
+2. Replace `/var/lib/scriniarius/h2.mv.db` by `scriniarius/tmp/h2.mv.db`, and `/var/lib/scriniarius/var` by
+   `scriniarius/tmp/app-data/var`.
+3. In `/etc/scriniarius/context.xml`, uncomment the entry `h2_user` with the value `user`: a development
+   database is created with that user, the package uses `toplogic`.
+4. Replace `/var/lib/scriniarius/secrets/h2_passwd` by `~/.top-logic/secrets/h2_passwd` of the developer,
+   or delete it if there is none: that database has no password. Copy the other secrets the
+   installation needs from the same folder.
+5. Copy `scriniarius/local-conf/*.config.xml` and, if present, `variables.properties` to
+   `/var/lib/scriniarius/autoconf`.
+6. `chown -R tomcat:tomcat /var/lib/scriniarius`, `chmod 600 /var/lib/scriniarius/secrets/*`, then
+   `dpkg-reconfigure scriniarius`.
+
+## Upgrading
+
+`sudo apt update && sudo apt upgrade` (or `apt install` of a newer package) stops the app, not
+Tomcat, and backs up the database first; the settings and the data stay, and the new version migrates
+the database at its start:
+
+1. `preinst` takes the context descriptor `/etc/tomcat10/Catalina/localhost/scriniarius.xml` away
+   (only the link). Tomcat undeploys the app, which closes the database; the script waits until no
+   process holds `/var/lib/scriniarius/h2.mv.db` open (at most 5 minutes) and until Tomcat has
+   removed its unpacked copy of the old war.
+2. It copies the database, gzip-compressed, to
+   `/var/lib/scriniarius/backup/h2-<old version>-<YYYYmmdd-HHMMSS>.mv.db.gz` (owner `tomcat`, mode 0640)
+   and keeps the newest five backups.
+3. dpkg unpacks the new war; `postinst` creates the link again, and the running Tomcat deploys
+   the new version.
+
+If the app does not start after an upgrade and the log names a file of `/var/lib/scriniarius/autoconf`,
+move that file away and run `dpkg-reconfigure scriniarius`.
+
+If the app does not stop in time, or the backup fails (disk full), the upgrade is aborted with the
+reason and the old version is deployed again (`postrm abort-upgrade` restores the descriptor as
+well). Stopping Tomcat (`systemctl stop tomcat10`) and repeating the upgrade then backs up the closed
+database without waiting. **Only the database is backed up, not the files of
+the documents** in `/var/lib/scriniarius/var/blobs`: include `/var/lib/scriniarius` in the backup of the
+host.
+
+`dpkg-reconfigure scriniarius` stops the app and makes a backup in the same way; it counts among the
+five.
+
+`context.xml` is a conffile: an upgrade whose package changes it and finds it changed by the
+administrator asks as dpkg does for every conffile; `apt-get -o Dpkg::Options::=--force-confold`
+keeps it without asking.
+
+### Going back to a backup
+
+Take the app away (`sudo rm /etc/tomcat10/Catalina/localhost/scriniarius.xml`, only the link), wait
+until it is undeployed (`/var/lib/tomcat10/webapps/scriniarius` is gone), restore the file
+(`gunzip -c <backup> > /var/lib/scriniarius/h2.mv.db`, owner `tomcat`), and create the link again with
+`sudo dpkg-reconfigure scriniarius`. Documents added after the backup are then unknown to the
+database. A backup is opened by the version named in its name (`apt install scriniarius=<version>`, as long
+as the repository still holds it) or a newer one.
+
+## Removing
+
+- `sudo apt remove scriniarius` undeploys the app: `prerm` takes the descriptor away and waits (at most
+  5 minutes) until the app has closed the database and Tomcat has removed its unpacked copy, before
+  the war is deleted. The settings, the passwords, the data and the logs stay; installing the package
+  again continues with them.
+- `sudo apt purge scriniarius` also deletes the settings (`/etc/scriniarius`), the logs
+  (`/var/log/scriniarius`) and all secrets but the password of the database.
+- **The data in `/var/lib/scriniarius` are never deleted by the package**: the database with its password
+  (`secrets/h2_passwd`), its backups, the documents and the settings of the UI (`autoconf`). A later
+  installation uses the database again; the accounts keep their passwords. Delete the directory by hand
+  to remove the data.
+
+## Building locally
+
+In the repository root (Maven 3.8.9 or newer, Java 21, `dpkg-deb`, `python3`, `unzip`):
+
+```bash
+mvn install -Pdebian -DskipTests=false   # the tested app; scriniarius/target/scriniarius-<version>-app.war
+bin/build-deb.sh                         # target/scriniarius_<version>_all.deb
+```
+
+The profile `debian` of `scriniarius/pom.xml` builds a war of its own: the deploy aspect
+`scriniarius/deploy/debian` selects the H2 connection pool (`db-h2.xml`) instead of the container's JNDI
+data source that the engine adds to every war (`tl.app.metaConfAddons.db`), leaves out the development
+settings of `deploy/local` (the database in `./tmp`, the developer's secrets folder, the debug
+switches, the dump of missing resources), brings the logging described above, and puts the H2 driver
+into `WEB-INF/lib`.
+
+`bin/build-deb.sh` refuses a war that is not the one of the profile (no H2 driver, another
+`metaConf.txt`, another log directory), a `context.xml` that is not well-formed, lacks a path or a
+variable of the app's configuration or holds a secret, and a war containing private data (`tmp/`,
+`local-conf/`, `local.conf.xml`, an H2 database file, a PDF outside the engine's own folders). The
+package contains the war, the systemd drop-in, the settings and the files of
+`/usr/share/doc/scriniarius`, nothing else: check with `dpkg-deb --contents`.
+
+Without a tag on `HEAD` the package version names the commit with its time in UTC:
+`1.0.0~git20261207184959.49aef02` for the app version `1.0.0-SNAPSHOT`, older than the later release
+`1.0.0`, and two snapshots ordered by their time. With a tag `vX.Y.Z` on `HEAD` the version is
+`X.Y.Z`, and the script refuses to build when `pom.xml` has another version.
+
+`bin/apt-repo.sh <site dir> <release dir>` builds the repository from the packages of a directory,
+signed with the only secret key of the GnuPG keyring (or `$APT_SIGNING_KEY_ID`), its passphrase in
+`$APT_SIGNING_PASSPHRASE`; it needs `apt-ftparchive` (`apt-utils`) and `gpg`.
+
+## Releasing
+
+A release is a tag `vX.Y.Z` on the commit of `main` whose POMs have the version `X.Y.Z`. The version is
+in the root `pom.xml` (`<artifactId>scriniarius-build</artifactId>`, the line after it) and in the
+`<parent>` of the three modules:
+
+```bash
+# 1. The release commit
+mvn -q versions:set -DnewVersion=X.Y.Z -DgenerateBackupPoms=false
+git commit -am "Release X.Y.Z." && git tag vX.Y.Z
+# 2. The next development version
+mvn -q versions:set -DnewVersion=X.(Y+1).0-SNAPSHOT -DgenerateBackupPoms=false
+git commit -am "Version X.(Y+1).0-SNAPSHOT after the release X.Y.Z."
+git push origin main vX.Y.Z
+```
+
+The tag starts the workflow `.github/workflows/debian-package.yml`:
+
+1. Job `deb`: checks that the tag names the version of `pom.xml`, builds and tests the app
+   (`mvn -B -Pdebian -DskipTests=false install`), builds the package (`bin/build-deb.sh`, version
+   `X.Y.Z`), uploads it as the artifact `scriniarius-deb` of the run and publishes the GitHub release
+   `vX.Y.Z` with the package as its asset and generated notes.
+2. Job `apt`: imports the signing key of the repository secrets `APT_SIGNING_KEY` (the secret key,
+   armored or base64) and `APT_SIGNING_PASSPHRASE`, downloads the packages of the newest two GitHub
+   releases (the source of truth; the release the run has just made is among them) and builds the
+   whole site with `bin/apt-repo.sh`: it writes the indexes with `apt-ftparchive` (`binary-all` and,
+   identical, `binary-amd64` and `binary-arm64`), signs `Release` (`InRelease`, `Release.gpg`),
+   publishes the public key beside it (`scriniarius-archive-keyring.gpg`, `.asc`) with an `index.html`
+   naming its fingerprint, verifies the signatures, and deploys the site with `actions/deploy-pages`.
+
+A push to `main` builds the package as an artifact of the run
+(`gh run download <run> -n scriniarius-deb`), kept for 30 days, and publishes nothing. The workflow also
+starts by hand (`workflow_dispatch`): on a branch it does the same as a push to `main`, on a tag the
+same as the push of the tag.
+
+What the repository must provide:
+
+- **Pages source "GitHub Actions"** (Settings › Pages › Build and deployment). The site is never a
+  branch: a package (about 220 MB) is above the 100 MB of a file in git.
+- **The environment `github-pages` must admit the tags `v*`** (Settings › Environments ›
+  `github-pages` › Deployment branches and tags: add a rule of the kind "tag" with the pattern
+  `v*`). GitHub creates the environment admitting only the default branch; without the rule the job
+  `apt` of a tag is rejected before it starts, after the release was already made (add the rule and
+  re-run the job).
+- The secrets `APT_SIGNING_KEY` and `APT_SIGNING_PASSPHRASE`.
+
+Pages replaces the whole site with every deployment, which is why only a release updates the
+repository and why it holds the newest two packages (a Pages site holds at most 1 GB). Runs deploy
+one after the other (concurrency group `apt-repository`). Pages takes only the first deployment of a
+commit: a second one reports success and changes nothing. A release whose job `apt` failed is
+published by re-running that job, or the workflow by hand on the tag, after the cause is fixed (an
+existing release keeps its package: a published version never changes its content); a release whose
+build was wrong gets a new version, not a moved tag.
+
+## Verified
+
+On 2026-12-25 with packages of the version 1.0.0-SNAPSHOT, in containers with systemd, a running
+`tomcat10` and a second application in it (Debian 13 with systemd 257, Ubuntu 24.04 with systemd 255).
+Tomcat kept its process throughout, except where a restart is named.
+
+- **Installation** into the running Tomcat (`systemctl bind`) on both systems: login as `root` with the
+  password from the log, the log in `/var/log/scriniarius` and no line of the app in Tomcat's journal, no
+  setting in the environment of Tomcat. Where the bind is refused, the app is not deployed, and runs
+  after the restart and `dpkg-reconfigure` of the message.
+- **Settings**: saving `context.xml` deploys the app again. A provider, a variable and a secret set in
+  the UI and two uploaded documents (one in the database, one in `var/blobs`).
+- **Upgrade**: provider, variable, secret and the document uploaded before it are still there, a backup
+  exists; a changed `context.xml` stays, also when the package changes it too (`--force-confold`); with
+  a full disk the upgrade is aborted and the old version runs again. Going back to a backup.
+- **Removal, purge** and an installation on the kept data.
+- **Moving an archive** from a development checkout, with and without a database password.
+- **Repository**: built with a test key, signatures checked, read by `apt` with `signed-by`.
+- **nginx** with the shipped example: login page over HTTPS.
+
+Not verified: scanning with a real scanner under Tomcat's systemd restrictions, and the workflow on
+GitHub with the real signing key.

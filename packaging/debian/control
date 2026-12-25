@@ -1,0 +1,20 @@
+Package: scriniarius
+Version: @VERSION@
+Architecture: all
+Section: web
+Priority: optional
+Depends: tomcat10 (>= 10.1), java21-runtime-headless
+Recommends: sane-utils, sane-airscan
+Maintainer: Bernhard Haumacher <haui@haumacher.de>
+Homepage: https://github.com/haumacher/scriniarius
+Installed-Size: @SIZE@
+Description: archive for the paperwork of a household
+ Scriniarius is a TopLogic web application that keeps scanned papers and
+ uploaded documents. A language model reads each document, describes it and
+ files it into a dossier.
+ .
+ The application runs in Tomcat 10 at http://<host>:8080/scriniarius/view/ and
+ keeps its H2 database, documents and secrets in /var/lib/scriniarius. Settings
+ are in /etc/scriniarius/context.xml, the log (with the generated initial
+ password of root) in /var/log/scriniarius. Scanning with a network or USB
+ scanner uses the recommended SANE packages.

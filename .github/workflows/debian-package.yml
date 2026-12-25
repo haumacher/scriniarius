@@ -1,0 +1,138 @@
+# The Debian package of Scriniarius (doc/debian.md): builds and tests the app, builds the war of the
+# profile "debian" and packages it with bin/build-deb.sh. A tag vX.Y.Z (the version of pom.xml at
+# that commit) publishes the package as a release and in the suite "stable" of the apt repository on
+# GitHub Pages (https://haumacher.github.io/scriniarius/), the only suite. The repository is signed with
+# the key of the secrets APT_SIGNING_KEY (the armored secret key) and APT_SIGNING_PASSPHRASE. A push to
+# main, or a run started by hand on a branch, only leaves the package as an artifact of the run.
+name: Debian package
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deb:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The version of a package between tags names the commit.
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # A release is the commit whose pom.xml has the version of the tag (doc/debian.md "Releasing");
+      # checked before the build, bin/build-deb.sh checks it again.
+      - name: Check the version of the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(grep -m1 -A1 '<artifactId>scriniarius-build</artifactId>' pom.xml | sed -n 's:.*<version>\(.*\)</version>.*:\1:p')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME does not name the version $version of pom.xml"
+            exit 1
+          fi
+
+      # The runner's Maven (3.9, the project needs 3.8.9 or newer). The resource bundles are
+      # committed: no machine translation (it needs a DeepL key) in CI.
+      - name: Build and test the app
+        run: mvn -B -Pdebian -DskipTests=false -Dtl.javadoc.skipTranslate=true install
+
+      - name: Build the package
+        id: deb
+        run: |
+          echo "file=$(bin/build-deb.sh | tail -1)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scriniarius-deb
+          path: ${{ steps.deb.outputs.file }}
+          retention-days: 30
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # A run repeated on the tag (workflow_dispatch) keeps the package of the existing release: a
+        # published version never changes its content.
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            echo "The release $GITHUB_REF_NAME exists; its package is kept."
+          else
+            gh release create "$GITHUB_REF_NAME" "${{ steps.deb.outputs.file }}" --title "Scriniarius ${GITHUB_REF_NAME#v}" --generate-notes
+          fi
+
+  apt:
+    needs: deb
+    # Only a release updates the repository (a run of a tag, also started by hand on the tag): every
+    # deployment replaces the whole Pages site with its packages.
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # One deployment at a time: two release runs close together publish in their order.
+    concurrency:
+      group: apt-repository
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Import the signing key
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+          APT_SIGNING_PASSPHRASE: ${{ secrets.APT_SIGNING_PASSPHRASE }}
+        run: |
+          sudo apt-get install -y -qq apt-utils
+          case "$APT_SIGNING_KEY" in
+            -----BEGIN*) printf '%s\n' "$APT_SIGNING_KEY" > "$RUNNER_TEMP/key" ;;
+            *) printf '%s' "$APT_SIGNING_KEY" | base64 -d > "$RUNNER_TEMP/key" ;;
+          esac
+          printf '%s' "$APT_SIGNING_PASSPHRASE" > "$RUNNER_TEMP/passphrase"
+          gpg --batch --pinentry-mode loopback --passphrase-file "$RUNNER_TEMP/passphrase" --import "$RUNNER_TEMP/key"
+          rm -f "$RUNNER_TEMP/key" "$RUNNER_TEMP/passphrase"
+          gpg --batch --list-secret-keys --keyid-format long | grep -E '^(sec|uid)'
+
+      # The releases are the source of truth of stable; the release this run made is among them.
+      - name: Download the released packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/stable"
+          for tag in $(gh release list -R "$GITHUB_REPOSITORY" --exclude-drafts --limit 2 --json tagName --jq '.[].tagName'); do
+            gh release download "$tag" -R "$GITHUB_REPOSITORY" -p '*.deb' -D "$RUNNER_TEMP/stable" --clobber
+          done
+          ls -l "$RUNNER_TEMP/stable"
+
+      - name: Build the repository
+        env:
+          APT_REPO_URL: https://haumacher.github.io/scriniarius
+          APT_SIGNING_PASSPHRASE: ${{ secrets.APT_SIGNING_PASSPHRASE }}
+        run: bin/apt-repo.sh "$RUNNER_TEMP/site" "$RUNNER_TEMP/stable"
+
+      - name: Verify the signatures
+        run: |
+          gpg --batch --verify "$RUNNER_TEMP/site/dists/stable/InRelease"
+          gpg --batch --verify "$RUNNER_TEMP/site/dists/stable/Release.gpg" "$RUNNER_TEMP/site/dists/stable/Release"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+
+      - name: Deploy the repository
+        id: deploy
+        uses: actions/deploy-pages@v4
