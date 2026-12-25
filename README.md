@@ -85,3 +85,7 @@ of their own later.
 
     mvn install            # in the root: builds all modules
     cd scriniarius && mvn  # starts the application; needs the modules installed by the line above
+
+## License
+
+Scriniarius is free software under the [GNU Affero General Public License, version 3](LICENSE).
