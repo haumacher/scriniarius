@@ -24,6 +24,14 @@ The user interface is available in English and German and works on a phone.
 
 Scriniarius is built with [TopLogic](https://github.com/top-logic/tl-engine).
 
+## Installing
+
+On Debian 13 or Ubuntu 24.04, Scriniarius installs as the package `scriniarius`, which runs it in the
+distribution's Tomcat 10 at `http://<host>:8080/scriniarius/view/`. The settings are in
+`/etc/scriniarius/context.xml`, the documents and the database in `/var/lib/scriniarius`.
+[doc/debian.md](doc/debian.md) describes installing, configuring, upgrading, the reverse proxy and
+how to build the package.
+
 ## Scanning from a phone
 
 The app ScanMe scans with a network scanner beside it or with the camera of a phone and sends the

@@ -1,0 +1,38 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+	remove)
+		# Tomcat's unpacked copy of the war. Tomcat is not restarted: the drop-in that is gone now only
+		# granted the data directory, which the running Tomcat may keep until its next start.
+		rm -rf /var/lib/tomcat10/webapps/scriniarius /var/cache/tomcat10/Catalina/localhost/scriniarius
+		if [ -d /run/systemd/system ]; then
+			systemctl daemon-reload || true
+		fi
+		;;
+	abort-upgrade|abort-install)
+		# preinst stopped the app for an upgrade that failed: deploy the old version again.
+		if [ -e /etc/scriniarius/context.xml ] && [ -d /etc/tomcat10/Catalina/localhost ] \
+				&& [ -e /usr/share/scriniarius/scriniarius.war ]; then
+			ln -sfn /etc/scriniarius/context.xml /etc/tomcat10/Catalina/localhost/scriniarius.xml
+		fi
+		;;
+	purge)
+		# The settings, also what dpkg leaves of a changed conffile.
+		rm -rf /etc/scriniarius
+		# The secrets set in the application. The database stays (below) and opens only with its password,
+		# which stays with it for a later installation.
+		if [ -d /var/lib/scriniarius/secrets ]; then
+			find /var/lib/scriniarius/secrets -mindepth 1 ! -name h2_passwd -delete
+		fi
+		# The logs go with the package (Debian's convention for purge).
+		rm -rf /var/log/scriniarius
+		# The database, its backups, the documents and what was set in the UI stay: they are the user's.
+		if [ -d /var/lib/scriniarius ]; then
+			echo "Scriniarius: the data in /var/lib/scriniarius are kept (the password of the database in" >&2
+			echo "Scriniarius: secrets/h2_passwd there); delete them by hand if no longer needed." >&2
+		fi
+		;;
+esac
+
+exit 0
