@@ -166,7 +166,7 @@
 					<create type="scriniarius:Document"/>
 				</access>
 				<executability>
-					<visible-if expr="$scanner != null and $scanner.get(`scan:ScannerProfile#feeder`) != null and !$scanner.get(`scan:ScannerProfile#feeder`).isEmpty()"/>
+					<visible-if expr="$scanner != null and $scanner.get(`scan:ScannerProfile#source`) != `scan:PaperSource#Glass`"/>
 				</executability>
 				<start-job job="scanning">
 					<function>scanSheets($scanner)</function>
