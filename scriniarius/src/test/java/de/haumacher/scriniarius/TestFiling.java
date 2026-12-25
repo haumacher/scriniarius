@@ -43,6 +43,10 @@ public class TestFiling extends BasicTestCase {
 		{"dossiers": ["Home / Energy"], "correspondent": "Municipal Utilities Example Town",
 		 "tags": ["energy"], "persons": []}""";
 
+	/** How a model answers that is not held to a schema: the decision between other text. */
+	private static final String DECISION =
+		"The bill belongs to the earlier ones of the sender.\n\n```json\n" + ASSIGNMENT + "\n```\nNothing new is needed.";
+
 	private static final String REFUSAL = "The key of the test model is not valid.";
 
 	private Person _filer;
@@ -72,20 +76,17 @@ public class TestFiling extends BasicTestCase {
 	public void testAssignLooksUpADossierWithATool() {
 		FilingFixture.awaitIndex();
 		ScriptedProvider.install((request, turn) -> {
-			if (request.tools().isEmpty()) {
-				return Reply.text(DESCRIPTION);
-			}
-			if (turn == 0) {
+			if (!request.tools().isEmpty() && turn == 0) {
 				return Reply.of(new ToolCall("call-1", tool(request, "findDossiers"), "{\"query\": \"power\"}"));
 			}
-			return Reply.text(ASSIGNMENT);
+			return answer(request);
 		});
 		TLObject document = newDocument();
 
 		FilingFixture.change(_filer, FILE, document);
 
 		List<ProviderRequest> requests = ScriptedProvider.requests();
-		assertEquals("Describe, assign, assign after the tool result.", 3, requests.size());
+		assertEquals("Describe, assign, assign after the tool result, write down.", 4, requests.size());
 
 		ProviderRequest describe = requests.get(0);
 		assertTrue("The describe step has no tools.", describe.tools().isEmpty());
@@ -105,6 +106,17 @@ public class TestFiling extends BasicTestCase {
 			message.contains("Title: Electricity bill November") && message.contains("Invoice INV-4711"));
 		assertTrue("The dossiers of the earlier documents of the sender are told: " + message,
 			message.contains("- Municipal Utilities Example Town: Home / Energy"));
+
+		// A model server may force a schema on all the model writes, and then no tool is ever called.
+		for (ProviderRequest request : requests) {
+			assertEquals("A request has tools or a schema, never both.", request.tools().isEmpty(),
+				request.responseFormat() != null);
+		}
+		ProviderRequest writeDown = requests.get(3);
+		assertTrue("The decision is written down: " + writeDown.messages(),
+			writeDown.messages().toString().contains(DECISION));
+		assertFalse("The lists are not sent again: " + writeDown.systemPrompt(),
+			writeDown.systemPrompt().contains("Home"));
 
 		// The guard against a tool name aiChat does not find and skips without a word: the tool ran
 		// and answered the dossier, found by its description.
@@ -127,7 +139,7 @@ public class TestFiling extends BasicTestCase {
 
 	/** The result of the two steps has exactly the entries {@code scriniariusFile} reads. */
 	public void testReadingHasTheEntriesOfBefore() {
-		ScriptedProvider.install((request, turn) -> Reply.text(request.tools().isEmpty() ? DESCRIPTION : ASSIGNMENT));
+		ScriptedProvider.install((request, turn) -> answer(request));
 
 		Map<?, ?> reading = (Map<?, ?>) FilingFixture.run(_filer, "doc -> scriniariusRead($doc)", newDocument());
 
@@ -137,10 +149,10 @@ public class TestFiling extends BasicTestCase {
 		assertEquals("Municipal Utilities Example Town", reading.get("correspondent"));
 		assertEquals(List.of("Home / Energy"), reading.get("dossiers"));
 		assertEquals("Electricity bill November", reading.get("title"));
-		assertEquals("Two requests: an archive that fits into the lists needs no tool.", 2,
+		assertEquals("Describe, assign, write down: an archive that fits into the lists needs no tool.", 3,
 			ScriptedProvider.requests().size());
 		for (ProviderRequest request : ScriptedProvider.requests()) {
-			assertEquals("Both steps ask with the configured limit of output tokens.", 32000, request.maxOutputTokens());
+			assertEquals("Every request asks with the configured limit of output tokens.", 32000, request.maxOutputTokens());
 		}
 	}
 
@@ -175,6 +187,24 @@ public class TestFiling extends BasicTestCase {
 			FilingFixture.eval(FilingFixture.root(), "doc -> $doc.get(`scriniarius:Document#name`)", document));
 	}
 
+	/** A decision that cannot be written down marks the document as failed, and nothing is stored. */
+	public void testFailedWriteDownFailsTheFiling() {
+		ScriptedProvider.install((request, turn) -> {
+			if (request.messages().toString().contains(DECISION)) {
+				throw new ProviderException(ProviderException.Kind.AUTHENTICATION, 401, REFUSAL);
+			}
+			return answer(request);
+		});
+		TLObject document = newDocument();
+
+		FilingFixture.change(_filer, FILE, document);
+
+		assertFailed(document);
+		assertEquals(3, ScriptedProvider.requests().size());
+		assertEquals("Nothing of the description is stored.", "Scan",
+			FilingFixture.eval(FilingFixture.root(), "doc -> $doc.get(`scriniarius:Document#name`)", document));
+	}
+
 	private void assertFailed(TLObject document) {
 		assertEquals("failed", state(document));
 		String message = (String) FilingFixture.eval(FilingFixture.root(),
@@ -198,6 +228,14 @@ public class TestFiling extends BasicTestCase {
 			  $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
 			  $document;
 			}""");
+	}
+
+	/** What the model answers to the three requests of a filing: describe, assign, write down. */
+	private static Reply answer(ProviderRequest request) {
+		if (!request.tools().isEmpty()) {
+			return Reply.text(DECISION);
+		}
+		return Reply.text(request.messages().toString().contains(DECISION) ? ASSIGNMENT : DESCRIPTION);
 	}
 
 	/** The name by which the model calls the tool with the given name. */
