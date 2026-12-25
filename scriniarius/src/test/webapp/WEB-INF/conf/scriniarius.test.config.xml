@@ -19,11 +19,11 @@
 						name="scripted"
 					/>
 				</providers>
-				<model-catalog fetch-remote-catalog="false">
+				<model-catalog>
 					<model-overrides>
 						<model name="scripted-model"
 							context-window="200000"
-							max-output="8192"
+							max-output="64000"
 							reasoning="false"
 							temperature="false"
 							tool-call="true"

@@ -22,7 +22,6 @@ import com.top_logic.basic.config.InstantiationContext;
 import com.top_logic.basic.config.annotation.Label;
 import com.top_logic.basic.config.annotation.Name;
 import com.top_logic.basic.config.annotation.defaults.LongDefault;
-import com.top_logic.basic.config.misc.TypedConfigUtil;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.basic.mime.MimeTypesModule;
@@ -40,9 +39,9 @@ import com.top_logic.model.TLObject;
 import com.top_logic.model.search.expr.config.dom.Expr;
 import com.top_logic.model.search.expr.query.QueryExecutor;
 import com.top_logic.service.openapi.server.authentication.Authenticator;
+import com.top_logic.service.openapi.server.authentication.EndpointAuthentication;
 import com.top_logic.service.openapi.server.authentication.conf.ServerAuthentication;
 import com.top_logic.service.openapi.server.authentication.conf.ServerAuthentications;
-import com.top_logic.service.openapi.server.authentication.impl.NeverAuthenticated;
 import com.top_logic.util.TLContext;
 import com.top_logic.util.TLContextManager;
 import com.top_logic.util.error.TopLogicException;
@@ -402,7 +401,7 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	@Override
 	protected void startUp() {
 		super.startUp();
-		_authenticator = buildAuthenticator();
+		_authenticator = EndpointAuthentication.build(ENDPOINT + "/*", getConfig().getAuthentications(), List.of());
 		_executor = Executors.newSingleThreadExecutor(task -> {
 			Thread thread = new Thread(task, "webdav-process");
 			thread.setDaemon(true);
@@ -443,30 +442,6 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	 */
 	public Authenticator getAuthenticator() {
 		return _authenticator;
-	}
-
-	private Authenticator buildAuthenticator() {
-		Map<String, ServerAuthentication.Config<?>> authentications = getConfig().getAuthentications();
-		if (authentications.isEmpty()) {
-			return new NeverAuthenticated(HttpServletResponse.SC_SERVICE_UNAVAILABLE,
-				I18NConstants.ERROR_NO_AUTHENTICATION);
-		}
-		Authenticator result = null;
-		for (Map.Entry<String, ServerAuthentication.Config<?>> entry : authentications.entrySet()) {
-			Authenticator next;
-			try {
-				next = TypedConfigUtil.createInstance(entry.getValue()).createAuthenticator(List.of());
-			} catch (RuntimeException ex) {
-				// Not skipped: a skipped entry would leave the endpoint open to whatever the
-				// remaining entries accept, which is not what was configured.
-				Logger.error("Cannot create the authentication '" + entry.getKey()
-					+ "' of the file access; it will authenticate nobody.", ex, WebDavService.class);
-				next = new NeverAuthenticated(HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
-					I18NConstants.ERROR_AUTHENTICATION_UNAVAILABLE__NAME.fill(entry.getKey()));
-			}
-			result = result == null ? next : result.or(next);
-		}
-		return result;
 	}
 
 	// ---------------------------------------------------------------------------------------------

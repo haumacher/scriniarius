@@ -102,7 +102,7 @@
 										</property>
 									</parameters>
 									<implementation><![CDATA[{
-  hits = aiIndexSearch($query, { "types": ["scriniarius:Dossier"], "limit": 31 });
+  hits = searchIndex($query, types: `scriniarius:Dossier`, limit: 31);
   {
     "dossiers": if($hits.size() > 30, $hits.subList(0, 30), $hits).map(d -> {
       "path": $d.get(`scriniarius:Dossier#path`),

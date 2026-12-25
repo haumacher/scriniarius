@@ -3,9 +3,6 @@
 <!-- Main configuration file -->
 <root>
 	<alias>
-		<!-- The directory with the files of the embedding model of the search over the documents. -->
-		<entry name="%AI_INDEX_MODEL_DIR%" value="${env:tl_ai_index_model_dir:%VAR_PATH%/models/snowflake-arctic-embed-m-v2.0}"/>
-
 		<!--
 			How many characters of the lists of dossiers, tags and correspondents the filing gives to
 			the language model with every document (scriniariusFilingContext), about four characters
@@ -18,11 +15,10 @@
 
 		<!--
 			The most output tokens one answer of the language model may have when a document is
-			described or assigned (scriniariusChat), the thinking of the model included. It must not
-			exceed the output limit of the model in use: the provider refuses a request that does. An
-			installation sets it with the environment variable tl_scriniarius_ai_max_output_tokens or
-			in "Administration - System - Configuration and environment"; it takes effect at the next
-			start.
+			described or assigned, the thinking of the model included. A model with a lower output limit
+			is asked with its own. An installation sets it with the environment variable
+			tl_scriniarius_ai_max_output_tokens or in "Administration - System - Configuration and
+			environment"; it takes effect at the next start.
 		-->
 		<entry name="%SCRINIARIUS_AI_MAX_OUTPUT_TOKENS%" value="32000"/>
 	</alias>

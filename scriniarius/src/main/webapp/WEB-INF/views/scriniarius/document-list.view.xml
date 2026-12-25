@@ -42,8 +42,8 @@
 					<de>Scannen</de>
 				</label>
 				<tooltip>
-					<en>Scan a new document (F2)</en>
-					<de>Neues Dokument scannen (F2)</de>
+					<en>Scan a new document</en>
+					<de>Neues Dokument scannen</de>
 				</tooltip>
 				<access>
 					<create type="scriniarius:Document"/>
@@ -110,8 +110,8 @@
 					<de>Seite hinzufügen</de>
 				</label>
 				<tooltip>
-					<en>Scan a further page of the selected document (F8)</en>
-					<de>Weitere Seite des gewählten Dokuments scannen (F8)</de>
+					<en>Scan a further page of the selected document</en>
+					<de>Weitere Seite des gewählten Dokuments scannen</de>
 				</tooltip>
 				<executability>
 					<disabled-if expr="if($document == null || $document.get(`scriniarius:Document#pages`).isEmpty(), #('No scanned document is selected.'@en, 'Es ist kein gescanntes Dokument gewählt.'@de), null)"/>

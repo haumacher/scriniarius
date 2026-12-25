@@ -26,7 +26,9 @@
 		<config service-class="com.top_logic.webdav.WebDavService">
 			<instance class="com.top_logic.webdav.WebDavService">
 				<authentications>
-					<webdav-token-authentication domain="tokens"/>
+					<personal-access-token-basic-authentication domain="tokens"
+						scope-prefix="webdav:"
+					/>
 				</authentications>
 			</instance>
 		</config>
