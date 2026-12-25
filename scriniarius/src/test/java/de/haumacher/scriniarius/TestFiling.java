@@ -6,6 +6,7 @@ package de.haumacher.scriniarius;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import junit.framework.Test;
 
@@ -154,6 +155,30 @@ public class TestFiling extends BasicTestCase {
 		for (ProviderRequest request : ScriptedProvider.requests()) {
 			assertEquals("Every request asks with the configured limit of output tokens.", 32000, request.maxOutputTokens());
 		}
+	}
+
+	/**
+	 * The model is told the known correspondents whose name has a word of the sender in another
+	 * form, in both directions, but those with the same word first.
+	 */
+	public void testCorrespondentInOtherForm() {
+		FilingFixture.correspondents(List.of("Wasserwerk Auental", "Auentaler Bote", "Bäckerei Korn",
+			"Gartencenter Blum"));
+
+		assertEquals(List.of("Auentaler Bote", "Wasserwerk Auental"), resembling("Auentaler Nachrichten"));
+		assertEquals(List.of("Wasserwerk Auental", "Auentaler Bote"), resembling("Die Wasserwerke Auental GmbH"));
+		assertEquals(List.of("Wasserwerk Auental", "Auentaler Bote"), resembling("Auentaler Wasserwerke"));
+		assertEquals("Three letters are too few.", List.of(), resembling("Bäc Kor Nachrichten"));
+		assertEquals("Garten is another word than Gartencenter.", List.of(), resembling("Garten Ulmer"));
+	}
+
+	/** The correspondents the assign step names to the model for a document of the given sender. */
+	private List<String> resembling(String sender) {
+		ScriptedProvider.install((request, turn) -> answer(request));
+		FilingFixture.run(_filer, "sender -> scriniariusAssign({ \"sender\": $sender, \"title\": \"Letter\" })", sender);
+		String message = ScriptedProvider.requests().get(0).messages().toString();
+		return Pattern.compile("^- (.*?): in no dossier", Pattern.MULTILINE).matcher(message).results()
+			.map(match -> match.group(1)).toList();
 	}
 
 	/** A describe step that fails marks the document as failed, with the message. */

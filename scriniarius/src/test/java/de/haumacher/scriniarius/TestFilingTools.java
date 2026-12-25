@@ -137,6 +137,20 @@ public class TestFilingTools extends BasicTestCase {
 		assertEquals(Boolean.FALSE, one.get("more"));
 	}
 
+	/** {@code findNames} finds a name by another form of its words, but not by any similar word. */
+	public void testFindNamesInOtherForm() {
+		FilingFixture.correspondents(List.of("Wasserwerk Auental", "Wasser Meier", "Abo Shop"));
+
+		assertEquals(List.of("Wasserwerk Auental"),
+			call(_user, "findNames", Map.of("query", "Auentaler Wasserwerke")).get("correspondents"));
+		assertEquals("Not the first part of a compound.", List.of("Wasserwerk Auental"),
+			call(_user, "findNames", Map.of("query", "Wasserwerke")).get("correspondents"));
+		assertEquals("Three letters are too few.", List.of(),
+			call(_user, "findNames", Map.of("query", "Abos")).get("correspondents"));
+		assertEquals("All words have to be there.", List.of(),
+			call(_user, "findNames", Map.of("query", "Wasserwerke Talheim")).get("correspondents"));
+	}
+
 	/**
 	 * A dossier with members and its documents are left to these: the tools and the lists of the
 	 * filing show them to a member, and to nobody else.

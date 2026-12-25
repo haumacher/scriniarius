@@ -296,6 +296,43 @@
 						<implementation><![CDATA[numberFormat("0").parse(configVariable("SCRINIARIUS_AI_MAX_OUTPUT_TOKENS"))]]></implementation>
 					</privileged-script>
 
+					<configured-script name="scriniariusSameWord">
+						<label>
+							<en>Whether two words are forms of the same word</en>
+							<de>Ob zwei Wörter Formen desselben Worts sind</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Whether two words, both in lower case, are equal, or one begins with the other, which has at least four letters and is at most three letters shorter: <code>wasserwerk</code> and <code>wasserwerke</code>, but not <code>garten</code> and <code>gartencenter</code>. Tells names that may mean the same, not names that do.</p>]]></en>
+							<de><![CDATA[<p>Ob zwei Wörter, beide in Kleinbuchstaben, gleich sind oder eines mit dem anderen beginnt, das mindestens vier Buchstaben hat und höchstens drei Buchstaben kürzer ist: <code>wasserwerk</code> und <code>wasserwerke</code>, aber nicht <code>garten</code> und <code>gartencenter</code>. Erkennt Namen, die dasselbe meinen können, nicht solche, die es tun.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="word"
+								mandatory="true"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The one word.</en>
+									<de>Das eine Wort.</de>
+								</description>
+							</parameter>
+							<parameter name="other"
+								mandatory="true"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The other word.</en>
+									<de>Das andere Wort.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  /* An ending adds few letters; what adds more is another word, as in "gartencenter". */
+  formOf = long -> short -> $short.length() >= 4 && $long.length() - $short.length() <= 3
+    && $long.stringStartsWith($short);
+  $word == $other || $formOf($word, $other) || $formOf($other, $word);
+}]]></implementation>
+					</configured-script>
+
 					<configured-script name="scriniariusAssign">
 						<label>
 							<en>Assign a described document</en>
@@ -327,7 +364,9 @@
   text = value -> if($value == null, "", toString($value));
 
   /*
-   * The known correspondents sharing a word with the sender, those sharing the most first.
+   * The known correspondents sharing a word with the sender, those sharing the most first. A word
+   * in another form counts, "Wasserwerk" for "Wasserwerke", but less than the same one: two such
+   * words count more than one that is the same.
    */
   sender = $text($description["sender"]);
   fillers = ["gmbh", "mbh", "ltd", "inc", "llc", "the", "and", "und", "der", "die", "das", "von", "for"];
@@ -339,7 +378,9 @@
   candidates = all(`scriniarius:Correspondent`)
     .map(c -> {
       "correspondent": $c,
-      "shared": $words($name($c)).filter(word -> $senderWords.containsElement($word)).size()
+      "shared": 3 * $words($name($c)).filter(word -> $senderWords.containsElement($word)).size()
+        + 2 * $words($name($c)).filter(word -> !$senderWords.containsElement($word)
+          && !$senderWords.filter(other -> scriniariusSameWord($word, $other)).isEmpty()).size()
         + if($name($c).trim().toLowerCase() == $sender.trim().toLowerCase(), 100, 0)
     })
     .filter(entry -> $entry["shared"] > 0)
