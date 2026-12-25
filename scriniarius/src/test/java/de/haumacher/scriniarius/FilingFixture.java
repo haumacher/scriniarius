@@ -20,6 +20,7 @@ import com.top_logic.ai.core.agent.AgentRuntimeService;
 import com.top_logic.ai.core.security.AiToolAccessService;
 import com.top_logic.basic.config.ConfigurationException;
 import com.top_logic.basic.io.FileUtilities;
+import com.top_logic.basic.module.BasicRuntimeModule;
 import com.top_logic.knowledge.service.KnowledgeBase;
 import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.service.Transaction;
@@ -63,10 +64,13 @@ final class FilingFixture {
 	 * The tests of the given class on the services of the filing: the model, the accounts, the tool
 	 * access policy, the agent runtime with the scripted model, the search index and the labels of
 	 * objects.
+	 *
+	 * @param further
+	 *        Further services the tests need.
 	 */
-	static Test suite(Class<? extends TestCase> testClass) {
+	static Test suite(Class<? extends TestCase> testClass, BasicRuntimeModule<?>... further) {
 		Test services = PersonManagerSetup.createPersonManagerSetup(
-			ServiceTestSetup.createSetup(new TestSuite(testClass),
+			ServiceTestSetup.createSetup(ServiceTestSetup.createSetup(new TestSuite(testClass), further),
 				ModelService.Module.INSTANCE,
 				AiToolAccessService.Module.INSTANCE,
 				AgentRuntimeService.Module.INSTANCE,

@@ -152,5 +152,16 @@
 				<on-processed><![CDATA[document -> read -> if($read != null && $read["pages"] == $document.get(`scriniarius:Document#pages`).size(), scriniariusFile($document, $read["reading"]))]]></on-processed>
 			</instance>
 		</config>
+
+		<!--
+			The files in the directory %INBOX_DIR%, in the folder of a user, go to the inbox of that
+			user, by its "id", which is the same in every language.
+		-->
+		<config service-class="de.haumacher.scriniarius.webdav.InboxFolderService">
+			<instance
+				directory="%INBOX_DIR%"
+				target-folder="inbox"
+			/>
+		</config>
 	</services>
 </application>

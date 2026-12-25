@@ -8,6 +8,7 @@
 			<instance>
 				<modules>
 					<module key="de.haumacher.scriniarius.webdav.WebDavService$Module" value="true"/>
+					<module key="de.haumacher.scriniarius.webdav.InboxFolderService$Module" value="true"/>
 				</modules>
 			</instance>
 		</config>
@@ -31,6 +32,16 @@
 					/>
 				</authentications>
 			</instance>
+		</config>
+
+		<!--
+			The inbox folder: files that something else than a file manager puts into a directory of the
+			server, in a folder named like the login name of an account, are added to the folder
+			"target-folder" of the file access as that account. Without "directory", it does nothing;
+			the application configures both.
+		-->
+		<config service-class="de.haumacher.scriniarius.webdav.InboxFolderService">
+			<instance class="de.haumacher.scriniarius.webdav.InboxFolderService"/>
 		</config>
 
 		<!-- The permissions of an access token that allow a file manager to read, and to change. -->
