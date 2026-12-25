@@ -4,6 +4,7 @@
 package de.haumacher.scriniarius.scan;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +41,38 @@ class ScannerOptions {
 
 	/** How scanners call a feeder scanning both sides of a sheet: "ADF Duplex". */
 	private static final Pattern DUPLEX = Pattern.compile("duplex", Pattern.CASE_INSENSITIVE);
+
+	/** What stands in place of the words, if there is nothing to choose from. */
+	private static final String NO_CHOICE = "{no_stringlist}";
+
+	/** A source or resolution the scanner chooses itself. */
+	private static final String AUTO = "auto";
+
+	/** The paper lying on the scanner, the classifier of the setting. */
+	static final String GLASS = "Glass";
+
+	/** The paper lying in the feeder, the classifier of the setting. */
+	static final String FEEDER_FRONT = "Feeder";
+
+	/** The feeder scanning both sides of a sheet, the classifier of the setting. */
+	static final String FEEDER_BOTH_SIDES = "FeederBothSides";
+
+	/** The paper sources, the best one first. */
+	static final List<String> PAPER_SOURCES = List.of(FEEDER_BOTH_SIDES, FEEDER_FRONT, GLASS);
+
+	/** The scan modes, the best one first. */
+	static final List<String> SCAN_MODES = List.of("Color", GRAY, LINEART);
+
+	/** The resolutions to choose from, if the scanner knows any within a range. */
+	private static final List<Integer> USUAL_RESOLUTIONS = List.of(75, 100, 150, 200, 300, 400, 600, 1200);
+
+	/** The resolution a new scanner is set to, if possible. */
+	private static final int USUAL_RESOLUTION = 300;
+
+	/** A range of resolutions: <code>75..1200dpi (in steps of 1)</code>. */
+	private static final Pattern RANGE = Pattern.compile("(\\d+(?:\\.\\d+)?)\\.\\.(\\d+(?:\\.\\d+)?)");
+
+	private static final Pattern RESOLUTION = Pattern.compile("(\\d+)(?:dpi)?");
 
 	private static final Pattern MAXIMUM = Pattern.compile("\\.\\.(\\d+(?:\\.\\d+)?)");
 
@@ -89,7 +122,7 @@ class ScannerOptions {
 	/** The words to choose from for the option with the given name. */
 	List<String> choices(String name) {
 		String values = _values.get(name);
-		return values == null ? List.of() : List.of(values.split("\\|"));
+		return values == null || values.equals(NO_CHOICE) ? List.of() : List.of(values.split("\\|"));
 	}
 
 	/**
@@ -133,6 +166,99 @@ class ScannerOptions {
 			}
 		}
 		return LINEART.equalsIgnoreCase(wanted) ? mode(GRAY) : null;
+	}
+
+	/**
+	 * The {@link #PAPER_SOURCES} the scanner offers.
+	 *
+	 * <p>
+	 * A scanner that states no sources has only its glass.
+	 * </p>
+	 */
+	List<String> paperSources() {
+		boolean glass = false;
+		boolean front = false;
+		boolean both = false;
+		for (String source : choices("source")) {
+			if (!FEEDER.matcher(source).find()) {
+				glass |= !source.isEmpty() && !AUTO.equalsIgnoreCase(source);
+			} else if (DUPLEX.matcher(source).find()) {
+				both = true;
+			} else {
+				front = true;
+			}
+		}
+		List<String> result = new ArrayList<>(PAPER_SOURCES);
+		if (!both) {
+			result.remove(FEEDER_BOTH_SIDES);
+		}
+		if (!front) {
+			result.remove(FEEDER_FRONT);
+		}
+		if (!glass && (front || both)) {
+			result.remove(GLASS);
+		}
+		return result;
+	}
+
+	/**
+	 * The {@link #SCAN_MODES} the scanner offers; all of them, if it states none of them.
+	 */
+	List<String> scanModes() {
+		List<String> result = SCAN_MODES.stream()
+			.filter(mode -> choices("mode").stream().anyMatch(mode::equalsIgnoreCase))
+			.toList();
+		return result.isEmpty() ? SCAN_MODES : result;
+	}
+
+	/**
+	 * The resolutions to choose from, in dots per inch.
+	 *
+	 * @return An empty list, if the scanner states none, so that any number may be entered.
+	 */
+	List<Integer> resolutions() {
+		String values = _values.getOrDefault("resolution", "");
+		Matcher range = RANGE.matcher(values);
+		if (range.find()) {
+			double min = Double.parseDouble(range.group(1));
+			double max = Double.parseDouble(range.group(2));
+			return USUAL_RESOLUTIONS.stream().filter(dpi -> min <= dpi && dpi <= max).toList();
+		}
+		return choices("resolution").stream()
+			.map(RESOLUTION::matcher)
+			.filter(Matcher::matches)
+			.map(dpi -> Integer.valueOf(dpi.group(1)))
+			.toList();
+	}
+
+	/** The given paper source, if the scanner offers it, else the best one it offers. */
+	String paperSource(String wanted) {
+		return offered(wanted, paperSources());
+	}
+
+	/** The given scan mode, if the scanner offers it, else the best one it offers. */
+	String scanMode(String wanted) {
+		return offered(wanted, scanModes());
+	}
+
+	private static String offered(String wanted, List<String> offered) {
+		return wanted != null && offered.contains(wanted) ? wanted : offered.get(0);
+	}
+
+	/**
+	 * The given resolution, if the scanner offers it, else 300 or the offered one next to it.
+	 *
+	 * @param wanted
+	 *        May be <code>null</code>.
+	 */
+	int resolution(Integer wanted) {
+		List<Integer> offered = resolutions();
+		if (wanted != null && (offered.isEmpty() || offered.contains(wanted))) {
+			return wanted;
+		}
+		return offered.stream()
+			.min(Comparator.comparingInt(dpi -> Math.abs(dpi - USUAL_RESOLUTION)))
+			.orElse(USUAL_RESOLUTION);
 	}
 
 }

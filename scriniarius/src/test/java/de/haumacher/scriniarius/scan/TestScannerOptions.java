@@ -4,6 +4,7 @@
 package de.haumacher.scriniarius.scan;
 
 import java.util.List;
+import java.util.Map;
 
 import junit.framework.TestCase;
 
@@ -93,6 +94,71 @@ public class TestScannerOptions extends TestCase {
 			List.of("scanimage", "--format=jpeg", "--resolution=300", "--mode=Color"),
 			ScanFunctions.command(null, new ScannerOptions(FLATBED_SCANNER), null, "Color", false, false, 210.0, 297.0,
 				null));
+	}
+
+	public void testOffered() {
+		ScannerOptions feeder = new ScannerOptions(FEEDER_SCANNER);
+		assertEquals(List.of("FeederBothSides", "Feeder"), feeder.paperSources());
+		assertEquals(List.of("Color", "Gray"), feeder.scanModes());
+		assertEquals(List.of(75, 150, 200, 240, 300, 400, 500, 600), feeder.resolutions());
+
+		ScannerOptions flatbed = new ScannerOptions(FLATBED_SCANNER);
+		assertEquals("The source cannot be chosen.", List.of("Glass"), flatbed.paperSources());
+		assertEquals(List.of("Color", "Gray", "Lineart"), flatbed.scanModes());
+		assertEquals(List.of(50, 75, 100, 150, 200, 300, 450, 600), flatbed.resolutions());
+
+		assertEquals(List.of("Feeder", "Glass"),
+			new ScannerOptions("    --source Flatbed|Automatic Document Feeder [Flatbed]\n").paperSources());
+		assertEquals("Not one side with a feeder that always scans both.", List.of("FeederBothSides"),
+			new ScannerOptions("    --source auto|ADF Duplex [auto]\n").paperSources());
+	}
+
+	public void testOfferedResolutionsOfRange() {
+		assertEquals(List.of(100, 150, 200, 300),
+			new ScannerOptions("    --resolution 80..300dpi (in steps of 1) [80]\n").resolutions());
+	}
+
+	public void testNothingToChoose() {
+		ScannerOptions scanner = new ScannerOptions("""
+			    --resolution {no_stringlist} [300]
+			    --mode {no_stringlist} [Color]
+			    --source {no_stringlist} [ADF]
+			""");
+		assertEquals(List.of(), scanner.choices("source"));
+		assertNull(scanner.source(false, false));
+		assertEquals(List.of("Glass"), scanner.paperSources());
+		assertEquals(List.of("Color", "Gray", "Lineart"), scanner.scanModes());
+		assertEquals(List.of(), scanner.resolutions());
+	}
+
+	/** Without a wanted setting, the best the scanner offers. */
+	public void testDefaultSettings() {
+		assertEquals(Map.of("source", "FeederBothSides", "mode", "Color", "resolution", 300),
+			ScanFunctions.settings(FEEDER_SCANNER, null, null, null));
+		assertEquals(Map.of("source", "Glass", "mode", "Color", "resolution", 300),
+			ScanFunctions.settings(FLATBED_SCANNER, null, null, null));
+		assertEquals("A device that states nothing.", Map.of("source", "Glass", "mode", "Color", "resolution", 300),
+			ScanFunctions.settings("All options specific to device `x':\n", null, null, null));
+		assertEquals("The nearest resolution.", Map.of("source", "Glass", "mode", "Gray", "resolution", 240),
+			ScanFunctions.settings("    --resolution 100|240|600dpi [100]\n    --mode Gray|Lineart [Gray]\n", null,
+				null, null));
+	}
+
+	/** Only what is not offered is replaced. */
+	public void testWantedSettings() {
+		assertEquals(Map.of("source", "Feeder", "mode", "Gray", "resolution", 200),
+			ScanFunctions.settings(FEEDER_SCANNER, "Feeder", "Gray", 200));
+		assertEquals(Map.of("source", "FeederBothSides", "mode", "Color", "resolution", 300),
+			ScanFunctions.settings(FEEDER_SCANNER, "Glass", "Lineart", 137));
+		assertEquals("Any resolution, if none is stated.", 137,
+			ScanFunctions.settings("x", "Glass", "Lineart", 137).get("resolution"));
+	}
+
+	/** A scanner set up without the search offers everything. */
+	public void testNothingKnown() {
+		assertEquals(3, ScanFunctions.sources(null).size());
+		assertEquals(3, ScanFunctions.modes("").size());
+		assertEquals(List.of(), ScanFunctions.resolutions(null));
 	}
 
 	private static void assertFails(String message, Runnable operation) {

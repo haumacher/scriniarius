@@ -131,6 +131,12 @@ otherwise; everything but scanning works without them. The program runs as the u
 `sudo -u tomcat scanimage -L` lists the scanners it sees. A USB scanner needs that user in the group
 `scanner` (`sudo adduser tomcat scanner`), effective at Tomcat's next start.
 
+*Scanners - New scanner* searches with the same program, on the server and not on the computer of the
+browser. A network scanner is found by its announcements (mDNS), which must reach the server: they do
+not cross into another subnet by themselves, and a firewall on the server may hold them back (UDP port
+5353). For a scanner that is not found, *Enter address* takes its IP address or host name. The server
+then asks there for eSCL, on the ports 443 (HTTPS), 80 and 8080 (HTTP).
+
 ## Moving an archive from a development checkout
 
 The checkout must be on the same version as the package or an older one. As `root`:

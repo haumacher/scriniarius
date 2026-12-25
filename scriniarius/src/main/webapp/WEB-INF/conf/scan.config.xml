@@ -58,6 +58,222 @@
 }]]></implementation>
 					</configured-script>
 
+					<configured-script name="scanSearch">
+						<label>
+							<en>Search for scanners</en>
+							<de>Nach Scannern suchen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The scanners in the network and at the machine, sorted by name, as objects that are only shown. The search takes some seconds.</p>]]></en>
+							<de><![CDATA[<p>Die Scanner im Netzwerk und am Rechner, nach Namen sortiert, als Objekte nur zur Anzeige. Die Suche dauert einige Sekunden.</p>]]></de>
+						</description>
+						<implementation><![CDATA[scanFind(all(`scan:ScannerProfile`).map(s -> $s.get(`scan:ScannerProfile#device`)).filter(d -> $d != null))
+  .map(found -> new(`scan:FoundScanner`, transient: true)
+    ..set(`scan:FoundScanner#name`, $found["name"])
+    ..set(`scan:FoundScanner#device`, $found["device"])
+    ..set(`scan:FoundScanner#known`, $found["known"]))
+  .sort((s -> $s.get(`scan:FoundScanner#name`)).comparator())]]></implementation>
+					</configured-script>
+
+					<configured-script name="scanSetUp">
+						<label>
+							<en>Set up a scanner</en>
+							<de>Einen Scanner einrichten</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Gives a new scanner its name, its device and the best settings the device offers.</p>]]></en>
+							<de><![CDATA[<p>Gibt einem neuen Scanner seinen Namen, sein Gerät und die besten Einstellungen, die das Gerät bietet.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="scanner"
+								mandatory="true"
+								type="scan:ScannerProfile"
+							>
+								<description>
+									<en>The scanner.</en>
+									<de>Der Scanner.</de>
+								</description>
+							</parameter>
+							<parameter name="name"
+								mandatory="true"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The name of the scanner.</en>
+									<de>Der Name des Scanners.</de>
+								</description>
+							</parameter>
+							<parameter name="device"
+								mandatory="true"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The name SANE calls the scanner by.</en>
+									<de>Der Name, unter dem SANE den Scanner anspricht.</de>
+								</description>
+							</parameter>
+							<parameter name="options"
+								mandatory="true"
+								type="tl.core:String"
+							>
+								<description>
+									<en>What the scanner offers, as scanOptions delivers it.</en>
+									<de>Was der Scanner bietet, wie von scanOptions geliefert.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  $scanner.set(`scan:ScannerProfile#name`, $name);
+  $scanner.set(`scan:ScannerProfile#device`, $device);
+  $scanner.set(`scan:ScannerProfile#deviceOptions`, $options);
+  settings = scanSettings($options);
+  $scanner.set(`scan:ScannerProfile#source`, `scan:PaperSource`.get(`tl.model:TLEnumeration#classifiers`).filter(c -> $c.get(`tl.model:TLClassifier#name`) == $settings["source"]).firstElement());
+  $scanner.set(`scan:ScannerProfile#mode`, `scan:ScanMode`.get(`tl.model:TLEnumeration#classifiers`).filter(c -> $c.get(`tl.model:TLClassifier#name`) == $settings["mode"]).firstElement());
+  $scanner.set(`scan:ScannerProfile#resolution`, $settings["resolution"]);
+  $scanner;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scanChangeDevice">
+						<label>
+							<en>Change the device of a scanner</en>
+							<de>Das Gerät eines Scanners ändern</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Replaces the device of a scanner. A paper source, a mode or a resolution the new device does not offer is replaced by the best it offers; all other settings stay.</p>]]></en>
+							<de><![CDATA[<p>Ersetzt das Gerät eines Scanners. Eine Papierquelle, ein Modus oder eine Auflösung, die das neue Gerät nicht bietet, wird durch das Beste ersetzt, was es bietet; alle anderen Einstellungen bleiben.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="scanner"
+								mandatory="true"
+								type="scan:ScannerProfile"
+							>
+								<description>
+									<en>The scanner.</en>
+									<de>Der Scanner.</de>
+								</description>
+							</parameter>
+							<parameter name="device"
+								mandatory="true"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The name SANE calls the scanner by.</en>
+									<de>Der Name, unter dem SANE den Scanner anspricht.</de>
+								</description>
+							</parameter>
+							<parameter name="options"
+								mandatory="true"
+								type="tl.core:String"
+							>
+								<description>
+									<en>What the scanner offers, as scanOptions delivers it.</en>
+									<de>Was der Scanner bietet, wie von scanOptions geliefert.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  mode = $scanner.get(`scan:ScannerProfile#mode`);
+  resolution = $scanner.get(`scan:ScannerProfile#resolution`);
+  settings = scanSettings($options,
+    $scanner.get(`scan:ScannerProfile#source`).get(`tl.model:TLClassifier#name`),
+    if($mode == null, null, $mode.get(`tl.model:TLClassifier#name`)),
+    $resolution);
+  $scanner.set(`scan:ScannerProfile#device`, $device);
+  $scanner.set(`scan:ScannerProfile#deviceOptions`, $options);
+  $scanner.set(`scan:ScannerProfile#source`, `scan:PaperSource`.get(`tl.model:TLEnumeration#classifiers`).filter(c -> $c.get(`tl.model:TLClassifier#name`) == $settings["source"]).firstElement());
+  // An empty mode or resolution leaves the choice to the scanner, whichever it is.
+  if($mode != null, $scanner.set(`scan:ScannerProfile#mode`, `scan:ScanMode`.get(`tl.model:TLEnumeration#classifiers`).filter(c -> $c.get(`tl.model:TLClassifier#name`) == $settings["mode"]).firstElement()));
+  if($resolution != null, $scanner.set(`scan:ScannerProfile#resolution`, $settings["resolution"]));
+  $scanner;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scanOfferedSources">
+						<label>
+							<en>Paper sources to choose from</en>
+							<de>Wählbare Papierquellen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The paper sources the given scanner offers; all of them, if nothing is known about it. The value the scanner is set to is always among them.</p>]]></en>
+							<de><![CDATA[<p>Die Papierquellen, die der gegebene Scanner bietet; alle, wenn nichts über ihn bekannt ist. Der eingestellte Wert ist immer dabei.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="scanner"
+								mandatory="true"
+								type="scan:ScannerProfile"
+							>
+								<description>
+									<en>The scanner.</en>
+									<de>Der Scanner.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  names = scanSources($scanner.get(`scan:ScannerProfile#deviceOptions`));
+  current = $scanner.get(`scan:ScannerProfile#source`);
+  [`scan:PaperSource#Glass`, `scan:PaperSource#Feeder`, `scan:PaperSource#FeederBothSides`]
+    .filter(c -> $c == $current || $names.containsElement($c.get(`tl.model:TLClassifier#name`)));
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scanOfferedModes">
+						<label>
+							<en>Scan modes to choose from</en>
+							<de>Wählbare Scanmodi</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The scan modes the given scanner offers; all of them, if nothing is known about it. The value the scanner is set to is always among them.</p>]]></en>
+							<de><![CDATA[<p>Die Scanmodi, die der gegebene Scanner bietet; alle, wenn nichts über ihn bekannt ist. Der eingestellte Wert ist immer dabei.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="scanner"
+								mandatory="true"
+								type="scan:ScannerProfile"
+							>
+								<description>
+									<en>The scanner.</en>
+									<de>Der Scanner.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  names = scanModes($scanner.get(`scan:ScannerProfile#deviceOptions`));
+  current = $scanner.get(`scan:ScannerProfile#mode`);
+  [`scan:ScanMode#Color`, `scan:ScanMode#Gray`, `scan:ScanMode#Lineart`]
+    .filter(c -> $c == $current || $names.containsElement($c.get(`tl.model:TLClassifier#name`)));
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scanOfferedResolutions">
+						<label>
+							<en>Resolutions to choose from</en>
+							<de>Wählbare Auflösungen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The resolutions the given scanner offers; if nothing is known about it, only the one it is set to.</p>]]></en>
+							<de><![CDATA[<p>Die Auflösungen, die der gegebene Scanner bietet; wenn nichts über ihn bekannt ist, nur die eingestellte.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="scanner"
+								mandatory="true"
+								type="scan:ScannerProfile"
+							>
+								<description>
+									<en>The scanner.</en>
+									<de>Der Scanner.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  current = $scanner.get(`scan:ScannerProfile#resolution`);
+  scanResolutions($scanner.get(`scan:ScannerProfile#deviceOptions`))
+    .filter(dpi -> $dpi != $current)
+    .concat(if($current == null, [], [$current]))
+    .sort();
+}]]></implementation>
+					</configured-script>
+
 					<configured-script name="scanSheets">
 						<label>
 							<en>Scan sheets with a scanner</en>

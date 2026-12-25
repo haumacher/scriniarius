@@ -46,10 +46,26 @@
 						mandatory="true"
 						type="tl.core:String"
 					/>
-					<!-- The device name as "scanimage -L" lists it; empty for the default device. -->
+					<!-- The name SANE calls the scanner by; empty for the default device. Chosen by the search for scanners. -->
 					<property name="device"
 						type="tl.core:String"
-					/>
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+					<!--
+						What the scanner answered when it was chosen and asked for all its options (scanOptions),
+						so that its settings can be offered while it is switched off. Empty for a scanner set up
+						without the search, which offers all settings.
+					-->
+					<property name="deviceOptions"
+						type="tl.core:Text"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
 					<reference name="source"
 						kind="forwards"
 						mandatory="true"
@@ -59,6 +75,12 @@
 							<default-value>
 								<classifier value="Glass"/>
 							</default-value>
+							<options>
+								<options-by-expression
+									alphabetic-order="false"
+									function="self -> scanOfferedSources($self)"
+								/>
+							</options>
 						</annotations>
 					</reference>
 					<reference name="paperSize"
@@ -79,6 +101,12 @@
 							<default-value>
 								<int value="300"/>
 							</default-value>
+							<options>
+								<options-by-expression
+									alphabetic-order="false"
+									function="self -> scanOfferedResolutions($self)"
+								/>
+							</options>
 						</annotations>
 					</property>
 					<reference name="mode"
@@ -89,6 +117,12 @@
 							<default-value>
 								<classifier value="Color"/>
 							</default-value>
+							<options>
+								<options-by-expression
+									alphabetic-order="false"
+									function="self -> scanOfferedModes($self)"
+								/>
+							</options>
 						</annotations>
 					</reference>
 					<!-- Whether blank pages of a stack from the feeder are left out. -->
@@ -104,6 +138,22 @@
 					<!-- Further options of "scanimage", separated by spaces, e.g. for the brightness. -->
 					<property name="options"
 						type="tl.core:String"
+					/>
+				</attributes>
+			</class>
+
+			<!-- A scanner the search has found. Only shown, never stored. -->
+			<class name="FoundScanner">
+				<attributes>
+					<property name="name"
+						type="tl.core:String"
+					/>
+					<property name="device"
+						type="tl.core:String"
+					/>
+					<!-- Whether there is a scanner profile for it already. -->
+					<property name="known"
+						type="tl.core:Boolean"
 					/>
 				</attributes>
 			</class>
