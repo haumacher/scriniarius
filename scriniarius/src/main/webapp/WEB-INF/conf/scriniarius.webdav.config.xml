@@ -163,5 +163,13 @@
 				target-folder="inbox"
 			/>
 		</config>
+
+		<!-- What a device sends over SFTP goes to the inbox of the user it signs in for. -->
+		<config service-class="de.haumacher.scriniarius.sftp.SftpInboxService">
+			<instance
+				port="%SFTP_PORT%"
+				target-folder="inbox"
+			/>
+		</config>
 	</services>
 </application>

@@ -123,7 +123,7 @@ public class TestInboxFolder extends BasicTestCase {
 	public void testFileBecomesDocument() throws Exception {
 		start();
 		awaitExists(folder(ANNA));
-		byte[] content = pdf("Umlauts");
+		byte[] content = FilingFixture.pdf("Umlauts");
 		put(folder(ANNA).resolve("Rechnung für Müller 2026.pdf"), content);
 
 		awaitGone(folder(ANNA).resolve("Rechnung für Müller 2026.pdf"));
@@ -149,7 +149,7 @@ public class TestInboxFolder extends BasicTestCase {
 		start(_inbox.toString(), LONG_QUIET_TIME);
 		awaitExists(folder(ANNA));
 		Path file = folder(ANNA).resolve("scan.pdf");
-		byte[] content = pdf("Growing");
+		byte[] content = FilingFixture.pdf("Growing");
 		int step = content.length / 8 + 1;
 		for (int from = 0; from < content.length; from += step) {
 			assertTrue("Taken while it was written.", from == 0 || Files.exists(file));
@@ -170,7 +170,7 @@ public class TestInboxFolder extends BasicTestCase {
 	public void testFileFromBeforeTheStartIsTaken() throws Exception {
 		Files.createDirectory(folder(ANNA));
 		Path file = folder(ANNA).resolve("scan.pdf");
-		put(file, pdf("Early"));
+		put(file, FilingFixture.pdf("Early"));
 
 		start();
 
@@ -182,7 +182,7 @@ public class TestInboxFolder extends BasicTestCase {
 	public void testKnownFileIsDeleted() throws Exception {
 		start();
 		awaitExists(folder(ANNA));
-		byte[] content = pdf("Twice");
+		byte[] content = FilingFixture.pdf("Twice");
 		put(folder(ANNA).resolve("first.pdf"), content);
 		awaitGone(folder(ANNA).resolve("first.pdf"));
 
@@ -225,7 +225,7 @@ public class TestInboxFolder extends BasicTestCase {
 	public void testFailureInTheScriptIsRetried() throws Exception {
 		start();
 		awaitExists(folder(ANNA));
-		byte[] content = pdf("x".repeat(80_000));
+		byte[] content = FilingFixture.pdf("x".repeat(80_000));
 		put(folder(ANNA).resolve("first.pdf"), content);
 		awaitGone(folder(ANNA).resolve("first.pdf"));
 
@@ -261,7 +261,7 @@ public class TestInboxFolder extends BasicTestCase {
 		try {
 			start();
 			awaitExists(folder(ANNA));
-			put(folder(ANNA).resolve("scan.pdf"), pdf("Without the right"));
+			put(folder(ANNA).resolve("scan.pdf"), FilingFixture.pdf("Without the right"));
 			awaitExists(rejected(ANNA).resolve("scan.pdf"));
 			assertLogged(1, "not allowed to create elements");
 		} finally {
@@ -332,7 +332,7 @@ public class TestInboxFolder extends BasicTestCase {
 		try {
 			start();
 			awaitExists(folder(ANNA));
-			put(file, pdf("Commit"));
+			put(file, FilingFixture.pdf("Commit"));
 			awaitGone(file);
 		} finally {
 			kb.removeCommitChecker(failure);
@@ -351,7 +351,7 @@ public class TestInboxFolder extends BasicTestCase {
 		CommitChecker replacement = event -> {
 			if (Thread.currentThread().getName().equals(THREAD) && commits.incrementAndGet() == 1) {
 				try {
-					put(file, pdf("The second page, longer than the first"));
+					put(file, FilingFixture.pdf("The second page, longer than the first"));
 				} catch (IOException ex) {
 					throw new AssertionError(ex);
 				}
@@ -362,7 +362,7 @@ public class TestInboxFolder extends BasicTestCase {
 		try {
 			start();
 			awaitExists(folder(ANNA));
-			put(file, pdf("The first page"));
+			put(file, FilingFixture.pdf("The first page"));
 			awaitGone(file);
 		} finally {
 			kb.removeCommitChecker(replacement);
@@ -374,7 +374,7 @@ public class TestInboxFolder extends BasicTestCase {
 	public void testFileThatCannotBeDeletedIsTakenOnce() throws Exception {
 		Files.createDirectory(folder(ANNA));
 		Path file = folder(ANNA).resolve("scan.pdf");
-		put(file, pdf("Read-only"));
+		put(file, FilingFixture.pdf("Read-only"));
 		Files.setPosixFilePermissions(folder(ANNA), PosixFilePermissions.fromString("r-xr-xr-x"));
 		try {
 			start();
@@ -415,11 +415,11 @@ public class TestInboxFolder extends BasicTestCase {
 		// The check that is running may still know the account.
 		Thread.sleep(3 * CHECK_INTERVAL);
 		Path file = folder("inbox-test-carl").resolve("scan.pdf");
-		put(file, pdf("Of nobody"));
+		put(file, FilingFixture.pdf("Of nobody"));
 		Files.delete(folder(BEN));
 		awaitExists(folder(BEN));
 		Path marker = folder(ANNA).resolve("marker.pdf");
-		put(marker, pdf("Marker"));
+		put(marker, FilingFixture.pdf("Marker"));
 		awaitGone(marker);
 		assertTrue("The folder of a deleted account is not read.", Files.exists(file));
 		assertEquals(1, documents());
@@ -432,14 +432,14 @@ public class TestInboxFolder extends BasicTestCase {
 	/** Symbolic links lead nowhere: neither a file, nor the folder of a user, nor that of the refused files. */
 	public void testLinksAreNotFollowed() throws Exception {
 		Path outside = Files.createDirectory(_root.resolve("outside"));
-		put(outside.resolve("secret.pdf"), pdf("Secret"));
+		put(outside.resolve("secret.pdf"), FilingFixture.pdf("Secret"));
 		Files.createDirectory(folder(ANNA));
 		Files.createSymbolicLink(folder(ANNA).resolve("link.pdf"), outside.resolve("secret.pdf"));
 		Files.createSymbolicLink(rejected(ANNA), outside);
 		Files.createSymbolicLink(folder(BEN), outside);
 		put(folder(ANNA).resolve("notes.txt"), "Refused".getBytes(StandardCharsets.UTF_8));
 		Path marker = folder(ANNA).resolve("real.pdf");
-		put(marker, pdf("Real"));
+		put(marker, FilingFixture.pdf("Real"));
 
 		start();
 
@@ -456,15 +456,15 @@ public class TestInboxFolder extends BasicTestCase {
 	/** Files that are not for the application are left alone. */
 	public void testIgnoredFiles() throws Exception {
 		Files.createDirectory(folder(ANNA));
-		put(_inbox.resolve("scan.pdf"), pdf("Of nobody"));
+		put(_inbox.resolve("scan.pdf"), FilingFixture.pdf("Of nobody"));
 		Path sub = Files.createDirectory(folder(ANNA).resolve("sub"));
-		put(sub.resolve("scan.pdf"), pdf("Below"));
+		put(sub.resolve("scan.pdf"), FilingFixture.pdf("Below"));
 		Files.createFile(folder(ANNA).resolve("empty.pdf"));
 		for (String name : List.of("scan.pdf.part", "scan.TMP", ".hidden.pdf", "Thumbs.db")) {
-			put(folder(ANNA).resolve(name), pdf(name));
+			put(folder(ANNA).resolve(name), FilingFixture.pdf(name));
 		}
 		Path marker = folder(ANNA).resolve("real.pdf");
-		put(marker, pdf("Real"));
+		put(marker, FilingFixture.pdf("Real"));
 
 		start();
 
@@ -493,7 +493,7 @@ public class TestInboxFolder extends BasicTestCase {
 		await("The missing directory is logged again.", () -> logged("is missing") == 2);
 		Files.move(_root.resolve("away"), _inbox);
 		Path file = folder(ANNA).resolve("scan.pdf");
-		put(file, pdf("Back"));
+		put(file, FilingFixture.pdf("Back"));
 		awaitGone(file);
 		assertEquals(1, documents());
 	}
@@ -520,7 +520,7 @@ public class TestInboxFolder extends BasicTestCase {
 	public void testSameFileOfTwoUsers() throws Exception {
 		start();
 		awaitExists(folder(BEN));
-		byte[] content = pdf("For both");
+		byte[] content = FilingFixture.pdf("For both");
 		put(folder(ANNA).resolve("scan.pdf"), content);
 		put(folder(BEN).resolve("scan.pdf"), content);
 		awaitGone(folder(ANNA).resolve("scan.pdf"));
@@ -533,8 +533,8 @@ public class TestInboxFolder extends BasicTestCase {
 	/** Two copies of a scan that are ready in the same check become one document. */
 	public void testCopiesInOneCheck() throws Exception {
 		Files.createDirectory(folder(ANNA));
-		put(folder(ANNA).resolve("a.pdf"), pdf("Copy"));
-		put(folder(ANNA).resolve("b.pdf"), pdf("Copy"));
+		put(folder(ANNA).resolve("a.pdf"), FilingFixture.pdf("Copy"));
+		put(folder(ANNA).resolve("b.pdf"), FilingFixture.pdf("Copy"));
 
 		start();
 
@@ -556,7 +556,7 @@ public class TestInboxFolder extends BasicTestCase {
 		}
 		start();
 		awaitExists(folder(BEN));
-		put(folder(BEN).resolve("SCAN0001.PDF"), pdf("Upper case"));
+		put(folder(BEN).resolve("SCAN0001.PDF"), FilingFixture.pdf("Upper case"));
 		put(folder(BEN).resolve("SCAN0002.png"), Base64.getDecoder().decode(
 			"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="));
 		awaitGone(folder(BEN).resolve("SCAN0001.PDF"));
@@ -564,9 +564,9 @@ public class TestInboxFolder extends BasicTestCase {
 		assertEquals(2, documents());
 		assertFalse(Files.exists(rejected(BEN)));
 
-		put(folder(BEN).resolve("SCAN0003"), pdf("First"));
+		put(folder(BEN).resolve("SCAN0003"), FilingFixture.pdf("First"));
 		awaitExists(rejected(BEN).resolve("SCAN0003"));
-		put(folder(BEN).resolve("SCAN0003"), pdf("Second"));
+		put(folder(BEN).resolve("SCAN0003"), FilingFixture.pdf("Second"));
 		awaitExists(rejected(BEN).resolve("SCAN0003 (2)"));
 		assertEquals(2, documents());
 	}
@@ -665,28 +665,6 @@ public class TestInboxFolder extends BasicTestCase {
 			assertTrue(message, System.currentTimeMillis() < end);
 			Thread.sleep(10);
 		}
-	}
-
-	/** A PDF file of one page with the given text. */
-	private static byte[] pdf(String text) {
-		String stream = "BT /F1 12 Tf 72 720 Td (" + text + ") Tj ET";
-		List<String> objects = List.of(
-			"<< /Type /Catalog /Pages 2 0 R >>",
-			"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-			"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R "
-				+ "/Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> >>",
-			"<< /Length " + stream.length() + " >>\nstream\n" + stream + "\nendstream");
-		StringBuilder result = new StringBuilder("%PDF-1.4\n");
-		StringBuilder offsets = new StringBuilder("0000000000 65535 f \n");
-		for (int n = 0; n < objects.size(); n++) {
-			offsets.append("%010d 00000 n \n".formatted(Integer.valueOf(result.length())));
-			result.append(n + 1).append(" 0 obj\n").append(objects.get(n)).append("\nendobj\n");
-		}
-		int xref = result.length();
-		result.append("xref\n0 ").append(objects.size() + 1).append("\n").append(offsets)
-			.append("trailer\n<< /Size ").append(objects.size() + 1).append(" /Root 1 0 R >>\nstartxref\n").append(xref)
-			.append("\n%%EOF\n");
-		return result.toString().getBytes(StandardCharsets.ISO_8859_1);
 	}
 
 	/** The services of the filing, and the file access. */

@@ -4,6 +4,7 @@
 package de.haumacher.scriniarius;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
@@ -280,5 +281,27 @@ final class FilingFixture {
 	 */
 	static String filingContext(Person account, int budget) {
 		return (String) eval(account, "budget -> scriniariusFilingContext($budget)", Integer.valueOf(budget));
+	}
+
+	/** A PDF file of one page with the given text. */
+	static byte[] pdf(String text) {
+		String stream = "BT /F1 12 Tf 72 720 Td (" + text + ") Tj ET";
+		List<String> objects = List.of(
+			"<< /Type /Catalog /Pages 2 0 R >>",
+			"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+			"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R "
+				+ "/Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> >>",
+			"<< /Length " + stream.length() + " >>\nstream\n" + stream + "\nendstream");
+		StringBuilder result = new StringBuilder("%PDF-1.4\n");
+		StringBuilder offsets = new StringBuilder("0000000000 65535 f \n");
+		for (int n = 0; n < objects.size(); n++) {
+			offsets.append("%010d 00000 n \n".formatted(Integer.valueOf(result.length())));
+			result.append(n + 1).append(" 0 obj\n").append(objects.get(n)).append("\nendobj\n");
+		}
+		int xref = result.length();
+		result.append("xref\n0 ").append(objects.size() + 1).append("\n").append(offsets)
+			.append("trailer\n<< /Size ").append(objects.size() + 1).append(" /Root 1 0 R >>\nstartxref\n").append(xref)
+			.append("\n%%EOF\n");
+		return result.toString().getBytes(StandardCharsets.ISO_8859_1);
 	}
 }

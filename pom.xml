@@ -13,20 +13,24 @@
 		repositories from here; their packaging (tl-app, tl-fragment) builds each of them with the
 		configuration of the TopLogic parent POM.
 
-		The modules scriniarius-webdav and scriniarius-webdav-view do not depend on Scriniarius. They are built here
-		until they get a repository of their own.
+		The modules scriniarius-webdav, scriniarius-webdav-view and scriniarius-sftp do not depend on Scriniarius.
+		They are built here until they get a repository of their own.
 	-->
 	<packaging>pom</packaging>
 
 	<modules>
 		<module>scriniarius-webdav</module>
 		<module>scriniarius-webdav-view</module>
+		<module>scriniarius-sftp</module>
 		<module>scriniarius</module>
 	</modules>
 
 	<properties>
 		<!-- The TopLogic version: the version of the BOM tl-bom and of the tl-maven-plugin. -->
 		<tl.version>8.1.0-alpha5</tl.version>
+
+		<!-- The SSH server of scriniarius-sftp. -->
+		<sshd.version>2.21.0</sshd.version>
 
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 	</properties>
@@ -52,6 +56,18 @@
 				<groupId>de.haumacher</groupId>
 				<artifactId>scriniarius-webdav-view</artifactId>
 				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>de.haumacher</groupId>
+				<artifactId>scriniarius-sftp</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+
+			<!-- The SSH server with SFTP, which TopLogic does not bring. -->
+			<dependency>
+				<groupId>org.apache.sshd</groupId>
+				<artifactId>sshd-sftp</artifactId>
+				<version>${sshd.version}</version>
 			</dependency>
 		</dependencies>
 	</dependencyManagement>
