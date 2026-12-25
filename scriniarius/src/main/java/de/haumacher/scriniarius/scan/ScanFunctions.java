@@ -78,10 +78,10 @@ public class ScanFunctions extends TLScriptFunctions {
 	private static final Pattern PLAIN_VALUE = Pattern.compile("[^-\\p{Cntrl}][^\\p{Cntrl}]*");
 
 	/**
-	 * Scans the page lying on the scanner.
+	 * Scans the page lying on the scanner, or all sheets lying in its document feeder.
 	 *
 	 * <p>
-	 * Example: <code>scanPage("airscan:w1:EPSON ET-2710 Series", 300, "Color")</code>
+	 * Example: <code>scanPages("airscan:e0:Brother ADS-4300N", 300, "Color", true, true, 210, 297)</code>
 	 * </p>
 	 *
 	 * @param device
@@ -90,79 +90,79 @@ public class ScanFunctions extends TLScriptFunctions {
 	 * @param resolution
 	 *        The resolution in dots per inch. Without a value, 300.
 	 * @param mode
-	 *        The scan mode of the scanner, usually <code>Color</code>, <code>Gray</code> or
-	 *        <code>Lineart</code>. Without a value, the default of the scanner.
+	 *        The scan mode: <code>Color</code>, <code>Gray</code> or <code>Lineart</code>. Without a
+	 *        value, the default of the scanner. A scanner that knows no black and white scans in
+	 *        gray.
+	 * @param feeder
+	 *        Whether the paper is taken from the document feeder, and not from the glass.
+	 * @param duplex
+	 *        Whether the feeder scans both sides of each sheet: two pages of the result are one
+	 *        sheet.
+	 * @param width
+	 *        The width of the paper in millimeters. Without a value, all the scanner can take.
+	 * @param height
+	 *        The height of the paper in millimeters. Without a value, all the scanner can take.
 	 * @param options
 	 *        Further options of <code>scanimage</code>, separated by spaces, for example
-	 *        <code>-x 210 -y 297</code>. A value with spaces is written in double quotes.
-	 * @return The scanned page as a JPEG picture.
+	 *        <code>--brightness 10</code>. A value with spaces is written in double quotes. They
+	 *        take precedence over the other settings.
+	 * @return The scanned pages as JPEG pictures, in the order of the stack.
 	 */
-	@Label("Scan a page")
-	public static BinaryData page(String device, Double resolution, String mode, String options) {
-		List<String> command = command(device, resolution, mode, options);
+	@Label("Scan pages")
+	public static List<BinaryData> pages(String device, Double resolution, String mode, Boolean feeder, Boolean duplex,
+			Double width, Double height, String options) {
+		boolean fromFeeder = Boolean.TRUE.equals(feeder);
 		try {
-			File page = File.createTempFile("scan", ".jpg");
-			try {
-				command.add("--output-file=" + page.getAbsolutePath());
-				run(command, TIMEOUT_SECONDS, () -> page.length() > 0);
-				return page(page);
-			} finally {
-				Files.deleteIfExists(page.toPath());
-			}
+			List<String> command = command(device, scannerOptions(device), resolution, mode, fromFeeder,
+				Boolean.TRUE.equals(duplex), width, height, options);
+			return fromFeeder ? stack(command) : List.of(single(command));
 		} catch (IOException ex) {
 			throw new TopLogicException(I18NConstants.ERROR_SCAN_FAILED__MSG.fill(ex.getMessage()), ex);
 		}
 	}
 
-	/**
-	 * Scans all sheets lying in the document feeder of the scanner.
-	 *
-	 * <p>
-	 * Example: <code>scanStack("airscan:e0:Brother ADS-4300N", 300, "Color", "ADF Duplex")</code>
-	 * </p>
-	 *
-	 * @param device
-	 *        The name of the scanner as <code>scanimage -L</code> lists it. Without a name, the
-	 *        default scanner is used.
-	 * @param resolution
-	 *        The resolution in dots per inch. Without a value, 300.
-	 * @param mode
-	 *        The scan mode of the scanner, usually <code>Color</code>, <code>Gray</code> or
-	 *        <code>Lineart</code>. Without a value, the default of the scanner.
-	 * @param source
-	 *        The name of the document feeder among the sources of the scanner, as
-	 *        <code>scanimage --help</code> lists them for the device, for example <code>ADF</code>
-	 *        or <code>ADF Duplex</code>.
-	 * @param options
-	 *        Further options of <code>scanimage</code>, separated by spaces. A value with spaces is written
-	 *        in double quotes.
-	 * @return The scanned pages as JPEG pictures, in the order of the stack.
-	 */
-	@Label("Scan a stack of sheets")
-	public static List<BinaryData> stack(String device, Double resolution, String mode, @Mandatory String source,
-			String options) {
-		List<String> command = command(device, resolution, mode, options);
-		command.add("--source=" + plain(source));
+	private static BinaryData single(List<String> command) throws IOException {
+		File page = File.createTempFile("scan", ".jpg");
 		try {
-			Path directory = Files.createTempDirectory("scan");
-			try {
-				command.add("--batch=" + directory.resolve("%06d.jpg"));
-				run(command, STACK_TIMEOUT_SECONDS, () -> directory.toFile().list().length > 0);
-				File[] files = directory.toFile().listFiles();
-				Arrays.sort(files);
-				List<BinaryData> pages = new ArrayList<>();
-				for (File file : files) {
-					pages.add(page(file));
-				}
-				return pages;
-			} finally {
-				for (File file : directory.toFile().listFiles()) {
-					Files.deleteIfExists(file.toPath());
-				}
-				Files.deleteIfExists(directory);
+			command.add("--output-file=" + page.getAbsolutePath());
+			run(command, TIMEOUT_SECONDS, ProcessBuilder.Redirect.DISCARD, () -> page.length() > 0);
+			return page(page);
+		} finally {
+			Files.deleteIfExists(page.toPath());
+		}
+	}
+
+	private static List<BinaryData> stack(List<String> command) throws IOException {
+		Path directory = Files.createTempDirectory("scan");
+		try {
+			command.add("--batch=" + directory.resolve("%06d.jpg"));
+			run(command, STACK_TIMEOUT_SECONDS, ProcessBuilder.Redirect.DISCARD,
+				() -> directory.toFile().list().length > 0);
+			File[] files = directory.toFile().listFiles();
+			Arrays.sort(files);
+			List<BinaryData> pages = new ArrayList<>();
+			for (File file : files) {
+				pages.add(page(file));
 			}
-		} catch (IOException ex) {
-			throw new TopLogicException(I18NConstants.ERROR_SCAN_FAILED__MSG.fill(ex.getMessage()), ex);
+			return pages;
+		} finally {
+			for (File file : directory.toFile().listFiles()) {
+				Files.deleteIfExists(file.toPath());
+			}
+			Files.deleteIfExists(directory);
+		}
+	}
+
+	/** Asks the scanner what it offers. */
+	private static ScannerOptions scannerOptions(String device) throws IOException {
+		File listing = File.createTempFile("scan", ".txt");
+		try {
+			List<String> command = new ArrayList<>(program(device));
+			command.add("--all-options");
+			run(command, TIMEOUT_SECONDS, ProcessBuilder.Redirect.to(listing), () -> listing.length() > 0);
+			return new ScannerOptions(Files.readString(listing.toPath(), StandardCharsets.UTF_8));
+		} finally {
+			Files.deleteIfExists(listing.toPath());
 		}
 	}
 
@@ -215,18 +215,44 @@ public class ScanFunctions extends TLScriptFunctions {
 		return points == 0 || ((double) dark) / points < limit;
 	}
 
-	private static List<String> command(String device, Double resolution, String mode, String options) {
+	private static List<String> program(String device) {
 		List<String> command = new ArrayList<>();
 		command.add(SCAN_COMMAND);
 		if (!StringServices.isEmpty(device)) {
 			command.add("--device-name=" + plain(device));
 		}
+		return command;
+	}
+
+	/**
+	 * The call of the scan program for the given settings, without the place the pages go to.
+	 *
+	 * @param scanner
+	 *        What the scanner offers.
+	 */
+	static List<String> command(String device, ScannerOptions scanner, Double resolution, String mode, boolean feeder,
+			boolean duplex, Double width, Double height, String options) {
+		List<String> command = program(device);
+		command.add("--format=jpeg");
+		// The source comes first: the scanner may offer another size and other resolutions for it.
+		String source = scanner.source(feeder, duplex);
+		if (source != null) {
+			command.add("--source=" + plain(source));
+		}
 		int dpi = resolution == null ? DEFAULT_RESOLUTION : resolution.intValue();
 		command.add("--resolution=" + dpi);
-		if (!StringServices.isEmpty(mode)) {
-			command.add("--mode=" + plain(mode));
+		String scanMode = StringServices.isEmpty(mode) ? null : scanner.mode(mode);
+		if (scanMode != null) {
+			command.add("--mode=" + plain(scanMode));
 		}
-		command.add("--format=jpeg");
+		if (feeder && width != null) {
+			double offset = scanner.feederOffset(width);
+			if (offset > 0) {
+				addSize(command, scanner, "l", Math.round(offset * 100) / 100.0);
+			}
+		}
+		addSize(command, scanner, "x", width);
+		addSize(command, scanner, "y", height);
 		if (!StringServices.isEmpty(options)) {
 			Matcher option = OPTION.matcher(options);
 			while (option.find()) {
@@ -236,13 +262,21 @@ public class ScanFunctions extends TLScriptFunctions {
 		return command;
 	}
 
+	private static void addSize(List<String> command, ScannerOptions scanner, String option, Double millimeters) {
+		if (millimeters != null && scanner.has(option)) {
+			command.add("-" + option);
+			command.add(millimeters.toString());
+		}
+	}
+
 	/**
 	 * Runs the scan program and fails with what it reported, if it failed or delivered nothing.
 	 */
-	private static void run(List<String> command, int timeoutSeconds, BooleanSupplier delivered) throws IOException {
+	private static void run(List<String> command, int timeoutSeconds, ProcessBuilder.Redirect output,
+			BooleanSupplier delivered) throws IOException {
 		File errors = File.createTempFile("scan", ".log");
 		try {
-			Process process = start(command, errors);
+			Process process = start(command, output, errors);
 			if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
 				process.destroyForcibly();
 				throw new TopLogicException(I18NConstants.ERROR_SCAN_TIMEOUT__SECONDS.fill(timeoutSeconds));
@@ -263,10 +297,10 @@ public class ScanFunctions extends TLScriptFunctions {
 		return BinaryDataFactory.createBinaryData(Files.readAllBytes(file.toPath()), PAGE_CONTENT_TYPE, PAGE_NAME);
 	}
 
-	private static Process start(List<String> command, File errors) {
+	private static Process start(List<String> command, ProcessBuilder.Redirect output, File errors) {
 		try {
 			return new ProcessBuilder(command)
-				.redirectOutput(ProcessBuilder.Redirect.DISCARD)
+				.redirectOutput(output)
 				.redirectError(errors)
 				.start();
 		} catch (IOException ex) {

@@ -87,14 +87,24 @@
     `scan:ScanMode#Lineart`: "Lineart";
     default: null;
   };
-  feeder = $scanner.get(`scan:ScannerProfile#feeder`);
+  source = $scanner.get(`scan:ScannerProfile#source`);
+  feeder = $source == `scan:PaperSource#Feeder` || $source == `scan:PaperSource#FeederBothSides`;
+  duplex = $source == `scan:PaperSource#FeederBothSides`;
+  // The width and the height in millimeters.
+  size = switch ($scanner.get(`scan:ScannerProfile#paperSize`)) {
+    `scan:PaperSize#A5`: [148, 210];
+    `scan:PaperSize#A6`: [105, 148];
+    `scan:PaperSize#Letter`: [215.9, 279.4];
+    `scan:PaperSize#Largest`: [null, null];
+    default: [210, 297];
+  };
   options = $scanner.get(`scan:ScannerProfile#options`);
-  if($feeder == null || $feeder.isEmpty(),
-    [[scanPage($device, $resolution, $mode, $options)]],
+  stack = scanPages($device, $resolution, $mode, $feeder, $duplex, $size[0], $size[1], $options);
+  if(!$feeder,
+    [$stack],
     {
-      stack = scanStack($device, $resolution, $mode, $feeder, $options);
       total = $stack.size();
-      sides = if($scanner.get(`scan:ScannerProfile#duplex`) == true, 2, 1);
+      sides = if($duplex, 2, 1);
       skip = $scanner.get(`scan:ScannerProfile#skipBlankPages`) == true;
       sheets = count(0, $total)
         .filter(i -> $i % $sides == 0)

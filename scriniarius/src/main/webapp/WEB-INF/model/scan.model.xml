@@ -18,10 +18,28 @@
 				<classifier name="Lineart"/>
 			</enum>
 
+			<!-- Where the paper comes from. With a feeder, a scan takes all sheets lying in it. -->
+			<enum name="PaperSource">
+				<classifier name="Glass"/>
+				<classifier name="Feeder"/>
+				<!-- The feeder scanning both sides of a sheet: two pages of the stack are one sheet. -->
+				<classifier name="FeederBothSides"/>
+			</enum>
+
+			<!-- The size of the paper, see "scanSheets" for the measures. -->
+			<enum name="PaperSize">
+				<classifier name="A4"/>
+				<classifier name="A5"/>
+				<classifier name="A6"/>
+				<classifier name="Letter"/>
+				<!-- All the scanner can take; a feeder may deliver pages much longer than the paper. -->
+				<classifier name="Largest"/>
+			</enum>
+
 			<!-- The settings one scanner is called with. -->
 			<class name="ScannerProfile">
 				<annotations>
-					<main-properties properties="name,device,resolution,mode,feeder"/>
+					<main-properties properties="name,device,source,paperSize,resolution,mode"/>
 				</annotations>
 				<attributes>
 					<property name="name"
@@ -32,6 +50,28 @@
 					<property name="device"
 						type="tl.core:String"
 					/>
+					<reference name="source"
+						kind="forwards"
+						mandatory="true"
+						type="PaperSource"
+					>
+						<annotations>
+							<default-value>
+								<classifier value="Glass"/>
+							</default-value>
+						</annotations>
+					</reference>
+					<reference name="paperSize"
+						kind="forwards"
+						mandatory="true"
+						type="PaperSize"
+					>
+						<annotations>
+							<default-value>
+								<classifier value="A4"/>
+							</default-value>
+						</annotations>
+					</reference>
 					<property name="resolution"
 						type="tl.core:Integer"
 					>
@@ -51,17 +91,6 @@
 							</default-value>
 						</annotations>
 					</reference>
-					<!--
-						The name of the document feeder among the sources of the device, e.g. "ADF Duplex".
-						With a feeder, a scan takes all sheets lying in it.
-					-->
-					<property name="feeder"
-						type="tl.core:String"
-					/>
-					<!-- Whether the feeder scans both sides of a sheet: two pages of the stack are one sheet. -->
-					<property name="duplex"
-						type="tl.core:Boolean"
-					/>
 					<!-- Whether blank pages of a stack from the feeder are left out. -->
 					<property name="skipBlankPages"
 						type="tl.core:Boolean"
@@ -72,7 +101,7 @@
 							</default-value>
 						</annotations>
 					</property>
-					<!-- Further options of "scanimage", separated by spaces, e.g. "-x 210 -y 297". -->
+					<!-- Further options of "scanimage", separated by spaces, e.g. for the brightness. -->
 					<property name="options"
 						type="tl.core:String"
 					/>
