@@ -1,5 +1,5 @@
 ---
-description: The page Dossiers - creating dossiers and sub-dossiers, the marks the filing knows their documents by, a document in several dossiers, exporting a dossier as a ZIP file, and deleting it.
+description: The page Dossiers - creating dossiers and sub-dossiers, their icon, closed dossiers, the marks the filing knows their documents by, a document in several dossiers, exporting a dossier as a ZIP file, and deleting it.
 order: 40
 ---
 
@@ -22,6 +22,15 @@ know its documents by. Without a document, do it here:
 
 To rename a dossier or move it, select it and choose *Edit dossier* in the menu *More* above its documents. If you change
 *Part of*, its sub-dossiers and documents go along.
+
+With *Icon* you give the dossier a sign of its own, such as a lightning bolt for the electricity. It stands before the name in
+the tree. Without an icon, the tree shows a folder.
+
+## Closing a dossier
+
+When a matter is settled, tick *Closed* with *Edit dossier*. The dossier disappears from the tree with its sub-dossiers; its
+documents stay in it. *Show closed ones* above the dossiers shows it again. The setting is yours alone and stays until you
+change it.
 
 ## Marks
 

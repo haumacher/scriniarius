@@ -17,6 +17,7 @@
 			with-inset="true"
 		>
 			<field attribute="name"/>
+			<field attribute="icon"/>
 			<field attribute="parent"/>
 			<field attribute="description"/>
 			<field attribute="from"/>
