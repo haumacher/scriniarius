@@ -84,7 +84,7 @@ public class DocumentQueries extends TLScriptFunctions {
 	 * @param area
 	 *        The area to look in. Without one, there are no documents.
 	 */
-	@Label("Unfiled documents of an area")
+	@Label("Inbox of an area")
 	@SideEffectFree
 	public static List<TLObject> inbox(@Mandatory TLObject area, @UsesSecurity boolean usesSecurity) {
 		// The database answers too much here, see #31015 in ENGINE-TICKETS.md: only the check below makes it right.

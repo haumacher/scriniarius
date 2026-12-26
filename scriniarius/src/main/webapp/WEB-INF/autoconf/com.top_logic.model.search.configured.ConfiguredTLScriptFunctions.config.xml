@@ -110,8 +110,8 @@
 							<de>Dokument in einen anderen Bereich verschieben</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Moves a document to another area. It leaves its dossiers and loses its correspondent, its tags and the document it is a duplicate of, which belong to the former area; everything else stays. It is then unfiled and has to be read and filed again. If the other area already has the file, the document is not moved.</p>]]></en>
-							<de><![CDATA[<p>Verschiebt ein Dokument in einen anderen Bereich. Es verlässt seine Akten und verliert seinen Korrespondenten, seine Schlagwörter und das Dokument, dessen Duplikat es ist, denn sie gehören zum bisherigen Bereich; alles andere bleibt. Danach ist es nicht abgelegt und muss neu gelesen und abgelegt werden. Hat der andere Bereich die Datei schon, wird das Dokument nicht verschoben.</p>]]></de>
+							<en><![CDATA[<p>Moves a document to another area. It leaves its dossiers and loses its correspondent, its tags and the document it is a duplicate of, which belong to the former area; everything else stays. It is then in the inbox and has to be read and filed again. What a person has decided with <i>Not a duplicate</i> stays decided. If the other area already has the file, the document is not moved.</p>]]></en>
+							<de><![CDATA[<p>Verschiebt ein Dokument in einen anderen Bereich. Es verlässt seine Akten und verliert seinen Korrespondenten, seine Schlagwörter und das Dokument, dessen Duplikat es ist, denn sie gehören zum bisherigen Bereich; alles andere bleibt. Danach liegt es im Eingang und muss neu gelesen und abgelegt werden. Was eine Person mit <i>Kein Duplikat</i> entschieden hat, bleibt entschieden. Hat der andere Bereich die Datei schon, wird das Dokument nicht verschoben.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -782,8 +782,8 @@ Propose a new dossier, a new correspondent or a new tag only if its list is comp
 							<de>Dokument ablegen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Stores what <code>scriniariusRead</code> found in a document: its describing attributes, its correspondent, its tags, its dossiers and the earlier document it is a duplicate of. A document a person put into a dossier keeps that dossier and gets no further one. A correspondent, a tag or a dossier that does not exist yet is created in the area of the document. A reading made before the document was moved to another area is not stored, whether it failed or not, since it is about the former area. A reading with the entry <code>error</code> marks the filing of the document as failed with that message.</p>]]></en>
-							<de><![CDATA[<p>Speichert, was <code>scriniariusRead</code> in einem Dokument gefunden hat: seine beschreibenden Attribute, seinen Korrespondenten, seine Schlagwörter, seine Akten und das frühere Dokument, dessen Duplikat es ist. Ein Dokument, das eine Person in eine Akte gelegt hat, behält diese Akte und bekommt keine weitere. Ein Korrespondent, ein Schlagwort oder eine Akte, die es noch nicht gibt, wird im Bereich des Dokuments angelegt. Eine Lesung aus der Zeit, bevor das Dokument in einen anderen Bereich verschoben wurde, wird nicht gespeichert, ob sie gelang oder nicht, denn sie gilt dem bisherigen Bereich. Eine Lesung mit dem Eintrag <code>error</code> markiert die Ablage des Dokuments mit dieser Meldung als fehlgeschlagen.</p>]]></de>
+							<en><![CDATA[<p>Stores what <code>scriniariusRead</code> found in a document: its describing attributes, its correspondent, its tags, its dossiers and the earlier document it is a duplicate of. A document a person put into a dossier keeps that dossier and gets no further one. Any other document that is a duplicate gets no dossier and stays in the inbox as a possible duplicate, until a person deletes it or decides that it is none; a document that was decided to be none is never taken for one again. A correspondent, a tag or a dossier that does not exist yet is created in the area of the document. A reading made before the document was moved to another area is not stored, whether it failed or not, since it is about the former area. A reading with the entry <code>error</code> marks the filing of the document as failed with that message.</p>]]></en>
+							<de><![CDATA[<p>Speichert, was <code>scriniariusRead</code> in einem Dokument gefunden hat: seine beschreibenden Attribute, seinen Korrespondenten, seine Schlagwörter, seine Akten und das frühere Dokument, dessen Duplikat es ist. Ein Dokument, das eine Person in eine Akte gelegt hat, behält diese Akte und bekommt keine weitere. Jedes andere Dokument, das ein Duplikat ist, bekommt keine Akte und bleibt als vermutetes Duplikat im Eingang, bis eine Person es löscht oder entscheidet, dass es keines ist; ein Dokument, für das so entschieden wurde, gilt nie wieder als Duplikat. Ein Korrespondent, ein Schlagwort oder eine Akte, die es noch nicht gibt, wird im Bereich des Dokuments angelegt. Eine Lesung aus der Zeit, bevor das Dokument in einen anderen Bereich verschoben wurde, wird nicht gespeichert, ob sie gelang oder nicht, denn sie gilt dem bisherigen Bereich. Eine Lesung mit dem Eintrag <code>error</code> markiert die Ablage des Dokuments mit dieser Meldung als fehlgeschlagen.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -827,12 +827,12 @@ Propose a new dossier, a new correspondent or a new tag only if its list is comp
 
   persons = scriniariusMembers().filter(p -> $reading["persons"].filter(name -> $same(label($p), $name)).size() > 0);
 
-  /* The earliest document of the area added before this one that comes from the same correspondent with the same reference number or, without one, the same date and amount. */
+  /* The earliest document of the area added before this one that comes from the same correspondent with the same reference number or, without one, the same date and amount. None, if a person has decided that the document is no duplicate. */
   reference = $reading["reference"];
   date = $day($reading["documentDate"]);
   amount = $reading["amount"];
   added = $document.get(`scriniarius:Document#added`);
-  earlier = if($correspondent == null, null, $correspondent.get(`scriniarius:Correspondent#documents`)
+  earlier = if($correspondent == null || $document.get(`scriniarius:Document#notDuplicate`) == true, null, $correspondent.get(`scriniarius:Correspondent#documents`)
     .filter(d -> $d != $document
       && $d.get(`scriniarius:Document#added`) < $added
       && if($reference == null || $reference == "",
@@ -844,7 +844,9 @@ Propose a new dossier, a new correspondent or a new tag only if its list is comp
   /* A document a person put into a dossier stays there, and only there: the language model describes it, but adds no dossier. The dossiers of an earlier filing are replaced. */
   before = $document.get(`scriniarius:Document#filedDossiers`);
   present = $document.get(`scriniarius:Document#dossiers`).filter(d -> $before.filter(b -> $b == $d).isEmpty());
-  proposed = if($present.isEmpty(), $reading["dossiers"], []);
+  /* A duplicate is left in the inbox for a person to decide, unless a person has already put it into a dossier. */
+  waits = $earlier != null && $present.isEmpty();
+  proposed = if($present.isEmpty() && !$waits, $reading["dossiers"], []);
 
   /* Walks each path from the top dossiers of the area down, creating what is missing. The state is the list of the top dossiers, the created ones included, and the dossiers found so far. */
   filed = $proposed.reduce(
@@ -880,10 +882,81 @@ Propose a new dossier, a new correspondent or a new tag only if its list is comp
   $document.set(`scriniarius:Document#summary`, $reading["summary"]);
   $document.set(`scriniarius:Document#fullText`, $reading["text"]);
   $document.set(`scriniarius:Document#duplicateOf`, $earlier);
-  $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#filed`);
+  $document.set(`scriniarius:Document#filingState`, if($waits, `scriniarius:FilingState#duplicate`, `scriniarius:FilingState#filed`));
   $document.set(`scriniarius:Document#filingMessage`, $reading["hint"]);
   $document;
 }))]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusNotDuplicate">
+						<label>
+							<en>Decide that a document is no duplicate</en>
+							<de>Entscheiden, dass ein Dokument kein Duplikat ist</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Stores that a document is not the duplicate the filing takes it for. It loses the link to the earlier document, has to be read and filed again, and <code>scriniariusFile</code> never takes it for a duplicate again.</p>]]></en>
+							<de><![CDATA[<p>Speichert, dass ein Dokument nicht das Duplikat ist, für das die Ablage es hält. Es verliert den Verweis auf das frühere Dokument, muss neu gelesen und abgelegt werden, und <code>scriniariusFile</code> hält es nie wieder für ein Duplikat.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document that is no duplicate.</en>
+									<de>Das Dokument, das kein Duplikat ist.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  $document.set(`scriniarius:Document#duplicateOf`, null);
+  $document.set(`scriniarius:Document#notDuplicate`, true);
+  $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
+  $document;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusSearch">
+						<label>
+							<en>Search the documents of an area</en>
+							<de>Dokumente eines Bereichs suchen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The documents of an area found by the words and the meaning of a text, in everything a document says, the best first. Without a text, there are none. A document added or changed in the last seconds may be missing.</p>]]></en>
+							<de><![CDATA[<p>Die Dokumente eines Bereichs, die sich nach den Wörtern und der Bedeutung eines Texts finden, in allem, was ein Dokument sagt, das beste zuerst. Ohne Text gibt es keine. Ein Dokument, das in den letzten Sekunden hinzugekommen ist oder geändert wurde, kann fehlen.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="area"
+								mandatory="true"
+								type="scriniarius:Area"
+							>
+								<description>
+									<en>The area to search.</en>
+									<de>Der Bereich, in dem gesucht wird.</de>
+								</description>
+							</parameter>
+							<parameter name="text"
+								type="tl.core:String"
+							>
+								<description>
+									<en>What to look for.</en>
+									<de>Wonach gesucht wird.</de>
+								</description>
+							</parameter>
+							<parameter name="limit"
+								mandatory="true"
+								type="tl.core:Integer"
+							>
+								<description>
+									<en>How many documents to answer at most.</en>
+									<de>Wie viele Dokumente es höchstens sein sollen.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[if($area == null || $text == null || $text.trim().isEmpty(), [],
+  /* The index narrows the search to the area before it counts the hits. It lags behind by seconds, so a document that was just moved is left out here. */
+  searchIndex($text, types: `scriniarius:Document`, filters: { "area": $area }, limit: $limit)
+    .filter(d -> $d.get(`scriniarius:Document#area`) == $area))]]></implementation>
 					</configured-script>
 				</scripts>
 			</instance>

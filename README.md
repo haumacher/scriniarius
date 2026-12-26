@@ -11,8 +11,10 @@ it into the right dossier. Nothing has to be sorted by hand.
 
 - **Scan and upload.** One page, a whole stack from a document feeder as one document, or a pile of
   separate papers in one go.
-- **Find things again.** Search by what a document says, not only by its title, or ask the built-in
-  assistant.
+- **Find things again.** The search looks at what a document says, not only at its title: by words and,
+  with the language model for the search installed, by meaning. Or ask the built-in assistant.
+- **Not file a paper twice.** What looks like a duplicate waits in the inbox until you delete it or say that it
+  is none.
 - **Keep matters together.** Dossiers such as "Contracts / Electricity" or "Taxes / 2026" collect what
   belongs together. A document can be in several of them.
 - **Not miss a date.** Payments due, notice periods and expiring documents are listed in one place.
@@ -41,6 +43,20 @@ them; only you and the administrators see them. Your password keeps working.
 
 Passkeys need HTTPS and the public address of the application, see
 [doc/debian.md](doc/debian.md#passkeys).
+
+## Finding documents
+
+The navigation leads to the tasks: the inbox with everything that is in no dossier yet, the dossiers, the
+search, the dates. *Search* finds the documents of the current area by their content and shows the best 200
+hits, the best first. The text can be a few words or, in double quotes, a phrase.
+
+## Duplicates
+
+A document with the same correspondent and reference number as an earlier one, or the same correspondent, date
+and amount, may be the same paper once more. It is described, but gets no dossier: it stays in the inbox as a
+*possible duplicate*. *Open original* shows the earlier document. Then delete the new one, or choose *Not a
+duplicate*: it is filed, and never taken for a duplicate again, not even in another area. A document
+you have put into a dossier yourself stays there.
 
 ## Areas
 
@@ -78,7 +94,7 @@ example for Samba.
 A scanner that stores its scans over SFTP can send them to Scriniarius itself. The administrator
 switches this on with the variable `tl_sftp_port` and gives each scanner an access of its own in
 *Administration - Access control - Scan accesses*: with a name to sign in with, the area its scans go to, and
-a password or the public key of the scanner. What the scanner stores arrives in that area under *Unfiled* and
+a password or the public key of the scanner. What the scanner stores arrives in the inbox of that area and
 is filed there; it can add files, but neither read nor change anything. Once the access is deleted, the scanner
 can store nothing more.
 [doc/debian.md](doc/debian.md#scanners-that-store-over-sftp) describes it.
@@ -92,7 +108,7 @@ and in it the dossiers as folders and the documents as files. With a token for r
 with a token for changing it works on the archive:
 
 - A PDF or image put into the folder **Inbox** of an area becomes a document that is read and filed. Once
-  filed, it is found in its dossier; what could not be filed stays in the inbox.
+  filed, it is found in its dossier; what could not be filed or may be a duplicate stays in the inbox.
 - A file put into the folder of a **dossier** becomes a document of that dossier. It is read and
   described, but stays where it was put.
 - Moving a document moves it to the other dossier; moved into the inbox, it is filed anew.

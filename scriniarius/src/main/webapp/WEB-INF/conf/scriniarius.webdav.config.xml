@@ -22,7 +22,8 @@
 
 	- "create-file": a PDF or image put into a dossier becomes a document of that dossier; the
 	  language model describes it and leaves it there. A file put into the inbox becomes a document
-	  the language model files, after which it is found in its dossier. A file the area already
+	  the language model files, after which it is found in its dossier; a possible duplicate stays in
+	  the inbox. A file the area already
 	  has creates nothing: the document it is gets the dossier as a further one. "Added by" stays
 	  empty for a file that no user has put there.
 	- "write-file": new content replaces the file of a document.

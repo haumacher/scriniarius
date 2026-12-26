@@ -28,8 +28,8 @@
 			init="$area"
 			inputs="area"
 		/>
-		<!-- The number of documents of the area in no dossier, the badge of the "unfiled" item. -->
-		<derived-channel name="unfiledCount"
+		<!-- The number of documents of the area in no dossier, the badge of the "inbox" item. -->
+		<derived-channel name="inboxCount"
 			expr="scriniariusInbox($area).size()"
 			inputs="area"
 			observed-types="scriniarius:Document"
@@ -94,17 +94,17 @@
 		</header-collapsed>
 		<items>
 			<section id="application">
-				<nav-item id="unfiled"
-					badge="unfiledCount"
+				<nav-item id="inbox"
+					badge="inboxCount"
 					icon="css:bi bi-inbox"
 				>
 					<label>
-						<en>Unfiled</en>
-						<de>Nicht abgelegt</de>
+						<en>Inbox</en>
+						<de>Eingang</de>
 					</label>
 					<switch input="area">
 						<case test="$area != null">
-							<view-ref view="scriniarius/unfiled.view.xml">
+							<view-ref view="scriniarius/inbox.view.xml">
 								<bind
 									channel="area"
 									to="area"
@@ -137,16 +137,16 @@
 						</default>
 					</switch>
 				</nav-item>
-				<nav-item id="documents"
-					icon="css:bi bi-files"
+				<nav-item id="search"
+					icon="css:bi bi-search"
 				>
 					<label>
-						<en>Documents</en>
-						<de>Dokumente</de>
+						<en>Search</en>
+						<de>Suche</de>
 					</label>
 					<switch input="area">
 						<case test="$area != null">
-							<view-ref view="scriniarius/documents.view.xml">
+							<view-ref view="scriniarius/search.view.xml">
 								<bind
 									channel="area"
 									to="area"
@@ -168,27 +168,6 @@
 					<switch input="area">
 						<case test="$area != null">
 							<view-ref view="scriniarius/deadlines.view.xml">
-								<bind
-									channel="area"
-									to="area"
-								/>
-							</view-ref>
-						</case>
-						<default>
-							<view-ref view="scriniarius/no-area.view.xml"/>
-						</default>
-					</switch>
-				</nav-item>
-				<nav-item id="duplicates"
-					icon="css:bi bi-copy"
-				>
-					<label>
-						<en>Duplicates</en>
-						<de>Duplikate</de>
-					</label>
-					<switch input="area">
-						<case test="$area != null">
-							<view-ref view="scriniarius/duplicates.view.xml">
 								<bind
 									channel="area"
 									to="area"

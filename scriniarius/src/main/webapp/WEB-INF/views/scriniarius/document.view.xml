@@ -3,8 +3,8 @@
 <!--
 	The document in the "document" channel: its describing attributes in a form beside the preview
 	of its file - a picture in the image element, a PDF file in the PDF viewer - with the commands
-	acting on it: scanning a further page, having it read and filed again, moving it to another area,
-	deleting it.
+	acting on it: scanning a further page, deciding that it is no duplicate, having it read and filed
+	again, moving it to another area, deleting it.
 -->
 <view>
 	<channels>
@@ -69,6 +69,51 @@
 									<write-channel name="document"/>
 								</with-result>
 							</execute-script>
+						</generic-command>
+						<generic-command
+							image="css:bi bi-check2-circle"
+							inputs="document"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Not a duplicate</en>
+								<de>Kein Duplikat</de>
+							</label>
+							<tooltip>
+								<en>Not a duplicate: file the document, and never take it for one again</en>
+								<de>Kein Duplikat: das Dokument ablegen und nie wieder für eines halten</de>
+							</tooltip>
+							<executability>
+								<visible-if expr="$document != null and ($document.get(`scriniarius:Document#duplicateOf`) != null or $document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#duplicate`)"/>
+							</executability>
+							<with-transaction>
+								<commitMessage>
+									<en>Decided that the document is no duplicate.</en>
+									<de>Entschieden, dass das Dokument kein Duplikat ist.</de>
+								</commitMessage>
+								<execute-script function="scriniariusNotDuplicate($document)"/>
+							</with-transaction>
+							<start-job job="filing">
+								<function><![CDATA[{
+				$job.jobMessage(#('The document is being read.'@en, 'Das Dokument wird gelesen.'@de));
+				pages = $document.get(`scriniarius:Document#pages`).size();
+				reading = scriniariusRead($document);
+				{ "pages": $pages, "reading": $reading };
+			}]]></function>
+								<with-result as="read">
+									<with-transaction>
+										<commitMessage>
+											<en>Filed document.</en>
+											<de>Dokument abgelegt.</de>
+										</commitMessage>
+										<execute-script function="if($read['pages'] == $document.get(`scriniarius:Document#pages`).size(), scriniariusFile($document, $read['reading']), $document)"/>
+									</with-transaction>
+									<write-channel
+										clear="true"
+										name="filing"
+									/>
+								</with-result>
+							</start-job>
 						</generic-command>
 						<generic-command key="F8"
 							image="css:bi bi-file-earmark-plus"
@@ -233,18 +278,18 @@
 							<de>Das Dokument konnte nicht gelesen und abgelegt werden.</de>
 						</title>
 					</alert>
-					<!-- The document is filed, but without the dates named here. Closing the message settles it. -->
+					<!-- The document is read, but without the dates named here. Closing the message settles it. -->
 					<alert
 						closable="true"
 						inputs="document"
 						message-expr="$document.get(`scriniarius:Document#filingMessage`)"
 						observed-types="scriniarius:Document"
 						severity="warning"
-						visible-if="$document != null and $document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#filed` and $document.get(`scriniarius:Document#filingMessage`) != null"
+						visible-if="$document != null and ($document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#filed` or $document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#duplicate`) and $document.get(`scriniarius:Document#filingMessage`) != null"
 					>
 						<title>
-							<en>The document is filed, but these dates could not be read. Please enter them yourself.</en>
-							<de>Das Dokument ist abgelegt, aber diese Datumsangaben waren nicht lesbar. Bitte tragen Sie sie selbst ein.</de>
+							<en>These dates could not be read. Please enter them yourself.</en>
+							<de>Diese Datumsangaben waren nicht lesbar. Bitte tragen Sie sie selbst ein.</de>
 						</title>
 						<on-dismiss>
 							<with-transaction>
