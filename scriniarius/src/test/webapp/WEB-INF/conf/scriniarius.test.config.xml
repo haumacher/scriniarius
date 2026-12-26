@@ -7,7 +7,8 @@
 	<services>
 		<!--
 			The tests of the filing run without a language model and without a key: a scripted
-			provider answers with what the test wrote and records what it was asked.
+			provider answers with what the test wrote and records what it was asked. Nothing says that it
+			reads images, so of a PDF it gets the text only.
 		-->
 		<config service-class="com.top_logic.ai.core.provider.LLMProviderService"
 			config:override="true"
@@ -17,6 +18,7 @@
 					<provider class="com.top_logic.ai.core.provider.ScriptedProvider"
 						models="scripted-model"
 						name="scripted"
+						pdf-input="convert"
 					/>
 				</providers>
 				<model-catalog>
