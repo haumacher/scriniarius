@@ -21,84 +21,91 @@
 			observed-types="scriniarius:Document"
 		/>
 	</channels>
-	<adaptive-detail selection="document">
-		<home-label>
-			<en>Search</en>
-			<de>Suche</de>
-		</home-label>
-		<selector
-			min-size="320"
-			size="38"
-		>
-			<panel
-				fill="true"
-				maximizable="true"
-				minimizable="true"
+	<stack>
+		<!-- What Albert is told the user has open. -->
+		<feed-channel
+			channel="window:pageSelection"
+			inputs="document, area"
+		/>
+		<adaptive-detail selection="document">
+			<home-label>
+				<en>Search</en>
+				<de>Suche</de>
+			</home-label>
+			<selector
+				min-size="320"
+				size="38"
 			>
-				<title>
-					<en>Search</en>
-					<de>Suche</de>
-				</title>
-				<inset inset-size="compact">
-					<stack gap="compact">
-						<value-input
-							clearable="true"
-							debounce="300ms"
-							icon="css:bi bi-search"
-							label-position="hide-label"
-							type="tl.core:String"
-							value="text"
-						>
-							<label>
-								<en>Search text</en>
-								<de>Suchtext</de>
-							</label>
-							<placeholder>
-								<en>What is the document about?</en>
-								<de>Worum geht es in dem Dokument?</de>
-							</placeholder>
-						</value-input>
-						<visible-if
-							expr="$hits.size() > 200"
-							input="hits"
-						>
-							<text tone="helper">
-								<label>
-									<en>There are more hits. Please search more precisely.</en>
-									<de>Es gibt weitere Treffer. Bitte suchen Sie genauer.</de>
-								</label>
-							</text>
-						</visible-if>
-					</stack>
-				</inset>
-				<table
-					fixed-columns="1"
-					inputs="hits"
-					observed-types="scriniarius:Document"
-					selection="document"
-					types="scriniarius:Document"
+				<panel
+					fill="true"
+					maximizable="true"
+					minimizable="true"
 				>
-					<columns>
-						<column attribute="name"/>
-						<column attribute="documentDate"/>
-						<column attribute="kind"/>
-						<column attribute="correspondent"/>
-						<column attribute="dossiers"/>
-						<column attribute="amount"/>
-						<column attribute="filingState"/>
-						<column attribute="added"/>
-					</columns>
-					<rows>if($hits.size() > 200, $hits.subList(0, 200), $hits)</rows>
-				</table>
-			</panel>
-		</selector>
-		<detail>
-			<view-ref view="scriniarius/document.view.xml">
-				<bind
-					channel="document"
-					to="document"
-				/>
-			</view-ref>
-		</detail>
-	</adaptive-detail>
+					<title>
+						<en>Search</en>
+						<de>Suche</de>
+					</title>
+					<inset inset-size="compact">
+						<stack gap="compact">
+							<value-input
+								clearable="true"
+								debounce="300ms"
+								icon="css:bi bi-search"
+								label-position="hide-label"
+								type="tl.core:String"
+								value="text"
+							>
+								<label>
+									<en>Search text</en>
+									<de>Suchtext</de>
+								</label>
+								<placeholder>
+									<en>What is the document about?</en>
+									<de>Worum geht es in dem Dokument?</de>
+								</placeholder>
+							</value-input>
+							<visible-if
+								expr="$hits.size() > 200"
+								input="hits"
+							>
+								<text tone="helper">
+									<label>
+										<en>There are more hits. Please search more precisely.</en>
+										<de>Es gibt weitere Treffer. Bitte suchen Sie genauer.</de>
+									</label>
+								</text>
+							</visible-if>
+						</stack>
+					</inset>
+					<table
+						fixed-columns="1"
+						inputs="hits"
+						observed-types="scriniarius:Document"
+						selection="document"
+						types="scriniarius:Document"
+					>
+						<columns>
+							<column attribute="name"/>
+							<column attribute="documentDate"/>
+							<column attribute="kind"/>
+							<column attribute="correspondent"/>
+							<column attribute="dossiers"/>
+							<column attribute="amount"/>
+							<column attribute="filingState"/>
+							<column attribute="added"/>
+						</columns>
+						<rows>if($hits.size() > 200, $hits.subList(0, 200), $hits)</rows>
+					</table>
+				</panel>
+			</selector>
+			<detail>
+				<view-ref view="scriniarius/document.view.xml">
+					<bind
+						channel="document"
+						to="document"
+					/>
+				</view-ref>
+			</detail>
+		</adaptive-detail>
+	</stack>
 </view>

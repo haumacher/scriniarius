@@ -23,141 +23,148 @@
 			<expr><![CDATA[if($selected == null, [], recursion($selected, d -> $d.get(`scriniarius:Dossier#children`)).map(d -> $d.get(`scriniarius:Dossier#documents`)).flatten().toSet())]]></expr>
 		</derived-channel>
 	</channels>
-	<adaptive-detail selection="selected">
-		<home-label>
-			<en>Dossiers</en>
-			<de>Akten</de>
-		</home-label>
-		<selector
-			min-size="260"
-			size="24"
-		>
-			<panel
-				fill="true"
-				minimizable="true"
+	<stack>
+		<!-- What Albert is told the user has open. -->
+		<feed-channel
+			channel="window:pageSelection"
+			inputs="document, selected, area"
+		/>
+		<adaptive-detail selection="selected">
+			<home-label>
+				<en>Dossiers</en>
+				<de>Akten</de>
+			</home-label>
+			<selector
+				min-size="260"
+				size="24"
 			>
-				<title>
-					<en>Dossiers</en>
-					<de>Akten</de>
-				</title>
-				<commands>
-					<generic-command
-						clique="more"
-						image="css:bi bi-folder-symlink"
-						placement="TOOLBAR"
-					>
-						<label>
-							<en>Open in the file manager</en>
-							<de>Im Dateimanager öffnen</de>
-						</label>
-						<tooltip>
-							<en>See the dossiers and documents as folders and files in the file manager of your computer, and put files into them there</en>
-							<de>Die Akten und Dokumente als Ordner und Dateien im Dateimanager Ihres Rechners ansehen und dort Dateien hineinlegen</de>
-						</tooltip>
-						<execute-script function="webdavInvitation(false, false)">
-							<with-result>
-								<open-dialog
-									bind-input-to="model"
-									dialog-view="webdav/open.view.xml"
-								/>
-							</with-result>
-						</execute-script>
-					</generic-command>
-					<generic-command
-						clique="more"
-						image="css:bi bi-input-cursor-text"
-						placement="TOOLBAR"
-					>
-						<label>
-							<en>File names</en>
-							<de>Dateinamen</de>
-						</label>
-						<tooltip>
-							<en>Say how the files of your documents are called in the file manager, e.g. with the date in front</en>
-							<de>Festlegen, wie die Dateien Ihrer Dokumente im Dateimanager heißen, z. B. mit dem Datum vorn</de>
-						</tooltip>
-						<open-dialog dialog-view="scriniarius/file-names.view.xml"/>
-					</generic-command>
-					<generic-command
-						image="css:bi bi-plus-lg"
-						inputs="area, selected as parent"
-						placement="TOOLBAR"
-					>
-						<label>
-							<en>New dossier</en>
-							<de>Neue Akte</de>
-						</label>
-						<access>
-							<create type="scriniarius:Dossier"/>
-						</access>
-						<execute-script>
-							<function><![CDATA[{
+				<panel
+					fill="true"
+					minimizable="true"
+				>
+					<title>
+						<en>Dossiers</en>
+						<de>Akten</de>
+					</title>
+					<commands>
+						<generic-command
+							clique="more"
+							image="css:bi bi-folder-symlink"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Open in the file manager</en>
+								<de>Im Dateimanager öffnen</de>
+							</label>
+							<tooltip>
+								<en>See the dossiers and documents as folders and files in the file manager of your computer, and put files into them there</en>
+								<de>Die Akten und Dokumente als Ordner und Dateien im Dateimanager Ihres Rechners ansehen und dort Dateien hineinlegen</de>
+							</tooltip>
+							<execute-script function="webdavInvitation(false, false)">
+								<with-result>
+									<open-dialog
+										bind-input-to="model"
+										dialog-view="webdav/open.view.xml"
+									/>
+								</with-result>
+							</execute-script>
+						</generic-command>
+						<generic-command
+							clique="more"
+							image="css:bi bi-input-cursor-text"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>File names</en>
+								<de>Dateinamen</de>
+							</label>
+							<tooltip>
+								<en>Say how the files of your documents are called in the file manager, e.g. with the date in front</en>
+								<de>Festlegen, wie die Dateien Ihrer Dokumente im Dateimanager heißen, z. B. mit dem Datum vorn</de>
+							</tooltip>
+							<open-dialog dialog-view="scriniarius/file-names.view.xml"/>
+						</generic-command>
+						<generic-command
+							image="css:bi bi-plus-lg"
+							inputs="area, selected as parent"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>New dossier</en>
+								<de>Neue Akte</de>
+							</label>
+							<access>
+								<create type="scriniarius:Dossier"/>
+							</access>
+							<execute-script>
+								<function><![CDATA[{
 draft = new(`scriniarius:Dossier`, transient: true);
 $draft.set(`scriniarius:Dossier#area`, $area);
 $draft.set(`scriniarius:Dossier#parent`, $parent);
 $draft;
 }]]></function>
-							<with-result>
-								<open-dialog
-									bind-input-to="model"
-									close-on-backdrop="false"
-									dialog-view="scriniarius/create-dossier.view.xml"
-								>
-									<bind
-										channel="selection"
-										to="selected"
-									/>
-								</open-dialog>
-							</with-result>
-						</execute-script>
-					</generic-command>
-				</commands>
-				<tree
-					inputs="area"
-					observed-types="scriniarius:Dossier"
-					selection="selected"
+								<with-result>
+									<open-dialog
+										bind-input-to="model"
+										close-on-backdrop="false"
+										dialog-view="scriniarius/create-dossier.view.xml"
+									>
+										<bind
+											channel="selection"
+											to="selected"
+										/>
+									</open-dialog>
+								</with-result>
+							</execute-script>
+						</generic-command>
+					</commands>
+					<tree
+						inputs="area"
+						observed-types="scriniarius:Dossier"
+						selection="selected"
+					>
+						<root>`scriniarius:Dossier`</root>
+						<children><![CDATA[if($node == `scriniarius:Dossier`, $area.get(`scriniarius:Area#dossiers`).filter(d -> $d.get(`scriniarius:Dossier#parent`) == null), $node.get(`scriniarius:Dossier#children`)).sort((d -> $d.get(`scriniarius:Dossier#name`)).comparator())]]></children>
+						<parents><![CDATA[if($node == `scriniarius:Dossier`, null, { parent = $node.get(`scriniarius:Dossier#parent`); if($parent == null, `scriniarius:Dossier`, $parent); })]]></parents>
+					</tree>
+				</panel>
+			</selector>
+			<detail>
+				<adaptive-detail
+					detail-display="drawer"
+					drawer-size="980"
+					selection="document"
 				>
-					<root>`scriniarius:Dossier`</root>
-					<children><![CDATA[if($node == `scriniarius:Dossier`, $area.get(`scriniarius:Area#dossiers`).filter(d -> $d.get(`scriniarius:Dossier#parent`) == null), $node.get(`scriniarius:Dossier#children`)).sort((d -> $d.get(`scriniarius:Dossier#name`)).comparator())]]></children>
-					<parents><![CDATA[if($node == `scriniarius:Dossier`, null, { parent = $node.get(`scriniarius:Dossier#parent`); if($parent == null, `scriniarius:Dossier`, $parent); })]]></parents>
-				</tree>
-			</panel>
-		</selector>
-		<detail>
-			<adaptive-detail
-				detail-display="drawer"
-				drawer-size="980"
-				selection="document"
-			>
-				<selector>
-					<view-ref view="scriniarius/document-list.view.xml">
-						<bind
-							channel="area"
-							to="area"
-						/>
-						<bind
-							channel="rows"
-							to="rows"
-						/>
-						<bind
-							channel="selection"
-							to="document"
-						/>
-						<bind
-							channel="dossier"
-							to="selected"
-						/>
-					</view-ref>
-				</selector>
-				<detail>
-					<view-ref view="scriniarius/document.view.xml">
-						<bind
-							channel="document"
-							to="document"
-						/>
-					</view-ref>
-				</detail>
-			</adaptive-detail>
-		</detail>
-	</adaptive-detail>
+					<selector>
+						<view-ref view="scriniarius/document-list.view.xml">
+							<bind
+								channel="area"
+								to="area"
+							/>
+							<bind
+								channel="rows"
+								to="rows"
+							/>
+							<bind
+								channel="selection"
+								to="document"
+							/>
+							<bind
+								channel="dossier"
+								to="selected"
+							/>
+						</view-ref>
+					</selector>
+					<detail>
+						<view-ref view="scriniarius/document.view.xml">
+							<bind
+								channel="document"
+								to="document"
+							/>
+						</view-ref>
+					</detail>
+				</adaptive-detail>
+			</detail>
+		</adaptive-detail>
+	</stack>
 </view>

@@ -7,9 +7,13 @@
 	the shell. The pages show one area of the archive, which a user with access to several chooses in
 	the header of the sidebar, in place of the name of the application.
 
-	The item "albert" shows the chat page of the assistant Albert that tl-chat ships
-	(tl-chat/albert.view.xml). To change the page, write a same-path overlay
-	views/tl-chat/albert.view.xml, see the developer article ai/adding-albert.
+	The dock in the footer of the shell shows, over every page, the chat page of the assistant Albert
+	that tl-chat ships (tl-chat/albert.view.xml). To change that page, write a same-path overlay
+	views/tl-chat/albert.view.xml, see the developer article ai/adding-albert. Albert is told what the
+	page behind the dock has open: a page of the application section writes its selected object, and
+	the area while none is selected, to the window channel "pageSelection" with <feed-channel>. The
+	views it embeds write nothing. The Albert view names no help page: the help button leads to the
+	help of the page behind the dock, also while the dock is open.
 -->
 <view xmlns:config="http://www.top-logic.com/ns/config/6.0">
 	<channels>
@@ -34,7 +38,54 @@
 			inputs="area"
 			observed-types="scriniarius:Document"
 		/>
+		<!-- The open chat with Albert, which stays when the page changes. -->
+		<channel name="chatSession"
+			init="chatNew()"
+		/>
+		<!-- What is new in the side rail of the chat, the badge of the dock. -->
+		<channel name="albertBadge"/>
+		<!-- Whether the dock is open. -->
+		<channel name="albertOpen"/>
 	</channels>
+	<app-shell>
+		<window-channels>
+			<!-- What the page on screen has open, written by the pages with <feed-channel>. -->
+			<channel name="pageSelection"/>
+		</window-channels>
+		<footer>
+			<!-- Not higher, so that the open dock leaves the app bar free, with the help button in it. -->
+			<chat-dock
+				badge="albertBadge"
+				height="75%"
+				icon="css:bi bi-stars"
+				input="chatSession"
+				open-channel="albertOpen"
+			>
+				<label>
+					<en>Albert</en>
+					<de>Albert</de>
+				</label>
+				<view-ref view="tl-chat/albert.view.xml">
+					<bind
+						channel="chatSession"
+						to="chatSession"
+					/>
+					<bind
+						channel="contextObject"
+						to="window:pageSelection"
+					/>
+					<bind
+						channel="railBadge"
+						to="albertBadge"
+					/>
+					<bind
+						channel="chatShown"
+						to="albertOpen"
+					/>
+				</view-ref>
+			</chat-dock>
+		</footer>
+	</app-shell>
 	<sidebar config:ref="sidebar">
 		<header config:override="true">
 			<switch input="areas">
@@ -228,16 +279,12 @@
 						<en>Scanners</en>
 						<de>Scanner</de>
 					</label>
-					<view-ref view="scan/scanners.view.xml"/>
-				</nav-item>
-				<nav-item id="albert"
-					icon="css:bi bi-chat-dots"
-				>
-					<label>
-						<en>Albert</en>
-						<de>Albert</de>
-					</label>
-					<view-ref view="tl-chat/albert.view.xml"/>
+					<view-ref view="scan/scanners.view.xml">
+						<bind
+							channel="area"
+							to="area"
+						/>
+					</view-ref>
 				</nav-item>
 			</section>
 		</items>
