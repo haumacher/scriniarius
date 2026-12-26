@@ -160,25 +160,29 @@ log says so once, and files are taken as soon as it is there. A directory outsid
 `/var/lib/scriniarius` needs write access for Tomcat: `sudo systemctl edit tomcat10` with
 `ReadWritePaths=<directory>` in the section `[Service]`, effective at Tomcat's next start.
 
-In the directory, Scriniarius creates a folder for each user, named like the login name. What is put
-into `/var/lib/scriniarius/inbox/anna` goes to the inbox of `anna`, like a file this user uploads, and is
-read and filed. A login name that starts with a dot or contains `/` or `\` gets no folder; the log names
-it.
+In the directory, Scriniarius creates a folder for each area, named like the area. What is put into
+`/var/lib/scriniarius/inbox/Archiv` goes to the inbox of the area "Archiv", and is read and filed. Nobody is named as
+the one who added the document. An area that is renamed gets a new folder: the share of the scanner has to be changed
+as well.
 
 - The directory is checked every 5 seconds. A file is taken when it has not changed for 30 seconds,
   and deleted once it is stored. The deletion does not wait for the filing.
 - A file that is neither a PDF nor an image, or is larger than 100 MB, is moved to the folder
-  `rejected` in the folder of the user. The log has the reason. The extension of the name tells what
+  `rejected` in the folder of the area. The log has the reason. The extension of the name tells what
   a file is, so the scanner has to store with one, e.g. `.pdf`.
 - After any other failure the file stays and is tried again. The log has the failure once.
 - Subfolders, symbolic links, empty and hidden files and files ending in `.part` or `.tmp` are left
-  alone, and so is the folder of a deleted user.
+  alone.
+- A folder that is not named like an area is left alone with all files in it, e.g. after its area was renamed or
+  deleted. The log names it once. This is also what becomes of the folders of the users that a version
+  before the areas has made: move the files in them to the folder of an area, and change the shares. Before
+  creating an area named like a login name, empty the old folder of that user: its files would go to that area.
 
-A Samba share for each user, in `/etc/samba/smb.conf`:
+A Samba share for each area, in `/etc/samba/smb.conf`:
 
 ```ini
-[scan-anna]
-   path = /var/lib/scriniarius/inbox/anna
+[scan-family]
+   path = /var/lib/scriniarius/inbox/Family
    valid users = smb-scan
    read only = no
    force user = tomcat
@@ -194,9 +198,9 @@ sudo smbpasswd -a smb-scan
 sudo systemctl reload smbd
 ```
 
-A scanner with several buttons gets a share for each user: the first button stores into `scan-anna`,
-the second into `scan-ben`, and each scan arrives in the inbox of the user whose button was pressed.
-Whoever can write to a share adds documents in the name of that user.
+A scanner with several buttons gets a share for each area: the first button stores into `scan-family`,
+the second into `scan-company`, and each scan arrives in the inbox of the area whose button was pressed.
+Whoever can write to a share adds documents to that area, with or without being a member.
 
 ### Scanners that store over SFTP
 
@@ -223,8 +227,8 @@ their own scanners there:
    store nothing more, not even over a connection that is still open.
 
 Neither the password of the account nor an access token signs in here, and the password of an access is
-good for nothing else. What the scanner stores goes to the inbox of the user, like a file this user
-uploads, and is read and filed:
+good for nothing else. What the scanner stores goes to the inbox of the area the user currently works in
+(chosen at the top of the sidebar), like a file this user uploads, and is read and filed:
 
 - The folder does not matter: every folder exists, and all of them lead to the inbox. A listing shows
   only what was sent in the same connection. Nothing can be read, changed or deleted.
@@ -233,7 +237,7 @@ uploads, and is read and filed:
 - The scanner is told of a failure for a file that is neither a PDF nor an image, or is larger than
   100 MB, and for every other file that could not be stored. The log has the reason.
 - A name for the time of the transfer, renamed afterwards, is no problem; an empty file is ignored; a file
-  the archive already has is not added again.
+  the area already has is not added again.
 - After three wrong attempts to sign in, the connection is closed. The log names the login name and
   the address. A program that offers several keys one after the other, as `sftp` does with the keys of an
   agent, uses up the attempts: `sftp -o IdentitiesOnly=yes -i <key> -P 2222 anna@<host>`.
@@ -257,7 +261,7 @@ their own account, and the scanner gets a profile for each of them.
 
 To sign in with a key instead, let the scanner make a key pair, export its public key, and paste it when
 creating the access. One key serves both buttons: Anna and Ben each paste it into an access of their
-own, and the login name decides whose inbox the scan goes to. If the scanner checks the server, import the
+own, and the login name decides into whose current area the scan goes. If the scanner checks the server, import the
 downloaded key of the server in the type it is set to.
 
 ## Moving an archive from a development checkout
@@ -311,6 +315,17 @@ five.
 `context.xml` is a conffile: an upgrade whose package changes it and finds it changed by the
 administrator asks as dpkg does for every conffile; `apt-get -o Dpkg::Options::=--force-confold`
 keeps it without asking.
+
+### From a version without areas
+
+Everything there is goes into the area "Archiv", which is open to all users. **The members of the dossiers are
+given up**, since only an area decides on access. If there were any, the log has a warning with the number of
+these dossiers, which are open to all users from then on. To keep others out, name the members of the area, or
+create an area for these documents and move them there (README, "Areas").
+
+The files in the folders of the users below `tl_inbox_dir` are left where they are (see
+[Scanners that store into a network folder](#scanners-that-store-into-a-network-folder)), and ScanMe has to be
+connected again: its former connection leads to a folder that no longer exists.
 
 ### Going back to a backup
 

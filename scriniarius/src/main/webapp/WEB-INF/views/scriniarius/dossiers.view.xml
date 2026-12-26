@@ -1,13 +1,21 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	The dossiers as a tree and, beside it, the documents of the selected dossier, those of its
+	The dossiers of the area as a tree and, beside it, the documents of the selected dossier, those of its
 	sub-dossiers included. A selected document opens over the list.
 -->
 <view>
 	<channels>
-		<channel name="selected"/>
-		<channel name="document"/>
+		<!-- The area shown. Another one starts the page over. -->
+		<channel name="area"/>
+		<channel name="selected"
+			init="null"
+			inputs="area"
+		/>
+		<channel name="document"
+			init="null"
+			inputs="area"
+		/>
 		<derived-channel name="rows"
 			inputs="selected"
 			observed-types="scriniarius:Document,scriniarius:Dossier"
@@ -72,7 +80,7 @@
 					</generic-command>
 					<generic-command
 						image="css:bi bi-plus-lg"
-						inputs="selected as parent"
+						inputs="area, selected as parent"
 						placement="TOOLBAR"
 					>
 						<label>
@@ -85,6 +93,7 @@
 						<execute-script>
 							<function><![CDATA[{
 draft = new(`scriniarius:Dossier`, transient: true);
+$draft.set(`scriniarius:Dossier#area`, $area);
 $draft.set(`scriniarius:Dossier#parent`, $parent);
 $draft;
 }]]></function>
@@ -104,11 +113,12 @@ $draft;
 					</generic-command>
 				</commands>
 				<tree
+					inputs="area"
 					observed-types="scriniarius:Dossier"
 					selection="selected"
 				>
 					<root>`scriniarius:Dossier`</root>
-					<children><![CDATA[if($node == `scriniarius:Dossier`, all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#parent`) == null), $node.get(`scriniarius:Dossier#children`)).sort((d -> $d.get(`scriniarius:Dossier#name`)).comparator())]]></children>
+					<children><![CDATA[if($node == `scriniarius:Dossier`, $area.get(`scriniarius:Area#dossiers`).filter(d -> $d.get(`scriniarius:Dossier#parent`) == null), $node.get(`scriniarius:Dossier#children`)).sort((d -> $d.get(`scriniarius:Dossier#name`)).comparator())]]></children>
 					<parents><![CDATA[if($node == `scriniarius:Dossier`, null, { parent = $node.get(`scriniarius:Dossier#parent`); if($parent == null, `scriniarius:Dossier`, $parent); })]]></parents>
 				</tree>
 			</panel>
@@ -121,6 +131,10 @@ $draft;
 			>
 				<selector>
 					<view-ref view="scriniarius/document-list.view.xml">
+						<bind
+							channel="area"
+							to="area"
+						/>
 						<bind
 							channel="rows"
 							to="rows"

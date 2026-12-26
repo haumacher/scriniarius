@@ -7,6 +7,7 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import junit.extensions.TestSetup;
 import junit.framework.Test;
@@ -17,17 +18,38 @@ import test.com.top_logic.PersonManagerSetup;
 import test.com.top_logic.basic.module.ServiceTestSetup;
 import test.com.top_logic.knowledge.wrap.person.TestPerson;
 
+import com.top_logic.ai.core.message.ToolCall;
+import com.top_logic.ai.core.message.ToolResultMessage;
+import com.top_logic.ai.core.message.ToolState;
+import com.top_logic.ai.core.provider.ProviderRequest;
+import com.top_logic.ai.core.provider.ScriptedModel.Reply;
+import com.top_logic.ai.core.provider.ScriptedProvider;
 import com.top_logic.ai.core.agent.AgentRuntimeService;
 import com.top_logic.ai.core.security.AiToolAccessService;
+import com.top_logic.basic.BufferingProtocol;
 import com.top_logic.basic.config.ConfigurationException;
+import com.top_logic.basic.config.PolymorphicConfiguration;
+import com.top_logic.basic.config.SimpleInstantiationContext;
 import com.top_logic.basic.io.FileUtilities;
 import com.top_logic.basic.module.BasicRuntimeModule;
+import com.top_logic.basic.thread.ThreadContext;
+import com.top_logic.element.meta.AssociationStorage;
+import com.top_logic.element.meta.AttributeOperations;
+import com.top_logic.element.meta.kbbased.WrapperMetaAttributeUtil;
+import com.top_logic.knowledge.objects.KnowledgeAssociation;
 import com.top_logic.knowledge.service.KnowledgeBase;
 import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.service.Transaction;
+import com.top_logic.knowledge.service.migration.MigrationConfig;
+import com.top_logic.knowledge.service.migration.MigrationService;
+import com.top_logic.knowledge.service.migration.MigrationUtil;
+import com.top_logic.knowledge.service.migration.StartupAction;
+import com.top_logic.knowledge.service.migration.Version;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.knowledge.wrap.person.PersonManager;
 import com.top_logic.layout.provider.LabelProviderService;
+import com.top_logic.model.TLObject;
+import com.top_logic.model.TLStructuredTypePart;
 import com.top_logic.model.search.expr.config.ExprFormat;
 import com.top_logic.model.search.expr.query.Args;
 import com.top_logic.model.search.expr.query.QueryExecutor;
@@ -43,7 +65,7 @@ import com.top_logic.util.model.ModelService;
  *
  * <p>
  * The tests of a module share one knowledge base, and the filing looks at the whole archive.
- * Each test therefore starts with {@link #clearArchive()}.
+ * Each test therefore starts with {@link #clearArchive()}, which leaves one area open to all.
  * </p>
  */
 final class FilingFixture {
@@ -56,6 +78,9 @@ final class FilingFixture {
 
 	/** The name of the group every user of the archive belongs to, see the role rules. */
 	private static final String USERS = "user";
+
+	/** The name of the area that is there without a test creating one. */
+	static final String AREA = "Archiv";
 
 	private FilingFixture() {
 		// No instances.
@@ -193,7 +218,7 @@ final class FilingFixture {
 		}
 	}
 
-	/** Deletes every document, dossier, correspondent and tag. */
+	/** Deletes every document, dossier, correspondent, tag and area, and creates the area {@link #AREA}. */
 	static void clearArchive() {
 		change(root(), """
 			{
@@ -201,16 +226,100 @@ final class FilingFixture {
 			  all(`scriniarius:Dossier`).delete();
 			  all(`scriniarius:Correspondent`).delete();
 			  all(`scriniarius:Tag`).delete();
+			  all(`scriniarius:Area`).delete();
 			}""");
+		area(AREA);
+	}
+
+	/** Creates an area for the given members, open to all without any. */
+	static TLObject area(String name, Person... members) {
+		return (TLObject) change(root(), """
+			name -> members -> new(`scriniarius:Area`)
+			  ..set(`scriniarius:Area#name`, $name)
+			  ..set(`scriniarius:Area#members`, $members)""", name, List.of(members));
+	}
+
+	/**
+	 * Runs the startup actions of all migrations of this module, in the order of the versions and each
+	 * in a transaction of its own, as the {@link MigrationService} does when a database skips versions.
+	 */
+	static void startupActions() {
+		BufferingProtocol log = new BufferingProtocol();
+		List<MigrationConfig> migrations = MigrationUtil.readMigrations(log, "scriniarius");
+		List<Version> versions = MigrationUtil.getAllVersions(log, migrations);
+		log.checkErrors();
+		ThreadContext.inSystemContext(FilingFixture.class, () -> {
+			for (Version version : versions) {
+				for (MigrationConfig migration : migrations) {
+					if (migration.getVersion().equals(version)) {
+						migration.getStartupActions().forEach(FilingFixture::perform);
+					}
+				}
+			}
+		});
+	}
+
+	private static void perform(PolymorphicConfiguration<? extends StartupAction> config) {
+		StartupAction action = SimpleInstantiationContext.CREATE_ALWAYS_FAIL_IMMEDIATELY.getInstance(config);
+		try (Transaction tx = PersistencyLayer.getKnowledgeBase().beginTransaction()) {
+			action.perform();
+			tx.commit();
+		}
+	}
+
+	/**
+	 * Stores that the document names the given account, as a former version did: the reference does
+	 * not take an account any more, so its link is created in the knowledge base.
+	 */
+	static void nameAccount(TLObject document, Person account) {
+		TLStructuredTypePart reference = document.tType().getPart("persons");
+		inKnowledgeBase(kb -> {
+			KnowledgeAssociation link = kb.createAssociation(document.tHandle(), account.tHandle(), table(reference));
+			link.setAttributeValue(WrapperMetaAttributeUtil.META_ATTRIBUTE_ATTR, reference.tHandle());
+		});
+	}
+
+	/**
+	 * Evaluates a TL-Script expression as {@link #change(Person, String, Object...)}, but stores what a
+	 * former version left: the constraints of the current model do not hold for it.
+	 */
+	static void changeInFormerVersion(String script) {
+		QueryExecutor executor = compile(script);
+		inKnowledgeBase(kb -> executor.executeWith(executor.context(), Args.none()));
+	}
+
+	private static String table(TLStructuredTypePart reference) {
+		return ((AssociationStorage) AttributeOperations.getStorageImplementation(reference)).getTable();
+	}
+
+	/** Stores what a former version left, without the constraints of the current model, which hold again afterwards. */
+	private static void inKnowledgeBase(Consumer<KnowledgeBase> change) {
+		ThreadContext.inSystemContext(FilingFixture.class, () -> {
+			KnowledgeBase kb = PersistencyLayer.getKnowledgeBase();
+			ModelService constraints = ModelService.getInstance();
+			kb.removeCommitChecker(constraints);
+			try (Transaction tx = kb.beginTransaction()) {
+				change.accept(kb);
+				tx.commit();
+			} finally {
+				kb.addCommitChecker(constraints);
+			}
+		});
+	}
+
+	/** The area {@link #AREA}. */
+	static TLObject area() {
+		return (TLObject) eval(root(), "name -> all(`scriniarius:Area`).filter(a -> $a.get(`scriniarius:Area#name`) == $name).singleElement()",
+			AREA);
 	}
 
 	/**
 	 * Creates the dossiers with the given paths, e.g. <code>"Home / Electricity"</code>, with the
-	 * dossiers above them, in one transaction.
+	 * dossiers above them, in one transaction. Only the top ones are given the area.
 	 */
-	static void dossiers(List<String> paths) {
+	static void dossiers(TLObject area, List<String> paths) {
 		change(root(), """
-			paths -> $paths.reduce(all(`scriniarius:Dossier`), known -> path -> {
+			area -> paths -> $paths.reduce(all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#area`) == $area), known -> path -> {
 			  made = $path.split(separator: "/", trim: true).reduce([null, []], state -> name -> {
 			    parent = $state[0];
 			    found = concat($known, $state[1])
@@ -218,22 +327,41 @@ final class FilingFixture {
 			      .firstElement();
 			    if($found != null, [$found, $state[1]], {
 			      dossier = new(`scriniarius:Dossier`)..set(`scriniarius:Dossier#name`, $name)..set(`scriniarius:Dossier#parent`, $parent);
+			      if($parent == null, $dossier.set(`scriniarius:Dossier#area`, $area));
 			      [$dossier, concat($state[1], [$dossier])];
 			    });
 			  })[1];
 			  concat($known, $made);
-			})""", paths);
+			})""", area, paths);
+	}
+
+	/** Creates {@link #dossiers(TLObject, List) dossiers} in the area {@link #AREA}. */
+	static void dossiers(List<String> paths) {
+		dossiers(area(), paths);
 	}
 
 	/** Creates correspondents with the given names, in one transaction. */
+	static void correspondents(TLObject area, List<String> names) {
+		change(root(), """
+			area -> names -> $names.foreach(name -> new(`scriniarius:Correspondent`)
+			  ..set(`scriniarius:Correspondent#area`, $area)..set(`scriniarius:Correspondent#name`, $name))""", area, names);
+	}
+
+	/** Creates correspondents in the area {@link #AREA}. */
 	static void correspondents(List<String> names) {
-		change(root(), "names -> $names.foreach(name -> new(`scriniarius:Correspondent`)..set(`scriniarius:Correspondent#name`, $name))",
-			names);
+		correspondents(area(), names);
 	}
 
 	/** Creates tags with the given names, in one transaction. */
+	static void tags(TLObject area, List<String> names) {
+		change(root(), """
+			area -> names -> $names.foreach(name -> new(`scriniarius:Tag`)
+			  ..set(`scriniarius:Tag#area`, $area)..set(`scriniarius:Tag#name`, $name))""", area, names);
+	}
+
+	/** Creates tags in the area {@link #AREA}. */
 	static void tags(List<String> names) {
-		change(root(), "names -> $names.foreach(name -> new(`scriniarius:Tag`)..set(`scriniarius:Tag#name`, $name))", names);
+		tags(area(), names);
 	}
 
 	/**
@@ -244,22 +372,28 @@ final class FilingFixture {
 	 *        <code>dossiers</code> (paths of existing dossiers), <code>correspondent</code> and
 	 *        <code>tags</code> (names of existing ones).
 	 */
-	static void documents(List<Map<String, Object>> documents) {
+	static void documents(TLObject area, List<Map<String, Object>> documents) {
 		change(root(), """
-			documents -> {
-			  dossiers = all(`scriniarius:Dossier`).indexBy(d -> $d.get(`scriniarius:Dossier#path`));
-			  correspondents = all(`scriniarius:Correspondent`).indexBy(c -> $c.get(`scriniarius:Correspondent#name`));
-			  tags = all(`scriniarius:Tag`).indexBy(t -> $t.get(`scriniarius:Tag#name`));
+			area -> documents -> {
+			  dossiers = all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#area`) == $area).indexBy(d -> $d.get(`scriniarius:Dossier#path`));
+			  correspondents = all(`scriniarius:Correspondent`).filter(c -> $c.get(`scriniarius:Correspondent#area`) == $area).indexBy(c -> $c.get(`scriniarius:Correspondent#name`));
+			  tags = all(`scriniarius:Tag`).filter(t -> $t.get(`scriniarius:Tag#area`) == $area).indexBy(t -> $t.get(`scriniarius:Tag#name`));
 			  $documents.foreach(entry -> {
 			    document = new(`scriniarius:Document`);
+			    $document.set(`scriniarius:Document#area`, $area);
 			    $document.set(`scriniarius:Document#name`, $entry["title"]);
 			    $document.set(`scriniarius:Document#dossiers`, $entry["dossiers"].map(path -> $dossiers[$path]));
 			    $document.set(`scriniarius:Document#correspondent`, $correspondents[$entry["correspondent"]]);
 			    $document.set(`scriniarius:Document#tags`, $entry["tags"].map(name -> $tags[$name]));
 			    $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#filed`);
 			  });
-			}""", documents);
+			}""", area, documents);
 		pause();
+	}
+
+	/** Adds {@link #documents(TLObject, List) documents} to the area {@link #AREA}. */
+	static void documents(List<Map<String, Object>> documents) {
+		documents(area(), documents);
 	}
 
 	/**
@@ -276,11 +410,42 @@ final class FilingFixture {
 	}
 
 	/**
-	 * The text {@code scriniariusFilingContext} builds for the given account within the given number
-	 * of characters.
+	 * The text {@code scriniariusFilingContext} builds of the area for the given account within the
+	 * given number of characters.
 	 */
+	static String filingContext(Person account, TLObject area, int budget) {
+		return (String) eval(account, "area -> budget -> scriniariusFilingContext($area, $budget)", area,
+			Integer.valueOf(budget));
+	}
+
+	/** The {@link #filingContext(Person, TLObject, int) text} of the area {@link #AREA}. */
 	static String filingContext(Person account, int budget) {
-		return (String) eval(account, "budget -> scriniariusFilingContext($budget)", Integer.valueOf(budget));
+		return filingContext(account, area(), budget);
+	}
+
+	/**
+	 * Calls a tool of the filing as the language model does while a document of the area is filed for the
+	 * account.
+	 *
+	 * @return What the model gets as the answer of the tool.
+	 */
+	static String callTool(Person account, TLObject area, String tool, String arguments) {
+		ScriptedProvider.install((request, turn) -> request.messages().stream().anyMatch(ToolResultMessage.class::isInstance)
+			? Reply.text("Done")
+			: Reply.of(new ToolCall("call", request.tools().get(0).name(), arguments)));
+		run(account, """
+			area -> tool -> scriniariusChatInArea($area, ["Where does it belong?"], tools: [$tool], maxTokens: 1000)""",
+			area, "scriniarius." + tool);
+		return toolResults(ScriptedProvider.requests().get(1)).get(0);
+	}
+
+	/** What the tools have answered so far to the model in the given request. */
+	static List<String> toolResults(ProviderRequest request) {
+		return request.messages().stream()
+			.filter(ToolResultMessage.class::isInstance)
+			.map(message -> ((ToolResultMessage) message).state())
+			.map(state -> state instanceof ToolState.Completed completed ? completed.result() : String.valueOf(state))
+			.toList();
 	}
 
 	/** A PDF file of one page with the given text. */

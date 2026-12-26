@@ -45,7 +45,9 @@ import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.service.Transaction;
 import com.top_logic.knowledge.service.event.CommitChecker;
 import com.top_logic.knowledge.wrap.person.Person;
+import com.top_logic.model.TLObject;
 import com.top_logic.model.search.expr.config.ExprFormat;
+import com.top_logic.util.Resources;
 import com.top_logic.util.TLContextManager;
 import com.top_logic.util.error.TopLogicException;
 
@@ -54,14 +56,14 @@ import de.haumacher.scriniarius.webdav.WebDavService;
 import de.haumacher.scriniarius.webdav.WebDavService.Refusal;
 
 /**
- * The inbox folder: files in the directory of a user become documents of that user, through the
+ * The inbox folder: files in the directory of an area become documents of that area, through the
  * running {@link InboxFolderService} with short times.
  */
 public class TestInboxFolder extends BasicTestCase {
 
-	private static final String ANNA = "inbox-test-anna";
+	private static final String HOME = "Home of Anna";
 
-	private static final String BEN = "inbox-test-ben";
+	private static final String WORK = "Work of Ben";
 
 	private static final long CHECK_INTERVAL = 40;
 
@@ -90,9 +92,11 @@ public class TestInboxFolder extends BasicTestCase {
 		ScriptedProvider.install((request, turn) -> Reply.text(request.tools().isEmpty()
 			? "{\"title\": \"Read by the model\", \"kind\": \"letter\", \"text\": \"Some text\"}"
 			: "{\"dossiers\": [], \"tags\": [], \"persons\": []}"));
-		_anna = FilingFixture.account(ANNA);
-		_ben = FilingFixture.account(BEN);
+		_anna = FilingFixture.account("inbox-test-anna");
+		_ben = FilingFixture.account("inbox-test-ben");
 		clearArchive();
+		FilingFixture.area(HOME, _anna);
+		FilingFixture.area(WORK, _ben);
 		_root = Files.createTempDirectory("inbox-folder-test");
 		_inbox = Files.createDirectory(_root.resolve("inbox"));
 		configure(webDavConfig(), "max-file-size", Long.valueOf(MAX_FILE_SIZE));
@@ -117,28 +121,28 @@ public class TestInboxFolder extends BasicTestCase {
 	}
 
 	/**
-	 * A PDF becomes a document of the user whose folder it is in, and is deleted. The document has
+	 * A PDF becomes a document of the area whose folder it is in, and is deleted. The document has
 	 * the content without the file, and the language model files it as every other one.
 	 */
 	public void testFileBecomesDocument() throws Exception {
 		start();
-		awaitExists(folder(ANNA));
+		awaitExists(folder(HOME));
 		byte[] content = FilingFixture.pdf("Umlauts");
-		put(folder(ANNA).resolve("Rechnung für Müller 2026.pdf"), content);
+		put(folder(HOME).resolve("Rechnung für Müller 2026.pdf"), content);
 
-		awaitGone(folder(ANNA).resolve("Rechnung für Müller 2026.pdf"));
+		awaitGone(folder(HOME).resolve("Rechnung für Müller 2026.pdf"));
 
 		assertEquals(1, documents());
-		assertEquals("It belongs to the user.", List.of(_anna), eval(FilingFixture.root(),
-			"all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#owner`))"));
-		assertEquals("Nobody else sees it.", List.of(), eval(_ben, "all(`scriniarius:Document`)"));
+		assertEquals("It is in the area, and no user has added it.", List.of(HOME, Boolean.TRUE), eval(FilingFixture.root(),
+			"all(`scriniarius:Document`).flatMap(d -> [$d.get(`scriniarius:Document#area`).get(`scriniarius:Area#name`), $d.get(`scriniarius:Document#owner`) == null])"));
+		assertEquals("Who has no access to the area does not see it.", List.of(), eval(_ben, "all(`scriniarius:Document`)"));
 		assertEquals(List.of("Rechnung für Müller 2026.pdf"),
 			eval(_anna, "all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#file`).label())"));
 		assertEquals(List.of(Base64.getEncoder().encodeToString(content)),
 			eval(_anna, "all(`scriniarius:Document`).map(d -> base64Encode($d.get(`scriniarius:Document#file`)))"));
 		assertNull("A file manager storing a file of the same name does not overwrite the document.",
 			TLContextManager.inPersonContext(_anna,
-				() -> WebDavService.getInstance().resolve(List.of("inbox", "Rechnung für Müller 2026.pdf"))));
+				() -> WebDavService.getInstance().resolve(List.of(HOME, "inbox", "Rechnung für Müller 2026.pdf"))));
 		await("The document is filed.", () -> List.of("Read by the model").equals(
 			eval(_anna, "all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#name`))")));
 		assertLogged(0, "");
@@ -147,8 +151,8 @@ public class TestInboxFolder extends BasicTestCase {
 	/** A file that keeps growing is not taken, however long that takes; then it is taken as a whole. */
 	public void testGrowingFileIsNotTaken() throws Exception {
 		start(_inbox.toString(), LONG_QUIET_TIME);
-		awaitExists(folder(ANNA));
-		Path file = folder(ANNA).resolve("scan.pdf");
+		awaitExists(folder(HOME));
+		Path file = folder(HOME).resolve("scan.pdf");
 		byte[] content = FilingFixture.pdf("Growing");
 		int step = content.length / 8 + 1;
 		for (int from = 0; from < content.length; from += step) {
@@ -168,8 +172,8 @@ public class TestInboxFolder extends BasicTestCase {
 
 	/** What was put there while the application was stopped is taken after its start. */
 	public void testFileFromBeforeTheStartIsTaken() throws Exception {
-		Files.createDirectory(folder(ANNA));
-		Path file = folder(ANNA).resolve("scan.pdf");
+		Files.createDirectory(folder(HOME));
+		Path file = folder(HOME).resolve("scan.pdf");
 		put(file, FilingFixture.pdf("Early"));
 
 		start();
@@ -181,16 +185,16 @@ public class TestInboxFolder extends BasicTestCase {
 	/** A file the archive already has is deleted without a second document. */
 	public void testKnownFileIsDeleted() throws Exception {
 		start();
-		awaitExists(folder(ANNA));
+		awaitExists(folder(HOME));
 		byte[] content = FilingFixture.pdf("Twice");
-		put(folder(ANNA).resolve("first.pdf"), content);
-		awaitGone(folder(ANNA).resolve("first.pdf"));
+		put(folder(HOME).resolve("first.pdf"), content);
+		awaitGone(folder(HOME).resolve("first.pdf"));
 
-		put(folder(ANNA).resolve("second.pdf"), content);
-		awaitGone(folder(ANNA).resolve("second.pdf"));
+		put(folder(HOME).resolve("second.pdf"), content);
+		awaitGone(folder(HOME).resolve("second.pdf"));
 
 		assertEquals(1, documents());
-		assertFalse(Files.exists(rejected(ANNA)));
+		assertFalse(Files.exists(rejected(HOME)));
 	}
 
 	/**
@@ -199,18 +203,18 @@ public class TestInboxFolder extends BasicTestCase {
 	 */
 	public void testRefusedFiles() throws Exception {
 		start();
-		awaitExists(folder(ANNA));
-		put(folder(ANNA).resolve("notes.txt"), "First".getBytes(StandardCharsets.UTF_8));
-		put(folder(ANNA).resolve("large.pdf"), new byte[(int) MAX_FILE_SIZE + 1]);
-		awaitExists(rejected(ANNA).resolve("notes.txt"));
-		awaitExists(rejected(ANNA).resolve("large.pdf"));
+		awaitExists(folder(HOME));
+		put(folder(HOME).resolve("notes.txt"), "First".getBytes(StandardCharsets.UTF_8));
+		put(folder(HOME).resolve("large.pdf"), new byte[(int) MAX_FILE_SIZE + 1]);
+		awaitExists(rejected(HOME).resolve("notes.txt"));
+		awaitExists(rejected(HOME).resolve("large.pdf"));
 
-		put(folder(ANNA).resolve("notes.txt"), "Second".getBytes(StandardCharsets.UTF_8));
-		awaitExists(rejected(ANNA).resolve("notes (2).txt"));
+		put(folder(HOME).resolve("notes.txt"), "Second".getBytes(StandardCharsets.UTF_8));
+		awaitExists(rejected(HOME).resolve("notes (2).txt"));
 
-		assertEquals("First", Files.readString(rejected(ANNA).resolve("notes.txt")));
-		assertEquals("Second", Files.readString(rejected(ANNA).resolve("notes (2).txt")));
-		assertEquals(Set.of("rejected"), names(folder(ANNA)));
+		assertEquals("First", Files.readString(rejected(HOME).resolve("notes.txt")));
+		assertEquals("Second", Files.readString(rejected(HOME).resolve("notes (2).txt")));
+		assertEquals(Set.of("rejected"), names(folder(HOME)));
 		assertEquals(0, documents());
 		assertLogged(2, "The archive takes PDF files and images only.");
 		assertLogged(1, MAX_FILE_SIZE + " are allowed");
@@ -224,24 +228,24 @@ public class TestInboxFolder extends BasicTestCase {
 	 */
 	public void testFailureInTheScriptIsRetried() throws Exception {
 		start();
-		awaitExists(folder(ANNA));
+		awaitExists(folder(HOME));
 		byte[] content = FilingFixture.pdf("x".repeat(80_000));
-		put(folder(ANNA).resolve("first.pdf"), content);
-		awaitGone(folder(ANNA).resolve("first.pdf"));
+		put(folder(HOME).resolve("first.pdf"), content);
+		awaitGone(folder(HOME).resolve("first.pdf"));
 
 		// To compare the second file, the script reads the first one from the storage.
 		Path blobs = ((FileSystemBlobStore) BlobStoreService.getInstance().getDefaultStore()).getRoot();
 		Path away = blobs.resolveSibling("blobs-away");
 		Files.move(blobs, away);
-		Path second = folder(ANNA).resolve("second.pdf");
+		Path second = folder(HOME).resolve("second.pdf");
 		try {
 			put(second, content);
-			put(folder(BEN).resolve("other.txt"), "Refused".getBytes(StandardCharsets.UTF_8));
+			put(folder(WORK).resolve("other.txt"), "Refused".getBytes(StandardCharsets.UTF_8));
 			await("The failure is logged.", () -> logged("second.pdf") > 0);
-			awaitExists(rejected(BEN).resolve("other.txt"));
+			awaitExists(rejected(WORK).resolve("other.txt"));
 			Thread.sleep(5 * CHECK_INTERVAL);
 			assertTrue("The file stays.", Files.exists(second));
-			assertFalse(Files.exists(rejected(ANNA)));
+			assertFalse(Files.exists(rejected(HOME)));
 			assertLogged(1, "second.pdf");
 		} finally {
 			FileUtilities.deleteR(blobs.toFile());
@@ -252,20 +256,30 @@ public class TestInboxFolder extends BasicTestCase {
 		assertEquals(1, documents());
 	}
 
-	/** What the access rights do not allow is refused as what the script refuses. */
+	/**
+	 * For the file access, what the access rights do not allow is refused as what the script refuses. The
+	 * files of the inbox folder are added with all rights.
+	 */
 	public void testMissingRightIsRefused() throws Exception {
 		Object createFile = webDavConfig().value(webDavConfig().descriptor().getProperty("create-file"));
 		configure(webDavConfig(), "create-file", ExprFormat.INSTANCE.getValue("create-file",
-			"folder -> name -> content -> new(`tl.accounts:Group`)"));
+			"folder -> name -> content -> byUser -> new(`tl.accounts:Group`)"));
 		ModuleUtil.INSTANCE.restart(WebDavService.Module.INSTANCE);
 		try {
-			start();
-			awaitExists(folder(ANNA));
-			put(folder(ANNA).resolve("scan.pdf"), FilingFixture.pdf("Without the right"));
-			awaitExists(rejected(ANNA).resolve("scan.pdf"));
-			assertLogged(1, "not allowed to create elements");
+			TLContextManager.inPersonContext(_anna, () -> {
+				WebDavService service = WebDavService.getInstance();
+				try {
+					service.createFile(service.resolve(List.of(HOME, "inbox")), "scan.pdf",
+						BinaryDataFactory.createBinaryData(FilingFixture.pdf("Without the right"), "application/pdf", "scan.pdf"));
+					fail("The user may not create this.");
+				} catch (Refusal ex) {
+					assertTrue(ex.isDecision());
+					assertEquals(403, ex.getStatus());
+					String reason = Resources.getInstance(Locale.ENGLISH).getString(ex.getReason());
+					assertTrue(reason, reason.contains("not allowed to create elements"));
+				}
+			});
 		} finally {
-			stop();
 			configure(webDavConfig(), "create-file", createFile);
 			ModuleUtil.INSTANCE.restart(WebDavService.Module.INSTANCE);
 		}
@@ -278,7 +292,7 @@ public class TestInboxFolder extends BasicTestCase {
 	public void testFileAccessTellsFailureFromRefusal() {
 		TLContextManager.inPersonContext(_anna, () -> {
 			WebDavService service = WebDavService.getInstance();
-			WebDavService.Node inbox = service.resolve(List.of("inbox"));
+			WebDavService.Node inbox = service.resolve(List.of(HOME, "inbox"));
 			try {
 				service.createFile(inbox, "notes.txt",
 					BinaryDataFactory.createBinaryData("Text".getBytes(StandardCharsets.UTF_8), "text/plain", "notes.txt"));
@@ -326,12 +340,12 @@ public class TestInboxFolder extends BasicTestCase {
 				throw new IllegalStateException("The test database is gone.");
 			}
 		};
-		Path file = folder(ANNA).resolve("scan.pdf");
+		Path file = folder(HOME).resolve("scan.pdf");
 		KnowledgeBase kb = PersistencyLayer.getKnowledgeBase();
 		kb.addCommitChecker(failure);
 		try {
 			start();
-			awaitExists(folder(ANNA));
+			awaitExists(folder(HOME));
 			put(file, FilingFixture.pdf("Commit"));
 			awaitGone(file);
 		} finally {
@@ -340,13 +354,13 @@ public class TestInboxFolder extends BasicTestCase {
 
 		assertEquals(4, commits.get());
 		assertEquals(1, documents());
-		assertFalse(Files.exists(rejected(ANNA)));
+		assertFalse(Files.exists(rejected(HOME)));
 		assertLogged(1, "scan.pdf");
 	}
 
 	/** New content that arrives while the old one is stored is not deleted but is a file of its own. */
 	public void testFileReplacedWhileStoredStays() throws Exception {
-		Path file = folder(ANNA).resolve("scan.pdf");
+		Path file = folder(HOME).resolve("scan.pdf");
 		AtomicInteger commits = new AtomicInteger();
 		CommitChecker replacement = event -> {
 			if (Thread.currentThread().getName().equals(THREAD) && commits.incrementAndGet() == 1) {
@@ -361,7 +375,7 @@ public class TestInboxFolder extends BasicTestCase {
 		kb.addCommitChecker(replacement);
 		try {
 			start();
-			awaitExists(folder(ANNA));
+			awaitExists(folder(HOME));
 			put(file, FilingFixture.pdf("The first page"));
 			awaitGone(file);
 		} finally {
@@ -372,10 +386,10 @@ public class TestInboxFolder extends BasicTestCase {
 
 	/** A file that cannot be deleted is neither taken again nor logged with every check. */
 	public void testFileThatCannotBeDeletedIsTakenOnce() throws Exception {
-		Files.createDirectory(folder(ANNA));
-		Path file = folder(ANNA).resolve("scan.pdf");
+		Files.createDirectory(folder(HOME));
+		Path file = folder(HOME).resolve("scan.pdf");
 		put(file, FilingFixture.pdf("Read-only"));
-		Files.setPosixFilePermissions(folder(ANNA), PosixFilePermissions.fromString("r-xr-xr-x"));
+		Files.setPosixFilePermissions(folder(HOME), PosixFilePermissions.fromString("r-xr-xr-x"));
 		try {
 			start();
 			await("The failure is logged.", () -> logged("could not be deleted") > 0);
@@ -383,62 +397,88 @@ public class TestInboxFolder extends BasicTestCase {
 
 			// The archive takes no file twice; without the document, a second time would show.
 			awaitRead();
-			clearArchive();
+			HistoryUtils.updateSessionRevision();
+			FilingFixture.change(FilingFixture.root(), "all(`scriniarius:Document`).delete()");
 			Thread.sleep(5 * CHECK_INTERVAL);
 			assertEquals(0, documents());
 			assertTrue(Files.exists(file));
 			assertLogged(1, "scan.pdf");
 		} finally {
-			Files.setPosixFilePermissions(folder(ANNA), PosixFilePermissions.fromString("rwxr-xr-x"));
+			Files.setPosixFilePermissions(folder(HOME), PosixFilePermissions.fromString("rwxr-xr-x"));
 		}
 
 		awaitGone(file);
 		assertEquals(0, documents());
 	}
 
-	/** Accounts get their folder while the service runs, a deleted one keeps it, unread. */
-	public void testFoldersOfAccounts() throws Exception {
+	/**
+	 * Areas get their folder while the service runs. The folder of a deleted or renamed area, as that of
+	 * an account in a former version, is left alone with its files, and the log says so once.
+	 */
+	public void testFoldersOfAreas() throws Exception {
+		Path account = Files.createDirectory(folder("inbox-test-anna"));
+		put(account.resolve("scan.pdf"), FilingFixture.pdf("Of a former version"));
 		start();
-		awaitExists(folder(ANNA));
-		awaitExists(folder(BEN));
-		assertFalse("Nobody signs in as the anonymous account.", Files.exists(folder("anonymous")));
+		awaitExists(folder(HOME));
+		awaitExists(folder(WORK));
+		awaitExists(folder(FilingFixture.AREA));
 
-		Person carl = TestPerson.createPerson("inbox-test-carl");
-		Person evil = TestPerson.createPerson("inbox-test-evil");
-		try (Transaction tx = PersistencyLayer.getKnowledgeBase().beginTransaction()) {
-			evil.tHandle().setAttributeValue(Person.NAME_ATTRIBUTE, "../evil");
-			tx.commit();
-		}
-		awaitExists(folder("inbox-test-carl"));
-
-		TestPerson.deletePersonAndUser(carl);
-		// The check that is running may still know the account.
-		Thread.sleep(3 * CHECK_INTERVAL);
-		Path file = folder("inbox-test-carl").resolve("scan.pdf");
+		TLObject garden = FilingFixture.area("Garden");
+		awaitExists(folder("Garden"));
+		FilingFixture.change(FilingFixture.root(), "area -> $area.set(`scriniarius:Area#name`, \"Allotment\")", garden);
+		awaitExists(folder("Allotment"));
+		// The check that is running may still know the former name.
+		await("The former name is logged.", () -> logged("Garden") > 0);
+		Path file = folder("Garden").resolve("scan.pdf");
 		put(file, FilingFixture.pdf("Of nobody"));
-		Files.delete(folder(BEN));
-		awaitExists(folder(BEN));
-		Path marker = folder(ANNA).resolve("marker.pdf");
+		Path renamed = folder("Allotment").resolve("scan.pdf");
+		put(renamed, FilingFixture.pdf("Of the renamed area"));
+		awaitGone(renamed);
+		assertEquals(List.of("Allotment"), eval(FilingFixture.root(),
+			"all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#area`).get(`scriniarius:Area#name`))"));
+
+		Files.delete(folder(WORK));
+		awaitExists(folder(WORK));
+		Path marker = folder(HOME).resolve("marker.pdf");
 		put(marker, FilingFixture.pdf("Marker"));
 		awaitGone(marker);
-		assertTrue("The folder of a deleted account is not read.", Files.exists(file));
-		assertEquals(1, documents());
-
-		assertEquals("Nothing is created outside the directory.", Set.of("inbox"), names(_root));
-		assertLogged(1, "../evil");
-		TestPerson.deletePersonAndUser(evil);
+		assertTrue("The folder of the former name is not read.", Files.exists(file));
+		assertTrue("The folder of an account is not read.", Files.exists(account.resolve("scan.pdf")));
+		assertEquals(2, documents());
+		assertLogged(1, "Garden");
+		assertLogged(1, "inbox-test-anna");
+		assertLogged(2, "");
 	}
 
-	/** Symbolic links lead nowhere: neither a file, nor the folder of a user, nor that of the refused files. */
+	/** A name that would lead out of the directory gets no folder, whatever the application says. */
+	public void testNameLeadsNowhereElse() throws Exception {
+		Object folders = inboxConfig().value(inboxConfig().descriptor().getProperty(InboxFolderService.Config.FOLDERS));
+		configure(inboxConfig(), InboxFolderService.Config.FOLDERS, ExprFormat.INSTANCE.getValue("folders",
+			"[\"../evil\", \"..\", \"a/b\", \"a\\\\b\", \"\", \"Good\"].map(name -> { \"name\": $name, \"target\": \"x/inbox\" })"));
+		try {
+			start();
+			awaitExists(folder("Good"));
+			Thread.sleep(3 * CHECK_INTERVAL);
+		} finally {
+			stop();
+			configure(inboxConfig(), InboxFolderService.Config.FOLDERS, folders);
+		}
+		assertEquals("Nothing is created outside the directory.", Set.of("inbox"), names(_root));
+		assertEquals(Set.of("Good"), names(_inbox));
+		assertLogged(1, "../evil");
+		assertLogged(5, "not a safe name");
+	}
+
+	/** Symbolic links lead nowhere: neither a file, nor the folder of an area, nor that of the refused files. */
 	public void testLinksAreNotFollowed() throws Exception {
 		Path outside = Files.createDirectory(_root.resolve("outside"));
 		put(outside.resolve("secret.pdf"), FilingFixture.pdf("Secret"));
-		Files.createDirectory(folder(ANNA));
-		Files.createSymbolicLink(folder(ANNA).resolve("link.pdf"), outside.resolve("secret.pdf"));
-		Files.createSymbolicLink(rejected(ANNA), outside);
-		Files.createSymbolicLink(folder(BEN), outside);
-		put(folder(ANNA).resolve("notes.txt"), "Refused".getBytes(StandardCharsets.UTF_8));
-		Path marker = folder(ANNA).resolve("real.pdf");
+		Files.createDirectory(folder(HOME));
+		Files.createSymbolicLink(folder(HOME).resolve("link.pdf"), outside.resolve("secret.pdf"));
+		Files.createSymbolicLink(rejected(HOME), outside);
+		Files.createSymbolicLink(folder(WORK), outside);
+		put(folder(HOME).resolve("notes.txt"), "Refused".getBytes(StandardCharsets.UTF_8));
+		Path marker = folder(HOME).resolve("real.pdf");
 		put(marker, FilingFixture.pdf("Real"));
 
 		start();
@@ -447,23 +487,23 @@ public class TestInboxFolder extends BasicTestCase {
 		await("The refused file cannot be moved.", () -> logged("could not be moved") > 0);
 		Thread.sleep(3 * CHECK_INTERVAL);
 		assertEquals(1, documents());
-		assertEquals(Set.of("link.pdf", "rejected", "notes.txt"), names(folder(ANNA)));
+		assertEquals(Set.of("link.pdf", "rejected", "notes.txt"), names(folder(HOME)));
 		assertEquals(Set.of("secret.pdf"), names(outside));
 		assertLogged(1, "could not be moved");
-		assertLogged(1, "Checking the folder '" + folder(BEN) + "' failed.");
+		assertLogged(1, "Checking the folder '" + folder(WORK) + "' failed.");
 	}
 
 	/** Files that are not for the application are left alone. */
 	public void testIgnoredFiles() throws Exception {
-		Files.createDirectory(folder(ANNA));
+		Files.createDirectory(folder(HOME));
 		put(_inbox.resolve("scan.pdf"), FilingFixture.pdf("Of nobody"));
-		Path sub = Files.createDirectory(folder(ANNA).resolve("sub"));
+		Path sub = Files.createDirectory(folder(HOME).resolve("sub"));
 		put(sub.resolve("scan.pdf"), FilingFixture.pdf("Below"));
-		Files.createFile(folder(ANNA).resolve("empty.pdf"));
+		Files.createFile(folder(HOME).resolve("empty.pdf"));
 		for (String name : List.of("scan.pdf.part", "scan.TMP", ".hidden.pdf", "Thumbs.db")) {
-			put(folder(ANNA).resolve(name), FilingFixture.pdf(name));
+			put(folder(HOME).resolve(name), FilingFixture.pdf(name));
 		}
-		Path marker = folder(ANNA).resolve("real.pdf");
+		Path marker = folder(HOME).resolve("real.pdf");
 		put(marker, FilingFixture.pdf("Real"));
 
 		start();
@@ -471,7 +511,7 @@ public class TestInboxFolder extends BasicTestCase {
 		awaitGone(marker);
 		assertEquals(1, documents());
 		assertEquals(Set.of("sub", "empty.pdf", "scan.pdf.part", "scan.TMP", ".hidden.pdf", "Thumbs.db"),
-			names(folder(ANNA)));
+			names(folder(HOME)));
 		assertTrue(Files.exists(_inbox.resolve("scan.pdf")));
 		assertTrue(Files.exists(sub.resolve("scan.pdf")));
 		assertLogged(0, "");
@@ -487,12 +527,12 @@ public class TestInboxFolder extends BasicTestCase {
 		assertFalse("The service does not create it.", Files.exists(_inbox));
 
 		Files.createDirectory(_inbox);
-		awaitExists(folder(ANNA));
+		awaitExists(folder(HOME));
 
 		Files.move(_inbox, _root.resolve("away"));
 		await("The missing directory is logged again.", () -> logged("is missing") == 2);
 		Files.move(_root.resolve("away"), _inbox);
-		Path file = folder(ANNA).resolve("scan.pdf");
+		Path file = folder(HOME).resolve("scan.pdf");
 		put(file, FilingFixture.pdf("Back"));
 		awaitGone(file);
 		assertEquals(1, documents());
@@ -508,23 +548,27 @@ public class TestInboxFolder extends BasicTestCase {
 
 		stop();
 		start();
-		assertTrue(threadRuns());
+		List<Thread> threads = threads();
+		assertEquals(1, threads.size());
 		stop();
-		assertFalse("The thread ends with the service.", threadRuns());
+		// The executor reports its end an instant before its thread is gone.
+		threads.get(0).join(1000);
+		assertFalse("The thread ends with the service.", threads.get(0).isAlive());
+		assertFalse(threadRuns());
 	}
 
 	/**
-	 * The same scan in the folders of two users is a document of each: the one does not see that of
-	 * the other, so nothing may vanish.
+	 * The same scan in the folders of two areas is a document of each: who works in the one may not see
+	 * that of the other, so nothing may vanish.
 	 */
-	public void testSameFileOfTwoUsers() throws Exception {
+	public void testSameFileInTwoAreas() throws Exception {
 		start();
-		awaitExists(folder(BEN));
+		awaitExists(folder(WORK));
 		byte[] content = FilingFixture.pdf("For both");
-		put(folder(ANNA).resolve("scan.pdf"), content);
-		put(folder(BEN).resolve("scan.pdf"), content);
-		awaitGone(folder(ANNA).resolve("scan.pdf"));
-		awaitGone(folder(BEN).resolve("scan.pdf"));
+		put(folder(HOME).resolve("scan.pdf"), content);
+		put(folder(WORK).resolve("scan.pdf"), content);
+		awaitGone(folder(HOME).resolve("scan.pdf"));
+		awaitGone(folder(WORK).resolve("scan.pdf"));
 
 		assertEquals(1, ((List<?>) eval(_anna, "all(`scriniarius:Document`).toList()")).size());
 		assertEquals(1, ((List<?>) eval(_ben, "all(`scriniarius:Document`).toList()")).size());
@@ -532,47 +576,60 @@ public class TestInboxFolder extends BasicTestCase {
 
 	/** Two copies of a scan that are ready in the same check become one document. */
 	public void testCopiesInOneCheck() throws Exception {
-		Files.createDirectory(folder(ANNA));
-		put(folder(ANNA).resolve("a.pdf"), FilingFixture.pdf("Copy"));
-		put(folder(ANNA).resolve("b.pdf"), FilingFixture.pdf("Copy"));
+		Files.createDirectory(folder(HOME));
+		put(folder(HOME).resolve("a.pdf"), FilingFixture.pdf("Copy"));
+		put(folder(HOME).resolve("b.pdf"), FilingFixture.pdf("Copy"));
 
 		start();
 
-		awaitGone(folder(ANNA).resolve("a.pdf"));
-		awaitGone(folder(ANNA).resolve("b.pdf"));
+		awaitGone(folder(HOME).resolve("a.pdf"));
+		awaitGone(folder(HOME).resolve("b.pdf"));
 		assertEquals(1, documents());
 		assertLogged(0, "");
 	}
 
 	/**
 	 * The extension tells what a file is, in upper case as well, as for a file sent over WebDAV
-	 * without a type. A file without one is refused but kept. The language of the user, in which the
-	 * inbox has another name, does not matter.
+	 * without a type. A file without one is refused but kept. The language, in which the inbox has
+	 * another name, does not matter.
 	 */
 	public void testExtensionTellsTheType() throws Exception {
+		Locale before = FilingFixture.root().getLanguage();
+		setLanguageOfRoot(Locale.GERMAN);
+		try {
+			start();
+			awaitExists(folder(WORK));
+			put(folder(WORK).resolve("SCAN0001.PDF"), FilingFixture.pdf("Upper case"));
+			put(folder(WORK).resolve("SCAN0002.png"), Base64.getDecoder().decode(
+				"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="));
+			awaitGone(folder(WORK).resolve("SCAN0001.PDF"));
+			awaitGone(folder(WORK).resolve("SCAN0002.png"));
+			assertEquals(2, documents());
+			assertFalse(Files.exists(rejected(WORK)));
+
+			put(folder(WORK).resolve("SCAN0003"), FilingFixture.pdf("First"));
+			awaitExists(rejected(WORK).resolve("SCAN0003"));
+			put(folder(WORK).resolve("SCAN0003"), FilingFixture.pdf("Second"));
+			awaitExists(rejected(WORK).resolve("SCAN0003 (2)"));
+			assertEquals(2, documents());
+		} finally {
+			setLanguageOfRoot(before);
+		}
+	}
+
+	private static void setLanguageOfRoot(Locale language) {
 		try (Transaction tx = PersistencyLayer.getKnowledgeBase().beginTransaction()) {
-			_ben.setLanguage(Locale.GERMAN);
+			FilingFixture.root().setLanguage(language);
 			tx.commit();
 		}
-		start();
-		awaitExists(folder(BEN));
-		put(folder(BEN).resolve("SCAN0001.PDF"), FilingFixture.pdf("Upper case"));
-		put(folder(BEN).resolve("SCAN0002.png"), Base64.getDecoder().decode(
-			"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="));
-		awaitGone(folder(BEN).resolve("SCAN0001.PDF"));
-		awaitGone(folder(BEN).resolve("SCAN0002.png"));
-		assertEquals(2, documents());
-		assertFalse(Files.exists(rejected(BEN)));
-
-		put(folder(BEN).resolve("SCAN0003"), FilingFixture.pdf("First"));
-		awaitExists(rejected(BEN).resolve("SCAN0003"));
-		put(folder(BEN).resolve("SCAN0003"), FilingFixture.pdf("Second"));
-		awaitExists(rejected(BEN).resolve("SCAN0003 (2)"));
-		assertEquals(2, documents());
 	}
 
 	private static boolean threadRuns() {
-		return Thread.getAllStackTraces().keySet().stream().anyMatch(thread -> thread.getName().equals(THREAD));
+		return !threads().isEmpty();
+	}
+
+	private static List<Thread> threads() {
+		return Thread.getAllStackTraces().keySet().stream().filter(thread -> thread.getName().equals(THREAD)).toList();
 	}
 
 	private void start() throws Exception {
@@ -606,12 +663,12 @@ public class TestInboxFolder extends BasicTestCase {
 		config.update(config.descriptor().getProperty(property), value);
 	}
 
-	private Path folder(String account) {
-		return _inbox.resolve(account);
+	private Path folder(String area) {
+		return _inbox.resolve(area);
 	}
 
-	private Path rejected(String account) {
-		return folder(account).resolve(InboxFolderService.REJECTED);
+	private Path rejected(String area) {
+		return folder(area).resolve(InboxFolderService.REJECTED);
 	}
 
 	private static Set<String> names(Path folder) throws IOException {

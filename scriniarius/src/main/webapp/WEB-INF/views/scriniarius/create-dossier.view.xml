@@ -24,7 +24,6 @@
 			<field attribute="description"/>
 			<field attribute="from"/>
 			<field attribute="until"/>
-			<field attribute="members"/>
 			<commands>
 				<generic-command
 					image="css:bi bi-check-lg"

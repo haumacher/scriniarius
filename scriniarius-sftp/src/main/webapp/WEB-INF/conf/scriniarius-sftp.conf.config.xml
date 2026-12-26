@@ -13,7 +13,7 @@
 		</config>
 
 		<!--
-			The SFTP server: files a device sends are added to the folder "target-folder" of the file
+			The SFTP server: files a device sends are added to the folder of the file
 			access (WebDavService) as the account the device signs in for. Without "port", no port is
 			opened; the application configures both. The device signs in with an access
 			(sftp:Access), which only its owner may see: the application grants the reading of it, creating

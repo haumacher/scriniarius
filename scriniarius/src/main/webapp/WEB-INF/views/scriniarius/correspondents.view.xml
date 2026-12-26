@@ -2,7 +2,12 @@
 
 <view>
 	<channels>
-		<channel name="selected"/>
+		<!-- The area shown. Another one starts the page over. -->
+		<channel name="area"/>
+		<channel name="selected"
+			init="null"
+			inputs="area"
+		/>
 	</channels>
 	<adaptive-detail selection="selected">
 		<home-label>
@@ -24,13 +29,17 @@
 				<commands>
 					<generic-command
 						image="css:bi bi-plus-lg"
+						inputs="area"
 						placement="TOOLBAR"
 					>
 						<label>
 							<en>New correspondent</en>
 							<de>Neuer Korrespondent</de>
 						</label>
-						<create-transient type="scriniarius:Correspondent">
+						<access>
+							<create type="scriniarius:Correspondent"/>
+						</access>
+						<execute-script function="new(`scriniarius:Correspondent`, transient: true)..set(`scriniarius:Correspondent#area`, $area)">
 							<with-result>
 								<open-dialog
 									bind-input-to="model"
@@ -43,11 +52,12 @@
 									/>
 								</open-dialog>
 							</with-result>
-						</create-transient>
+						</execute-script>
 					</generic-command>
 				</commands>
 				<table
 					filter-bar="true"
+					inputs="area"
 					observed-types="scriniarius:Correspondent"
 					selection="selected"
 					types="scriniarius:Correspondent"
@@ -56,7 +66,7 @@
 						<column attribute="name"/>
 						<column attribute="address"/>
 					</columns>
-					<rows>all(`scriniarius:Correspondent`)</rows>
+					<rows>$area.get(`scriniarius:Area#correspondents`)</rows>
 				</table>
 			</panel>
 		</selector>

@@ -4,20 +4,34 @@
 package de.haumacher.scriniarius;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import junit.framework.Test;
 
 import test.com.top_logic.basic.BasicTestCase;
 
+import com.top_logic.ai.core.message.ToolCall;
+import com.top_logic.ai.core.provider.ProviderException;
+import com.top_logic.ai.core.provider.ScriptedModel.Reply;
+import com.top_logic.ai.core.provider.ScriptedProvider;
+import com.top_logic.ai.tool.api.ToolSchema;
 import com.top_logic.basic.json.JSON;
+import com.top_logic.basic.thread.ThreadContext;
 import com.top_logic.knowledge.wrap.person.Person;
+import com.top_logic.model.TLObject;
 
 /**
- * The tools of the filing, called as an account: each answers at most 30 entries
- * and says when there are more, and each answers only what the account may see.
+ * The tools of the filing, called by the language model while a document is filed: each answers at
+ * most 30 entries and says when there are more, and each answers only what is in the area of that
+ * document and what the account may see.
  */
 public class TestFilingTools extends BasicTestCase {
 
@@ -30,7 +44,7 @@ public class TestFilingTools extends BasicTestCase {
 		FilingFixture.clearArchive();
 	}
 
-	/** {@code listDossiers} lists the areas, or the sub-dossiers of a dossier, 30 at most. */
+	/** {@code listDossiers} lists the top dossiers, or the sub-dossiers of a dossier, 30 at most. */
 	public void testListDossiers() {
 		List<String> paths = new ArrayList<>();
 		for (int matter = 1; matter <= 35; matter++) {
@@ -40,10 +54,10 @@ public class TestFilingTools extends BasicTestCase {
 		FilingFixture.dossiers(paths);
 		FilingFixture.documents(List.of(Map.of("title", "Paper", "dossiers", List.of("Home / Matter 01"))));
 
-		Map<?, ?> areas = call(_user, "listDossiers", Map.of());
-		assertEquals(List.of("Home", "Taxes"), values(areas, "dossiers", "path"));
-		assertEquals(List.of(35, 0), values(areas, "dossiers", "subDossiers"));
-		assertEquals(Boolean.FALSE, areas.get("more"));
+		Map<?, ?> top = call(_user, "listDossiers", Map.of());
+		assertEquals(List.of("Home", "Taxes"), values(top, "dossiers", "path"));
+		assertEquals(List.of(35, 0), values(top, "dossiers", "subDossiers"));
+		assertEquals(Boolean.FALSE, top.get("more"));
 
 		// The path is matched as the filing matches it: whatever the case.
 		Map<?, ?> matters = call(_user, "listDossiers", Map.of("path", "home"));
@@ -152,48 +166,200 @@ public class TestFilingTools extends BasicTestCase {
 	}
 
 	/**
-	 * A dossier with members and its documents are left to these: the tools and the lists of the
-	 * filing show them to a member, and to nobody else.
+	 * The tools show an area with members to these, and to nobody else, even in a filing for its
+	 * documents.
 	 */
 	public void testOnlyWhatTheAccountMaySee() {
 		Person member = FilingFixture.account("filing-test-member");
-		FilingFixture.dossiers(List.of("Home / Energy", "Private / Diary"));
-		FilingFixture.change(FilingFixture.root(), """
-			member -> all(`scriniarius:Dossier`)
-			  .filter(d -> $d.get(`scriniarius:Dossier#path`) == "Private")
-			  .foreach(d -> $d.set(`scriniarius:Dossier#members`, [$member]))""", member);
-		FilingFixture.correspondents(List.of("Sample Clinic"));
-		FilingFixture.documents(List.of(
-			Map.of("title", "Report", "dossiers", List.of("Private / Diary"), "correspondent", "Sample Clinic")));
+		TLObject area = FilingFixture.area("Private", member);
+		FilingFixture.dossiers(area, List.of("Self / Diary"));
+		FilingFixture.correspondents(area, List.of("Sample Clinic"));
+		FilingFixture.tags(area, List.of("clinic"));
+		FilingFixture.documents(area, List.of(
+			Map.of("title", "Report", "dossiers", List.of("Self / Diary"), "correspondent", "Sample Clinic")));
 		FilingFixture.awaitIndex();
 
-		assertEquals(List.of("Home", "Private"), values(call(member, "listDossiers", Map.of()), "dossiers", "path"));
-		assertEquals(List.of("Private / Diary"),
-			values(call(member, "listDossiers", Map.of("path", "Private")), "dossiers", "path"));
-		assertEquals(List.of("Private / Diary"),
-			values(call(member, "findDossiers", Map.of("query", "diary")), "dossiers", "path"));
+		assertEquals(List.of("Self"), values(call(member, area, "listDossiers", Map.of()), "dossiers", "path"));
+		assertEquals(List.of("Self / Diary"),
+			values(call(member, area, "listDossiers", Map.of("path", "Self")), "dossiers", "path"));
+		assertEquals(List.of("Self / Diary"),
+			values(call(member, area, "findDossiers", Map.of("query", "diary")), "dossiers", "path"));
 		assertEquals(List.of("Report"),
-			values(call(member, "listDocumentsOf", Map.of("correspondent", "Sample Clinic")), "documents", "title"));
-		assertTrue(FilingFixture.filingContext(member, 12000).contains("\nPrivate / Diary\n"));
+			values(call(member, area, "listDocumentsOf", Map.of("correspondent", "Sample Clinic")), "documents", "title"));
+		assertEquals(List.of("clinic"), call(member, area, "findNames", Map.of("query", "clinic")).get("tags"));
+		assertTrue(FilingFixture.filingContext(member, area, 12000).contains("\nSelf / Diary\n"));
 
-		assertEquals(List.of("Home"), values(call(_user, "listDossiers", Map.of()), "dossiers", "path"));
-		assertEquals("There is no dossier \"Private\" among the areas.",
-			call(_user, "listDossiers", Map.of("path", "Private")).get("error"));
-		assertEquals(List.of(), values(call(_user, "findDossiers", Map.of("query", "diary")), "dossiers", "path"));
-		assertEquals(List.of(),
-			values(call(_user, "listDocumentsOf", Map.of("correspondent", "Sample Clinic")), "documents", "title"));
-		String context = FilingFixture.filingContext(_user, 12000);
-		assertFalse(context, context.contains("Private"));
-		assertTrue(context, context.startsWith("Dossiers (complete):\nHome\nHome / Energy\n\n"));
+		assertEquals(List.of(), values(call(_user, area, "listDossiers", Map.of()), "dossiers", "path"));
+		assertEquals("There is no dossier \"Self\" among the top dossiers.",
+			call(_user, area, "listDossiers", Map.of("path", "Self")).get("error"));
+		assertEquals(List.of(), values(call(_user, area, "findDossiers", Map.of("query", "diary")), "dossiers", "path"));
+		assertTrue(String.valueOf(call(_user, area, "listDocumentsOf", Map.of("correspondent", "Sample Clinic")).get("error"))
+			.startsWith("No correspondent is called"));
+		Map<?, ?> names = call(_user, area, "findNames", Map.of("query", "clinic"));
+		assertEquals(List.of(), names.get("tags"));
+		assertEquals(List.of(), names.get("correspondents"));
+		assertEquals("Dossiers (complete):\n\nTags (complete):\n\nCorrespondents (complete):",
+			FilingFixture.filingContext(_user, area, 12000));
+	}
+
+	/** An account with access to several areas gets from the tools only what is in the area of the document. */
+	public void testOnlyTheAreaOfTheDocument() {
+		TLObject home = FilingFixture.area("Home");
+		TLObject work = FilingFixture.area("Work");
+		for (TLObject area : List.of(home, work)) {
+			String own = area == home ? "Rose" : "Steel";
+			FilingFixture.dossiers(area, List.of("Shared / " + own + " matter"));
+			FilingFixture.correspondents(area, List.of("Shared Ltd.", own + " Shared Ltd."));
+			FilingFixture.tags(area, List.of("shared-" + own));
+			FilingFixture.documents(area, List.of(
+				Map.of("title", own + " letter", "dossiers", List.of("Shared"), "correspondent", "Shared Ltd.")));
+		}
+		FilingFixture.awaitIndex();
+
+		for (Person account : List.of(_user, FilingFixture.root())) {
+			assertEquals(List.of("Shared / Steel matter"),
+				values(call(account, work, "listDossiers", Map.of("path", "Shared")), "dossiers", "path"));
+			assertEquals(List.of("Shared / Steel matter"),
+				values(call(account, work, "findDossiers", Map.of("query", "matter")), "dossiers", "path"));
+			assertEquals(List.of(), values(call(account, work, "findDossiers", Map.of("query", "rose")), "dossiers", "path"));
+			assertEquals(List.of("Steel letter"),
+				values(call(account, work, "listDocumentsOf", Map.of("correspondent", "Shared Ltd.")), "documents", "title"));
+			assertTrue(call(account, work, "listDocumentsOf", Map.of("correspondent", "Rose Shared Ltd.")).containsKey("error"));
+			Map<?, ?> names = call(account, work, "findNames", Map.of("query", "shared"));
+			assertEquals(List.of("Shared Ltd.", "Steel Shared Ltd."), names.get("correspondents"));
+			assertEquals(List.of("shared-Steel"), names.get("tags"));
+		}
+	}
+
+	/** Called by an assistant and not by the filing, the tools say why they do not answer, and list nothing. */
+	public void testNoAnswerOutsideOfAFiling() {
+		FilingFixture.dossiers(List.of("Secret"));
+		FilingFixture.correspondents(List.of("Secret"));
+		FilingFixture.tags(List.of("Secret"));
+		FilingFixture.documents(List.of(Map.of("title", "Secret", "dossiers", List.of("Secret"), "correspondent", "Secret")));
+		FilingFixture.awaitIndex();
+
+		assertNoAnswer();
+	}
+
+	/** The area is known as long as the model is asked about the document, and not longer, however that ends. */
+	public void testAreaIsForgottenAfterTheFiling() {
+		TLObject area = FilingFixture.area();
+		String ask = "area -> scriniariusChatInArea($area, [\"Where to?\"], tools: [\"scriniarius.listDossiers\"], maxTokens: 1000)";
+
+		ScriptedProvider.install((request, turn) -> Reply.text("There"));
+		FilingFixture.run(_user, "area -> {" + ask.substring("area -> ".length()) + "; null; }", area);
+		assertNoAnswer();
+		assertNoArea("area -> {" + ask.substring("area -> ".length()) + "; scriniariusFilingArea(); }", area);
+
+		ScriptedProvider.install((request, turn) -> {
+			throw new ProviderException(ProviderException.Kind.AUTHENTICATION, 401, "The model fails.");
+		});
+		try {
+			FilingFixture.run(_user, ask, area);
+			fail("The model fails.");
+		} catch (RuntimeException ex) {
+			// Expected.
+		}
+		assertNoArea("scriniariusFilingArea()");
+		assertNoArea("area -> { try(" + ask.substring("area -> ".length()) + ", msg -> null); scriniariusFilingArea(); }", area);
+	}
+
+	private void assertNoArea(String script, Object... arguments) {
+		try {
+			FilingFixture.run(_user, script, arguments);
+		} catch (RuntimeException ex) {
+			return;
+		}
+		fail("There must be no area: " + script);
+	}
+
+	private void assertNoAnswer() {
+		for (Map.Entry<String, Map<String, Object>> call : Map.<String, Map<String, Object>> of(
+			"listDossiers", Map.of(),
+			"findDossiers", Map.of("query", "Secret"),
+			"listDocumentsOf", Map.of("correspondent", "Secret"),
+			"findNames", Map.of("query", "Secret")).entrySet()) {
+			String answer = (String) FilingFixture.eval(_user, "tool -> arguments -> aiCallTool($tool, $arguments)",
+				"scriniarius." + call.getKey(), new HashMap<>(call.getValue()));
+			// In the English and in the German message.
+			assertTrue(call.getKey() + " tells why: " + answer,
+				answer.contains("filing of a document") || answer.contains("Ablage eines Dokuments"));
+			assertFalse(call.getKey() + " lists nothing: " + answer, answer.contains("Secret"));
+		}
 	}
 
 	/**
-	 * Calls a tool of the filing as the given account, with its tool permissions, and answers the
-	 * JSON object the tool answered.
+	 * Two documents of different areas filed at the same time, by the same account: the tools of each,
+	 * several at once, answer from the area of its document only.
 	 */
+	public void testTwoFilingsAtTheSameTime() throws Exception {
+		Map<String, TLObject> areas = Map.of("Home", FilingFixture.area("Home"), "Work", FilingFixture.area("Work"));
+		areas.forEach((name, area) -> {
+			FilingFixture.dossiers(area, List.of("Dossier of " + name));
+			FilingFixture.tags(area, List.of("tag of " + name));
+		});
+		int rounds = 5;
+		// All requests of a round are open at the same time, so both areas are bound whenever a tool runs.
+		CyclicBarrier together = new CyclicBarrier(2);
+		ScriptedProvider.install((request, turn) -> {
+			try {
+				together.await(30, TimeUnit.SECONDS);
+			} catch (Exception ex) {
+				throw new IllegalStateException("The filings do not run at the same time.", ex);
+			}
+			if (FilingFixture.toolResults(request).size() == 3 * rounds) {
+				return Reply.text("Done");
+			}
+			String list = request.tools().stream().map(ToolSchema::name).filter(tool -> tool.endsWith("listDossiers")).findFirst().get();
+			String find = request.tools().stream().map(ToolSchema::name).filter(tool -> tool.endsWith("findNames")).findFirst().get();
+			int call = FilingFixture.toolResults(request).size();
+			return Reply.of(new ToolCall("call-" + call, list, "{}"), new ToolCall("call-" + (call + 1), find, "{\"query\": \"tag\"}"),
+				new ToolCall("call-" + (call + 2), list, "{\"path\": \"Dossier of Home\"}"));
+		});
+
+		ExecutorService filings = Executors.newFixedThreadPool(2);
+		try {
+			List<Future<?>> running = new ArrayList<>();
+			areas.forEach((name, area) -> running.add(filings.submit(() -> ThreadContext.inSystemContext(TestFilingTools.class,
+				() -> FilingFixture.run(_user, """
+					area -> name -> scriniariusChatInArea($area, ["For " + $name],
+					  tools: ["scriniarius.listDossiers", "scriniarius.findNames"], maxTokens: 1000)""", area, name)))));
+			for (Future<?> filing : running) {
+				filing.get(60, TimeUnit.SECONDS);
+			}
+		} finally {
+			filings.shutdownNow();
+		}
+
+		for (String name : areas.keySet()) {
+			String other = name.equals("Home") ? "Work" : "Home";
+			List<String> results = ScriptedProvider.requests().stream()
+				.filter(request -> request.messages().toString().contains("For " + name))
+				.map(FilingFixture::toolResults)
+				.max(Comparator.comparingInt(List::size)).get();
+			assertEquals(3 * rounds, results.size());
+			for (int n = 0; n < results.size(); n += 3) {
+				assertTrue(results.get(n), results.get(n).contains("Dossier of " + name));
+				assertFalse(results.get(n), results.get(n).contains("Dossier of " + other));
+				assertTrue(results.get(n + 1), results.get(n + 1).contains("tag of " + name));
+				assertFalse(results.get(n + 1), results.get(n + 1).contains("tag of " + other));
+				assertEquals(results.get(n + 2), name.equals("Work"), results.get(n + 2).contains("There is no dossier"));
+			}
+		}
+	}
+
+	/** The {@link #call(Person, TLObject, String, Map) answer} in the area that is there without a test creating one. */
 	private static Map<?, ?> call(Person account, String tool, Map<String, Object> arguments) {
-		String answer = (String) FilingFixture.eval(account,
-			"tool -> arguments -> aiCallTool($tool, $arguments)", "scriniarius." + tool, new HashMap<>(arguments));
+		return call(account, FilingFixture.area(), tool, arguments);
+	}
+
+	/**
+	 * The JSON object a tool answers to the model while a document of the area is filed for the
+	 * account, with its tool permissions.
+	 */
+	private static Map<?, ?> call(Person account, TLObject area, String tool, Map<String, Object> arguments) {
+		String answer = FilingFixture.callTool(account, area, tool, JSON.toString(arguments));
 		// The answer of a tool is marked as data of the application.
 		int start = answer.indexOf('\n');
 		int end = answer.lastIndexOf('\n');

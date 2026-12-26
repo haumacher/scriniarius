@@ -3,11 +3,15 @@
 <!--
 	Who works with what.
 
-	Every user works with the correspondents, the tags, the scanners and the dossiers without
-	members. A dossier with members is left to these; a dossier without members below it follows
-	it. A document is accessible to whoever may access one of its dossiers,
-	and to the user who added it. Every user sees the accounts, to name the members of a
-	dossier, and the person contacts, to name the persons a document concerns. An SFTP access is seen by
+	The area alone decides: whoever may access it reads, creates, changes and deletes all its
+	documents, dossiers, correspondents and tags. An area with members is accessible to these, one
+	without members to every user. That nothing is put into an area by somebody without access to it
+	is checked by AreaKeeper, since the rules below decide on an object by the area it was in before.
+	The areas themselves are created, changed and deleted by administrators only, who may access all of
+	them, as they may everything.
+
+	Every user works with the scanners, and sees the accounts and the person contacts, to name the
+	persons a document concerns. The remembered area is the user's own, and an SFTP access is seen by
 	the user it belongs to only.
 -->
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
@@ -19,8 +23,8 @@
 				<roles>
 					<role name="scriniarius.Member">
 						<description>
-							<en>Works with a dossier and its documents. The members of a dossier hold this role on the dossier, the user who added a document holds it on the document.</en>
-							<de>Arbeitet mit einer Akte und ihren Dokumenten. Die Mitglieder einer Akte haben diese Rolle auf der Akte, der Nutzer, der ein Dokument hinzugefügt hat, hat sie auf dem Dokument.</de>
+							<en>Works with an area and everything in it. The members of an area hold this role on the area, nobody holds it globally.</en>
+							<de>Arbeitet mit einem Bereich und allem darin. Die Mitglieder eines Bereichs haben diese Rolle auf dem Bereich, niemand hat sie global.</de>
 						</description>
 					</role>
 					<role name="scriniarius.SftpAccessOwner">
@@ -60,20 +64,47 @@
 							roles="scriniarius.SftpAccessOwner"
 						/>
 					</class>
-					<class name="scriniarius:Dossier">
+					<!--
+						Without members, everybody reads the area and changes what is in it, which takes the
+						right to change the area. Its own name and members are left to administrators.
+					-->
+					<class name="scriniarius:Area">
 						<access-parent>
 							<any-of>
 								<self/>
-								<script expr="dossier -> if($dossier.get(`scriniarius:Dossier#members`).isEmpty(), $dossier.get(`scriniarius:Dossier#parent`) || `scriniarius#ROOT`, null)"/>
+								<script
+									expr="area -> if($area.get(`scriniarius:Area#members`).isEmpty(), `scriniarius#ROOT`, null)"
+									operations="Read,Write"
+								/>
 							</any-of>
+						</access-parent>
+						<revoke operation="Create"/>
+						<revoke operation="Delete"/>
+					</class>
+					<part name="scriniarius:Area#name">
+						<grant operation="Write" roles=""/>
+					</part>
+					<part name="scriniarius:Area#members">
+						<grant operation="Write" roles=""/>
+					</part>
+					<class name="scriniarius:Correspondent">
+						<access-parent>
+							<target reference="scriniarius:Correspondent#area"/>
 						</access-parent>
 					</class>
 					<class name="scriniarius:Document">
 						<access-parent>
-							<any-of>
-								<self/>
-								<target reference="scriniarius:Document#dossiers"/>
-							</any-of>
+							<target reference="scriniarius:Document#area"/>
+						</access-parent>
+					</class>
+					<class name="scriniarius:Dossier">
+						<access-parent>
+							<target reference="scriniarius:Dossier#area"/>
+						</access-parent>
+					</class>
+					<class name="scriniarius:Tag">
+						<access-parent>
+							<target reference="scriniarius:Tag#area"/>
 						</access-parent>
 					</class>
 					<class name="scriniarius:Page">
@@ -109,20 +140,6 @@
 						>
 							<group-with-name name="user"/>
 						</singleton-rule>
-						<rule id="scriniarius.UsersOfCorrespondents"
-							inherit="true"
-							meta-element="scriniarius:Correspondent"
-							role="SecurityStructure.user"
-						>
-							<group-with-name name="user"/>
-						</rule>
-						<rule id="scriniarius.UsersOfTags"
-							inherit="true"
-							meta-element="scriniarius:Tag"
-							role="SecurityStructure.user"
-						>
-							<group-with-name name="user"/>
-						</rule>
 						<rule id="scriniarius.UsersOfScanners"
 							inherit="true"
 							meta-element="scan:ScannerProfile"
@@ -158,22 +175,22 @@
 						>
 							<group-with-name name="user"/>
 						</rule>
-						<rule id="scriniarius.MembersOfDossier"
+						<rule id="scriniarius.MembersOfArea"
 							inherit="true"
-							meta-element="scriniarius:Dossier"
+							meta-element="scriniarius:Area"
 							role="scriniarius.Member"
 						>
 							<path>
-								<step attribute="scriniarius:Dossier#members"/>
+								<step attribute="scriniarius:Area#members"/>
 							</path>
 						</rule>
-						<rule id="scriniarius.OwnerOfDocument"
+						<rule id="scriniarius.OwnerOfAreaPreference"
 							inherit="true"
-							meta-element="scriniarius:Document"
+							meta-element="scriniarius:AreaPreference"
 							role="scriniarius.Member"
 						>
 							<path>
-								<step attribute="scriniarius:Document#owner"/>
+								<step attribute="scriniarius:AreaPreference#user"/>
 							</path>
 						</rule>
 						<rule id="scriniarius.OwnerOfSftpAccess"

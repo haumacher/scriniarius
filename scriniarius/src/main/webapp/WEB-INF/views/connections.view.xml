@@ -3,8 +3,10 @@
 <!--
 	Overlay contributing the command "Connect ScanMe" to the connected applications of the settings
 	(tl-layout-view), beside "New token": it shows the code that connects the app ScanMe on a phone or
-	another computer to the inbox of the file access (scriniarius.webdav.config.xml), where it sends its
-	scans as to any WebDAV folder. The access token made for it appears in the list, where it is revoked.
+	another computer to the inbox of an area in the file access (scriniarius.webdav.config.xml), where it
+	sends its scans as to any WebDAV folder. A user with access to several areas is asked for one first.
+	The folder is named by the identifier of the area, so that the app keeps finding it when the area
+	is renamed. The access token made for it appears in the list, where it is revoked.
 -->
 <view xmlns:config="http://www.top-logic.com/ns/config/6.0">
 	<panel config:ref="connections">
@@ -21,17 +23,27 @@
 					<de>ScanMe verbinden</de>
 				</label>
 				<tooltip>
-					<en>Connect the app ScanMe on a phone or computer with your inbox, so that what is scanned there arrives here and is filed</en>
-					<de>Die App ScanMe auf einem Handy oder Rechner mit Ihrem Eingang verbinden, sodass dort Gescanntes hier ankommt und abgelegt wird</de>
+					<en>Connect the app ScanMe on a phone or computer with an inbox, so that what is scanned there arrives here and is filed</en>
+					<de>Die App ScanMe auf einem Handy oder Rechner mit einem Eingang verbinden, sodass dort Gescanntes hier ankommt und abgelegt wird</de>
 				</tooltip>
-				<execute-script function="{'folder': 'inbox', 'label': 'Scriniarius'}">
-					<with-result>
-						<open-dialog
-							bind-input-to="model"
-							dialog-view="webdav/connect.view.xml"
-						/>
-					</with-result>
-				</execute-script>
+				<executability>
+					<disabled-if expr="if(scriniariusAreas().isEmpty(), #('You have no access to any area.'@en, 'Sie haben auf keinen Bereich Zugriff.'@de), null)"/>
+				</executability>
+				<if test="scriniariusAreas().size() > 1">
+					<then>
+						<open-dialog dialog-view="scriniarius/connect-scanme.view.xml"/>
+					</then>
+					<else>
+						<execute-script function="{'folder': objectId(scriniariusArea()) + '/inbox', 'label': 'Scriniarius'}">
+							<with-result>
+								<open-dialog
+									bind-input-to="model"
+									dialog-view="webdav/connect.view.xml"
+								/>
+							</with-result>
+						</execute-script>
+					</else>
+				</if>
 			</generic-command>
 		</commands>
 	</panel>

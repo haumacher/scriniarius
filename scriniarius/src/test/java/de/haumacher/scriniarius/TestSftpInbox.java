@@ -69,6 +69,7 @@ import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.service.Transaction;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.layout.view.ViewLoader;
+import com.top_logic.model.search.expr.config.ExprFormat;
 import com.top_logic.util.Resources;
 import com.top_logic.util.TLContextManager;
 import com.top_logic.util.error.TopLogicException;
@@ -113,6 +114,7 @@ public class TestSftpInbox extends BasicTestCase {
 		_ben = FilingFixture.account(BEN);
 		HistoryUtils.updateSessionRevision();
 		FilingFixture.clearArchive();
+		FilingFixture.change(_anna, "area -> scriniariusChooseArea($area)", FilingFixture.area("Home of Anna", _anna));
 		FilingFixture.change(FilingFixture.root(), "all(`sftp:Access`).delete()");
 		if (_directory == null) {
 			_directory = Files.createTempDirectory("sftp-inbox-test");
@@ -349,7 +351,8 @@ public class TestSftpInbox extends BasicTestCase {
 
 	/** A failure that is no decision is one for the device as well, and the log has its reason. */
 	public void testFailureIsReported() throws Exception {
-		configure(sftpConfig(), SftpInboxService.Config.TARGET_FOLDER, "missing");
+		Object target = sftpConfig().value(sftpConfig().descriptor().getProperty(SftpInboxService.Config.TARGET_FOLDER));
+		configure(sftpConfig(), SftpInboxService.Config.TARGET_FOLDER, ExprFormat.INSTANCE.getValue("target", "'missing'"));
 		try {
 			start();
 			String password = createWithPassword(_anna);
@@ -361,7 +364,33 @@ public class TestSftpInbox extends BasicTestCase {
 			assertLogged(1, "The file 'scan.pdf' received over SFTP could not be stored.");
 		} finally {
 			stop();
-			configure(sftpConfig(), SftpInboxService.Config.TARGET_FOLDER, "inbox");
+			configure(sftpConfig(), SftpInboxService.Config.TARGET_FOLDER, target);
+		}
+	}
+
+	/**
+	 * What a device sends goes to the area its user works in when it arrives. Without any area, the device
+	 * is told so.
+	 */
+	public void testCurrentAreaOfTheUser() throws Exception {
+		String areas = "all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#area`).get(`scriniarius:Area#name`)).toSet()";
+		start();
+		String password = createWithPassword(_anna);
+		try (ClientSession session = signIn(ANNA, password); SftpClient sftp = sftp(session)) {
+			put(sftp, "/first.pdf", FilingFixture.pdf("First"));
+			assertEquals(Set.of("Home of Anna"), eval(FilingFixture.root(), areas));
+
+			change(_anna, "scriniariusChooseArea(all(`scriniarius:Area`).filter(a -> $a.get(`scriniarius:Area#name`) == 'Archiv').singleElement())");
+			put(sftp, "/second.pdf", FilingFixture.pdf("Second"));
+			assertEquals(Set.of("Home of Anna", FilingFixture.AREA), eval(FilingFixture.root(), areas));
+
+			// What is still being read is filed with the rights of the user.
+			awaitRead();
+			FilingFixture.change(FilingFixture.root(),
+				"ben -> all(`scriniarius:Area`).foreach(a -> $a.set(`scriniarius:Area#members`, [$ben]))", _ben);
+			assertFailure(SftpConstants.SSH_FX_FAILURE, "There is no area the user has access to.",
+				() -> put(sftp, "/third.pdf", FilingFixture.pdf("Third")));
+			assertEquals(2, documents());
 		}
 	}
 

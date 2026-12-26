@@ -13,6 +13,7 @@ import junit.framework.Test;
 import test.com.top_logic.basic.BasicTestCase;
 
 import com.top_logic.knowledge.wrap.person.Person;
+import com.top_logic.model.TLObject;
 
 /**
  * What the search over the archive finds, as the annotations of the model decide it: documents and
@@ -30,8 +31,8 @@ public class TestSearchScope extends BasicTestCase {
 	}
 
 	/**
-	 * A dossier is found by its name, but not the documents in it: a document may lie in a further
-	 * dossier the reader must not know of.
+	 * A dossier is found by its name, but not the documents in it: whoever searches for the dossier wants
+	 * the dossier, not every paper in it.
 	 */
 	public void testDocumentIsNotFoundByItsDossier() {
 		FilingFixture.dossiers(List.of("Zeppelin"));
@@ -51,6 +52,23 @@ public class TestSearchScope extends BasicTestCase {
 		FilingFixture.awaitIndex();
 
 		assertEquals(Set.of("Quokka care"), found("quokka"));
+	}
+
+	/** The search finds nothing of an area the user has no access to, and filters by area. */
+	public void testSearchKeepsToTheAreas() {
+		TLObject closed = FilingFixture.area("Closed", FilingFixture.account("search-test-member"));
+		TLObject open = FilingFixture.area("Open");
+		FilingFixture.dossiers(closed, List.of("Narwhal closed"));
+		FilingFixture.documents(closed, List.of(Map.of("title", "Narwhal closed paper")));
+		FilingFixture.dossiers(open, List.of("Narwhal open"));
+		FilingFixture.dossiers(List.of("Narwhal"));
+		FilingFixture.awaitIndex();
+
+		assertEquals(Set.of("Narwhal", "Narwhal open"), found("narwhal"));
+		assertEquals(List.of("Narwhal open"), FilingFixture.eval(_user,
+			"area -> searchIndex(\"narwhal\", filters: { \"area\": $area }).map(x -> label($x))", open));
+		assertEquals(List.of(), FilingFixture.eval(_user,
+			"area -> searchIndex(\"narwhal\", filters: { \"area\": $area }).map(x -> label($x))", closed));
 	}
 
 	private Set<?> found(String query) {

@@ -26,6 +26,22 @@ The model processors (`create-*`, `add-class-generalizations`, `add-annotations`
 that change data (e.g. `create-object`, `sql`) are not idempotent by themselves: guard them, e.g. with
 `if-tables-undeclared`, or write the SQL so that a repetition changes nothing.
 
+## Startup actions work on the newest model
+
+A startup action (`startup-actions`) runs after the start, on the model of the newest version and not on
+that of its own migration, and each one is committed in a transaction of its own. A database that skips
+versions therefore fails to start, every time, if the action of an older migration changes an object to
+which only a later migration gives what the newest model requires of it.
+
+So when a new version requires something of existing objects (a mandatory attribute, a constraint) that a
+startup action has to provide, that action also does what the actions of the older migrations do to the
+same objects, before or together with its own work, and the older migrations lose these actions. It has to
+be idempotent, since a database may have done the older part already. Example: the action of `Areas`
+includes that of `Persons_are_contacts`.
+
+`TestAreasMigration.testAllStartupActions` runs all startup actions of the module in order on objects of a
+former version. A new requirement extends the objects it starts from.
+
 ## When migrations do not run
 
 A database without a stored version of this module treats the module as new and skips its migrations.

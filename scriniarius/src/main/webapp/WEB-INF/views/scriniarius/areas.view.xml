@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- The areas of the archive with those who have access to them, for administrators. -->
+<view>
+	<channels>
+		<channel name="selected"/>
+		<channel name="editing"/>
+		<!-- Who has access to an area without members, shown in place of an empty field. -->
+		<derived-channel name="everyone"
+			expr="if($area != null &amp;&amp; $editing != true &amp;&amp; $area.get(`scriniarius:Area#members`).isEmpty(), #('Everyone'@en, 'Alle'@de).localize(), null)"
+			inputs="selected as area, editing"
+		/>
+	</channels>
+	<adaptive-detail selection="selected">
+		<home-label>
+			<en>Areas</en>
+			<de>Bereiche</de>
+		</home-label>
+		<selector
+			min-size="320"
+			size="45"
+		>
+			<panel>
+				<title>
+					<en>Areas</en>
+					<de>Bereiche</de>
+				</title>
+				<commands>
+					<generic-command
+						image="css:bi bi-plus-lg"
+						placement="TOOLBAR"
+					>
+						<label>
+							<en>New area</en>
+							<de>Neuer Bereich</de>
+						</label>
+						<create-transient type="scriniarius:Area">
+							<with-result>
+								<open-dialog
+									bind-input-to="model"
+									close-on-backdrop="false"
+									dialog-view="scriniarius/create-area.view.xml"
+								>
+									<bind
+										channel="selection"
+										to="selected"
+									/>
+								</open-dialog>
+							</with-result>
+						</create-transient>
+					</generic-command>
+				</commands>
+				<table
+					observed-types="scriniarius:Area"
+					selection="selected"
+					types="scriniarius:Area"
+				>
+					<columns>
+						<column attribute="name"
+							sort="ASC"
+						/>
+						<computed-column name="access">
+							<label>
+								<en>Access</en>
+								<de>Zugriff</de>
+							</label>
+							<value><![CDATA[{
+	members = $row.get(`scriniarius:Area#members`);
+	if($members.isEmpty(), #('Everyone'@en, 'Alle'@de), $members);
+}]]></value>
+						</computed-column>
+					</columns>
+					<rows>all(`scriniarius:Area`)</rows>
+				</table>
+			</panel>
+		</selector>
+		<detail>
+			<panel>
+				<title>
+					<en>Area</en>
+					<de>Bereich</de>
+				</title>
+				<commands>
+					<generic-command
+						image="css:bi bi-trash"
+						inputs="selected"
+						placement="TOOLBAR"
+					>
+						<label>
+							<en>Delete</en>
+							<de>Löschen</de>
+						</label>
+						<executability>
+							<null-input-disabled/>
+							<disabled-if expr="scriniariusAreaInUse($selected)"/>
+						</executability>
+						<confirm expr="#('Delete the area &quot;{0}&quot; with its correspondents and tags?'@en, 'Bereich „{0}“ mit seinen Korrespondenten und Schlagwörtern löschen?'@de).fill($selected)"/>
+						<delete-object/>
+						<write-channel
+							clear="true"
+							name="selected"
+						/>
+					</generic-command>
+				</commands>
+				<form
+					editMode="editing"
+					input="selected"
+					label-position="side"
+					max-columns="1"
+					with-inset="true"
+				>
+					<field attribute="name"/>
+					<switch input="everyone">
+						<case test="$everyone != null">
+							<value-input
+								readonly="true"
+								type="tl.core:String"
+								value="everyone"
+							>
+								<label>
+									<en>Members</en>
+									<de>Mitglieder</de>
+								</label>
+							</value-input>
+						</case>
+						<default>
+							<field attribute="members"/>
+						</default>
+					</switch>
+					<visible-if
+						expr="$editing == true"
+						input="editing"
+					>
+						<text
+							tone="helper"
+							variant="label"
+						>
+							<label>
+								<en>Without members, everyone has access.</en>
+								<de>Ohne Mitglieder haben alle Zugriff.</de>
+							</label>
+						</text>
+					</visible-if>
+				</form>
+			</panel>
+		</detail>
+	</adaptive-detail>
+</view>

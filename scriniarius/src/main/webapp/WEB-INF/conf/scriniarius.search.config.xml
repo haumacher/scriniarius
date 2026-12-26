@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
+	What the assistant of the application searches with, and what it is told of the archive.
+
 	Search over the documents and the dossiers by words and meaning, which Albert uses to find a
 	document by what it is about, and the filing to find the dossier a document belongs to
 	(findDossiers). Every search finds only documents and dossiers the user may read.
@@ -38,8 +40,43 @@
 							<tool name="index.search"/>
 							<tool name="index.similar"/>
 						</tools>
+						<facts>
+							<fact name="Areas the user has access to"
+								stable="true"
+							>
+								<value>scriniariusAreas().map(area -> label($area)).join("; ")</value>
+							</fact>
+							<fact name="Area the user currently works in"
+								stable="false"
+							>
+								<value>label(scriniariusArea())</value>
+							</fact>
+						</facts>
 					</agent>
 				</agents>
+			</instance>
+		</config>
+
+		<config service-class="com.top_logic.ai.core.agent.AgentApplicationService">
+			<instance class="com.top_logic.ai.core.agent.AgentApplicationService">
+				<prompt-contributors>
+					<contributor class="com.top_logic.ai.core.agent.TextPromptContributor"
+						agents="TL_SingleAgent"
+					>
+						<text>
+							<en><![CDATA[## Areas of the archive
+The archive consists of areas (scriniarius:Area) that are kept apart. Every document, dossier, correspondent and tag belongs to exactly one area (attribute "area") and refers only to those of the same area. You see all areas the user has access to; the pages of the application show only the current one, scriniariusArea().
+- Search all areas unless the user names one, and say to which area a result belongs when there are several.
+- A new document, dossier, correspondent or tag needs its area: the current one, unless the user names another.
+- The area of a dossier, correspondent or tag cannot be changed. scriniariusMove(document, area) moves a document to another area: it leaves its dossiers and loses its correspondent and tags, and has to be filed again.]]></en>
+							<de><![CDATA[## Bereiche des Archivs
+Das Archiv besteht aus Bereichen (scriniarius:Area), die getrennt voneinander sind. Jedes Dokument, jede Akte, jeder Korrespondent und jedes Schlagwort gehört zu genau einem Bereich (Attribut "area") und verweist nur auf solche desselben Bereichs. Du siehst alle Bereiche, auf die der Nutzer Zugriff hat; die Seiten der Anwendung zeigen nur den aktuellen, scriniariusArea().
+- Suche in allen Bereichen, wenn der Nutzer keinen nennt, und sage bei mehreren, zu welchem Bereich ein Treffer gehört.
+- Ein neues Dokument, eine neue Akte, ein neuer Korrespondent und ein neues Schlagwort brauchen ihren Bereich: den aktuellen, wenn der Nutzer keinen anderen nennt.
+- Der Bereich einer Akte, eines Korrespondenten oder eines Schlagworts lässt sich nicht ändern. scriniariusMove(document, area) verschiebt ein Dokument in einen anderen Bereich: Es verlässt seine Akten, verliert Korrespondent und Schlagwörter und muss neu abgelegt werden.]]></de>
+						</text>
+					</contributor>
+				</prompt-contributors>
 			</instance>
 		</config>
 	</services>
