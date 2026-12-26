@@ -12,7 +12,8 @@
 
 	Every user works with the scanners, and sees the accounts and the person contacts, to name the
 	persons a document concerns. The remembered area is the user's own. Nothing is granted
-	on an SFTP access, so that administrators only see and change it.
+	on an SFTP access, so that administrators only see and change it. A passkey is seen by the user
+	it belongs to only, and by administrators.
 -->
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"
@@ -25,6 +26,12 @@
 						<description>
 							<en>Works with an area and everything in it. The members of an area hold this role on the area, nobody holds it globally.</en>
 							<de>Arbeitet mit einem Bereich und allem darin. Die Mitglieder eines Bereichs haben diese Rolle auf dem Bereich, niemand hat sie global.</de>
+						</description>
+					</role>
+					<role name="scriniarius.PasskeyOwner">
+						<description>
+							<en>Sees a passkey. The user a passkey belongs to holds this role on the passkey, nobody holds it globally.</en>
+							<de>Sieht einen Passkey. Der Benutzer, dem ein Passkey gehört, hat diese Rolle auf dem Passkey, niemand hat sie global.</de>
 						</description>
 					</role>
 				</roles>
@@ -108,6 +115,24 @@
 							roles="SecurityStructure.user"
 						/>
 					</class>
+					<!--
+						Every user reads every account, so that reading a passkey must not follow from
+						reading its account, as the engine has it. Who may change the account still renames
+						and deletes its passkeys.
+					-->
+					<class name="tl.security.passkey:Passkey">
+						<access-parent config:override="true">
+							<container reference="tl.accounts:Person#passkeys"
+								discover="implied"
+								operations="Write,Create,Delete"
+							/>
+						</access-parent>
+						<grant
+							inherit="true"
+							operation="Read"
+							roles="scriniarius.PasskeyOwner"
+						/>
+					</class>
 				</security-config>
 			</instance>
 		</config>
@@ -173,6 +198,18 @@
 						>
 							<path>
 								<step attribute="scriniarius:AreaPreference#user"/>
+							</path>
+						</rule>
+						<rule id="scriniarius.OwnerOfPasskey"
+							inherit="true"
+							meta-element="tl.security.passkey:Passkey"
+							role="scriniarius.PasskeyOwner"
+						>
+							<path>
+								<step
+									attribute="tl.accounts:Person#passkeys"
+									inverse="true"
+								/>
 							</path>
 						</rule>
 					</rules>

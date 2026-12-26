@@ -129,6 +129,18 @@ and one file). nginx limits the size of an upload: the example allows 512 MB for
 files sent to `/scriniarius/dav`. Tomcat listens on all interfaces at port 8080 unless its `server.xml`
 says otherwise; that is Tomcat's configuration, not the package's.
 
+### Passkeys
+
+Signing in with a passkey needs HTTPS and `tl_host`, set to the address the users open in the browser, for
+example `https://scriniarius.example.org`. It works at this address only. A passkey is bound to the host name:
+if the host name in `tl_host` changes, all existing passkeys become unusable, and the users create new ones
+after signing in with their password.
+
+Where passkeys cannot work, the button "Sign in with passkey" on the login page is disabled, and its tooltip
+tells the reason: the page is not opened over HTTPS, or it is opened at another address than `tl_host`.
+Without `tl_host`, the tooltip says that passkeys are not set up for this installation, and the log has an
+`ERROR` of `PasskeyService` at every start. Signing in with the password works in any case.
+
 ## Scanning
 
 Scanning calls the program `scanimage` of SANE. The package recommends `sane-utils` and

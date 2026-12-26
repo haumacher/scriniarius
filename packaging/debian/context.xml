@@ -23,7 +23,9 @@
 	<Environment name="tl/h2_user" value="user" type="java.lang.String" override="false"/>
 	-->
 
-	<!-- The public address users open in the browser (the reverse proxy in front of Tomcat). Default: none. -->
+	<!-- The public address users open in the browser (the reverse proxy in front of Tomcat). Default: none.
+	     Signing in with a passkey needs it, with https, and works at this address only. Changing its host
+	     name later makes all existing passkeys unusable. -->
 	<!--
 	<Environment name="tl/tl_host" value="https://scriniarius.example.org" type="java.lang.String" override="false"/>
 	-->

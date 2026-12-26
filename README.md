@@ -32,6 +32,16 @@ distribution's Tomcat 10 at `http://<host>:8080/scriniarius/view/`. The settings
 [doc/debian.md](doc/debian.md) describes installing, configuring, upgrading, the reverse proxy and
 how to build the package.
 
+## Signing in with a passkey
+
+With a passkey you sign in with the fingerprint, face or PIN of your device, with a password manager or with a
+security key instead of your user name and password. Create it in your settings, *Security - Add passkey*, and
+choose *Sign in with passkey* on the login page from then on. You can have several passkeys, rename and delete
+them; only you and the administrators see them. Your password keeps working.
+
+Passkeys need HTTPS and the public address of the application, see
+[doc/debian.md](doc/debian.md#passkeys).
+
 ## Areas
 
 Every document, dossier, correspondent and tag belongs to one area, and nothing refers from one area
