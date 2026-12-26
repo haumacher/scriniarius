@@ -92,6 +92,9 @@ are not in Tomcat's journal (`journalctl -u tomcat10`), which it shares with the
 | `scheduler.log` | The engine's scheduler and its tasks. | At 1 MB into `scheduler.<n>.log`; five are kept. |
 | `memory.log` | The memory observer. | At 1 MB into `memory.<n>.log`; five are kept. |
 
+If a file manager cannot sign in to the file access, `scriniarius.log` names the reason and the login name
+it sent. If there is no such line, the login name and the token have not reached the app.
+
 log4j rolls the files itself (no logrotate: log4j keeps the file open, `copytruncate` would lose
 lines). The directory is the engine's log directory, the alias `%LOG_PATH%`, set to
 `/var/log/scriniarius` by `tl_log_dir` of `context.xml` (the engine's default would be

@@ -33,6 +33,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpServletResponseWrapper;
 
+import com.top_logic.base.accesscontrol.AuthorizationUtil;
 import com.top_logic.basic.Logger;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
@@ -77,7 +78,9 @@ import de.haumacher.scriniarius.webdav.WebDavService.Refusal;
  *
  * <p>
  * A name that is not there is answered with <code>404</code> and not logged. A change refused with
- * <code>403</code> is logged as a warning, since many file managers do not show the reason.
+ * <code>403</code> is logged as a warning, since many file managers do not show the reason. So is a
+ * refused sign-in, with its reason, which the client is not told, and the login name sent. A request
+ * without a credential is not logged: every client starts with one.
  * </p>
  */
 public class WebDavServlet extends HttpServlet {
@@ -92,8 +95,6 @@ public class WebDavServlet extends HttpServlet {
 	private static final String RESERVED_NAME = "The name is reserved for the file manager itself.";
 
 	private static final Pattern LOCK_TOKEN = Pattern.compile("<(opaquelocktoken:[^>]+)>");
-
-	private static final Pattern LINE_BREAKING = Pattern.compile("[\\p{Cntrl}\\x{85}\\x{2028}\\x{2029}]+");
 
 	private static final DateTimeFormatter HTTP_DATE =
 		DateTimeFormatter.RFC_1123_DATE_TIME.withZone(ZoneOffset.UTC).withLocale(Locale.ENGLISH);
@@ -719,7 +720,11 @@ public class WebDavServlet extends HttpServlet {
 			// The failure sets the challenge; the status is sent without the page of the container.
 			StatusCollector collector = new StatusCollector(resp);
 			ex.enhanceResponse(collector, req.getRequestURI());
-			refuse(req, resp, change, collector.status() == 0 ? HttpServletResponse.SC_UNAUTHORIZED : collector.status(),
+			boolean signIn = AuthorizationUtil.authorizationSent(req);
+			if (signIn) {
+				Logger.warn(SignInRefusal.message(req, ex), WebDavServlet.class);
+			}
+			refuse(req, resp, change && !signIn, collector.status() == 0 ? HttpServletResponse.SC_UNAUTHORIZED : collector.status(),
 				message(I18NConstants.ERROR_NO_CREDENTIALS));
 			return;
 		}
@@ -783,7 +788,7 @@ public class WebDavServlet extends HttpServlet {
 	 */
 	private static void logRefused(HttpServletRequest req, String reason) {
 		Logger.warn("Refused the WebDAV request " + req.getMethod() + " " + req.getRequestURI() + ": "
-			+ LINE_BREAKING.matcher(reason).replaceAll(" "), WebDavServlet.class);
+			+ SignInRefusal.oneLine(reason), WebDavServlet.class);
 	}
 
 	/**
