@@ -95,6 +95,10 @@ with a token for changing it works on the archive:
 The same holds in the application: a document scanned or uploaded while a dossier is selected
 stays in that dossier and gets no further one from the filing.
 
+On Linux, Thunderbird cannot save an attachment directly into the mounted folder, because the
+desktop does not support appending to a file over WebDAV. Save it to a folder of the computer and
+copy it from there in the file manager.
+
 *File names* in the same menu says how the files are called, with a pattern of placeholders. The
 default `{date} {title}` puts the date of the document in front, or the day it was added if it has
 none, so that the files of a folder stand in the order of time: `2026-11-27 Electricity bill.pdf`.

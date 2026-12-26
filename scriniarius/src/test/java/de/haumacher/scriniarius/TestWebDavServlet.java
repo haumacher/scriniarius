@@ -1,0 +1,409 @@
+/*
+ * Copyright (c) 2026 Bernhard Haumacher
+ */
+package de.haumacher.scriniarius;
+
+import java.io.ByteArrayInputStream;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Proxy;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import jakarta.servlet.ReadListener;
+import jakarta.servlet.ServletInputStream;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+import junit.framework.Test;
+
+import test.com.top_logic.basic.BasicTestCase;
+
+import com.top_logic.ai.core.provider.ScriptedModel.Reply;
+import com.top_logic.ai.core.provider.ScriptedProvider;
+import com.top_logic.basic.Logger.LogEntry;
+import com.top_logic.basic.config.ApplicationConfig;
+import com.top_logic.basic.config.ConfigurationItem;
+import com.top_logic.basic.logging.Level;
+import com.top_logic.basic.module.ModuleUtil;
+import com.top_logic.basic.thread.ThreadContextManager;
+import com.top_logic.basic.tools.CollectingLogListener;
+import com.top_logic.element.accesstoken.AccessTokens;
+import com.top_logic.knowledge.service.HistoryUtils;
+import com.top_logic.knowledge.wrap.person.Person;
+import com.top_logic.model.search.expr.config.ExprFormat;
+import com.top_logic.util.TLContextManager;
+
+import de.haumacher.scriniarius.webdav.WebDavService;
+import de.haumacher.scriniarius.webdav.WebDavServlet;
+
+/**
+ * The answers of the {@link WebDavServlet} to an account with an access token, and what it logs.
+ */
+public class TestWebDavServlet extends BasicTestCase {
+
+	private static final String ANNA = "webdav-test-anna";
+
+	private static final String BASE = "/scriniarius/dav";
+
+	private static final String INBOX = BASE + "/Archiv/inbox";
+
+	private static final String MISSING = INBOX + "/Not%20there%20%C3%BC.pdf";
+
+	private final WebDavServlet _servlet = new WebDavServlet();
+
+	private Person _anna;
+
+	private String _writeToken;
+
+	private String _readToken;
+
+	private CollectingLogListener _log;
+
+	@Override
+	protected void setUp() throws Exception {
+		super.setUp();
+		ScriptedProvider.install((request, turn) -> Reply.text(request.tools().isEmpty()
+			? "{\"title\": \"Read by the model\", \"kind\": \"letter\", \"text\": \"Some text\"}"
+			: "{\"dossiers\": [], \"tags\": [], \"persons\": []}"));
+		_anna = FilingFixture.account(ANNA);
+		HistoryUtils.updateSessionRevision();
+		FilingFixture.clearArchive();
+		_writeToken = token(WebDavService.WRITE_PERMISSION);
+		_readToken = token(WebDavService.READ_PERMISSION);
+		_log = new CollectingLogListener(Set.of(Level.WARN, Level.ERROR, Level.FATAL), true);
+	}
+
+	@Override
+	protected void tearDown() throws Exception {
+		_log.deactivate();
+		// The documents are read in the background, before the archive is cleared.
+		long end = System.currentTimeMillis() + 20_000;
+		while (!documents("$d.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`").isEmpty()) {
+			assertTrue("The documents are read.", System.currentTimeMillis() < end);
+			Thread.sleep(10);
+		}
+		super.tearDown();
+	}
+
+	/** A name that is not there is a normal answer: an empty one, without the error page and the log. */
+	public void testMissingName() throws Exception {
+		for (String method : List.of("PROPFIND", "HEAD", "GET", "DELETE", "MOVE", "COPY", "PROPPATCH")) {
+			for (String uri : List.of(MISSING, BASE + "/Nowhere/deep/scan.pdf")) {
+				Answer answer = send(_writeToken, method, uri,
+					Map.of("Depth", "0", "Destination", "http://localhost" + INBOX + "/other.pdf"), "");
+
+				assertEquals(method, 404, answer._status);
+				assertFalse(method + " runs no error page.", answer._errorPage);
+				assertEquals(method, 0, answer._contentLength);
+				assertEquals(method, "", answer._body.toString());
+			}
+		}
+		assertLogged();
+	}
+
+	/** What the script refuses is logged with the reason the client gets. */
+	public void testRefusedByScript() throws Exception {
+		String uri = INBOX + "/My%20notes%0A.txt";
+		Answer answer = send(_writeToken, "PUT", uri, Map.of(), "Text");
+
+		assertEquals(403, answer._status);
+		assertEquals("The archive takes PDF files and images only.", answer._body.toString());
+		assertLogged("PUT " + uri + ": The archive takes PDF files and images only.");
+	}
+
+	/** A reason with a name the client sent does not break the line. */
+	public void testReasonIsOneLine() throws Exception {
+		withConfig("create-file", ExprFormat.INSTANCE.getValue("create-file",
+			"folder -> name -> content -> byUser -> throw($name)"), () -> {
+				Answer answer = send(_writeToken, "PUT", INBOX + "/a%0D%0Ab.txt", Map.of(), "Text");
+
+				assertEquals(403, answer._status);
+				assertLogged("PUT " + INBOX + "/a%0D%0Ab.txt: " + answer._body.toString().replace("\r\n", " "));
+			});
+	}
+
+	/** A token for reading changes nothing, and each attempt is logged. */
+	public void testReadOnlyToken() throws Exception {
+		String uri = INBOX + "/scan.pdf";
+		Answer answer = send(_readToken, "PUT", uri, Map.of(), "Text");
+
+		assertEquals(403, answer._status);
+		assertFalse(answer._body.toString().isEmpty());
+		assertLogged("PUT " + uri + ": " + answer._body);
+	}
+
+	/** What the servlet itself refuses is logged with the rule, which the client is not told. */
+	public void testRefusedByServlet() throws Exception {
+		String placeholder = INBOX + "/empty.pdf";
+		assertEquals(201, send(_writeToken, "PUT", placeholder, Map.of(), "")._status);
+		Map<String, String> destination = Map.of("Destination", INBOX + "/other.pdf");
+		Map<String, String> reserved = Map.of("Destination", INBOX + "/Thumbs.db");
+
+		assertForbidden("POST", INBOX, Map.of());
+		assertForbidden("PATCH", INBOX, Map.of());
+		assertForbidden("DELETE", BASE + "/", Map.of());
+		assertForbidden("MKCOL", INBOX + "/desktop.ini", Map.of());
+		assertForbidden("MOVE", BASE + "/", destination);
+		assertForbidden("COPY", BASE + "/", destination);
+		assertForbidden("MOVE", placeholder, reserved);
+		assertForbidden("COPY", placeholder, destination);
+
+		assertLogged(
+			"POST " + INBOX + ": The method is not supported.",
+			"PATCH " + INBOX + ": The method is not supported.",
+			"DELETE " + BASE + "/: The top folder cannot be deleted.",
+			"MKCOL " + INBOX + "/desktop.ini: The name is reserved for the file manager itself.",
+			"MOVE " + BASE + "/: The top folder cannot be moved or copied.",
+			"COPY " + BASE + "/: The top folder cannot be moved or copied.",
+			"MOVE " + placeholder + ": The name is reserved for the file manager itself.",
+			"COPY " + placeholder + ": A file without content cannot be copied.");
+	}
+
+	/** Where the application configures no changes, each attempt is logged. */
+	public void testChangesNotConfigured() throws Exception {
+		ConfigurationItem config = config();
+		Map<String, Object> before = new HashMap<>();
+		for (String change : List.of("create-file", "write-file", "create-folder", "move", "copy", "delete")) {
+			before.put(change, config.value(config.descriptor().getProperty(change)));
+			configure(change, null);
+		}
+		ModuleUtil.INSTANCE.restart(WebDavService.Module.INSTANCE);
+		try {
+			assertForbidden("PUT", INBOX + "/scan.pdf", Map.of());
+		} finally {
+			before.forEach(TestWebDavServlet::configure);
+			ModuleUtil.INSTANCE.restart(WebDavService.Module.INSTANCE);
+		}
+		assertLogged("PUT " + INBOX + "/scan.pdf: The application configures no changes.");
+	}
+
+	/** Reading that is refused, and a missing credential, are not logged. */
+	public void testNotLogged() throws Exception {
+		assertEquals(403, send(_readToken, "PROPFIND", INBOX, Map.of("Depth", "infinity"), "")._status);
+		assertEquals(401, send(null, "PUT", INBOX + "/scan.pdf", Map.of(), "Text")._status);
+		assertLogged();
+	}
+
+	/** As a file manager does: it asks for the name, creates an empty file and sends the content. */
+	public void testStoredFile() throws Exception {
+		String uri = INBOX + "/scan.pdf";
+		assertEquals(404, send(_writeToken, "PROPFIND", uri, Map.of("Depth", "0"), "")._status);
+		assertEquals(201, send(_writeToken, "PUT", uri, Map.of(), "")._status);
+		assertEquals(201, send(_writeToken, "PUT", uri, Map.of(),
+			new String(FilingFixture.pdf("Stored"), StandardCharsets.ISO_8859_1))._status);
+
+		assertEquals(1, documents("true").size());
+		assertEquals(207, send(_writeToken, "PROPFIND", uri, Map.of("Depth", "0"), "")._status);
+		assertLogged();
+	}
+
+	/** Another area is no target for a document here: the refusal is logged, the document stays. */
+	public void testMoveToAnotherArea() throws Exception {
+		FilingFixture.area("Company");
+		HistoryUtils.updateSessionRevision();
+		String uri = INBOX + "/scan.pdf";
+		assertEquals(201, send(_writeToken, "PUT", uri, Map.of(),
+			new String(FilingFixture.pdf("Moved"), StandardCharsets.ISO_8859_1))._status);
+
+		for (String method : List.of("MOVE", "COPY")) {
+			_log.clear();
+			Answer answer = send(_writeToken, method, uri,
+				Map.of("Destination", "http://localhost" + BASE + "/Company/inbox/scan.pdf"), "");
+			assertEquals(method, 403, answer._status);
+			assertFalse(method, answer._body.toString().isEmpty());
+			assertLogged(method + " " + uri + ": " + answer._body);
+		}
+		assertEquals(1, documents("$d.get(`scriniarius:Document#area`).get(`scriniarius:Area#name`) == 'Archiv'").size());
+		assertEquals(1, documents("true").size());
+	}
+
+	private void assertForbidden(String method, String uri, Map<String, String> headers) throws Exception {
+		Answer answer = send(_writeToken, method, uri, headers, "");
+		assertEquals(method, 403, answer._status);
+		assertEquals(method, "", answer._body.toString());
+	}
+
+	/** Checks that the servlet has logged exactly the given refusals, and no credential. */
+	private void assertLogged(String... refusals) {
+		List<LogEntry> entries =
+			_log.getLogEntries().stream().filter(entry -> entry.getCaller() == WebDavServlet.class).toList();
+		assertEquals(List.of(refusals).stream().map(refusal -> "Refused the WebDAV request " + refusal).toList(),
+			entries.stream().map(LogEntry::getMessage).toList());
+		for (LogEntry entry : entries) {
+			assertEquals(Level.WARN, entry.getPriority());
+			for (String token : List.of(_writeToken, _readToken)) {
+				assertFalse(entry.getMessage().contains(token));
+				assertFalse(entry.getMessage().contains(credential(token)));
+			}
+		}
+	}
+
+	private String token(String permission) {
+		return TLContextManager.inPersonContext(_anna,
+			() -> AccessTokens.create(_anna, "Test", null, List.of(permission), null).plain());
+	}
+
+	private static List<?> documents(String condition) {
+		HistoryUtils.updateSessionRevision();
+		return (List<?>) FilingFixture.eval(FilingFixture.root(),
+			"all(`scriniarius:Document`).filter(d -> " + condition + ").toList()");
+	}
+
+	private static String credential(String token) {
+		return Base64.getEncoder().encodeToString((ANNA + ":" + token).getBytes(StandardCharsets.UTF_8));
+	}
+
+	private interface Check {
+		void run() throws Exception;
+	}
+
+	private static void withConfig(String property, Object value, Check check) throws Exception {
+		Object before = config().value(config().descriptor().getProperty(property));
+		configure(property, value);
+		ModuleUtil.INSTANCE.restart(WebDavService.Module.INSTANCE);
+		try {
+			check.run();
+		} finally {
+			configure(property, before);
+			ModuleUtil.INSTANCE.restart(WebDavService.Module.INSTANCE);
+		}
+	}
+
+	private static ConfigurationItem config() {
+		try {
+			return ApplicationConfig.getInstance().getServiceConfiguration(WebDavService.class);
+		} catch (Exception ex) {
+			throw new AssertionError(ex);
+		}
+	}
+
+	private static void configure(String property, Object value) {
+		config().update(config().descriptor().getProperty(property), value);
+	}
+
+	/** Sends a request to the servlet as the container does: in a thread without an interaction. */
+	private Answer send(String token, String method, String uri, Map<String, String> headers, String content)
+			throws Exception {
+		Map<String, String> sent = new HashMap<>(headers);
+		if (token != null) {
+			sent.put("Authorization", "Basic " + credential(token));
+		}
+		Answer answer = new Answer();
+		HttpServletRequest request = request(method, uri, sent, content.getBytes(StandardCharsets.ISO_8859_1));
+		HttpServletResponse response = answer.response();
+		Throwable[] failure = new Throwable[1];
+		Thread thread = new Thread(() -> {
+			try {
+				assertNull(ThreadContextManager.getInteraction());
+				_servlet.service((jakarta.servlet.ServletRequest) request, response);
+			} catch (Throwable ex) {
+				failure[0] = ex;
+			}
+		}, "webdav-request");
+		thread.start();
+		thread.join();
+		if (failure[0] != null) {
+			throw new AssertionError("The request failed.", failure[0]);
+		}
+		return answer;
+	}
+
+	private static HttpServletRequest request(String method, String uri, Map<String, String> headers, byte[] content) {
+		Map<String, Object> attributes = new HashMap<>();
+		String path = URLDecoder.decode(uri.substring(BASE.length()), StandardCharsets.UTF_8);
+		return stub(HttpServletRequest.class, (proxy, called, args) -> switch (called.getName()) {
+			case "getMethod" -> method;
+			case "getRequestURI" -> uri;
+			case "getContextPath" -> "/scriniarius";
+			case "getServletPath" -> "/dav";
+			case "getPathInfo" -> path.isEmpty() ? null : path;
+			case "getHeader" -> headers.get(args[0]);
+			case "getContentLengthLong" -> Long.valueOf(content.length);
+			case "getContentType", "getSession", "getParameter", "getQueryString" -> null;
+			case "getInputStream" -> stream(content);
+			case "getAttribute" -> attributes.get(args[0]);
+			case "setAttribute" -> attributes.put((String) args[0], args[1]);
+			case "removeAttribute" -> attributes.remove(args[0]);
+			default -> throw new UnsupportedOperationException(called.toString());
+		});
+	}
+
+	private static ServletInputStream stream(byte[] content) {
+		ByteArrayInputStream in = new ByteArrayInputStream(content);
+		return new ServletInputStream() {
+			@Override
+			public int read() {
+				return in.read();
+			}
+
+			@Override
+			public boolean isFinished() {
+				return in.available() == 0;
+			}
+
+			@Override
+			public boolean isReady() {
+				return true;
+			}
+
+			@Override
+			public void setReadListener(ReadListener listener) {
+				throw new UnsupportedOperationException();
+			}
+		};
+	}
+
+	private static <T> T stub(Class<T> type, InvocationHandler handler) {
+		return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] { type }, handler));
+	}
+
+	/** What the servlet answered. */
+	private static final class Answer {
+
+		int _status = 200;
+
+		/** Whether the container was asked for its error page, which logs an error for a 404. */
+		boolean _errorPage;
+
+		long _contentLength = -1;
+
+		final StringWriter _body = new StringWriter();
+
+		HttpServletResponse response() {
+			PrintWriter writer = new PrintWriter(_body, true);
+			return stub(HttpServletResponse.class, (proxy, called, args) -> {
+				switch (called.getName()) {
+					case "setStatus" -> _status = ((Integer) args[0]).intValue();
+					case "sendError" -> {
+						_status = ((Integer) args[0]).intValue();
+						_errorPage = true;
+					}
+					case "setContentLength", "setContentLengthLong" -> _contentLength = ((Number) args[0]).longValue();
+					case "getWriter" -> {
+						return writer;
+					}
+					case "isCommitted" -> {
+						return Boolean.FALSE;
+					}
+					case "setHeader", "addHeader", "setDateHeader", "setContentType", "setCharacterEncoding" -> {
+						// Not looked at.
+					}
+					default -> throw new UnsupportedOperationException(called.toString());
+				}
+				return null;
+			});
+		}
+	}
+
+	/** The services of the filing, and the file access. */
+	public static Test suite() {
+		return FilingFixture.suite(TestWebDavServlet.class, WebDavService.Module.INSTANCE);
+	}
+}

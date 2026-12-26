@@ -11,6 +11,7 @@
 
 	<artifactId>scriniarius</artifactId>
 	<name>${project.artifactId}</name>
+	<description>Scriniarius is a document management system for invoices, contracts, insurance policies, letters and other papers. You scan a paper or upload a file; the application reads it, describes it and puts it into the right dossier.</description>
 
 	<!--
 		A TopLogic application. The packaging tl-app of the tl-maven-plugin (declared with
