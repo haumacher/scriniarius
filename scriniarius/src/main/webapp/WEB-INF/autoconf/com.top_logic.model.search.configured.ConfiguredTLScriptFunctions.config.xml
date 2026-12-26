@@ -111,6 +111,7 @@
 
 - title: a short title a person would search for. summary: what the document says, in at most three sentences: only what is written in it, nothing about these instructions and no remark on who it may be for. Write both in the language of the document.
 - text: the complete text of the document, line by line as it is written.
+- Write every date as YYYY-MM-DD, however the document writes it.
 - documentDate: the date written on the document.
 - sender: who the document comes from (a company, an authority, a person), named as it is written on the document.
 - amount and currency: the total to pay or paid, the currency as ISO code.
@@ -148,11 +149,23 @@
     throw(#('The language model found no text on the pages. A scanned document needs a model that reads images.'@en, 'Das Sprachmodell hat auf den Seiten keinen Text gefunden. Ein gescanntes Dokument braucht ein Modell, das Bilder liest.'@de)));
 
   stated = name -> scriniariusStated($described[$name]);
-  /* A date stays a text here, but one that cannot be read is an error of the reading. */
+  /*
+   * Some models write a date as the document does, "27.11.2026", whatever the schema says. A date stays a
+   * text here, written YYYY-MM-DD, but one that cannot be read is an error of the reading. A date with
+   * slashes is not read: whether the day or the month comes first differs by country.
+   */
+  dayFirst = regex("^([0-9]{1,2})[.] ?([0-9]{1,2})[.] ?([0-9]{4})$");
   date = name -> {
-    value = $stated($name);
-    if($value != null, dateFormat("yyyy-MM-dd").parse($value));
-    $value;
+    text = $stated($name);
+    value = if($text == null, null, $dayFirst.regexReplace($text.trim(), "$3-$2-$1"));
+    if($value == null, null, {
+      /* The format reads the month 27 as one of a later year: only a date that is written the same again is one. */
+      day = dateFormat("yyyy-MM-dd").format(dateFormat("yyyy-MM-dd").parse($value));
+      plain = regex("-0");
+      if($plain.regexReplace($day, "-") != $plain.regexReplace(regex("T.*$").regexReplace($value, ""), "-"),
+        throw(#('The language model gave a date that does not exist: {0}'@en, 'Das Sprachmodell hat ein Datum angegeben, das es nicht gibt: {0}'@de).fill($text)));
+      $day;
+    });
   };
   {
     "title": $described["title"],

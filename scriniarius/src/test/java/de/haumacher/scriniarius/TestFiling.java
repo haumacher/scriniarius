@@ -292,6 +292,29 @@ public class TestFiling extends BasicTestCase {
 			FilingFixture.eval(FilingFixture.root(), "all(`scriniarius:Correspondent`).size()"));
 	}
 
+	/** A model may write a date as the document does instead of as the schema says. */
+	public void testDateAsTheDocumentWritesIt() {
+		describeAs(DESCRIPTION.replace("\"2026-11-27\"", "\"27.11.2026\"").replace("2026-12-11", "1. 2. 2027"), ASSIGNMENT);
+		TLObject document = newDocument();
+
+		FilingFixture.change(_filer, FILE, document);
+
+		assertEquals("filed", state(document));
+		assertEquals(List.of("2026-11-27", "2027-02-01"), FilingFixture.eval(FilingFixture.root(), """
+			doc -> [$doc.get(`scriniarius:Document#documentDate`), $doc.get(`scriniarius:Document#dueDate`)]
+			  .map(date -> dateFormat("yyyy-MM-dd").format($date))""", document));
+	}
+
+	/** A date with a month that does not exist is not turned into another date. */
+	public void testDateWithoutSuchAMonthFailsTheFiling() {
+		describeAs(DESCRIPTION.replace("2026-12-11", "11.27.2026"), ASSIGNMENT);
+		TLObject document = newDocument();
+
+		FilingFixture.change(_filer, FILE, document);
+
+		assertFailed(document, "11.27.2026");
+	}
+
 	/** A date that is none fails the filing with a message at the document, instead of an error of the job. */
 	public void testUnreadableDateFailsTheFiling() {
 		describeAs(DESCRIPTION.replace("2026-12-11", "in two weeks"), ASSIGNMENT);
