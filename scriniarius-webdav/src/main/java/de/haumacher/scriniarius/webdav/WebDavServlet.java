@@ -74,6 +74,11 @@ import de.haumacher.scriniarius.webdav.WebDavService.Refusal;
  * permission {@link WebDavService#READ_PERMISSION}, for a change
  * {@link WebDavService#WRITE_PERMISSION}, and serves the request as that account.
  * </p>
+ *
+ * <p>
+ * A name that is not there is answered with <code>404</code> and not logged. A change refused with
+ * <code>403</code> is logged as a warning, since many file managers do not show the reason.
+ * </p>
  */
 public class WebDavServlet extends HttpServlet {
 
@@ -84,7 +89,11 @@ public class WebDavServlet extends HttpServlet {
 	private static final Set<String> WRITING =
 		Set.of("PUT", "POST", "DELETE", "MKCOL", "MOVE", "COPY", "PROPPATCH", "LOCK", "UNLOCK", "PATCH");
 
+	private static final String RESERVED_NAME = "The name is reserved for the file manager itself.";
+
 	private static final Pattern LOCK_TOKEN = Pattern.compile("<(opaquelocktoken:[^>]+)>");
+
+	private static final Pattern LINE_BREAKING = Pattern.compile("[\\p{Cntrl}\\x{85}\\x{2028}\\x{2029}]+");
 
 	private static final DateTimeFormatter HTTP_DATE =
 		DateTimeFormatter.RFC_1123_DATE_TIME.withZone(ZoneOffset.UTC).withLocale(Locale.ENGLISH);
@@ -117,7 +126,7 @@ public class WebDavServlet extends HttpServlet {
 			case "PROPPATCH" -> change(req, resp, service -> proppatch(service, req, resp));
 			default -> {
 				if (WRITING.contains(method)) {
-					resp.sendError(HttpServletResponse.SC_FORBIDDEN);
+					forbidden(req, resp, "The method is not supported.");
 				} else {
 					resp.setHeader("Allow", ALLOW);
 					resp.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
@@ -133,7 +142,7 @@ public class WebDavServlet extends HttpServlet {
 	private static void change(HttpServletRequest req, HttpServletResponse resp, Handler handler) throws IOException {
 		WebDavService service = WebDavService.getInstance();
 		if (service != null && !service.isWritable()) {
-			resp.sendError(HttpServletResponse.SC_FORBIDDEN);
+			forbidden(req, resp, "The application configures no changes.");
 			return;
 		}
 		serve(req, resp, true, handler);
@@ -168,7 +177,7 @@ public class WebDavServlet extends HttpServlet {
 		List<String> path = path(req);
 		Node node = service.resolve(path);
 		if (node == null) {
-			resp.sendError(HttpServletResponse.SC_NOT_FOUND);
+			notFound(resp);
 			return;
 		}
 
@@ -314,11 +323,11 @@ public class WebDavServlet extends HttpServlet {
 		}
 		Node node = service.resolve(path);
 		if (node == null) {
-			resp.sendError(HttpServletResponse.SC_NOT_FOUND);
+			notFound(resp);
 			return;
 		}
 		if (path.isEmpty()) {
-			resp.sendError(HttpServletResponse.SC_FORBIDDEN);
+			forbidden(req, resp, "The top folder cannot be deleted.");
 			return;
 		}
 		service.delete(node, service.resolve(path.subList(0, path.size() - 1)));
@@ -343,7 +352,7 @@ public class WebDavServlet extends HttpServlet {
 			return;
 		}
 		if (WebDavService.isProbe(name)) {
-			resp.sendError(HttpServletResponse.SC_FORBIDDEN);
+			forbidden(req, resp, RESERVED_NAME);
 			return;
 		}
 		service.createFolder(folder, name);
@@ -363,12 +372,20 @@ public class WebDavServlet extends HttpServlet {
 		}
 		Node node = service.resolve(path);
 		if (node == null) {
-			resp.sendError(HttpServletResponse.SC_NOT_FOUND);
+			notFound(resp);
 			return;
 		}
 		String name = destination.get(destination.size() - 1);
-		if (path.isEmpty() || WebDavService.isProbe(name) || !move && node.isPlaceholder()) {
-			resp.sendError(HttpServletResponse.SC_FORBIDDEN);
+		if (path.isEmpty()) {
+			forbidden(req, resp, "The top folder cannot be moved or copied.");
+			return;
+		}
+		if (WebDavService.isProbe(name)) {
+			forbidden(req, resp, RESERVED_NAME);
+			return;
+		}
+		if (!move && node.isPlaceholder()) {
+			forbidden(req, resp, "A file without content cannot be copied.");
 			return;
 		}
 		Node target = service.resolve(destination.subList(0, destination.size() - 1));
@@ -467,7 +484,7 @@ public class WebDavServlet extends HttpServlet {
 		List<String> path = path(req);
 		Node node = service.resolve(path);
 		if (node == null) {
-			resp.sendError(HttpServletResponse.SC_NOT_FOUND);
+			notFound(resp);
 			return;
 		}
 		byte[] body = body(req, 1024 * 1024);
@@ -509,7 +526,7 @@ public class WebDavServlet extends HttpServlet {
 		List<String> path = path(req);
 		Node node = service.resolve(path);
 		if (node == null) {
-			resp.sendError(HttpServletResponse.SC_NOT_FOUND);
+			notFound(resp);
 			return;
 		}
 		if (node.isFolder()) {
@@ -702,22 +719,24 @@ public class WebDavServlet extends HttpServlet {
 			// The failure sets the challenge; the status is sent without the page of the container.
 			StatusCollector collector = new StatusCollector(resp);
 			ex.enhanceResponse(collector, req.getRequestURI());
-			resp.setStatus(collector.status() == 0 ? HttpServletResponse.SC_UNAUTHORIZED : collector.status());
-			resp.setContentType("text/plain");
-			resp.setCharacterEncoding(StandardCharsets.UTF_8.name());
-			resp.getWriter().write(message(I18NConstants.ERROR_NO_CREDENTIALS));
+			refuse(req, resp, change, collector.status() == 0 ? HttpServletResponse.SC_UNAUTHORIZED : collector.status(),
+				message(I18NConstants.ERROR_NO_CREDENTIALS));
 			return;
 		}
 		if (caller == null) {
 			// A credential without an account would act in system context; never here.
-			resp.sendError(HttpServletResponse.SC_FORBIDDEN, message(I18NConstants.ERROR_NO_ACCOUNT));
+			String reason = message(I18NConstants.ERROR_NO_ACCOUNT);
+			if (change) {
+				logRefused(req, reason);
+			}
+			resp.sendError(HttpServletResponse.SC_FORBIDDEN, reason);
 			return;
 		}
 		Set<String> granted = caller.scopes();
 		if (granted != null) {
 			boolean write = granted.contains(WebDavService.WRITE_PERMISSION);
 			if (change ? !write : !write && !granted.contains(WebDavService.READ_PERMISSION)) {
-				refuse(resp, HttpServletResponse.SC_FORBIDDEN,
+				refuse(req, resp, change, HttpServletResponse.SC_FORBIDDEN,
 					message(change ? I18NConstants.ERROR_WRITE_SCOPE_MISSING : I18NConstants.ERROR_SCOPE_MISSING));
 				return;
 			}
@@ -730,7 +749,7 @@ public class WebDavServlet extends HttpServlet {
 			});
 		} catch (Refusal ex) {
 			if (!resp.isCommitted()) {
-				refuse(resp, ex.getStatus(), message(ex.getReason()));
+				refuse(req, resp, change, ex.getStatus(), message(ex.getReason()));
 			}
 		} catch (RuntimeException ex) {
 			Logger.error("A WebDAV request failed: " + req.getMethod() + " " + req.getRequestURI(), ex,
@@ -742,9 +761,40 @@ public class WebDavServlet extends HttpServlet {
 	}
 
 	/**
-	 * Refuses with a reason a person can read, without the page of the container.
+	 * Answers that there is nothing under the path, without the error page of the application, which
+	 * would log an error: a client asks for a name before it stores a file under it.
 	 */
-	private static void refuse(HttpServletResponse resp, int status, String reason) throws IOException {
+	private static void notFound(HttpServletResponse resp) {
+		resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
+		resp.setContentLength(0);
+	}
+
+	/**
+	 * Refuses a change for a reason the client is not told, but the log is.
+	 */
+	private static void forbidden(HttpServletRequest req, HttpServletResponse resp, String reason) throws IOException {
+		logRefused(req, reason);
+		resp.sendError(HttpServletResponse.SC_FORBIDDEN);
+	}
+
+	/**
+	 * Logs that a change was refused, in one line: the URI is still encoded, and a line break in the
+	 * reason, which may contain a name the client sent, is replaced.
+	 */
+	private static void logRefused(HttpServletRequest req, String reason) {
+		Logger.warn("Refused the WebDAV request " + req.getMethod() + " " + req.getRequestURI() + ": "
+			+ LINE_BREAKING.matcher(reason).replaceAll(" "), WebDavServlet.class);
+	}
+
+	/**
+	 * Refuses with a reason a person can read, without the page of the container. A forbidden change
+	 * is logged.
+	 */
+	private static void refuse(HttpServletRequest req, HttpServletResponse resp, boolean change, int status,
+			String reason) throws IOException {
+		if (change && status == HttpServletResponse.SC_FORBIDDEN) {
+			logRefused(req, reason);
+		}
 		resp.setStatus(status);
 		resp.setContentType("text/plain");
 		resp.setCharacterEncoding(StandardCharsets.UTF_8.name());
