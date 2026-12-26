@@ -96,10 +96,11 @@
 							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
-  documents = $area.get(`scriniarius:Area#documents`).size();
+  /* The state of a button depends on this: beyond 100 documents, their exact number does not matter. */
+  documents = scriniariusDocumentCount($area, 101);
   dossiers = $area.get(`scriniarius:Area#dossiers`).size();
   if($documents + $dossiers == 0, null,
-    #('The area still holds documents ({0}) or dossiers ({1}). Move or delete them first.'@en, 'Der Bereich enthält noch Dokumente ({0}) oder Akten ({1}). Verschieben oder löschen Sie diese zuerst.'@de).fill($documents, $dossiers));
+    #('The area still holds documents ({0}) or dossiers ({1}). Move or delete them first.'@en, 'Der Bereich enthält noch Dokumente ({0}) oder Akten ({1}). Verschieben oder löschen Sie diese zuerst.'@de).fill(if($documents > 100, "> 100", $documents), $dossiers));
 }]]></implementation>
 					</configured-script>
 
@@ -204,11 +205,8 @@
 							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
-  fingerprint = scriniariusFingerprint($file);
   content = base64Encode($file);
-  all(`scriniarius:Document`)
-    .filter(d -> $d.get(`scriniarius:Document#area`) == $area)
-    .filter(d -> $d.get(`scriniarius:Document#fingerprint`) == $fingerprint)
+  scriniariusWithFingerprint($area, scriniariusFingerprint($file))
     .filter(d -> base64Encode($d.get(`scriniarius:Document#file`)) == $content)
     .firstElement();
 }]]></implementation>
@@ -353,8 +351,8 @@
 							<de>Was die Ablage von einem Bereich kennt</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The dossiers, tags and correspondents of an area as the text <code>scriniariusAssign</code> gives to the language model, within the given number of characters. The top dossiers (those without parent) are always listed. Then dossiers are expanded level by level, the most recently used first, as long as the dossiers stay within 60 % of the budget: the sub-dossiers of a dossier are listed all or not at all, and a dossier listed without them carries their number, <code>Work (+ 14 sub-dossiers)</code>. A dossier with more than 20 sub-dossiers that do not all fit is listed with the 20 most recently used ones and <code>(+ N further sub-dossiers)</code>. The tags get at most 10 % of the budget, the correspondents the rest; each list is complete, or the most recently used entries that fit.</p><p>A dossier was used last when a document was added to it or to a dossier below it, a tag or correspondent when one of its documents was added; entries without documents come last, by name. Each list is written sorted by path or name and says whether it is complete: <code>Dossiers (complete):</code> or <code>Correspondents (excerpt, 40 of 310):</code>. Only what the current user may see is listed, and nothing says that there are other areas.</p>]]></en>
-							<de><![CDATA[<p>Die Akten, Schlagwörter und Korrespondenten eines Bereichs als der Text, den <code>scriniariusAssign</code> dem Sprachmodell mitgibt, innerhalb der gegebenen Anzahl von Zeichen. Die obersten Akten (die ohne übergeordnete Akte) stehen immer darin. Danach werden Akten Ebene für Ebene aufgeklappt, die zuletzt benutzten zuerst, solange die Akten nicht mehr als 60 % des Budgets belegen: Die Unterakten einer Akte stehen alle darin oder keine, und eine Akte ohne ihre Unterakten trägt deren Anzahl, <code>Work (+ 14 sub-dossiers)</code>. Eine Akte mit mehr als 20 Unterakten, die nicht alle hineinpassen, steht mit den 20 zuletzt benutzten darin und mit <code>(+ N further sub-dossiers)</code>. Die Schlagwörter bekommen höchstens 10 % des Budgets, die Korrespondenten den Rest; jede Liste ist vollständig oder enthält die zuletzt benutzten Einträge, die hineinpassen.</p><p>Eine Akte wurde zuletzt benutzt, als ein Dokument in sie oder in eine Akte unter ihr kam, ein Schlagwort oder ein Korrespondent, als eines seiner Dokumente hinzukam; Einträge ohne Dokumente stehen am Ende, nach Namen. Jede Liste ist nach Pfad oder Name sortiert und sagt, ob sie vollständig ist: <code>Dossiers (complete):</code> oder <code>Correspondents (excerpt, 40 of 310):</code>. Aufgeführt wird nur, was der aktuelle Nutzer sehen darf, und nichts sagt, dass es andere Bereiche gibt.</p>]]></de>
+							<en><![CDATA[<p>The dossiers, tags and correspondents of an area as the text <code>scriniariusAssign</code> gives to the language model, within the given number of characters. The top dossiers (those without parent) are always listed. Then dossiers are expanded level by level, the most recently used first, as long as the dossiers stay within 60 % of the budget: the sub-dossiers of a dossier are listed all or not at all, and a dossier listed without them carries their number, <code>Work (+ 14 sub-dossiers)</code>. A dossier with more than 20 sub-dossiers that do not all fit is listed with the 20 most recently used ones and <code>(+ N further sub-dossiers)</code>. The tags get at most 10 % of the budget, the correspondents the rest; each list is complete, or the most recently used entries that fit.</p><p>A dossier was used last when a document was added to it or to a dossier below it, a tag or correspondent when one of its documents was added. Only the documents added in the last twelve months count: entries not used in that time come last, by name, as those without documents do. Each list is written sorted by path or name and says whether it is complete: <code>Dossiers (complete):</code> or <code>Correspondents (excerpt, 40 of 310):</code>. Only what the current user may see is listed, and nothing says that there are other areas.</p>]]></en>
+							<de><![CDATA[<p>Die Akten, Schlagwörter und Korrespondenten eines Bereichs als der Text, den <code>scriniariusAssign</code> dem Sprachmodell mitgibt, innerhalb der gegebenen Anzahl von Zeichen. Die obersten Akten (die ohne übergeordnete Akte) stehen immer darin. Danach werden Akten Ebene für Ebene aufgeklappt, die zuletzt benutzten zuerst, solange die Akten nicht mehr als 60 % des Budgets belegen: Die Unterakten einer Akte stehen alle darin oder keine, und eine Akte ohne ihre Unterakten trägt deren Anzahl, <code>Work (+ 14 sub-dossiers)</code>. Eine Akte mit mehr als 20 Unterakten, die nicht alle hineinpassen, steht mit den 20 zuletzt benutzten darin und mit <code>(+ N further sub-dossiers)</code>. Die Schlagwörter bekommen höchstens 10 % des Budgets, die Korrespondenten den Rest; jede Liste ist vollständig oder enthält die zuletzt benutzten Einträge, die hineinpassen.</p><p>Eine Akte wurde zuletzt benutzt, als ein Dokument in sie oder in eine Akte unter ihr kam, ein Schlagwort oder ein Korrespondent, als eines seiner Dokumente hinzukam. Nur die in den letzten zwölf Monaten hinzugekommenen Dokumente zählen: Einträge, die in dieser Zeit nicht benutzt wurden, stehen am Ende, nach Namen, wie die ohne Dokumente. Jede Liste ist nach Pfad oder Name sortiert und sagt, ob sie vollständig ist: <code>Dossiers (complete):</code> oder <code>Correspondents (excerpt, 40 of 310):</code>. Aufgeführt wird nur, was der aktuelle Nutzer sehen darf, und nichts sagt, dass es andere Bereiche gibt.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="area"
@@ -385,9 +383,8 @@
   later = a -> b -> if($a == null || ($b != null && $b > $a), $b, $a);
   first = list -> n -> if($list.size() > $n, $list.subList(0, $n), $list);
 
-  /* One pass over the documents of the area: when each dossier, tag and correspondent got its latest document. */
-  lastUse = all(`scriniarius:Document`)
-    .filter(d -> $d.get(`scriniarius:Document#area`) == $area)
+  /* One pass over the documents of the last twelve months: when each dossier, tag and correspondent got its latest one. */
+  lastUse = scriniariusAddedSince($area, today().toSystemCalendar().withMonthAdded(-12).toDate())
     .flatMap(d -> {
       added = $d.get(`scriniarius:Document#added`);
       concat(
@@ -835,10 +832,8 @@ Propose a new dossier, a new correspondent or a new tag only if its list is comp
   date = $day($reading["documentDate"]);
   amount = $reading["amount"];
   added = $document.get(`scriniarius:Document#added`);
-  earlier = if($correspondent == null, null, all(`scriniarius:Document`)
+  earlier = if($correspondent == null, null, $correspondent.get(`scriniarius:Correspondent#documents`)
     .filter(d -> $d != $document
-      && $d.get(`scriniarius:Document#area`) == $area
-      && $d.get(`scriniarius:Document#correspondent`) == $correspondent
       && $d.get(`scriniarius:Document#added`) < $added
       && if($reference == null || $reference == "",
         $date != null && $amount != null && $d.get(`scriniarius:Document#documentDate`) == $date && $d.get(`scriniarius:Document#amount`) == $amount,

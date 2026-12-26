@@ -11,7 +11,7 @@
 		/>
 		<channel name="noDossier"/>
 		<derived-channel name="rows"
-			expr="$area.get(`scriniarius:Area#documents`).filter(d -> $d.get(`scriniarius:Document#dossiers`).isEmpty())"
+			expr="scriniariusInbox($area)"
 			inputs="area"
 			observed-types="scriniarius:Document"
 		/>
