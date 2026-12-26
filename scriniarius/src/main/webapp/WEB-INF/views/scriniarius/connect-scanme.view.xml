@@ -4,7 +4,7 @@
 	The dialog asking a user with access to several areas for the one whose inbox an app is connected
 	to, before the dialog connecting it (webdav/connect.view.xml) opens.
 -->
-<view>
+<view help="scanme">
 	<channels>
 		<channel name="chosen"
 			init="scriniariusArea()"

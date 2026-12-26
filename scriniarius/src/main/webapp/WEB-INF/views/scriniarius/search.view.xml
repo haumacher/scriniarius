@@ -5,7 +5,7 @@
 	selected one. No column has a sort, so that the hits keep their order, and the table has no filter bar, so
 	that there is one search field.
 -->
-<view>
+<view help="documents">
 	<channels>
 		<!-- The area searched. Another one searches again. -->
 		<channel name="area"/>

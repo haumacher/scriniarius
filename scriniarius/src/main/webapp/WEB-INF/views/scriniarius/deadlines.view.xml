@@ -4,7 +4,7 @@
 	The documents of the area with a date ahead - a payment due, a notice period ending, a validity expiring,
 	a retention period ending - the nearest first, beside the selected one.
 -->
-<view>
+<view help="dates">
 	<channels>
 		<!-- The area shown. Another one starts the page over. -->
 		<channel name="area"/>

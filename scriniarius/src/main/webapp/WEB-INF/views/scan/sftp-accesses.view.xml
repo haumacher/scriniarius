@@ -5,7 +5,7 @@
 	to a scanner and names the area its scans go to. The detail tells at any time what is to be
 	entered at the scanner, but for the password, of which only the hash is stored.
 -->
-<view>
+<view help="admin/access-control/scan-accesses">
 	<channels>
 		<channel name="selected"/>
 		<derived-channel name="connection"

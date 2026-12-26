@@ -1,0 +1,28 @@
+---
+description: The page Dates - payments due, notice periods and other dates ahead, and where they come from.
+order: 60
+---
+
+# Dates
+
+The page *Dates* lists the documents of the [area](doc:areas) that have a date ahead, the nearest first:
+
+| Date | What it means |
+|---|---|
+| *Due* | A payment or an answer is due on this day. |
+| *Cancel by* | The last day on which a notice of cancellation is in time. |
+| *Expires* | The document loses its validity, for example an identity card or a warranty. |
+| *Keep until* | From this day on you may throw the document away. |
+
+*Next date* is the nearest of the four that is not over yet. When all dates of a document are over, it is no longer in the
+list. It stays in the archive, of course.
+
+## Where the dates come from
+
+The [filing](doc:filing) takes them from what is written in the document. It does not guess: if a letter names no notice
+period, *Cancel by* stays empty.
+
+Look at the dates of an important contract once yourself. To correct a date or enter a missing one, select the
+document, press *Edit* and look under *Amount and dates*.
+
+The application does not remind you of a date. Have a look at this page now and then.

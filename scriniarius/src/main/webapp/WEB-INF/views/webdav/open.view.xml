@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- Overlay naming the help page of the dialog about the file manager (scriniarius-webdav-view). -->
+<view help="file-manager"/>

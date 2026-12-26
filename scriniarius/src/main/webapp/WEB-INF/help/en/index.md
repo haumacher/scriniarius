@@ -1,0 +1,40 @@
+---
+description: What Scriniarius does, the first steps and where to read on.
+---
+
+# Scriniarius
+
+Scriniarius keeps your papers: invoices, contracts, insurance policies, tax documents, letters. You
+scan a paper or upload a file, and the application does the filing. It reads the document, gives it a
+title, notes who sent it, the amount and the dates that matter, and puts it into the right dossier.
+
+## The first steps
+
+1. Open the page *Inbox* and press *Upload*. Choose a PDF file or a picture. If a scanner is set up,
+   press *Scan* instead.
+2. Wait a moment. The document is in the list at once, with the filing *Pending*, and is being read.
+3. Once it is filed, it leaves the inbox. Open the page *Dossiers* to see where it went. If no dossier
+   for it was there, there is a new one now.
+4. Select the document and look over what was noted. With *Edit* you correct it.
+
+A document that stays in the inbox needs you: see [Filing](doc:filing).
+
+## Where to read on
+
+| You want to | Page |
+|---|---|
+| scan or upload papers | [Adding documents](doc:adding) |
+| know what the filing does, and help it | [Filing](doc:filing) |
+| find a document again | [Search](doc:documents) |
+| keep matters together, or hand them over | [Dossiers](doc:dossiers) |
+| keep things apart, e.g. family and company | [Areas](doc:areas) |
+| not miss a payment or a notice period | [Dates](doc:dates) |
+| tidy up senders and tags | [Correspondents](doc:correspondents), [Tags](doc:tags) |
+| set up a scanner | [Scanners](doc:scanners) |
+| scan with the phone | [Connecting ScanMe](doc:scanme) |
+| see the documents as files on your computer | [File manager](doc:file-manager) |
+| ask questions about your documents | [Albert](doc:albert) |
+| sign in without a password | [Signing in with a passkey](doc:passkey) |
+
+The question mark at the top opens this help on the page about what you see. If a dialog has a page of its
+own, the question mark is in the title of the dialog.

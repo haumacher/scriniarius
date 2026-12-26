@@ -4,7 +4,7 @@
 	The inbox of the area, beside the selected document: the documents in no dossier, that is what is being
 	filed, what the filing could not place, and what it takes for a duplicate.
 -->
-<view>
+<view help="filing">
 	<channels>
 		<!-- The area shown. Another one starts the page over. -->
 		<channel name="area"/>

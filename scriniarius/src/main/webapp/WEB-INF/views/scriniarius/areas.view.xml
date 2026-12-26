@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!-- The areas of the archive with those who have access to them, for administrators. -->
-<view>
+<view help="admin/access-control/areas">
 	<channels>
 		<channel name="selected"/>
 		<channel name="editing"/>
