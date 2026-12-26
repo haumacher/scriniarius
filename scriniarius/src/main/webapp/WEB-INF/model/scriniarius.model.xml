@@ -269,7 +269,7 @@
 					<reference name="persons"
 						kind="forwards"
 						multiple="true"
-						type="tl.accounts:Person"
+						type="Contacts:PersonContact"
 					/>
 					<reference name="tags"
 						inverse-reference="documents"

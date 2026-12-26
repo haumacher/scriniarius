@@ -423,10 +423,13 @@
 							<de>Personen, die ein Dokument betreffen kann</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The persons a document can concern: all accounts but the anonymous one, which stands for a session nobody has logged in to. The initial account <code>root</code> is an account like any other.</p>]]></en>
-							<de><![CDATA[<p>Die Personen, die ein Dokument betreffen kann: alle Konten außer dem anonymen, das für eine Sitzung ohne Anmeldung steht. Das anfängliche Konto <code>root</code> ist ein Konto wie jedes andere.</p>]]></de>
+							<en><![CDATA[<p>The persons a document can concern: all person contacts, with or without an account. Only the contact of the anonymous account is left out, which stands for a session nobody has logged in to. The contact of the initial account <code>root</code> is one like any other.</p>]]></en>
+							<de><![CDATA[<p>Die Personen, die ein Dokument betreffen kann: alle Personenkontakte, mit oder ohne Konto. Nur der Kontakt des anonymen Kontos fehlt, das für eine Sitzung ohne Anmeldung steht. Der Kontakt des anfänglichen Kontos <code>root</code> ist einer wie jeder andere.</p>]]></de>
 						</description>
-						<implementation><![CDATA[all(`tl.accounts:Person`).filter(p -> !$p.accountIsAnonymous())]]></implementation>
+						<implementation><![CDATA[all(`Contacts:PersonContact`).filter(contact -> {
+  account = $contact.get(`Contacts:PersonContact#account`);
+  $account == null || !$account.accountIsAnonymous();
+})]]></implementation>
 					</configured-script>
 
 					<configured-script name="scriniariusAssign">
