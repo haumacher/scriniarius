@@ -5,8 +5,8 @@ order: 70
 
 # Correspondents
 
-A correspondent is who a document comes from: an insurer, a bank, an authority, a shop. The filing uses it as well: it looks
-where the latest documents of the same sender were put, and it recognizes [duplicates](doc:filing#possible-duplicates) by it.
+A correspondent is who a document comes from: an insurer, a bank, an authority, a shop. A dossier can use it
+as a [mark](doc:dossiers#marks): then it takes only documents of this correspondent.
 
 ## Creating and correcting
 

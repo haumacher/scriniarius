@@ -4,8 +4,7 @@
 	What the assistant of the application searches with, and what it is told of the archive.
 
 	Search over the documents and the dossiers by words and meaning, which Albert uses to find a
-	document by what it is about, and the filing to find the dossier a document belongs to
-	(findDossiers). Every search finds only documents and dossiers the user may read.
+	document by what it is about. Every search finds only documents and dossiers the user may read.
 
 	What is indexed says the model: the module scriniarius leaves its classes out (<fulltext-relevant>),
 	Document and Dossier are in, without the attributes marked there. The index notices a change of

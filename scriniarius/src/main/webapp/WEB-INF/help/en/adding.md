@@ -40,7 +40,7 @@ scanned here, not for uploaded files.
 If a dossier is selected on the page *Dossiers*, everything you scan or upload goes into that dossier. It is read
 and described there too, but stays where you put it: the filing adds no further dossier.
 
-On the page *Inbox*, the filing looks for the dossier.
+On the page *Inbox*, the filing looks for a dossier with a [mark](doc:dossiers#marks) that fits.
 
 ## Other ways
 

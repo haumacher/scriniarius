@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog creating a dossier for the document in the "model" channel: which of its numbers, or its
+	correspondent, is the mark of the dossier. Every document of the inbox with that mark follows.
+
+	The opener starts the reading of the numbers on the "search" channel, right after opening the dialog.
+-->
+<view>
+	<channels>
+		<channel name="model"/>
+		<channel name="search"/>
+		<channel name="name"/>
+		<channel name="parent"/>
+		<!-- A new reading leaves nothing chosen. -->
+		<channel name="chosen"
+			init="null"
+			inputs="search"
+		/>
+		<channel name="sameSender"
+			init="false"
+		/>
+		<!-- Whether the correspondent can be asked for in addition: a number is chosen. -->
+		<derived-channel name="combinable"
+			expr="$chosen != null and $chosen.get(`scriniarius:FoundMark#number`) != null and $model.get(`scriniarius:Document#correspondent`) != null"
+			inputs="chosen, model"
+		/>
+	</channels>
+	<window width="720px">
+		<title>
+			<en>New dossier for the document</en>
+			<de>Neue Akte für das Dokument</de>
+		</title>
+		<inset>
+			<stack gap="default">
+				<fields max-columns="1">
+					<value-input
+						mandatory="true"
+						type="tl.core:String"
+						value="name"
+					>
+						<label>
+							<en>Name</en>
+							<de>Name</de>
+						</label>
+					</value-input>
+					<value-input
+						type="scriniarius:Dossier"
+						value="parent"
+					>
+						<label>
+							<en>Part of</en>
+							<de>Teil von</de>
+						</label>
+						<inputs>
+							<input channel="model"/>
+						</inputs>
+						<options>all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#area`) == $model.get(`scriniarius:Document#area`)).sort((d -> $d.get(`scriniarius:Dossier#path`)).comparator())</options>
+					</value-input>
+				</fields>
+				<text>
+					<label>
+						<en>What do all documents of the dossier have in common?</en>
+						<de>Was haben alle Dokumente der Akte gemeinsam?</de>
+					</label>
+				</text>
+				<visible-if
+					expr="jobIsRunning($search)"
+					input="search"
+				>
+					<text>
+						<label>
+							<en>The numbers of the document are being read …</en>
+							<de>Die Nummern des Dokuments werden gelesen …</de>
+						</label>
+					</text>
+				</visible-if>
+				<visible-if
+					expr="jobIsRunning($search) or jobStatus($search) == 'failed'"
+					input="search"
+				>
+					<job-status
+						closable="false"
+						input="search"
+					/>
+				</visible-if>
+				<visible-if
+					expr="jobStatus($search) == 'completed'"
+					input="search"
+				>
+					<table
+						inputs="search"
+						selection="chosen"
+						types="scriniarius:FoundMark"
+					>
+						<columns>
+							<column attribute="label"
+								width="260"
+							/>
+							<column attribute="value"
+								width="240"
+							/>
+							<column attribute="documents"
+								width="110"
+							/>
+						</columns>
+						<rows>$search.jobResult()</rows>
+					</table>
+				</visible-if>
+				<visible-if
+					expr="$combinable"
+					input="combinable"
+				>
+					<fields max-columns="1">
+						<value-input
+							type="tl.core:Boolean"
+							value="sameSender"
+						>
+							<label>
+								<en>Only from the same correspondent</en>
+								<de>Nur vom selben Korrespondenten</de>
+							</label>
+						</value-input>
+					</fields>
+				</visible-if>
+			</stack>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button appearance="primary">
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-check-lg"
+					inputs="model, name, parent, chosen, sameSender"
+				>
+					<label>
+						<en>Create</en>
+						<de>Anlegen</de>
+					</label>
+					<executability>
+						<disabled-if expr="if($name == null or $name.trim() == '', #('Enter a name.'@en, 'Geben Sie einen Namen ein.'@de), if($chosen == null, #('Choose what the documents have in common.'@en, 'Wählen Sie, was die Dokumente gemeinsam haben.'@de), null))"/>
+					</executability>
+					<with-transaction>
+						<commitMessage>
+							<en>Created a dossier for a document.</en>
+							<de>Akte für ein Dokument angelegt.</de>
+						</commitMessage>
+						<execute-script function="scriniariusDossierFor($model, $name, $parent, $chosen, $sameSender)"/>
+						<with-result as="created">
+							<!-- In a transaction of its own: the filing knows only the dossiers that are stored. -->
+							<with-transaction>
+								<commitMessage>
+									<en>Filed the documents that fit the new dossier.</en>
+									<de>Zur neuen Akte passende Dokumente abgelegt.</de>
+								</commitMessage>
+								<execute-script function="scriniariusPlaceAll(scriniariusInbox($created.get(`scriniarius:Dossier#area`)))"/>
+							</with-transaction>
+							<close-dialog/>
+							<notify expr="#('Documents in the dossier &quot;{0}&quot;: {1}'@en, 'Dokumente in der Akte „{0}“: {1}'@de).fill(label($created), $created.get(`scriniarius:Dossier#documents`).size())"/>
+						</with-result>
+					</with-transaction>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

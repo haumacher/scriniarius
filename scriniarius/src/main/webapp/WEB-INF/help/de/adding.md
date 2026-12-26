@@ -39,7 +39,7 @@ gescannt wurden, nicht bei hochgeladenen Dateien.
 Ist auf der Seite *Akten* eine Akte ausgewählt, kommt alles, was Sie scannen oder hochladen, in diese Akte. Auch dort wird es
 gelesen und beschrieben, bleibt aber, wo Sie es hingelegt haben: Die Ablage fügt keine weitere Akte hinzu.
 
-Auf der Seite *Eingang* sucht die Ablage die Akte aus.
+Auf der Seite *Eingang* sucht die Ablage eine Akte mit passendem [Kennzeichen](doc:dossiers#kennzeichen).
 
 ## Andere Wege
 

@@ -96,6 +96,11 @@
 							<target reference="scriniarius:Tag#area"/>
 						</access-parent>
 					</class>
+					<class name="scriniarius:Mark">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
 					<class name="scriniarius:Page">
 						<access-parent>
 							<container/>
@@ -224,13 +229,13 @@
 		<config service-class="com.top_logic.ai.core.security.AiToolAccessService">
 			<instance class="com.top_logic.ai.core.security.AiToolAccessService">
 				<!--
-					The tools of the filing (scriniarius.filing.config.xml) read data. As tools defined by
-					a script they belong to no group until they are named here; in data.read, the filing
-					reaches them also where nobody watches it (background-allowlist).
+					The tool of the filing (scriniarius.filing.config.xml) reads data. As a tool defined by a
+					script it belongs to no group until it is named here; in data.read, the filing reaches
+					it also where nobody watches it (background-allowlist).
 				-->
 				<tool-groups>
 					<group name="data.read"
-						tools="scriniarius.listDossiers, scriniarius.findDossiers, scriniarius.listDocumentsOf, scriniarius.findNames"
+						tools="scriniarius.findNames"
 					/>
 				</tool-groups>
 				<tool-access>

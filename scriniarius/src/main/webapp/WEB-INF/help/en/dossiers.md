@@ -1,5 +1,5 @@
 ---
-description: The page Dossiers - creating dossiers and sub-dossiers, a document in several dossiers, exporting a dossier as a ZIP file, and deleting it.
+description: The page Dossiers - creating dossiers and sub-dossiers, the marks the filing knows their documents by, a document in several dossiers, exporting a dossier as a ZIP file, and deleting it.
 order: 40
 ---
 
@@ -13,8 +13,8 @@ Select a dossier, and you see its documents, those of its sub-dossiers included.
 
 ## Creating a dossier
 
-You need not create dossiers beforehand: the [filing](doc:filing) creates them when it finds none that fits. But it uses
-yours if they are there.
+The easiest way starts at a document: [*New dossier*](doc:filing#no-dossier-was-found) there shows you what the dossier can
+know its documents by. Without a document, do it here:
 
 1. Select the dossier the new one is to be part of. If none is selected, it becomes a top one.
 2. Press *New dossier* and enter a *Name*. *Part of* shows where the dossier will be; you can still change it.
@@ -22,6 +22,21 @@ yours if they are there.
 
 To rename a dossier or move it, select it and choose *Edit dossier* in the menu *More* above its documents. If you change
 *Part of*, its sub-dossiers and documents go along.
+
+## Marks
+
+By its *Marks* the filing knows which documents belong to a dossier. A mark has a *Number*, a *Correspondent*, or both. The
+number must be written in the document; spaces, hyphens and slashes in it do not matter. The *Label* is for you, such as
+"Meter".
+
+- **One mark is enough.** If you change the supplier, add the number of the new contract, and the dossier goes on.
+- **The marks of the dossier above hold as well.** If "House" has the mark "Mill Lane 1", its sub-dossiers take only documents
+  with that address.
+- **The lowest dossier counts.** A document that fits "House" and "House / Electricity" goes into "House / Electricity".
+- **A dossier without marks** gets only what you put into it yourself.
+
+You find the marks with *Edit dossier* in the menu *More* above the documents. After a change, choose *File all again* there
+and in the inbox.
 
 ## A document in several dossiers
 
