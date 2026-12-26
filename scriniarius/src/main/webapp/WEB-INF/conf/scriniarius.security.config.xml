@@ -101,6 +101,11 @@
 							<container/>
 						</access-parent>
 					</class>
+					<class name="scriniarius:DocumentNumber">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
 					<class name="scriniarius:Page">
 						<access-parent>
 							<container/>

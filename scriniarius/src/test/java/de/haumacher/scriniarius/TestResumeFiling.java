@@ -3,6 +3,8 @@
  */
 package de.haumacher.scriniarius;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -109,6 +111,72 @@ public class TestResumeFiling extends BasicTestCase {
 		start();
 		awaitState(document, "unmatched");
 		assertEquals("Read by the model", name(document));
+	}
+
+	/**
+	 * A document read by a version that did not store its numbers gets them from its stored text, once and
+	 * after what is still to be read. What a person has entered stays.
+	 */
+	public void testNumbersOfFormerDocuments() throws Exception {
+		List<String> asked = Collections.synchronizedList(new ArrayList<>());
+		ScriptedProvider.install((request, turn) -> {
+			String messages = request.messages().toString();
+			if (messages.contains("Policy no.")) {
+				asked.add("numbers");
+				return Reply.text("""
+					{"numbers": [{"label": "Policy no.", "number": "72736234.7"}, {"label": "Service no.", "number": "5186145.0"}]}""");
+			}
+			boolean describe = request.tools().isEmpty() && !messages.contains(ASSIGNMENT);
+			if (describe) {
+				asked.add("describe");
+			}
+			return Reply.text(describe ? DESCRIPTION.replace("\"text\"", "\"numbers\": [], \"text\"") : ASSIGNMENT);
+		});
+		TLObject former = document("Former", "unmatched");
+		TLObject entered = document("Entered", "unmatched");
+		TLObject pending = document("Pending", "pending");
+		FilingFixture.change(_anna, """
+			former -> entered -> {
+			  [$former, $entered].foreach(d -> $d.set(`scriniarius:Document#fullText`, "Policy no. 72736234.7, service no. 5186145.0"));
+			  number = new(`scriniarius:DocumentNumber`, $entered);
+			  $number.set(`scriniarius:DocumentNumber#label`, "Mine");
+			  $number.set(`scriniarius:DocumentNumber#number`, "5186145.0");
+			  $entered.set(`scriniarius:Document#numbers`, [$number]);
+			}""", former, entered);
+
+		start();
+		awaitNumbers(former);
+		awaitNumbers(entered);
+
+		assertEquals("[Policy no. 72736234.7, Service no. 5186145.0]", numbers(former));
+		assertEquals("[Mine 5186145.0, Policy no. 72736234.7]", numbers(entered));
+		assertEquals("Former", name(former));
+		assertEquals("unmatched", state(former));
+		assertEquals("unmatched", state(pending));
+		assertEquals(List.of("describe", "numbers", "numbers"), asked);
+
+		stop();
+		awaitNoThread();
+		start();
+		TLObject last = document("Last", "pending");
+		stop();
+		awaitNoThread();
+		start();
+		awaitState(last, "unmatched");
+		assertEquals("Once is enough.", 2, asked.stream().filter("numbers"::equals).count());
+	}
+
+	private static void awaitNumbers(TLObject document) throws InterruptedException {
+		long end = System.currentTimeMillis() + 20_000;
+		while (!Boolean.TRUE.equals(eval("doc -> $doc.get(`scriniarius:Document#numbersRead`)", document))) {
+			assertTrue("The numbers are read.", System.currentTimeMillis() < end);
+			Thread.sleep(10);
+		}
+	}
+
+	private static String numbers(TLObject document) {
+		return String.valueOf(eval("doc -> $doc.get(`scriniarius:Document#numbers`)"
+			+ ".map(n -> $n.get(`scriniarius:DocumentNumber#label`) + \" \" + $n.get(`scriniarius:DocumentNumber#number`))", document));
 	}
 
 	private TLObject document(String name, String state) {

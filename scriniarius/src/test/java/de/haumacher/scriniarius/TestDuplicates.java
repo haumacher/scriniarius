@@ -244,11 +244,11 @@ public class TestDuplicates extends BasicTestCase {
 		return result;
 	}
 
-	private static Map<String, Object> reading(String title, String reference) {
+	private static Map<String, Object> reading(String title, String number) {
 		Map<String, Object> result = new HashMap<>(Map.of("title", title, "kind", "invoice", "documentDate", "2026-11-27",
 			"amount", 84.5, "correspondent", "Power Ltd.", "tags", List.of("energy"), "persons", List.of(),
 			"summary", "The bill for power.", "text", "Customer 5550123"));
-		result.put("reference", reference);
+		result.put("numbers", number == null ? List.of() : List.of(Map.of("label", "Bill", "number", number)));
 		return result;
 	}
 

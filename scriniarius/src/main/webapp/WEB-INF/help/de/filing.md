@@ -13,7 +13,7 @@ Navigation. Im besten Fall ist er leer: Ein Dokument bleibt nur hier, bis es abg
 Ein Sprachmodell liest jedes neue Dokument. Dem, was darin steht, entnimmt es
 
 - den Titel, das Datum, die Art und eine kurze Zusammenfassung,
-- den Betrag, die Referenznummer und die [Termine](doc:dates), etwa wann eine Zahlung fällig ist,
+- den Betrag, die [Nummern](doc:documents#die-nummern-eines-dokuments) und die [Termine](doc:dates), etwa wann eine Zahlung fällig ist,
 - den [Korrespondenten](doc:correspondents), also von wem es kommt, die Personen, die es betrifft, und
   [Schlagwörter](doc:tags).
 
@@ -51,7 +51,7 @@ Gibt es die Akte schon, drücken Sie am Dokument *Akte zuordnen* und wählen die
 
 - **Damit die Akte solche Dokumente künftig selbst erkennt,** setzen Sie den Haken bei einer oder mehreren Nummern oder beim
   Korrespondenten. Sie werden zu [Kennzeichen](doc:dossiers#kennzeichen) der Akte, und passende Dokumente des Eingangs kommen gleich
-  mit. Ohne Haken wird nur dieses eine Dokument zugeordnet; auf die Nummern müssen Sie dann nicht warten.
+  mit. Ohne Haken wird nur dieses eine Dokument zugeordnet.
 - **Liegt das Dokument schon in einer Akte,** bleibt es auch dort. Soll es umziehen, setzen Sie den Haken bei *Dort herausnehmen*.
 
 Ein Dokument, das Sie selbst zugeordnet haben, bleibt in allen seinen Akten, auch wenn Sie später *Erneut ablegen* wählen.

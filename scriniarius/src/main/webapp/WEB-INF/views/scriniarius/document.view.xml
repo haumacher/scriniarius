@@ -188,7 +188,7 @@
 								cancelable="true"
 								job="markSearch"
 							>
-								<function>scriniariusFoundMarks($document, scriniariusNumbers($document))</function>
+								<function>scriniariusFoundMarks($document, scriniariusKnownNumbers($document))</function>
 							</start-job>
 						</generic-command>
 						<generic-command
@@ -222,7 +222,7 @@
 								cancelable="true"
 								job="markSearch"
 							>
-								<function>scriniariusFoundMarks($document, scriniariusNumbers($document))</function>
+								<function>scriniariusFoundMarks($document, scriniariusKnownNumbers($document))</function>
 							</start-job>
 						</generic-command>
 						<generic-command
@@ -390,6 +390,7 @@
 						<field attribute="documentDate"/>
 						<field attribute="kind"/>
 						<field attribute="correspondent"/>
+						<field attribute="numbers"/>
 						<field attribute="dossiers"/>
 						<field attribute="persons"/>
 						<field attribute="tags"/>
@@ -405,7 +406,6 @@
 							</label>
 							<field attribute="amount"/>
 							<field attribute="currency"/>
-							<field attribute="reference"/>
 							<field attribute="dueDate"/>
 							<field attribute="cancellationDate"/>
 							<field attribute="expiryDate"/>

@@ -218,8 +218,8 @@
 							<de>Dokument beschreiben</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The first step of the filing: lets the language model read the file of a document, without any list of the archive. The result is a dictionary describing the document: its title, date, kind, sender (who it comes from, as written on it), amount, currency, reference number, dates, a summary and its text. Nothing is stored; <code>scriniariusAssign</code> decides from this description where the document belongs.</p>]]></en>
-							<de><![CDATA[<p>Der erste Schritt der Ablage: Lässt das Sprachmodell die Datei eines Dokuments lesen, ohne eine Liste aus dem Archiv. Das Ergebnis ist ein Wörterbuch, das das Dokument beschreibt: Titel, Datum, Art, Absender (von wem es kommt, so wie es auf dem Dokument steht), Betrag, Währung, Referenznummer, Termine, eine Zusammenfassung und den Text. Gespeichert wird nichts; <code>scriniariusAssign</code> entscheidet anhand dieser Beschreibung, wohin das Dokument gehört.</p>]]></de>
+							<en><![CDATA[<p>The first step of the filing: lets the language model read the file of a document, without any list of the archive. The result is a dictionary describing the document: its title, date, kind, sender (who it comes from, as written on it), amount, currency, numbers, dates, a summary and its text. Nothing is stored; <code>scriniariusAssign</code> decides from this description where the document belongs.</p>]]></en>
+							<de><![CDATA[<p>Der erste Schritt der Ablage: Lässt das Sprachmodell die Datei eines Dokuments lesen, ohne eine Liste aus dem Archiv. Das Ergebnis ist ein Wörterbuch, das das Dokument beschreibt: Titel, Datum, Art, Absender (von wem es kommt, so wie es auf dem Dokument steht), Betrag, Währung, Nummern, Termine, eine Zusammenfassung und den Text. Gespeichert wird nichts; <code>scriniariusAssign</code> entscheidet anhand dieser Beschreibung, wohin das Dokument gehört.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -249,7 +249,7 @@
     "sender": $nullable("string"),
     "amount": $nullable("number"),
     "currency": $nullable("string"),
-    "reference": $nullable("string"),
+    "numbers": scriniariusNumberSchema(),
     "dueDate": $day,
     "cancellationDate": $day,
     "expiryDate": $day,
@@ -266,7 +266,7 @@
 - documentDate: the date written on the document.
 - sender: who the document comes from (a company, an authority, a person), named as it is written on the document.
 - amount and currency: the total to pay or paid, the currency as ISO code.
-- reference: the invoice, policy, contract or customer number the sender uses.
+- numbers: """ + scriniariusNumberRules() + """
 - dueDate: when a payment or an answer is due. cancellationDate: the last day to give notice. expiryDate: when the document loses its validity. keepUntil: the day until which it should be kept for legal or practical reasons, if that is clear.
 - A value the document does not state is null. Do not guess."""
     + "\n\nToday is " + dateFormat("yyyy-MM-dd").format(today()) + ".";
@@ -333,7 +333,7 @@
     "sender": $stated("sender"),
     "amount": $described["amount"],
     "currency": $stated("currency"),
-    "reference": $stated("reference"),
+    "numbers": scriniariusStatedNumbers($text, $described["numbers"]),
     "dueDate": $date("dueDate"),
     "cancellationDate": $date("cancellationDate"),
     "expiryDate": $date("expiryDate"),
@@ -612,7 +612,7 @@
     + "Kind: " + $text($description["kind"]) + "\n"
     + "Date: " + $text($description["documentDate"]) + "\n"
     + "Sender: " + $sender + "\n"
-    + "Reference: " + $text($description["reference"]) + "\n"
+    + "Numbers: " + $text($description["numbers"].map(entry -> $entry["label"] + " " + $entry["number"]).join(", ")) + "\n"
     + "Amount: " + $text($description["amount"]) + " " + $text($description["currency"]) + "\n"
     + "Summary: " + $text($description["summary"]) + "\n"
     + "Text:\n" + if($content.length() > 4000, $content.subString(0, 4000), $content);
@@ -707,7 +707,7 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
       "tags": $assignment["tags"],
       "amount": $description["amount"],
       "currency": $description["currency"],
-      "reference": $description["reference"],
+      "numbers": $description["numbers"],
       "dueDate": $description["dueDate"],
       "cancellationDate": $description["cancellationDate"],
       "expiryDate": $description["expiryDate"],
@@ -726,8 +726,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 							<de>Akten mit einem Kennzeichen, das zu einem Dokument passt</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The dossiers of the area of a document whose marks it fits. One of the marks of the dossier has to fit, and one of the marks of each dossier above it that has any. A mark fits if the text of the document has its number and the document comes from its correspondent; a mark with only one of them asks for that one. If a dossier and one below it both fit, only the lower one is in the answer. The language model is not asked.</p>]]></en>
-							<de><![CDATA[<p>Die Akten im Bereich eines Dokuments, zu deren Kennzeichen es passt. Eines der Kennzeichen der Akte muss passen, und eines der Kennzeichen jeder übergeordneten Akte, die welche hat. Ein Kennzeichen passt, wenn seine Nummer im Text des Dokuments steht und das Dokument von seinem Korrespondenten kommt; ein Kennzeichen mit nur einem von beiden verlangt nur dieses. Passen eine Akte und eine unter ihr, ist nur die untere in der Antwort. Das Sprachmodell wird nicht gefragt.</p>]]></de>
+							<en><![CDATA[<p>The dossiers of the area of a document whose marks it fits. One of the marks of the dossier has to fit, and one of the marks of each dossier above it that has any. A mark fits if the document states its number, in its text or among its numbers, and the document comes from its correspondent; a mark with only one of them asks for that one. If a dossier and one below it both fit, only the lower one is in the answer. The language model is not asked.</p>]]></en>
+							<de><![CDATA[<p>Die Akten im Bereich eines Dokuments, zu deren Kennzeichen es passt. Eines der Kennzeichen der Akte muss passen, und eines der Kennzeichen jeder übergeordneten Akte, die welche hat. Ein Kennzeichen passt, wenn das Dokument seine Nummer nennt, im Text oder unter seinen Nummern, und das Dokument von seinem Korrespondenten kommt; ein Kennzeichen mit nur einem von beiden verlangt nur dieses. Passen eine Akte und eine unter ihr, ist nur die untere in der Antwort. Das Sprachmodell wird nicht gefragt.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -742,7 +742,7 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 						</parameters>
 						<implementation><![CDATA[{
   area = $document.get(`scriniarius:Document#area`);
-  text = $document.get(`scriniarius:Document#fullText`);
+  text = scriniariusNumberText($document);
   correspondent = $document.get(`scriniarius:Document#correspondent`);
   fits = mark -> {
     number = $mark.get(`scriniarius:Mark#number`);
@@ -841,6 +841,167 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
   .foreach(d -> scriniariusPlace($d))]]></implementation>
 					</configured-script>
 
+					<configured-script name="scriniariusNumberRules">
+						<label>
+							<en>What the language model is told about numbers</en>
+							<de>Was dem Sprachmodell über Nummern gesagt wird</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Which numbers of a document the language model is to list, and how. Both <code>scriniariusDescribe</code> and <code>scriniariusNumbers</code> ask with these words.</p>]]></en>
+							<de><![CDATA[<p>Welche Nummern eines Dokuments das Sprachmodell nennen soll, und wie. Sowohl <code>scriniariusDescribe</code> als auch <code>scriniariusNumbers</code> fragen mit diesen Worten.</p>]]></de>
+						</description>
+						<implementation><![CDATA["""for each number by which the sender identifies something, so that further documents about the same matter can be found by it: the customer, a contract, an account at the sender, a meter, an insured object, a case, an invoice, the letter itself, an entry with label and number. label: what the number is called in the document, without the number, in the words of the document. number: the number alone, exactly as it is written. Two numbers written together, "Customer / meter no. 123 / 456", are two entries, each with its own label. Leave out what identifies no matter of the recipient: telephone numbers, postcodes, dates, amounts, quantities, bank accounts, and tax or register numbers of the sender. The list is empty if there is none. Do not guess."""]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusNumberSchema">
+						<label>
+							<en>Schema of a list of numbers</en>
+							<de>Schema einer Liste von Nummern</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The JSON schema of the numbers in an answer of the language model.</p>]]></en>
+							<de><![CDATA[<p>Das JSON-Schema der Nummern in einer Antwort des Sprachmodells.</p>]]></de>
+						</description>
+						<implementation><![CDATA[{
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": { "label": { "type": "string" }, "number": { "type": "string" } },
+    "required": ["label", "number"],
+    "additionalProperties": false
+  }
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusStatedNumbers">
+						<label>
+							<en>Numbers the text has</en>
+							<de>Nummern, die der Text enthält</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Of the numbers the language model names, those the text of the document has, each once. <code>null</code> if it was not asked for them.</p>]]></en>
+							<de><![CDATA[<p>Von den Nummern, die das Sprachmodell nennt, diejenigen, die im Text des Dokuments stehen, jede einmal. <code>null</code>, wenn es nicht danach gefragt wurde.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="text"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The text of the document.</en>
+									<de>Der Text des Dokuments.</de>
+								</description>
+							</parameter>
+							<parameter name="numbers"
+							>
+								<description>
+									<en>The numbers in the answer of the language model.</en>
+									<de>Die Nummern in der Antwort des Sprachmodells.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[if($numbers == null, null, $numbers
+  .filter(entry -> scriniariusStated($entry["number"]) != null && scriniariusHasNumber($text, $entry["number"]))
+  .indexReduce(entry -> $entry["number"], null, first -> entry -> if($first == null, $entry, $first))
+  .values().toList())]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusStoreNumbers">
+						<label>
+							<en>Store the numbers of a document</en>
+							<de>Nummern eines Dokuments speichern</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Replaces the numbers of a document and remembers that they were read.</p>]]></en>
+							<de><![CDATA[<p>Ersetzt die Nummern eines Dokuments und merkt sich, dass sie gelesen wurden.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+							<parameter name="numbers"
+								mandatory="true"
+							>
+								<description>
+									<en>The numbers, dictionaries with label and number.</en>
+									<de>Die Nummern, Wörterbücher mit label und number.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  $document.get(`scriniarius:Document#numbers`).toList().delete();
+  $document.set(`scriniarius:Document#numbers`, $numbers.map(entry -> {
+    number = new(`scriniarius:DocumentNumber`, $document);
+    $number.set(`scriniarius:DocumentNumber#label`, scriniariusStated($entry["label"]));
+    $number.set(`scriniarius:DocumentNumber#number`, $entry["number"].trim());
+    $number;
+  }));
+  $document.set(`scriniarius:Document#numbersRead`, true);
+  $document;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusKnownNumbers">
+						<label>
+							<en>Numbers of a document</en>
+							<de>Nummern eines Dokuments</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The numbers of a document as dictionaries with <code>label</code> and <code>number</code>. Those stored are the answer. Only for a document read by a version that did not store them, the language model names them now (<code>scriniariusNumbers</code>); what a person has entered stays in front.</p>]]></en>
+							<de><![CDATA[<p>Die Nummern eines Dokuments als Wörterbücher mit <code>label</code> und <code>number</code>. Die Antwort sind die gespeicherten. Nur bei einem Dokument, das eine Version gelesen hat, die sie nicht speicherte, nennt das Sprachmodell sie jetzt (<code>scriniariusNumbers</code>); was eine Person eingetragen hat, bleibt vorne.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  stored = $document.get(`scriniarius:Document#numbers`)
+    .filter(n -> scriniariusStated($n.get(`scriniarius:DocumentNumber#number`)) != null)
+    .map(n -> { "label": $n.get(`scriniarius:DocumentNumber#label`), "number": $n.get(`scriniarius:DocumentNumber#number`) });
+  if($document.get(`scriniarius:Document#numbersRead`) == true, $stored, {
+    present = $stored.map(entry -> $entry["number"]).toSet();
+    concat($stored, scriniariusNumbers($document).filter(entry -> !$present.containsElement($entry["number"])));
+  });
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusNumberText">
+						<label>
+							<en>Text a number is looked for in</en>
+							<de>Text, in dem eine Nummer gesucht wird</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>What the number of a mark is looked for in: the text of the document and its numbers. A number a person has corrected counts, too, although the text was read wrongly.</p>]]></en>
+							<de><![CDATA[<p>Worin die Nummer eines Kennzeichens gesucht wird: der Text des Dokuments und seine Nummern. So zählt auch eine Nummer, die eine Person berichtigt hat, obwohl der Text falsch gelesen wurde.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[concat([$document.get(`scriniarius:Document#fullText`)],
+  $document.get(`scriniarius:Document#numbers`).map(n -> $n.get(`scriniarius:DocumentNumber#number`)))
+  .filter(text -> $text != null).join("\n\n")]]></implementation>
+					</configured-script>
+
 					<configured-script name="scriniariusNumbers">
 						<label>
 							<en>Numbers a document states</en>
@@ -866,12 +1027,7 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
   if($text == null || $text.trim() == "", [], {
     answer = aiChat(
       [
-        { "role": "system", "content": """The message is the text of a document. List the numbers by which its sender identifies something, so that further documents about the same matter can be found by them: the customer, a contract, an account at the sender, a meter, an insured object, a case, an invoice, the letter itself.
-
-- label: what the number is called in the document, without the number, in the words of the document.
-- number: the number alone, exactly as it is written. Two numbers written together, "Customer / meter no. 123 / 456", are two entries, each with its own label.
-- Leave out what identifies no matter of the recipient: telephone numbers, postcodes, dates, amounts, quantities, bank accounts, and tax or register numbers of the sender.
-- The list is empty if there is none. Do not guess.""" },
+        { "role": "system", "content": "The message is the text of a document. List in numbers, " + scriniariusNumberRules() },
         { "role": "user", "content": $text }
       ],
       null,
@@ -879,26 +1035,13 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
         "name": "numbers",
         "schema": {
           "type": "object",
-          "properties": {
-            "numbers": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": { "label": { "type": "string" }, "number": { "type": "string" } },
-                "required": ["label", "number"],
-                "additionalProperties": false
-              }
-            }
-          },
+          "properties": { "numbers": scriniariusNumberSchema() },
           "required": ["numbers"],
           "additionalProperties": false
         }
       },
       maxTokens: scriniariusMaxOutputTokens());
-    parseJson($answer)["numbers"]
-      .filter(entry -> scriniariusHasNumber($text, $entry["number"]))
-      .indexReduce(entry -> $entry["number"], null, first -> entry -> if($first == null, $entry, $first))
-      .values().toList();
+    scriniariusStatedNumbers($text, parseJson($answer)["numbers"]);
   });
 }]]></implementation>
 					</configured-script>
@@ -909,8 +1052,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 							<de>Kennzeichen, die ein Dokument anbietet</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>What can be the mark of a new dossier for a document: its numbers (<code>scriniariusNumbers</code>) and its correspondent, each with the number of documents of the area it fits. The number of the letter itself fits one, that of the customer all of the customer. Nothing is stored.</p>]]></en>
-							<de><![CDATA[<p>Was Kennzeichen einer neuen Akte für ein Dokument sein kann: seine Nummern (<code>scriniariusNumbers</code>) und sein Korrespondent, jeweils mit der Anzahl der Dokumente des Bereichs, zu denen es passt. Die Nummer des Schreibens selbst passt zu einem, die des Kunden zu allen des Kunden. Gespeichert wird nichts.</p>]]></de>
+							<en><![CDATA[<p>What can be the mark of a new dossier for a document: its numbers (<code>scriniariusKnownNumbers</code>) and its correspondent, each with the number of documents of the area it fits. The number of the letter itself fits one, that of the customer all of the customer. Nothing is stored.</p>]]></en>
+							<de><![CDATA[<p>Was Kennzeichen einer neuen Akte für ein Dokument sein kann: seine Nummern (<code>scriniariusKnownNumbers</code>) und sein Korrespondent, jeweils mit der Anzahl der Dokumente des Bereichs, zu denen es passt. Die Nummer des Schreibens selbst passt zu einem, die des Kunden zu allen des Kunden. Gespeichert wird nichts.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -926,15 +1069,15 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 								mandatory="true"
 							>
 								<description>
-									<en>The result of scriniariusNumbers for the document.</en>
-									<de>Das Ergebnis von scriniariusNumbers für das Dokument.</de>
+									<en>The result of scriniariusKnownNumbers for the document.</en>
+									<de>Das Ergebnis von scriniariusKnownNumbers für das Dokument.</de>
 								</description>
 							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
   correspondent = $document.get(`scriniarius:Document#correspondent`);
   texts = if($numbers.isEmpty(), [], $document.get(`scriniarius:Document#area`).get(`scriniarius:Area#documents`)
-    .map(d -> $d.get(`scriniarius:Document#fullText`)));
+    .map(d -> scriniariusNumberText($d)));
   found = label -> value -> number -> count -> {
     mark = new(`scriniarius:FoundMark`, transient: true);
     $mark.set(`scriniarius:FoundMark#label`, $label);
@@ -1179,7 +1322,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
     "sender": label($document.get(`scriniarius:Document#correspondent`)),
     "amount": $document.get(`scriniarius:Document#amount`),
     "currency": $document.get(`scriniarius:Document#currency`),
-    "reference": $document.get(`scriniarius:Document#reference`),
+    "numbers": $document.get(`scriniarius:Document#numbers`)
+      .map(n -> { "label": $n.get(`scriniarius:DocumentNumber#label`), "number": $n.get(`scriniarius:DocumentNumber#number`) }),
     "dueDate": $day($document.get(`scriniarius:Document#dueDate`)),
     "cancellationDate": $day($document.get(`scriniarius:Document#cancellationDate`)),
     "expiryDate": $day($document.get(`scriniarius:Document#expiryDate`)),
@@ -1200,7 +1344,6 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
       "kind": $description["kind"],
       "amount": $description["amount"],
       "currency": $description["currency"],
-      "reference": $description["reference"],
       "dueDate": $description["dueDate"],
       "cancellationDate": $description["cancellationDate"],
       "expiryDate": $description["expiryDate"],
@@ -1272,13 +1415,14 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
   $document.set(`scriniarius:Document#persons`, concat($document.get(`scriniarius:Document#persons`), $persons).toSet());
   $document.set(`scriniarius:Document#amount`, $reading["amount"]);
   $document.set(`scriniarius:Document#currency`, $reading["currency"]);
-  $document.set(`scriniarius:Document#reference`, $reading["reference"]);
   $document.set(`scriniarius:Document#dueDate`, $day($reading["dueDate"]));
   $document.set(`scriniarius:Document#cancellationDate`, $day($reading["cancellationDate"]));
   $document.set(`scriniarius:Document#expiryDate`, $day($reading["expiryDate"]));
   $document.set(`scriniarius:Document#keepUntil`, $day($reading["keepUntil"]));
   $document.set(`scriniarius:Document#summary`, $reading["summary"]);
   $document.set(`scriniarius:Document#fullText`, $reading["text"]);
+  /* A reading from the stored text has none: the numbers stay, also those a person has corrected. */
+  if($reading["numbers"] != null, scriniariusStoreNumbers($document, $reading["numbers"]));
   scriniariusPlace($document);
   $document.set(`scriniarius:Document#filingMessage`, $reading["hint"]);
   $document;

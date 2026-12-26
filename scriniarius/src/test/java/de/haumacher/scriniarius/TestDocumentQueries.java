@@ -267,7 +267,7 @@ public class TestDocumentQueries extends BasicTestCase {
 		assertFew("area -> scriniariusAreaInUse($area)", _shared);
 		assertFew("""
 			document -> {
-			  scriniariusFile($document, { "title": "Bill", "kind": "invoice", "correspondent": "Power Ltd.", "reference": "4711",
+			  scriniariusFile($document, { "title": "Bill", "kind": "invoice", "correspondent": "Power Ltd.", "numbers": [{"label": "Bill", "number": "4711"}],
 			    "tags": [], "persons": [], "dossiers": ["Home"] });
 			}""", loose);
 	}

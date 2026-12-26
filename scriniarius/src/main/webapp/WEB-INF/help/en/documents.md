@@ -30,6 +30,15 @@ you keep the *Paper original*.
 
 To get the file onto your computer, open *More* and press the arrow at *File*.
 
+## The numbers of a document
+
+*Numbers* lists the numbers the sender uses in the document, with what they are called there: of the customer, a contract, a
+meter, the invoice. They are read with the document. *New dossier* and *Assign to a dossier* offer them as
+[marks](doc:dossiers#marks) by which a dossier knows its documents.
+
+If a number is missing or was read wrongly, enter it with *Edit*. The filing finds a document by the numbers in this list as well
+as by its text.
+
 ## Moving and deleting
 
 Both commands are in the menu *More* of the document.

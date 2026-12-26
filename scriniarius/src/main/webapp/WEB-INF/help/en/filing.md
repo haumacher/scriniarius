@@ -13,7 +13,7 @@ many there are. At best it is empty: a document stays here only until it is file
 A language model reads each new document. From what is written there it takes
 
 - the title, the date, the kind and a short summary,
-- the amount, the reference number and the [dates](doc:dates), such as when a payment is due,
+- the amount, the [numbers](doc:documents#the-numbers-of-a-document) and the [dates](doc:dates), such as when a payment is due,
 - the [correspondent](doc:correspondents), that is who sent it, the persons it concerns and [tags](doc:tags).
 
 If there is no fitting correspondent or tag yet, a new one is created. Then the document goes into every
@@ -48,7 +48,7 @@ the dossier on the page [*Dossiers*](doc:dossiers#dragging-documents).
 
 - **To let the dossier know such documents by itself in future,** tick one or more numbers or the correspondent. They become
   [marks](doc:dossiers#marks) of the dossier, and the documents of the inbox that fit come along at once. Without a tick, only
-  this one document is assigned; you need not wait for the numbers then.
+  this one document is assigned.
 - **If the document is in a dossier already,** it stays there, too. If it is to move, tick *Take it out there*.
 
 A document you have assigned yourself stays in all its dossiers, also if you choose *File again* later.
