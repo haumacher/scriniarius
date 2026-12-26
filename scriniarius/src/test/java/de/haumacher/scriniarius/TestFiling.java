@@ -3,6 +3,7 @@
  */
 package de.haumacher.scriniarius;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -21,6 +22,8 @@ import com.top_logic.ai.core.provider.ScriptedModel.Reply;
 import com.top_logic.ai.core.provider.ScriptedProvider;
 import com.top_logic.ai.tool.api.ToolSchema;
 import com.top_logic.knowledge.wrap.person.Person;
+import com.top_logic.knowledge.wrap.person.PersonManager;
+import com.top_logic.layout.provider.MetaLabelProvider;
 import com.top_logic.model.TLObject;
 
 /**
@@ -179,6 +182,37 @@ public class TestFiling extends BasicTestCase {
 		String message = ScriptedProvider.requests().get(0).messages().toString();
 		return Pattern.compile("^- (.*?): in no dossier", Pattern.MULTILINE).matcher(message).results()
 			.map(match -> match.group(1)).toList();
+	}
+
+	/**
+	 * The anonymous account is no member of the household: the model is not told it, and it is not
+	 * stored at a document even if the model names it. The initial account is one like any other.
+	 */
+	public void testAnonymousIsNoMember() {
+		String anonymous = label(PersonManager.getManager().getAnonymous());
+		String root = label(FilingFixture.root());
+		String filer = label(_filer);
+		ScriptedProvider.install((request, turn) -> answer(request));
+		TLObject document = newDocument();
+
+		FilingFixture.run(_filer, "doc -> scriniariusRead($doc)", document);
+
+		String prompt = ScriptedProvider.requests().get(1).systemPrompt();
+		List<String> members = prompt.substring(prompt.indexOf("Members of the household:\n")).lines().skip(1).toList();
+		assertTrue(members.toString(), members.contains(root) && members.contains(filer));
+		assertFalse(members.toString(), members.contains(anonymous));
+
+		FilingFixture.change(_filer, """
+			doc -> names -> $doc.scriniariusFile({
+			  "title": "Letter", "kind": "letter", "dossiers": [], "tags": [], "persons": $names
+			})""", document, List.of(anonymous, root, filer));
+
+		assertEquals(Set.of(FilingFixture.root(), _filer), Set.copyOf((Collection<?>) FilingFixture.eval(
+			FilingFixture.root(), "doc -> $doc.get(`scriniarius:Document#persons`)", document)));
+	}
+
+	private static String label(Person account) {
+		return MetaLabelProvider.INSTANCE.getLabel(account);
 	}
 
 	/** A describe step that fails marks the document as failed, with the message. */

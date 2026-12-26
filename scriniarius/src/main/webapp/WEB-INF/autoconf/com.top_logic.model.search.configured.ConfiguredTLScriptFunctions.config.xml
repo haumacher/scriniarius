@@ -333,6 +333,18 @@
 }]]></implementation>
 					</configured-script>
 
+					<configured-script name="scriniariusMembers">
+						<label>
+							<en>Members of the household</en>
+							<de>Mitglieder des Haushalts</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The persons a document can concern: all accounts but the anonymous one, which stands for a session nobody has logged in to. The initial account <code>root</code> is an account like any other.</p>]]></en>
+							<de><![CDATA[<p>Die Personen, die ein Dokument betreffen kann: alle Konten außer dem anonymen, das für eine Sitzung ohne Anmeldung steht. Das anfängliche Konto <code>root</code> ist ein Konto wie jedes andere.</p>]]></de>
+						</description>
+						<implementation><![CDATA[all(`tl.accounts:Person`).filter(p -> !$p.accountIsAnonymous())]]></implementation>
+					</configured-script>
+
 					<configured-script name="scriniariusAssign">
 						<label>
 							<en>Assign a described document</en>
@@ -422,7 +434,7 @@ Look up what the lists do not show with the tools: listDossiers lists the sub-do
 
 Propose a new dossier, a new correspondent or a new tag only if its list is complete or a search with the tools found none that fits."""
     + "\n\n" + scriniariusFilingContext(scriniariusFilingBudget())
-    + "\n\nMembers of the household:\n" + all(`tl.accounts:Person`).map(p -> label($p)).sort().join("\n");
+    + "\n\nMembers of the household:\n" + scriniariusMembers().map(p -> label($p)).sort().join("\n");
 
   /*
    * Two requests, since a schema and tools do not go together with every model server: some force
@@ -550,7 +562,7 @@ Propose a new dossier, a new correspondent or a new tag only if its list is comp
     if($known == null, new(`scriniarius:Tag`)..set(`scriniarius:Tag#name`, $name), $known);
   });
 
-  persons = all(`tl.accounts:Person`).filter(p -> $reading["persons"].filter(name -> $same(label($p), $name)).size() > 0);
+  persons = scriniariusMembers().filter(p -> $reading["persons"].filter(name -> $same(label($p), $name)).size() > 0);
 
   /* The earliest document added before this one that comes from the same correspondent with the same reference number or, without one, the same date and amount. */
   reference = $reading["reference"];
