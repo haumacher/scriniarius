@@ -50,6 +50,19 @@ public class TestMarkFunctions extends TestCase {
 		assertHas("Numbers 204711, 204712", "204711");
 	}
 
+	/** A number written with dots is found as it is written, and also without them. */
+	public void testNumberWithDots() {
+		assertHas("Your reference 5.1234.056789.5\n(please state)", "5.1234.056789.5");
+		assertHas("Reference: 5.1234.056789.5.", "5.1234.056789.5");
+		assertHas("Mandate 512340567895", "5.1234.056789.5");
+		assertHasNot("Mandate 512340567895001", "5.1234.056789.5");
+		assertHasNot("Reference 5.1234.056789.51", "5.1234.056789.5");
+		assertHasNot("Reference 5.1234.056789.5.1", "5.1234.056789.5");
+		assertHasNot("Reference 7.5.1234.056789.5", "5.1234.056789.5");
+		assertHasNot("Reference 5.1234.056789.5", "056789");
+		assertHasNot("Total 16.355 EUR", "16355");
+	}
+
 	/** Nothing matches everything. */
 	public void testEmpty() {
 		assertHasNot("Any text", "");
