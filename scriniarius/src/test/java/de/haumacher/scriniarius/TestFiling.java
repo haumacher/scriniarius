@@ -40,7 +40,7 @@ public class TestFiling extends BasicTestCase {
 
 	private static final String DESCRIPTION = """
 		{"readable": true, "title": "Electricity bill November", "documentDate": "2026-11-27", "kind": "invoice",
-		 "sender": "Municipal Utilities Example Town plc", "amount": 84.5, "currency": "EUR",
+		 "sender": "Municipal Utilities Example Town plc", "senderAddress": "Example Street 1\\n12345 Example Town", "amount": 84.5, "currency": "EUR",
 		 "numbers": [{"label": "Invoice", "number": "INV-4711"}], "dueDate": "2026-12-11", "cancellationDate": null, "expiryDate": null,
 		 "keepUntil": null, "summary": "The bill for power in November.", "text": "Invoice INV-4711\\nTotal 84.50 EUR"}""";
 
@@ -147,7 +147,7 @@ public class TestFiling extends BasicTestCase {
 
 		Map<?, ?> reading = (Map<?, ?>) FilingFixture.run(_filer, "doc -> scriniariusRead($doc)", newDocument());
 
-		assertEquals(Set.of("area", "title", "documentDate", "kind", "correspondent", "persons", "tags", "amount",
+		assertEquals(Set.of("area", "title", "documentDate", "kind", "correspondent", "correspondentAddress", "persons", "tags", "amount",
 			"currency", "numbers", "dueDate", "cancellationDate", "expiryDate", "keepUntil", "summary", "text", "hint"),
 			reading.keySet());
 		assertEquals("Municipal Utilities Example Town", reading.get("correspondent"));
@@ -374,6 +374,28 @@ public class TestFiling extends BasicTestCase {
 			    .filter(value -> $value != null && $value != "").isEmpty()""", document));
 		assertEquals("No correspondent is created.", 2.0,
 			FilingFixture.eval(FilingFixture.root(), "all(`scriniarius:Correspondent`).size()"));
+	}
+
+	/** The correspondent gets the address of the sender, unless it has one. */
+	public void testAddressOfTheSender() {
+		TLObject document = newDocument();
+		describeAs(DESCRIPTION, ASSIGNMENT);
+		FilingFixture.change(_filer, FILE, document);
+		assertEquals("Example Street 1\n12345 Example Town", address(document));
+
+		describeAs(DESCRIPTION.replace("Example Street 1", "Other Street 2"), ASSIGNMENT);
+		FilingFixture.change(_filer, FILE, document);
+		assertEquals("Example Street 1\n12345 Example Town", address(document));
+
+		describeAs(DESCRIPTION.replace("\"Example Street 1\\n12345 Example Town\"", "null"),
+			ASSIGNMENT.replace("Municipal Utilities Example Town", "Unknown Sender"));
+		FilingFixture.change(_filer, FILE, document);
+		assertNull(address(document));
+	}
+
+	private static Object address(TLObject document) {
+		return FilingFixture.eval(FilingFixture.root(),
+			"doc -> $doc.get(`scriniarius:Document#correspondent`).get(`scriniarius:Correspondent#address`)", document);
 	}
 
 	/** A model may write a date as the document does instead of as the schema says. */

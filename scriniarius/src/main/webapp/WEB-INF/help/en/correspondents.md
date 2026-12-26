@@ -10,8 +10,9 @@ as a [mark](doc:dossiers#marks): then it takes only documents of this correspond
 
 ## Creating and correcting
 
-The [filing](doc:filing) creates a correspondent when a sender writes for the first time. You can also do it yourself: press
-*New correspondent*, enter a *Name* and press *Create*. *Address* and *Notes* are for you.
+The [filing](doc:filing) creates a correspondent when a sender writes for the first time. If it has no
+address yet, it gets the one in the document; an address that is there is never changed. You can also do it yourself: press
+*New correspondent*, enter a *Name* and press *Create*. *Notes* are for you.
 
 To correct a name, select the correspondent, press *Edit*, then *Save*. All its documents show the new name.
 
