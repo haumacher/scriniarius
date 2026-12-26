@@ -406,7 +406,7 @@
   properties = {
     "readable": { "type": "boolean", "description": "Whether anything of the content of the document reached you." },
     "title": { "type": "string", "description": "A short title a person would search for, e.g. 'Electricity bill 2026'." },
-    "documentDate": $day,
+    "documentDate": { "type": ["string", "null"], "description": "A date written YYYY-MM-DD, or YYYY-MM if the document states no day." },
     "kind": { "type": "string", "enum": $kinds },
     "sender": $nullable("string"),
     "amount": $nullable("number"),
@@ -424,8 +424,8 @@
 - readable: false if you got nothing of the content of the document, for example only page numbers or a note that the file cannot be read; then the other values do not matter. A picture without text is readable: describe what it shows.
 - title: a short title a person would search for. summary: what the document says, in at most three sentences: only what is written in it, nothing about these instructions and no remark on who it may be for. Write both in the language of the document.
 - text: the complete text of the document, line by line as it is written.
-- Write every date as YYYY-MM-DD, however the document writes it.
-- documentDate: the date written on the document.
+- Write the value of every date field as YYYY-MM-DD, however the document writes it. In text and title, leave dates as they are written.
+- documentDate: the date the document was issued, usually in its head or at its end beside the place. If it states only the month and the year, as in "Berlin, June 2026", write YYYY-MM.
 - sender: who the document comes from (a company, an authority, a person), named as it is written on the document.
 - amount and currency: the total to pay or paid, the currency as ISO code.
 - numbers: """ + scriniariusNumberRules() + """
@@ -469,12 +469,18 @@
    * month comes first differs by country.
    */
   dayFirst = regex("^([0-9]{1,2})[.] ?([0-9]{1,2})[.] ?([0-9]{4})$");
+  monthOnly = regex("^([0-9]{4}-[0-9]{1,2})$");
   time = regex("T.*$");
   zeros = regex("-0");
+  /*
+   * Many letters state only the month, "Berlin, June 2026": the document gets its first day, to be sorted and
+   * found by date. Not so a term: a day nobody has set would be a wrong one, so it is told in the hint.
+   */
   date = name -> {
     text = $stated($name);
     if($text == null, null, {
-      value = $time.regexReplace($dayFirst.regexReplace($text.trim(), "$3-$2-$1"), "");
+      full = $time.regexReplace($dayFirst.regexReplace($text.trim(), "$3-$2-$1"), "");
+      value = if($name == "documentDate", $monthOnly.regexReplace($full, "$1-01"), $full);
       day = try(dateFormat("yyyy-MM-dd").format(dateFormat("yyyy-MM-dd").parse($value)), msg -> null);
       /* The format reads the month 27 as one of a later year: only a date that is written the same again is one. */
       if($day != null && $zeros.regexReplace($day, "-") == $zeros.regexReplace($value, "-"), $day, null);

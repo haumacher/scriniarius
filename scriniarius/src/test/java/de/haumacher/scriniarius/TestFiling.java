@@ -389,6 +389,25 @@ public class TestFiling extends BasicTestCase {
 			  .map(date -> dateFormat("yyyy-MM-dd").format($date))""", document));
 	}
 
+	/** A letter that states only its month gets the first day of it; a term does not, since that day would be made up. */
+	public void testMonthWithoutDay() {
+		describeAs(DESCRIPTION.replace("\"2026-11-27\"", "\"2026-11\"").replace("2026-12-11", "2026-12"), ASSIGNMENT);
+		TLObject document = newDocument();
+
+		FilingFixture.change(_filer, FILE, document);
+
+		assertEquals(List.of("2026-11-01", true), FilingFixture.eval(FilingFixture.root(), """
+			doc -> [dateFormat("yyyy-MM-dd").format($doc.get(`scriniarius:Document#documentDate`)),
+			  $doc.get(`scriniarius:Document#dueDate`) == null]""", document));
+		String hint = message(document);
+		assertTrue(hint, hint.contains("2026-12") && !hint.contains("2026-11"));
+
+		describeAs(DESCRIPTION.replace("\"2026-11-27\"", "\"2026-13\""), ASSIGNMENT);
+		FilingFixture.change(_filer, FILE, document);
+
+		assertTrue("There is no month 13.", message(document).contains("2026-13"));
+	}
+
 	/**
 	 * What cannot be read as a date is left empty and named at the document, which is filed with
 	 * everything else; filing it again with readable dates removes the message.

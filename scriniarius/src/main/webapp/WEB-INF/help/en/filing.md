@@ -21,7 +21,7 @@ many wait. If there is no such line, everything is read. You need not keep Scrin
 
 A language model reads each new document. From what is written there it takes
 
-- the title, the date, the kind and a short summary,
+- the title, the date (the first day of the month if the document states only that), the kind and a short summary,
 - the amount, the [numbers](doc:documents#the-numbers-of-a-document) and the [dates](doc:dates), such as when a payment is due,
 - the [correspondent](doc:correspondents), that is who sent it, the persons it concerns and [tags](doc:tags).
 
