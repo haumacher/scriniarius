@@ -11,10 +11,12 @@ import java.lang.reflect.Proxy;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletInputStream;
@@ -34,8 +36,11 @@ import com.top_logic.basic.logging.Level;
 import com.top_logic.basic.module.ModuleUtil;
 import com.top_logic.basic.thread.ThreadContextManager;
 import com.top_logic.basic.tools.CollectingLogListener;
+import com.top_logic.element.accesstoken.AccessToken;
 import com.top_logic.element.accesstoken.AccessTokens;
 import com.top_logic.knowledge.service.HistoryUtils;
+import com.top_logic.knowledge.service.PersistencyLayer;
+import com.top_logic.knowledge.service.Transaction;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.model.search.expr.config.ExprFormat;
 import com.top_logic.util.TLContextManager;
@@ -182,6 +187,117 @@ public class TestWebDavServlet extends BasicTestCase {
 			ModuleUtil.INSTANCE.restart(WebDavService.Module.INSTANCE);
 		}
 		assertLogged("PUT " + INBOX + "/scan.pdf: The application configures no changes.");
+	}
+
+	/** A refused sign-in is logged with its reason, which the client is not told. */
+	public void testRefusedSignIn() throws Exception {
+		String foreign = token(WebDavService.READ_PERMISSION, token -> token.setPermissions("other:read"));
+		String expired = token(WebDavService.READ_PERMISSION, token -> token.setExpiresAt(new Date(0)));
+		String unknown = AccessTokens.newToken();
+
+		assertSignInRefused(ANNA, "wrong", "The password is not an access token.");
+		assertSignInRefused(ANNA, "", "The password is not an access token.");
+		assertSignInRefused(ANNA, _readToken + " ", "The password is not an access token.");
+		assertSignInRefused(ANNA, unknown, "The access token is unknown.");
+		assertSignInRefused(ANNA, foreign, "The access token has no permission for the file access.");
+		assertSignInRefused("PC\\" + ANNA, _writeToken, "The login name is not the one of the owner of the access token.");
+		assertSignInRefused("", _writeToken, "The login name is not the one of the owner of the access token.");
+		assertSignInRefused(ANNA, expired, "The access token has expired.");
+		assertSignInRefused("PC\\" + ANNA, expired, "The login name is not the one of the owner of the access token.");
+
+		assertEquals("Case does not matter.", 207, sendRaw(basic(ANNA.toUpperCase(), _readToken), "PROPFIND")._status);
+		assertSignInLog();
+	}
+
+	/** The token of a locked account is refused with the text of the engine. */
+	public void testLockedAccount() throws Exception {
+		lock(true);
+		try {
+			Answer answer = sendRaw(basic(ANNA, _writeToken), "PUT");
+			assertTrue("Refused: " + answer._status, answer._status >= 400);
+			List<String> lines = lines();
+			assertEquals(lines.toString(), 1, lines.size());
+			String start = "Refused the WebDAV sign-in of '" + ANNA + "' for PUT " + INBOX + ": ";
+			assertTrue(lines.toString(), lines.get(0).startsWith(start) && lines.get(0).length() > start.length());
+			assertFalse(lines.toString(), lines.get(0).contains("access token"));
+		} finally {
+			lock(false);
+		}
+	}
+
+	/** Another scheme than basic authentication is named without what was sent. */
+	public void testNoBasicAuthentication() throws Exception {
+		for (String header : List.of("Bearer " + _readToken, "Negotiate c2VjcmV0", "NTLM c2VjcmV0", "")) {
+			_log.clear();
+			assertEquals(header, 401, sendRaw(header, "PROPFIND")._status);
+			assertSignInLog("Refused a WebDAV sign-in for PROPFIND " + INBOX + ": The client does not use basic authentication.");
+		}
+	}
+
+	/** The login name is what a stranger sent: it stays in the line and does not flood the log. */
+	public void testLoginNameInTheLog() throws Exception {
+		sendRaw(basic("a\r\nERROR forged\u2028b", "wrong"), "GET");
+		sendRaw(basic("n".repeat(100), "wrong"), "GET");
+		sendRaw(basic("\uD83D\uDE00".repeat(101), "wrong"), "GET");
+		String end = "' for GET " + INBOX + ": The password is not an access token.";
+		assertSignInLog(
+			"Refused the WebDAV sign-in of 'a ERROR forged b" + end,
+			"Refused the WebDAV sign-in of '" + "n".repeat(100) + end,
+			"Refused the WebDAV sign-in of '" + "\uD83D\uDE00".repeat(100) + "\u2026" + end);
+	}
+
+	private void assertSignInRefused(String login, String password, String reason) throws Exception {
+		for (String method : List.of("PROPFIND", "PUT")) {
+			_log.clear();
+			Answer answer = sendRaw(basic(login, password), method);
+			assertEquals(reason, 401, answer._status);
+			assertEquals("Enter your login name and an access token as password.", answer._body.toString());
+			assertSignInLog("Refused the WebDAV sign-in of '" + login + "' for " + method + " " + INBOX + ": " + reason);
+			for (String line : lines()) {
+				assertTrue(line, password.isEmpty() || password.equals("wrong") || !line.contains(password.strip()));
+				assertFalse(line, line.contains(basic(login, password).substring("Basic ".length())));
+			}
+		}
+		_log.clear();
+	}
+
+	private void assertSignInLog(String... lines) {
+		assertEquals(List.of(lines), lines());
+	}
+
+	private List<String> lines() {
+		return _log.getLogEntries().stream().filter(entry -> entry.getCaller() == WebDavServlet.class)
+			.peek(entry -> assertEquals(Level.WARN, entry.getPriority())).map(LogEntry::getMessage).toList();
+	}
+
+	private Answer sendRaw(String authorization, String method) throws Exception {
+		return send(null, method, INBOX, Map.of("Authorization", authorization, "Depth", "0"), "");
+	}
+
+	private static String basic(String login, String password) {
+		return "Basic " + Base64.getEncoder().encodeToString((login + ":" + password).getBytes(StandardCharsets.UTF_8));
+	}
+
+	private void lock(boolean locked) {
+		change(() -> _anna.setLocked(locked));
+	}
+
+	/** A token changed after its creation. */
+	private String token(String permission, Consumer<AccessToken> change) {
+		AccessTokens.Created created = TLContextManager.inPersonContext(_anna,
+			() -> AccessTokens.create(_anna, "Test", null, List.of(permission), null));
+		HistoryUtils.updateSessionRevision();
+		change(() -> change.accept(created.token()));
+		return created.plain();
+	}
+
+	private static void change(Runnable change) {
+		HistoryUtils.updateSessionRevision();
+		try (Transaction tx = PersistencyLayer.getKnowledgeBase().beginTransaction()) {
+			change.run();
+			tx.commit();
+		}
+		HistoryUtils.updateSessionRevision();
 	}
 
 	/** Reading that is refused, and a missing credential, are not logged. */
