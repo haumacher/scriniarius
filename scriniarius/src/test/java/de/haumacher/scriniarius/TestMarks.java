@@ -292,6 +292,20 @@ public class TestMarks extends BasicTestCase {
 		change("area -> scriniariusPlaceAll(scriniariusInbox($area))", _area);
 	}
 
+	/** A number a person has corrected brings the document into its dossier, although the text was read wrongly. */
+	public void testCorrectedNumber() {
+		dossiers("Power");
+		mark("Power", "204711", null);
+		TLObject document = file(UTILITIES, "2022-01-01", null, "Meter 2O4711");
+		assertEquals("unmatched", state(document));
+
+		change("d -> scriniariusStoreNumbers($d, [{\"label\": \"Meter\", \"number\": \"20 4711\"}])", document);
+		change("d -> scriniariusPlace($d)", document);
+		assertFiled(document, "Power");
+		assertEquals("It is counted where it is offered.", 1.0, eval(
+			"d -> scriniariusFoundMarks($d, scriniariusKnownNumbers($d))[0].get(`scriniarius:FoundMark#documents`)", document));
+	}
+
 	/** Where a person has put a document it stays, and only there. */
 	public void testPlacedByHand() {
 		dossiers("Power", "By hand");
@@ -380,8 +394,7 @@ public class TestMarks extends BasicTestCase {
 			"tags", List.of(), "persons", List.of(), "dossiers", List.of("Expenses", "New / Matter"), "text", text));
 		reading.put("documentDate", date);
 		reading.put("amount", amount);
-		// The number of the customer, as a reading takes it from every letter.
-		reading.put("reference", "5550123");
+		reading.put("numbers", text.contains("5550123") ? List.of(Map.of("label", "Customer", "number", "5550123")) : List.of());
 		change("document -> reading -> scriniariusFile($document, $reading)", document, reading);
 		return document;
 	}

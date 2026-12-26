@@ -41,7 +41,7 @@ public class TestFiling extends BasicTestCase {
 	private static final String DESCRIPTION = """
 		{"readable": true, "title": "Electricity bill November", "documentDate": "2026-11-27", "kind": "invoice",
 		 "sender": "Municipal Utilities Example Town plc", "amount": 84.5, "currency": "EUR",
-		 "reference": "INV-4711", "dueDate": "2026-12-11", "cancellationDate": null, "expiryDate": null,
+		 "numbers": [{"label": "Invoice", "number": "INV-4711"}], "dueDate": "2026-12-11", "cancellationDate": null, "expiryDate": null,
 		 "keepUntil": null, "summary": "The bill for power in November.", "text": "Invoice INV-4711\\nTotal 84.50 EUR"}""";
 
 	private static final String ASSIGNMENT = """
@@ -148,7 +148,7 @@ public class TestFiling extends BasicTestCase {
 		Map<?, ?> reading = (Map<?, ?>) FilingFixture.run(_filer, "doc -> scriniariusRead($doc)", newDocument());
 
 		assertEquals(Set.of("area", "title", "documentDate", "kind", "correspondent", "persons", "tags", "amount",
-			"currency", "reference", "dueDate", "cancellationDate", "expiryDate", "keepUntil", "summary", "text", "hint"),
+			"currency", "numbers", "dueDate", "cancellationDate", "expiryDate", "keepUntil", "summary", "text", "hint"),
 			reading.keySet());
 		assertEquals("Municipal Utilities Example Town", reading.get("correspondent"));
 		assertEquals("Electricity bill November", reading.get("title"));
@@ -358,7 +358,7 @@ public class TestFiling extends BasicTestCase {
 	public void testTextNullIsNoValue() {
 		describeAs("""
 			{"title": "Receipt", "documentDate": "2026-12-26", "kind": "receipt", "sender": "null",
-			 "amount": 0.0, "currency": "EUR", "reference": "null", "dueDate": "null", "cancellationDate": " NULL ",
+			 "amount": 0.0, "currency": "EUR", "numbers": [{"label": "null", "number": "null"}], "dueDate": "null", "cancellationDate": " NULL ",
 			 "expiryDate": "", "keepUntil": null, "summary": "A receipt.", "text": "INV-4711 Total 0.00 EUR"}""", """
 			{"correspondent": "null", "tags": [], "persons": []}""");
 		TLObject document = newDocument();
@@ -368,7 +368,7 @@ public class TestFiling extends BasicTestCase {
 		assertEquals("filed", state(document));
 		assertEquals(Boolean.TRUE, FilingFixture.eval(FilingFixture.root(), """
 			doc -> $doc.get(`scriniarius:Document#documentDate`) != null
-			  && [$doc.get(`scriniarius:Document#correspondent`), $doc.get(`scriniarius:Document#reference`),
+			  && [$doc.get(`scriniarius:Document#correspondent`), $doc.get(`scriniarius:Document#numbers`).firstElement(),
 			    $doc.get(`scriniarius:Document#dueDate`), $doc.get(`scriniarius:Document#cancellationDate`),
 			    $doc.get(`scriniarius:Document#expiryDate`), $doc.get(`scriniarius:Document#keepUntil`)]
 			    .filter(value -> $value != null && $value != "").isEmpty()""", document));
@@ -426,7 +426,7 @@ public class TestFiling extends BasicTestCase {
 	public void testScanTheModelCannotSeeFailsTheFiling() {
 		describeAs("""
 			{"title": "Scan 2026-12-26 10:20.pdf", "documentDate": "2026-12-26", "kind": "receipt", "sender": null,
-			 "amount": 0.0, "currency": "EUR", "reference": null, "dueDate": null, "cancellationDate": null,
+			 "amount": 0.0, "currency": "EUR", "numbers": [], "dueDate": null, "cancellationDate": null,
 			 "expiryDate": null, "keepUntil": null, "summary": null,
 			 "text": "--- Page 1 of 3 ---\\n\\n--- Page 2 of 3 ---\\n\\n--- Page 3 of 3 ---"}""", ASSIGNMENT);
 		TLObject document = newDocument();
@@ -513,6 +513,50 @@ public class TestFiling extends BasicTestCase {
 				  $doc.get(`scriniarius:Document#amount`), $doc.get(`scriniarius:Document#kind`).get(`tl.model:TLClassifier#name`),
 				  label($doc.get(`scriniarius:Document#dossiers`).singleElement()),
 				  label($doc.get(`scriniarius:Document#correspondent`))]""", document));
+	}
+
+	/** A reading stores the numbers the text has; a later one replaces them, one from the stored text does not. */
+	public void testNumbersAreStored() {
+		describeAs(DESCRIPTION.replace("\"number\": \"INV-4711\"}", "\"number\": \"INV-4711\"}, {\"label\": \"Made up\", \"number\": \"999888\"}"),
+			ASSIGNMENT);
+		TLObject document = newDocument();
+		FilingFixture.change(_filer, FILE, document);
+		assertEquals(List.of("Invoice INV-4711"), numbers(document));
+
+		FilingFixture.change(_filer, FILE, document);
+		assertEquals(List.of("Invoice INV-4711"), numbers(document));
+		assertEquals("The former ones are deleted.", 1.0,
+			FilingFixture.eval(FilingFixture.root(), "all(`scriniarius:DocumentNumber`).size()"));
+
+		FilingFixture.change(_filer, "doc -> $doc.get(`scriniarius:Document#numbers`).singleElement()"
+			+ ".set(`scriniarius:DocumentNumber#number`, \"INV-4712\")", document);
+		FilingFixture.change(_filer, "doc -> scriniariusFile($doc, scriniariusReadStored($doc))", document);
+		assertEquals("What a person has corrected stays.", List.of("Invoice INV-4712"), numbers(document));
+
+		FilingFixture.change(_filer, "doc -> $doc.delete()", document);
+		assertEquals(0.0, FilingFixture.eval(FilingFixture.root(), "all(`scriniarius:DocumentNumber`).size()"));
+	}
+
+	/** The numbers offered as marks are the stored ones; the model is asked only for a document without. */
+	public void testKnownNumbers() {
+		ScriptedProvider.install((request, turn) -> answer(request));
+		TLObject document = newDocument();
+		FilingFixture.change(_filer, FILE, document);
+
+		ScriptedProvider.install((request, turn) -> Reply.text("""
+			{"numbers": [{"label": "Invoice", "number": "INV-4711"}, {"label": "Total", "number": "84.50"}]}"""));
+		String known = "doc -> scriniariusKnownNumbers($doc).map(n -> $n[\"label\"] + \" \" + $n[\"number\"])";
+		assertEquals(List.of("Invoice INV-4711"), FilingFixture.run(_filer, known, document));
+		assertEquals("The model is not asked.", 0, ScriptedProvider.requests().size());
+
+		FilingFixture.change(_filer, "doc -> $doc.set(`scriniarius:Document#numbersRead`, null)", document);
+		assertEquals(List.of("Invoice INV-4711", "Total 84.50"), FilingFixture.run(_filer, known, document));
+		assertEquals(1, ScriptedProvider.requests().size());
+	}
+
+	private static Object numbers(TLObject document) {
+		return FilingFixture.eval(FilingFixture.root(), "doc -> $doc.get(`scriniarius:Document#numbers`)"
+			+ ".map(n -> $n.get(`scriniarius:DocumentNumber#label`) + \" \" + $n.get(`scriniarius:DocumentNumber#number`))", document);
 	}
 
 	/** The model names the numbers of the stored text; one the text does not have is left out, and one is there once. */

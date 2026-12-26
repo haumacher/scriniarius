@@ -238,7 +238,7 @@ $draft;
 														cancelable="true"
 														job="markSearch"
 													>
-														<function>scriniariusFoundMarks($document, scriniariusNumbers($document))</function>
+														<function>scriniariusFoundMarks($document, scriniariusKnownNumbers($document))</function>
 													</start-job>
 												</then>
 											</if>

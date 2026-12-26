@@ -283,7 +283,7 @@
 			</class>
 
 			<!--
-				What a document has to have to belong to a dossier: a number in its text, a correspondent,
+				What a document has to have to belong to a dossier: a number it states, a correspondent,
 				or both.
 			-->
 			<class name="Mark">
@@ -309,6 +309,24 @@
 							</options>
 						</annotations>
 					</reference>
+				</attributes>
+			</class>
+
+			<!-- A number by which the sender of a document identifies something: a customer, a contract, a meter, the letter. -->
+			<class name="DocumentNumber">
+				<annotations>
+					<main-properties properties="label,number"/>
+				</annotations>
+				<attributes>
+					<!-- What the number is called in the document. -->
+					<property name="label"
+						type="tl.core:String"
+					/>
+					<!-- As it is written in the document. -->
+					<property name="number"
+						mandatory="true"
+						type="tl.core:String"
+					/>
 				</attributes>
 			</class>
 
@@ -511,6 +529,27 @@
 							</options>
 						</annotations>
 					</reference>
+					<!-- The numbers the document states, which a dossier can take as marks. -->
+					<reference name="numbers"
+						composite="true"
+						kind="forwards"
+						multiple="true"
+						ordered="true"
+						type="DocumentNumber"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+						</annotations>
+					</reference>
+					<!-- Whether the numbers were read; not so for a document read by a version that did not store them. -->
+					<property name="numbersRead"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
 					<reference name="dossiers"
 						inverse-reference="documents"
 						kind="forwards"
@@ -561,10 +600,6 @@
 						type="tl.core:Double"
 					/>
 					<property name="currency"
-						type="tl.core:String"
-					/>
-					<!-- The number the correspondent identifies the matter by: invoice, policy or customer number. -->
-					<property name="reference"
 						type="tl.core:String"
 					/>
 					<property name="dueDate"

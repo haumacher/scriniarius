@@ -30,6 +30,15 @@ Ort, an dem Sie das *Papieroriginal* aufbewahren.
 
 Brauchen Sie die Datei auf Ihrem Rechner, klappen Sie *Weiteres* auf und drücken Sie bei *Datei* auf den Pfeil.
 
+## Die Nummern eines Dokuments
+
+Unter *Nummern* stehen die Nummern, die der Absender im Dokument verwendet, mit ihrer Bezeichnung: die des Kunden, eines
+Vertrags, eines Zählers, der Rechnung. Sie werden beim Einlesen erfasst. *Neue Akte* und *Akte zuordnen* bieten sie als
+[Kennzeichen](doc:dossiers#kennzeichen) an, an denen eine Akte ihre Dokumente erkennt.
+
+Fehlt eine Nummer oder wurde sie falsch gelesen, tragen Sie sie mit *Bearbeiten* ein. Die Ablage findet ein Dokument über die
+Nummern dieser Liste ebenso wie über seinen Text.
+
 ## Verschieben und löschen
 
 Beide Befehle stehen im Menü *Mehr* des Dokuments.
