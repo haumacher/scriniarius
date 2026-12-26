@@ -13,53 +13,60 @@
 			inputs="area"
 		/>
 	</channels>
-	<adaptive-detail selection="document">
-		<home-label>
-			<en>Dates</en>
-			<de>Termine</de>
-		</home-label>
-		<selector
-			min-size="320"
-			size="42"
-		>
-			<panel
-				fill="true"
-				minimizable="true"
+	<stack>
+		<!-- What Albert is told the user has open. -->
+		<feed-channel
+			channel="window:pageSelection"
+			inputs="document, area"
+		/>
+		<adaptive-detail selection="document">
+			<home-label>
+				<en>Dates</en>
+				<de>Termine</de>
+			</home-label>
+			<selector
+				min-size="320"
+				size="42"
 			>
-				<title>
-					<en>Dates ahead</en>
-					<de>Anstehende Termine</de>
-				</title>
-				<table
-					filter-bar="true"
-					inputs="area"
-					observed-types="scriniarius:Document"
-					selection="document"
-					types="scriniarius:Document"
+				<panel
+					fill="true"
+					minimizable="true"
 				>
-					<columns>
-						<column attribute="nextDate"
-							sort="ASC"
-						/>
-						<column attribute="name"/>
-						<column attribute="correspondent"/>
-						<column attribute="amount"/>
-						<column attribute="dueDate"/>
-						<column attribute="cancellationDate"/>
-						<column attribute="expiryDate"/>
-						<column attribute="keepUntil"/>
-					</columns>
-					<rows>scriniariusDatesAhead($area, today())</rows>
-				</table>
-			</panel>
-		</selector>
-		<detail>
-			<view-ref view="scriniarius/document.view.xml">
-				<bind
-					channel="document"
-					to="document"
-				/>
-			</view-ref>
-		</detail>
-	</adaptive-detail>
+					<title>
+						<en>Dates ahead</en>
+						<de>Anstehende Termine</de>
+					</title>
+					<table
+						filter-bar="true"
+						inputs="area"
+						observed-types="scriniarius:Document"
+						selection="document"
+						types="scriniarius:Document"
+					>
+						<columns>
+							<column attribute="nextDate"
+								sort="ASC"
+							/>
+							<column attribute="name"/>
+							<column attribute="correspondent"/>
+							<column attribute="amount"/>
+							<column attribute="dueDate"/>
+							<column attribute="cancellationDate"/>
+							<column attribute="expiryDate"/>
+							<column attribute="keepUntil"/>
+						</columns>
+						<rows>scriniariusDatesAhead($area, today())</rows>
+					</table>
+				</panel>
+			</selector>
+			<detail>
+				<view-ref view="scriniarius/document.view.xml">
+					<bind
+						channel="document"
+						to="document"
+					/>
+				</view-ref>
+			</detail>
+		</adaptive-detail>
+	</stack>
 </view>

@@ -9,104 +9,111 @@
 			inputs="area"
 		/>
 	</channels>
-	<adaptive-detail selection="selected">
-		<home-label>
-			<en>Correspondents</en>
-			<de>Korrespondenten</de>
-		</home-label>
-		<selector
-			min-size="320"
-			size="45"
-		>
-			<panel
-				fill="true"
-				minimizable="true"
+	<stack>
+		<!-- What Albert is told the user has open. -->
+		<feed-channel
+			channel="window:pageSelection"
+			inputs="selected, area"
+		/>
+		<adaptive-detail selection="selected">
+			<home-label>
+				<en>Correspondents</en>
+				<de>Korrespondenten</de>
+			</home-label>
+			<selector
+				min-size="320"
+				size="45"
 			>
-				<title>
-					<en>Correspondents</en>
-					<de>Korrespondenten</de>
-				</title>
-				<commands>
-					<generic-command
-						image="css:bi bi-plus-lg"
+				<panel
+					fill="true"
+					minimizable="true"
+				>
+					<title>
+						<en>Correspondents</en>
+						<de>Korrespondenten</de>
+					</title>
+					<commands>
+						<generic-command
+							image="css:bi bi-plus-lg"
+							inputs="area"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>New correspondent</en>
+								<de>Neuer Korrespondent</de>
+							</label>
+							<access>
+								<create type="scriniarius:Correspondent"/>
+							</access>
+							<execute-script function="new(`scriniarius:Correspondent`, transient: true)..set(`scriniarius:Correspondent#area`, $area)">
+								<with-result>
+									<open-dialog
+										bind-input-to="model"
+										close-on-backdrop="false"
+										dialog-view="scriniarius/create-correspondent.view.xml"
+									>
+										<bind
+											channel="selection"
+											to="selected"
+										/>
+									</open-dialog>
+								</with-result>
+							</execute-script>
+						</generic-command>
+					</commands>
+					<table
+						filter-bar="true"
 						inputs="area"
-						placement="TOOLBAR"
+						observed-types="scriniarius:Correspondent"
+						selection="selected"
+						types="scriniarius:Correspondent"
 					>
-						<label>
-							<en>New correspondent</en>
-							<de>Neuer Korrespondent</de>
-						</label>
-						<access>
-							<create type="scriniarius:Correspondent"/>
-						</access>
-						<execute-script function="new(`scriniarius:Correspondent`, transient: true)..set(`scriniarius:Correspondent#area`, $area)">
-							<with-result>
-								<open-dialog
-									bind-input-to="model"
-									close-on-backdrop="false"
-									dialog-view="scriniarius/create-correspondent.view.xml"
-								>
-									<bind
-										channel="selection"
-										to="selected"
-									/>
-								</open-dialog>
-							</with-result>
-						</execute-script>
-					</generic-command>
-				</commands>
-				<table
-					filter-bar="true"
-					inputs="area"
-					observed-types="scriniarius:Correspondent"
-					selection="selected"
-					types="scriniarius:Correspondent"
-				>
-					<columns>
-						<column attribute="name"/>
-						<column attribute="address"/>
-					</columns>
-					<rows>$area.get(`scriniarius:Area#correspondents`)</rows>
-				</table>
-			</panel>
-		</selector>
-		<detail>
-			<panel minimizable="true">
-				<title>
-					<en>Correspondent</en>
-					<de>Korrespondent</de>
-				</title>
-				<commands>
-					<generic-command
-						image="css:bi bi-trash"
-						inputs="selected"
-						placement="TOOLBAR"
+						<columns>
+							<column attribute="name"/>
+							<column attribute="address"/>
+						</columns>
+						<rows>$area.get(`scriniarius:Area#correspondents`)</rows>
+					</table>
+				</panel>
+			</selector>
+			<detail>
+				<panel minimizable="true">
+					<title>
+						<en>Correspondent</en>
+						<de>Korrespondent</de>
+					</title>
+					<commands>
+						<generic-command
+							image="css:bi bi-trash"
+							inputs="selected"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Delete</en>
+								<de>Löschen</de>
+							</label>
+							<executability>
+								<null-input-disabled/>
+							</executability>
+							<delete-object/>
+							<write-channel
+								clear="true"
+								name="selected"
+							/>
+						</generic-command>
+					</commands>
+					<form
+						input="selected"
+						label-position="side"
+						max-columns="1"
+						with-inset="true"
 					>
-						<label>
-							<en>Delete</en>
-							<de>Löschen</de>
-						</label>
-						<executability>
-							<null-input-disabled/>
-						</executability>
-						<delete-object/>
-						<write-channel
-							clear="true"
-							name="selected"
-						/>
-					</generic-command>
-				</commands>
-				<form
-					input="selected"
-					label-position="side"
-					max-columns="1"
-					with-inset="true"
-				>
-					<field attribute="name"/>
-					<field attribute="address"/>
-					<field attribute="notes"/>
-				</form>
-			</panel>
-		</detail>
-	</adaptive-detail>
+						<field attribute="name"/>
+						<field attribute="address"/>
+						<field attribute="notes"/>
+					</form>
+				</panel>
+			</detail>
+		</adaptive-detail>
+	</stack>
 </view>

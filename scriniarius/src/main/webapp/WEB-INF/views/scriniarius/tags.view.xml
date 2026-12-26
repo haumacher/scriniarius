@@ -9,101 +9,108 @@
 			inputs="area"
 		/>
 	</channels>
-	<adaptive-detail selection="selected">
-		<home-label>
-			<en>Tags</en>
-			<de>Schlagwörter</de>
-		</home-label>
-		<selector
-			min-size="320"
-			size="45"
-		>
-			<panel
-				fill="true"
-				minimizable="true"
+	<stack>
+		<!-- What Albert is told the user has open. -->
+		<feed-channel
+			channel="window:pageSelection"
+			inputs="selected, area"
+		/>
+		<adaptive-detail selection="selected">
+			<home-label>
+				<en>Tags</en>
+				<de>Schlagwörter</de>
+			</home-label>
+			<selector
+				min-size="320"
+				size="45"
 			>
-				<title>
-					<en>Tags</en>
-					<de>Schlagwörter</de>
-				</title>
-				<commands>
-					<generic-command
-						image="css:bi bi-plus-lg"
+				<panel
+					fill="true"
+					minimizable="true"
+				>
+					<title>
+						<en>Tags</en>
+						<de>Schlagwörter</de>
+					</title>
+					<commands>
+						<generic-command
+							image="css:bi bi-plus-lg"
+							inputs="area"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>New tag</en>
+								<de>Neues Schlagwort</de>
+							</label>
+							<access>
+								<create type="scriniarius:Tag"/>
+							</access>
+							<execute-script function="new(`scriniarius:Tag`, transient: true)..set(`scriniarius:Tag#area`, $area)">
+								<with-result>
+									<open-dialog
+										bind-input-to="model"
+										close-on-backdrop="false"
+										dialog-view="scriniarius/create-tag.view.xml"
+									>
+										<bind
+											channel="selection"
+											to="selected"
+										/>
+									</open-dialog>
+								</with-result>
+							</execute-script>
+						</generic-command>
+					</commands>
+					<table
+						filter-bar="true"
 						inputs="area"
-						placement="TOOLBAR"
+						observed-types="scriniarius:Tag"
+						selection="selected"
+						types="scriniarius:Tag"
 					>
-						<label>
-							<en>New tag</en>
-							<de>Neues Schlagwort</de>
-						</label>
-						<access>
-							<create type="scriniarius:Tag"/>
-						</access>
-						<execute-script function="new(`scriniarius:Tag`, transient: true)..set(`scriniarius:Tag#area`, $area)">
-							<with-result>
-								<open-dialog
-									bind-input-to="model"
-									close-on-backdrop="false"
-									dialog-view="scriniarius/create-tag.view.xml"
-								>
-									<bind
-										channel="selection"
-										to="selected"
-									/>
-								</open-dialog>
-							</with-result>
-						</execute-script>
-					</generic-command>
-				</commands>
-				<table
-					filter-bar="true"
-					inputs="area"
-					observed-types="scriniarius:Tag"
-					selection="selected"
-					types="scriniarius:Tag"
-				>
-					<columns>
-						<column attribute="name"/>
-					</columns>
-					<rows>$area.get(`scriniarius:Area#tags`)</rows>
-				</table>
-			</panel>
-		</selector>
-		<detail>
-			<panel minimizable="true">
-				<title>
-					<en>Tag</en>
-					<de>Schlagwort</de>
-				</title>
-				<commands>
-					<generic-command
-						image="css:bi bi-trash"
-						inputs="selected"
-						placement="TOOLBAR"
+						<columns>
+							<column attribute="name"/>
+						</columns>
+						<rows>$area.get(`scriniarius:Area#tags`)</rows>
+					</table>
+				</panel>
+			</selector>
+			<detail>
+				<panel minimizable="true">
+					<title>
+						<en>Tag</en>
+						<de>Schlagwort</de>
+					</title>
+					<commands>
+						<generic-command
+							image="css:bi bi-trash"
+							inputs="selected"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Delete</en>
+								<de>Löschen</de>
+							</label>
+							<executability>
+								<null-input-disabled/>
+							</executability>
+							<delete-object/>
+							<write-channel
+								clear="true"
+								name="selected"
+							/>
+						</generic-command>
+					</commands>
+					<form
+						input="selected"
+						label-position="side"
+						max-columns="1"
+						with-inset="true"
 					>
-						<label>
-							<en>Delete</en>
-							<de>Löschen</de>
-						</label>
-						<executability>
-							<null-input-disabled/>
-						</executability>
-						<delete-object/>
-						<write-channel
-							clear="true"
-							name="selected"
-						/>
-					</generic-command>
-				</commands>
-				<form
-					input="selected"
-					label-position="side"
-					max-columns="1"
-					with-inset="true"
-				>
-					<field attribute="name"/>
-				</form>
-			</panel>
-		</detail>
-	</adaptive-detail>
+						<field attribute="name"/>
+					</form>
+				</panel>
+			</detail>
+		</adaptive-detail>
+	</stack>
 </view>

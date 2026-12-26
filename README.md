@@ -12,7 +12,9 @@ it into the right dossier. Nothing has to be sorted by hand.
 - **Scan and upload.** One page, a whole stack from a document feeder as one document, or a pile of
   separate papers in one go.
 - **Find things again.** The search looks at what a document says, not only at its title: by words and,
-  with the language model for the search installed, by meaning. Or ask the built-in assistant.
+  with the language model for the search installed, by meaning.
+- **Ask the assistant.** The button in the corner of every page opens it. It knows what you have open:
+  select a contract and ask when you can cancel it.
 - **Not file a paper twice.** What looks like a duplicate waits in the inbox until you delete it or say that it
   is none.
 - **Keep matters together.** Dossiers such as "Contracts / Electricity" or "Taxes / 2026" collect what
@@ -49,6 +51,14 @@ Passkeys need HTTPS and the public address of the application, see
 The navigation leads to the tasks: the inbox with everything that is in no dossier yet, the dossiers, the
 search, the dates. *Search* finds the documents of the current area by their content and shows the best 200
 hits, the best first. The text can be a few words or, in double quotes, a phrase.
+
+## The assistant
+
+The button at the bottom right opens the assistant Albert over any page, and closes it again. It is told which
+object is open there: the selected document, else the selected dossier, correspondent, tag or scanner, and
+the current area while nothing is selected. Select another document, and the next question is about that one.
+The conversation goes on when you change the page or close the assistant; former ones are in the list beside
+it. The open object is only a hint: Albert sees everything you have access to, and nothing else.
 
 ## Duplicates
 
