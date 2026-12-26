@@ -321,6 +321,9 @@ the database at its start:
 3. dpkg unpacks the new war; `postinst` creates the link again, and the running Tomcat deploys
    the new version.
 
+Documents that were waiting to be read or being read are read after the start; they need not be finished
+before the upgrade.
+
 If the app does not start after an upgrade and the log names a file of `/var/lib/scriniarius/autoconf`,
 move that file away and run `dpkg-reconfigure scriniarius`.
 
