@@ -34,10 +34,10 @@ how to build the package.
 ## Scanning from a phone
 
 The app ScanMe scans with a network scanner beside it or with the camera of a phone and sends the
-pages as a PDF file. Connect it in *Scanners - Connect ScanMe*: create the code and scan it in
-ScanMe where a destination is added. The code holds the address of your inbox, your login name and
-an access token made for the app; what ScanMe sends there is filed like a document scanned or
-uploaded here. You revoke the token among the connected applications of the settings.
+pages as a PDF file. Connect it in your settings, *Connected applications - Connect ScanMe*: create
+the code and scan it in ScanMe where a destination is added. The code holds the address of your
+inbox, your login name and an access token made for the app; what ScanMe sends there is filed like a
+document scanned or uploaded here. The token appears in the same list, where you revoke it.
 
 ## Scanning at the press of a button
 
@@ -91,7 +91,7 @@ A Maven build of these modules:
   manager, which signs in with the login name and an access token as password. An app that sends
   files over WebDAV is connected to a folder by a link `davs://name:token@host/app/dav/folder/#label`
   shown as QR code (`webdavConnection`); this is how the scan app ScanMe is connected to the inbox
-  ("Scanners", "Connect ScanMe"). It also takes files from a directory of the
+  ("Connected applications" in the settings, "Connect ScanMe"). It also takes files from a directory of the
   server with a folder for each account, as if the account had put them there with a file manager
   (`InboxFolderService`). The module knows nothing of Scriniarius; both are configured in
   `scriniarius/src/main/webapp/WEB-INF/conf/scriniarius.webdav.config.xml`.

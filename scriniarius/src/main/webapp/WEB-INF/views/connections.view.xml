@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	Overlay contributing the command "Connect ScanMe" to the connected applications of the settings
+	(tl-layout-view), beside "New token": it shows the code that connects the app ScanMe on a phone or
+	another computer to the inbox of the file access (scriniarius.webdav.config.xml), where it sends its
+	scans as to any WebDAV folder. The access token made for it appears in the list, where it is revoked.
+-->
+<view xmlns:config="http://www.top-logic.com/ns/config/6.0">
+	<panel config:ref="connections">
+		<commands>
+			<generic-command name="connect-scanme"
+				config:operation="add"
+				config:position="after"
+				config:reference="new-token"
+				image="css:bi bi-qr-code"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Connect ScanMe</en>
+					<de>ScanMe verbinden</de>
+				</label>
+				<tooltip>
+					<en>Connect the app ScanMe on a phone or computer with your inbox, so that what is scanned there arrives here and is filed</en>
+					<de>Die App ScanMe auf einem Handy oder Rechner mit Ihrem Eingang verbinden, sodass dort Gescanntes hier ankommt und abgelegt wird</de>
+				</tooltip>
+				<execute-script function="{'folder': 'inbox', 'label': 'Scriniarius'}">
+					<with-result>
+						<open-dialog
+							bind-input-to="model"
+							dialog-view="webdav/connect.view.xml"
+						/>
+					</with-result>
+				</execute-script>
+			</generic-command>
+		</commands>
+	</panel>
+</view>
