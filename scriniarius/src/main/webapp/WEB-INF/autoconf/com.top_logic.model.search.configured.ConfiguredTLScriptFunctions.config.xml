@@ -104,14 +104,98 @@
 }]]></implementation>
 					</configured-script>
 
+					<configured-script name="scriniariusIsQueued">
+						<label>
+							<en>Whether a document is still to be read</en>
+							<de>Ob ein Dokument noch gelesen wird</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Whether a document waits for the reading or is being read. What the reading finds replaces what is there, so it is not to be filed meanwhile.</p>]]></en>
+							<de><![CDATA[<p>Ob ein Dokument auf das Lesen wartet oder gerade gelesen wird. Was das Lesen findet, ersetzt das Vorhandene; so lange wird es nicht abgelegt.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  state = $document.get(`scriniarius:Document#filingState`);
+  $state == `scriniarius:FilingState#pending` || $state == `scriniarius:FilingState#reading`;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusReadAgain">
+						<label>
+							<en>Have a document read again</en>
+							<de>Dokument erneut lesen lassen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Queues a document to have its file read by the language model and to be filed. The reading is done in the background, once the transaction is committed and the documents waiting longer are read.</p>]]></en>
+							<de><![CDATA[<p>Stellt ein Dokument an, damit das Sprachmodell seine Datei liest und es abgelegt wird. Gelesen wird im Hintergrund, sobald die Transaktion abgeschlossen ist und die Dokumente gelesen sind, die schon länger warten.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  $document.set(`scriniarius:Document#readStoredText`, null);
+  $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
+  $document;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusReadingLine">
+						<label>
+							<en>Line about the reading</en>
+							<de>Zeile über das Lesen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>What is being read and how many documents wait, in the language of the user. Empty if there is neither.</p>]]></en>
+							<de><![CDATA[<p>Was gelesen wird und wie viele Dokumente warten, in der Sprache des Nutzers. Leer, wenn es beides nicht gibt.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="status"
+								mandatory="true"
+							>
+								<description>
+									<en>The state of the reading, as scriniariusReadingStatus answers it.</en>
+									<de>Der Stand des Lesens, wie ihn scriniariusReadingStatus liefert.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  halted = $status["halted"] == true;
+  what = if($status["document"] != null, #('“{0}”'@en, '„{0}“'@de).fill($status["document"]).localize(),
+    #('a document of another area'@en, 'ein Dokument eines anderen Bereichs'@de).localize());
+  reading = if(!$status["reading"], null, if($halted,
+    #('Finishing {0}'@en, 'Liest noch {0} zu Ende'@de), #('Reading {0}'@en, 'Liest {0}'@de)).fill($what).localize());
+  waiting = if($status["waiting"] == 0, null, if($status["waiting"] == 1,
+    #('1 waiting'@en, '1 wartet'@de).localize(), #('{0} waiting'@en, '{0} warten'@de).fill($status["waiting"]).localize()));
+  [$reading, $waiting].filter(x -> $x != null).join(" · ");
+}]]></implementation>
+					</configured-script>
+
 					<configured-script name="scriniariusMove">
 						<label>
 							<en>Move a document to another area</en>
 							<de>Dokument in einen anderen Bereich verschieben</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Moves a document to another area. It leaves its dossiers and loses its correspondent, its tags and the document it is a duplicate of, which belong to the former area; everything else stays. It is then in the inbox and has to be read and filed again. What a person has decided with <i>Not a duplicate</i> stays decided. If the other area already has the file, the document is not moved.</p>]]></en>
-							<de><![CDATA[<p>Verschiebt ein Dokument in einen anderen Bereich. Es verlässt seine Akten und verliert seinen Korrespondenten, seine Schlagwörter und das Dokument, dessen Duplikat es ist, denn sie gehören zum bisherigen Bereich; alles andere bleibt. Danach liegt es im Eingang und muss neu gelesen und abgelegt werden. Was eine Person mit <i>Kein Duplikat</i> entschieden hat, bleibt entschieden. Hat der andere Bereich die Datei schon, wird das Dokument nicht verschoben.</p>]]></de>
+							<en><![CDATA[<p>Moves a document to another area. It leaves its dossiers and loses its correspondent, its tags and the document it is a duplicate of, which belong to the former area; everything else stays. It is then in the inbox and is filed again from its stored text in the background. What a person has decided with <i>Not a duplicate</i> stays decided. If the other area already has the file, the document is not moved.</p>]]></en>
+							<de><![CDATA[<p>Verschiebt ein Dokument in einen anderen Bereich. Es verlässt seine Akten und verliert seinen Korrespondenten, seine Schlagwörter und das Dokument, dessen Duplikat es ist, denn sie gehören zum bisherigen Bereich; alles andere bleibt. Danach liegt es im Eingang und wird im Hintergrund anhand des gespeicherten Texts neu abgelegt. Was eine Person mit <i>Kein Duplikat</i> entschieden hat, bleibt entschieden. Hat der andere Bereich die Datei schon, wird das Dokument nicht verschoben.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -140,6 +224,8 @@
   existing = if($file == null, null, scriniariusExisting($area, $file));
   if($existing != null,
     throw(#('The area "{0}" already has this file: "{1}".'@en, 'Der Bereich „{0}“ hat diese Datei schon: „{1}“.'@de).fill($area, $existing)));
+  /* A document that was read needs new assignments only. One still to be read stays that. */
+  if(!scriniariusIsQueued($document), $document.set(`scriniarius:Document#readStoredText`, true));
   /* What belongs to the former area is left behind by the model (AreaKeeper), whoever changes the area. */
   $document.set(`scriniarius:Document#area`, $area);
   $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
@@ -218,8 +304,8 @@
 							<de>Datei als Dokument hinzufügen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Creates a pending document with the given file, a PDF or an image, and answers it. The language model has not read it yet. If the area already has exactly this file, nothing is created: the answer is the document it has, which gets the given dossier as a further one.</p>]]></en>
-							<de><![CDATA[<p>Legt ein ausstehendes Dokument mit der gegebenen Datei an, einem PDF oder einem Bild, und liefert es. Das Sprachmodell hat es noch nicht gelesen. Hat der Bereich genau diese Datei schon, wird nichts angelegt: Die Antwort ist das vorhandene Dokument, das die gegebene Akte als weitere bekommt.</p>]]></de>
+							<en><![CDATA[<p>Creates a pending document with the given file, a PDF or an image, and answers it. The language model reads it in the background after the transaction. If the area already has exactly this file, nothing is created: the answer is the document it has, which gets the given dossier as a further one.</p>]]></en>
+							<de><![CDATA[<p>Legt ein ausstehendes Dokument mit der gegebenen Datei an, einem PDF oder einem Bild, und liefert es. Das Sprachmodell liest es nach der Transaktion im Hintergrund. Hat der Bereich genau diese Datei schon, wird nichts angelegt: Die Antwort ist das vorhandene Dokument, das die gegebene Akte als weitere bekommt.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="area"
@@ -792,7 +878,7 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
       "text": $description["text"],
       "hint": $description["hint"]
     };
-  }, message -> { "area": $area, "error": toString($message) });
+  }, message -> { "area": $area, "error": toString($message), "tooLarge": scriniariusIsTooLarge($message) });
 }]]></implementation>
 					</configured-script>
 
@@ -911,7 +997,7 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 						</parameters>
 						<implementation><![CDATA[$documents
   .filter(d -> $d.get(`scriniarius:Document#fullText`) != null
-    && $d.get(`scriniarius:Document#filingState`) != `scriniarius:FilingState#pending`
+    && !scriniariusIsQueued($d)
     && $d.get(`scriniarius:Document#filingState`) != `scriniarius:FilingState#failed`)
   .sort((d -> $d.get(`scriniarius:Document#added`)).comparator())
   .foreach(d -> scriniariusPlace($d))]]></implementation>
@@ -1428,7 +1514,7 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
       "text": $description["text"],
       "hint": $description["hint"]
     };
-  }, message -> { "area": $area, "error": toString($message) });
+  }, message -> { "area": $area, "error": toString($message), "tooLarge": scriniariusIsTooLarge($message) });
 })]]></implementation>
 					</configured-script>
 
@@ -1497,8 +1583,9 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
   $document.set(`scriniarius:Document#keepUntil`, $day($reading["keepUntil"]));
   $document.set(`scriniarius:Document#summary`, $reading["summary"]);
   $document.set(`scriniarius:Document#fullText`, $reading["text"]);
-  /* A reading from the stored text has none: the numbers stay, also those a person has corrected. */
-  if($reading["numbers"] != null, scriniariusStoreNumbers($document, $reading["numbers"]));
+  /* A reading from the stored text has no such entry: the numbers stay, also those a person has corrected.
+     A document without any number is read, too; the empty list equals null. */
+  if($reading.keySet().containsElement("numbers"), scriniariusStoreNumbers($document, $reading["numbers"]));
   scriniariusPlace($document);
   $document.set(`scriniarius:Document#filingMessage`, $reading["hint"]);
   $document;
@@ -1527,7 +1614,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 						</parameters>
 						<implementation><![CDATA[{
   $document.set(`scriniarius:Document#notDuplicate`, true);
-  scriniariusPlace($document);
+  /* A document still to be read is placed by its reading. */
+  if(scriniariusIsQueued($document), $document, scriniariusPlace($document));
 }]]></implementation>
 					</configured-script>
 

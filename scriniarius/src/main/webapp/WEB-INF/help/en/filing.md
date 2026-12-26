@@ -8,6 +8,15 @@ order: 20
 The page *Inbox* shows the documents that are in no dossier. The number beside *Inbox* in the navigation says how
 many there are. At best it is empty: a document stays here only until it is filed.
 
+## What is being read
+
+Only one document is read at a time, the one waiting longest first. A line above the *Inbox* says which one it is and how
+many wait. If there is no such line, everything is read. You need not keep Scriniarius open for it.
+
+- *Halt* lets no further document begin, for all users. The one being read is finished. *Resume* goes on with those waiting.
+- **If the language model does not answer,** the reason is in the same place. The documents wait, and the reading goes on by
+  itself once it answers again. *Resume* tries it at once. If it takes long, tell your administrator.
+
 ## What happens by itself
 
 A language model reads each new document. From what is written there it takes
@@ -22,7 +31,8 @@ are never created by themselves. The column *Filing* says how far the document i
 
 | Filing | What it means |
 |---|---|
-| *Pending* | The document is being read, or waits for it. |
+| *Pending* | The document waits to be read. |
+| *Being read* | The document is being read now. |
 | *Filed* | The document has been read and is in a dossier. |
 | *No dossier found* | The document has been read, but no dossier has a mark that fits. |
 | *Possible duplicate* | The document looks like one you already have. You decide. |
@@ -75,7 +85,7 @@ A document you have put into a dossier yourself stays there, also if it is a dup
 
 The document and its file are kept; only the description is missing. The reason is written above the document.
 Choose *Read again* in the menu *More* to have it read once more. If that fails as well, enter the title, the dossier and
-the dates yourself with *Edit*. If it happens with every document, tell your administrator.
+the dates yourself with *Edit*.
 
 ## Filing again
 

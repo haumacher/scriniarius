@@ -107,17 +107,11 @@ public class TestInboxFolder extends BasicTestCase {
 	protected void tearDown() throws Exception {
 		stop();
 		_log.deactivate();
-		awaitRead();
+		FilingFixture.awaitRead();
 		configure(inboxConfig(), InboxFolderService.Config.DIRECTORY, "");
 		webDavConfig().reset(webDavConfig().descriptor().getProperty("max-file-size"));
 		FileUtilities.deleteR(_root.toFile());
 		super.tearDown();
-	}
-
-	/** Waits for the reading of the documents in the background, before the archive is cleared. */
-	private static void awaitRead() throws InterruptedException {
-		await("The documents are read.", () -> Boolean.TRUE.equals(eval(FilingFixture.root(),
-			"all(`scriniarius:Document`).filter(d -> $d.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`).isEmpty()")));
 	}
 
 	/**
@@ -396,7 +390,7 @@ public class TestInboxFolder extends BasicTestCase {
 			assertEquals(1, documents());
 
 			// The archive takes no file twice; without the document, a second time would show.
-			awaitRead();
+			FilingFixture.awaitRead();
 			HistoryUtils.updateSessionRevision();
 			FilingFixture.change(FilingFixture.root(), "all(`scriniarius:Document`).delete()");
 			Thread.sleep(5 * CHECK_INTERVAL);
@@ -726,6 +720,6 @@ public class TestInboxFolder extends BasicTestCase {
 
 	/** The services of the filing, and the file access. */
 	public static Test suite() {
-		return FilingFixture.suite(TestInboxFolder.class, WebDavService.Module.INSTANCE);
+		return FilingFixture.readingSuite(TestInboxFolder.class, WebDavService.Module.INSTANCE);
 	}
 }

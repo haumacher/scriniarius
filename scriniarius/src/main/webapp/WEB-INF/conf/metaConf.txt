@@ -6,5 +6,6 @@ scriniarius.security.config.xml
 scriniarius.mcp.config.xml
 scriniarius.filenames.config.xml
 scriniarius.filing.config.xml
+scriniarius.reading.config.xml
 scriniarius.webdav.config.xml
 scriniarius.search.config.xml

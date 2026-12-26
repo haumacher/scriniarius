@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	One line about the reading of the documents (scriniarius.reading.config.xml): which one is being read and how
+	many wait, or that a person has halted it, or that the language model does not answer. Nothing is
+	shown while there is nothing to read. A document the user may not see is not named, and is not
+	among those waiting.
+-->
+<view>
+	<channels>
+		<derived-channel name="status"
+			expr="scriniariusReadingStatus()"
+			observed-types="scriniarius:Document, scriniarius:Archive"
+		/>
+		<derived-channel name="line"
+			expr="scriniariusReadingLine($status)"
+			inputs="status"
+		/>
+	</channels>
+	<stack>
+		<visible-if
+			expr="!$status['halted'] and $status['problem'] == null and !scriniariusReadingLine($status).isEmpty()"
+			input="status"
+		>
+			<inset>
+				<stack
+					align="center"
+					direction="row"
+					justify="space-between"
+				>
+					<text input="line"/>
+					<button>
+						<action class="com.top_logic.layout.view.command.GenericViewCommand"
+							image="css:bi bi-pause-fill"
+						>
+							<label>
+								<en>Halt</en>
+								<de>Anhalten</de>
+							</label>
+							<tooltip>
+								<en>Begin no further document. The one being read is finished.</en>
+								<de>Kein weiteres Dokument beginnen. Das laufende wird zu Ende gelesen.</de>
+							</tooltip>
+							<with-transaction>
+								<commitMessage>
+									<en>Halted the reading of the documents.</en>
+									<de>Lesen der Dokumente angehalten.</de>
+								</commitMessage>
+								<execute-script function="`scriniarius#ROOT`.set(`scriniarius:Archive#readingHalted`, true)"/>
+							</with-transaction>
+						</action>
+					</button>
+				</stack>
+			</inset>
+		</visible-if>
+		<alert
+			inputs="status, line"
+			message-expr="$line"
+			observed-types="scriniarius:Document, scriniarius:Archive"
+			severity="warning"
+			title-expr="#('Reading halted'@en, 'Lesen angehalten'@de)"
+			visible-if="$status['halted']"
+		>
+			<generic-command image="css:bi bi-play-fill">
+				<label>
+					<en>Resume</en>
+					<de>Fortsetzen</de>
+				</label>
+				<tooltip>
+					<en>Go on with the documents waiting</en>
+					<de>Mit den wartenden Dokumenten weitermachen</de>
+				</tooltip>
+				<with-transaction>
+					<commitMessage>
+						<en>Resumed the reading of the documents.</en>
+						<de>Lesen der Dokumente fortgesetzt.</de>
+					</commitMessage>
+					<execute-script function="{ `scriniarius#ROOT`.set(`scriniarius:Archive#readingHalted`, null); `scriniarius#ROOT`.set(`scriniarius:Archive#readingProblem`, null); }"/>
+				</with-transaction>
+			</generic-command>
+		</alert>
+		<alert
+			inputs="status, line"
+			message-expr="[$line, $status['problem']].filter(x -> $x != '').join(' · ')"
+			observed-types="scriniarius:Document, scriniarius:Archive"
+			severity="warning"
+			title-expr="#('The language model does not answer. The reading goes on by itself once it does.'@en, 'Das Sprachmodell antwortet nicht. Sobald es wieder antwortet, geht das Lesen von selbst weiter.'@de)"
+			visible-if="!$status['halted'] and $status['problem'] != null"
+		>
+			<generic-command image="css:bi bi-play-fill">
+				<label>
+					<en>Resume</en>
+					<de>Fortsetzen</de>
+				</label>
+				<tooltip>
+					<en>Try it now</en>
+					<de>Jetzt versuchen</de>
+				</tooltip>
+				<with-transaction>
+					<commitMessage>
+						<en>Resumed the reading of the documents.</en>
+						<de>Lesen der Dokumente fortgesetzt.</de>
+					</commitMessage>
+					<execute-script function="{ `scriniarius#ROOT`.set(`scriniarius:Archive#readingHalted`, null); `scriniarius#ROOT`.set(`scriniarius:Archive#readingProblem`, null); }"/>
+				</with-transaction>
+			</generic-command>
+			<generic-command image="css:bi bi-pause-fill">
+				<label>
+					<en>Halt</en>
+					<de>Anhalten</de>
+				</label>
+				<tooltip>
+					<en>Begin no further document. The one being read is finished.</en>
+					<de>Kein weiteres Dokument beginnen. Das laufende wird zu Ende gelesen.</de>
+				</tooltip>
+				<with-transaction>
+					<commitMessage>
+						<en>Halted the reading of the documents.</en>
+						<de>Lesen der Dokumente angehalten.</de>
+					</commitMessage>
+					<execute-script function="`scriniarius#ROOT`.set(`scriniarius:Archive#readingHalted`, true)"/>
+				</with-transaction>
+			</generic-command>
+		</alert>
+	</stack>
+</view>

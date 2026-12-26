@@ -11,14 +11,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 
 import jakarta.servlet.http.HttpServletResponse;
 
 import com.top_logic.basic.IdentifierUtil;
-import com.top_logic.basic.Logger;
 import com.top_logic.basic.TLID;
 import com.top_logic.basic.config.InstantiationContext;
 import com.top_logic.basic.config.annotation.Label;
@@ -29,17 +26,14 @@ import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.basic.mime.MimeTypesModule;
 import com.top_logic.basic.module.ConfiguredManagedClass;
-import com.top_logic.basic.module.ModuleUtil;
 import com.top_logic.basic.module.ServiceDependencies;
 import com.top_logic.basic.module.TypedRuntimeModule;
-import com.top_logic.basic.thread.ThreadContext;
 import com.top_logic.basic.util.ResKey;
 import com.top_logic.element.accesstoken.AccessTokenPermissions;
 import com.top_logic.knowledge.service.HistoryUtils;
 import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.service.Transaction;
 import com.top_logic.knowledge.wrap.person.Person;
-import com.top_logic.knowledge.wrap.person.PersonManager;
 import com.top_logic.layout.provider.MetaLabelProvider;
 import com.top_logic.model.TLObject;
 import com.top_logic.model.search.expr.ScriptAbort;
@@ -50,7 +44,6 @@ import com.top_logic.service.openapi.server.authentication.EndpointAuthenticatio
 import com.top_logic.service.openapi.server.authentication.conf.ServerAuthentication;
 import com.top_logic.service.openapi.server.authentication.conf.ServerAuthentications;
 import com.top_logic.util.TLContext;
-import com.top_logic.util.TLContextManager;
 import com.top_logic.util.error.TopLogicException;
 import com.top_logic.util.error.TopLogicSecurityException;
 import com.top_logic.util.model.ModelService;
@@ -79,9 +72,8 @@ import com.top_logic.util.model.ModelService;
  * create-folder}, {@link Config#getMove() move}, {@link Config#getCopy() copy} and
  * {@link Config#getDelete() delete}. Each runs in a transaction of its own, as the person the
  * file manager signed in as; a change without its script is refused, and so is one the script or
- * the access rights refuse. Work that takes time on a new file is done by {@link Config#getProcess() process} and
- * {@link Config#getOnProcessed() on-processed} after the file manager got its answer. Work that a stop of
- * the application has cut off is done after the next start, see {@link Config#getUnprocessed() unprocessed}.
+ * the access rights refuse. Work that takes time on a new file is not done here: the file manager
+ * waits for the end of the script.
  * </p>
  *
  * <p>
@@ -229,9 +221,8 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		 * What becomes of moving or renaming: a TL-Script function
 		 * <code>node -&gt; source -&gt; target -&gt; name -&gt; ...</code> getting the object
 		 * moved, the folder it is taken from, the folder it is put into (the same for a mere
-		 * renaming) and its new name without extension, <code>null</code> if the name stays. An
-		 * object it results in is handed to {@link #getProcess()}. Without it, nothing can be
-		 * moved or renamed.
+		 * renaming) and its new name without extension, <code>null</code> if the name stays.
+		 * Without it, nothing can be moved or renamed.
 		 */
 		@Name("move")
 		Expr getMove();
@@ -251,33 +242,6 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		 */
 		@Name("delete")
 		Expr getDelete();
-
-		/**
-		 * Work on a new file that takes time: a TL-Script function <code>node -&gt; ...</code>
-		 * called for each object {@link #getCreateFile()} and {@link #getMove()} resulted in. It
-		 * runs after the file manager got its answer, outside a transaction; its result is
-		 * handed to {@link #getOnProcessed()}.
-		 */
-		@Name("process")
-		Expr getProcess();
-
-		/**
-		 * Stores the result of {@link #getProcess()}: a TL-Script function
-		 * <code>node -&gt; result -&gt; ...</code>, run in a transaction. It is not called for an
-		 * object that was deleted meanwhile.
-		 */
-		@Name("on-processed")
-		Expr getOnProcessed();
-
-		/**
-		 * The objects still waiting for {@link #getProcess()}: a TL-Script expression without
-		 * parameters resulting in a list of objects, in the order they are to be processed. It is
-		 * asked once after each start, as the root user, since a stop of the application cuts off
-		 * the work that was waiting or running. That may be work somebody else than this service was
-		 * doing. Without the expression, such work is not taken up again.
-		 */
-		@Name("unprocessed")
-		Expr getUnprocessed();
 
 		/**
 		 * The size in bytes up to which a file is taken.
@@ -436,10 +400,6 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	/** The objects found under a name a file manager gave them, by account and path. */
 	private final Map<String, Alias> _aliases = new ConcurrentHashMap<>();
 
-	private volatile ExecutorService _executor;
-
-	private final Runnable _resume = this::resume;
-
 	/**
 	 * Creates a {@link WebDavService} from configuration.
 	 */
@@ -451,25 +411,10 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	protected void startUp() {
 		super.startUp();
 		_authenticator = EndpointAuthentication.build(ENDPOINT + "/*", getConfig().getAuthentications(), List.of());
-		_executor = Executors.newSingleThreadExecutor(task -> {
-			Thread thread = new Thread(task, "webdav-process");
-			thread.setDaemon(true);
-			return thread;
-		});
-		if (getConfig().getUnprocessed() != null) {
-			// The work may need services that start after this one.
-			ModuleUtil.INSTANCE.whenRunning(_resume);
-		}
 	}
 
 	@Override
 	protected void shutDown() {
-		ModuleUtil.INSTANCE.cancelWhenRunning(_resume);
-		ExecutorService executor = _executor;
-		if (executor != null) {
-			_executor = null;
-			executor.shutdownNow();
-		}
 		_placeholders.clear();
 		_aliases.clear();
 		super.shutDown();
@@ -765,26 +710,8 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	 *         If the file is refused, see {@link Refusal#isDecision()}.
 	 */
 	public Object addFile(Node folder, String name, BinaryData content, boolean byUser, ResKey message) {
-		Object created = change("create-file", getConfig().getCreateFile(), message, folder.scriptValue(), name, content,
+		return change("create-file", getConfig().getCreateFile(), message, folder.scriptValue(), name, content,
 			Boolean.valueOf(byUser));
-		processLater(created);
-		return created;
-	}
-
-	/**
-	 * Does the {@link Config#getProcess() work that takes time} on an object that was not added through
-	 * the file access, as on a new file.
-	 *
-	 * <p>
-	 * The work starts after the current transaction has been committed, since the object is not there
-	 * for others before. If the transaction is rolled back, nothing is done.
-	 * </p>
-	 */
-	public void processAfterCommit(TLObject object) {
-		try (Transaction tx = PersistencyLayer.getKnowledgeBase().beginTransaction(I18NConstants.TX_PROCESS)) {
-			tx.afterCommit(event -> processLater(object));
-			tx.commit();
-		}
 	}
 
 	/**
@@ -825,11 +752,10 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		}
 		String bare = withoutExtension(name, node.getContent());
 		boolean renamed = !bare.equals(withoutExtension(node.getName(), node.getContent()));
-		Object result = change("move", getConfig().getMove(), I18NConstants.TX_MOVE__NAME.fill(node.getName()),
+		change("move", getConfig().getMove(), I18NConstants.TX_MOVE__NAME.fill(node.getName()),
 			node.scriptValue(), source.scriptValue(), target.scriptValue(), renamed ? bare : null);
 		removePlaceholder(path);
 		remember(path, node.getModel());
-		processLater(result);
 	}
 
 	/**
@@ -899,112 +825,6 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 			}
 		}
 		return false;
-	}
-
-	/**
-	 * Takes up the work again that the last stop of the application has cut off.
-	 */
-	private void resume() {
-		ExecutorService executor = _executor;
-		if (executor == null) {
-			return;
-		}
-		executor.execute(() -> {
-			try {
-				Person root =
-					ThreadContext.inSystemContext(WebDavService.class, () -> PersonManager.getManager().getRoot());
-				TLContextManager.inPersonContext(root, () -> {
-					Object unprocessed = QueryExecutor.compile(getConfig().getUnprocessed()).execute();
-					if (unprocessed instanceof Collection<?> objects && !objects.isEmpty()) {
-						Logger.info("Taking up the processing of " + objects.size() + " objects again.",
-							WebDavService.class);
-					}
-					processLater(unprocessed);
-				});
-			} catch (Throwable ex) {
-				Logger.error("Taking up the processing again failed.", ex, WebDavService.class);
-			}
-		});
-	}
-
-	/**
-	 * Does the work on new files that takes time, after the file manager got its answer.
-	 */
-	private void processLater(Object result) {
-		Config config = getConfig();
-		if (config.getProcess() == null && config.getOnProcessed() == null) {
-			return;
-		}
-		List<TLObject> nodes = new ArrayList<>();
-		if (result instanceof Collection<?> collection) {
-			for (Object element : collection) {
-				if (element instanceof TLObject object) {
-					nodes.add(object);
-				}
-			}
-		} else if (result instanceof TLObject object) {
-			nodes.add(object);
-		}
-		ExecutorService executor = _executor;
-		Person account = TLContext.currentUser();
-		if (nodes.isEmpty() || executor == null || account == null) {
-			return;
-		}
-		for (TLObject node : nodes) {
-			executor.execute(() -> {
-				try {
-					Object[] value = new Object[1];
-					TLContextManager.inPersonContext(account, () -> {
-						value[0] = read(node);
-					});
-					if (executor.isShutdown()) {
-						// The stop has cut off the work: what came out of it is no result.
-						return;
-					}
-					// Stored in a session of its own, which sees what a person changed in the
-					// object while it was read. A change in the very moment of storing fails;
-					// then again.
-					for (int attempt = 1;; attempt++) {
-						try {
-							TLContextManager.inPersonContext(account, () -> store(node, value[0]));
-							break;
-						} catch (RuntimeException ex) {
-							if (attempt == 3) {
-								throw ex;
-							}
-						}
-					}
-				} catch (Throwable ex) {
-					if (executor.isShutdown()) {
-						Logger.info("The stop has cut off the processing of an object.", WebDavService.class);
-						return;
-					}
-					Logger.error("Processing a file a file manager added failed.", ex, WebDavService.class);
-				}
-			});
-		}
-	}
-
-	private Object read(TLObject node) {
-		Config config = getConfig();
-		if (config.getProcess() == null || !node.tValid()) {
-			return null;
-		}
-		return _changes.computeIfAbsent("process", any -> QueryExecutor.compile(config.getProcess())).execute(node);
-	}
-
-	private void store(TLObject node, Object value) {
-		Config config = getConfig();
-		// A file deleted while it was read has nothing to store.
-		if (config.getOnProcessed() == null || !node.tValid()) {
-			return;
-		}
-		QueryExecutor onProcessed =
-			_changes.computeIfAbsent("on-processed", any -> QueryExecutor.compile(config.getOnProcessed()));
-		try (Transaction tx = PersistencyLayer.getKnowledgeBase().beginTransaction(I18NConstants.TX_PROCESS)) {
-			onProcessed.execute(node, value);
-			tx.commit();
-		}
 	}
 
 	/** The given name of a file without the extension of its content; the name itself for a folder. */

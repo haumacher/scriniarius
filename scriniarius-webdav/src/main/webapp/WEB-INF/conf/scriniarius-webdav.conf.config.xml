@@ -21,8 +21,7 @@
 			What the folders and files are is the decision of the application: it configures "roots",
 			"children", "node-name" and "content". Without "roots", the top folder is empty. What a
 			file manager may change is its decision as well: "create-file", "write-file",
-			"create-folder", "move", "copy" and "delete", with "process" and "on-processed" for work
-			on new files that takes time. Without these, the endpoint is read-only.
+			"create-folder", "move", "copy" and "delete". Without these, the endpoint is read-only.
 		-->
 		<config service-class="de.haumacher.scriniarius.webdav.WebDavService">
 			<instance class="de.haumacher.scriniarius.webdav.WebDavService">

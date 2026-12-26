@@ -25,6 +25,7 @@
 			channel="window:pageSelection"
 			inputs="document, area"
 		/>
+		<view-ref view="scriniarius/reading.view.xml"/>
 		<adaptive-detail selection="document">
 			<home-label>
 				<en>Inbox</en>
