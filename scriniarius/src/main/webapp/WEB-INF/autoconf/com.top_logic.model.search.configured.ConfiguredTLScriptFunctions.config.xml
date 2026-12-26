@@ -89,10 +89,16 @@
 							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
+  /* What cannot be read is no document to describe: the model would make up the title and the kind the schema demands. */
+  nothingRead = #('The language model found no text on the pages. A scanned document needs a model that reads images.'@en, 'Das Sprachmodell hat auf den Seiten keinen Text gefunden. Ein gescanntes Dokument braucht ein Modell, das Bilder liest.'@de);
+  file = $document.get(`scriniarius:Document#file`);
+  if($file != null && !scriniariusModelSees($file), throw($nothingRead));
+
   nullable = type -> { "type": [$type, "null"] };
   day = { "type": ["string", "null"], "description": "A date written YYYY-MM-DD." };
   kinds = ["invoice", "receipt", "contract", "policy", "statement", "payslip", "tax", "medical", "certificate", "identity", "manual", "letter", "other"];
   properties = {
+    "readable": { "type": "boolean", "description": "Whether anything of the content of the document reached you." },
     "title": { "type": "string", "description": "A short title a person would search for, e.g. 'Electricity bill 2026'." },
     "documentDate": $day,
     "kind": { "type": "string", "enum": $kinds },
@@ -109,6 +115,7 @@
   };
   instructions = """Read the attached document and describe it as JSON.
 
+- readable: false if you got nothing of the content of the document, for example only page numbers or a note that the file cannot be read; then the other values do not matter. A picture without text is readable: describe what it shows.
 - title: a short title a person would search for. summary: what the document says, in at most three sentences: only what is written in it, nothing about these instructions and no remark on who it may be for. Write both in the language of the document.
 - text: the complete text of the document, line by line as it is written.
 - Write every date as YYYY-MM-DD, however the document writes it.
@@ -122,7 +129,7 @@
   answer = aiChat(
     [
       { "role": "system", "content": $instructions },
-      { "role": "user", "content": $document.get(`scriniarius:Document#file`) }
+      { "role": "user", "content": $file }
     ],
     null,
     {
@@ -139,14 +146,14 @@
   described = parseJson($answer);
 
   /*
-   * A model that reads no images gets of a PDF only the text of its pages, each after a line
-   * "--- Page 1 of 3 ---". Of a scan that is nothing but these lines, and the rest of the
-   * description is made up.
+   * The model gets of a PDF it cannot see only a line "--- Page 1 of 3 ---" for each page. One that does
+   * not say so may give these lines as the text.
    */
   pageLine = regex("--- Page [0-9]+ of [0-9]+ ---");
   text = $described["text"];
-  if($text != null && !$pageLine.regexSearch($text).isEmpty() && $pageLine.regexReplace($text, "").trim().isEmpty(),
-    throw(#('The language model found no text on the pages. A scanned document needs a model that reads images.'@en, 'Das Sprachmodell hat auf den Seiten keinen Text gefunden. Ein gescanntes Dokument braucht ein Modell, das Bilder liest.'@de)));
+  if($described["readable"] == false
+      || $text != null && !$pageLine.regexSearch($text).isEmpty() && $pageLine.regexReplace($text, "").trim().isEmpty(),
+    throw($nothingRead));
 
   stated = name -> scriniariusStated($described[$name]);
   /*

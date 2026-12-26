@@ -21,6 +21,7 @@ import com.top_logic.ai.core.provider.ProviderRequest;
 import com.top_logic.ai.core.provider.ScriptedModel.Reply;
 import com.top_logic.ai.core.provider.ScriptedProvider;
 import com.top_logic.ai.tool.api.ToolSchema;
+import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.knowledge.wrap.person.PersonManager;
 import com.top_logic.layout.provider.MetaLabelProvider;
@@ -38,7 +39,7 @@ public class TestFiling extends BasicTestCase {
 		"doc -> scriniariusFile($doc, try(scriniariusRead($doc), msg -> { \"error\": toString($msg) }))";
 
 	private static final String DESCRIPTION = """
-		{"title": "Electricity bill November", "documentDate": "2026-11-27", "kind": "invoice",
+		{"readable": true, "title": "Electricity bill November", "documentDate": "2026-11-27", "kind": "invoice",
 		 "sender": "Municipal Utilities Example Town plc", "amount": 84.5, "currency": "EUR",
 		 "reference": "INV-4711", "dueDate": "2026-12-11", "cancellationDate": null, "expiryDate": null,
 		 "keepUntil": null, "summary": "The bill for power in November.", "text": "Invoice INV-4711\\nTotal 84.50 EUR"}""";
@@ -352,6 +353,42 @@ public class TestFiling extends BasicTestCase {
 		// In the English and in the German message.
 		assertFailed(document, "scann");
 		assertEquals("The assign step does not run.", 1, ScriptedProvider.requests().size());
+	}
+
+	/**
+	 * A scan is not sent to a model that is known to get only the text of its pages: whatever the model
+	 * answered would be made up.
+	 */
+	public void testModelIsNotAskedAboutAScanItCannotSee() {
+		ScriptedProvider.install((request, turn) -> answer(request));
+		TLObject document = newDocument();
+		setFile(document, FilingFixture.pdf(""));
+
+		FilingFixture.change(_filer, FILE, document);
+
+		assertFailed(document, "scann");
+		assertEquals("The model is not asked.", 0, ScriptedProvider.requests().size());
+
+		setFile(document, FilingFixture.pdf("Invoice INV-4711"));
+		FilingFixture.change(_filer, FILE, document);
+
+		assertEquals("filed", state(document));
+	}
+
+	/** A model that says it could read nothing is believed, whatever else it answers. */
+	public void testDocumentTheModelCannotReadFailsTheFiling() {
+		describeAs(DESCRIPTION.replace("\"readable\": true", "\"readable\": false"), ASSIGNMENT);
+		TLObject document = newDocument();
+
+		FilingFixture.change(_filer, FILE, document);
+
+		assertFailed(document, "scann");
+		assertEquals("The assign step does not run.", 1, ScriptedProvider.requests().size());
+	}
+
+	private void setFile(TLObject document, byte[] pdf) {
+		FilingFixture.change(_filer, "doc -> file -> $doc.set(`scriniarius:Document#file`, $file)", document,
+			BinaryDataFactory.createBinaryData(pdf, "application/pdf", "scan.pdf"));
 	}
 
 	/** Page lines between text are no reason to fail. */
