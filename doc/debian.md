@@ -72,7 +72,8 @@ which then cannot change it. Services and the variables without an entry are set
 Filing needs a language model. The key of a provider the engine knows (Anthropic, OpenAI, Mistral, xAI)
 is set as a secret in *Administration › System › Secrets*; any other provider, such as a server of
 your own, is added in *Administration › System › Services*, service *LLM provider*. Without a provider a
-document is stored and marked as failed, and can be filed later.
+document is stored and marked as failed, and can be filed later. Scanned documents need a model that reads
+images; with another one, their filing fails with a message that says so.
 
 The search works on words. The search by meaning needs the files of an embedding model, which the
 package does not contain; the log names the directory they are expected in.
