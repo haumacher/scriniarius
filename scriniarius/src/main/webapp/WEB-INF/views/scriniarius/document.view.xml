@@ -196,6 +196,29 @@
 							<de>Das Dokument konnte nicht gelesen und abgelegt werden.</de>
 						</title>
 					</alert>
+					<!-- The document is filed, but without the dates named here. Closing the message settles it. -->
+					<alert
+						closable="true"
+						inputs="document"
+						message-expr="$document.get(`scriniarius:Document#filingMessage`)"
+						observed-types="scriniarius:Document"
+						severity="warning"
+						visible-if="$document != null and $document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#filed` and $document.get(`scriniarius:Document#filingMessage`) != null"
+					>
+						<title>
+							<en>The document is filed, but these dates could not be read. Please enter them yourself.</en>
+							<de>Das Dokument ist abgelegt, aber diese Datumsangaben waren nicht lesbar. Bitte tragen Sie sie selbst ein.</de>
+						</title>
+						<on-dismiss>
+							<with-transaction>
+								<commitMessage>
+									<en>Settled the message of the filing.</en>
+									<de>Hinweis der Ablage erledigt.</de>
+								</commitMessage>
+								<execute-script function="$document.set(`scriniarius:Document#filingMessage`, null)"/>
+							</with-transaction>
+						</on-dismiss>
+					</alert>
 					<form
 						input="document"
 						label-position="side"
