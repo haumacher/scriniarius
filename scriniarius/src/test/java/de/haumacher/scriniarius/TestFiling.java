@@ -97,15 +97,15 @@ public class TestFiling extends BasicTestCase {
 		assertFalse("The describe step gets no list of the archive: " + describe.systemPrompt(),
 			describe.systemPrompt().contains("Home") || describe.systemPrompt().contains("Municipal"));
 		assertFalse("What the archive is for is not told, it would end up in the summary: " + describe.systemPrompt(),
-			describe.systemPrompt().toLowerCase().contains("household"));
+			describe.systemPrompt().contains("archive"));
 
 		ProviderRequest assign = requests.get(1);
 		assertEquals("The assign step has the four tools of the filing.",
 			Set.of("listDossiers", "findDossiers", "listDocumentsOf", "findNames"),
 			Set.copyOf(assign.tools().stream().map(schema -> bare(schema.name())).toList()));
 		assertTrue(assign.systemPrompt(), assign.systemPrompt().contains("Dossiers (complete):\nHome\nHome / Energy\n"));
-		assertTrue("The members of the household are listed by name: " + assign.systemPrompt(),
-			assign.systemPrompt().contains("\n\nMembers of the household:\n")
+		assertTrue("The persons are listed by name: " + assign.systemPrompt(),
+			assign.systemPrompt().contains("\n\nPersons:\n")
 				&& assign.systemPrompt().contains("\nfiling-test-filer\n"));
 		String message = assign.messages().toString();
 		assertTrue("The assign step works on the description: " + message,
@@ -187,10 +187,10 @@ public class TestFiling extends BasicTestCase {
 	}
 
 	/**
-	 * The anonymous account is no member of the household: the model is not told it, and it is not
+	 * The anonymous account is no person a document can concern: the model is not told it, and it is not
 	 * stored at a document even if the model names it. The initial account is one like any other.
 	 */
-	public void testAnonymousIsNoMember() {
+	public void testAnonymousIsNoPersonOfADocument() {
 		String anonymous = label(PersonManager.getManager().getAnonymous());
 		String root = label(FilingFixture.root());
 		String filer = label(_filer);
@@ -200,7 +200,7 @@ public class TestFiling extends BasicTestCase {
 		FilingFixture.run(_filer, "doc -> scriniariusRead($doc)", document);
 
 		String prompt = ScriptedProvider.requests().get(1).systemPrompt();
-		List<String> members = prompt.substring(prompt.indexOf("Members of the household:\n")).lines().skip(1).toList();
+		List<String> members = prompt.substring(prompt.indexOf("Persons:\n")).lines().skip(1).toList();
 		assertTrue(members.toString(), members.contains(root) && members.contains(filer));
 		assertFalse(members.toString(), members.contains(anonymous));
 

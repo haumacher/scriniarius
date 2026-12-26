@@ -8,14 +8,14 @@
 				interface-package="de.haumacher.scriniarius.model"
 			/>
 			<singletons>
-				<singleton type="Household"/>
+				<singleton type="Archive"/>
 			</singletons>
 			<!-- The search finds dossiers and documents, see scriniarius.search.config.xml. -->
 			<fulltext-relevant value="false"/>
 		</annotations>
 		<types>
-			<!-- What all users share: a dossier without members is as accessible as the household. -->
-			<class name="Household"/>
+			<!-- What all users share: a dossier without members is as accessible as the archive. -->
+			<class name="Archive"/>
 
 			<enum name="DocumentKind">
 				<classifier name="invoice"/>
@@ -52,8 +52,8 @@
 			</enum>
 
 			<!--
-				A matter of the household that documents belong to: an employment, a holiday, a tax
-				year, a flat. Dossiers form a tree; a dossier without parent is an area of life.
+				A matter that documents belong to: a contract, a project, a tax year, a building.
+				Dossiers form a tree; a dossier without parent is an area.
 			-->
 			<class name="Dossier">
 				<annotations>
@@ -118,7 +118,7 @@
 					/>
 					<!--
 						A dossier with members and its documents are visible to these only; a dossier
-						without members is shared by the household.
+						without members is shared by all users.
 					-->
 					<reference name="members"
 						kind="forwards"

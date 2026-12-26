@@ -8,7 +8,7 @@ Recommends: sane-utils, sane-airscan
 Maintainer: Bernhard Haumacher <haui@haumacher.de>
 Homepage: https://github.com/haumacher/scriniarius
 Installed-Size: @SIZE@
-Description: archive for the paperwork of a household
+Description: document management system with automatic filing
  Scriniarius is a TopLogic web application that keeps scanned papers and
  uploaded documents. A language model reads each document, describes it and
  files it into a dossier.
