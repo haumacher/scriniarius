@@ -34,9 +34,9 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey1 TX_USE_ACCESS__NAME;
 
 	/**
-	 * @en You are not logged in.
+	 * @en Only an administrator may set up scan accesses.
 	 */
-	public static ResKey ERROR_NO_ACCOUNT;
+	public static ResKey ERROR_NO_ADMINISTRATOR;
 
 	/**
 	 * @en The application receives no files over SFTP.
@@ -44,14 +44,24 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey ERROR_OFF;
 
 	/**
-	 * @en Enter a name for the device.
+	 * @en Enter a name for the access.
 	 */
 	public static ResKey ERROR_NAME_MISSING;
 
 	/**
-	 * @en This is not one of your SFTP accesses.
+	 * @en A name has 1 to {0} characters: letters from A to Z, digits, ".", "_" and "-".
 	 */
-	public static ResKey ERROR_NOT_YOUR_ACCESS;
+	public static ResKey1 ERROR_NAME_NOT_VALID__MAX;
+
+	/**
+	 * @en There is already an access with the name "{0}".
+	 */
+	public static ResKey1 ERROR_NAME_IN_USE__NAME;
+
+	/**
+	 * @en This is not an SFTP access.
+	 */
+	public static ResKey ERROR_NO_ACCESS;
 
 	/**
 	 * @en Paste the public key of the device.

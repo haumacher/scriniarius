@@ -11,8 +11,8 @@
 	them, as they may everything.
 
 	Every user works with the scanners, and sees the accounts and the person contacts, to name the
-	persons a document concerns. The remembered area is the user's own, and an SFTP access is seen by
-	the user it belongs to only.
+	persons a document concerns. The remembered area is the user's own. Nothing is granted
+	on an SFTP access, so that administrators only see and change it.
 -->
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"
@@ -25,12 +25,6 @@
 						<description>
 							<en>Works with an area and everything in it. The members of an area hold this role on the area, nobody holds it globally.</en>
 							<de>Arbeitet mit einem Bereich und allem darin. Die Mitglieder eines Bereichs haben diese Rolle auf dem Bereich, niemand hat sie global.</de>
-						</description>
-					</role>
-					<role name="scriniarius.SftpAccessOwner">
-						<description>
-							<en>The user an SFTP access belongs to. Everybody holds this role on the own accesses, nobody holds it globally.</en>
-							<de>Der Nutzer, dem ein SFTP-Zugang gehört. Jeder hat diese Rolle auf den eigenen Zugängen, niemand hat sie global.</de>
 						</description>
 					</role>
 				</roles>
@@ -52,18 +46,6 @@
 						<grant operation="Create" roles="SecurityStructure.user"/>
 						<grant operation="Delete" roles="SecurityStructure.user"/>
 					</module>
-					<!--
-						Reading only: an access is created and deleted by the functions "sftpCreate..." and
-						"sftpDeleteAccess", which do so for the current user. With the right to create or
-						change one, a user could make an access for somebody else.
-					-->
-					<class name="sftp:Access">
-						<grant
-							inherit="true"
-							operation="Read"
-							roles="scriniarius.SftpAccessOwner"
-						/>
-					</class>
 					<!--
 						Without members, everybody reads the area and changes what is in it, which takes the
 						right to change the area. Its own name and members are left to administrators.
@@ -191,15 +173,6 @@
 						>
 							<path>
 								<step attribute="scriniarius:AreaPreference#user"/>
-							</path>
-						</rule>
-						<rule id="scriniarius.OwnerOfSftpAccess"
-							inherit="true"
-							meta-element="sftp:Access"
-							role="scriniarius.SftpAccessOwner"
-						>
-							<path>
-								<step attribute="sftp:Access#user"/>
 							</path>
 						</rule>
 					</rules>

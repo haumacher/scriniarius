@@ -4,6 +4,26 @@
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"
 >
 	<services>
+		<config service-class="com.top_logic.basic.util.ResourcesModule">
+			<instance>
+				<bundles>
+					<bundle name="model.sftp.messages"/>
+				</bundles>
+			</instance>
+		</config>
+
+		<!--
+			Here and not in WEB-INF/autoconf, whose files are read last and in the order of their names: an
+			application extends this model with one of its own, which has to be read after it.
+		-->
+		<config service-class="com.top_logic.util.model.ModelService">
+			<instance class="com.top_logic.element.model.DynamicModelService">
+				<declarations>
+					<declaration file="/WEB-INF/model/sftp.model.xml"/>
+				</declarations>
+			</instance>
+		</config>
+
 		<config service-class="com.top_logic.basic.module.ModuleSystem">
 			<instance>
 				<modules>
@@ -13,12 +33,11 @@
 		</config>
 
 		<!--
-			The SFTP server: files a device sends are added to the folder of the file
-			access (WebDavService) as the account the device signs in for. Without "port", no port is
-			opened; the application configures both. The device signs in with an access
-			(sftp:Access), which only its owner may see: the application grants the reading of it, creating
-			and deleting is done by the functions "sftpCreatePasswordAccess", "sftpCreateKeyAccess" and
-			"sftpDeleteAccess" only.
+			The SFTP server: files a device sends are added by the initial administrator to a folder of the
+			file access (WebDavService), the "target-folder" for the target of the access the device signs in
+			with (sftp:Access). Without "port", no port is opened; the application configures both. Nobody
+			but an administrator sees an access: there is no grant for it, and the functions
+			"sftpCreatePasswordAccess", "sftpCreateKeyAccess" and "sftpDeleteAccess" refuse everyone else.
 		-->
 		<config service-class="de.haumacher.scriniarius.sftp.SftpInboxService">
 			<instance class="de.haumacher.scriniarius.sftp.SftpInboxService"

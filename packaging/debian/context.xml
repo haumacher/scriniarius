@@ -74,8 +74,8 @@
 	<Environment name="tl/tl_inbox_dir" value="/var/lib/scriniarius/inbox" type="java.lang.String" override="false"/>
 	-->
 
-	<!-- The port at which scanners store files over SFTP: what a scanner sends goes to the inbox of
-	     the area the user it signs in for currently works in. The reverse proxy does not cover this port; open it for the local network
+	<!-- The port at which scanners store files over SFTP: what a scanner sends goes to the area
+	     of the access it signs in with. The reverse proxy does not cover this port; open it for the local network
 	     only (doc/debian.md, "Scanning"). Default: none. -->
 	<!--
 	<Environment name="tl/tl_sftp_port" value="2222" type="java.lang.String" override="false"/>

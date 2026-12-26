@@ -94,7 +94,7 @@
 							<null-input-disabled/>
 							<disabled-if expr="scriniariusAreaInUse($selected)"/>
 						</executability>
-						<confirm expr="#('Delete the area &quot;{0}&quot; with its correspondents and tags?'@en, 'Bereich „{0}“ mit seinen Korrespondenten und Schlagwörtern löschen?'@de).fill($selected)"/>
+						<confirm expr="#('Delete the area &quot;{0}&quot; with its correspondents, tags and scan accesses?'@en, 'Bereich „{0}“ mit seinen Korrespondenten, Schlagwörtern und Scan-Zugängen löschen?'@de).fill($selected)"/>
 						<delete-object/>
 						<write-channel
 							clear="true"
