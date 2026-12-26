@@ -726,10 +726,18 @@ public class TestSftpInbox extends BasicTestCase {
 			assertFalse(answer, answer.contains(hash) || answer.contains(keyData));
 		}
 		FilingFixture.awaitIndex();
+		assertFalse("The search finds a name.", searchPhrase(_anna.getName()).isEmpty());
 		for (String term : List.of(hash, keyData, HALL)) {
-			assertEquals("Not in the search: " + term, List.of(),
-				FilingFixture.eval(FilingFixture.root(), "query -> searchIndex($query)", term));
+			assertEquals("Not in the search: " + term, List.of(), searchPhrase(term));
 		}
+	}
+
+	/**
+	 * What the search finds for exactly this text. Without the quotes, it would look for the parts between
+	 * the "+" and "/" of a key as well, and a part of one letter is the start of many words.
+	 */
+	private static List<?> searchPhrase(String text) {
+		return (List<?>) FilingFixture.eval(FilingFixture.root(), "query -> searchIndex($query)", '"' + text + '"');
 	}
 
 	/** The keys users paste: both formats, with a comment or headers, and what is no such key. */
