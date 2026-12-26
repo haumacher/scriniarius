@@ -1,15 +1,22 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	The tool of the filing. The language model that chooses the correspondent and the tags of a document
+	The tools of the application.
+
+	findNames is the tool of the filing. The language model that chooses the correspondent and the tags of a document
 	(scriniariusAssign) looks up with it what its lists of the archive do not show. It only reads, takes
 	and answers names instead of object identifiers, answers at most 30 entries and says when there are
 	more. It answers only what the account of the run may see, and of that only the area of the document
 	being filed (scriniariusFilingArea), of which the model is not told. Outside of a filing it answers
 	with an error.
 
+	addDocument adds a file to the archive. A client of the MCP endpoint sends the file to the address
+	it gets from prepareUpload, a tool of the engine, and passes its identifier. The content of the file
+	never passes through a language model. The document is read after the transaction of the call
+	(webdavProcess), as a file put into a folder of the file access is.
+
 	A tool defined by a script belongs to no tool group by itself: scriniarius.security.config.xml
-	puts it into the group data.read.
+	puts findNames into the group data.read and addDocument into data.write.
 -->
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"
@@ -69,6 +76,73 @@
     "tags": $shownTags,
     "more": $shownCorrespondents.size() < $correspondents.size() || $shownTags.size() < $tags.size()
   };
+}]]></implementation>
+								</tool>
+								<tool name="addDocument"
+									concurrency-safe="false"
+									mode="DATA_WRITE"
+								>
+									<label>
+										<en>Add a document</en>
+										<de>Dokument hinzufügen</de>
+									</label>
+									<description>
+										<en>Adds a file, a PDF or an image, to the archive as a new document. The application then reads the document in the background, gives it a title and files it; with a dossier given, it stays in that one. Answers "document": the document; "created": false if the area already had exactly this file, "document" is then the one it has, and nothing is read again.</en>
+										<de>Fügt dem Archiv eine Datei, ein PDF oder ein Bild, als neues Dokument hinzu. Die Anwendung liest das Dokument danach im Hintergrund, gibt ihm einen Titel und legt es ab; ist eine Akte angegeben, bleibt es in dieser. Antwortet mit "document": das Dokument; "created": falsch, wenn der Bereich genau diese Datei schon hatte, "document" ist dann das vorhandene, und nichts wird neu gelesen.</de>
+									</description>
+									<parameters>
+										<property name="file"
+											type="com.top_logic.basic.io.binary.BinaryData"
+										>
+											<label>
+												<en>File</en>
+												<de>Datei</de>
+												<tooltip>
+													<en>The id of the uploaded file, e.g. "AgentFile:123".</en>
+													<de>Der Bezeichner der hochgeladenen Datei, z. B. "AgentFile:123".</de>
+												</tooltip>
+											</label>
+											<mandatory/>
+										</property>
+										<property name="area"
+											type="com.top_logic.model.TLObject"
+										>
+											<label>
+												<en>Area</en>
+												<de>Bereich</de>
+												<tooltip>
+													<en>The id of the area the document belongs to. Needed if there are several areas and no dossier is given.</en>
+													<de>Der Bezeichner des Bereichs, zu dem das Dokument gehört. Nötig, wenn es mehrere Bereiche gibt und keine Akte angegeben ist.</de>
+												</tooltip>
+											</label>
+											<format value="com.top_logic.ai.core.tools.model.AgentObjectFormat"/>
+											<object-type value="scriniarius:Area"/>
+										</property>
+										<property name="dossier"
+											type="com.top_logic.model.TLObject"
+										>
+											<label>
+												<en>Dossier</en>
+												<de>Akte</de>
+												<tooltip>
+													<en>The id of the dossier to put the document into. Leave it out to let the application find the dossier.</en>
+													<de>Der Bezeichner der Akte, in die das Dokument gelegt wird. Weglassen, damit die Anwendung die Akte findet.</de>
+												</tooltip>
+											</label>
+											<format value="com.top_logic.ai.core.tools.model.AgentObjectFormat"/>
+											<object-type value="scriniarius:Dossier"/>
+										</property>
+									</parameters>
+									<implementation><![CDATA[{
+  areas = scriniariusAreas();
+  target = if($dossier != null, $dossier.get(`scriniarius:Dossier#area`), if($area != null, $area, if($areas.size() == 1, $areas.firstElement(), null)));
+  if($target == null, throw(#('Say to which area the document belongs: {0}.'@en, 'Geben Sie an, zu welchem Bereich das Dokument gehört: {0}.'@de)
+    .fill($areas.map(a -> $a.get(`scriniarius:Area#name`)).join(", "))));
+  if($area != null && $area != $target, throw(#('The dossier belongs to another area.'@en, 'Die Akte gehört zu einem anderen Bereich.'@de)));
+  created = scriniariusExisting($target, $file) == null;
+  document = scriniariusAddFile($target, $dossier, label($file), $file, true);
+  if($created, webdavProcess($document));
+  { "document": $document, "created": $created };
 }]]></implementation>
 								</tool>
 							</tools>

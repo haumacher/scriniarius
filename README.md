@@ -61,6 +61,15 @@ the current area while nothing is selected. Select another document, and the nex
 The conversation goes on when you change the page or close the assistant; former ones are in the list beside
 it. The open object is only a hint: Albert sees everything you have access to, and nothing else.
 
+## Connecting another assistant
+
+An assistant such as Claude Code can work with the archive over MCP, with your rights. Create an access token in your
+settings, *Connected applications - New token*; the dialog shows the command that connects Claude Code. With the
+permission to change data, the assistant can also add documents: tell it which PDF files or images of your computer
+belong into the archive. It sends each file to an address that is valid once (`prepare_upload`) and has a document made of it
+(`add_document`), which is read and filed like one you have uploaded yourself, or stays in the dossier you name. The
+content of the file does not pass through the assistant's language model.
+
 ## Duplicates
 
 A document with the same date and the same amount as an earlier one of the same dossier may be the same

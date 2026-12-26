@@ -212,6 +212,82 @@
 }]]></implementation>
 					</configured-script>
 
+					<configured-script name="scriniariusAddFile">
+						<label>
+							<en>Add a file as a document</en>
+							<de>Datei als Dokument hinzufügen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Creates a pending document with the given file, a PDF or an image, and answers it. The language model has not read it yet. If the area already has exactly this file, nothing is created: the answer is the document it has, which gets the given dossier as a further one.</p>]]></en>
+							<de><![CDATA[<p>Legt ein ausstehendes Dokument mit der gegebenen Datei an, einem PDF oder einem Bild, und liefert es. Das Sprachmodell hat es noch nicht gelesen. Hat der Bereich genau diese Datei schon, wird nichts angelegt: Die Antwort ist das vorhandene Dokument, das die gegebene Akte als weitere bekommt.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="area"
+								mandatory="true"
+								type="scriniarius:Area"
+							>
+								<description>
+									<en>The area of the document.</en>
+									<de>Der Bereich des Dokuments.</de>
+								</description>
+							</parameter>
+							<parameter name="dossier"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en>The dossier of that area to put the document into. Without it, the document is in the inbox and gets its dossier from the filing.</en>
+									<de>Die Akte dieses Bereichs, in die das Dokument gelegt wird. Ohne sie liegt es im Eingang und bekommt seine Akte bei der Ablage.</de>
+								</description>
+							</parameter>
+							<parameter name="name"
+								mandatory="true"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The name of the file. Without its extension, it is the title until the document is read.</en>
+									<de>Der Name der Datei. Ohne Endung ist er der Titel, bis das Dokument gelesen ist.</de>
+								</description>
+							</parameter>
+							<parameter name="file"
+								mandatory="true"
+								type="tl.core:Binary"
+							>
+								<description>
+									<en>The file.</en>
+									<de>Die Datei.</de>
+								</description>
+							</parameter>
+							<parameter name="byUser"
+								mandatory="true"
+								type="tl.core:Boolean"
+							>
+								<description>
+									<en>Whether the current user adds the file. Otherwise "Added by" stays empty.</en>
+									<de>Ob der aktuelle Nutzer die Datei hinzufügt. Sonst bleibt „Hinzugefügt von“ leer.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  type = binaryContentType($file);
+  if($type != "application/pdf" && $type.split("/", false, -1)[0] != "image", throw(#('The archive takes PDF files and images only.'@en, 'Das Archiv nimmt nur PDF-Dateien und Bilder.'@de)));
+  existing = scriniariusExisting($area, $file);
+  if($existing != null, {
+    if($dossier != null, $existing.set(`scriniarius:Document#dossiers`, concat($existing.get(`scriniarius:Document#dossiers`), [$dossier]).toSet()));
+    $existing;
+  }, {
+    doc = new(`scriniarius:Document`);
+    $doc.set(`scriniarius:Document#area`, $area);
+    if(!$byUser, $doc.set(`scriniarius:Document#owner`, null));
+    $doc.set(`scriniarius:Document#name`, regex("\\.[A-Za-z0-9]{1,8}$").regexReplace($name, ""));
+    $doc.set(`scriniarius:Document#file`, $file);
+    $doc.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint($file));
+    $doc.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
+    if($dossier != null, $doc.set(`scriniarius:Document#dossiers`, [$dossier]));
+    $doc;
+  });
+}]]></implementation>
+					</configured-script>
+
 					<configured-script name="scriniariusDescribe">
 						<label>
 							<en>Describe a document</en>

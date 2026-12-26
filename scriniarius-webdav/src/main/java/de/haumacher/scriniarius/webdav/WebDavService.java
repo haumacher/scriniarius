@@ -772,6 +772,22 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	}
 
 	/**
+	 * Does the {@link Config#getProcess() work that takes time} on an object that was not added through
+	 * the file access, as on a new file.
+	 *
+	 * <p>
+	 * The work starts after the current transaction has been committed, since the object is not there
+	 * for others before. If the transaction is rolled back, nothing is done.
+	 * </p>
+	 */
+	public void processAfterCommit(TLObject object) {
+		try (Transaction tx = PersistencyLayer.getKnowledgeBase().beginTransaction(I18NConstants.TX_PROCESS)) {
+			tx.afterCommit(event -> processLater(object));
+			tx.commit();
+		}
+	}
+
+	/**
 	 * Gives a file new content.
 	 */
 	public void writeFile(Node file, BinaryData content) {
