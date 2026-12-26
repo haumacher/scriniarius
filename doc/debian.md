@@ -131,6 +131,61 @@ otherwise; everything but scanning works without them. The program runs as the u
 `sudo -u tomcat scanimage -L` lists the scanners it sees. A USB scanner needs that user in the group
 `scanner` (`sudo adduser tomcat scanner`), effective at Tomcat's next start.
 
+### Scanners that store into a network folder
+
+A scanner with buttons of its own can often store a scan in a network folder (SMB). Scriniarius takes
+files from a directory, the inbox folder; Samba, or anything else that writes files, puts them there.
+It is off until the directory is set:
+
+1. Create the directory, owned by `tomcat`:
+   `sudo install -d -o tomcat -g tomcat -m 0750 /var/lib/scriniarius/inbox`
+2. In `/etc/scriniarius/context.xml`, uncomment the entry `tl_inbox_dir`. (A `context.xml` kept from
+   an older version has no such entry: copy it from
+   `/etc/scriniarius/context.xml.dpkg-dist`.)
+
+Scriniarius does not create the directory itself, so that a mounted one that is missing is noticed: the
+log says so once, and files are taken as soon as it is there. A directory outside
+`/var/lib/scriniarius` needs write access for Tomcat: `sudo systemctl edit tomcat10` with
+`ReadWritePaths=<directory>` in the section `[Service]`, effective at Tomcat's next start.
+
+In the directory, Scriniarius creates a folder for each user, named like the login name. What is put
+into `/var/lib/scriniarius/inbox/anna` goes to the inbox of `anna`, like a file this user uploads, and is
+read and filed. A login name that starts with a dot or contains `/` or `\` gets no folder; the log names
+it.
+
+- The directory is checked every 5 seconds. A file is taken when it has not changed for 30 seconds,
+  and deleted once it is stored. The deletion does not wait for the filing.
+- A file that is neither a PDF nor an image, or is larger than 100 MB, is moved to the folder
+  `rejected` in the folder of the user. The log has the reason. The extension of the name tells what
+  a file is, so the scanner has to store with one, e.g. `.pdf`.
+- After any other failure the file stays and is tried again. The log has the failure once.
+- Subfolders, symbolic links, empty and hidden files and files ending in `.part` or `.tmp` are left
+  alone, and so is the folder of a deleted user.
+
+A Samba share for each user, in `/etc/samba/smb.conf`:
+
+```ini
+[scan-anna]
+   path = /var/lib/scriniarius/inbox/anna
+   valid users = smb-scan
+   read only = no
+   force user = tomcat
+   create mask = 0640
+```
+
+`force user = tomcat` lets the scanner write into the folder and Scriniarius delete the files. The
+scanner signs in with an account of its own that can do nothing else:
+
+```bash
+sudo adduser --system --no-create-home smb-scan
+sudo smbpasswd -a smb-scan
+sudo systemctl reload smbd
+```
+
+A scanner with several buttons gets a share for each user: the first button stores into `scan-anna`,
+the second into `scan-ben`, and each scan arrives in the inbox of the user whose button was pressed.
+Whoever can write to a share adds documents in the name of that user.
+
 ## Moving an archive from a development checkout
 
 The checkout must be on the same version as the package or an older one. As `root`:
@@ -311,5 +366,6 @@ Tomcat kept its process throughout, except where a restart is named.
 - **Repository**: built with a test key, signatures checked, read by `apt` with `signed-by`.
 - **nginx** with the shipped example: login page over HTTPS.
 
-Not verified: scanning with a real scanner under Tomcat's systemd restrictions, and the workflow on
+Not verified: scanning with a real scanner under Tomcat's systemd restrictions, the inbox folder
+with the package, the Samba share and a scanner that stores into it, and the workflow on
 GitHub with the real signing key.

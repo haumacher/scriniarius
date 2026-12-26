@@ -45,6 +45,11 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey1 TX_CREATE_FILE__NAME;
 
 	/**
+	 * @en Took the file "{0}" from the inbox folder.
+	 */
+	public static ResKey1 TX_TAKE_FILE__NAME;
+
+	/**
 	 * @en Overwrote the file "{0}" in a file manager.
 	 */
 	public static ResKey1 TX_WRITE_FILE__NAME;
