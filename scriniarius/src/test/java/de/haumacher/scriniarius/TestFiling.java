@@ -188,34 +188,121 @@ public class TestFiling extends BasicTestCase {
 	}
 
 	/**
-	 * The anonymous account is no person a document can concern: the model is not told it, and it is not
-	 * stored at a document even if the model names it. The initial account is one like any other.
+	 * The contact of the anonymous account is no person a document can concern: the model is not told it,
+	 * and it is not stored at a document even if the model names it. The contact of the initial account is
+	 * one like any other.
 	 */
 	public void testAnonymousIsNoPersonOfADocument() {
-		String anonymous = label(PersonManager.getManager().getAnonymous());
-		String root = label(FilingFixture.root());
-		String filer = label(_filer);
-		ScriptedProvider.install((request, turn) -> answer(request));
-		TLObject document = newDocument();
+		TLObject root = contact(FilingFixture.root());
+		TLObject filer = contact(_filer);
+		String anonymous = label(contact(PersonManager.getManager().getAnonymous()));
 
-		FilingFixture.run(_filer, "doc -> scriniariusRead($doc)", document);
-
-		String prompt = ScriptedProvider.requests().get(1).systemPrompt();
-		List<String> members = prompt.substring(prompt.indexOf("Persons:\n")).lines().skip(1).toList();
-		assertTrue(members.toString(), members.contains(root) && members.contains(filer));
+		List<String> members = personsToldToTheModel();
+		assertTrue(members.toString(), members.contains(label(root)) && members.contains(label(filer)));
 		assertFalse(members.toString(), members.contains(anonymous));
 
+		TLObject document = newDocument();
+		fileWithPersons(document, List.of(anonymous, label(root), label(filer)));
+
+		assertEquals(Set.of(root, filer), persons(document));
+	}
+
+	/**
+	 * A person who never logs in is a contact without an account. The filing of a normal user offers it to
+	 * the model and stores it at the document; several contacts of the same name are all stored.
+	 */
+	public void testPersonWithoutAccount() {
+		TLObject child = newContact("Testchild", "Tina");
+		TLObject namesake = newContact("Testchild", "Tina");
+		try {
+			assertTrue(personsToldToTheModel().contains(label(child)));
+
+			describeAs(DESCRIPTION, ASSIGNMENT.replace("\"persons\": []", "\"persons\": [\"" + label(child) + "\"]"));
+			TLObject document = newDocument();
+			FilingFixture.change(_filer, FILE, document);
+
+			assertEquals("filed", state(document));
+			assertEquals(Set.of(child, namesake), persons(document));
+			assertEquals("The user sees the persons.", 2.0,
+				FilingFixture.eval(_filer, "doc -> $doc.get(`scriniarius:Document#persons`).size()", document));
+		} finally {
+			FilingFixture.change(FilingFixture.root(), "contacts -> $contacts.delete()", List.of(child, namesake));
+		}
+	}
+
+	/** The filing chooses among the contacts and creates none. */
+	public void testUnknownPersonIsNotCreated() {
+		Object before = FilingFixture.eval(FilingFixture.root(), "all(`Contacts:PersonContact`).size()");
+		TLObject document = newDocument();
+
+		fileWithPersons(document, List.of("Nobody Unknown"));
+
+		assertEquals("filed", state(document));
+		assertEquals(Set.of(), persons(document));
+		assertEquals(before, FilingFixture.eval(FilingFixture.root(), "all(`Contacts:PersonContact`).size()"));
+	}
+
+	/** Every user reads the contacts of all persons, but changes, creates and deletes none of somebody else. */
+	public void testUserReadsButDoesNotChangeContacts() {
+		TLObject contact = newContact("Testperson", "Theo");
+		try {
+			assertEquals("Testperson",
+				FilingFixture.eval(_filer, "contact -> $contact.get(`Contacts:PersonContact#name`)", contact));
+
+			for (String script : List.of(
+				"contact -> $contact.set(`Contacts:PersonContact#name`, \"Changed\")",
+				"contact -> $contact.delete()",
+				"contact -> new(`Contacts:PersonContact`)..set(`Contacts:PersonContact#name`, \"New\")"
+					+ "..set(`Contacts:PersonContact#firstname`, \"Nina\")")) {
+				try {
+					FilingFixture.change(_filer, script, contact);
+				} catch (RuntimeException ex) {
+					continue;
+				}
+				fail("Must be refused: " + script);
+			}
+			assertEquals("Testperson",
+				FilingFixture.eval(FilingFixture.root(), "contact -> $contact.get(`Contacts:PersonContact#name`)", contact));
+		} finally {
+			FilingFixture.change(FilingFixture.root(), "contact -> $contact.delete()", contact);
+		}
+	}
+
+	/** The persons the model may choose from, as the filing of a normal user tells them. */
+	private List<String> personsToldToTheModel() {
+		ScriptedProvider.install((request, turn) -> answer(request));
+		FilingFixture.run(_filer, "doc -> scriniariusRead($doc)", newDocument());
+		String prompt = ScriptedProvider.requests().get(1).systemPrompt();
+		return prompt.substring(prompt.indexOf("Persons:\n")).lines().skip(1).toList();
+	}
+
+	private void fileWithPersons(TLObject document, List<String> names) {
 		FilingFixture.change(_filer, """
 			doc -> names -> $doc.scriniariusFile({
 			  "title": "Letter", "kind": "letter", "dossiers": [], "tags": [], "persons": $names
-			})""", document, List.of(anonymous, root, filer));
-
-		assertEquals(Set.of(FilingFixture.root(), _filer), Set.copyOf((Collection<?>) FilingFixture.eval(
-			FilingFixture.root(), "doc -> $doc.get(`scriniarius:Document#persons`)", document)));
+			})""", document, names);
 	}
 
-	private static String label(Person account) {
-		return MetaLabelProvider.INSTANCE.getLabel(account);
+	private static Set<?> persons(TLObject document) {
+		return Set.copyOf((Collection<?>) FilingFixture.eval(FilingFixture.root(),
+			"doc -> $doc.get(`scriniarius:Document#persons`)", document));
+	}
+
+	private static TLObject contact(Person account) {
+		return (TLObject) FilingFixture.eval(FilingFixture.root(),
+			"account -> $account.get(`tl.accounts:Person#contact`)", account);
+	}
+
+	/** A person without an account, as the administrator creates one. */
+	private static TLObject newContact(String name, String firstName) {
+		return (TLObject) FilingFixture.change(FilingFixture.root(), """
+			name -> firstName -> new(`Contacts:PersonContact`)
+			  ..set(`Contacts:PersonContact#name`, $name)
+			  ..set(`Contacts:PersonContact#firstname`, $firstName)""", name, firstName);
+	}
+
+	private static String label(TLObject object) {
+		return MetaLabelProvider.INSTANCE.getLabel(object);
 	}
 
 	/** A describe step that fails marks the document as failed, with the message. */

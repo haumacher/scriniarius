@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The persons of a document are person contacts, with or without an account, and no longer accounts:
+	the reference gets the new type, and each account a document names is replaced by its contact.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Persons_are_contacts"
+		module="scriniarius"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_27736_Upgrade_layout"
+			module="tl-monitoring"
+		/>
+		<dependency name="Ticket_30712_delete_reindexing"
+			module="tl-layout-view"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-auth-pac4j"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-core"
+		/>
+		<dependency name="SFTP_access"
+			module="scriniarius-sftp"
+		/>
+		<dependency name="Ticket_30367_remove_agent_access_tokens"
+			module="tl-layout-view-agent"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-a2a"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-mcp-server"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-views"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-selfservice"
+		/>
+		<dependency name="Rename_archive_type"
+			module="scriniarius"
+		/>
+	</dependencies>
+	<processors>
+		<update-reference name="scriniarius:Document#persons"
+			new-type="Contacts:PersonContact"
+		/>
+	</processors>
+	<startup-actions>
+		<!-- After the start, when every account has a contact. A contact stays as it is. -->
+		<migration-script>
+			<script><![CDATA[all(`scriniarius:Document`)
+  .filter(document -> !$document.get(`scriniarius:Document#persons`).filter(person -> $person.instanceOf(`tl.accounts:Person`)).isEmpty())
+  .foreach(document -> $document.set(`scriniarius:Document#persons`,
+    $document.get(`scriniarius:Document#persons`)
+      .map(person -> if($person.instanceOf(`tl.accounts:Person`), $person.get(`tl.accounts:Person#contact`), $person))
+      .toSet()))]]></script>
+		</migration-script>
+	</startup-actions>
+</migration>

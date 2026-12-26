@@ -6,8 +6,9 @@
 	Every user works with the correspondents, the tags, the scanners and the dossiers without
 	members. A dossier with members is left to these; a dossier without members below it follows
 	it. A document is accessible to whoever may access one of its dossiers,
-	and to the user who added it. Every user sees the accounts, to name persons and members. An SFTP
-	access is seen by the user it belongs to only.
+	and to the user who added it. Every user sees the accounts, to name the members of a
+	dossier, and the person contacts, to name the persons a document concerns. An SFTP access is seen by
+	the user it belongs to only.
 -->
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"
@@ -80,6 +81,13 @@
 							<container/>
 						</access-parent>
 					</class>
+					<class name="Contacts:PersonContact">
+						<grant
+							inherit="true"
+							operation="Read"
+							roles="SecurityStructure.user"
+						/>
+					</class>
 					<class name="tl.accounts:Person">
 						<grant
 							inherit="true"
@@ -139,6 +147,13 @@
 						<rule id="scriniarius.UsersOfAccounts"
 							inherit="true"
 							meta-element="tl.accounts:Person"
+							role="SecurityStructure.user"
+						>
+							<group-with-name name="user"/>
+						</rule>
+						<rule id="scriniarius.UsersOfContacts"
+							inherit="true"
+							meta-element="Contacts:PersonContact"
 							role="SecurityStructure.user"
 						>
 							<group-with-name name="user"/>
