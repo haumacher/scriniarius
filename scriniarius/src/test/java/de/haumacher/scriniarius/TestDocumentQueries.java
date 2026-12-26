@@ -200,36 +200,30 @@ public class TestDocumentQueries extends BasicTestCase {
 	// Filing
 
 	/**
-	 * A dossier used recently comes before one used two years ago, and that one is as good as never
-	 * used: among those, the name decides.
+	 * A correspondent used recently comes before one used two years ago, and that one is as good as
+	 * never used: among those, the name decides.
 	 */
 	public void testFilingContextForgetsAfterAYear() throws SQLException {
-		List<String> paths = new ArrayList<>();
-		for (String top : List.of("A never used", "Y used recently", "Z used long ago")) {
-			for (int n = 1; n <= 4; n++) {
-				paths.add(top + " / A matter with a name of some length, number " + n);
-			}
-		}
-		FilingFixture.dossiers(paths);
-		FilingFixture.correspondents(List.of("A never used Ltd.", "Y used recently Ltd.", "Z used long ago Ltd."));
-		FilingFixture.documents(List.of(Map.of("title", "Old", "dossiers", List.of(paths.get(8)),
-			"correspondent", "Z used long ago Ltd.")));
+		String never = "A never used, with a name of some length Ltd.";
+		String recently = "Y used recently, with a name of some length Ltd.";
+		String longAgo = "Z used long ago, with a name of some length Ltd.";
+		FilingFixture.correspondents(List.of(never, recently, longAgo));
+		FilingFixture.documents(List.of(Map.of("title", "Old", "correspondent", longAgo)));
 		twoYearsAgo();
-		FilingFixture.documents(List.of(Map.of("title", "Recent", "dossiers", List.of(paths.get(4)),
-			"correspondent", "Y used recently Ltd.")));
+		FilingFixture.documents(List.of(Map.of("title", "Recent", "correspondent", recently)));
 
-		// Room for the sub-dossiers of one dossier, then for those of two.
-		assertExpanded(700, List.of("Y used recently"), List.of("A never used", "Z used long ago"));
-		assertExpanded(1300, List.of("Y used recently", "A never used"), List.of("Z used long ago"));
+		// Room for one correspondent, then for two.
+		assertListed(110, List.of(recently), List.of(never, longAgo));
+		assertListed(160, List.of(recently, never), List.of(longAgo));
 	}
 
-	private void assertExpanded(int budget, List<String> expanded, List<String> closed) {
+	private void assertListed(int budget, List<String> listed, List<String> missing) {
 		List<String> lines = List.of(FilingFixture.filingContext(_anna, budget).split("\n"));
-		for (String dossier : expanded) {
-			assertTrue(dossier + " is expanded: " + lines, lines.contains(dossier));
+		for (String name : listed) {
+			assertTrue(name + " is listed: " + lines, lines.contains(name));
 		}
-		for (String dossier : closed) {
-			assertTrue(dossier + " is not: " + lines, lines.contains(dossier + " (+ 4 sub-dossiers)"));
+		for (String name : missing) {
+			assertFalse(name + " is not: " + lines, lines.contains(name));
 		}
 	}
 

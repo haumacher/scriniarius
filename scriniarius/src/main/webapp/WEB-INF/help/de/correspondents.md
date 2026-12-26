@@ -5,9 +5,8 @@ order: 70
 
 # Korrespondenten
 
-Ein Korrespondent ist der, von dem ein Dokument kommt: eine Versicherung, eine Bank, eine Behörde, ein Geschäft. Auch die Ablage
-richtet sich danach: Sie sieht nach, wohin die letzten Dokumente desselben Absenders kamen, und erkennt an ihm
-[Duplikate](doc:filing#vermutete-duplikate).
+Ein Korrespondent ist der, von dem ein Dokument kommt: eine Versicherung, eine Bank, eine Behörde, ein Geschäft. Eine Akte
+kann ihn als [Kennzeichen](doc:dossiers#kennzeichen) haben: Dann nimmt sie nur Dokumente dieses Korrespondenten.
 
 ## Anlegen und berichtigen
 

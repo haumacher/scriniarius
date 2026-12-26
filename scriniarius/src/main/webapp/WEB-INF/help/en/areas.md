@@ -29,7 +29,7 @@ The page *Scanners* is the same in all areas, and [Albert](doc:albert) knows all
 2. Choose the *Area* and press *Move*.
 
 The document leaves its dossiers and loses its correspondent and its tags, since they belong to the former area. It is then
-read and [filed](doc:filing) again in the other area. If that area has the same file already, the document is not
+[filed](doc:filing) again in the other area. If that area has the same file already, the document is not
 moved, and a message says so.
 
 Dossiers, correspondents and tags cannot be moved to another area.

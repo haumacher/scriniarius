@@ -5,7 +5,7 @@
 	<channels>
 		<channel name="model"/>
 	</channels>
-	<window width="560px">
+	<window width="720px">
 		<title>
 			<en>Dossier</en>
 			<de>Akte</de>
@@ -21,6 +21,7 @@
 			<field attribute="description"/>
 			<field attribute="from"/>
 			<field attribute="until"/>
+			<field attribute="marks"/>
 			<field attribute="closed"/>
 		</form>
 		<actions>

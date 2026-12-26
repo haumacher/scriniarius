@@ -14,6 +14,8 @@
 		<channel name="editing"/>
 		<channel name="scanning"/>
 		<channel name="filing"/>
+		<!-- The marks the document offers for a new dossier, shown by dossier-for-document.view.xml. -->
+		<channel name="markSearch"/>
 		<!-- The filing of a document moved to another area, which is not shown here any more. -->
 		<channel name="movedFiling"/>
 		<derived-channel name="scanner"
@@ -93,27 +95,6 @@
 								</commitMessage>
 								<execute-script function="scriniariusNotDuplicate($document)"/>
 							</with-transaction>
-							<start-job job="filing">
-								<function><![CDATA[{
-				$job.jobMessage(#('The document is being read.'@en, 'Das Dokument wird gelesen.'@de));
-				pages = $document.get(`scriniarius:Document#pages`).size();
-				reading = scriniariusRead($document);
-				{ "pages": $pages, "reading": $reading };
-			}]]></function>
-								<with-result as="read">
-									<with-transaction>
-										<commitMessage>
-											<en>Filed document.</en>
-											<de>Dokument abgelegt.</de>
-										</commitMessage>
-										<execute-script function="if($read['pages'] == $document.get(`scriniarius:Document#pages`).size(), scriniariusFile($document, $read['reading']), $document)"/>
-									</with-transaction>
-									<write-channel
-										clear="true"
-										name="filing"
-									/>
-								</with-result>
-							</start-job>
 						</generic-command>
 						<generic-command key="F8"
 							image="css:bi bi-file-earmark-plus"
@@ -174,6 +155,43 @@
 							</start-job>
 						</generic-command>
 						<generic-command
+							image="css:bi bi-folder-plus"
+							inputs="document, editing"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>New dossier</en>
+								<de>Neue Akte</de>
+							</label>
+							<tooltip>
+								<en>New dossier for this document and all others with the same mark</en>
+								<de>Neue Akte für dieses Dokument und alle anderen mit demselben Kennzeichen</de>
+							</tooltip>
+							<access>
+								<create type="scriniarius:Dossier"/>
+							</access>
+							<executability>
+								<visible-if expr="$document != null and $document.get(`scriniarius:Document#fullText`) != null"/>
+								<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+							</executability>
+							<open-dialog
+								bind-input-to="model"
+								close-on-backdrop="false"
+								dialog-view="scriniarius/dossier-for-document.view.xml"
+							>
+								<bind
+									channel="search"
+									to="markSearch"
+								/>
+							</open-dialog>
+							<start-job
+								cancelable="true"
+								job="markSearch"
+							>
+								<function>scriniariusFoundMarks($document, scriniariusNumbers($document))</function>
+							</start-job>
+						</generic-command>
+						<generic-command
 							clique="more"
 							image="css:bi bi-magic"
 							inputs="document"
@@ -183,13 +201,39 @@
 								<en>File again</en>
 								<de>Erneut ablegen</de>
 							</label>
+							<tooltip>
+								<en>Compare the document with the marks of the dossiers again, without reading it</en>
+								<de>Das Dokument erneut mit den Kennzeichen der Akten vergleichen, ohne es zu lesen</de>
+							</tooltip>
+							<executability>
+								<null-input-disabled/>
+								<disabled-if expr="if($document.get(`scriniarius:Document#fullText`) == null, #('The document was not read yet.'@en, 'Das Dokument wurde noch nicht gelesen.'@de), null)"/>
+							</executability>
+							<with-transaction>
+								<commitMessage>
+									<en>Filed document.</en>
+									<de>Dokument abgelegt.</de>
+								</commitMessage>
+								<execute-script function="scriniariusPlace($document)"/>
+							</with-transaction>
+						</generic-command>
+						<generic-command
+							clique="more"
+							image="css:bi bi-eyeglasses"
+							inputs="document"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Read again</en>
+								<de>Erneut lesen</de>
+							</label>
 							<executability>
 								<null-input-disabled/>
 							</executability>
 							<with-transaction>
 								<commitMessage>
-									<en>Filing the document again.</en>
-									<de>Dokument wird erneut abgelegt.</de>
+									<en>Reading the document again.</en>
+									<de>Dokument wird erneut gelesen.</de>
 								</commitMessage>
 								<execute-script function="$document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`)"/>
 							</with-transaction>
@@ -285,7 +329,7 @@
 						message-expr="$document.get(`scriniarius:Document#filingMessage`)"
 						observed-types="scriniarius:Document"
 						severity="warning"
-						visible-if="$document != null and ($document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#filed` or $document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#duplicate`) and $document.get(`scriniarius:Document#filingMessage`) != null"
+						visible-if="$document != null and ($document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#filed` or $document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#unmatched` or $document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#duplicate`) and $document.get(`scriniarius:Document#filingMessage`) != null"
 					>
 						<title>
 							<en>These dates could not be read. Please enter them yourself.</en>

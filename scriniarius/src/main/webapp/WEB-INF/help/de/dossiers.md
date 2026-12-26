@@ -1,5 +1,5 @@
 ---
-description: Die Seite Akten - Akten und Unterakten anlegen, ein Dokument in mehreren Akten, eine Akte als ZIP-Datei exportieren und löschen.
+description: Die Seite Akten - Akten und Unterakten anlegen, die Kennzeichen, an denen die Ablage ihre Dokumente erkennt, ein Dokument in mehreren Akten, eine Akte als ZIP-Datei exportieren und löschen.
 order: 40
 ---
 
@@ -13,8 +13,8 @@ Wählen Sie eine Akte aus, dann sehen Sie ihre Dokumente, auch die ihrer Unterak
 
 ## Eine Akte anlegen
 
-Sie müssen Akten nicht im Voraus anlegen: Die [Ablage](doc:filing) tut es, wenn sie keine passende findet. Gibt es aber schon
-Akten von Ihnen, benutzt sie diese.
+Am einfachsten geht es von einem Dokument aus: [*Neue Akte*](doc:filing#es-hat-sich-keine-akte-gefunden) zeigt Ihnen dort, woran die
+Akte ihre Dokumente erkennen kann. Ohne Dokument geht es hier:
 
 1. Wählen Sie die Akte aus, zu der die neue gehören soll. Ist keine ausgewählt, kommt die neue auf die oberste Ebene.
 2. Drücken Sie *Neue Akte* und geben Sie einen Namen ein. *Teil von* zeigt, wohin die Akte kommt; Sie können es noch ändern.
@@ -22,6 +22,21 @@ Akten von Ihnen, benutzt sie diese.
 
 Um eine Akte umzubenennen oder zu verschieben, wählen Sie sie aus und dann im Menü *Mehr* über ihren Dokumenten den Befehl *Akte
 bearbeiten*. Ändern Sie *Teil von*, ziehen Unterakten und Dokumente mit um.
+
+## Kennzeichen
+
+An ihren *Kennzeichen* erkennt die Ablage, welche Dokumente zu einer Akte gehören. Ein Kennzeichen hat eine *Nummer*, einen
+*Korrespondenten* oder beides. Die Nummer muss im Dokument stehen; Leerzeichen, Bindestriche und Schrägstriche darin spielen keine
+Rolle. Die *Bezeichnung* ist für Sie, etwa „Zähler“.
+
+- **Ein Kennzeichen genügt.** Wechseln Sie den Anbieter, ergänzen Sie die Nummer des neuen Vertrags, und die Akte läuft weiter.
+- **Die Kennzeichen der übergeordneten Akte gelten mit.** Hat „Haus“ das Kennzeichen „Mühlgasse 1“, nehmen ihre Unterakten nur
+  Dokumente mit dieser Adresse.
+- **Die unterste Akte zählt.** Ein Dokument, das zu „Haus“ und zu „Haus / Strom“ passt, kommt in „Haus / Strom“.
+- **Eine Akte ohne Kennzeichen** bekommt nur, was Sie selbst hineinlegen.
+
+Sie finden die Kennzeichen mit *Akte bearbeiten* im Menü *Mehr* über den Dokumenten. Wählen Sie nach einer Änderung *Alle erneut
+ablegen*, dort und im Eingang.
 
 ## Ein Dokument in mehreren Akten
 

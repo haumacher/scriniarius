@@ -340,6 +340,32 @@ final class FilingFixture {
 		dossiers(area(), paths);
 	}
 
+	/**
+	 * Adds a mark to the dossier of the area with the given path.
+	 *
+	 * @param number
+	 *        <code>null</code> for a mark of the correspondent alone.
+	 * @param correspondent
+	 *        The name of an existing one, <code>null</code> for a mark of the number alone.
+	 */
+	static void mark(TLObject area, String path, String number, String correspondent) {
+		change(root(), """
+			area -> path -> number -> correspondent -> {
+			  dossier = all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#area`) == $area
+			    && $d.get(`scriniarius:Dossier#path`) == $path).singleElement();
+			  mark = new(`scriniarius:Mark`, $dossier);
+			  $mark.set(`scriniarius:Mark#number`, $number);
+			  $mark.set(`scriniarius:Mark#correspondent`, if($correspondent == null, null, all(`scriniarius:Correspondent`)
+			    .filter(c -> $c.get(`scriniarius:Correspondent#area`) == $area && $c.get(`scriniarius:Correspondent#name`) == $correspondent).singleElement()));
+			  $dossier.add(`scriniarius:Dossier#marks`, $mark);
+			}""", area, path, number, correspondent);
+	}
+
+	/** Adds a {@link #mark(TLObject, String, String, String) mark} in the area {@link #AREA}. */
+	static void mark(String path, String number, String correspondent) {
+		mark(area(), path, number, correspondent);
+	}
+
 	/** Creates correspondents with the given names, in one transaction. */
 	static void correspondents(TLObject area, List<String> names) {
 		change(root(), """

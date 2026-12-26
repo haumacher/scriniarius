@@ -5,7 +5,8 @@ documents, payslips, letters.
 
 You scan a paper or upload a file, and the application does the filing. It reads the document, gives
 it a title, recognizes who sent it, what it is about, the amount and the dates that matter, and puts
-it into the right dossier. Nothing has to be sorted by hand.
+it into the right dossier: a dossier knows its documents by a mark you choose once, such as the number of
+a contract.
 
 ## What you can do with it
 
@@ -62,11 +63,11 @@ it. The open object is only a hint: Albert sees everything you have access to, a
 
 ## Duplicates
 
-A document with the same correspondent and reference number as an earlier one, or the same correspondent, date
-and amount, may be the same paper once more. It is described, but gets no dossier: it stays in the inbox as a
-*possible duplicate*. *Open original* shows the earlier document. Then delete the new one, or choose *Not a
-duplicate*: it is filed, and never taken for a duplicate again, not even in another area. A document
-you have put into a dossier yourself stays there.
+A document with the same date and the same amount as an earlier one of the same dossier may be the same
+paper once more. It is described, but gets no dossier: it stays in the inbox as a *possible duplicate*.
+*Open original* shows the earlier document. Then delete the new one, or choose *Not a duplicate*: it is
+filed, and never taken for a duplicate again, not even in another area. A document you have put into a
+dossier yourself stays there.
 
 ## Areas
 

@@ -45,7 +45,7 @@ public class TestFiling extends BasicTestCase {
 		 "keepUntil": null, "summary": "The bill for power in November.", "text": "Invoice INV-4711\\nTotal 84.50 EUR"}""";
 
 	private static final String ASSIGNMENT = """
-		{"dossiers": ["Home / Energy"], "correspondent": "Municipal Utilities Example Town",
+		{"correspondent": "Municipal Utilities Example Town",
 		 "tags": ["energy"], "persons": []}""";
 
 	/** How a model answers that is not held to a schema: the decision between other text. */
@@ -62,10 +62,7 @@ public class TestFiling extends BasicTestCase {
 		_filer = FilingFixture.account("filing-test-filer");
 		FilingFixture.clearArchive();
 		FilingFixture.dossiers(List.of("Home / Energy", "Home / Insurance"));
-		FilingFixture.change(FilingFixture.root(), """
-			all(`scriniarius:Dossier`)
-			  .filter(d -> $d.get(`scriniarius:Dossier#path`) == "Home / Energy")
-			  .foreach(d -> $d.set(`scriniarius:Dossier#description`, "Bills for power and gas"))""");
+		FilingFixture.mark("Home / Energy", "INV-4711", null);
 		FilingFixture.correspondents(List.of("Municipal Utilities Example Town", "Sample Insurance Ltd."));
 		FilingFixture.tags(List.of("energy"));
 		FilingFixture.documents(List.of(
@@ -74,15 +71,14 @@ public class TestFiling extends BasicTestCase {
 	}
 
 	/**
-	 * The model describes the document without tools and without any list, then looks a dossier up
-	 * with a tool of the filing and assigns the document to it: the document lands in the existing
-	 * dossier, and nothing is created.
+	 * The model describes the document without tools and without any list, then looks the correspondent
+	 * up with the tool of the filing. The mark of the dossier decides where the document lands, the
+	 * model is not told of any dossier, and nothing is created.
 	 */
-	public void testAssignLooksUpADossierWithATool() {
-		FilingFixture.awaitIndex();
+	public void testAssignLooksUpANameWithATool() {
 		ScriptedProvider.install((request, turn) -> {
 			if (!request.tools().isEmpty() && turn == 0) {
-				return Reply.of(new ToolCall("call-1", tool(request, "findDossiers"), "{\"query\": \"power\"}"));
+				return Reply.of(new ToolCall("call-1", tool(request, "findNames"), "{\"query\": \"utilities\"}"));
 			}
 			return answer(request);
 		});
@@ -101,18 +97,20 @@ public class TestFiling extends BasicTestCase {
 			describe.systemPrompt().contains("archive"));
 
 		ProviderRequest assign = requests.get(1);
-		assertEquals("The assign step has the four tools of the filing.",
-			Set.of("listDossiers", "findDossiers", "listDocumentsOf", "findNames"),
+		assertEquals("The assign step has the tool of the filing.", Set.of("findNames"),
 			Set.copyOf(assign.tools().stream().map(schema -> bare(schema.name())).toList()));
-		assertTrue(assign.systemPrompt(), assign.systemPrompt().contains("Dossiers (complete):\nHome\nHome / Energy\n"));
+		assertTrue(assign.systemPrompt(), assign.systemPrompt().contains("Correspondents (complete):\nMunicipal Utilities Example Town\n"));
 		assertTrue("The persons are listed by name: " + assign.systemPrompt(),
 			assign.systemPrompt().contains("\n\nPersons:\n")
 				&& assign.systemPrompt().contains("\nfiling-test-filer\n"));
 		String message = assign.messages().toString();
 		assertTrue("The assign step works on the description: " + message,
 			message.contains("Title: Electricity bill November") && message.contains("Invoice INV-4711"));
-		assertTrue("The dossiers of the earlier documents of the sender are told: " + message,
-			message.contains("- Municipal Utilities Example Town: Home / Energy"));
+		assertTrue("The known correspondent that resembles the sender is told: " + message,
+			message.contains("- Municipal Utilities Example Town"));
+		for (ProviderRequest request : requests) {
+			assertFalse("No request tells the dossiers.", (request.systemPrompt() + request.messages()).contains("Home"));
+		}
 
 		// A model server may force a schema on all the model writes, and then no tool is ever called.
 		for (ProviderRequest request : requests) {
@@ -123,15 +121,14 @@ public class TestFiling extends BasicTestCase {
 		assertTrue("The decision is written down: " + writeDown.messages(),
 			writeDown.messages().toString().contains(DECISION));
 		assertFalse("The lists are not sent again: " + writeDown.systemPrompt(),
-			writeDown.systemPrompt().contains("Home"));
+			writeDown.systemPrompt().contains("Municipal"));
 
 		// The guard against a tool name aiChat does not find and skips without a word: the tool ran
-		// and answered the dossier, found by its description.
+		// and answered the correspondent.
 		List<Message> afterTool = requests.get(2).messages();
 		List<Message> results = afterTool.stream().filter(ToolResultMessage.class::isInstance).toList();
 		assertEquals("The tool was called: " + afterTool, 1, results.size());
-		assertTrue("The tool answers the path of the dossier: " + results,
-			results.toString().contains("Home / Energy") && results.toString().contains("Bills for power and gas"));
+		assertTrue("The tool answers the name: " + results, results.toString().contains("Municipal Utilities Example Town"));
 		assertFalse("The tool did not fail: " + results, results.toString().contains("Error"));
 
 		assertEquals("filed", state(document));
@@ -150,11 +147,10 @@ public class TestFiling extends BasicTestCase {
 
 		Map<?, ?> reading = (Map<?, ?>) FilingFixture.run(_filer, "doc -> scriniariusRead($doc)", newDocument());
 
-		assertEquals(Set.of("area", "title", "documentDate", "kind", "correspondent", "dossiers", "persons", "tags", "amount",
+		assertEquals(Set.of("area", "title", "documentDate", "kind", "correspondent", "persons", "tags", "amount",
 			"currency", "reference", "dueDate", "cancellationDate", "expiryDate", "keepUntil", "summary", "text", "hint"),
 			reading.keySet());
 		assertEquals("Municipal Utilities Example Town", reading.get("correspondent"));
-		assertEquals(List.of("Home / Energy"), reading.get("dossiers"));
 		assertEquals("Electricity bill November", reading.get("title"));
 		assertEquals("Describe, assign, write down: an archive that fits into the lists needs no tool.", 3,
 			ScriptedProvider.requests().size());
@@ -183,7 +179,7 @@ public class TestFiling extends BasicTestCase {
 		ScriptedProvider.install((request, turn) -> answer(request));
 		FilingFixture.run(_filer, "area -> sender -> scriniariusAssign($area, { \"sender\": $sender, \"title\": \"Letter\" })", FilingFixture.area(), sender);
 		String message = ScriptedProvider.requests().get(0).messages().toString();
-		return Pattern.compile("^- (.*?): in no dossier", Pattern.MULTILINE).matcher(message).results()
+		return Pattern.compile("^- ([^\\]\n]*)", Pattern.MULTILINE).matcher(message).results()
 			.map(match -> match.group(1)).toList();
 	}
 
@@ -237,7 +233,7 @@ public class TestFiling extends BasicTestCase {
 
 		fileWithPersons(document, List.of("Nobody Unknown"));
 
-		assertEquals("filed", state(document));
+		assertEquals("unmatched", state(document));
 		assertEquals(Set.of(), persons(document));
 		assertEquals(before, FilingFixture.eval(FilingFixture.root(), "all(`Contacts:PersonContact`).size()"));
 	}
@@ -279,7 +275,7 @@ public class TestFiling extends BasicTestCase {
 	private void fileWithPersons(TLObject document, List<String> names) {
 		FilingFixture.change(_filer, """
 			doc -> names -> $doc.scriniariusFile({
-			  "title": "Letter", "kind": "letter", "dossiers": [], "tags": [], "persons": $names
+			  "title": "Letter", "kind": "letter", "tags": [], "persons": $names
 			})""", document, names);
 	}
 
@@ -363,8 +359,8 @@ public class TestFiling extends BasicTestCase {
 		describeAs("""
 			{"title": "Receipt", "documentDate": "2026-12-26", "kind": "receipt", "sender": "null",
 			 "amount": 0.0, "currency": "EUR", "reference": "null", "dueDate": "null", "cancellationDate": " NULL ",
-			 "expiryDate": "", "keepUntil": null, "summary": "A receipt.", "text": "Total 0.00 EUR"}""", """
-			{"dossiers": ["Home / Energy"], "correspondent": "null", "tags": [], "persons": []}""");
+			 "expiryDate": "", "keepUntil": null, "summary": "A receipt.", "text": "INV-4711 Total 0.00 EUR"}""", """
+			{"correspondent": "null", "tags": [], "persons": []}""");
 		TLObject document = newDocument();
 
 		FilingFixture.change(_filer, FILE, document);
@@ -486,6 +482,53 @@ public class TestFiling extends BasicTestCase {
 		FilingFixture.change(_filer, FILE, document);
 
 		assertEquals("filed", state(document));
+	}
+
+	/**
+	 * What was read once is not read again: filing again asks the model nothing, moving to another area
+	 * only for correspondent, tags and persons, and what a person has corrected stays.
+	 */
+	public void testStoredTextIsNotReadAgain() {
+		ScriptedProvider.install((request, turn) -> answer(request));
+		TLObject document = newDocument();
+		FilingFixture.change(_filer, FILE, document);
+		FilingFixture.change(_filer, "doc -> $doc.set(`scriniarius:Document#name`, \"Corrected\")", document);
+
+		ScriptedProvider.install((request, turn) -> answer(request));
+		FilingFixture.change(_filer, "doc -> scriniariusPlace($doc)", document);
+		assertEquals("filed", state(document));
+		assertEquals(0, ScriptedProvider.requests().size());
+
+		TLObject other = FilingFixture.area("Other");
+		FilingFixture.dossiers(other, List.of("There"));
+		FilingFixture.mark(other, "There", "INV-4711", null);
+		FilingFixture.change(_filer, "doc -> area -> scriniariusMove($doc, $area)", document, other);
+		FilingFixture.change(_filer, "doc -> scriniariusFile($doc, scriniariusReadStored($doc))", document);
+
+		assertEquals("Assign and write down, but not describe.", 2, ScriptedProvider.requests().size());
+		assertEquals(List.of("Corrected", "2026-11-27", 84.5, "invoice", "There", "Municipal Utilities Example Town"),
+			FilingFixture.eval(FilingFixture.root(), """
+				doc -> [$doc.get(`scriniarius:Document#name`),
+				  dateFormat("yyyy-MM-dd").format($doc.get(`scriniarius:Document#documentDate`)),
+				  $doc.get(`scriniarius:Document#amount`), $doc.get(`scriniarius:Document#kind`).get(`tl.model:TLClassifier#name`),
+				  label($doc.get(`scriniarius:Document#dossiers`).singleElement()),
+				  label($doc.get(`scriniarius:Document#correspondent`))]""", document));
+	}
+
+	/** The model names the numbers of the stored text; one the text does not have is left out, and one is there once. */
+	public void testNumbersOfADocument() {
+		ScriptedProvider.install((request, turn) -> answer(request));
+		TLObject document = newDocument();
+		FilingFixture.change(_filer, FILE, document);
+
+		ScriptedProvider.install((request, turn) -> Reply.text("""
+			{"numbers": [{"label": "Invoice", "number": "INV-4711"}, {"label": "Made up", "number": "999888"},
+			 {"label": "Invoice no.", "number": "INV-4711"}]}"""));
+		Object numbers = FilingFixture.run(_filer, "doc -> scriniariusNumbers($doc).map(n -> $n[\"label\"] + \" \" + $n[\"number\"])", document);
+
+		assertEquals(List.of("Invoice INV-4711"), numbers);
+		ProviderRequest request = ScriptedProvider.requests().get(0);
+		assertTrue("The model gets the stored text.", request.messages().toString().contains("Total 84.50 EUR"));
 	}
 
 	/** Lets the model give the given answers to the requests describe and write down. */

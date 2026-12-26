@@ -33,12 +33,13 @@ public class TestDuplicates extends BasicTestCase {
 		FilingFixture.clearArchive();
 		_area = FilingFixture.area();
 		FilingFixture.dossiers(List.of("Home"));
+		FilingFixture.mark("Home", "Customer 5550123", null);
 	}
 
 	/** A duplicate is described, but stays in the inbox, and no dossier is created for it. */
 	public void testDuplicateWaitsInTheInbox() {
-		TLObject original = filed("Bill", "Home");
-		TLObject second = filed("Bill once more", "Home", "New top / New matter");
+		TLObject original = filed("Bill");
+		TLObject second = filed("Bill once more");
 
 		assertEquals("duplicate", state(second));
 		assertEquals(original, get(second, "duplicateOf"));
@@ -56,53 +57,56 @@ public class TestDuplicates extends BasicTestCase {
 		assertEquals(List.of("Home"), dossiers(original));
 	}
 
-	/** Without a reference number, the same date and amount make a duplicate. */
+	/** The number of the bill does not count, the date and the amount do. */
 	public void testSameDateAndAmount() {
 		TLObject original = document();
-		file(original, reading("Receipt", null, "Home"));
+		file(original, reading("Receipt", null));
 		TLObject second = document();
-		file(second, reading("Receipt", null, "Home"));
-		TLObject other = document();
-		Map<String, Object> reading = reading("Receipt", null, "Home");
-		reading.put("amount", 1.5);
-		file(other, reading);
-
+		file(second, reading("Receipt", BILL));
 		assertEquals("duplicate", state(second));
 		assertEquals(original, get(second, "duplicateOf"));
-		assertEquals("filed", state(other));
+
+		for (Map.Entry<String, Object> difference : Map.<String, Object> of("amount", 1.5, "documentDate", "2026-11-28").entrySet()) {
+			TLObject other = document();
+			Map<String, Object> reading = reading("Receipt", null);
+			reading.put(difference.getKey(), difference.getValue());
+			file(other, reading);
+			assertEquals(difference.toString(), "filed", state(other));
+		}
 	}
 
 	/** The decision of a person that a document is no duplicate holds for every later filing. */
 	public void testNotADuplicate() {
-		TLObject original = filed("Bill", "Home");
-		TLObject second = filed("Another bill", "Home");
+		TLObject original = filed("Bill");
+		TLObject second = filed("Another bill");
 		assertEquals("duplicate", state(second));
 
 		notDuplicate(second);
-		assertEquals("pending", state(second));
+		assertEquals("The decision files it, without a reading.", "filed", state(second));
 		assertNull(get(second, "duplicateOf"));
+		assertEquals(List.of("Home"), dossiers(second));
 
 		for (int n = 0; n < 2; n++) {
-			file(second, reading("Another bill", BILL, "Home"));
+			file(second, reading("Another bill", BILL));
 			assertEquals("filed", state(second));
 			assertNull(get(second, "duplicateOf"));
 			assertEquals(List.of("Home"), dossiers(second));
 		}
 
 		// Neither does the decision turn the comparison around, nor does it hold for a third document.
-		file(original, reading("Bill", BILL, "Home"));
+		file(original, reading("Bill", BILL));
 		assertEquals("filed", state(original));
 		assertNull(get(original, "duplicateOf"));
 		assertEquals(List.of("Home"), dossiers(original));
-		assertEquals(original, get(filed("Third bill", "Home"), "duplicateOf"));
+		assertEquals(original, get(filed("Third bill"), "duplicateOf"));
 	}
 
 	/** Filing the earlier document again does not make it a duplicate of the later one. */
 	public void testEarlierDocumentIsNoDuplicate() {
-		TLObject original = filed("Bill", "Home");
-		TLObject second = filed("Bill once more", "Home");
+		TLObject original = filed("Bill");
+		TLObject second = filed("Bill once more");
 
-		file(original, reading("Bill", BILL, "Home"));
+		file(original, reading("Bill", BILL));
 
 		assertEquals("filed", state(original));
 		assertNull(get(original, "duplicateOf"));
@@ -111,21 +115,21 @@ public class TestDuplicates extends BasicTestCase {
 
 	/** What a person put into a dossier stays there, also as a duplicate, and is filed. */
 	public void testDuplicateInADossierOfAPerson() {
-		TLObject original = filed("Bill", "Home");
+		TLObject original = filed("Bill");
 		FilingFixture.dossiers(List.of("By hand"));
 		TLObject second = document();
 		putInto(second, "By hand");
 
-		file(second, reading("Bill once more", BILL, "Home", "New"));
+		file(second, reading("Bill once more", BILL));
 
 		assertEquals("filed", state(second));
 		assertEquals(original, get(second, "duplicateOf"));
 		assertEquals(List.of("By hand"), dossiers(second));
 
-		TLObject third = filed("Bill, third time", "Home");
+		TLObject third = filed("Bill, third time");
 		assertEquals("duplicate", state(third));
 		putInto(third, "By hand");
-		file(third, reading("Bill, third time", BILL, "Home"));
+		file(third, reading("Bill, third time", BILL));
 		assertEquals("filed", state(third));
 		assertEquals(List.of("By hand"), dossiers(third));
 	}
@@ -135,13 +139,15 @@ public class TestDuplicates extends BasicTestCase {
 	 * filed goes to the inbox if it is filed again, and not before.
 	 */
 	public void testDuplicateOfAFormerVersion() {
-		TLObject original = filed("Bill", "Home");
+		TLObject original = filed("Bill");
 		TLObject second = document();
-		file(second, reading("Bill once more", "other", "Home"));
+		Map<String, Object> other = reading("Bill once more", BILL);
+		other.put("amount", null);
+		file(second, other);
 		change("d -> original -> $d.set(`scriniarius:Document#duplicateOf`, $original)", second, original);
 		assertEquals(List.of("Home"), dossiers(second));
 
-		file(second, reading("Bill once more", BILL, "Home"));
+		file(second, reading("Bill once more", BILL));
 
 		assertEquals("duplicate", state(second));
 		assertEquals(List.of(), dossiers(second));
@@ -149,31 +155,31 @@ public class TestDuplicates extends BasicTestCase {
 
 	/** A reading that fails marks a possible duplicate as failed as any other document. */
 	public void testFailedReading() {
-		filed("Bill", "Home");
-		TLObject second = filed("Bill once more", "Home");
+		filed("Bill");
+		TLObject second = filed("Bill once more");
 		Map<String, Object> failure = Map.of("error", "No answer");
 
 		file(second, failure);
 		assertEquals("failed", state(second));
 		assertEquals(List.of(), dossiers(second));
 
-		notDuplicate(second);
+		change("d -> $d.set(`scriniarius:Document#notDuplicate`, true)", second);
 		file(second, failure);
 		assertEquals("failed", state(second));
-		file(second, reading("Another bill", BILL, "Home"));
+		file(second, reading("Another bill", BILL));
 		assertEquals("The decision outlives the failure.", "filed", state(second));
 	}
 
 	/** Without its original, a possible duplicate still waits for a decision, and is filed as any other. */
 	public void testOriginalIsDeleted() {
-		TLObject original = filed("Bill", "Home");
-		TLObject second = filed("Bill once more", "Home");
+		TLObject original = filed("Bill");
+		TLObject second = filed("Bill once more");
 
 		change("d -> $d.delete()", original);
 		assertEquals("duplicate", state(second));
 		assertNull(get(second, "duplicateOf"));
 
-		file(second, reading("Bill once more", BILL, "Home"));
+		file(second, reading("Bill once more", BILL));
 		assertEquals("filed", state(second));
 		assertEquals(List.of("Home"), dossiers(second));
 	}
@@ -181,18 +187,20 @@ public class TestDuplicates extends BasicTestCase {
 	/** The original belongs to the former area and is compared anew in the other one; the decision goes along. */
 	public void testMoveToAnotherArea() {
 		TLObject other = FilingFixture.area("Other");
+		FilingFixture.dossiers(other, List.of("There"));
+		FilingFixture.mark(other, "There", "5550123", null);
 		TLObject there = document(other);
-		file(there, reading("Bill there", BILL, "There"));
-		filed("Bill", "Home");
-		TLObject undecided = filed("Undecided", "Home");
-		TLObject decided = filed("Decided", "Home");
+		file(there, reading("Bill there", BILL));
+		filed("Bill");
+		TLObject undecided = filed("Undecided");
+		TLObject decided = filed("Decided");
 		notDuplicate(decided);
 
 		for (TLObject document : List.of(undecided, decided)) {
 			change("d -> area -> scriniariusMove($d, $area)", document, other);
 			assertEquals("pending", state(document));
 			assertNull(get(document, "duplicateOf"));
-			file(document, reading("Moved", BILL, "There"));
+			file(document, reading("Moved", BILL));
 		}
 
 		assertEquals("duplicate", state(undecided));
@@ -203,8 +211,8 @@ public class TestDuplicates extends BasicTestCase {
 
 	/** Who has no access to the area decides nothing about its documents. */
 	public void testDecisionInAForeignArea() {
-		filed("Bill", "Home");
-		TLObject second = filed("Bill once more", "Home");
+		filed("Bill");
+		TLObject second = filed("Bill once more");
 		Person member = FilingFixture.account("duplicate-test-member");
 		FilingFixture.change(FilingFixture.root(), "area -> member -> $area.set(`scriniarius:Area#members`, [$member])", _area, member);
 		try {
@@ -217,9 +225,9 @@ public class TestDuplicates extends BasicTestCase {
 			"d -> $d.get(`scriniarius:Document#filingState`).get(`tl.model:TLClassifier#name`)", second));
 	}
 
-	private TLObject filed(String title, String... dossiers) {
+	private TLObject filed(String title) {
 		TLObject document = document();
-		file(document, reading(title, BILL, dossiers));
+		file(document, reading(title, BILL));
 		return document;
 	}
 
@@ -236,10 +244,10 @@ public class TestDuplicates extends BasicTestCase {
 		return result;
 	}
 
-	private static Map<String, Object> reading(String title, String reference, String... dossiers) {
+	private static Map<String, Object> reading(String title, String reference) {
 		Map<String, Object> result = new HashMap<>(Map.of("title", title, "kind", "invoice", "documentDate", "2026-11-27",
 			"amount", 84.5, "correspondent", "Power Ltd.", "tags", List.of("energy"), "persons", List.of(),
-			"dossiers", List.of(dossiers), "summary", "The bill for power."));
+			"summary", "The bill for power.", "text", "Customer 5550123"));
 		result.put("reference", reference);
 		return result;
 	}

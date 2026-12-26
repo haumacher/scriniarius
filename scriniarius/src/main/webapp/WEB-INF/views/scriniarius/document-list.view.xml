@@ -9,8 +9,8 @@
 	reading that ends after a further page was added is dropped, since the filing of that page
 	follows. While the "dossier" channel holds a dossier, a document added is put into that dossier
 	and stays there: the filing describes it, but adds no dossier. The commands of that dossier are
-	offered: editing it, exporting the listed
-	documents as ZIP file, deleting it.
+	offered: editing it, exporting the listed documents as ZIP file, deleting it. All listed
+	documents can be compared with the marks of the dossiers again, without reading them.
 -->
 <view>
 	<channels>
@@ -35,6 +35,32 @@
 			<de>Dokumente</de>
 		</title>
 		<commands>
+			<generic-command
+				clique="more"
+				image="css:bi bi-magic"
+				inputs="rows"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>File all again</en>
+					<de>Alle erneut ablegen</de>
+				</label>
+				<tooltip>
+					<en>Compare all documents of this list with the marks of the dossiers again, without reading them. What a person put into a dossier stays there.</en>
+					<de>Alle Dokumente dieser Liste erneut mit den Kennzeichen der Akten vergleichen, ohne sie zu lesen. Was eine Person in eine Akte gelegt hat, bleibt dort.</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$rows != null and !$rows.isEmpty()"/>
+				</executability>
+				<confirm expr="#('File all documents shown again ({0})? Each leaves the dossiers the filing has chosen before and goes where a mark fits, else to the inbox.'@en, 'Alle angezeigten Dokumente ({0}) erneut ablegen? Jedes verlässt die Akten, die die Ablage bisher gewählt hat, und kommt dorthin, wo ein Kennzeichen passt, sonst in den Eingang.'@de).fill($rows.size())"/>
+				<with-transaction>
+					<commitMessage>
+						<en>Filed the documents again.</en>
+						<de>Dokumente erneut abgelegt.</de>
+					</commitMessage>
+					<execute-script function="scriniariusPlaceAll($rows)"/>
+				</with-transaction>
+			</generic-command>
 			<generic-command key="F2"
 				image="css:bi bi-printer"
 				inputs="scanner, area, dossier"

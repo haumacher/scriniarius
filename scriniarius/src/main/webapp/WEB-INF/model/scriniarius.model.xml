@@ -136,6 +136,12 @@
 						<color role="success"/>
 					</annotations>
 				</classifier>
+				<!-- No dossier has a mark that fits the document: it stays in the inbox. -->
+				<classifier name="unmatched">
+					<annotations>
+						<color role="warning"/>
+					</annotations>
+				</classifier>
 				<!-- The filing takes the document for a duplicate of an earlier one and leaves it in the inbox. -->
 				<classifier name="duplicate">
 					<annotations>
@@ -230,6 +236,18 @@
 							</storage-algorithm>
 						</annotations>
 					</property>
+					<!-- What the filing knows the documents of the dossier by: one of the marks has to fit. -->
+					<reference name="marks"
+						composite="true"
+						kind="forwards"
+						multiple="true"
+						ordered="true"
+						type="Mark"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+						</annotations>
+					</reference>
 					<property name="from"
 						type="tl.core:Date"
 					/>
@@ -250,6 +268,59 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</reference>
+				</attributes>
+			</class>
+
+			<!--
+				What a document has to have to belong to a dossier: a number in its text, a correspondent,
+				or both.
+			-->
+			<class name="Mark">
+				<annotations>
+					<main-properties properties="label,number,correspondent"/>
+				</annotations>
+				<attributes>
+					<!-- What the number is called on the documents, e.g. "Meter". -->
+					<property name="label"
+						type="tl.core:String"
+					/>
+					<!-- As it is written on a document; spaces, hyphens and slashes in it do not matter. -->
+					<property name="number"
+						type="tl.core:String"
+					/>
+					<reference name="correspondent"
+						kind="forwards"
+						type="Correspondent"
+					>
+						<annotations>
+							<options>
+								<options-by-expression function="self -> { area = $self.container().get(`scriniarius:Dossier#area`); all(`scriniarius:Correspondent`).filter(x -> $area == null || $x.get(`scriniarius:Correspondent#area`) == $area).sort((x -> $x.get(`scriniarius:Correspondent#name`)).comparator()); }"/>
+							</options>
+						</annotations>
+					</reference>
+				</attributes>
+			</class>
+
+			<!-- A number or correspondent of a document, offered as mark of a new dossier. Only shown, never stored. -->
+			<class name="FoundMark">
+				<attributes>
+					<property name="label"
+						type="tl.core:String"
+					/>
+					<property name="value"
+						type="tl.core:String"
+					/>
+					<!-- How many documents of the area it fits, the one it is taken from included. -->
+					<property name="documents"
+						type="tl.core:Integer"
+					/>
+					<property name="number"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
 				</attributes>
 			</class>
 
@@ -436,6 +507,16 @@
 						type="Dossier"
 					>
 						<annotations>
+							<!-- "No dossier found" holds for a document in no dossier only, whoever puts it into one or takes it out. -->
+							<change-handlers>
+								<handler without-security="true">
+									<changed><![CDATA[document -> attribute -> before -> now -> {
+  state = $document.get(`scriniarius:Document#filingState`);
+  if($state == `scriniarius:FilingState#unmatched` && !$now.isEmpty(), $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#filed`));
+  if($state == `scriniarius:FilingState#filed` && $now.isEmpty(), $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#unmatched`));
+}]]></changed>
+								</handler>
+							</change-handlers>
 							<constraints>
 								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
 							</constraints>

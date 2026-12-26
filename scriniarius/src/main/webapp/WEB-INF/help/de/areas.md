@@ -30,7 +30,7 @@ Die Seite *Scanner* ist in allen Bereichen gleich, und [Albert](doc:albert) kenn
 2. Wählen Sie den *Bereich* und drücken Sie *Verschieben*.
 
 Das Dokument verlässt seine Akten und verliert Korrespondent und Schlagwörter, denn sie gehören zum bisherigen Bereich. Im anderen
-Bereich wird es neu gelesen und [abgelegt](doc:filing). Gibt es dort dieselbe Datei schon, wird das Dokument nicht verschoben, und
+Bereich wird es neu [abgelegt](doc:filing). Gibt es dort dieselbe Datei schon, wird das Dokument nicht verschoben, und
 eine Meldung sagt es Ihnen.
 
 Akten, Korrespondenten und Schlagwörter lassen sich nicht in einen anderen Bereich verschieben.

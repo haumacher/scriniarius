@@ -226,8 +226,10 @@ public class TestAreas extends BasicTestCase {
 	public void testFilingKeepsToTheArea() {
 		FilingFixture.dossiers(_shared, List.of("Gehalt"));
 		FilingFixture.dossiers(_annas, List.of("Gehalt"));
+		FilingFixture.mark(_shared, "Gehalt", "4711", null);
+		FilingFixture.mark(_annas, "Gehalt", "4711", null);
 		TLObject document = upload(_anna, _annas, "Payslip");
-		scriptModel("{\"dossiers\": [\"Gehalt\"], \"correspondent\": \"Correspondent Archiv\", \"tags\": [\"Tag Archiv\"], \"persons\": []}");
+		scriptModel("{\"correspondent\": \"Correspondent Archiv\", \"tags\": [\"Tag Archiv\"], \"persons\": []}");
 
 		change(_anna, FILE, document);
 
@@ -245,7 +247,7 @@ public class TestAreas extends BasicTestCase {
 
 		boolean ownNamed = false;
 		for (var request : ScriptedProvider.requests()) {
-			ownNamed |= request.systemPrompt().contains("Dossier Home of Anna");
+			ownNamed |= request.systemPrompt().contains("Correspondent Home of Anna");
 			// The last request repeats the answer of the model, which names the others itself.
 			if (!request.tools().isEmpty() || !request.messages().toString().contains("Correspondent Archiv\"")) {
 				String sent = request.systemPrompt() + request.messages();
@@ -272,6 +274,7 @@ public class TestAreas extends BasicTestCase {
 	 * and is filed anew with what there is in the other area.
 	 */
 	public void testMovedDocumentIsFiledAnew() {
+		FilingFixture.mark(_annas, "Dossier Home of Anna / Below", "4711", null);
 		TLObject document = upload(_anna, _shared, "Moved");
 		TLObject original = one("Document", _shared);
 		TLObject duplicate = upload(_anna, _shared, "Duplicate");
@@ -303,7 +306,7 @@ public class TestAreas extends BasicTestCase {
 		change(_anna, "doc -> reading -> scriniariusFile($doc, $reading)", document, reading);
 		assertEquals("What was read for the former area is not used.", "pending", state(document));
 
-		scriptModel("{\"dossiers\": [\"Dossier Home of Anna / Below\"], \"tags\": [], \"persons\": []}");
+		scriptModel("{\"tags\": [], \"persons\": []}");
 		change(_anna, FILE, document);
 		assertEquals("filed", state(document));
 		assertEquals(List.of("Dossier Home of Anna / Below"), eval(_anna, PATHS, document));
@@ -428,10 +431,10 @@ public class TestAreas extends BasicTestCase {
 		});
 		Object reading = eval(_anna, "doc -> scriniariusRead($doc)", document);
 		change(_anna, "x -> area -> scriniariusMove($x, $area)", document, _annas);
-		scriptModel("{\"dossiers\": [\"Dossier Home of Anna / Below\"], \"tags\": [], \"persons\": []}");
+		scriptModel("{\"tags\": [], \"persons\": []}");
 		change(_anna, FILE, document);
 		change(_anna, "doc -> reading -> scriniariusFile($doc, $reading)", document, reading);
-		assertEquals("filed", state(document));
+		assertEquals("unmatched", state(document));
 	}
 
 	/** Changes that may be refused; what counts is what they leave. */
@@ -449,7 +452,7 @@ public class TestAreas extends BasicTestCase {
 	private static void scriptModel(String assignment) {
 		ScriptedProvider.install((request, turn) -> Reply.text(
 			!request.tools().isEmpty() || request.messages().toString().contains(assignment) ? assignment
-				: "{\"readable\": true, \"title\": \"A payslip\", \"kind\": \"payslip\", \"summary\": \"Pay.\", \"text\": \"Pay\"}"));
+				: "{\"readable\": true, \"title\": \"A payslip\", \"kind\": \"payslip\", \"summary\": \"Pay.\", \"text\": \"Pay 4711\"}"));
 	}
 
 	private static TLObject upload(Person user, TLObject area, String content) {
