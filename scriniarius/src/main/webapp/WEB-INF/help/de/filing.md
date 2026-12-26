@@ -12,7 +12,7 @@ Navigation. Im besten Fall ist er leer: Ein Dokument bleibt nur hier, bis es abg
 
 Ein Sprachmodell liest jedes neue Dokument. Dem, was darin steht, entnimmt es
 
-- den Titel, das Datum, die Art und eine kurze Zusammenfassung,
+- den Titel, das Datum (nennt das Dokument nur den Monat, dessen ersten Tag), die Art und eine kurze Zusammenfassung,
 - den Betrag, die [Nummern](doc:documents#die-nummern-eines-dokuments) und die [Termine](doc:dates), etwa wann eine Zahlung fällig ist,
 - den [Korrespondenten](doc:correspondents), also von wem es kommt, die Personen, die es betrifft, und
   [Schlagwörter](doc:tags).
