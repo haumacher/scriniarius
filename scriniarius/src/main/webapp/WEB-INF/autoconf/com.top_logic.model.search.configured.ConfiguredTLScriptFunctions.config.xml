@@ -151,22 +151,30 @@
   stated = name -> scriniariusStated($described[$name]);
   /*
    * Some models write a date as the document does, "27.11.2026", whatever the schema says. A date stays a
-   * text here, written YYYY-MM-DD, but one that cannot be read is an error of the reading. A date with
-   * slashes is not read: whether the day or the month comes first differs by country.
+   * text here, written YYYY-MM-DD. What cannot be read as a date is left out and told in the hint: it is no
+   * reason to lose the rest of the reading. A date with slashes is not read, since whether the day or the
+   * month comes first differs by country.
    */
   dayFirst = regex("^([0-9]{1,2})[.] ?([0-9]{1,2})[.] ?([0-9]{4})$");
+  time = regex("T.*$");
+  zeros = regex("-0");
   date = name -> {
     text = $stated($name);
-    value = if($text == null, null, $dayFirst.regexReplace($text.trim(), "$3-$2-$1"));
-    if($value == null, null, {
+    if($text == null, null, {
+      value = $time.regexReplace($dayFirst.regexReplace($text.trim(), "$3-$2-$1"), "");
+      day = try(dateFormat("yyyy-MM-dd").format(dateFormat("yyyy-MM-dd").parse($value)), msg -> null);
       /* The format reads the month 27 as one of a later year: only a date that is written the same again is one. */
-      day = dateFormat("yyyy-MM-dd").format(dateFormat("yyyy-MM-dd").parse($value));
-      plain = regex("-0");
-      if($plain.regexReplace($day, "-") != $plain.regexReplace(regex("T.*$").regexReplace($value, ""), "-"),
-        throw(#('The language model gave a date that does not exist: {0}'@en, 'Das Sprachmodell hat ein Datum angegeben, das es nicht gibt: {0}'@de).fill($text)));
-      $day;
+      if($day != null && $zeros.regexReplace($day, "-") == $zeros.regexReplace($value, "-"), $day, null);
     });
   };
+  unread = [
+    { "name": "documentDate", "label": #('Date'@en, 'Datum'@de) },
+    { "name": "dueDate", "label": #('Due'@en, 'Fällig'@de) },
+    { "name": "cancellationDate", "label": #('Cancel by'@en, 'Kündigen bis'@de) },
+    { "name": "expiryDate", "label": #('Expires'@en, 'Läuft ab'@de) },
+    { "name": "keepUntil", "label": #('Keep until'@en, 'Aufbewahren bis'@de) }
+  ].filter(entry -> $stated($entry["name"]) != null && $date($entry["name"]) == null)
+    .map(entry -> toString($entry["label"]) + ": " + $stated($entry["name"]));
   {
     "title": $described["title"],
     "documentDate": $date("documentDate"),
@@ -180,7 +188,8 @@
     "expiryDate": $date("expiryDate"),
     "keepUntil": $date("keepUntil"),
     "summary": $stated("summary"),
-    "text": $text
+    "text": $text,
+    "hint": if($unread.isEmpty(), null, $unread.join(", "))
   };
 }]]></implementation>
 					</configured-script>
@@ -583,7 +592,8 @@ Propose a new dossier, a new correspondent or a new tag only if its list is comp
     "expiryDate": $description["expiryDate"],
     "keepUntil": $description["keepUntil"],
     "summary": $description["summary"],
-    "text": $description["text"]
+    "text": $description["text"],
+    "hint": $description["hint"]
   };
 }]]></implementation>
 					</configured-script>
@@ -693,7 +703,7 @@ Propose a new dossier, a new correspondent or a new tag only if its list is comp
   $document.set(`scriniarius:Document#fullText`, $reading["text"]);
   $document.set(`scriniarius:Document#duplicateOf`, $earlier);
   $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#filed`);
-  $document.set(`scriniarius:Document#filingMessage`, null);
+  $document.set(`scriniarius:Document#filingMessage`, $reading["hint"]);
   $document;
 })]]></implementation>
 					</configured-script>

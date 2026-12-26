@@ -150,7 +150,7 @@ public class TestFiling extends BasicTestCase {
 		Map<?, ?> reading = (Map<?, ?>) FilingFixture.run(_filer, "doc -> scriniariusRead($doc)", newDocument());
 
 		assertEquals(Set.of("title", "documentDate", "kind", "correspondent", "dossiers", "persons", "tags", "amount",
-			"currency", "reference", "dueDate", "cancellationDate", "expiryDate", "keepUntil", "summary", "text"),
+			"currency", "reference", "dueDate", "cancellationDate", "expiryDate", "keepUntil", "summary", "text", "hint"),
 			reading.keySet());
 		assertEquals("Municipal Utilities Example Town", reading.get("correspondent"));
 		assertEquals(List.of("Home / Energy"), reading.get("dossiers"));
@@ -305,24 +305,34 @@ public class TestFiling extends BasicTestCase {
 			  .map(date -> dateFormat("yyyy-MM-dd").format($date))""", document));
 	}
 
-	/** A date with a month that does not exist is not turned into another date. */
-	public void testDateWithoutSuchAMonthFailsTheFiling() {
-		describeAs(DESCRIPTION.replace("2026-12-11", "11.27.2026"), ASSIGNMENT);
+	/**
+	 * What cannot be read as a date is left empty and named at the document, which is filed with
+	 * everything else; filing it again with readable dates removes the message.
+	 */
+	public void testDocumentIsFiledWithoutUnreadableDates() {
+		describeAs(DESCRIPTION.replace("2026-12-11", "in two weeks")
+			.replace("\"expiryDate\": null", "\"expiryDate\": \"11.27.2026\""), ASSIGNMENT);
 		TLObject document = newDocument();
 
 		FilingFixture.change(_filer, FILE, document);
 
-		assertFailed(document, "11.27.2026");
+		assertEquals("filed", state(document));
+		assertEquals(List.of("Electricity bill November", "2026-11-27", true, true), FilingFixture.eval(FilingFixture.root(), """
+			doc -> [$doc.get(`scriniarius:Document#name`),
+			  dateFormat("yyyy-MM-dd").format($doc.get(`scriniarius:Document#documentDate`)),
+			  $doc.get(`scriniarius:Document#dueDate`) == null, $doc.get(`scriniarius:Document#expiryDate`) == null]""", document));
+		String hint = message(document);
+		assertTrue(hint, hint.contains("in two weeks") && hint.contains("11.27.2026") && !hint.contains("2026-11-27"));
+
+		ScriptedProvider.install((request, turn) -> answer(request));
+		FilingFixture.change(_filer, FILE, document);
+
+		assertNull(message(document));
 	}
 
-	/** A date that is none fails the filing with a message at the document, instead of an error of the job. */
-	public void testUnreadableDateFailsTheFiling() {
-		describeAs(DESCRIPTION.replace("2026-12-11", "in two weeks"), ASSIGNMENT);
-		TLObject document = newDocument();
-
-		FilingFixture.change(_filer, FILE, document);
-
-		assertFailed(document, "in two weeks");
+	private static String message(TLObject document) {
+		return (String) FilingFixture.eval(FilingFixture.root(),
+			"doc -> $doc.get(`scriniarius:Document#filingMessage`)", document);
 	}
 
 	/**
@@ -370,8 +380,7 @@ public class TestFiling extends BasicTestCase {
 
 	private void assertFailed(TLObject document, String reason) {
 		assertEquals("failed", state(document));
-		String message = (String) FilingFixture.eval(FilingFixture.root(),
-			"doc -> $doc.get(`scriniarius:Document#filingMessage`)", document);
+		String message = message(document);
 		assertTrue("The document tells why: " + message, message != null && message.contains(reason));
 	}
 
