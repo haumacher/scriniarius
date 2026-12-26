@@ -107,12 +107,12 @@
     "summary": { "type": "string" },
     "text": { "type": "string" }
   };
-  instructions = """You file the papers of a private household. Read the attached document and describe it as JSON.
+  instructions = """Read the attached document and describe it as JSON.
 
-- title: a short title a person would search for. summary: two or three sentences. Write both in the language of the document.
+- title: a short title a person would search for. summary: what the document says, in at most three sentences: only what is written in it, nothing about these instructions and no remark on who it may be for. Write both in the language of the document.
 - text: the complete text of the document, line by line as it is written.
 - documentDate: the date written on the document.
-- sender: who the document comes from (a company, an authority, a person outside the household), named as it is written on the document.
+- sender: who the document comes from (a company, an authority, a person), named as it is written on the document.
 - amount and currency: the total to pay or paid, the currency as ISO code.
 - reference: the invoice, policy, contract or customer number the sender uses.
 - dueDate: when a payment or an answer is due. cancellationDate: the last day to give notice. expiryDate: when the document loses its validity. keepUntil: the day until which it should be kept for legal or practical reasons, if that is clear.
