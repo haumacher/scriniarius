@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog asking a user with access to several areas for the one whose inbox an app is connected
+	to, before the dialog connecting it (webdav/connect.view.xml) opens.
+-->
+<view>
+	<channels>
+		<channel name="chosen"
+			init="scriniariusArea()"
+		/>
+	</channels>
+	<window width="460px">
+		<title>
+			<en>Connect ScanMe</en>
+			<de>ScanMe verbinden</de>
+		</title>
+		<inset>
+			<stack gap="default">
+				<text>
+					<label>
+						<en>What is scanned with the app arrives in the inbox of this area and is filed there.</en>
+						<de>Was mit der App gescannt wird, kommt im Eingang dieses Bereichs an und wird dort abgelegt.</de>
+					</label>
+				</text>
+				<value-input
+					mandatory="true"
+					type="scriniarius:Area"
+					value="chosen"
+				>
+					<label>
+						<en>Area</en>
+						<de>Bereich</de>
+					</label>
+					<options>scriniariusAreas()</options>
+				</value-input>
+			</stack>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button>
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-arrow-right"
+					inputs="chosen"
+				>
+					<label>
+						<en>Next</en>
+						<de>Weiter</de>
+					</label>
+					<executability>
+						<null-input-disabled/>
+					</executability>
+					<close-dialog/>
+					<execute-script function="{'folder': objectId($chosen) + '/inbox', 'label': 'Scriniarius ' + $chosen.get(`scriniarius:Area#name`)}">
+						<with-result>
+							<open-dialog
+								bind-input-to="model"
+								dialog-view="webdav/connect.view.xml"
+							/>
+						</with-result>
+					</execute-script>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

@@ -4,7 +4,8 @@
 	The application shell of tl-layout-view, extended by a same-path overlay naming the application in
 	the app bar and the header of the sidebar; the footer of the sidebar keeps the TopLogic credit.
 	The sidebar items leading to the pages of the application stand in the application section of
-	the shell.
+	the shell. The pages show one area of the archive, which a user with access to several chooses in
+	the header of the sidebar, in place of the name of the application.
 
 	The item "albert" shows the chat page of the assistant Albert that tl-chat ships
 	(tl-chat/albert.view.xml). To change the page, write a same-path overlay
@@ -12,20 +13,76 @@
 -->
 <view xmlns:config="http://www.top-logic.com/ns/config/6.0">
 	<channels>
-		<!-- The number of documents in no dossier, the badge of the "unfiled" item. -->
+		<!-- The areas the user has access to, by name. -->
+		<derived-channel name="areas"
+			expr="scriniariusAreas()"
+			observed-types="scriniarius:Area"
+		/>
+		<!-- The area all pages show: the one chosen in the header of the sidebar. -->
+		<channel name="area"
+			init="scriniariusArea()"
+			observed-types="scriniarius:Area, scriniarius:AreaPreference"
+		/>
+		<!-- The area picked in the header, until its command has made it the one shown. -->
+		<channel name="pickedArea"
+			init="$area"
+			inputs="area"
+		/>
+		<!-- The number of documents of the area in no dossier, the badge of the "unfiled" item. -->
 		<derived-channel name="unfiledCount"
-			expr="all(`scriniarius:Document`).filter(d -> $d.get(`scriniarius:Document#dossiers`).isEmpty()).size()"
+			expr="$area.get(`scriniarius:Area#documents`).filter(d -> $d.get(`scriniarius:Document#dossiers`).isEmpty()).size()"
+			inputs="area"
 			observed-types="scriniarius:Document"
 		/>
 	</channels>
 	<sidebar config:ref="sidebar">
 		<header config:override="true">
-			<text>
-				<label>
-					<en>Scriniarius</en>
-					<de>Scriniarius</de>
-				</label>
-			</text>
+			<switch input="areas">
+				<case test="$areas.size() > 1">
+					<value-input
+						label-position="hide-label"
+						mandatory="true"
+						type="scriniarius:Area"
+						value="pickedArea"
+					>
+						<label>
+							<en>Area</en>
+							<de>Bereich</de>
+						</label>
+						<inputs>
+							<input channel="areas"/>
+						</inputs>
+						<options>$areas</options>
+						<!--
+							Writing the area asks about unsaved changes on a page. If the user cancels there, the
+							former area stays, and is shown in the header again.
+						-->
+						<on-submit>
+							<write-channel name="area"/>
+							<with-transaction>
+								<commitMessage>
+									<en>Chose an area.</en>
+									<de>Bereich gewählt.</de>
+								</commitMessage>
+								<execute-script function="scriniariusChooseArea($area)"
+									inputs="area"
+								/>
+								<with-result>
+									<write-channel name="pickedArea"/>
+								</with-result>
+							</with-transaction>
+						</on-submit>
+					</value-input>
+				</case>
+				<default>
+					<text>
+					<label>
+						<en>Scriniarius</en>
+						<de>Scriniarius</de>
+					</label>
+				</text>
+				</default>
+			</switch>
 		</header>
 		<header-collapsed config:override="true">
 			<text>
@@ -45,7 +102,19 @@
 						<en>Unfiled</en>
 						<de>Nicht abgelegt</de>
 					</label>
-					<view-ref view="scriniarius/unfiled.view.xml"/>
+					<switch input="area">
+						<case test="$area != null">
+							<view-ref view="scriniarius/unfiled.view.xml">
+								<bind
+									channel="area"
+									to="area"
+								/>
+							</view-ref>
+						</case>
+						<default>
+							<view-ref view="scriniarius/no-area.view.xml"/>
+						</default>
+					</switch>
 				</nav-item>
 				<nav-item id="dossiers"
 					icon="css:bi bi-folder2-open"
@@ -54,7 +123,19 @@
 						<en>Dossiers</en>
 						<de>Akten</de>
 					</label>
-					<view-ref view="scriniarius/dossiers.view.xml"/>
+					<switch input="area">
+						<case test="$area != null">
+							<view-ref view="scriniarius/dossiers.view.xml">
+								<bind
+									channel="area"
+									to="area"
+								/>
+							</view-ref>
+						</case>
+						<default>
+							<view-ref view="scriniarius/no-area.view.xml"/>
+						</default>
+					</switch>
 				</nav-item>
 				<nav-item id="documents"
 					icon="css:bi bi-files"
@@ -63,7 +144,19 @@
 						<en>Documents</en>
 						<de>Dokumente</de>
 					</label>
-					<view-ref view="scriniarius/documents.view.xml"/>
+					<switch input="area">
+						<case test="$area != null">
+							<view-ref view="scriniarius/documents.view.xml">
+								<bind
+									channel="area"
+									to="area"
+								/>
+							</view-ref>
+						</case>
+						<default>
+							<view-ref view="scriniarius/no-area.view.xml"/>
+						</default>
+					</switch>
 				</nav-item>
 				<nav-item id="deadlines"
 					icon="css:bi bi-calendar-event"
@@ -72,7 +165,19 @@
 						<en>Dates</en>
 						<de>Termine</de>
 					</label>
-					<view-ref view="scriniarius/deadlines.view.xml"/>
+					<switch input="area">
+						<case test="$area != null">
+							<view-ref view="scriniarius/deadlines.view.xml">
+								<bind
+									channel="area"
+									to="area"
+								/>
+							</view-ref>
+						</case>
+						<default>
+							<view-ref view="scriniarius/no-area.view.xml"/>
+						</default>
+					</switch>
 				</nav-item>
 				<nav-item id="duplicates"
 					icon="css:bi bi-copy"
@@ -81,7 +186,19 @@
 						<en>Duplicates</en>
 						<de>Duplikate</de>
 					</label>
-					<view-ref view="scriniarius/duplicates.view.xml"/>
+					<switch input="area">
+						<case test="$area != null">
+							<view-ref view="scriniarius/duplicates.view.xml">
+								<bind
+									channel="area"
+									to="area"
+								/>
+							</view-ref>
+						</case>
+						<default>
+							<view-ref view="scriniarius/no-area.view.xml"/>
+						</default>
+					</switch>
 				</nav-item>
 				<nav-item id="correspondents"
 					icon="css:bi bi-building"
@@ -90,7 +207,19 @@
 						<en>Correspondents</en>
 						<de>Korrespondenten</de>
 					</label>
-					<view-ref view="scriniarius/correspondents.view.xml"/>
+					<switch input="area">
+						<case test="$area != null">
+							<view-ref view="scriniarius/correspondents.view.xml">
+								<bind
+									channel="area"
+									to="area"
+								/>
+							</view-ref>
+						</case>
+						<default>
+							<view-ref view="scriniarius/no-area.view.xml"/>
+						</default>
+					</switch>
 				</nav-item>
 				<nav-item id="tags"
 					icon="css:bi bi-tags"
@@ -99,7 +228,19 @@
 						<en>Tags</en>
 						<de>Schlagwörter</de>
 					</label>
-					<view-ref view="scriniarius/tags.view.xml"/>
+					<switch input="area">
+						<case test="$area != null">
+							<view-ref view="scriniarius/tags.view.xml">
+								<bind
+									channel="area"
+									to="area"
+								/>
+							</view-ref>
+						</case>
+						<default>
+							<view-ref view="scriniarius/no-area.view.xml"/>
+						</default>
+					</switch>
 				</nav-item>
 				<nav-item id="scanners"
 					icon="css:bi bi-printer"

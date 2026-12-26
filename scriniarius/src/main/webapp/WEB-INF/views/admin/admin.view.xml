@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	Overlay contributing the view "Areas" to the section "Access control" of the administration
+	(tl-layout-view): the areas of the archive and who has access to each.
+-->
+<view xmlns:config="http://www.top-logic.com/ns/config/6.0">
+	<tab-bar config:ref="access-control-views">
+		<tabs>
+			<tab id="areas"
+				config:operation="add"
+				config:position="after"
+				config:reference="access-tokens"
+			>
+				<label>
+					<en>Areas</en>
+					<de>Bereiche</de>
+				</label>
+				<access-control operation="Administration"/>
+				<view-ref view="scriniarius/areas.view.xml"/>
+			</tab>
+		</tabs>
+	</tab-bar>
+</view>

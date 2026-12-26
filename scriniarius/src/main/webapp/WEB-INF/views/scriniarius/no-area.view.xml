@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- What a user without access to any area sees in place of the pages showing one. -->
+<view>
+	<inset>
+		<alert severity="info">
+			<title>
+				<en>No area</en>
+				<de>Kein Bereich</de>
+			</title>
+			<message>
+				<en>You have no access to any area of the archive. An administrator can make you a member of one.</en>
+				<de>Sie haben auf keinen Bereich des Archivs Zugriff. Ein Administrator kann Sie als Mitglied in einen Bereich aufnehmen.</de>
+			</message>
+		</alert>
+	</inset>
+</view>

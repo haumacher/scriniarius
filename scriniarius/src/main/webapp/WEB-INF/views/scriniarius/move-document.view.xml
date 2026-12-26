@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog moving the document in the "model" channel to another area, where it is read and filed
+	again. The document is gone from the current area then, so the "document" channel is emptied. The
+	filing goes on after the dialog is closed, so its "filing" channel is one of the opening view.
+-->
+<view>
+	<channels>
+		<channel name="model"/>
+		<channel name="document"/>
+		<channel name="target"/>
+		<channel name="filing"/>
+	</channels>
+	<window width="480px">
+		<title>
+			<en>Move to another area</en>
+			<de>In anderen Bereich verschieben</de>
+		</title>
+		<inset>
+			<stack gap="default">
+				<text>
+					<label>
+						<en>The document leaves its dossiers and loses its correspondent and its tags, which belong to this area. It is then read and filed again in the other area.</en>
+						<de>Das Dokument verlässt seine Akten und verliert Korrespondent und Schlagwörter, denn sie gehören zu diesem Bereich. Danach wird es im anderen Bereich neu gelesen und abgelegt.</de>
+					</label>
+				</text>
+				<value-input
+					mandatory="true"
+					type="scriniarius:Area"
+					value="target"
+				>
+					<label>
+						<en>Area</en>
+						<de>Bereich</de>
+					</label>
+					<inputs>
+						<input channel="model"/>
+					</inputs>
+					<options>scriniariusAreas().filter(a -> $a != $model.get(`scriniarius:Document#area`))</options>
+				</value-input>
+			</stack>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button>
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-box-arrow-right"
+					inputs="target, model"
+				>
+					<label>
+						<en>Move</en>
+						<de>Verschieben</de>
+					</label>
+					<executability>
+						<null-input-disabled/>
+					</executability>
+					<with-transaction>
+						<commitMessage>
+							<en>Moved the document to another area.</en>
+							<de>Dokument in einen anderen Bereich verschoben.</de>
+						</commitMessage>
+						<execute-script function="scriniariusMove($model, $target)"/>
+						<with-result as="moved">
+							<write-channel
+								clear="true"
+								name="document"
+							/>
+							<close-dialog/>
+							<notify expr="#('The document is now in the area &quot;{0}&quot;.'@en, 'Das Dokument liegt jetzt im Bereich „{0}“.'@de).fill($target)"/>
+							<start-job job="filing">
+								<function><![CDATA[{
+	pages = $moved.get(`scriniarius:Document#pages`).size();
+	reading = scriniariusRead($moved);
+	{ "pages": $pages, "reading": $reading };
+}]]></function>
+								<with-result as="read">
+									<with-transaction>
+										<commitMessage>
+											<en>Filed document.</en>
+											<de>Dokument abgelegt.</de>
+										</commitMessage>
+										<execute-script function="if($read['pages'] == $moved.get(`scriniarius:Document#pages`).size(), scriniariusFile($moved, $read['reading']), $moved)"/>
+									</with-transaction>
+								</with-result>
+							</start-job>
+						</with-result>
+					</with-transaction>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

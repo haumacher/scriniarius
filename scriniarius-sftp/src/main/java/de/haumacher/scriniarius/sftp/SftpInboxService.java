@@ -11,7 +11,6 @@ import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -24,6 +23,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+
+import jakarta.servlet.http.HttpServletResponse;
 
 import org.apache.sshd.common.AttributeRepository.AttributeKey;
 import org.apache.sshd.common.SshConstants;
@@ -61,6 +62,9 @@ import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.knowledge.wrap.person.PersonManager;
 import com.top_logic.model.TLObject;
+import com.top_logic.model.search.expr.ScriptAbort;
+import com.top_logic.model.search.expr.config.dom.Expr;
+import com.top_logic.model.search.expr.query.QueryExecutor;
 import com.top_logic.util.Resources;
 import com.top_logic.util.TLContextManager;
 import com.top_logic.util.model.ModelService;
@@ -162,12 +166,14 @@ public class SftpInboxService extends ConfiguredManagedClass<SftpInboxService.Co
 		String getPort();
 
 		/**
-		 * The folder of the file access the files are added to: the names of the folders from the
-		 * top folder down, separated by <code>/</code>. A folder that is no object is best named by
-		 * its <code>"id"</code>, since its name may be in the language of the user.
+		 * The folder of the file access the files are added to: a TL-Script expression without
+		 * parameters, evaluated for the user of the access, resulting in the names of the folders
+		 * from the top folder down, separated by <code>/</code>. A folder that is no object is best
+		 * named by its <code>"id"</code>, since its name may be in the language of the user. With
+		 * <code>throw</code>, the expression refuses the file.
 		 */
 		@Name(TARGET_FOLDER)
-		String getTargetFolder();
+		Expr getTargetFolder();
 
 		/**
 		 * The directory on the server for the keys the server proves its identity with, and for the
@@ -227,6 +233,9 @@ public class SftpInboxService extends ConfiguredManagedClass<SftpInboxService.Co
 	private Path _directory;
 
 	private boolean _stopped;
+
+	/** Compiled when it is first needed: the model it names must be loaded. */
+	private volatile QueryExecutor _targetFolder;
 
 	/** <code>null</code> as long as the port is not open. Set under the lock of this service. */
 	private SshServer _server;
@@ -611,7 +620,7 @@ public class SftpInboxService extends ConfiguredManagedClass<SftpInboxService.Co
 		}
 		NotStored refusal = TLContextManager.inPersonContext(user, () -> {
 			try {
-				WebDavService.getInstance().addFile(targetFolder(), name, data,
+				WebDavService.getInstance().addFile(targetFolder(), name, data, true,
 					I18NConstants.TX_RECEIVE_FILE__NAME.fill(name));
 				return null;
 			} catch (Refusal ex) {
@@ -630,18 +639,17 @@ public class SftpInboxService extends ConfiguredManagedClass<SftpInboxService.Co
 
 	/** The folder of the file access the files are added to, for the current user. */
 	private Node targetFolder() {
-		List<String> path = new ArrayList<>();
-		for (String name : getConfig().getTargetFolder().split("/")) {
-			if (!name.isEmpty()) {
-				path.add(name);
-			}
+		QueryExecutor script = _targetFolder;
+		if (script == null) {
+			_targetFolder = script = QueryExecutor.compile(getConfig().getTargetFolder());
 		}
-		Node result = WebDavService.getInstance().resolve(path);
-		if (result == null || !result.isFolder()) {
-			throw new IllegalStateException(
-				"The file access has no folder '" + getConfig().getTargetFolder() + "' for the account.");
+		String path;
+		try {
+			path = (String) script.execute();
+		} catch (ScriptAbort ex) {
+			throw new Refusal(HttpServletResponse.SC_FORBIDDEN, ex.getErrorKey());
 		}
-		return result;
+		return WebDavService.getInstance().folder(path);
 	}
 
 	/** Writes to the log that a file is not taken, since many devices do not show the reason. */

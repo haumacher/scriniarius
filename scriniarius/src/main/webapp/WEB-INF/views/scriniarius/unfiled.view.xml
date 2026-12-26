@@ -1,12 +1,18 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
-<!-- The documents in no dossier: what the filing could not place, beside the selected one. -->
+<!-- The documents of the area in no dossier: what the filing could not place, beside the selected one. -->
 <view>
 	<channels>
-		<channel name="document"/>
+		<!-- The area shown. Another one starts the page over. -->
+		<channel name="area"/>
+		<channel name="document"
+			init="null"
+			inputs="area"
+		/>
 		<channel name="noDossier"/>
 		<derived-channel name="rows"
-			expr="all(`scriniarius:Document`).filter(d -> $d.get(`scriniarius:Document#dossiers`).isEmpty())"
+			expr="$area.get(`scriniarius:Area#documents`).filter(d -> $d.get(`scriniarius:Document#dossiers`).isEmpty())"
+			inputs="area"
 			observed-types="scriniarius:Document"
 		/>
 	</channels>
@@ -20,6 +26,10 @@
 			size="38"
 		>
 			<view-ref view="scriniarius/document-list.view.xml">
+				<bind
+					channel="area"
+					to="area"
+				/>
 				<bind
 					channel="rows"
 					to="rows"

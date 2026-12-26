@@ -2,9 +2,10 @@
 
 <!--
 	A table of the documents in the "rows" channel, writing the selected one into the "selection"
-	channel, with the commands adding documents: scanning the page on the scanner or the stack in its
-	feeder as a new document, scanning each sheet of the stack as a document of its own, and uploading
-	files. What acts on the selected document is offered at the document itself. Each added document is read and filed by the language model in the background; a
+	channel, with the commands adding documents to the area in the "area" channel: scanning the page
+	on the scanner or the stack in its feeder as a new document, scanning each sheet of the stack as a
+	document of its own, and uploading files. What acts on the selected document is offered at the
+	document itself. Each added document is read and filed by the language model in the background; a
 	reading that ends after a further page was added is dropped, since the filing of that page
 	follows. While the "dossier" channel holds a dossier, a document added is put into that dossier
 	and stays there: the filing describes it, but adds no dossier. The commands of that dossier are
@@ -13,6 +14,7 @@
 -->
 <view>
 	<channels>
+		<channel name="area"/>
 		<channel name="rows"/>
 		<channel name="selection"/>
 		<channel name="dossier"/>
@@ -35,7 +37,7 @@
 		<commands>
 			<generic-command key="F2"
 				image="css:bi bi-printer"
-				inputs="scanner, dossier"
+				inputs="scanner, area, dossier"
 				placement="TOOLBAR"
 			>
 				<label>
@@ -69,6 +71,7 @@
 									<execute-script><function><![CDATA[{
 			name = "Scan " + dateFormat("yyyy-MM-dd HH:mm").format(now());
 			doc = new(`scriniarius:Document`);
+			$doc.set(`scriniarius:Document#area`, $area);
 			$doc.set(`scriniarius:Document#name`, $name);
 			$doc.set(`scriniarius:Document#pages`, $scanned.map(image -> new(`scriniarius:Page`)..set(`scriniarius:Page#image`, $image)));
 			$doc.set(`scriniarius:Document#file`, scanPdf($scanned, $name));
@@ -77,11 +80,16 @@
 			$doc;
 		}]]></function></execute-script>
 									<with-result as="document">
-										<write-channel name="selection"/>
+										<!-- Another area may have been chosen while the scanner was working. -->
+										<if test="$area == scriniariusArea()">
+											<then>
+												<write-channel name="selection"/>
+											</then>
+										</if>
 										<start-job job="filing">
 											<function><![CDATA[{
 	pages = $document.get(`scriniarius:Document#pages`).size();
-	reading = try(scriniariusRead($document), msg -> { "error": toString($msg) });
+	reading = scriniariusRead($document);
 	{ "pages": $pages, "reading": $reading };
 }]]></function>
 											<with-result as="read">
@@ -104,7 +112,7 @@
 			<upload-command
 				accept="image/*,.pdf"
 				image="css:bi bi-upload"
-				inputs="dossier"
+				inputs="area, dossier"
 				multiple="true"
 				placement="TOOLBAR"
 			>
@@ -121,9 +129,10 @@
 						<de>Dokument {0} hochgeladen.</de>
 					</commitMessage>
 					<execute-script><function><![CDATA[{
-	existing = scriniariusExisting($file);
-	if($existing != null, throw(#('The archive already has this file: {0}'@en, 'Diese Datei ist schon im Archiv: {0}'@de).fill(label($existing))));
+	existing = scriniariusExisting($area, $file);
+	if($existing != null, throw(#('The area "{0}" already has this file: {1}'@en, 'Der Bereich „{0}“ hat diese Datei schon: {1}'@de).fill(label($area), label($existing))));
 	doc = new(`scriniarius:Document`);
+	$doc.set(`scriniarius:Document#area`, $area);
 	$doc.set(`scriniarius:Document#name`, label($file));
 	$doc.set(`scriniarius:Document#file`, $file);
 	$doc.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint($file));
@@ -136,7 +145,7 @@
 						<start-job job="filing">
 							<function><![CDATA[{
 	pages = $document.get(`scriniarius:Document#pages`).size();
-	reading = try(scriniariusRead($document), msg -> { "error": toString($msg) });
+	reading = scriniariusRead($document);
 	{ "pages": $pages, "reading": $reading };
 }]]></function>
 							<with-result as="read">
@@ -155,7 +164,7 @@
 			<generic-command
 				clique="more"
 				image="css:bi bi-files"
-				inputs="scanner, dossier"
+				inputs="scanner, area, dossier"
 				placement="TOOLBAR"
 			>
 				<label>
@@ -185,6 +194,7 @@
 	count(0, $sheets.size()).map(i -> {
 		name = $scanned + " - " + ($i + 1);
 		doc = new(`scriniarius:Document`);
+		$doc.set(`scriniarius:Document#area`, $area);
 		$doc.set(`scriniarius:Document#name`, $name);
 		$doc.set(`scriniarius:Document#pages`, $sheets[$i].map(image -> new(`scriniarius:Page`)..set(`scriniarius:Page#image`, $image)));
 		$doc.set(`scriniarius:Document#file`, scanPdf($sheets[$i], $name));
@@ -206,7 +216,7 @@
 													<en>Filing the documents</en>
 													<de>Dokumente ablegen</de>
 												</label>
-												<expr><![CDATA[$chunk.foreach(document -> scriniariusFile($document, try(scriniariusRead($document), msg -> { "error": toString($msg) })))]]></expr>
+												<expr><![CDATA[$chunk.foreach(document -> scriniariusFile($document, scriniariusRead($document)))]]></expr>
 											</step>
 										</steps>
 									</body>

@@ -12,6 +12,7 @@ import junit.framework.Test;
 import test.com.top_logic.basic.BasicTestCase;
 
 import com.top_logic.knowledge.wrap.person.Person;
+import com.top_logic.model.TLObject;
 
 /**
  * The edges of what the filing tells the language model about the archive
@@ -123,18 +124,38 @@ public class TestFilingContextBounds extends BasicTestCase {
 	public void testAccountSeesItsPartOnly() {
 		Person member = FilingFixture.account("filing-bounds-member");
 		Person other = FilingFixture.account("filing-bounds-other");
-		FilingFixture.dossiers(List.of("Private / Payslips", "Home / Electricity"));
-		FilingFixture.change(FilingFixture.root(), """
-			member -> all(`scriniarius:Dossier`)
-			  .filter(d -> $d.get(`scriniarius:Dossier#name`) == "Private")
-			  .foreach(d -> $d.set(`scriniarius:Dossier#members`, [$member]))""", member);
+		TLObject area = FilingFixture.area("Private", member);
+		FilingFixture.dossiers(area, List.of("Work / Payslips"));
+		FilingFixture.dossiers(List.of("Home / Electricity"));
 
-		String forMember = FilingFixture.filingContext(member, 12000);
-		String forOther = FilingFixture.filingContext(other, 12000);
+		String forMember = FilingFixture.filingContext(member, area, 12000);
+		String forOther = FilingFixture.filingContext(other, area, 12000);
 
-		assertTrue(forMember, forMember.contains("Private / Payslips"));
-		assertFalse(forOther, forOther.contains("Private"));
-		assertTrue(forOther, forOther.startsWith("Dossiers (complete):\nHome\nHome / Electricity\n\n"));
+		assertTrue(forMember, forMember.startsWith("Dossiers (complete):\nWork\nWork / Payslips\n\n"));
+		assertFalse(forOther, forOther.contains("Payslips"));
+		assertTrue(forOther, forOther.startsWith("Dossiers (complete):\n\n"));
+	}
+
+	/** The lists have only what is in the area, and count only that, though the account may see more. */
+	public void testOnlyTheArea() {
+		TLObject work = FilingFixture.area("Work");
+		FilingFixture.dossiers(work, List.of("Salary / Payslips"));
+		FilingFixture.correspondents(work, List.of("Employer Ltd."));
+		FilingFixture.tags(work, List.of("salary"));
+		FilingFixture.dossiers(List.of("Home / Electricity"));
+		FilingFixture.correspondents(List.of("Power Ltd."));
+		FilingFixture.tags(List.of("energy"));
+
+		assertEquals("""
+			Dossiers (complete):
+			Salary
+			Salary / Payslips
+
+			Tags (complete):
+			salary
+
+			Correspondents (complete):
+			Employer Ltd.""", FilingFixture.filingContext(FilingFixture.root(), work, 12000));
 	}
 
 	private static String two(int number) {

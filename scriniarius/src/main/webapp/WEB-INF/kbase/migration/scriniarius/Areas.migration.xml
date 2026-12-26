@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	Everything belongs to an area, and only the area decides who works with it. What there is goes to
+	the area "Archiv", which is open to all users. The members of the dossiers are given up, with a
+	warning if there were any; the user who added a document stays as information.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Areas"
+		module="scriniarius"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_27736_Upgrade_layout"
+			module="tl-monitoring"
+		/>
+		<dependency name="Ticket_30712_delete_reindexing"
+			module="tl-layout-view"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-auth-pac4j"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-core"
+		/>
+		<dependency name="SFTP_access"
+			module="scriniarius-sftp"
+		/>
+		<dependency name="Ticket_30367_remove_agent_access_tokens"
+			module="tl-layout-view-agent"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-a2a"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-mcp-server"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-views"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-selfservice"
+		/>
+		<dependency name="Persons_are_contacts"
+			module="scriniarius"
+		/>
+	</dependencies>
+	<processors>
+		<processor class="de.haumacher.scriniarius.area.migration.CountMembers"
+			reference="scriniarius:Dossier#members"
+		/>
+		<delete-reference name="scriniarius:Dossier#members"/>
+		<!--
+			The area "Archiv" of a new installation (WEB-INF/data) is created below, so that everything
+			has its area at once: the initial data is loaded only after the startup actions.
+		-->
+		<update-tl-properties
+			property="initial-data.Area_Archiv.objects.xml"
+			value="loaded"
+		/>
+	</processors>
+	<startup-actions>
+		<!--
+			After the start, when the model has the areas and every account has a contact. One action,
+			since a document can be committed only with its area and with persons of the current type:
+			the accounts a document still names from before Persons_are_contacts become their contacts,
+			then everything without an area gets one. What has an area stays in it, and so does a contact.
+		-->
+		<migration-script>
+			<script><![CDATA[{
+  isAccount = person -> $person.instanceOf(`tl.accounts:Person`);
+  all(`scriniarius:Document`)
+    .filter(document -> !$document.get(`scriniarius:Document#persons`).filter($isAccount).isEmpty())
+    .foreach(document -> $document.set(`scriniarius:Document#persons`,
+      $document.get(`scriniarius:Document#persons`)
+        .map(person -> if($isAccount($person), $person.get(`tl.accounts:Person#contact`), $person))
+        .toSet()));
+
+  dossiers = all(`scriniarius:Dossier`).filter(x -> $x.get(`scriniarius:Dossier#area`) == null);
+  documents = all(`scriniarius:Document`).filter(x -> $x.get(`scriniarius:Document#area`) == null);
+  correspondents = all(`scriniarius:Correspondent`).filter(x -> $x.get(`scriniarius:Correspondent#area`) == null);
+  tags = all(`scriniarius:Tag`).filter(x -> $x.get(`scriniarius:Tag#area`) == null);
+  if(all(`scriniarius:Area`).isEmpty() || $dossiers.size() + $documents.size() + $correspondents.size() + $tags.size() > 0, {
+    present = all(`scriniarius:Area`).filter(a -> $a.get(`scriniarius:Area#name`) == "Archiv").firstElement();
+    archive = if($present != null, $present, new(`scriniarius:Area`)..set(`scriniarius:Area#name`, "Archiv"));
+    $dossiers.foreach(x -> $x.set(`scriniarius:Dossier#area`, $archive));
+    $documents.foreach(x -> $x.set(`scriniarius:Document#area`, $archive));
+    $correspondents.foreach(x -> $x.set(`scriniarius:Correspondent#area`, $archive));
+    $tags.foreach(x -> $x.set(`scriniarius:Tag#area`, $archive));
+  });
+}]]></script>
+		</migration-script>
+	</startup-actions>
+</migration>

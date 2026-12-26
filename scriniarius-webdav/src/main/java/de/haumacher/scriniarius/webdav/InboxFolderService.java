@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -43,9 +44,11 @@ import com.top_logic.basic.thread.ThreadContext;
 import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.knowledge.wrap.person.PersonManager;
+import com.top_logic.model.search.expr.config.dom.Expr;
+import com.top_logic.model.search.expr.query.QueryExecutor;
 import com.top_logic.util.Resources;
 import com.top_logic.util.TLContextManager;
-import de.haumacher.scriniarius.webdav.WebDavService.Node;
+
 import de.haumacher.scriniarius.webdav.WebDavService.Refusal;
 
 /**
@@ -53,11 +56,13 @@ import de.haumacher.scriniarius.webdav.WebDavService.Refusal;
  * can store a file but cannot send it over WebDAV, such as a scanner storing into a network folder.
  *
  * <p>
- * Each account has a folder in the directory, named like its login name and created by the
- * service. A file put there is added to a folder of the file access as if the account had put it
- * there with a file manager, see {@link WebDavService}, and is then deleted. A file the application
- * refuses is moved to the folder <code>rejected</code> beside it. After any other failure the file
- * stays, and the next check tries again.
+ * Which folders there are in the directory is told by the application; the service creates them. A
+ * file put there is added to a folder of the file access, see {@link WebDavService}, and is then
+ * deleted. No user stands behind it: it is added with the rights of the account <code>root</code>,
+ * and the application is told that nobody has put it there. A file the application refuses is moved to
+ * the folder <code>rejected</code> beside it. After any other failure the file stays, and the next
+ * check tries again. A folder the application does not name, e.g. because it goes by another name
+ * now, is left alone with all files in it.
  * </p>
  *
  * <p>
@@ -77,7 +82,7 @@ import de.haumacher.scriniarius.webdav.WebDavService.Refusal;
 @Label("Inbox folder")
 public class InboxFolderService extends ConfiguredManagedClass<InboxFolderService.Config> {
 
-	/** Name of the folder in the folder of an account that takes the refused files. */
+	/** Name of the folder beside the files that takes the refused ones. */
 	public static final String REJECTED = "rejected";
 
 	/** The largest file that fits into an array. */
@@ -94,8 +99,8 @@ public class InboxFolderService extends ConfiguredManagedClass<InboxFolderServic
 		/** @see #getDirectory() */
 		String DIRECTORY = "directory";
 
-		/** @see #getTargetFolder() */
-		String TARGET_FOLDER = "target-folder";
+		/** @see #getFolders() */
+		String FOLDERS = "folders";
 
 		/** @see #getCheckInterval() */
 		String CHECK_INTERVAL = "check-interval";
@@ -104,19 +109,22 @@ public class InboxFolderService extends ConfiguredManagedClass<InboxFolderServic
 		String QUIET_TIME = "quiet-time";
 
 		/**
-		 * The directory on the server with a folder for each account. It must exist and the
+		 * The directory on the server the folders are in. It must exist and the
 		 * application must be allowed to write to it. Without it, no files are taken.
 		 */
 		@Name(DIRECTORY)
 		String getDirectory();
 
 		/**
-		 * The folder of the file access the files are added to: the names of the folders from the
-		 * top folder down, separated by <code>/</code>. A folder that is no object is best named by
-		 * its <code>"id"</code>, since its name may be in the language of the user.
+		 * The folders in the directory: a TL-Script expression without parameters resulting in a
+		 * list of dictionaries <code>{"name": ..., "target": ...}</code> with the name of the folder
+		 * and the folder of the file access its files are added to: the names of the folders from
+		 * the top folder down, separated by <code>/</code>. A folder that is no object is best named
+		 * by its <code>"id"</code>, since its name may change. The expression is evaluated with
+		 * every check, as the account <code>root</code>. Without it, no files are taken.
 		 */
-		@Name(TARGET_FOLDER)
-		String getTargetFolder();
+		@Name(FOLDERS)
+		Expr getFolders();
 
 		/**
 		 * The time between two checks of the directory.
@@ -150,7 +158,7 @@ public class InboxFolderService extends ConfiguredManagedClass<InboxFolderServic
 	}
 
 	/**
-	 * A file in the folder of an account, as long as neither its size nor its time of change
+	 * A file in one of the folders, as long as neither its size nor its time of change
 	 * changes.
 	 */
 	private static final class Candidate {
@@ -221,8 +229,14 @@ public class InboxFolderService extends ConfiguredManagedClass<InboxFolderServic
 	/** What the log has as not working, so that it is not logged with every check. */
 	private final Set<Object> _problems = new HashSet<>();
 
-	/** The login names that are no names for a folder, as far as the log has them. */
+	/** The names that are no names for a folder, as far as the log has them. */
 	private final Set<String> _unsafeNames = new HashSet<>();
+
+	/** The folders in the directory the application does not name. The log has them. */
+	private final Set<Path> _unknownFolders = new HashSet<>();
+
+	/** Compiled when it is first needed: the model it names must be loaded. */
+	private QueryExecutor _folders;
 
 	/**
 	 * Creates an {@link InboxFolderService} from configuration.
@@ -255,7 +269,7 @@ public class InboxFolderService extends ConfiguredManagedClass<InboxFolderServic
 		if (_stopped || _executor != null) {
 			return;
 		}
-		Logger.info("Taking files from the folders of the accounts in '" + _directory + "'.", InboxFolderService.class);
+		Logger.info("Taking files from the folders in '" + _directory + "'.", InboxFolderService.class);
 		_executor = Executors.newSingleThreadScheduledExecutor(task -> {
 			Thread thread = new Thread(task, "inbox-folder");
 			thread.setDaemon(true);
@@ -303,7 +317,7 @@ public class InboxFolderService extends ConfiguredManagedClass<InboxFolderServic
 		}
 	}
 
-	private void checkDirectory() {
+	private void checkDirectory() throws IOException {
 		// The directory is not created: where it is missing, it may just not be mounted.
 		if (!Files.isDirectory(_directory) || !Files.isReadable(_directory)) {
 			problem("directory", "The inbox folder '" + _directory
@@ -316,10 +330,12 @@ public class InboxFolderService extends ConfiguredManagedClass<InboxFolderServic
 			solved("writable");
 		} else {
 			problem("writable", "The inbox folder '" + _directory
-				+ "' cannot be written. No folders are created for the accounts that have none.", null);
+				+ "' cannot be written. Missing folders are not created.", null);
 		}
 
-		for (Map.Entry<Path, Person> entry : accountFolders().entrySet()) {
+		Map<Path, String> folders = folders();
+		logUnknown(folders.keySet());
+		for (Map.Entry<Path, String> entry : folders.entrySet()) {
 			if (_stopped) {
 				return;
 			}
@@ -334,29 +350,58 @@ public class InboxFolderService extends ConfiguredManagedClass<InboxFolderServic
 	}
 
 	/**
-	 * The folders of the existing accounts.
+	 * The folders the application names, with the folder of the file access their files go to.
 	 */
-	private Map<Path, Person> accountFolders() {
-		Map<Path, Person> result = new TreeMap<>();
-		ThreadContext.inSystemContext(InboxFolderService.class, () -> {
-			// Nobody signs in as the anonymous account, so it has no folder.
-			for (Person account : Person.allSelectable()) {
-				String name = account.getName();
+	private Map<Path, String> folders() {
+		Map<Path, String> result = new TreeMap<>();
+		if (getConfig().getFolders() == null) {
+			return result;
+		}
+		TLContextManager.inPersonContext(root(), () -> {
+			if (_folders == null) {
+				_folders = QueryExecutor.compile(getConfig().getFolders());
+			}
+			for (Object element : (Collection<?>) _folders.execute()) {
+				Map<?, ?> entry = (Map<?, ?>) element;
+				String name = (String) entry.get("name");
 				Path folder = folderOf(name);
 				if (folder != null) {
-					result.put(folder, account);
+					result.put(folder, (String) entry.get("target"));
 				} else if (_unsafeNames.add(name)) {
-					Logger.warn("The account '" + printable(name)
-						+ "' gets no folder in the inbox folder: its login name is not a safe name for one.",
-						InboxFolderService.class);
+					Logger.warn("There is no folder '" + printable(String.valueOf(name))
+						+ "' in the inbox folder: this is not a safe name for one.", InboxFolderService.class);
 				}
 			}
 		});
 		return result;
 	}
 
+	private static Person root() {
+		return ThreadContext.inSystemContext(InboxFolderService.class, () -> PersonManager.getManager().getRoot());
+	}
+
+	/** Tells once of each folder whose files nobody takes. */
+	private void logUnknown(Set<Path> known) throws IOException {
+		Set<Path> unknown = new HashSet<>();
+		try (DirectoryStream<Path> entries = Files.newDirectoryStream(_directory)) {
+			for (Path entry : entries) {
+				if (!known.contains(entry) && !isIgnored(entry.getFileName().toString())
+					&& Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS)) {
+					unknown.add(entry);
+				}
+			}
+		}
+		_unknownFolders.retainAll(unknown);
+		for (Path folder : unknown) {
+			if (_unknownFolders.add(folder)) {
+				Logger.warn("The files in the folder '" + printable(folder.toString())
+					+ "' are not taken: the application has nothing of this name.", InboxFolderService.class);
+			}
+		}
+	}
+
 	/**
-	 * The folder for the given login name, <code>null</code> if the name could lead elsewhere or
+	 * The folder of the given name, <code>null</code> if the name could lead elsewhere or
 	 * is no name for a folder.
 	 */
 	private Path folderOf(String name) {
@@ -372,7 +417,7 @@ public class InboxFolderService extends ConfiguredManagedClass<InboxFolderServic
 		}
 	}
 
-	private void checkFolder(Person account, Path folder, boolean writable) throws IOException {
+	private void checkFolder(String target, Path folder, boolean writable) throws IOException {
 		BasicFileAttributes attributes = attributes(folder);
 		if (attributes == null) {
 			_candidates.remove(folder);
@@ -396,7 +441,7 @@ public class InboxFolderService extends ConfiguredManagedClass<InboxFolderServic
 				continue;
 			}
 			try {
-				process(account, file, candidate);
+				process(target, file, candidate);
 			} catch (Throwable ex) {
 				if (candidate.firstFailure()) {
 					Logger.error(failure(candidate.step(), file) + " It is tried again with every check.", ex,
@@ -459,8 +504,8 @@ public class InboxFolderService extends ConfiguredManagedClass<InboxFolderServic
 	// A single file
 	// ---------------------------------------------------------------------------------------------
 
-	private void process(Person account, Path file, Candidate candidate) throws IOException {
-		if (candidate.step() == Step.TAKE && !take(account, file, candidate)) {
+	private void process(String target, Path file, Candidate candidate) throws IOException {
+		if (candidate.step() == Step.TAKE && !take(target, file, candidate)) {
 			return;
 		}
 		// Only what was taken or refused is removed. A file that changed since then is a new one,
@@ -487,7 +532,7 @@ public class InboxFolderService extends ConfiguredManagedClass<InboxFolderServic
 	 * @return Whether the application took or refused the file, <code>false</code> if the file
 	 *         changed while it was read.
 	 */
-	private boolean take(Person account, Path file, Candidate candidate) throws IOException {
+	private boolean take(String target, Path file, Candidate candidate) throws IOException {
 		String name = file.getFileName().toString();
 		long max = Math.min(_files.getConfig().getMaxFileSize(), MAX_ARRAY_SIZE);
 		if (candidate.size() > max) {
@@ -504,7 +549,7 @@ public class InboxFolderService extends ConfiguredManagedClass<InboxFolderServic
 			throw new IOException("Read " + content.length + " of " + candidate.size() + " bytes.");
 		}
 		BinaryData data = BinaryDataFactory.createBinaryDataWithName(content, name);
-		String refusal = TLContextManager.inPersonContext(account, () -> add(name, data));
+		String refusal = TLContextManager.inPersonContext(root(), () -> add(target, name, data));
 		if (refusal != null) {
 			refused(file, candidate, refusal);
 			return true;
@@ -515,13 +560,13 @@ public class InboxFolderService extends ConfiguredManagedClass<InboxFolderServic
 	}
 
 	/**
-	 * Adds a file as the current user.
+	 * Adds a file that no user stands behind to the given folder of the file access.
 	 *
 	 * @return Why the file is refused, <code>null</code> if it was added.
 	 */
-	private String add(String name, BinaryData data) {
+	private String add(String target, String name, BinaryData data) {
 		try {
-			_files.addFile(targetFolder(), name, data, I18NConstants.TX_TAKE_FILE__NAME.fill(name));
+			_files.addFile(_files.folder(target), name, data, false, I18NConstants.TX_TAKE_FILE__NAME.fill(name));
 			return null;
 		} catch (Refusal ex) {
 			if (!ex.isDecision()) {
@@ -536,22 +581,6 @@ public class InboxFolderService extends ConfiguredManagedClass<InboxFolderServic
 	private static void refused(Path file, Candidate candidate, String reason) {
 		candidate.next(Step.REJECT);
 		Logger.warn("The file '" + printable(file.toString()) + "' was refused: " + reason, InboxFolderService.class);
-	}
-
-	/** The folder of the file access the files are added to, for the current user. */
-	private Node targetFolder() {
-		List<String> path = new ArrayList<>();
-		for (String name : getConfig().getTargetFolder().split("/")) {
-			if (!name.isEmpty()) {
-				path.add(name);
-			}
-		}
-		Node result = _files.resolve(path);
-		if (result == null || !result.isFolder()) {
-			throw new IllegalStateException(
-				"The file access has no folder '" + getConfig().getTargetFolder() + "' for the account.");
-		}
-		return result;
 	}
 
 	private static byte[] read(Path file, long size) throws IOException {

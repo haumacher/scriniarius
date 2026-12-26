@@ -14,8 +14,100 @@
 			<fulltext-relevant value="false"/>
 		</annotations>
 		<types>
-			<!-- What all users share: a dossier without members is as accessible as the archive. -->
+			<!-- What all users share: an area without members is as accessible as the archive. -->
 			<class name="Archive"/>
+
+			<!--
+				A part of the archive that is kept apart from the others, e.g. for a person or a
+				company. Every document, dossier, correspondent and tag belongs to exactly one area,
+				and refers only to those of its own (SameAreaCheck, AreaKeeper). Only the area decides
+				who works with them.
+			-->
+			<class name="Area">
+				<annotations>
+					<delete-constraints>
+						<delete-constraint>
+							<expr>area -> scriniariusAreaInUse($area)</expr>
+						</delete-constraint>
+					</delete-constraints>
+					<main-properties properties="name,members"/>
+				</annotations>
+				<attributes>
+					<!-- Also the name of a folder in a file manager and on the server. -->
+					<property name="name"
+						mandatory="true"
+						type="tl.core:String"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.AreaNameCheck"/>
+							</constraints>
+						</annotations>
+					</property>
+					<!-- An area with members is accessible to these only, one without to all users. -->
+					<reference name="members"
+						kind="forwards"
+						multiple="true"
+						type="tl.accounts:Person"
+					/>
+					<reference name="dossiers"
+						inverse-reference="area"
+						kind="backwards"
+						multiple="true"
+						type="Dossier"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+					<reference name="documents"
+						inverse-reference="area"
+						kind="backwards"
+						multiple="true"
+						type="Document"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+					<reference name="correspondents"
+						inverse-reference="area"
+						kind="backwards"
+						multiple="true"
+						type="Correspondent"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+					<reference name="tags"
+						inverse-reference="area"
+						kind="backwards"
+						multiple="true"
+						type="Tag"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+				</attributes>
+			</class>
+
+			<!-- The area a user works in, see scriniariusArea. -->
+			<class name="AreaPreference">
+				<attributes>
+					<reference name="user"
+						deletion-policy="delete-referer"
+						kind="forwards"
+						mandatory="true"
+						type="tl.accounts:Person"
+					/>
+					<reference name="area"
+						kind="forwards"
+						type="Area"
+					/>
+				</attributes>
+			</class>
 
 			<enum name="DocumentKind">
 				<classifier name="invoice"/>
@@ -53,14 +145,33 @@
 
 			<!--
 				A matter that documents belong to: a contract, a project, a tax year, a building.
-				Dossiers form a tree; a dossier without parent is an area.
+				Dossiers form a tree within an area; one without parent is a top dossier.
 			-->
 			<class name="Dossier">
 				<annotations>
 					<fulltext-relevant value="true"/>
+					<lifecycle-handlers>
+						<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+					</lifecycle-handlers>
 					<main-properties properties="name,from,until,closed"/>
 				</annotations>
 				<attributes>
+					<!-- The area of the dossier above it. It never changes, so a dossier that becomes a top one keeps it. -->
+					<reference name="area"
+						deletion-policy="veto"
+						inverse-reference="dossiers"
+						kind="forwards"
+						mandatory="true"
+						type="Area"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+							</change-handlers>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
 					<property name="name"
 						mandatory="true"
 						type="tl.core:String"
@@ -74,7 +185,13 @@
 						type="Dossier"
 					>
 						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
+							</constraints>
 							<fulltext-relevant value="false"/>
+							<options>
+								<options-by-expression function="self -> all(`scriniarius:Dossier`).filter(x -> $x.get(`scriniarius:Dossier#area`) == $self.get(`scriniarius:Dossier#area`)).sort((x -> $x.get(`scriniarius:Dossier#path`)).comparator())"/>
+							</options>
 						</annotations>
 					</reference>
 					<reference name="children"
@@ -116,19 +233,6 @@
 					<property name="closed"
 						type="tl.core:Boolean"
 					/>
-					<!--
-						A dossier with members and its documents are visible to these only; a dossier
-						without members is shared by all users.
-					-->
-					<reference name="members"
-						kind="forwards"
-						multiple="true"
-						type="tl.accounts:Person"
-					>
-						<annotations>
-							<fulltext-relevant value="false"/>
-						</annotations>
-					</reference>
 					<reference name="documents"
 						inverse-reference="dossiers"
 						kind="backwards"
@@ -156,9 +260,28 @@
 			<!-- Who a document comes from: an insurer, a bank, an authority, a shop. -->
 			<class name="Correspondent">
 				<annotations>
+					<lifecycle-handlers>
+						<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+					</lifecycle-handlers>
 					<main-properties properties="name"/>
 				</annotations>
 				<attributes>
+					<!-- Goes with its area, and never changes it. -->
+					<reference name="area"
+						deletion-policy="delete-referer"
+						inverse-reference="correspondents"
+						kind="forwards"
+						mandatory="true"
+						type="Area"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+							</change-handlers>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
 					<property name="name"
 						mandatory="true"
 						type="tl.core:String"
@@ -184,9 +307,28 @@
 
 			<class name="Tag">
 				<annotations>
+					<lifecycle-handlers>
+						<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+					</lifecycle-handlers>
 					<main-properties properties="name"/>
 				</annotations>
 				<attributes>
+					<!-- Goes with its area, and never changes it. -->
+					<reference name="area"
+						deletion-policy="delete-referer"
+						inverse-reference="tags"
+						kind="forwards"
+						mandatory="true"
+						type="Area"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+							</change-handlers>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
 					<property name="name"
 						mandatory="true"
 						type="tl.core:String"
@@ -208,15 +350,34 @@
 				A scanned or uploaded paper. A document in no dossier is unfiled. The filing fills
 				the describing attributes from the content of the file.
 
-				The search leaves out the file, whose text is in fullText, and the dossiers: whoever
-				may see a document in one dossier must not find it by the name of another one.
+				The search leaves out the file, whose text is in fullText, and the dossiers: a search for a
+				dossier finds the dossier, not every document in it.
 			-->
 			<class name="Document">
 				<annotations>
 					<fulltext-relevant value="true"/>
+					<lifecycle-handlers>
+						<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+					</lifecycle-handlers>
 					<main-properties properties="name,documentDate,kind,correspondent,dossiers"/>
 				</annotations>
 				<attributes>
+					<!-- Whoever changes it moves the document: it leaves behind what belongs to the former area. -->
+					<reference name="area"
+						deletion-policy="veto"
+						inverse-reference="documents"
+						kind="forwards"
+						mandatory="true"
+						type="Area"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+							</change-handlers>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
 					<property name="name"
 						mandatory="true"
 						type="tl.core:String"
@@ -252,7 +413,16 @@
 						inverse-reference="documents"
 						kind="forwards"
 						type="Correspondent"
-					/>
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
+							</constraints>
+							<options>
+								<options-by-expression function="self -> all(`scriniarius:Correspondent`).filter(x -> $x.get(`scriniarius:Correspondent#area`) == $self.get(`scriniarius:Document#area`)).sort((x -> $x.get(`scriniarius:Correspondent#name`)).comparator())"/>
+							</options>
+						</annotations>
+					</reference>
 					<reference name="dossiers"
 						inverse-reference="documents"
 						kind="forwards"
@@ -260,9 +430,12 @@
 						type="Dossier"
 					>
 						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
+							</constraints>
 							<fulltext-relevant value="false"/>
 							<options>
-								<options-by-expression function="self -> all(`scriniarius:Dossier`).sort((d -> $d.get(`scriniarius:Dossier#path`)).comparator())"/>
+								<options-by-expression function="self -> all(`scriniarius:Dossier`).filter(x -> $x.get(`scriniarius:Dossier#area`) == $self.get(`scriniarius:Document#area`)).sort((x -> $x.get(`scriniarius:Dossier#path`)).comparator())"/>
 							</options>
 						</annotations>
 					</reference>
@@ -276,7 +449,16 @@
 						kind="forwards"
 						multiple="true"
 						type="Tag"
-					/>
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
+							</constraints>
+							<options>
+								<options-by-expression function="self -> all(`scriniarius:Tag`).filter(x -> $x.get(`scriniarius:Tag#area`) == $self.get(`scriniarius:Document#area`)).sort((x -> $x.get(`scriniarius:Tag#name`)).comparator())"/>
+							</options>
+						</annotations>
+					</reference>
 					<property name="amount"
 						type="tl.core:Double"
 					/>
@@ -306,6 +488,9 @@
 						type="Dossier"
 					>
 						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
+							</constraints>
 							<fulltext-relevant value="false"/>
 							<visibility value="hidden"/>
 						</annotations>
@@ -316,6 +501,9 @@
 						type="Document"
 					>
 						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
+							</constraints>
 							<fulltext-relevant value="false"/>
 						</annotations>
 					</reference>
@@ -378,6 +566,7 @@
 							<visibility value="read-only"/>
 						</annotations>
 					</property>
+					<!-- Empty for a document no user has added, e.g. one from the network folder. It gives no right. -->
 					<reference name="owner"
 						kind="forwards"
 						type="tl.accounts:Person"

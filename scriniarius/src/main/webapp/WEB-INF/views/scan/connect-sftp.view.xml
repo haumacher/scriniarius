@@ -65,8 +65,8 @@
 						<stack gap="default">
 							<text>
 								<label>
-									<en>Enter this at the scanner as the target of its scans. Any folder will do: everything goes to your inbox.</en>
-									<de>Geben Sie dies am Scanner als Ziel seiner Scans ein. Der Ordner ist beliebig: Alles geht in Ihren Eingang.</de>
+									<en>Enter this at the scanner as the target of its scans. Any folder will do: everything goes to the inbox of the area you currently work in.</en>
+									<de>Geben Sie dies am Scanner als Ziel seiner Scans ein. Der Ordner ist beliebig: Alles geht in den Eingang des Bereichs, in dem Sie gerade arbeiten.</de>
 								</label>
 							</text>
 							<value-input
@@ -136,8 +136,8 @@
 						<stack gap="default">
 							<text>
 								<label>
-									<en>A scanner that stores its scans over SFTP gets an access of its own. What it stores arrives in your inbox and is filed.</en>
-									<de>Ein Scanner, der seine Scans über SFTP speichert, erhält einen eigenen Zugang. Was er speichert, kommt in Ihrem Eingang an und wird abgelegt.</de>
+									<en>A scanner that stores its scans over SFTP gets an access of its own. What it stores arrives in the inbox of the area you currently work in and is filed.</en>
+									<de>Ein Scanner, der seine Scans über SFTP speichert, erhält einen eigenen Zugang. Was er speichert, kommt im Eingang des Bereichs an, in dem Sie gerade arbeiten, und wird dort abgelegt.</de>
 								</label>
 							</text>
 							<value-input

@@ -36,7 +36,7 @@ public class TestFiling extends BasicTestCase {
 
 	/** What a caller does with a document: {@code scriniariusRead} and {@code scriniariusFile}. */
 	private static final String FILE =
-		"doc -> scriniariusFile($doc, try(scriniariusRead($doc), msg -> { \"error\": toString($msg) }))";
+		"doc -> scriniariusFile($doc, scriniariusRead($doc))";
 
 	private static final String DESCRIPTION = """
 		{"readable": true, "title": "Electricity bill November", "documentDate": "2026-11-27", "kind": "invoice",
@@ -150,7 +150,7 @@ public class TestFiling extends BasicTestCase {
 
 		Map<?, ?> reading = (Map<?, ?>) FilingFixture.run(_filer, "doc -> scriniariusRead($doc)", newDocument());
 
-		assertEquals(Set.of("title", "documentDate", "kind", "correspondent", "dossiers", "persons", "tags", "amount",
+		assertEquals(Set.of("area", "title", "documentDate", "kind", "correspondent", "dossiers", "persons", "tags", "amount",
 			"currency", "reference", "dueDate", "cancellationDate", "expiryDate", "keepUntil", "summary", "text", "hint"),
 			reading.keySet());
 		assertEquals("Municipal Utilities Example Town", reading.get("correspondent"));
@@ -181,7 +181,7 @@ public class TestFiling extends BasicTestCase {
 	/** The correspondents the assign step names to the model for a document of the given sender. */
 	private List<String> resembling(String sender) {
 		ScriptedProvider.install((request, turn) -> answer(request));
-		FilingFixture.run(_filer, "sender -> scriniariusAssign({ \"sender\": $sender, \"title\": \"Letter\" })", sender);
+		FilingFixture.run(_filer, "area -> sender -> scriniariusAssign($area, { \"sender\": $sender, \"title\": \"Letter\" })", FilingFixture.area(), sender);
 		String message = ScriptedProvider.requests().get(0).messages().toString();
 		return Pattern.compile("^- (.*?): in no dossier", Pattern.MULTILINE).matcher(message).results()
 			.map(match -> match.group(1)).toList();
@@ -516,14 +516,15 @@ public class TestFiling extends BasicTestCase {
 	/** A document the filer just uploaded: a file, and nothing known about it. */
 	private TLObject newDocument() {
 		return (TLObject) FilingFixture.change(_filer, """
-			{
+			area -> {
 			  document = new(`scriniarius:Document`);
+			  $document.set(`scriniarius:Document#area`, $area);
 			  $document.set(`scriniarius:Document#name`, "Scan");
 			  $document.set(`scriniarius:Document#file`,
 			    binary(name: "scan.txt", data: "Invoice INV-4711\\nTotal 84.50 EUR", contentType: "text/plain", encoding: "utf-8"));
 			  $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
 			  $document;
-			}""");
+			}""", FilingFixture.area());
 	}
 
 	/** What the model answers to the three requests of a filing: describe, assign, write down. */

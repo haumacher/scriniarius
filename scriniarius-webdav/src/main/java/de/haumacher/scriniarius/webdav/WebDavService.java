@@ -1,6 +1,7 @@
 package de.haumacher.scriniarius.webdav;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.Date;
@@ -12,6 +13,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Pattern;
 
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -120,6 +122,10 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	private static final Set<String> PROBES = Set.of("desktop.ini", "thumbs.db", "folder.jpg", "folder.gif",
 		"autorun.inf");
 
+	/** Names that stand for devices on Windows, with every extension. */
+	private static final Pattern RESERVED =
+		Pattern.compile("(con|prn|aux|nul|com[0-9]|lpt[0-9])(\\..*)?", Pattern.CASE_INSENSITIVE);
+
 	/** The messages with which a script stops at something the current user has no right to. */
 	private static final Set<ResKey> ACCESS_DENIED = Set.of(
 		com.top_logic.model.search.expr.I18NConstants.CREATE_PERMISSION_DENIED__TYPE.fill(null).plain(),
@@ -153,7 +159,8 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		/**
 		 * What the top folder contains: a TL-Script expression without parameters resulting in a
 		 * list of nodes. A node is an object, or a dictionary
-		 * <code>{"name": ..., "children": [...]}</code> for a folder that is no object. Such a
+		 * <code>{"name": ..., "children": [...]}</code> for a folder that is no object. Without
+		 * the entry <code>"children"</code>, {@link #getChildren()} is asked for them. Such a
 		 * folder may have an <code>"id"</code>: it is found under that as well as under its name,
 		 * so that an address with the id keeps working where the name is in the language of the
 		 * user. Without the expression, the top folder is empty.
@@ -163,8 +170,8 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 
 		/**
 		 * What a folder contains: a TL-Script function <code>node -&gt; ...</code> resulting in
-		 * the list of nodes in the folder that is the given object. Not asked for a dictionary,
-		 * which brings its children along, and not for a file.
+		 * the list of nodes in the folder that is the given object or dictionary. Not asked for a
+		 * dictionary that brings its children along, and not for a file.
 		 */
 		@Name(CHILDREN)
 		Expr getChildren();
@@ -188,10 +195,12 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 
 		/**
 		 * What becomes of a file put into a folder: a TL-Script function
-		 * <code>folder -&gt; name -&gt; content -&gt; ...</code> getting the folder (an object, a
-		 * dictionary of {@link #getRoots()}, or <code>null</code> for the top folder), the name
-		 * the file manager gave the file and its binary content. It results in the object that
-		 * now is the file. Without it, no file can be added.
+		 * <code>folder -&gt; name -&gt; content -&gt; byUser -&gt; ...</code> getting the folder
+		 * (an object, a dictionary of {@link #getRoots()}, or <code>null</code> for the top
+		 * folder), the name the file manager gave the file, its binary content, and whether the
+		 * current user puts it there: <code>false</code> for a file that something else than a user
+		 * has delivered. It results in the object that now is the file. Without it, no file can be
+		 * added.
 		 */
 		@Name("create-file")
 		Expr getCreateFile();
@@ -531,11 +540,35 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	}
 
 	/**
+	 * The folder at the given path for the current user.
+	 *
+	 * @param path
+	 *        The names or, better, the <code>"id"</code>s of the folders from the top folder down,
+	 *        separated by <code>/</code>.
+	 * @throws IllegalStateException
+	 *         If there is no such folder for the user.
+	 */
+	public Node folder(String path) {
+		Node result = resolve(Arrays.stream(path.split("/")).filter(name -> !name.isEmpty()).toList());
+		if (result == null || !result.isFolder()) {
+			throw new IllegalStateException("The file access has no folder '" + path + "' for the account.");
+		}
+		return result;
+	}
+
+	/**
 	 * Whether a file manager asks for the name on its own account: a hidden file, a file of the
 	 * desktop.
 	 */
 	public static boolean isProbe(String name) {
 		return name.startsWith(".") || name.startsWith("~") || PROBES.contains(name.toLowerCase(Locale.ROOT));
+	}
+
+	/**
+	 * Whether a folder can have exactly the given name on every system a file manager runs on.
+	 */
+	public static boolean isFolderName(String name) {
+		return !isProbe(name) && !RESERVED.matcher(name).matches() && fileName(name, null).equals(name);
 	}
 
 	/**
@@ -547,7 +580,7 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		if (model == null) {
 			QueryExecutor script = rootsScript();
 			value = script == null ? null : script.execute();
-		} else if (model instanceof Map<?, ?> dictionary) {
+		} else if (model instanceof Map<?, ?> dictionary && dictionary.containsKey("children")) {
 			value = dictionary.get("children");
 		} else {
 			QueryExecutor script = childrenScript();
@@ -679,7 +712,7 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	 *        The content of the file.
 	 */
 	public void createFile(Node folder, String name, BinaryData content) {
-		Object created = addFile(folder, name, content, I18NConstants.TX_CREATE_FILE__NAME.fill(name));
+		Object created = addFile(folder, name, content, true, I18NConstants.TX_CREATE_FILE__NAME.fill(name));
 		List<String> path = append(folder.getPath(), name);
 		removePlaceholder(path);
 		remember(path, created);
@@ -700,15 +733,18 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	 *        The name of the file.
 	 * @param content
 	 *        The content of the file.
+	 * @param byUser
+	 *        Whether the current user puts the file there, <code>false</code> for a file no user
+	 *        stands behind.
 	 * @param message
 	 *        The commit message.
 	 * @return What the application created for the file.
 	 * @throws Refusal
 	 *         If the file is refused, see {@link Refusal#isDecision()}.
 	 */
-	public Object addFile(Node folder, String name, BinaryData content, ResKey message) {
-		Object created =
-			change("create-file", getConfig().getCreateFile(), message, folder.scriptValue(), name, content);
+	public Object addFile(Node folder, String name, BinaryData content, boolean byUser, ResKey message) {
+		Object created = change("create-file", getConfig().getCreateFile(), message, folder.scriptValue(), name, content,
+			Boolean.valueOf(byUser));
 		processLater(created);
 		return created;
 	}

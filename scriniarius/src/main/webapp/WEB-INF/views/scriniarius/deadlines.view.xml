@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	The documents with a date ahead - a payment due, a notice period ending, a validity expiring,
+	The documents of the area with a date ahead - a payment due, a notice period ending, a validity expiring,
 	a retention period ending - the nearest first, beside the selected one.
 -->
 <view>
 	<channels>
-		<channel name="document"/>
+		<!-- The area shown. Another one starts the page over. -->
+		<channel name="area"/>
+		<channel name="document"
+			init="null"
+			inputs="area"
+		/>
 	</channels>
 	<adaptive-detail selection="document">
 		<home-label>
@@ -27,6 +32,7 @@
 				</title>
 				<table
 					filter-bar="true"
+					inputs="area"
 					observed-types="scriniarius:Document"
 					selection="document"
 					types="scriniarius:Document"
@@ -43,7 +49,7 @@
 						<column attribute="expiryDate"/>
 						<column attribute="keepUntil"/>
 					</columns>
-					<rows>all(`scriniarius:Document`).filter(d -> $d.get(`scriniarius:Document#nextDate`) != null)</rows>
+					<rows>$area.get(`scriniarius:Area#documents`).filter(d -> $d.get(`scriniarius:Document#nextDate`) != null)</rows>
 				</table>
 			</panel>
 		</selector>

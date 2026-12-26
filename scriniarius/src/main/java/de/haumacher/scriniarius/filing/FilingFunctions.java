@@ -5,6 +5,7 @@ package de.haumacher.scriniarius.filing;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 
@@ -15,6 +16,7 @@ import com.top_logic.ai.core.pdf.PdfDocuments;
 import com.top_logic.ai.core.pdf.PdfException;
 import com.top_logic.ai.core.pdf.PdfPageText;
 import com.top_logic.ai.core.provider.PdfInput;
+import com.top_logic.ai.core.scripting.AIScriptFunctions;
 import com.top_logic.ai.core.tools.perception.BinaryPerception;
 import com.top_logic.ai.core.tools.perception.Modality;
 import com.top_logic.ai.core.tools.perception.ModelPerception;
@@ -22,14 +24,76 @@ import com.top_logic.ai.core.tools.perception.PerceptionSupport;
 import com.top_logic.basic.config.annotation.Label;
 import com.top_logic.basic.config.annotation.Mandatory;
 import com.top_logic.basic.io.binary.BinaryData;
+import com.top_logic.basic.thread.ThreadLocalBinding;
+import com.top_logic.model.TLObject;
 import com.top_logic.model.search.expr.config.operations.ScriptPrefix;
 import com.top_logic.model.search.expr.config.operations.TLScriptFunctions;
+import com.top_logic.util.error.TopLogicException;
+
+import de.haumacher.scriniarius.area.I18NConstants;
 
 /**
  * TL-Script functions for the filing of documents by the language model.
  */
 @ScriptPrefix("scriniarius")
 public class FilingFunctions extends TLScriptFunctions {
+
+	/**
+	 * The area of the document being filed, while the language model is asked about it.
+	 *
+	 * <p>
+	 * The binding reaches the threads the tools of the model run in, and no other run: two documents
+	 * of different areas can be filed at the same time.
+	 * </p>
+	 */
+	private static final ThreadLocalBinding<TLObject> AREA = new ThreadLocalBinding<>();
+
+	/**
+	 * Asks the language model like <code>aiChat</code>, with tools that answer from the given area only.
+	 *
+	 * <p>
+	 * The model neither learns of the area nor can it name another one: the tools find it with
+	 * <code>scriniariusFilingArea</code>.
+	 * </p>
+	 *
+	 * @param area
+	 *        The area of the document the model is asked about.
+	 * @param messages
+	 *        See <code>aiChat</code>.
+	 * @param model
+	 *        See <code>aiChat</code>.
+	 * @param responseFormat
+	 *        See <code>aiChat</code>.
+	 * @param tools
+	 *        See <code>aiChat</code>.
+	 * @param maxTokens
+	 *        See <code>aiChat</code>.
+	 * @return The answer of the model.
+	 */
+	@Label("Ask the language model about a document of an area")
+	public static String chatInArea(@Mandatory TLObject area, @Mandatory List<Object> messages, String model,
+			Object responseFormat, Collection<String> tools, Integer maxTokens) {
+		try (ThreadLocalBinding<TLObject>.Handle binding = AREA.bind(area)) {
+			return AIScriptFunctions.chat(messages, model, responseFormat, tools, maxTokens);
+		}
+	}
+
+	/**
+	 * The area of the document that is being filed, for the tools of the filing.
+	 *
+	 * <p>
+	 * Outside of <code>scriniariusChatInArea</code>, this is an error: without an area, a tool would
+	 * have to answer from all of them.
+	 * </p>
+	 */
+	@Label("Area of the document being filed")
+	public static TLObject filingArea() {
+		TLObject area = AREA.get();
+		if (area == null) {
+			throw new TopLogicException(I18NConstants.ERROR_NO_FILING);
+		}
+		return area;
+	}
 
 	/**
 	 * Whether the default language model can see what is in a file.

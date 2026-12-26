@@ -1,16 +1,18 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	What a file manager sees and may change at the endpoint /dav (module scriniarius-webdav): the dossiers
-	as folders with their sub-dossiers and documents, and an inbox. A user learns the address in
-	"Dossiers - Open in the file manager".
+	What a file manager sees and may change at the endpoint /dav (module scriniarius-webdav): a folder
+	for each area the user may access, with the dossiers as folders with their sub-dossiers and
+	documents, and an inbox. A user learns the address in "Dossiers - Open in the file manager".
 
 	Reading:
 
-	- "roots": two folders that are no objects, told apart by their "id": "dossiers" with the top
-	  dossiers, and "inbox" with the documents in no dossier. The names are in the language of the
-	  user; the id is a second name of the folder, which the link of "Connect ScanMe" uses.
-	- "children": the sub-dossiers of a dossier, then its documents. A document without a file is
+	- "roots": the areas. An area is a folder that is no object, since its "id" is a second name of the
+	  folder: it is the identifier of the area and stays when the area is renamed. The link of "Connect
+	  ScanMe" and the folders on the server use it.
+	- "children" of an area: two folders told apart by their "id", "dossiers" with the top dossiers, and
+	  "inbox" with the documents in no dossier. Their names are in the language of the user.
+	- "children" of a dossier: its sub-dossiers, then its documents. A document without a file is
 	  left out, since it would look like an empty folder.
 	- "node-name": the name of a dossier; for a document the name the user's pattern gives it
 	  (scriniarius.filenames.config.xml), by default "2026-11-27 Title". The module adds the extension.
@@ -20,12 +22,15 @@
 
 	- "create-file": a PDF or image put into a dossier becomes a document of that dossier; the
 	  language model describes it and leaves it there. A file put into the inbox becomes a document
-	  the language model files, after which it is found in its dossier. A file the archive already
-	  has creates nothing: the document it is gets the dossier as a further one.
+	  the language model files, after which it is found in its dossier. A file the area already
+	  has creates nothing: the document it is gets the dossier as a further one. "Added by" stays
+	  empty for a file that no user has put there.
 	- "write-file": new content replaces the file of a document.
 	- "create-folder": a dossier, in a dossier or as a top one.
 	- "move": a document goes from the one dossier to the other, keeping its further dossiers; into
-	  the inbox it leaves all its dossiers and is filed anew. A dossier gets another parent. A new
+	  the inbox it leaves all its dossiers and is filed anew. A dossier gets another parent. Nothing
+	  moves to another area this way, nor is it copied there: a document would lose its correspondent
+	  and its tags unnoticed. The command "Move to another area" of the document does it. A new
 	  name is the name of the dossier, or the title of the document (scriniariusTitleOf).
 	- "copy": a document copied into a dossier is no second document: it gets that dossier as a
 	  further one.
@@ -34,7 +39,7 @@
 	- "process" lets the language model read a new document after the file manager got its
 	  answer, and "on-processed" files it, as the commands of the document list do.
 
-	The scripts run with the rights of the user: a dossier with members is a folder of these only,
+	The scripts run with the rights of the user: an area with members is a folder of these only,
 	and what the user may not change in the application is refused here. A document in several
 	dossiers is a file in each of them.
 -->
@@ -44,43 +49,47 @@
 	<services>
 		<config service-class="de.haumacher.scriniarius.webdav.WebDavService">
 			<instance>
-				<roots><![CDATA[[
-  {
-    "id": "dossiers",
-    "name": #('Dossiers'@en, 'Akten'@de).localize(),
-    "children": all(`scriniarius:Dossier`)
-      .filter(d -> $d.get(`scriniarius:Dossier#parent`) == null)
-      .sort((d -> $d.get(`scriniarius:Dossier#name`)).comparator())
-  },
-  {
-    "id": "inbox",
-    "name": #('Inbox'@en, 'Eingang'@de).localize(),
-    "children": all(`scriniarius:Document`)
-      .filter(d -> $d.get(`scriniarius:Document#dossiers`).isEmpty() && $d.get(`scriniarius:Document#file`) != null)
-      .sort((d -> scriniariusFileName($d)).comparator())
-  }
-]]]></roots>
-				<children><![CDATA[node -> if($node.instanceOf(`scriniarius:Dossier`),
-  concat(
-    $node.get(`scriniarius:Dossier#children`).sort((d -> $d.get(`scriniarius:Dossier#name`)).comparator()),
-    $node.get(`scriniarius:Dossier#documents`)
-      .filter(d -> $d.get(`scriniarius:Document#file`) != null)
-      .sort((d -> scriniariusFileName($d)).comparator())),
-  [])]]></children>
+				<roots><![CDATA[scriniariusAreas().map(area -> {
+  "id": objectId($area),
+  "name": $area.get(`scriniarius:Area#name`),
+  "area": $area
+})]]></roots>
+				<children><![CDATA[node -> {
+  byName = list -> $list.sort((d -> $d.get(`scriniarius:Dossier#name`)).comparator());
+  files = documents -> $documents
+    .filter(d -> $d.get(`scriniarius:Document#file`) != null)
+    .sort((d -> scriniariusFileName($d)).comparator());
+  if($node.instanceOf(`scriniarius:Dossier`),
+    concat($byName($node.get(`scriniarius:Dossier#children`)), $files($node.get(`scriniarius:Dossier#documents`))),
+    if($node.instanceOf(`scriniarius:Document`), [], {
+      area = $node["area"];
+      if($node["id"] == "dossiers",
+        $byName($area.get(`scriniarius:Area#dossiers`).filter(d -> $d.get(`scriniarius:Dossier#parent`) == null)),
+        if($node["id"] == "inbox",
+          $files($area.get(`scriniarius:Area#documents`).filter(d -> $d.get(`scriniarius:Document#dossiers`).isEmpty())),
+          [
+            { "id": "dossiers", "name": #('Dossiers'@en, 'Akten'@de).localize(), "area": $area },
+            { "id": "inbox", "name": #('Inbox'@en, 'Eingang'@de).localize(), "area": $area }
+          ]));
+    }));
+}]]></children>
 				<node-name><![CDATA[node -> if($node.instanceOf(`scriniarius:Dossier`), $node.get(`scriniarius:Dossier#name`), scriniariusFileName($node))]]></node-name>
 				<content><![CDATA[node -> if($node.instanceOf(`scriniarius:Document`), $node.get(`scriniarius:Document#file`), null)]]></content>
-				<create-file><![CDATA[folder -> name -> content -> {
+				<create-file><![CDATA[folder -> name -> content -> byUser -> {
   dossier = if($folder.instanceOf(`scriniarius:Dossier`), $folder, null);
   inbox = if($folder == null || $dossier != null, false, $folder["id"] == "inbox");
   if($dossier == null && !$inbox, throw(#('Put the file into a dossier or into the inbox.'@en, 'Legen Sie die Datei in eine Akte oder in den Eingang.'@de)));
   type = binaryContentType($content);
   if($type != "application/pdf" && $type.split("/", false, -1)[0] != "image", throw(#('The archive takes PDF files and images only.'@en, 'Das Archiv nimmt nur PDF-Dateien und Bilder.'@de)));
-  existing = scriniariusExisting($content);
+  area = if($dossier != null, $dossier.get(`scriniarius:Dossier#area`), $folder["area"]);
+  existing = scriniariusExisting($area, $content);
   if($existing != null, {
     if($dossier != null, $existing.set(`scriniarius:Document#dossiers`, concat($existing.get(`scriniarius:Document#dossiers`), [$dossier]).toSet()));
     $existing;
   }, {
     doc = new(`scriniarius:Document`);
+    $doc.set(`scriniarius:Document#area`, $area);
+    if(!$byUser, $doc.set(`scriniarius:Document#owner`, null));
     $doc.set(`scriniarius:Document#name`, regex("\\.[A-Za-z0-9]{1,8}$").regexReplace($name, ""));
     $doc.set(`scriniarius:Document#file`, $content);
     $doc.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint($content));
@@ -99,6 +108,7 @@
   top = if($folder == null || $parent != null, false, $folder["id"] == "dossiers");
   if($parent == null && !$top, throw(#('A dossier is created among the dossiers.'@en, 'Eine Akte wird unter den Akten angelegt.'@de)));
   dossier = new(`scriniarius:Dossier`);
+  $dossier.set(`scriniarius:Dossier#area`, if($parent != null, $parent.get(`scriniarius:Dossier#area`), $folder["area"]));
   $dossier.set(`scriniarius:Dossier#name`, $name);
   $dossier.set(`scriniarius:Dossier#parent`, $parent);
   $dossier;
@@ -107,7 +117,9 @@
   from = if($source.instanceOf(`scriniarius:Dossier`), $source, null);
   to = if($target.instanceOf(`scriniarius:Dossier`), $target, null);
   targetId = if($target == null || $to != null, null, $target["id"]);
+  areaOf = folder -> if($folder == null, null, if($folder.instanceOf(`scriniarius:Dossier`), $folder.get(`scriniarius:Dossier#area`), $folder["area"]));
   moved = $source != $target;
+  if($areaOf($target) != null && $areaOf($source) != $areaOf($target), throw(#('Nothing can be moved to another area here. For a document, the application has the command "Move to another area".'@en, 'In einen anderen Bereich lässt sich hier nichts verschieben. Für ein Dokument gibt es in der Anwendung den Befehl „In anderen Bereich verschieben“.'@de)));
   if($node.instanceOf(`scriniarius:Dossier`), {
     if($moved, {
       if($to == null && $targetId != "dossiers", throw(#('A dossier belongs among the dossiers.'@en, 'Eine Akte gehört unter die Akten.'@de)));
@@ -133,6 +145,7 @@
 }]]></move>
 				<copy><![CDATA[node -> target -> {
   if(!$node.instanceOf(`scriniarius:Document`) || !$target.instanceOf(`scriniarius:Dossier`), throw(#('Only a document can be copied, and only into a dossier: it is then found in both dossiers.'@en, 'Kopieren lässt sich nur ein Dokument, und nur in eine Akte: Es liegt dann in beiden Akten.'@de)));
+  if($node.get(`scriniarius:Document#area`) != $target.get(`scriniarius:Dossier#area`), throw(#('A document cannot be copied to another area. The application has the command "Move to another area" for it.'@en, 'Ein Dokument lässt sich nicht in einen anderen Bereich kopieren. In der Anwendung gibt es dafür den Befehl „In anderen Bereich verschieben“.'@de)));
   $node.set(`scriniarius:Document#dossiers`, concat($node.get(`scriniarius:Document#dossiers`), [$target]).toSet());
 }]]></copy>
 				<delete><![CDATA[node -> folder -> if($node.instanceOf(`scriniarius:Dossier`), {
@@ -147,29 +160,37 @@
 }, throw(#('This folder is fixed.'@en, 'Dieser Ordner ist fest.'@de))))]]></delete>
 				<process><![CDATA[document -> if($document.instanceOf(`scriniarius:Document`) && $document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`, {
   "pages": $document.get(`scriniarius:Document#pages`).size(),
-  "reading": try(scriniariusRead($document), msg -> { "error": toString($msg) })
+  "reading": scriniariusRead($document)
 }, null)]]></process>
 				<on-processed><![CDATA[document -> read -> if($read != null && $read["pages"] == $document.get(`scriniarius:Document#pages`).size(), scriniariusFile($document, $read["reading"]))]]></on-processed>
 			</instance>
 		</config>
 
 		<!--
-			The files in the directory %INBOX_DIR%, in the folder of a user, go to the inbox of that
-			user, by its "id", which is the same in every language.
+			The directory %INBOX_DIR% has a folder for each area, called like the area. What is put
+			there goes to the inbox of that area.
 		-->
 		<config service-class="de.haumacher.scriniarius.webdav.InboxFolderService">
-			<instance
-				directory="%INBOX_DIR%"
-				target-folder="inbox"
-			/>
+			<instance directory="%INBOX_DIR%">
+				<folders><![CDATA[all(`scriniarius:Area`).map(area -> {
+  "name": $area.get(`scriniarius:Area#name`),
+  "target": objectId($area) + "/inbox"
+})]]></folders>
+			</instance>
 		</config>
 
-		<!-- What a device sends over SFTP goes to the inbox of the user it signs in for. -->
+		<!--
+			What a device sends over SFTP goes to the inbox of the area the user it signs in for
+			currently works in.
+		-->
 		<config service-class="de.haumacher.scriniarius.sftp.SftpInboxService">
-			<instance
-				port="%SFTP_PORT%"
-				target-folder="inbox"
-			/>
+			<instance port="%SFTP_PORT%">
+				<target-folder><![CDATA[{
+  area = scriniariusArea();
+  if($area == null, throw(#('There is no area the user has access to.'@en, 'Es gibt keinen Bereich, auf den der Nutzer Zugriff hat.'@de)));
+  objectId($area) + "/inbox";
+}]]></target-folder>
+			</instance>
 		</config>
 	</services>
 </application>

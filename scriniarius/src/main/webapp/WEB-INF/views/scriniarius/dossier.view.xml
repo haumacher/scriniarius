@@ -22,7 +22,6 @@
 			<field attribute="from"/>
 			<field attribute="until"/>
 			<field attribute="closed"/>
-			<field attribute="members"/>
 		</form>
 		<actions>
 			<button>

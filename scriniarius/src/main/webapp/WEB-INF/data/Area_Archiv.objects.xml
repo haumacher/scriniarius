@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- The area an installation starts with, open to all users. -->
+<objects>
+	<object id="archive" type="scriniarius:Area">
+		<attribute name="name" value="Archiv"/>
+	</object>
+</objects>

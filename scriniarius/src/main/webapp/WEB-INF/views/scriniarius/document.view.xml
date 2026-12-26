@@ -3,18 +3,26 @@
 <!--
 	The document in the "document" channel: its describing attributes in a form beside the preview
 	of its file - a picture in the image element, a PDF file in the PDF viewer - with the commands
-	acting on it: scanning a further page, having it read and filed again, deleting it.
+	acting on it: scanning a further page, having it read and filed again, moving it to another area,
+	deleting it.
 -->
 <view>
 	<channels>
 		<channel name="document"
 			type="scriniarius:Document"
 		/>
+		<channel name="editing"/>
 		<channel name="scanning"/>
 		<channel name="filing"/>
+		<!-- The filing of a document moved to another area, which is not shown here any more. -->
+		<channel name="movedFiling"/>
 		<derived-channel name="scanner"
 			expr="scanPreferred()"
 			observed-types="scan:ScannerProfile, scan:ScannerPreference"
+		/>
+		<derived-channel name="areas"
+			expr="scriniariusAreas()"
+			observed-types="scriniarius:Area"
 		/>
 		<derived-channel name="file"
 			expr="$document.get(`scriniarius:Document#file`)"
@@ -100,7 +108,7 @@
 										<function><![CDATA[{
 				$job.jobMessage(#('The document is being read.'@en, 'Das Dokument wird gelesen.'@de));
 				pages = $document.get(`scriniarius:Document#pages`).size();
-				reading = try(scriniariusRead($document), msg -> { "error": toString($msg) });
+				reading = scriniariusRead($document);
 				{ "pages": $pages, "reading": $reading };
 			}]]></function>
 										<with-result as="read">
@@ -144,7 +152,7 @@
 								<function><![CDATA[{
 				$job.jobMessage(#('The document is being read.'@en, 'Das Dokument wird gelesen.'@de));
 				pages = $document.get(`scriniarius:Document#pages`).size();
-				reading = try(scriniariusRead($document), msg -> { "error": toString($msg) });
+				reading = scriniariusRead($document);
 				{ "pages": $pages, "reading": $reading };
 			}]]></function>
 								<with-result as="read">
@@ -161,6 +169,35 @@
 									/>
 								</with-result>
 							</start-job>
+						</generic-command>
+						<generic-command
+							clique="more"
+							image="css:bi bi-box-arrow-right"
+							inputs="document, areas, editing"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Move to another area</en>
+								<de>In anderen Bereich verschieben</de>
+							</label>
+							<executability>
+								<visible-if expr="$areas.size() > 1"/>
+								<null-input-disabled/>
+								<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+							</executability>
+							<open-dialog
+								bind-input-to="model"
+								dialog-view="scriniarius/move-document.view.xml"
+							>
+								<bind
+									channel="document"
+									to="document"
+								/>
+								<bind
+									channel="filing"
+									to="movedFiling"
+								/>
+							</open-dialog>
 						</generic-command>
 						<generic-command
 							clique="more"
@@ -220,6 +257,7 @@
 						</on-dismiss>
 					</alert>
 					<form
+						editMode="editing"
 						input="document"
 						label-position="side"
 						max-columns="1"

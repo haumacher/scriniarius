@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	The TL-Script functions of the application: the filing, which lets the language model describe
-	a document and assign it to dossiers, correspondent and tags, and stores what it found.
+	The TL-Script functions of the application: the area a user works in, and the filing, which lets
+	the language model describe a document and assign it to dossiers, correspondent and tags, and
+	stores what it found. The filing stays within the area of the document. That is a filter in every
+	function, and no matter of access rights: a user may have access to several areas, and what
+	comes in through the network folder is filed with access to all.
 -->
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"
@@ -11,6 +14,139 @@
 		<config service-class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
 			<instance class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
 				<scripts>
+					<configured-script name="scriniariusAreas">
+						<label>
+							<en>Areas of the user</en>
+							<de>Bereiche des Nutzers</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The areas the current user has access to, by name.</p>]]></en>
+							<de><![CDATA[<p>Die Bereiche, auf die der aktuelle Nutzer Zugriff hat, nach Namen.</p>]]></de>
+						</description>
+						<implementation><![CDATA[all(`scriniarius:Area`).sort((a -> $a.get(`scriniarius:Area#name`).toLowerCase()).comparator())]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusArea">
+						<label>
+							<en>Current area</en>
+							<de>Aktueller Bereich</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The area the current user works in: the one chosen with <code>scriniariusChooseArea</code>, or the first by name if none was chosen or the user has no access to it any more. Nothing if there is no area for the user.</p>]]></en>
+							<de><![CDATA[<p>Der Bereich, in dem der aktuelle Nutzer arbeitet: der mit <code>scriniariusChooseArea</code> gewählte, oder der erste nach Namen, wenn keiner gewählt wurde oder der Nutzer keinen Zugriff mehr darauf hat. Nichts, wenn es für den Nutzer keinen Bereich gibt.</p>]]></de>
+						</description>
+						<implementation><![CDATA[{
+  user = currentUser();
+  areas = scriniariusAreas();
+  chosen = all(`scriniarius:AreaPreference`)
+    .filter(p -> $p.get(`scriniarius:AreaPreference#user`) == $user)
+    .map(p -> $p.get(`scriniarius:AreaPreference#area`))
+    .firstElement();
+  if($chosen != null && $areas.containsElement($chosen), $chosen, $areas.firstElement());
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusChooseArea">
+						<label>
+							<en>Choose the current area</en>
+							<de>Aktuellen Bereich wählen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Makes the given area the one the current user works in.</p>]]></en>
+							<de><![CDATA[<p>Macht den gegebenen Bereich zu dem, in dem der aktuelle Nutzer arbeitet.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="area"
+								mandatory="true"
+								type="scriniarius:Area"
+							>
+								<description>
+									<en>The area to work in.</en>
+									<de>Der Bereich, in dem gearbeitet wird.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  user = currentUser();
+  present = all(`scriniarius:AreaPreference`).filter(p -> $p.get(`scriniarius:AreaPreference#user`) == $user).firstElement();
+  preference = if($present != null, $present, new(`scriniarius:AreaPreference`)..set(`scriniarius:AreaPreference#user`, $user));
+  $preference.set(`scriniarius:AreaPreference#area`, $area);
+  $area;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusAreaInUse">
+						<label>
+							<en>What keeps an area from being deleted</en>
+							<de>Was das Löschen eines Bereichs verhindert</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The reason why the area cannot be deleted: it still holds documents or dossiers. Nothing if it can be.</p>]]></en>
+							<de><![CDATA[<p>Der Grund, warum sich der Bereich nicht löschen lässt: Er enthält noch Dokumente oder Akten. Nichts, wenn er sich löschen lässt.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="area"
+								mandatory="true"
+								type="scriniarius:Area"
+							>
+								<description>
+									<en>The area to delete.</en>
+									<de>Der zu löschende Bereich.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  documents = $area.get(`scriniarius:Area#documents`).size();
+  dossiers = $area.get(`scriniarius:Area#dossiers`).size();
+  if($documents + $dossiers == 0, null,
+    #('The area still holds documents ({0}) or dossiers ({1}). Move or delete them first.'@en, 'Der Bereich enthält noch Dokumente ({0}) oder Akten ({1}). Verschieben oder löschen Sie diese zuerst.'@de).fill($documents, $dossiers));
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusMove">
+						<label>
+							<en>Move a document to another area</en>
+							<de>Dokument in einen anderen Bereich verschieben</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Moves a document to another area. It leaves its dossiers and loses its correspondent, its tags and the document it is a duplicate of, which belong to the former area; everything else stays. It is then unfiled and has to be read and filed again. If the other area already has the file, the document is not moved.</p>]]></en>
+							<de><![CDATA[<p>Verschiebt ein Dokument in einen anderen Bereich. Es verlässt seine Akten und verliert seinen Korrespondenten, seine Schlagwörter und das Dokument, dessen Duplikat es ist, denn sie gehören zum bisherigen Bereich; alles andere bleibt. Danach ist es nicht abgelegt und muss neu gelesen und abgelegt werden. Hat der andere Bereich die Datei schon, wird das Dokument nicht verschoben.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document to move.</en>
+									<de>Das zu verschiebende Dokument.</de>
+								</description>
+							</parameter>
+							<parameter name="area"
+								mandatory="true"
+								type="scriniarius:Area"
+							>
+								<description>
+									<en>The area to move it to.</en>
+									<de>Der Bereich, in den es verschoben wird.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  if($document.get(`scriniarius:Document#area`) == $area,
+    throw(#('The document already is in the area "{0}".'@en, 'Das Dokument liegt schon im Bereich „{0}“.'@de).fill($area)));
+  file = $document.get(`scriniarius:Document#file`);
+  existing = if($file == null, null, scriniariusExisting($area, $file));
+  if($existing != null,
+    throw(#('The area "{0}" already has this file: "{1}".'@en, 'Der Bereich „{0}“ hat diese Datei schon: „{1}“.'@de).fill($area, $existing)));
+  /* What belongs to the former area is left behind by the model (AreaKeeper), whoever changes the area. */
+  $document.set(`scriniarius:Document#area`, $area);
+  $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
+  $document.set(`scriniarius:Document#filingMessage`, null);
+  $document;
+}]]></implementation>
+					</configured-script>
+
 					<configured-script name="scriniariusFingerprint">
 						<label>
 							<en>Fingerprint of a file</en>
@@ -44,10 +180,19 @@
 							<de>Dokument zu einer Datei</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The document that was uploaded with exactly the given file, or nothing if there is none.</p>]]></en>
-							<de><![CDATA[<p>Das Dokument, das mit genau der gegebenen Datei hochgeladen wurde, oder nichts, wenn es keines gibt.</p>]]></de>
+							<en><![CDATA[<p>The document of the given area that was uploaded with exactly the given file, or nothing if there is none. The same file may be in several areas.</p>]]></en>
+							<de><![CDATA[<p>Das Dokument des gegebenen Bereichs, das mit genau der gegebenen Datei hochgeladen wurde, oder nichts, wenn es keines gibt. Dieselbe Datei kann in mehreren Bereichen liegen.</p>]]></de>
 						</description>
 						<parameters>
+							<parameter name="area"
+								mandatory="true"
+								type="scriniarius:Area"
+							>
+								<description>
+									<en>The area to look in.</en>
+									<de>Der Bereich, in dem gesucht wird.</de>
+								</description>
+							</parameter>
 							<parameter name="file"
 								mandatory="true"
 								type="tl.core:Binary"
@@ -62,6 +207,7 @@
   fingerprint = scriniariusFingerprint($file);
   content = base64Encode($file);
   all(`scriniarius:Document`)
+    .filter(d -> $d.get(`scriniarius:Document#area`) == $area)
     .filter(d -> $d.get(`scriniarius:Document#fingerprint`) == $fingerprint)
     .filter(d -> base64Encode($d.get(`scriniarius:Document#file`)) == $content)
     .firstElement();
@@ -203,35 +349,45 @@
 
 					<configured-script name="scriniariusFilingContext">
 						<label>
-							<en>What the filing knows of the archive</en>
-							<de>Was die Ablage vom Archiv kennt</de>
+							<en>What the filing knows of an area</en>
+							<de>Was die Ablage von einem Bereich kennt</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The dossiers, tags and correspondents of the archive as the text <code>scriniariusAssign</code> gives to the language model, within the given number of characters. The areas (dossiers without parent) are always listed. Then dossiers are expanded level by level, the most recently used first, as long as the dossiers stay within 60 % of the budget: the sub-dossiers of a dossier are listed all or not at all, and a dossier listed without them carries their number, <code>Work (+ 14 sub-dossiers)</code>. A dossier with more than 20 sub-dossiers that do not all fit is listed with the 20 most recently used ones and <code>(+ N further sub-dossiers)</code>. The tags get at most 10 % of the budget, the correspondents the rest; each list is complete, or the most recently used entries that fit.</p><p>A dossier was used last when a document was added to it or to a dossier below it, a tag or correspondent when one of its documents was added; entries without documents come last, by name. Each list is written sorted by path or name and says whether it is complete: <code>Dossiers (complete):</code> or <code>Correspondents (excerpt, 40 of 310):</code>. Only what the current user may see is listed.</p>]]></en>
-							<de><![CDATA[<p>Die Akten, Schlagwörter und Korrespondenten des Archivs als der Text, den <code>scriniariusAssign</code> dem Sprachmodell mitgibt, innerhalb der gegebenen Anzahl von Zeichen. Die Bereiche (Akten ohne übergeordnete Akte) stehen immer darin. Danach werden Akten Ebene für Ebene aufgeklappt, die zuletzt benutzten zuerst, solange die Akten nicht mehr als 60 % des Budgets belegen: Die Unterakten einer Akte stehen alle darin oder keine, und eine Akte ohne ihre Unterakten trägt deren Anzahl, <code>Work (+ 14 sub-dossiers)</code>. Eine Akte mit mehr als 20 Unterakten, die nicht alle hineinpassen, steht mit den 20 zuletzt benutzten darin und mit <code>(+ N further sub-dossiers)</code>. Die Schlagwörter bekommen höchstens 10 % des Budgets, die Korrespondenten den Rest; jede Liste ist vollständig oder enthält die zuletzt benutzten Einträge, die hineinpassen.</p><p>Eine Akte wurde zuletzt benutzt, als ein Dokument in sie oder in eine Akte unter ihr kam, ein Schlagwort oder ein Korrespondent, als eines seiner Dokumente hinzukam; Einträge ohne Dokumente stehen am Ende, nach Namen. Jede Liste ist nach Pfad oder Name sortiert und sagt, ob sie vollständig ist: <code>Dossiers (complete):</code> oder <code>Correspondents (excerpt, 40 of 310):</code>. Aufgeführt wird nur, was der aktuelle Nutzer sehen darf.</p>]]></de>
+							<en><![CDATA[<p>The dossiers, tags and correspondents of an area as the text <code>scriniariusAssign</code> gives to the language model, within the given number of characters. The top dossiers (those without parent) are always listed. Then dossiers are expanded level by level, the most recently used first, as long as the dossiers stay within 60 % of the budget: the sub-dossiers of a dossier are listed all or not at all, and a dossier listed without them carries their number, <code>Work (+ 14 sub-dossiers)</code>. A dossier with more than 20 sub-dossiers that do not all fit is listed with the 20 most recently used ones and <code>(+ N further sub-dossiers)</code>. The tags get at most 10 % of the budget, the correspondents the rest; each list is complete, or the most recently used entries that fit.</p><p>A dossier was used last when a document was added to it or to a dossier below it, a tag or correspondent when one of its documents was added; entries without documents come last, by name. Each list is written sorted by path or name and says whether it is complete: <code>Dossiers (complete):</code> or <code>Correspondents (excerpt, 40 of 310):</code>. Only what the current user may see is listed, and nothing says that there are other areas.</p>]]></en>
+							<de><![CDATA[<p>Die Akten, Schlagwörter und Korrespondenten eines Bereichs als der Text, den <code>scriniariusAssign</code> dem Sprachmodell mitgibt, innerhalb der gegebenen Anzahl von Zeichen. Die obersten Akten (die ohne übergeordnete Akte) stehen immer darin. Danach werden Akten Ebene für Ebene aufgeklappt, die zuletzt benutzten zuerst, solange die Akten nicht mehr als 60 % des Budgets belegen: Die Unterakten einer Akte stehen alle darin oder keine, und eine Akte ohne ihre Unterakten trägt deren Anzahl, <code>Work (+ 14 sub-dossiers)</code>. Eine Akte mit mehr als 20 Unterakten, die nicht alle hineinpassen, steht mit den 20 zuletzt benutzten darin und mit <code>(+ N further sub-dossiers)</code>. Die Schlagwörter bekommen höchstens 10 % des Budgets, die Korrespondenten den Rest; jede Liste ist vollständig oder enthält die zuletzt benutzten Einträge, die hineinpassen.</p><p>Eine Akte wurde zuletzt benutzt, als ein Dokument in sie oder in eine Akte unter ihr kam, ein Schlagwort oder ein Korrespondent, als eines seiner Dokumente hinzukam; Einträge ohne Dokumente stehen am Ende, nach Namen. Jede Liste ist nach Pfad oder Name sortiert und sagt, ob sie vollständig ist: <code>Dossiers (complete):</code> oder <code>Correspondents (excerpt, 40 of 310):</code>. Aufgeführt wird nur, was der aktuelle Nutzer sehen darf, und nichts sagt, dass es andere Bereiche gibt.</p>]]></de>
 						</description>
 						<parameters>
+							<parameter name="area"
+								mandatory="true"
+								type="scriniarius:Area"
+							>
+								<description>
+									<en>The area to describe.</en>
+									<de>Der zu beschreibende Bereich.</de>
+								</description>
+							</parameter>
 							<parameter name="budget"
 								mandatory="true"
 								type="tl.core:Integer"
 							>
 								<description>
-									<en>The number of characters the text may have. The areas are listed even if they alone need more than their share.</en>
-									<de>Die Anzahl der Zeichen, die der Text haben darf. Die Bereiche stehen auch dann darin, wenn sie allein mehr als ihren Anteil brauchen.</de>
+									<en>The number of characters the text may have. The top dossiers are listed even if they alone need more than their share.</en>
+									<de>Die Anzahl der Zeichen, die der Text haben darf. Die obersten Akten stehen auch dann darin, wenn sie allein mehr als ihren Anteil brauchen.</de>
 								</description>
 							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
-  dossiers = all(`scriniarius:Dossier`);
-  tags = all(`scriniarius:Tag`);
-  correspondents = all(`scriniarius:Correspondent`);
+  dossiers = all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#area`) == $area);
+  tags = all(`scriniarius:Tag`).filter(t -> $t.get(`scriniarius:Tag#area`) == $area);
+  correspondents = all(`scriniarius:Correspondent`).filter(c -> $c.get(`scriniarius:Correspondent#area`) == $area);
   path = d -> $d.get(`scriniarius:Dossier#path`);
   children = d -> $d.get(`scriniarius:Dossier#children`);
   later = a -> b -> if($a == null || ($b != null && $b > $a), $b, $a);
   first = list -> n -> if($list.size() > $n, $list.subList(0, $n), $list);
 
-  /* One pass over the documents: when each dossier, tag and correspondent got its latest document. */
+  /* One pass over the documents of the area: when each dossier, tag and correspondent got its latest document. */
   lastUse = all(`scriniarius:Document`)
+    .filter(d -> $d.get(`scriniarius:Document#area`) == $area)
     .flatMap(d -> {
       added = $d.get(`scriniarius:Document#added`);
       concat(
@@ -271,7 +427,7 @@
     });
   };
 
-  /* The dossiers: the areas, then level by level the sub-dossiers of the most recently used dossiers. */
+  /* The dossiers: the top ones, then level by level the sub-dossiers of the most recently used dossiers. */
   recentDossiers = $byUse($dossierUse, $path);
   mark = d -> {
     count = $children($d).size();
@@ -279,12 +435,12 @@
   };
   further = count -> " (+ " + toString($count) + " further sub-dossiers)";
   cost = list -> $list.map(d -> $path($d).length() + $mark($d).length() + 1).sum();
-  areas = $dossiers.filter(d -> $d.get(`scriniarius:Dossier#parent`) == null);
+  top = $dossiers.filter(d -> $d.get(`scriniarius:Dossier#parent`) == null);
   total = $dossiers.size();
   limit = floor($budget * 0.6);
   depth = $dossiers.map(d -> $d.recursion(x -> $x.get(`scriniarius:Dossier#parent`)).size()).max();
   expanded = count(0, if($depth == null, 0, $depth)).reduce(
-    { "used": $room("Dossiers", $total) + $cost($areas), "level": $areas, "all": [], "some": [] },
+    { "used": $room("Dossiers", $total) + $cost($top), "level": $top, "all": [], "some": [] },
     state -> level -> $recentDossiers($state["level"]).reduce(
       { "used": $state["used"], "level": [], "all": $state["all"], "some": $state["some"] },
       found -> dossier -> {
@@ -302,7 +458,7 @@
       }));
   whole = $expanded["all"].toSet();
   partly = $expanded["some"].indexReduce(entry -> $entry["dossier"], null, none -> entry -> $entry["shown"].size());
-  listed = concat($areas, $expanded["all"].flatMap(d -> $children($d)), $expanded["some"].flatMap(entry -> $entry["shown"]));
+  listed = concat($top, $expanded["all"].flatMap(d -> $children($d)), $expanded["some"].flatMap(entry -> $entry["shown"]));
   dossierText = $section(
     $head("Dossiers", $listed.size(), $total),
     $listed.sort((d -> $path($d)).comparator()).map(d -> $path($d) + if($whole.containsElement($d), "", {
@@ -438,10 +594,19 @@
 							<de>Beschriebenes Dokument zuordnen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The second step of the filing: lets the language model decide from the description of a document, not from its file, to which dossiers, which correspondent, which tags and which persons it belongs. The model gets what <code>scriniariusFilingContext</code> lists within the number of characters of the configuration variable <code>SCRINIARIUS_FILING_CONTEXT_CHARS</code> (<code>scriniariusFilingBudget</code>), the persons a document can concern, and the known correspondents whose name resembles the sender, each with the dossiers of its latest documents. What the lists do not show, it looks up with the tools <code>listDossiers</code>, <code>findDossiers</code>, <code>listDocumentsOf</code> and <code>findNames</code>. The result is a dictionary with <code>dossiers</code> (paths), <code>correspondent</code>, <code>tags</code> and <code>persons</code>. A second, short request without tools brings the decision into this form. Nothing is stored.</p>]]></en>
-							<de><![CDATA[<p>Der zweite Schritt der Ablage: Lässt das Sprachmodell anhand der Beschreibung eines Dokuments, nicht anhand seiner Datei, entscheiden, zu welchen Akten, welchem Korrespondenten, welchen Schlagwörtern und welchen Personen es gehört. Das Modell bekommt, was <code>scriniariusFilingContext</code> innerhalb der Zeichenzahl der Konfigurationsvariablen <code>SCRINIARIUS_FILING_CONTEXT_CHARS</code> (<code>scriniariusFilingBudget</code>) aufführt, die Personen, die ein Dokument betreffen kann, und die bekannten Korrespondenten, deren Name dem Absender ähnelt, jeweils mit den Akten ihrer letzten Dokumente. Was die Listen nicht zeigen, schlägt es mit den Werkzeugen <code>listDossiers</code>, <code>findDossiers</code>, <code>listDocumentsOf</code> und <code>findNames</code> nach. Das Ergebnis ist ein Wörterbuch mit <code>dossiers</code> (Pfade), <code>correspondent</code>, <code>tags</code> und <code>persons</code>. Eine zweite, kurze Anfrage ohne Werkzeuge bringt die Entscheidung in diese Form. Gespeichert wird nichts.</p>]]></de>
+							<en><![CDATA[<p>The second step of the filing: lets the language model decide from the description of a document, not from its file, to which dossiers, which correspondent, which tags and which persons it belongs. The model gets what <code>scriniariusFilingContext</code> lists of the area of the document within the number of characters of the configuration variable <code>SCRINIARIUS_FILING_CONTEXT_CHARS</code> (<code>scriniariusFilingBudget</code>), the persons a document can concern, and the known correspondents whose name resembles the sender, each with the dossiers of its latest documents. What the lists do not show, it looks up with the tools <code>listDossiers</code>, <code>findDossiers</code>, <code>listDocumentsOf</code> and <code>findNames</code>, which answer from the same area. The result is a dictionary with <code>dossiers</code> (paths), <code>correspondent</code>, <code>tags</code> and <code>persons</code>. A second, short request without tools brings the decision into this form. Nothing is stored.</p>]]></en>
+							<de><![CDATA[<p>Der zweite Schritt der Ablage: Lässt das Sprachmodell anhand der Beschreibung eines Dokuments, nicht anhand seiner Datei, entscheiden, zu welchen Akten, welchem Korrespondenten, welchen Schlagwörtern und welchen Personen es gehört. Das Modell bekommt, was <code>scriniariusFilingContext</code> vom Bereich des Dokuments innerhalb der Zeichenzahl der Konfigurationsvariablen <code>SCRINIARIUS_FILING_CONTEXT_CHARS</code> (<code>scriniariusFilingBudget</code>) aufführt, die Personen, die ein Dokument betreffen kann, und die bekannten Korrespondenten, deren Name dem Absender ähnelt, jeweils mit den Akten ihrer letzten Dokumente. Was die Listen nicht zeigen, schlägt es mit den Werkzeugen <code>listDossiers</code>, <code>findDossiers</code>, <code>listDocumentsOf</code> und <code>findNames</code> nach, die aus demselben Bereich antworten. Das Ergebnis ist ein Wörterbuch mit <code>dossiers</code> (Pfade), <code>correspondent</code>, <code>tags</code> und <code>persons</code>. Eine zweite, kurze Anfrage ohne Werkzeuge bringt die Entscheidung in diese Form. Gespeichert wird nichts.</p>]]></de>
 						</description>
 						<parameters>
+							<parameter name="area"
+								mandatory="true"
+								type="scriniarius:Area"
+							>
+								<description>
+									<en>The area of the document.</en>
+									<de>Der Bereich des Dokuments.</de>
+								</description>
+							</parameter>
 							<parameter name="description"
 								mandatory="true"
 							>
@@ -475,6 +640,7 @@
   senderWords = $words($sender);
   name = c -> $c.get(`scriniarius:Correspondent#name`);
   candidates = all(`scriniarius:Correspondent`)
+    .filter(c -> $c.get(`scriniarius:Correspondent#area`) == $area)
     .map(c -> {
       "correspondent": $c,
       "shared": 3 * $words($name($c)).filter(word -> $senderWords.containsElement($word)).size()
@@ -510,7 +676,7 @@
   instructions = """You file the documents of an archive. A document was read and is described in the message. Decide where it belongs. Answer with the four entries correspondent, dossiers, persons and tags, as JSON.
 
 - correspondent: who the document comes from (a company, an authority, a person). Use the name of a known correspondent if it is the same one; otherwise the name as short as it is commonly used. null if the document names no sender.
-- dossiers: the matters the document belongs to, each written as a path "Area / Matter", e.g. "Contracts / ACME Ltd." or "Taxes / 2026". Use a known dossier wherever one fits. Propose a new one only if none fits, below a known area if possible, named in the language of the known dossiers or else of the document. A document may belong to several dossiers, e.g. an invoice for a repair to the building and to the tax year.
+- dossiers: the matters the document belongs to, each written as a path "Field / Matter", e.g. "Contracts / ACME Ltd." or "Taxes / 2026". Use a known dossier wherever one fits. Propose a new one only if none fits, below a known top dossier if possible, named in the language of the known dossiers or else of the document. A document may belong to several dossiers, e.g. an invoice for a repair to the building and to the tax year.
 - persons: the persons the document concerns, only those listed under "Persons", by their names as listed.
 - tags: known tags that fit; a new tag only if it is clearly useful.
 - A list without entries is empty. Do not guess.
@@ -520,7 +686,7 @@ What is known follows. A list marked "complete" names everything there is. A lis
 Look up what the lists do not show with the tools: listDossiers lists the sub-dossiers of a dossier, findDossiers finds dossiers by words and meaning, listDocumentsOf tells where the latest documents of a correspondent were filed, findNames finds correspondents and tags by words of their name. Call a tool only if the lists and the message do not answer the question.
 
 Propose a new dossier, a new correspondent or a new tag only if its list is complete or a search with the tools found none that fits."""
-    + "\n\n" + scriniariusFilingContext(scriniariusFilingBudget())
+    + "\n\n" + scriniariusFilingContext($area, scriniariusFilingBudget())
     + "\n\nPersons:\n" + scriniariusMembers().map(p -> label($p)).sort().join("\n");
 
   /*
@@ -528,7 +694,8 @@ Propose a new dossier, a new correspondent or a new tag only if its list is comp
    * the schema on everything the model writes, and it can call no tool, without an error. So the
    * decision is made with the tools and without a schema, and then written down in the schema.
    */
-  decision = aiChat(
+  decision = scriniariusChatInArea(
+    $area,
     [
       { "role": "system", "content": $instructions },
       { "role": "user", "content": $document + "\n\n" + $known }
@@ -569,8 +736,8 @@ Propose a new dossier, a new correspondent or a new tag only if its list is comp
 							<de>Dokument lesen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Lets the language model read a document in two steps: <code>scriniariusDescribe</code> reads its file, <code>scriniariusAssign</code> decides from that description where it belongs. The result is a dictionary describing the document: its title, date, kind, correspondent, dossiers, persons, tags, amount, dates, a summary and its text. Nothing is stored; <code>scriniariusFile</code> stores the result. A step that fails is an error of this function.</p>]]></en>
-							<de><![CDATA[<p>Lässt das Sprachmodell ein Dokument in zwei Schritten lesen: <code>scriniariusDescribe</code> liest seine Datei, <code>scriniariusAssign</code> entscheidet anhand dieser Beschreibung, wohin es gehört. Das Ergebnis ist ein Wörterbuch, das das Dokument beschreibt: Titel, Datum, Art, Korrespondent, Akten, Personen, Schlagwörter, Betrag, Termine, eine Zusammenfassung und den Text. Gespeichert wird nichts; <code>scriniariusFile</code> speichert das Ergebnis. Ein Schritt, der fehlschlägt, ist ein Fehler dieser Funktion.</p>]]></de>
+							<en><![CDATA[<p>Lets the language model read a document in two steps: <code>scriniariusDescribe</code> reads its file, <code>scriniariusAssign</code> decides from that description where it belongs in its area. The result is a dictionary describing the document: its title, date, kind, correspondent, dossiers, persons, tags, amount, dates, a summary and its text. Nothing is stored; <code>scriniariusFile</code> stores the result. If a step fails, the result has the entry <code>error</code> with the message instead. Either result names the area the document was in when the reading began, so that <code>scriniariusFile</code> drops it if the document was moved in the meantime.</p>]]></en>
+							<de><![CDATA[<p>Lässt das Sprachmodell ein Dokument in zwei Schritten lesen: <code>scriniariusDescribe</code> liest seine Datei, <code>scriniariusAssign</code> entscheidet anhand dieser Beschreibung, wohin es in seinem Bereich gehört. Das Ergebnis ist ein Wörterbuch, das das Dokument beschreibt: Titel, Datum, Art, Korrespondent, Akten, Personen, Schlagwörter, Betrag, Termine, eine Zusammenfassung und den Text. Gespeichert wird nichts; <code>scriniariusFile</code> speichert das Ergebnis. Schlägt ein Schritt fehl, hat das Ergebnis stattdessen den Eintrag <code>error</code> mit der Meldung. Jedes Ergebnis nennt den Bereich, in dem das Dokument zu Beginn der Lesung lag, sodass <code>scriniariusFile</code> es verwirft, wenn das Dokument inzwischen verschoben wurde.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -584,27 +751,31 @@ Propose a new dossier, a new correspondent or a new tag only if its list is comp
 							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
-  description = scriniariusDescribe($document);
-  assignment = scriniariusAssign($description);
-  {
-    "title": $description["title"],
-    "documentDate": $description["documentDate"],
-    "kind": $description["kind"],
-    "correspondent": $assignment["correspondent"],
-    "dossiers": $assignment["dossiers"],
-    "persons": $assignment["persons"],
-    "tags": $assignment["tags"],
-    "amount": $description["amount"],
-    "currency": $description["currency"],
-    "reference": $description["reference"],
-    "dueDate": $description["dueDate"],
-    "cancellationDate": $description["cancellationDate"],
-    "expiryDate": $description["expiryDate"],
-    "keepUntil": $description["keepUntil"],
-    "summary": $description["summary"],
-    "text": $description["text"],
-    "hint": $description["hint"]
-  };
+  area = $document.get(`scriniarius:Document#area`);
+  try({
+    description = scriniariusDescribe($document);
+    assignment = scriniariusAssign($area, $description);
+    {
+      "area": $area,
+      "title": $description["title"],
+      "documentDate": $description["documentDate"],
+      "kind": $description["kind"],
+      "correspondent": $assignment["correspondent"],
+      "dossiers": $assignment["dossiers"],
+      "persons": $assignment["persons"],
+      "tags": $assignment["tags"],
+      "amount": $description["amount"],
+      "currency": $description["currency"],
+      "reference": $description["reference"],
+      "dueDate": $description["dueDate"],
+      "cancellationDate": $description["cancellationDate"],
+      "expiryDate": $description["expiryDate"],
+      "keepUntil": $description["keepUntil"],
+      "summary": $description["summary"],
+      "text": $description["text"],
+      "hint": $description["hint"]
+    };
+  }, message -> { "area": $area, "error": toString($message) });
 }]]></implementation>
 					</configured-script>
 
@@ -614,8 +785,8 @@ Propose a new dossier, a new correspondent or a new tag only if its list is comp
 							<de>Dokument ablegen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Stores what <code>scriniariusRead</code> found in a document: its describing attributes, its correspondent, its tags, its dossiers and the earlier document it is a duplicate of. A document a person put into a dossier keeps that dossier and gets no further one. A correspondent, a tag or a dossier that does not exist yet is created. A reading with the entry <code>error</code> marks the filing of the document as failed with that message.</p>]]></en>
-							<de><![CDATA[<p>Speichert, was <code>scriniariusRead</code> in einem Dokument gefunden hat: seine beschreibenden Attribute, seinen Korrespondenten, seine Schlagwörter, seine Akten und das frühere Dokument, dessen Duplikat es ist. Ein Dokument, das eine Person in eine Akte gelegt hat, behält diese Akte und bekommt keine weitere. Ein Korrespondent, ein Schlagwort oder eine Akte, die es noch nicht gibt, wird angelegt. Eine Lesung mit dem Eintrag <code>error</code> markiert die Ablage des Dokuments mit dieser Meldung als fehlgeschlagen.</p>]]></de>
+							<en><![CDATA[<p>Stores what <code>scriniariusRead</code> found in a document: its describing attributes, its correspondent, its tags, its dossiers and the earlier document it is a duplicate of. A document a person put into a dossier keeps that dossier and gets no further one. A correspondent, a tag or a dossier that does not exist yet is created in the area of the document. A reading made before the document was moved to another area is not stored, whether it failed or not, since it is about the former area. A reading with the entry <code>error</code> marks the filing of the document as failed with that message.</p>]]></en>
+							<de><![CDATA[<p>Speichert, was <code>scriniariusRead</code> in einem Dokument gefunden hat: seine beschreibenden Attribute, seinen Korrespondenten, seine Schlagwörter, seine Akten und das frühere Dokument, dessen Duplikat es ist. Ein Dokument, das eine Person in eine Akte gelegt hat, behält diese Akte und bekommt keine weitere. Ein Korrespondent, ein Schlagwort oder eine Akte, die es noch nicht gibt, wird im Bereich des Dokuments angelegt. Eine Lesung aus der Zeit, bevor das Dokument in einen anderen Bereich verschoben wurde, wird nicht gespeichert, ob sie gelang oder nicht, denn sie gilt dem bisherigen Bereich. Eine Lesung mit dem Eintrag <code>error</code> markiert die Ablage des Dokuments mit dieser Meldung als fehlgeschlagen.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -636,35 +807,37 @@ Propose a new dossier, a new correspondent or a new tag only if its list is comp
 								</description>
 							</parameter>
 						</parameters>
-						<implementation><![CDATA[if($reading["error"] != null, {
+						<implementation><![CDATA[if($reading["area"] != null && $reading["area"] != $document.get(`scriniarius:Document#area`), $document, if($reading["error"] != null, {
   $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#failed`);
   $document.set(`scriniarius:Document#filingMessage`, $reading["error"]);
   $document;
 }, {
+  area = $document.get(`scriniarius:Document#area`);
   same = a -> b -> $a.trim().toLowerCase() == $b.trim().toLowerCase();
   day = text -> if($text == null || $text == "", null, dateFormat("yyyy-MM-dd").parse($text));
 
   correspondentName = $reading["correspondent"];
   correspondent = if($correspondentName == null || $correspondentName == "", null, {
-    known = all(`scriniarius:Correspondent`).filter(c -> $same($c.get(`scriniarius:Correspondent#name`), $correspondentName)).firstElement();
-    if($known == null, new(`scriniarius:Correspondent`)..set(`scriniarius:Correspondent#name`, $correspondentName), $known);
+    known = all(`scriniarius:Correspondent`).filter(c -> $c.get(`scriniarius:Correspondent#area`) == $area && $same($c.get(`scriniarius:Correspondent#name`), $correspondentName)).firstElement();
+    if($known == null, new(`scriniarius:Correspondent`)..set(`scriniarius:Correspondent#area`, $area)..set(`scriniarius:Correspondent#name`, $correspondentName), $known);
   });
 
-  knownTags = all(`scriniarius:Tag`);
+  knownTags = all(`scriniarius:Tag`).filter(t -> $t.get(`scriniarius:Tag#area`) == $area);
   tags = $reading["tags"].map(name -> {
     known = $knownTags.filter(t -> $same($t.get(`scriniarius:Tag#name`), $name)).firstElement();
-    if($known == null, new(`scriniarius:Tag`)..set(`scriniarius:Tag#name`, $name), $known);
+    if($known == null, new(`scriniarius:Tag`)..set(`scriniarius:Tag#area`, $area)..set(`scriniarius:Tag#name`, $name), $known);
   });
 
   persons = scriniariusMembers().filter(p -> $reading["persons"].filter(name -> $same(label($p), $name)).size() > 0);
 
-  /* The earliest document added before this one that comes from the same correspondent with the same reference number or, without one, the same date and amount. */
+  /* The earliest document of the area added before this one that comes from the same correspondent with the same reference number or, without one, the same date and amount. */
   reference = $reading["reference"];
   date = $day($reading["documentDate"]);
   amount = $reading["amount"];
   added = $document.get(`scriniarius:Document#added`);
   earlier = if($correspondent == null, null, all(`scriniarius:Document`)
     .filter(d -> $d != $document
+      && $d.get(`scriniarius:Document#area`) == $area
       && $d.get(`scriniarius:Document#correspondent`) == $correspondent
       && $d.get(`scriniarius:Document#added`) < $added
       && if($reference == null || $reference == "",
@@ -678,20 +851,20 @@ Propose a new dossier, a new correspondent or a new tag only if its list is comp
   present = $document.get(`scriniarius:Document#dossiers`).filter(d -> $before.filter(b -> $b == $d).isEmpty());
   proposed = if($present.isEmpty(), $reading["dossiers"], []);
 
-  /* Walks each path from the areas down, creating what is missing. The state is the list of the areas, the created ones included, and the dossiers found so far. */
+  /* Walks each path from the top dossiers of the area down, creating what is missing. The state is the list of the top dossiers, the created ones included, and the dossiers found so far. */
   filed = $proposed.reduce(
-    [all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#parent`) == null), []],
+    [all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#area`) == $area && $d.get(`scriniarius:Dossier#parent`) == null), []],
     state -> path -> {
       names = $path.split(separator: "/", trim: true).filter(name -> $name != "");
-      knownArea = $state[0].filter(d -> $same($d.get(`scriniarius:Dossier#name`), $names[0])).firstElement();
-      area = if($knownArea == null, new(`scriniarius:Dossier`)..set(`scriniarius:Dossier#name`, $names[0]), $knownArea);
-      dossier = $names.subList(1).reduce($area, parent -> name -> {
+      knownTop = $state[0].filter(d -> $same($d.get(`scriniarius:Dossier#name`), $names[0])).firstElement();
+      top = if($knownTop == null, new(`scriniarius:Dossier`)..set(`scriniarius:Dossier#area`, $area)..set(`scriniarius:Dossier#name`, $names[0]), $knownTop);
+      dossier = $names.subList(1).reduce($top, parent -> name -> {
         known = $parent.get(`scriniarius:Dossier#children`).filter(d -> $same($d.get(`scriniarius:Dossier#name`), $name)).firstElement();
         if($known == null,
-          new(`scriniarius:Dossier`)..set(`scriniarius:Dossier#name`, $name)..set(`scriniarius:Dossier#parent`, $parent),
+          new(`scriniarius:Dossier`)..set(`scriniarius:Dossier#area`, $area)..set(`scriniarius:Dossier#name`, $name)..set(`scriniarius:Dossier#parent`, $parent),
           $known);
       });
-      [if($knownArea == null, concat($state[0], [$area]), $state[0]), concat($state[1], [$dossier])];
+      [if($knownTop == null, concat($state[0], [$top]), $state[0]), concat($state[1], [$dossier])];
     })[1];
 
   $document.set(`scriniarius:Document#name`, $reading["title"]);
@@ -715,7 +888,7 @@ Propose a new dossier, a new correspondent or a new tag only if its list is comp
   $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#filed`);
   $document.set(`scriniarius:Document#filingMessage`, $reading["hint"]);
   $document;
-})]]></implementation>
+}))]]></implementation>
 					</configured-script>
 				</scripts>
 			</instance>

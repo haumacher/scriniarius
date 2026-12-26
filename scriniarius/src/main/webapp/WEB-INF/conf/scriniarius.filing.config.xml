@@ -4,7 +4,9 @@
 	The tools of the filing. The language model that assigns a document to dossiers, correspondent
 	and tags (scriniariusAssign) looks up with them what its lists of the archive do not show. They
 	only read, take and answer paths and names instead of object identifiers, answer at most 30
-	entries and say when there are more. Each answers only what the account of the run may see.
+	entries and say when there are more. Each answers only what the account of the run may see, and of
+	that only the area of the document being filed (scriniariusFilingArea), of which the model is not
+	told. Outside of a filing they answer with an error.
 
 	A tool defined by a script belongs to no tool group by itself: scriniarius.security.config.xml
 	puts these into the group data.read.
@@ -27,8 +29,8 @@
 										<de>Unterakten auflisten</de>
 									</label>
 									<description>
-										<en>Lists the sub-dossiers of the dossier with the given path, or the areas (the dossiers without parent) if no path is given. Answers "dossiers": for each its path, its description, the number of its documents and of its sub-dossiers, sorted by name, at most 30; "total": how many there are; "more": whether there are more than the listed ones. If there is no dossier with that path, the answer is "error" with the part of the path that was not found.</en>
-										<de>Listet die Unterakten der Akte mit dem gegebenen Pfad auf, oder die Bereiche (die Akten ohne übergeordnete Akte), wenn kein Pfad gegeben ist. Antwortet mit "dossiers": zu jeder ihr Pfad, ihre Beschreibung, die Anzahl ihrer Dokumente und ihrer Unterakten, nach Namen sortiert, höchstens 30; "total": wie viele es gibt; "more": ob es mehr als die aufgelisteten gibt. Gibt es keine Akte mit diesem Pfad, ist die Antwort "error" mit dem Teil des Pfads, der nicht gefunden wurde.</de>
+										<en>Lists the sub-dossiers of the dossier with the given path, or the top dossiers (those without parent) if no path is given. Answers "dossiers": for each its path, its description, the number of its documents and of its sub-dossiers, sorted by name, at most 30; "total": how many there are; "more": whether there are more than the listed ones. If there is no dossier with that path, the answer is "error" with the part of the path that was not found.</en>
+										<de>Listet die Unterakten der Akte mit dem gegebenen Pfad auf, oder die obersten Akten (die ohne übergeordnete Akte), wenn kein Pfad gegeben ist. Antwortet mit "dossiers": zu jeder ihr Pfad, ihre Beschreibung, die Anzahl ihrer Dokumente und ihrer Unterakten, nach Namen sortiert, höchstens 30; "total": wie viele es gibt; "more": ob es mehr als die aufgelisteten gibt. Gibt es keine Akte mit diesem Pfad, ist die Antwort "error" mit dem Teil des Pfads, der nicht gefunden wurde.</de>
 									</description>
 									<parameters>
 										<property name="path"
@@ -38,19 +40,20 @@
 												<en>Path</en>
 												<de>Pfad</de>
 												<tooltip>
-													<en>The path of a dossier as it is listed, e.g. "Home / Electricity". Without it, the areas are listed.</en>
-													<de>Der Pfad einer Akte, wie er aufgelistet ist, z. B. "Home / Electricity". Ohne ihn werden die Bereiche aufgelistet.</de>
+													<en>The path of a dossier as it is listed, e.g. "Home / Electricity". Without it, the top dossiers are listed.</en>
+													<de>Der Pfad einer Akte, wie er aufgelistet ist, z. B. "Home / Electricity". Ohne ihn werden die obersten Akten aufgelistet.</de>
 												</tooltip>
 											</label>
 										</property>
 									</parameters>
 									<implementation><![CDATA[{
+  area = scriniariusFilingArea();
   same = a -> b -> $a.trim().toLowerCase() == $b.trim().toLowerCase();
   name = d -> $d.get(`scriniarius:Dossier#name`);
   steps = if($path == null, [], $path.split(separator: "/", trim: true).filter(step -> $step != ""));
-  /* Walks the path from the areas down, as scriniariusFile does. */
+  /* Walks the path from the top dossiers down, as scriniariusFile does. */
   found = $steps.reduce(
-    { "below": all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#parent`) == null), "at": null, "missing": null },
+    { "below": all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#area`) == $area && $d.get(`scriniarius:Dossier#parent`) == null), "at": null, "missing": null },
     state -> step -> if($state["missing"] != null, $state, {
       dossier = $state["below"].filter(d -> $same($name($d), $step)).firstElement();
       if($dossier == null,
@@ -58,7 +61,7 @@
         { "below": $dossier.get(`scriniarius:Dossier#children`), "at": $dossier, "missing": null });
     }));
   if($found["missing"] != null,
-    { "error": "There is no dossier \"" + $found["missing"] + "\" " + if($found["at"] == null, "among the areas", "in \"" + $found["at"].get(`scriniarius:Dossier#path`) + "\"") + "." },
+    { "error": "There is no dossier \"" + $found["missing"] + "\" " + if($found["at"] == null, "among the top dossiers", "in \"" + $found["at"].get(`scriniarius:Dossier#path`) + "\"") + "." },
     {
       sorted = $found["below"].sort((d -> $name($d)).comparator());
       {
@@ -102,7 +105,7 @@
 										</property>
 									</parameters>
 									<implementation><![CDATA[{
-  hits = searchIndex($query, types: `scriniarius:Dossier`, limit: 31);
+  hits = searchIndex($query, types: `scriniarius:Dossier`, filters: { "area": scriniariusFilingArea() }, limit: 31);
   {
     "dossiers": if($hits.size() > 30, $hits.subList(0, 30), $hits).map(d -> {
       "path": $d.get(`scriniarius:Dossier#path`),
@@ -141,7 +144,9 @@
 										</property>
 									</parameters>
 									<implementation><![CDATA[{
+  area = scriniariusFilingArea();
   known = all(`scriniarius:Correspondent`)
+    .filter(c -> $c.get(`scriniarius:Correspondent#area`) == $area)
     .filter(c -> $c.get(`scriniarius:Correspondent#name`).trim().toLowerCase() == $correspondent.trim().toLowerCase())
     .firstElement();
   if($known == null,
@@ -195,6 +200,7 @@
 										</property>
 									</parameters>
 									<implementation><![CDATA[{
+  area = scriniariusFilingArea();
   words = $query.toLowerCase().split(separator: " ", trim: true).filter(word -> $word != "");
   matching = names -> $names
     .filter(name -> {
@@ -205,8 +211,8 @@
     })
     .sort();
   first = list -> n -> if($list.size() > $n, $list.subList(0, $n), $list);
-  correspondents = $matching(all(`scriniarius:Correspondent`).map(c -> $c.get(`scriniarius:Correspondent#name`)));
-  tags = $matching(all(`scriniarius:Tag`).map(t -> $t.get(`scriniarius:Tag#name`)));
+  correspondents = $matching(all(`scriniarius:Correspondent`).filter(c -> $c.get(`scriniarius:Correspondent#area`) == $area).map(c -> $c.get(`scriniarius:Correspondent#name`)));
+  tags = $matching(all(`scriniarius:Tag`).filter(t -> $t.get(`scriniarius:Tag#area`) == $area).map(t -> $t.get(`scriniarius:Tag#name`)));
   /* Each list gets half of the 30 entries, and what the other one leaves. */
   shownTags = $first($tags, max(15, 30 - $correspondents.size()));
   shownCorrespondents = $first($correspondents, 30 - $shownTags.size());

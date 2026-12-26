@@ -16,7 +16,8 @@ it into the right dossier. Nothing has to be sorted by hand.
 - **Keep matters together.** Dossiers such as "Contracts / Electricity" or "Taxes / 2026" collect what
   belongs together. A document can be in several of them.
 - **Not miss a date.** Payments due, notice periods and expiring documents are listed in one place.
-- **Share, or not.** A dossier is open to everyone or private to the people you name.
+- **Keep things apart.** The archive consists of areas, one for the family and one for the company, say.
+  An area is open to everyone or to its members only.
 - **Hand things over.** Export a dossier as a ZIP file, for the tax adviser for example.
 
 The user interface is available in English and German and works on a phone.
@@ -31,18 +32,34 @@ distribution's Tomcat 10 at `http://<host>:8080/scriniarius/view/`. The settings
 [doc/debian.md](doc/debian.md) describes installing, configuring, upgrading, the reverse proxy and
 how to build the package.
 
+## Areas
+
+Every document, dossier, correspondent and tag belongs to one area, and nothing refers from one area
+to another. The filing of a document knows only what there is in its area. Who may access an area sees and
+changes everything in it; nothing else decides on access. A new installation has the area "Archiv".
+
+Administrators create areas in *Administration - Access control - Areas* and name the members. An area
+without members is open to all users. An area can be deleted once it has no documents and no dossiers.
+
+Whoever has access to several areas chooses the current one at the top of the sidebar. All pages show this
+area, and what is added goes into it; the assistant searches all areas you have access to. A document gets into
+another area with *Move to another area* in its menu: it leaves its dossiers and loses its correspondent and its
+tags, which belong to the former area, and is read and filed again in the new one. An area that has the
+file already does not take it a second time.
+
 ## Scanning from a phone
 
 The app ScanMe scans with a network scanner beside it or with the camera of a phone and sends the
 pages as a PDF file. Connect it in your settings, *Connected applications - Connect ScanMe*: create
-the code and scan it in ScanMe where a destination is added. The code holds the address of your
-inbox, your login name and an access token made for the app; what ScanMe sends there is filed like a
+the code and scan it in ScanMe where a destination is added. If you have access to several areas, you
+choose the one the scans go to. The code holds the address of the inbox of that area, your
+login name and an access token made for the app, and keeps working when the area is renamed; what ScanMe sends there is filed like a
 document scanned or uploaded here. The token appears in the same list, where you revoke it.
 
 ## Scanning at the press of a button
 
 A scanner that stores its scans in a network folder can put them into a directory of the server, in
-the folder of a user. Scriniarius takes them from there into the inbox of that user and files them.
+the folder of an area. Scriniarius takes them from there into the inbox of that area and files them.
 The administrator switches this on with the variable `tl_inbox_dir`;
 [doc/debian.md](doc/debian.md#scanners-that-store-into-a-network-folder) describes it, with an
 example for Samba.
@@ -51,7 +68,7 @@ A scanner that stores its scans over SFTP can send them to Scriniarius itself. T
 switches this on with the variable `tl_sftp_port`. Then every user sets up a scanner in *Scanners -
 Connect a scanner (SFTP)*: Scriniarius creates an access for this scanner only, with a password or for the
 public key of the scanner, and tells what to enter there. What the scanner stores arrives in the
-inbox of that user and is filed; it can add files, but neither read nor change anything. The same dialog
+inbox of the area this user currently works in and is filed; it can add files, but neither read nor change anything. The same dialog
 lists your accesses and deletes one, after which the scanner can store nothing more.
 [doc/debian.md](doc/debian.md#scanners-that-store-over-sftp) describes it.
 
@@ -59,16 +76,17 @@ lists your accesses and deletes one, after which the scanner can store nothing m
 
 *Dossiers - More - Open in the file manager* tells the address, the login name and an access token
 to enter in the file manager of a computer (Windows: "Map network drive", macOS: "Connect to
-Server", Linux: "Other locations"). The file manager then shows the dossiers as folders and the
-documents as files, and only what the user may see. With a token for reading it changes nothing;
+Server", Linux: "Other locations"). The file manager then shows a folder for each area you have access to,
+and in it the dossiers as folders and the documents as files. With a token for reading it changes nothing;
 with a token for changing it works on the archive:
 
-- A PDF or image put into the folder **Inbox** becomes a document that is read and filed. Once
+- A PDF or image put into the folder **Inbox** of an area becomes a document that is read and filed. Once
   filed, it is found in its dossier; what could not be filed stays in the inbox.
 - A file put into the folder of a **dossier** becomes a document of that dossier. It is read and
   described, but stays where it was put.
 - Moving a document moves it to the other dossier; moved into the inbox, it is filed anew.
   Copying it into a dossier puts the one document into both dossiers.
+- Nothing is moved or copied to another area here: for a document, use *Move to another area* in the application.
 - Renaming a document changes its title, renaming a folder the name of the dossier. A new folder
   is a new dossier.
 - Deleting a document that lies in several dossiers takes it out of that dossier only; in its
@@ -90,10 +108,9 @@ A Maven build of these modules:
 - `scriniarius-webdav` - the WebDAV endpoint `/dav` showing objects as folders and files to a file
   manager, which signs in with the login name and an access token as password. An app that sends
   files over WebDAV is connected to a folder by a link `davs://name:token@host/app/dav/folder/#label`
-  shown as QR code (`webdavConnection`); this is how the scan app ScanMe is connected to the inbox
+  shown as QR code (`webdavConnection`); this is how the scan app ScanMe is connected to the inbox of an area
   ("Connected applications" in the settings, "Connect ScanMe"). It also takes files from a directory of the
-  server with a folder for each account, as if the account had put them there with a file manager
-  (`InboxFolderService`). The module knows nothing of Scriniarius; both are configured in
+  server, with the folders and their targets named by a script of the application (`InboxFolderService`). The module knows nothing of Scriniarius; both are configured in
   `scriniarius/src/main/webapp/WEB-INF/conf/scriniarius.webdav.config.xml`.
 - `scriniarius-webdav-view` - its dialogs for the React UI.
 - `scriniarius-sftp` - an SFTP server for devices that store files but cannot send them over WebDAV
