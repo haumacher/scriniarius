@@ -312,7 +312,7 @@
 				</attributes>
 			</class>
 
-			<!-- A number or correspondent of a document, offered as mark of a new dossier. Only shown, never stored. -->
+			<!-- A number or correspondent of a document, offered as mark of a dossier. Only shown, never stored. -->
 			<class name="FoundMark">
 				<attributes>
 					<property name="label"

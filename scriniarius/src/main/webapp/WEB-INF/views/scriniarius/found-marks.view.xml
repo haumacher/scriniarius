@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The marks the document in the "document" channel offers, found by the job on the "search" channel. Those
+	chosen are on the "chosen" channel: nothing, one, or a set.
+-->
+<view>
+	<channels>
+		<channel name="document"/>
+		<channel name="search"/>
+		<channel name="chosen"/>
+		<channel name="sameSender"/>
+		<!-- Whether the correspondent can be asked for in addition: a number is chosen, and not the correspondent alone. -->
+		<derived-channel name="combinable"
+			expr="!$chosen.isEmpty() and $chosen.filter(m -> $m.get(`scriniarius:FoundMark#number`) == null).isEmpty() and $document.get(`scriniarius:Document#correspondent`) != null"
+			inputs="chosen, document"
+		/>
+	</channels>
+	<stack gap="default">
+		<visible-if
+			expr="jobIsRunning($search)"
+			input="search"
+		>
+			<text>
+				<label>
+					<en>The numbers of the document are being read …</en>
+					<de>Die Nummern des Dokuments werden gelesen …</de>
+				</label>
+			</text>
+		</visible-if>
+		<visible-if
+			expr="jobIsRunning($search) or jobStatus($search) == 'failed'"
+			input="search"
+		>
+			<job-status
+				closable="false"
+				input="search"
+			/>
+		</visible-if>
+		<visible-if
+			expr="jobStatus($search) == 'completed'"
+			input="search"
+		>
+			<table
+				inputs="search"
+				selection="chosen"
+				selection-mode="multi"
+				types="scriniarius:FoundMark"
+			>
+				<columns>
+					<column attribute="label"
+						width="260"
+					/>
+					<column attribute="value"
+						width="240"
+					/>
+					<column attribute="documents"
+						width="110"
+					/>
+				</columns>
+				<rows>$search.jobResult()</rows>
+			</table>
+		</visible-if>
+		<visible-if
+			expr="$combinable"
+			input="combinable"
+		>
+			<fields max-columns="1">
+				<value-input
+					type="tl.core:Boolean"
+					value="sameSender"
+				>
+					<label>
+						<en>Only from the same correspondent</en>
+						<de>Nur vom selben Korrespondenten</de>
+					</label>
+				</value-input>
+			</fields>
+		</visible-if>
+	</stack>
+</view>

@@ -53,6 +53,20 @@ Die Rechnung für das neue Dach gehört zum Haus und zum Steuerjahr. Deshalb kan
 dabei ein Dokument: Eine Berichtigung sehen Sie überall. Wählen Sie das Dokument aus, drücken Sie *Bearbeiten* und wählen Sie die
 *Akten*.
 
+Schneller geht es mit *Akte zuordnen* am Dokument, siehe
+[Einer vorhandenen Akte zuordnen](doc:filing#einer-vorhandenen-akte-zuordnen).
+
+## Dokumente ziehen
+
+Ganz oben im Baum steht der *Eingang* mit der Zahl seiner Dokumente. Wählen Sie ihn aus, dann sehen Sie rechts, was noch in keiner
+Akte liegt. Mit der Maus ziehen Sie ein Dokument aus der Liste
+
+- **auf eine Akte:** Es kommt dorthin, und Sie können die Akte gleich ein Kennzeichen lernen lassen. Aus der bisher angezeigten Akte
+  wird es herausgenommen; nehmen Sie den Haken bei *Dort herausnehmen* weg, wenn es in beiden liegen soll. Akten, die Sie gerade
+  nicht ansehen, behalten es in jedem Fall.
+- **auf den Eingang:** Es verlässt alle seine Akten. Passt es weiterhin zum Kennzeichen einer Akte, kommt es beim nächsten erneuten
+  Ablegen des Eingangs wieder dorthin; ändern Sie dann das Kennzeichen.
+
 ## Eine Akte weitergeben
 
 Wählen Sie im Menü *Mehr* über den Dokumenten *Als ZIP exportieren*, etwa für Ihre Steuerberatung. Sie erhalten eine einzige Datei

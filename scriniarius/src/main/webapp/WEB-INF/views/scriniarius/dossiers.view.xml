@@ -1,16 +1,23 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	The dossiers of the area as a tree and, beside it, the documents of the selected dossier, those of its
-	sub-dossiers included. A selected document opens over the list.
+	The inbox and the dossiers of the area as a tree and, beside it, the documents of the selected dossier,
+	those of its sub-dossiers included, or those of the inbox. A selected document opens over the list. A
+	document of the list is dropped on a dossier to assign it, or on the inbox to take it out of its dossiers.
 -->
 <view help="dossiers">
 	<channels>
 		<!-- The area shown. Another one starts the page over. -->
 		<channel name="area"/>
+		<!-- A dossier, or the area, which stands for its inbox. -->
 		<channel name="selected"
 			init="null"
 			inputs="area"
+		/>
+		<!-- The selected dossier; nothing for the inbox. -->
+		<channel name="dossier"
+			init="if($selected != null and $selected.instanceOf(`scriniarius:Dossier`), $selected, null)"
+			inputs="selected"
 		/>
 		<channel name="document"
 			init="null"
@@ -21,18 +28,27 @@
 			init="false"
 			personalize="true"
 		/>
+		<derived-channel name="waiting"
+			expr="scriniariusInbox($area).size()"
+			inputs="area"
+			observed-types="scriniarius:Document"
+		/>
+		<!-- A document dropped on a dossier: that dossier, whether the document leaves the one shown, and the marks it offers. -->
+		<channel name="dropDossier"/>
+		<channel name="dropLeave"/>
+		<channel name="markSearch"/>
 		<derived-channel name="rows"
 			inputs="selected"
 			observed-types="scriniarius:Document,scriniarius:Dossier"
 		>
-			<expr><![CDATA[if($selected == null, [], recursion($selected, d -> $d.get(`scriniarius:Dossier#children`)).map(d -> $d.get(`scriniarius:Dossier#documents`)).flatten().toSet())]]></expr>
+			<expr><![CDATA[if($selected == null, [], if($selected.instanceOf(`scriniarius:Area`), scriniariusInbox($selected), recursion($selected, d -> $d.get(`scriniarius:Dossier#children`)).map(d -> $d.get(`scriniarius:Dossier#documents`)).flatten().toSet()))]]></expr>
 		</derived-channel>
 	</channels>
 	<stack>
 		<!-- What Albert is told the user has open. -->
 		<feed-channel
 			channel="window:pageSelection"
-			inputs="document, selected, area"
+			inputs="document, dossier, area"
 		/>
 		<adaptive-detail selection="selected">
 			<home-label>
@@ -111,7 +127,7 @@
 						</generic-command>
 						<generic-command
 							image="css:bi bi-plus-lg"
-							inputs="area, selected as parent"
+							inputs="area, dossier as parent"
 							placement="TOOLBAR"
 						>
 							<label>
@@ -145,13 +161,92 @@ $draft;
 					</commands>
 					<!-- A closed dossier hides what is below it, too. -->
 					<tree
-						inputs="area, showClosed"
+						inputs="area, showClosed, waiting"
 						observed-types="scriniarius:Dossier"
 						selection="selected"
 					>
 						<root>`scriniarius:Dossier`</root>
-						<children><![CDATA[if($node == `scriniarius:Dossier`, $area.get(`scriniarius:Area#dossiers`).filter(d -> $d.get(`scriniarius:Dossier#parent`) == null), $node.get(`scriniarius:Dossier#children`)).filter(d -> $showClosed || $d.get(`scriniarius:Dossier#closed`) != true).sort((d -> $d.get(`scriniarius:Dossier#name`)).comparator())]]></children>
-						<parents><![CDATA[if($node == `scriniarius:Dossier`, null, { parent = $node.get(`scriniarius:Dossier#parent`); if($parent == null, `scriniarius:Dossier`, $parent); })]]></parents>
+						<children><![CDATA[if($node == $area, [], concat(if($node == `scriniarius:Dossier`, [$area], []), if($node == `scriniarius:Dossier`, $area.get(`scriniarius:Area#dossiers`).filter(d -> $d.get(`scriniarius:Dossier#parent`) == null), $node.get(`scriniarius:Dossier#children`)).filter(d -> $showClosed || $d.get(`scriniarius:Dossier#closed`) != true).sort((d -> $d.get(`scriniarius:Dossier#name`)).comparator())))]]></children>
+						<parents><![CDATA[if($node == `scriniarius:Dossier`, null, if($node == $area, `scriniarius:Dossier`, { parent = $node.get(`scriniarius:Dossier#parent`); if($parent == null, `scriniarius:Dossier`, $parent); }))]]></parents>
+						<nodeContent class="com.top_logic.layout.view.element.ResourceDisplayByExpression"
+							icon="if($value.instanceOf(`scriniarius:Area`), 'css:bi bi-inbox', null)"
+							label="if($value.instanceOf(`scriniarius:Area`), #('Inbox ({0})'@en, 'Eingang ({0})'@de).fill(scriniariusInbox($value).size()), null)"
+						/>
+						<drop
+							accept="document"
+							as="documents"
+							target="node"
+							target-as="place"
+						>
+							<refuse-if><![CDATA[{
+	document = $documents.firstElement();
+	dossiers = $document.get(`scriniarius:Document#dossiers`);
+	if($place.instanceOf(`scriniarius:Area`),
+		if($dossiers.isEmpty(), #('The document is in the inbox already.'@en, 'Das Dokument ist schon im Eingang.'@de), null),
+		if($dossiers.containsElement($place), #('The document is in this dossier already.'@en, 'Das Dokument liegt schon in dieser Akte.'@de),
+			if($document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#duplicate`, #('Decide first whether it is a duplicate.'@en, 'Entscheiden Sie zuerst, ob es ein Duplikat ist.'@de), null)));
+}]]></refuse-if>
+							<if test="$place.instanceOf(`scriniarius:Area`)">
+								<then>
+									<with-transaction>
+										<commitMessage>
+											<en>Put a document back into the inbox.</en>
+											<de>Dokument zurück in den Eingang gelegt.</de>
+										</commitMessage>
+										<execute-script function="$documents.foreach(d -> { $d.set(`scriniarius:Document#dossiers`, []); $d.set(`scriniarius:Document#filedDossiers`, []); })"/>
+									</with-transaction>
+								</then>
+								<else>
+									<execute-script function="$place">
+										<with-result>
+											<write-channel name="dropDossier"/>
+										</with-result>
+									</execute-script>
+									<execute-script function="true">
+										<with-result>
+											<write-channel name="dropLeave"/>
+										</with-result>
+									</execute-script>
+									<execute-script function="$documents.firstElement()">
+										<with-result as="document">
+											<open-dialog
+												bind-input-to="model"
+												close-on-backdrop="false"
+												dialog-view="scriniarius/assign-document.view.xml"
+											>
+												<bind
+													channel="dossier"
+													to="dropDossier"
+												/>
+												<bind
+													channel="from"
+													to="dossier"
+												/>
+												<bind
+													channel="leave"
+													to="dropLeave"
+												/>
+												<bind
+													channel="search"
+													to="markSearch"
+												/>
+											</open-dialog>
+											<!-- What was not read has no numbers to look for. -->
+											<if test="$document.get(`scriniarius:Document#fullText`) != null">
+												<then>
+													<start-job
+														cancelable="true"
+														job="markSearch"
+													>
+														<function>scriniariusFoundMarks($document, scriniariusNumbers($document))</function>
+													</start-job>
+												</then>
+											</if>
+										</with-result>
+									</execute-script>
+								</else>
+							</if>
+						</drop>
 					</tree>
 				</panel>
 			</selector>
@@ -177,7 +272,7 @@ $draft;
 							/>
 							<bind
 								channel="dossier"
-								to="selected"
+								to="dossier"
 							/>
 						</view-ref>
 					</selector>

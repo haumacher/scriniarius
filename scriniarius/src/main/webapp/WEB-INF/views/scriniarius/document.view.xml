@@ -14,7 +14,7 @@
 		<channel name="editing"/>
 		<channel name="scanning"/>
 		<channel name="filing"/>
-		<!-- The marks the document offers for a new dossier, shown by dossier-for-document.view.xml. -->
+		<!-- The marks the document offers for a dossier, shown by found-marks.view.xml. -->
 		<channel name="markSearch"/>
 		<!-- The filing of a document moved to another area, which is not shown here any more. -->
 		<channel name="movedFiling"/>
@@ -178,6 +178,40 @@
 								bind-input-to="model"
 								close-on-backdrop="false"
 								dialog-view="scriniarius/dossier-for-document.view.xml"
+							>
+								<bind
+									channel="search"
+									to="markSearch"
+								/>
+							</open-dialog>
+							<start-job
+								cancelable="true"
+								job="markSearch"
+							>
+								<function>scriniariusFoundMarks($document, scriniariusNumbers($document))</function>
+							</start-job>
+						</generic-command>
+						<generic-command
+							image="css:bi bi-folder-check"
+							inputs="document, editing"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Assign to a dossier</en>
+								<de>Akte zuordnen</de>
+							</label>
+							<tooltip>
+								<en>Put this document into a dossier you have, too, and let the dossier know its like from now on</en>
+								<de>Dieses Dokument auch in eine vorhandene Akte legen und die Akte ähnliche künftig selbst erkennen lassen</de>
+							</tooltip>
+							<executability>
+								<visible-if expr="$document != null and $document.get(`scriniarius:Document#fullText`) != null"/>
+								<disabled-if expr="if($document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#duplicate`, #('Decide first whether it is a duplicate.'@en, 'Entscheiden Sie zuerst, ob es ein Duplikat ist.'@de), if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null))"/>
+							</executability>
+							<open-dialog
+								bind-input-to="model"
+								close-on-backdrop="false"
+								dialog-view="scriniarius/assign-document.view.xml"
 							>
 								<bind
 									channel="search"
