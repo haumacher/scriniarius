@@ -54,7 +54,7 @@ Java; where that is not Java 21, set `JAVA_HOME` there.
 | `/etc/scriniarius/context.xml` | The settings: Tomcat's context `/scriniarius` with one `<Environment name="tl/...">` entry per setting and the valve of the reverse proxy. A conffile of the package (`root:root`, mode 0644), so it holds no secrets. |
 | `/etc/tomcat10/Catalina/localhost/scriniarius.xml` | A symbolic link to it, created by `postinst`. The link deploys the app. |
 | `/usr/lib/systemd/system/tomcat10.service.d/scriniarius.conf` | Write access to the data and the log from Tomcat's next start (`ReadWritePaths`); nothing else. |
-| `/var/lib/scriniarius` | The data (owner `tomcat`, mode 0750): the database `h2.mv.db`, the files of larger documents (`var/blobs/`; small ones are in the database), the search index (`var/tl-search/`), the backups of the upgrades (`backup/`). |
+| `/var/lib/scriniarius` | The data (owner `tomcat`, mode 0750): the database `h2.mv.db`, the files of larger documents (`var/blobs/`; small ones are in the database), the search index (`var/tl-search/`), the backups of the upgrades (`backup/`), the keys of the SFTP server (`sftp/`, if it is switched on). |
 | `/var/lib/scriniarius/secrets` | The secrets, one file per secret named as it (owner `tomcat`, mode 0600, the directory 0700; `tl_secrets_dir`): the generated password of the database `h2_passwd`, and those set on the page *Administration › System › Secrets*, used from the next request on. |
 | `/var/lib/scriniarius/autoconf` | What an administrator saves in the UI: the services changed in the service editor (`*.config.xml`) and the variables of the page *Configuration and environment* (`variables.properties`), owner `tomcat`, mode 0750. Set as `tl_autoconf_dir` in `context.xml`. Loaded after the configuration of the war, so it survives an upgrade and `dpkg-reconfigure`, and stays at a purge. |
 | `/var/log/scriniarius` | The logs of the app (owner `tomcat`, group `adm`, mode 2750 as Tomcat's own logs), see below. |
@@ -136,6 +136,123 @@ browser. A network scanner is found by its announcements (mDNS), which must reac
 not cross into another subnet by themselves, and a firewall on the server may hold them back (UDP port
 5353). For a scanner that is not found, *Enter address* takes its IP address or host name. The server
 then asks there for eSCL, on the ports 443 (HTTPS), 80 and 8080 (HTTP).
+
+### Scanners that store into a network folder
+
+A scanner with buttons of its own can often store a scan in a network folder (SMB). Scriniarius takes
+files from a directory, the inbox folder; Samba, or anything else that writes files, puts them there.
+It is off until the directory is set:
+
+1. Create the directory, owned by `tomcat`:
+   `sudo install -d -o tomcat -g tomcat -m 0750 /var/lib/scriniarius/inbox`
+2. In `/etc/scriniarius/context.xml`, uncomment the entry `tl_inbox_dir`. (A `context.xml` kept from
+   an older version has no such entry: copy it from
+   `/etc/scriniarius/context.xml.dpkg-dist`.)
+
+Scriniarius does not create the directory itself, so that a mounted one that is missing is noticed: the
+log says so once, and files are taken as soon as it is there. A directory outside
+`/var/lib/scriniarius` needs write access for Tomcat: `sudo systemctl edit tomcat10` with
+`ReadWritePaths=<directory>` in the section `[Service]`, effective at Tomcat's next start.
+
+In the directory, Scriniarius creates a folder for each user, named like the login name. What is put
+into `/var/lib/scriniarius/inbox/anna` goes to the inbox of `anna`, like a file this user uploads, and is
+read and filed. A login name that starts with a dot or contains `/` or `\` gets no folder; the log names
+it.
+
+- The directory is checked every 5 seconds. A file is taken when it has not changed for 30 seconds,
+  and deleted once it is stored. The deletion does not wait for the filing.
+- A file that is neither a PDF nor an image, or is larger than 100 MB, is moved to the folder
+  `rejected` in the folder of the user. The log has the reason. The extension of the name tells what
+  a file is, so the scanner has to store with one, e.g. `.pdf`.
+- After any other failure the file stays and is tried again. The log has the failure once.
+- Subfolders, symbolic links, empty and hidden files and files ending in `.part` or `.tmp` are left
+  alone, and so is the folder of a deleted user.
+
+A Samba share for each user, in `/etc/samba/smb.conf`:
+
+```ini
+[scan-anna]
+   path = /var/lib/scriniarius/inbox/anna
+   valid users = smb-scan
+   read only = no
+   force user = tomcat
+   create mask = 0640
+```
+
+`force user = tomcat` lets the scanner write into the folder and Scriniarius delete the files. The
+scanner signs in with an account of its own that can do nothing else:
+
+```bash
+sudo adduser --system --no-create-home smb-scan
+sudo smbpasswd -a smb-scan
+sudo systemctl reload smbd
+```
+
+A scanner with several buttons gets a share for each user: the first button stores into `scan-anna`,
+the second into `scan-ben`, and each scan arrives in the inbox of the user whose button was pressed.
+Whoever can write to a share adds documents in the name of that user.
+
+### Scanners that store over SFTP
+
+A scanner that stores its scans on an SFTP server needs no network folder: Scriniarius takes them itself, at
+a port of its own. It is off until the port is set: in `/etc/scriniarius/context.xml`, uncomment the entry
+`tl_sftp_port`, with the value 2222 or another free port. (A `context.xml` kept from an older version has no
+such entry: copy it from `/etc/scriniarius/context.xml.dpkg-dist`.) If the port cannot be opened, the
+log says so, and Scriniarius runs without it.
+
+**The reverse proxy does not cover this port.** Tomcat's process opens it on all interfaces. Let the
+firewall admit it from the local network only.
+
+With the port open, the page *Scanners* has the command *Connect a scanner (SFTP)*. Every user sets up
+their own scanners there:
+
+1. Enter a name for the scanner and choose how it signs in:
+   - **Password**: Scriniarius makes one, 24 letters and digits. It is shown once.
+   - **Public key**: the scanner has the private key, you paste the public one, in the format of OpenSSH
+     or of RFC 4716. RSA with 2048 to 7680 bits, ECDSA and Ed25519 are accepted.
+2. *Create access* shows what the scanner needs: host, port, login name, the password if there is one,
+   and the public keys of the server (RSA, ECDSA, Ed25519) to download, for a scanner that checks the
+   server.
+3. Delete the access in the list of the same dialog when the scanner is given away. It can then
+   store nothing more, not even over a connection that is still open.
+
+Neither the password of the account nor an access token signs in here, and the password of an access is
+good for nothing else. What the scanner stores goes to the inbox of the user, like a file this user
+uploads, and is read and filed:
+
+- The folder does not matter: every folder exists, and all of them lead to the inbox. A listing shows
+  only what was sent in the same connection. Nothing can be read, changed or deleted.
+- A file becomes a document when the scanner closes it, before the scanner is told that it is
+  stored. If the connection breaks before that, nothing is stored.
+- The scanner is told of a failure for a file that is neither a PDF nor an image, or is larger than
+  100 MB, and for every other file that could not be stored. The log has the reason.
+- A name for the time of the transfer, renamed afterwards, is no problem; an empty file is ignored; a file
+  the archive already has is not added again.
+- After three wrong attempts to sign in, the connection is closed. The log names the login name and
+  the address. A program that offers several keys one after the other, as `sftp` does with the keys of an
+  agent, uses up the attempts: `sftp -o IdentitiesOnly=yes -i <key> -P 2222 anna@<host>`.
+
+The keys of the server are made at the first start with a port and kept in `/var/lib/scriniarius/sftp`,
+readable by `tomcat` only. A scanner that knows them refuses a server with other keys, so they stay at
+an upgrade and belong into the backup of the host. A key that cannot be read is not replaced: the log
+names the file, and the server goes on with the others.
+
+An example with a scanner that has a profile for each button, such as the Brother ADS-4300N (**not tried
+with this scanner**; which algorithms it supports is not known): Anna and Ben each create an access in
+their own account, and the scanner gets a profile for each of them.
+
+| | First button | Second button |
+| --- | --- | --- |
+| Host, port | the server, 2222 | the server, 2222 |
+| Login name | `anna` | `ben` |
+| Sign-in | the password of Anna's access | the password of Ben's access |
+| Folder | any | any |
+| File type | PDF | PDF |
+
+To sign in with a key instead, let the scanner make a key pair, export its public key, and paste it when
+creating the access. One key serves both buttons: Anna and Ben each paste it into an access of their
+own, and the login name decides whose inbox the scan goes to. If the scanner checks the server, import the
+downloaded key of the server in the type it is set to.
 
 ## Moving an archive from a development checkout
 
@@ -247,7 +364,7 @@ signed with the only secret key of the GnuPG keyring (or `$APT_SIGNING_KEY_ID`),
 
 A release is a tag `vX.Y.Z` on the commit of `main` whose POMs have the version `X.Y.Z`. The version is
 in the root `pom.xml` (`<artifactId>scriniarius-build</artifactId>`, the line after it) and in the
-`<parent>` of the three modules:
+`<parent>` of the four modules:
 
 ```bash
 # 1. The release commit
@@ -317,5 +434,7 @@ Tomcat kept its process throughout, except where a restart is named.
 - **Repository**: built with a test key, signatures checked, read by `apt` with `signed-by`.
 - **nginx** with the shipped example: login page over HTTPS.
 
-Not verified: scanning with a real scanner under Tomcat's systemd restrictions, and the workflow on
-GitHub with the real signing key.
+Not verified: scanning with a real scanner under Tomcat's systemd restrictions, the inbox folder
+with the package, the Samba share and a scanner that stores into it, the SFTP port with the package and
+a scanner that stores over it (the SFTP server itself was tried with the client `sftp` of OpenSSH, with
+key and password), and the workflow on GitHub with the real signing key.

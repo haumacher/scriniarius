@@ -21,5 +21,23 @@
 			environment"; it takes effect at the next start.
 		-->
 		<entry name="%SCRINIARIUS_AI_MAX_OUTPUT_TOKENS%" value="32000"/>
+
+		<!--
+			The directory whose files become documents: what is put into <directory>/<login name>/ goes
+			to the inbox of that user. It must exist, and the application must be allowed to write to
+			it. Without a value, no directory is watched. An installation sets it with the environment
+			variable tl_inbox_dir or in "Administration - System - Configuration and environment"; it
+			takes effect at the next start.
+		-->
+		<entry name="%INBOX_DIR%" value=""/>
+
+		<!--
+			The port at which devices such as scanners store files over SFTP, e.g. 2222. What a device
+			sends goes to the inbox of the user it signs in for, with an access the user creates among
+			the scanners. Without a value, no port is opened. An installation sets it with the
+			environment variable tl_sftp_port or in "Administration - System - Configuration and
+			environment"; it takes effect at the next start.
+		-->
+		<entry name="%SFTP_PORT%" value=""/>
 	</alias>
 </root>

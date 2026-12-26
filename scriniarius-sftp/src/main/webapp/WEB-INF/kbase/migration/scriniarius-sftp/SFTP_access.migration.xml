@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	First version of the migration module scriniarius-sftp. There is nothing to do: the automatic upgrade of
+	the model creates the module "sftp" in an existing database. The version is recorded, so that a later
+	migration knows where to begin.
+
+	The generated dependency on tl-security-auth-pac4j is left out: this module does not use it, and the
+	migration it names depends on tl-monitoring, which this module does not have. Every application with both
+	would complain about the missing dependency.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="SFTP_access"
+		module="scriniarius-sftp"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+	</dependencies>
+	<processors/>
+	<post-processors/>
+</migration>

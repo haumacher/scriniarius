@@ -22,6 +22,7 @@ import com.top_logic.basic.config.InstantiationContext;
 import com.top_logic.basic.config.annotation.Label;
 import com.top_logic.basic.config.annotation.Name;
 import com.top_logic.basic.config.annotation.defaults.LongDefault;
+import com.top_logic.basic.exception.I18NFailure;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.basic.mime.MimeTypesModule;
@@ -36,6 +37,7 @@ import com.top_logic.knowledge.service.Transaction;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.layout.provider.MetaLabelProvider;
 import com.top_logic.model.TLObject;
+import com.top_logic.model.search.expr.ScriptAbort;
 import com.top_logic.model.search.expr.config.dom.Expr;
 import com.top_logic.model.search.expr.query.QueryExecutor;
 import com.top_logic.service.openapi.server.authentication.Authenticator;
@@ -45,6 +47,7 @@ import com.top_logic.service.openapi.server.authentication.conf.ServerAuthentica
 import com.top_logic.util.TLContext;
 import com.top_logic.util.TLContextManager;
 import com.top_logic.util.error.TopLogicException;
+import com.top_logic.util.error.TopLogicSecurityException;
 import com.top_logic.util.model.ModelService;
 
 /**
@@ -70,8 +73,8 @@ import com.top_logic.util.model.ModelService;
  * create-file}, {@link Config#getWriteFile() write-file}, {@link Config#getCreateFolder()
  * create-folder}, {@link Config#getMove() move}, {@link Config#getCopy() copy} and
  * {@link Config#getDelete() delete}. Each runs in a transaction of its own, as the person the
- * file manager signed in as; a change without its script is refused, and so is one whose script
- * fails. Work that takes time on a new file is done by {@link Config#getProcess() process} and
+ * file manager signed in as; a change without its script is refused, and so is one the script or
+ * the access rights refuse. Work that takes time on a new file is done by {@link Config#getProcess() process} and
  * {@link Config#getOnProcessed() on-processed} after the file manager got its answer.
  * </p>
  *
@@ -116,6 +119,12 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	 */
 	private static final Set<String> PROBES = Set.of("desktop.ini", "thumbs.db", "folder.jpg", "folder.gif",
 		"autorun.inf");
+
+	/** The messages with which a script stops at something the current user has no right to. */
+	private static final Set<ResKey> ACCESS_DENIED = Set.of(
+		com.top_logic.model.search.expr.I18NConstants.CREATE_PERMISSION_DENIED__TYPE.fill(null).plain(),
+		com.top_logic.model.search.expr.I18NConstants.WRITE_PERMISSION_DENIED__OBJECT_ATTRIBUTE.fill(null, null).plain(),
+		com.top_logic.model.security.I18NConstants.ERROR_TARGET_NOT_DISCOVERABLE__OBJECT_ATTRIBUTE.fill(null, null).plain());
 
 	/**
 	 * Configuration options for {@link WebDavService}.
@@ -265,6 +274,8 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 
 		private final ResKey _reason;
 
+		private final boolean _decision;
+
 		/**
 		 * Creates a {@link Refusal}.
 		 *
@@ -274,9 +285,22 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		 *        The reason for a person.
 		 */
 		public Refusal(int status, ResKey reason) {
-			super(reason.toString());
+			this(status, reason, true, null);
+		}
+
+		Refusal(int status, ResKey reason, boolean decision, Throwable cause) {
+			super(reason.toString(), cause);
 			_status = status;
 			_reason = reason;
+			_decision = decision;
+		}
+
+		/**
+		 * Whether the application or the access rights are known to have decided against the change,
+		 * so that trying it again is of no use. Otherwise a failure may be behind it that passes.
+		 */
+		public boolean isDecision() {
+			return _decision;
 		}
 
 		/** The HTTP status that tells the file manager. */
@@ -655,12 +679,38 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	 *        The content of the file.
 	 */
 	public void createFile(Node folder, String name, BinaryData content) {
-		Object created = change("create-file", getConfig().getCreateFile(), I18NConstants.TX_CREATE_FILE__NAME.fill(name),
-			folder.scriptValue(), name, content);
+		Object created = addFile(folder, name, content, I18NConstants.TX_CREATE_FILE__NAME.fill(name));
 		List<String> path = append(folder.getPath(), name);
 		removePlaceholder(path);
 		remember(path, created);
+	}
+
+	/**
+	 * Puts a file that does not come from a file manager into a folder.
+	 *
+	 * <p>
+	 * Other than after {@link #createFile(Node, String, BinaryData)}, the new object is not found
+	 * under the given name: a file of the same name that a file manager stores next is another one
+	 * and must not overwrite it.
+	 * </p>
+	 *
+	 * @param folder
+	 *        The folder.
+	 * @param name
+	 *        The name of the file.
+	 * @param content
+	 *        The content of the file.
+	 * @param message
+	 *        The commit message.
+	 * @return What the application created for the file.
+	 * @throws Refusal
+	 *         If the file is refused, see {@link Refusal#isDecision()}.
+	 */
+	public Object addFile(Node folder, String name, BinaryData content, ResKey message) {
+		Object created =
+			change("create-file", getConfig().getCreateFile(), message, folder.scriptValue(), name, content);
 		processLater(created);
+		return created;
 	}
 
 	/**
@@ -741,9 +791,40 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 			tx.commit();
 			return result;
 		} catch (TopLogicException ex) {
+			// The evaluation of a script wraps whatever is thrown in it, also when the database or a
+			// file cannot be read.
+			if (hasTechnicalCause(ex)) {
+				throw ex;
+			}
 			// What the script refuses, or what the person may not do.
-			throw new Refusal(HttpServletResponse.SC_FORBIDDEN, ex.getErrorKey());
+			throw new Refusal(HttpServletResponse.SC_FORBIDDEN, ex.getErrorKey(), isDecision(ex), ex);
 		}
+	}
+
+	/**
+	 * Whether the script refused the change with <code>throw</code>, or the access rights did.
+	 *
+	 * <p>
+	 * Only what is known to be a decision counts. The absence of a technical cause does not tell:
+	 * some script functions report a file they cannot read without the original exception, e.g.
+	 * <code>base64Encode</code>.
+	 * </p>
+	 */
+	private static boolean isDecision(TopLogicException problem) {
+		return problem instanceof ScriptAbort || problem instanceof TopLogicSecurityException
+			|| ACCESS_DENIED.contains(problem.getErrorKey().plain());
+	}
+
+	/**
+	 * Whether an exception that is no message for a person is among the causes.
+	 */
+	private static boolean hasTechnicalCause(TopLogicException problem) {
+		for (Throwable ex = problem; ex != null; ex = ex.getCause()) {
+			if (!(ex instanceof I18NFailure)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -892,7 +973,8 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		return dot <= 0 || name.length() - dot > 8 ? "" : name.substring(dot);
 	}
 
-	private static String withSuffix(String name, String suffix, boolean file) {
+	/** The given name with a suffix in parentheses, for a file in front of its extension. */
+	static String withSuffix(String name, String suffix, boolean file) {
 		int dot = file ? name.lastIndexOf('.') : -1;
 		return dot <= 0 ? name + " (" + suffix + ")" : name.substring(0, dot) + " (" + suffix + ")" + name.substring(dot);
 	}

@@ -6,7 +6,8 @@
 	Every user works with the correspondents, the tags, the scanners and the dossiers without
 	members. A dossier with members is left to these; a dossier without members below it follows
 	it. A document is accessible to whoever may access one of its dossiers,
-	and to the user who added it. Every user sees the accounts, to name persons and members.
+	and to the user who added it. Every user sees the accounts, to name persons and members. An SFTP
+	access is seen by the user it belongs to only.
 -->
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"
@@ -19,6 +20,12 @@
 						<description>
 							<en>Works with a dossier and its documents. The members of a dossier hold this role on the dossier, the user who added a document holds it on the document.</en>
 							<de>Arbeitet mit einer Akte und ihren Dokumenten. Die Mitglieder einer Akte haben diese Rolle auf der Akte, der Nutzer, der ein Dokument hinzugefügt hat, hat sie auf dem Dokument.</de>
+						</description>
+					</role>
+					<role name="scriniarius.SftpAccessOwner">
+						<description>
+							<en>The user an SFTP access belongs to. Everybody holds this role on the own accesses, nobody holds it globally.</en>
+							<de>Der Nutzer, dem ein SFTP-Zugang gehört. Jeder hat diese Rolle auf den eigenen Zugängen, niemand hat sie global.</de>
 						</description>
 					</role>
 				</roles>
@@ -40,6 +47,18 @@
 						<grant operation="Create" roles="SecurityStructure.user"/>
 						<grant operation="Delete" roles="SecurityStructure.user"/>
 					</module>
+					<!--
+						Reading only: an access is created and deleted by the functions "sftpCreate..." and
+						"sftpDeleteAccess", which do so for the current user. With the right to create or
+						change one, a user could make an access for somebody else.
+					-->
+					<class name="sftp:Access">
+						<grant
+							inherit="true"
+							operation="Read"
+							roles="scriniarius.SftpAccessOwner"
+						/>
+					</class>
 					<class name="scriniarius:Dossier">
 						<access-parent>
 							<any-of>
@@ -140,6 +159,15 @@
 						>
 							<path>
 								<step attribute="scriniarius:Document#owner"/>
+							</path>
+						</rule>
+						<rule id="scriniarius.OwnerOfSftpAccess"
+							inherit="true"
+							meta-element="sftp:Access"
+							role="scriniarius.SftpAccessOwner"
+						>
+							<path>
+								<step attribute="sftp:Access#user"/>
 							</path>
 						</rule>
 					</rules>

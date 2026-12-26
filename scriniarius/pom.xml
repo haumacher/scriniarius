@@ -59,6 +59,11 @@
 			<groupId>de.haumacher</groupId>
 			<artifactId>scriniarius-webdav-view</artifactId>
 		</dependency>
+		<!-- The SFTP server scanners store into. -->
+		<dependency>
+			<groupId>de.haumacher</groupId>
+			<artifactId>scriniarius-sftp</artifactId>
+		</dependency>
 
 		<!-- Tests -->
 		<dependency>

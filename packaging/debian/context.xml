@@ -67,6 +67,20 @@
 	<Environment name="tl/tl_scriniarius_ai_max_output_tokens" value="32000" type="java.lang.String" override="false"/>
 	-->
 
+	<!-- The directory whose files become documents, for scanners that store into a network folder: what
+	     is put into its subfolder named like the login name of a user goes to the inbox of that user.
+	     Create the directory first (doc/debian.md, "Scanning"). Default: none. -->
+	<!--
+	<Environment name="tl/tl_inbox_dir" value="/var/lib/scriniarius/inbox" type="java.lang.String" override="false"/>
+	-->
+
+	<!-- The port at which scanners store files over SFTP: what a scanner sends goes to the inbox of the
+	     user it signs in for. The reverse proxy does not cover this port; open it for the local network
+	     only (doc/debian.md, "Scanning"). Default: none. -->
+	<!--
+	<Environment name="tl/tl_sftp_port" value="2222" type="java.lang.String" override="false"/>
+	-->
+
 	<!-- The reverse proxy whose X-Forwarded headers are trusted: one on this host. For a proxy on another
 	     host, add its address to internalProxies. -->
 	<Valve className="org.apache.catalina.valves.RemoteIpValve"

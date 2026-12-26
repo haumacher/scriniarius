@@ -296,14 +296,51 @@
 						<implementation><![CDATA[numberFormat("0").parse(configVariable("SCRINIARIUS_AI_MAX_OUTPUT_TOKENS"))]]></implementation>
 					</privileged-script>
 
+					<configured-script name="scriniariusSameWord">
+						<label>
+							<en>Whether two words are forms of the same word</en>
+							<de>Ob zwei Wörter Formen desselben Worts sind</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Whether two words, both in lower case, are equal, or one begins with the other, which has at least four letters and is at most three letters shorter: <code>wasserwerk</code> and <code>wasserwerke</code>, but not <code>garten</code> and <code>gartencenter</code>. Tells names that may mean the same, not names that do.</p>]]></en>
+							<de><![CDATA[<p>Ob zwei Wörter, beide in Kleinbuchstaben, gleich sind oder eines mit dem anderen beginnt, das mindestens vier Buchstaben hat und höchstens drei Buchstaben kürzer ist: <code>wasserwerk</code> und <code>wasserwerke</code>, aber nicht <code>garten</code> und <code>gartencenter</code>. Erkennt Namen, die dasselbe meinen können, nicht solche, die es tun.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="word"
+								mandatory="true"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The one word.</en>
+									<de>Das eine Wort.</de>
+								</description>
+							</parameter>
+							<parameter name="other"
+								mandatory="true"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The other word.</en>
+									<de>Das andere Wort.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  /* An ending adds few letters; what adds more is another word, as in "gartencenter". */
+  formOf = long -> short -> $short.length() >= 4 && $long.length() - $short.length() <= 3
+    && $long.stringStartsWith($short);
+  $word == $other || $formOf($word, $other) || $formOf($other, $word);
+}]]></implementation>
+					</configured-script>
+
 					<configured-script name="scriniariusAssign">
 						<label>
 							<en>Assign a described document</en>
 							<de>Beschriebenes Dokument zuordnen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The second step of the filing: lets the language model decide from the description of a document, not from its file, to which dossiers, which correspondent, which tags and which persons it belongs. The model gets what <code>scriniariusFilingContext</code> lists within the number of characters of the configuration variable <code>SCRINIARIUS_FILING_CONTEXT_CHARS</code> (<code>scriniariusFilingBudget</code>), the members of the household, and the known correspondents whose name resembles the sender, each with the dossiers of its latest documents. What the lists do not show, it looks up with the tools <code>listDossiers</code>, <code>findDossiers</code>, <code>listDocumentsOf</code> and <code>findNames</code>. The result is a dictionary with <code>dossiers</code> (paths), <code>correspondent</code>, <code>tags</code> and <code>persons</code>. Nothing is stored.</p>]]></en>
-							<de><![CDATA[<p>Der zweite Schritt der Ablage: Lässt das Sprachmodell anhand der Beschreibung eines Dokuments, nicht anhand seiner Datei, entscheiden, zu welchen Akten, welchem Korrespondenten, welchen Schlagwörtern und welchen Personen es gehört. Das Modell bekommt, was <code>scriniariusFilingContext</code> innerhalb der Zeichenzahl der Konfigurationsvariablen <code>SCRINIARIUS_FILING_CONTEXT_CHARS</code> (<code>scriniariusFilingBudget</code>) aufführt, die Mitglieder des Haushalts und die bekannten Korrespondenten, deren Name dem Absender ähnelt, jeweils mit den Akten ihrer letzten Dokumente. Was die Listen nicht zeigen, schlägt es mit den Werkzeugen <code>listDossiers</code>, <code>findDossiers</code>, <code>listDocumentsOf</code> und <code>findNames</code> nach. Das Ergebnis ist ein Wörterbuch mit <code>dossiers</code> (Pfade), <code>correspondent</code>, <code>tags</code> und <code>persons</code>. Gespeichert wird nichts.</p>]]></de>
+							<en><![CDATA[<p>The second step of the filing: lets the language model decide from the description of a document, not from its file, to which dossiers, which correspondent, which tags and which persons it belongs. The model gets what <code>scriniariusFilingContext</code> lists within the number of characters of the configuration variable <code>SCRINIARIUS_FILING_CONTEXT_CHARS</code> (<code>scriniariusFilingBudget</code>), the members of the household, and the known correspondents whose name resembles the sender, each with the dossiers of its latest documents. What the lists do not show, it looks up with the tools <code>listDossiers</code>, <code>findDossiers</code>, <code>listDocumentsOf</code> and <code>findNames</code>. The result is a dictionary with <code>dossiers</code> (paths), <code>correspondent</code>, <code>tags</code> and <code>persons</code>. A second, short request without tools brings the decision into this form. Nothing is stored.</p>]]></en>
+							<de><![CDATA[<p>Der zweite Schritt der Ablage: Lässt das Sprachmodell anhand der Beschreibung eines Dokuments, nicht anhand seiner Datei, entscheiden, zu welchen Akten, welchem Korrespondenten, welchen Schlagwörtern und welchen Personen es gehört. Das Modell bekommt, was <code>scriniariusFilingContext</code> innerhalb der Zeichenzahl der Konfigurationsvariablen <code>SCRINIARIUS_FILING_CONTEXT_CHARS</code> (<code>scriniariusFilingBudget</code>) aufführt, die Mitglieder des Haushalts und die bekannten Korrespondenten, deren Name dem Absender ähnelt, jeweils mit den Akten ihrer letzten Dokumente. Was die Listen nicht zeigen, schlägt es mit den Werkzeugen <code>listDossiers</code>, <code>findDossiers</code>, <code>listDocumentsOf</code> und <code>findNames</code> nach. Das Ergebnis ist ein Wörterbuch mit <code>dossiers</code> (Pfade), <code>correspondent</code>, <code>tags</code> und <code>persons</code>. Eine zweite, kurze Anfrage ohne Werkzeuge bringt die Entscheidung in diese Form. Gespeichert wird nichts.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="description"
@@ -327,7 +364,9 @@
   text = value -> if($value == null, "", toString($value));
 
   /*
-   * The known correspondents sharing a word with the sender, those sharing the most first.
+   * The known correspondents sharing a word with the sender, those sharing the most first. A word
+   * in another form counts, "Wasserwerk" for "Wasserwerke", but less than the same one: two such
+   * words count more than one that is the same.
    */
   sender = $text($description["sender"]);
   fillers = ["gmbh", "mbh", "ltd", "inc", "llc", "the", "and", "und", "der", "die", "das", "von", "for"];
@@ -339,7 +378,9 @@
   candidates = all(`scriniarius:Correspondent`)
     .map(c -> {
       "correspondent": $c,
-      "shared": $words($name($c)).filter(word -> $senderWords.containsElement($word)).size()
+      "shared": 3 * $words($name($c)).filter(word -> $senderWords.containsElement($word)).size()
+        + 2 * $words($name($c)).filter(word -> !$senderWords.containsElement($word)
+          && !$senderWords.filter(other -> scriniariusSameWord($word, $other)).isEmpty()).size()
         + if($name($c).trim().toLowerCase() == $sender.trim().toLowerCase(), 100, 0)
     })
     .filter(entry -> $entry["shared"] > 0)
@@ -367,7 +408,7 @@
     + "Summary: " + $text($description["summary"]) + "\n"
     + "Text:\n" + if($content.length() > 4000, $content.subString(0, 4000), $content);
 
-  instructions = """You file the papers of a private household. A document was read and is described in the message. Decide where it belongs and answer as JSON.
+  instructions = """You file the papers of a private household. A document was read and is described in the message. Decide where it belongs. Answer with the four entries correspondent, dossiers, persons and tags, as JSON.
 
 - correspondent: who the document comes from (a company, an authority, a person outside the household). Use the name of a known correspondent if it is the same one; otherwise the name as short as it is commonly used. null if the document names no sender.
 - dossiers: the matters the document belongs to, each written as a path "Area / Matter", e.g. "Work / ACME Ltd." or "Taxes / 2026". Use a known dossier wherever one fits. Propose a new one only if none fits, below a known area if possible, named in the language of the known dossiers or else of the document. A document may belong to several dossiers, e.g. a tradesman's invoice to the flat and to the tax year.
@@ -382,10 +423,25 @@ Look up what the lists do not show with the tools: listDossiers lists the sub-do
 Propose a new dossier, a new correspondent or a new tag only if its list is complete or a search with the tools found none that fits."""
     + "\n\n" + scriniariusFilingContext(scriniariusFilingBudget())
     + "\n\nMembers of the household:\n" + all(`tl.accounts:Person`).map(p -> label($p)).sort().join("\n");
-  answer = aiChat(
+
+  /*
+   * Two requests, since a schema and tools do not go together with every model server: some force
+   * the schema on everything the model writes, and it can call no tool, without an error. So the
+   * decision is made with the tools and without a schema, and then written down in the schema.
+   */
+  decision = aiChat(
     [
       { "role": "system", "content": $instructions },
       { "role": "user", "content": $document + "\n\n" + $known }
+    ],
+    null,
+    null,
+    ["scriniarius.listDossiers", "scriniarius.findDossiers", "scriniarius.listDocumentsOf", "scriniarius.findNames"],
+    maxTokens: scriniariusMaxOutputTokens());
+  answer = aiChat(
+    [
+      { "role": "system", "content": "The message is the decision where a document is filed. Write it down as JSON in the given schema. Take over every name and every path exactly as written, add nothing and leave nothing out. If alternatives are weighed, only the final decision counts. A list without entries is empty; correspondent is null if none is named." },
+      { "role": "user", "content": $decision }
     ],
     null,
     {
@@ -397,7 +453,6 @@ Propose a new dossier, a new correspondent or a new tag only if its list is comp
         "additionalProperties": false
       }
     },
-    ["scriniarius.listDossiers", "scriniarius.findDossiers", "scriniarius.listDocumentsOf", "scriniarius.findNames"],
     maxTokens: scriniariusMaxOutputTokens());
   parseJson($answer);
 }]]></implementation>

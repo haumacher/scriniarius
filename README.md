@@ -40,6 +40,22 @@ ScanMe where a destination is added. The code holds the address of your inbox, y
 an access token made for the app; what ScanMe sends there is filed like a document scanned or
 uploaded here. You revoke the token among the connected applications of the settings.
 
+## Scanning at the press of a button
+
+A scanner that stores its scans in a network folder can put them into a directory of the server, in
+the folder of a user. Scriniarius takes them from there into the inbox of that user and files them.
+The administrator switches this on with the variable `tl_inbox_dir`;
+[doc/debian.md](doc/debian.md#scanners-that-store-into-a-network-folder) describes it, with an
+example for Samba.
+
+A scanner that stores its scans over SFTP can send them to Scriniarius itself. The administrator
+switches this on with the variable `tl_sftp_port`. Then every user sets up a scanner in *Scanners -
+Connect a scanner (SFTP)*: Scriniarius creates an access for this scanner only, with a password or for the
+public key of the scanner, and tells what to enter there. What the scanner stores arrives in the
+inbox of that user and is filed; it can add files, but neither read nor change anything. The same dialog
+lists your accesses and deletes one, after which the scanner can store nothing more.
+[doc/debian.md](doc/debian.md#scanners-that-store-over-sftp) describes it.
+
 ## Working with the documents in a file manager
 
 *Dossiers - More - Open in the file manager* tells the address, the login name and an access token
@@ -76,11 +92,17 @@ A Maven build of these modules:
   manager, which signs in with the login name and an access token as password. An app that sends
   files over WebDAV is connected to a folder by a link `davs://name:token@host/app/dav/folder/#label`
   shown as QR code (`webdavConnection`); this is how the scan app ScanMe is connected to the inbox
-  ("Scanners", "Connect ScanMe"). The module knows nothing of Scriniarius; the tree is configured in
+  ("Scanners", "Connect ScanMe"). It also takes files from a directory of the
+  server with a folder for each account, as if the account had put them there with a file manager
+  (`InboxFolderService`). The module knows nothing of Scriniarius; both are configured in
   `scriniarius/src/main/webapp/WEB-INF/conf/scriniarius.webdav.config.xml`.
 - `scriniarius-webdav-view` - its dialogs for the React UI.
+- `scriniarius-sftp` - an SFTP server for devices that store files but cannot send them over WebDAV
+  (`SftpInboxService`): it adds what a device sends to a folder of the file access. It has the model of
+  the accesses (`sftp:Access`) and knows nothing of Scriniarius either; the dialog is a view of the
+  application.
 
-The `scriniarius-webdav` modules are meant for other TopLogic applications as well and move to a repository
+The `scriniarius-webdav` modules and `scriniarius-sftp` are meant for other TopLogic applications as well and move to a repository
 of their own later.
 
     mvn install            # in the root: builds all modules

@@ -3,7 +3,9 @@
 <!--
 	The scanners connected to the machine of the application. A phone or another computer scans
 	with the app ScanMe instead: "Connect ScanMe" shows the code that connects the app to the inbox of the file
-	access (scriniarius.webdav.config.xml), where it sends its scans as to any WebDAV folder.
+	access (scriniarius.webdav.config.xml), where it sends its scans as to any WebDAV folder. A scanner in the
+	network that stores files over SFTP is set up with "Connect a scanner (SFTP)", which is there if the
+	application has a port for it (configuration variable %SFTP_PORT%).
 -->
 <view>
 	<channels>
@@ -83,6 +85,31 @@
 								<open-dialog
 									bind-input-to="model"
 									dialog-view="webdav/connect.view.xml"
+								/>
+							</with-result>
+						</execute-script>
+					</generic-command>
+					<generic-command
+						image="css:bi bi-hdd-network"
+						placement="TOOLBAR"
+					>
+						<label>
+							<en>Connect a scanner (SFTP)</en>
+							<de>Scanner verbinden (SFTP)</de>
+						</label>
+						<tooltip>
+							<en>Set up a scanner in the network that stores its scans over SFTP, so that they arrive in your inbox and are filed</en>
+							<de>Einen Scanner im Netzwerk einrichten, der seine Scans über SFTP speichert, sodass sie in Ihrem Eingang ankommen und abgelegt werden</de>
+						</tooltip>
+						<executability>
+							<visible-if expr="sftpEnabled()"/>
+						</executability>
+						<execute-script function="{'connection': sftpConnection()}">
+							<with-result>
+								<open-dialog
+									bind-input-to="model"
+									close-on-backdrop="false"
+									dialog-view="scan/connect-sftp.view.xml"
 								/>
 							</with-result>
 						</execute-script>
