@@ -380,8 +380,8 @@
 							<de>Dokument beschreiben</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The first step of the filing: lets the language model read the file of a document, without any list of the archive. The result is a dictionary describing the document: its title, date, kind, sender (who it comes from, as written on it), amount, currency, numbers, dates, a summary and its text. Nothing is stored; <code>scriniariusAssign</code> decides from this description where the document belongs.</p>]]></en>
-							<de><![CDATA[<p>Der erste Schritt der Ablage: Lässt das Sprachmodell die Datei eines Dokuments lesen, ohne eine Liste aus dem Archiv. Das Ergebnis ist ein Wörterbuch, das das Dokument beschreibt: Titel, Datum, Art, Absender (von wem es kommt, so wie es auf dem Dokument steht), Betrag, Währung, Nummern, Termine, eine Zusammenfassung und den Text. Gespeichert wird nichts; <code>scriniariusAssign</code> entscheidet anhand dieser Beschreibung, wohin das Dokument gehört.</p>]]></de>
+							<en><![CDATA[<p>The first step of the filing: lets the language model read the file of a document, without any list of the archive. The result is a dictionary describing the document: its title, date, kind, sender (who it comes from, as written on it) and the address of the sender, amount, currency, numbers, dates, a summary and its text. Nothing is stored; <code>scriniariusAssign</code> decides from this description where the document belongs.</p>]]></en>
+							<de><![CDATA[<p>Der erste Schritt der Ablage: Lässt das Sprachmodell die Datei eines Dokuments lesen, ohne eine Liste aus dem Archiv. Das Ergebnis ist ein Wörterbuch, das das Dokument beschreibt: Titel, Datum, Art, Absender (von wem es kommt, so wie es auf dem Dokument steht) und dessen Anschrift, Betrag, Währung, Nummern, Termine, eine Zusammenfassung und den Text. Gespeichert wird nichts; <code>scriniariusAssign</code> entscheidet anhand dieser Beschreibung, wohin das Dokument gehört.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -409,6 +409,7 @@
     "documentDate": { "type": ["string", "null"], "description": "A date written YYYY-MM-DD, or YYYY-MM if the document states no day." },
     "kind": { "type": "string", "enum": $kinds },
     "sender": $nullable("string"),
+    "senderAddress": $nullable("string"),
     "amount": $nullable("number"),
     "currency": $nullable("string"),
     "numbers": scriniariusNumberSchema(),
@@ -427,6 +428,7 @@
 - Write the value of every date field as YYYY-MM-DD, however the document writes it. In text and title, leave dates as they are written.
 - documentDate: the date the document was issued, usually in its head or at its end beside the place. If it states only the month and the year, as in "Berlin, June 2026", write YYYY-MM.
 - sender: who the document comes from (a company, an authority, a person), named as it is written on the document.
+- senderAddress: the postal address of the sender as the document states it, without the name: street or post office box in one line, postcode and town in the next. Of several, the one to write to. Never the address of the recipient.
 - amount and currency: the total to pay or paid, the currency as ISO code.
 - numbers: """ + scriniariusNumberRules() + """
 - dueDate: when a payment or an answer is due. cancellationDate: the last day to give notice. expiryDate: when the document loses its validity. keepUntil: the day until which it should be kept for legal or practical reasons, if that is clear.
@@ -499,6 +501,7 @@
     "documentDate": $date("documentDate"),
     "kind": $described["kind"],
     "sender": $stated("sender"),
+    "senderAddress": $stated("senderAddress"),
     "amount": $described["amount"],
     "currency": $stated("currency"),
     "numbers": scriniariusStatedNumbers($text, $described["numbers"]),
@@ -871,6 +874,7 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
       "documentDate": $description["documentDate"],
       "kind": $description["kind"],
       "correspondent": $assignment["correspondent"],
+      "correspondentAddress": $description["senderAddress"],
       "persons": $assignment["persons"],
       "tags": $assignment["tags"],
       "amount": $description["amount"],
@@ -1566,6 +1570,11 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
     known = all(`scriniarius:Correspondent`).filter(c -> $c.get(`scriniarius:Correspondent#area`) == $area && $same($c.get(`scriniarius:Correspondent#name`), $correspondentName)).firstElement();
     if($known == null, new(`scriniarius:Correspondent`)..set(`scriniarius:Correspondent#area`, $area)..set(`scriniarius:Correspondent#name`, $correspondentName), $known);
   });
+
+  /* An address that is there stays, whether a person or an earlier document has given it. */
+  address = $reading["correspondentAddress"];
+  if($correspondent != null && $address != null && scriniariusStated($correspondent.get(`scriniarius:Correspondent#address`)) == null,
+    $correspondent.set(`scriniarius:Correspondent#address`, $address.trim()));
 
   knownTags = all(`scriniarius:Tag`).filter(t -> $t.get(`scriniarius:Tag#area`) == $area);
   tags = $reading["tags"].map(name -> {

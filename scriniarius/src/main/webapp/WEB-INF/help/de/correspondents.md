@@ -10,8 +10,9 @@ kann ihn als [Kennzeichen](doc:dossiers#kennzeichen) haben: Dann nimmt sie nur D
 
 ## Anlegen und berichtigen
 
-Schreibt ein Absender zum ersten Mal, legt die [Ablage](doc:filing) den Korrespondenten an. Sie können es auch selbst tun: Drücken
-Sie *Neuer Korrespondent*, geben Sie einen Namen ein und drücken Sie *Anlegen*. *Adresse* und *Notizen* sind für Sie.
+Schreibt ein Absender zum ersten Mal, legt die [Ablage](doc:filing) den Korrespondenten an. Hat er noch
+keine Adresse, übernimmt sie die aus dem Dokument; eine eingetragene ändert sie nie. Sie können es auch selbst tun: Drücken
+Sie *Neuer Korrespondent*, geben Sie einen Namen ein und drücken Sie *Anlegen*. *Notizen* sind für Sie.
 
 Um einen Namen zu berichtigen, wählen Sie den Korrespondenten aus und drücken Sie *Bearbeiten*, danach *Speichern*. Alle seine
 Dokumente zeigen den neuen Namen.
