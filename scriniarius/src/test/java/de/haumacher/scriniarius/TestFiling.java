@@ -96,6 +96,8 @@ public class TestFiling extends BasicTestCase {
 		assertTrue("The describe step has no tools.", describe.tools().isEmpty());
 		assertFalse("The describe step gets no list of the archive: " + describe.systemPrompt(),
 			describe.systemPrompt().contains("Home") || describe.systemPrompt().contains("Municipal"));
+		assertFalse("What the archive is for is not told, it would end up in the summary: " + describe.systemPrompt(),
+			describe.systemPrompt().toLowerCase().contains("household"));
 
 		ProviderRequest assign = requests.get(1);
 		assertEquals("The assign step has the four tools of the filing.",
