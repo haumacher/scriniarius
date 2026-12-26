@@ -75,8 +75,11 @@ your own, is added in *Administration › System › Services*, service *LLM pro
 document is stored and marked as failed, and can be filed later. Scanned documents need a model that reads
 images; with another one, their filing fails with a message that says so.
 
-The search works on words. The search by meaning needs the files of an embedding model, which the
-package does not contain; the log names the directory they are expected in.
+The search works on words. The search by meaning needs an embedding model, which the package does not
+contain: download it in *Administration › System › Services*, service *Search index*, with the command
+*Download embedding model*. The files come from Hugging Face and are kept in
+`/var/lib/scriniarius/var/models`. For a server without access to the internet, the log names the directory
+the files belong into.
 
 ### Logging
 
