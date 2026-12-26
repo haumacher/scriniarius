@@ -26,8 +26,8 @@
 		>
 			<text>
 				<label>
-					<en>A scanner that stores its scans over SFTP gets an access of its own. What it stores arrives in the chosen area under "Unfiled" and is filed from there. Only who has access to the area sees it.</en>
-					<de>Ein Scanner, der seine Scans über SFTP speichert, erhält einen eigenen Zugang. Was er speichert, kommt im gewählten Bereich unter „Nicht abgelegt“ an und wird von dort abgelegt. Nur wer Zugriff auf den Bereich hat, sieht es.</de>
+					<en>A scanner that stores its scans over SFTP gets an access of its own. What it stores arrives in the inbox of the chosen area and is filed from there. Only who has access to the area sees it.</en>
+					<de>Ein Scanner, der seine Scans über SFTP speichert, erhält einen eigenen Zugang. Was er speichert, kommt im Eingang des gewählten Bereichs an und wird von dort abgelegt. Nur wer Zugriff auf den Bereich hat, sieht es.</de>
 				</label>
 			</text>
 			<field attribute="name"/>

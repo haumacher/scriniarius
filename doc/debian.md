@@ -243,11 +243,11 @@ In former versions an access belonged to a user. The upgrade deletes these acces
 the new login name, and the new password if it signs in with one, at the scanner.
 
 Neither the password of the account nor an access token signs in here, and the password of an access is
-good for nothing else. What the scanner stores arrives in the area of the access under *Unfiled*, and
+good for nothing else. What the scanner stores arrives in the inbox of the area of the access, and
 is read and filed there:
 
 - Whoever may access the area sees the scan, and nobody else. Nobody is named as the one who added it.
-- The folder does not matter: every folder exists, and all of them lead to *Unfiled*. A listing shows
+- The folder does not matter: every folder exists, and all of them lead to the inbox. A listing shows
   only what was sent in the same connection. Nothing can be read, changed or deleted.
 - A file becomes a document when the scanner closes it, before the scanner is told that it is
   stored. If the connection breaks before that, nothing is stored.

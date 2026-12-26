@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
-<!-- The documents of the area in no dossier: what the filing could not place, beside the selected one. -->
+<!--
+	The inbox of the area, beside the selected document: the documents in no dossier, that is what is being
+	filed, what the filing could not place, and what it takes for a duplicate.
+-->
 <view>
 	<channels>
 		<!-- The area shown. Another one starts the page over. -->
@@ -18,8 +21,8 @@
 	</channels>
 	<adaptive-detail selection="document">
 		<home-label>
-			<en>Unfiled</en>
-			<de>Nicht abgelegt</de>
+			<en>Inbox</en>
+			<de>Eingang</de>
 		</home-label>
 		<selector
 			min-size="320"

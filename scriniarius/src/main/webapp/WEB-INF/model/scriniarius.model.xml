@@ -136,6 +136,12 @@
 						<color role="success"/>
 					</annotations>
 				</classifier>
+				<!-- The filing takes the document for a duplicate of an earlier one and leaves it in the inbox. -->
+				<classifier name="duplicate">
+					<annotations>
+						<color role="warning"/>
+					</annotations>
+				</classifier>
 				<classifier name="failed">
 					<annotations>
 						<color role="error"/>
@@ -347,7 +353,7 @@
 			</class>
 
 			<!--
-				A scanned or uploaded paper. A document in no dossier is unfiled. The filing fills
+				A scanned or uploaded paper. A document in no dossier is in the inbox. The filing fills
 				the describing attributes from the content of the file.
 
 				The search leaves out the file, whose text is in fullText, and the dossiers: a search for a
@@ -507,6 +513,15 @@
 							<fulltext-relevant value="false"/>
 						</annotations>
 					</reference>
+					<!-- A person has decided that the document is no duplicate: the filing never takes it for one again. -->
+					<property name="notDuplicate"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
 					<!-- Short mark of the uploaded file, by which an upload of the same file is found. -->
 					<property name="fingerprint"
 						type="tl.core:String"
