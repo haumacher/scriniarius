@@ -29,7 +29,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+
+      # Not the cache of setup-java: it is found for the same pom.xml files only, so every release,
+      # which changes their version, would download everything again and fail when Maven Central
+      # limits the requests of the runner. Here the latest cache of main serves then.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-
 
       # A release is the commit whose pom.xml has the version of the tag (doc/debian.md "Releasing");
       # checked before the build, bin/build-deb.sh checks it again.
