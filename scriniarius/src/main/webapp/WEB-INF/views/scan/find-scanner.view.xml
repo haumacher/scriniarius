@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog choosing the device of the scanner on the "model" channel: one the search has found, or one
+	at an address. For a new scanner, the dialog create-scanner.view.xml follows, which writes the created
+	one to "selection"; a stored scanner gets the device at once.
+
+	The opener starts the search on the "search" channel, right after opening the dialog. The search does
+	not keep the dialog open, the question to the chosen scanner does: it ends with setting it up.
+-->
+<view>
+	<channels>
+		<channel name="model"/>
+		<channel name="selection"/>
+		<channel name="search"/>
+		<!-- A new search leaves nothing chosen. -->
+		<channel name="chosen"
+			init="null"
+			inputs="search"
+		/>
+		<!-- Whether an address is entered instead of choosing from the list. -->
+		<channel name="byAddress"
+			init="false"
+		/>
+		<channel name="address"/>
+		<!-- The question to the scanner chosen. -->
+		<channel name="asking"/>
+	</channels>
+	<window width="720px">
+		<title>
+			<en>Find scanner</en>
+			<de>Scanner suchen</de>
+		</title>
+		<inset>
+			<stack gap="default">
+				<switch input="byAddress">
+					<case test="$byAddress">
+						<stack gap="default">
+							<text>
+								<label>
+									<en>For a scanner the search does not find, e.g. because it is in another subnet. It must speak eSCL (AirScan, AirPrint).</en>
+									<de>Für einen Scanner, den die Suche nicht findet, etwa weil er in einem anderen Subnetz steht. Er muss eSCL sprechen (AirScan, AirPrint).</de>
+								</label>
+							</text>
+							<fields max-columns="1">
+								<value-input
+									type="tl.core:String"
+									value="address"
+								>
+									<label>
+										<en>IP address or host name</en>
+										<de>IP-Adresse oder Hostname</de>
+									</label>
+								</value-input>
+							</fields>
+						</stack>
+					</case>
+					<default>
+						<stack gap="default">
+							<visible-if
+								expr="jobIsRunning($search)"
+								input="search"
+							>
+								<text>
+									<label>
+										<en>Searching the network and the ports of the server for scanners …</en>
+										<de>Im Netzwerk und an den Anschlüssen des Servers wird nach Scannern gesucht …</de>
+									</label>
+								</text>
+							</visible-if>
+							<visible-if
+								expr="jobIsRunning($search) or jobStatus($search) == 'failed'"
+								input="search"
+							>
+								<job-status
+									closable="false"
+									input="search"
+								/>
+							</visible-if>
+							<visible-if
+								expr="jobStatus($search) == 'completed'"
+								input="search"
+							>
+								<table
+									inputs="search"
+									selection="chosen"
+									types="scan:FoundScanner"
+								>
+									<columns>
+										<column attribute="name"
+											width="220"
+										/>
+										<column attribute="known"
+											width="170"
+										/>
+										<column attribute="device"/>
+									</columns>
+									<rows>$search.jobResult()</rows>
+								</table>
+							</visible-if>
+						</stack>
+					</default>
+				</switch>
+				<job-status input="asking"/>
+			</stack>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button>
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-list-ul"
+					inputs="byAddress, asking"
+				>
+					<label>
+						<en>Choose from list</en>
+						<de>Aus Liste wählen</de>
+					</label>
+					<executability>
+						<visible-if expr="$byAddress"/>
+						<disabled-if expr="jobIsRunning($asking)"/>
+					</executability>
+					<execute-script function="false">
+						<with-result>
+							<write-channel name="byAddress"/>
+						</with-result>
+					</execute-script>
+					<write-channel
+						clear="true"
+						name="asking"
+					/>
+				</action>
+			</button>
+			<button>
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-hdd-network"
+					inputs="byAddress, asking"
+				>
+					<label>
+						<en>Enter address</en>
+						<de>Adresse eingeben</de>
+					</label>
+					<executability>
+						<visible-if expr="!$byAddress"/>
+						<disabled-if expr="jobIsRunning($asking)"/>
+					</executability>
+					<execute-script function="true">
+						<with-result>
+							<write-channel name="byAddress"/>
+						</with-result>
+					</execute-script>
+					<write-channel
+						clear="true"
+						name="asking"
+					/>
+				</action>
+			</button>
+			<button>
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-arrow-clockwise"
+					inputs="search, byAddress, asking"
+				>
+					<label>
+						<en>Search again</en>
+						<de>Erneut suchen</de>
+					</label>
+					<executability>
+						<visible-if expr="!$byAddress"/>
+						<disabled-if expr="jobIsRunning($search) or jobIsRunning($asking)"/>
+					</executability>
+					<start-job class="de.haumacher.scriniarius.scan.SearchAction"
+						job="search"
+					>
+						<function>scanSearch()</function>
+					</start-job>
+				</action>
+			</button>
+			<button appearance="primary">
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-check-lg"
+					inputs="model, chosen, byAddress, address, asking"
+					key="Enter"
+				>
+					<label>
+						<en>Choose</en>
+						<de>Auswählen</de>
+					</label>
+					<executability>
+						<disabled-if expr="jobIsRunning($asking) or (!$byAddress and $chosen == null)"/>
+					</executability>
+					<start-job
+						cancelable="true"
+						job="asking"
+					>
+						<function><![CDATA[{
+	$job.jobMessage(#('Asking the scanner what it offers.'@en, 'Der Scanner wird gefragt, was er bietet.'@de));
+	if($byAddress,
+		{
+			answer = scanAt($address || "");
+			{ "name": $address, "device": $answer["device"], "options": $answer["options"] };
+		},
+		{
+			device = $chosen.get(`scan:FoundScanner#device`);
+			{ "name": $chosen.get(`scan:FoundScanner#name`), "device": $device, "options": scanOptions($device) };
+		});
+}]]></function>
+						<with-result as="answer">
+							<if test="$model.transient()">
+								<then>
+									<execute-script function="scanSetUp($model, $answer['name'], $answer['device'], $answer['options'])"/>
+									<close-dialog/>
+									<open-dialog
+										bind-input-to="model"
+										close-on-backdrop="false"
+										dialog-view="scan/create-scanner.view.xml"
+										value="model"
+									>
+										<bind
+											channel="selection"
+											to="selection"
+										/>
+									</open-dialog>
+								</then>
+								<else>
+									<with-transaction>
+										<commitMessage>
+											<en>Changed the device of scanner {0}.</en>
+											<de>Gerät des Scanners {0} geändert.</de>
+										</commitMessage>
+										<execute-script function="scanChangeDevice($model, $answer['device'], $answer['options'])"/>
+									</with-transaction>
+									<close-dialog/>
+								</else>
+							</if>
+						</with-result>
+					</start-job>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

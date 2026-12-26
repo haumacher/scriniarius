@@ -55,6 +55,18 @@ public class I18NConstants extends I18NConstantsBase {
 	 */
 	public static ResKey ERROR_NO_DUPLEX;
 
+	/**
+	 * @en "{0}" is neither an IP address nor a host name. Enter it without "https://", port and path.
+	 * @de „{0}“ ist weder eine IP-Adresse noch ein Hostname. Geben Sie die Adresse ohne „https://“, Port und Pfad ein.
+	 */
+	public static ResKey1 ERROR_INVALID_ADDRESS__ADDRESS;
+
+	/**
+	 * @en No scanner answers at {0}.
+	 * @de Unter {0} antwortet kein Scanner.
+	 */
+	public static ResKey1 ERROR_NO_SCANNER_AT__ADDRESS;
+
 	static {
 		initConstants(I18NConstants.class);
 	}

@@ -7,12 +7,12 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.regex.Matcher;
@@ -20,6 +20,7 @@ import java.util.regex.Pattern;
 
 import javax.imageio.ImageIO;
 
+import com.top_logic.basic.CollectionUtil;
 import com.top_logic.basic.StringServices;
 import com.top_logic.basic.config.annotation.Label;
 import com.top_logic.basic.config.annotation.Mandatory;
@@ -56,6 +57,9 @@ public class ScanFunctions extends TLScriptFunctions {
 
 	/** The time in seconds after which the scan of a stack of sheets is given up. */
 	public static final int STACK_TIMEOUT_SECONDS = 1800;
+
+	/** The time in seconds after which the search for scanners or the question to one is given up. */
+	public static final int SEARCH_TIMEOUT_SECONDS = 30;
 
 	/** The share of dark points from which on a page is not blank, if none is given. */
 	public static final double DEFAULT_BLANK_SHARE = 0.0002;
@@ -155,15 +159,143 @@ public class ScanFunctions extends TLScriptFunctions {
 
 	/** Asks the scanner what it offers. */
 	private static ScannerOptions scannerOptions(String device) throws IOException {
-		File listing = File.createTempFile("scan", ".txt");
+		return new ScannerOptions(new ScannerSearch(SCAN_COMMAND, TIMEOUT_SECONDS).options(device));
+	}
+
+	/**
+	 * Searches the network and the ports of the machine for scanners, which takes some seconds.
+	 *
+	 * @param known
+	 *        The device names of the scanners already set up.
+	 * @return For each scanner found a map with its <code>name</code>, its <code>device</code> name
+	 *         and <code>known</code>, whether it is already set up.
+	 */
+	@Label("Find scanners")
+	public static List<Map<String, Object>> find(List<String> known) {
+		List<String> devices = CollectionUtil.nonNull(known).stream()
+			.filter(device -> !StringServices.isEmpty(device))
+			.toList();
 		try {
-			List<String> command = new ArrayList<>(program(device));
-			command.add("--all-options");
-			run(command, TIMEOUT_SECONDS, ProcessBuilder.Redirect.to(listing), () -> listing.length() > 0);
-			return new ScannerOptions(Files.readString(listing.toPath(), StandardCharsets.UTF_8));
-		} finally {
-			Files.deleteIfExists(listing.toPath());
+			List<Map<String, Object>> result = new ArrayList<>();
+			for (FoundScanner scanner : search().find()) {
+				result.add(Map.of(
+					"name", scanner.name(),
+					"device", scanner.device(),
+					"known", devices.stream().anyMatch(scanner::isDevice)));
+			}
+			return result;
+		} catch (IOException ex) {
+			throw new TopLogicException(I18NConstants.ERROR_SCAN_FAILED__MSG.fill(ex.getMessage()), ex);
 		}
+	}
+
+	/**
+	 * Asks a scanner what it offers.
+	 *
+	 * @param device
+	 *        The device name of the scanner.
+	 * @return The answer, to be read with <code>scanSources</code>, <code>scanModes</code>,
+	 *         <code>scanResolutions</code> and <code>scanSettings</code>.
+	 */
+	@Label("Options of a scanner")
+	public static String options(@Mandatory String device) {
+		try {
+			return search().options(device);
+		} catch (IOException ex) {
+			throw new TopLogicException(I18NConstants.ERROR_SCAN_FAILED__MSG.fill(ex.getMessage()), ex);
+		}
+	}
+
+	/**
+	 * Looks for a network scanner speaking eSCL at the given address. Fails if none answers there.
+	 *
+	 * <p>
+	 * Example: <code>scanAt("192.168.1.83")</code>
+	 * </p>
+	 *
+	 * @param address
+	 *        An IP address or a host name, without scheme, port and path.
+	 * @return A map with the <code>device</code> name of the scanner and its <code>options</code> as
+	 *         <code>scanOptions</code> delivers them.
+	 */
+	@Label("Scanner at an address")
+	public static Map<String, String> at(@Mandatory String address) {
+		try {
+			ScannerSearch.Answer answer = search().at(address);
+			return Map.of("device", answer.device(), "options", answer.options());
+		} catch (IOException ex) {
+			throw new TopLogicException(I18NConstants.ERROR_SCAN_FAILED__MSG.fill(ex.getMessage()), ex);
+		}
+	}
+
+	private static ScannerSearch search() {
+		return new ScannerSearch(SCAN_COMMAND, SEARCH_TIMEOUT_SECONDS);
+	}
+
+	/**
+	 * The paper sources a scanner offers: <code>Glass</code>, <code>Feeder</code> and
+	 * <code>FeederBothSides</code>.
+	 *
+	 * @param options
+	 *        What <code>scanOptions</code> delivered. Without a value, all sources.
+	 */
+	@SideEffectFree
+	@Label("Paper sources of a scanner")
+	public static List<String> sources(String options) {
+		return StringServices.isEmpty(options) ? ScannerOptions.PAPER_SOURCES
+			: new ScannerOptions(options).paperSources();
+	}
+
+	/**
+	 * The scan modes a scanner offers: <code>Color</code>, <code>Gray</code> and
+	 * <code>Lineart</code>.
+	 *
+	 * @param options
+	 *        What <code>scanOptions</code> delivered. Without a value, all modes.
+	 */
+	@SideEffectFree
+	@Label("Scan modes of a scanner")
+	public static List<String> modes(String options) {
+		return StringServices.isEmpty(options) ? ScannerOptions.SCAN_MODES : new ScannerOptions(options).scanModes();
+	}
+
+	/**
+	 * The resolutions a scanner offers, in dots per inch.
+	 *
+	 * @param options
+	 *        What <code>scanOptions</code> delivered.
+	 * @return An empty list, if nothing is known about the resolutions, so that any may be used.
+	 */
+	@SideEffectFree
+	@Label("Resolutions of a scanner")
+	public static List<Integer> resolutions(String options) {
+		return StringServices.isEmpty(options) ? List.of() : new ScannerOptions(options).resolutions();
+	}
+
+	/**
+	 * The settings to use a scanner with: the given ones, as far as the scanner offers them, else
+	 * the best it offers.
+	 *
+	 * @param options
+	 *        What <code>scanOptions</code> delivered.
+	 * @param source
+	 *        The wanted paper source, one of <code>scanSources</code>.
+	 * @param mode
+	 *        The wanted scan mode, one of <code>scanModes</code>.
+	 * @param resolution
+	 *        The wanted resolution in dots per inch.
+	 * @return A map with the <code>source</code>, the <code>mode</code> and the
+	 *         <code>resolution</code>.
+	 */
+	@SideEffectFree
+	@Label("Settings for a scanner")
+	public static Map<String, Object> settings(@Mandatory String options, String source, String mode,
+			Integer resolution) {
+		ScannerOptions scanner = new ScannerOptions(options);
+		return Map.of(
+			"source", scanner.paperSource(source),
+			"mode", scanner.scanMode(mode),
+			"resolution", scanner.resolution(resolution));
 	}
 
 	/**
@@ -274,22 +406,8 @@ public class ScanFunctions extends TLScriptFunctions {
 	 */
 	private static void run(List<String> command, int timeoutSeconds, ProcessBuilder.Redirect output,
 			BooleanSupplier delivered) throws IOException {
-		File errors = File.createTempFile("scan", ".log");
-		try {
-			Process process = start(command, output, errors);
-			if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
-				process.destroyForcibly();
-				throw new TopLogicException(I18NConstants.ERROR_SCAN_TIMEOUT__SECONDS.fill(timeoutSeconds));
-			}
-			if (process.exitValue() != 0 || !delivered.getAsBoolean()) {
-				String message = Files.readString(errors.toPath(), StandardCharsets.UTF_8).trim();
-				throw new TopLogicException(I18NConstants.ERROR_SCAN_FAILED__MSG.fill(message));
-			}
-		} catch (InterruptedException ex) {
-			Thread.currentThread().interrupt();
-			throw new TopLogicException(I18NConstants.ERROR_SCAN_FAILED__MSG.fill(ex.getMessage()), ex);
-		} finally {
-			Files.deleteIfExists(errors.toPath());
+		try (ScanCall call = new ScanCall(command, output)) {
+			call.await(TimeUnit.SECONDS.toMillis(timeoutSeconds), timeoutSeconds, delivered);
 		}
 	}
 
@@ -297,19 +415,10 @@ public class ScanFunctions extends TLScriptFunctions {
 		return BinaryDataFactory.createBinaryData(Files.readAllBytes(file.toPath()), PAGE_CONTENT_TYPE, PAGE_NAME);
 	}
 
-	private static Process start(List<String> command, ProcessBuilder.Redirect output, File errors) {
-		try {
-			return new ProcessBuilder(command)
-				.redirectOutput(output)
-				.redirectError(errors)
-				.start();
-		} catch (IOException ex) {
-			throw new TopLogicException(
-				I18NConstants.ERROR_SCAN_NOT_STARTED__COMMAND_MSG.fill(SCAN_COMMAND, ex.getMessage()), ex);
-		}
-	}
-
-	private static String plain(String value) {
+	/**
+	 * Checks that the value can be passed to the scan program as part of an argument.
+	 */
+	static String plain(String value) {
 		if (!PLAIN_VALUE.matcher(value).matches()) {
 			throw new TopLogicException(I18NConstants.ERROR_INVALID_SCAN_OPTION__VALUE.fill(value));
 		}

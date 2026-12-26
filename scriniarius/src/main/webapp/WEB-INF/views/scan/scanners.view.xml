@@ -10,6 +10,8 @@
 <view>
 	<channels>
 		<channel name="selected"/>
+		<!-- The search for scanners shown by the dialog find-scanner.view.xml. -->
+		<channel name="search"/>
 	</channels>
 	<adaptive-detail selection="selected">
 		<home-label>
@@ -31,6 +33,7 @@
 				<commands>
 					<generic-command
 						image="css:bi bi-plus-lg"
+						inputs="search"
 						placement="TOOLBAR"
 					>
 						<label>
@@ -42,8 +45,12 @@
 								<open-dialog
 									bind-input-to="model"
 									close-on-backdrop="false"
-									dialog-view="scan/create-scanner.view.xml"
+									dialog-view="scan/find-scanner.view.xml"
 								>
+									<bind
+										channel="search"
+										to="search"
+									/>
 									<bind
 										channel="selection"
 										to="selected"
@@ -51,6 +58,15 @@
 								</open-dialog>
 							</with-result>
 						</create-transient>
+						<if test="!jobIsRunning($search)">
+							<then>
+								<start-job class="de.haumacher.scriniarius.scan.SearchAction"
+									job="search"
+								>
+									<function>scanSearch()</function>
+								</start-job>
+							</then>
+						</if>
 					</generic-command>
 					<generic-command
 						image="css:bi bi-qr-code"
@@ -141,6 +157,55 @@
 					<en>Scanner</en>
 					<de>Scanner</de>
 				</title>
+				<commands>
+					<generic-command
+						image="css:bi bi-search"
+						inputs="selected, search"
+						placement="TOOLBAR"
+					>
+						<label>
+							<en>Change device</en>
+							<de>Gerät ändern</de>
+						</label>
+						<tooltip>
+							<en>Search for the scanner again, or choose another one; its other settings stay</en>
+							<de>Den Scanner neu suchen oder einen anderen wählen; seine übrigen Einstellungen bleiben</de>
+						</tooltip>
+						<access>
+							<operation name="Write"
+								object="$selected"
+								type="scan:ScannerProfile"
+							/>
+						</access>
+						<executability>
+							<null-input-disabled/>
+						</executability>
+						<!-- Sharing the selection makes the dialog ask about unsaved changes of the form. -->
+						<open-dialog
+							bind-input-to="model"
+							close-on-backdrop="false"
+							dialog-view="scan/find-scanner.view.xml"
+						>
+							<bind
+								channel="selection"
+								to="selected"
+							/>
+							<bind
+								channel="search"
+								to="search"
+							/>
+						</open-dialog>
+						<if test="!jobIsRunning($search)">
+							<then>
+								<start-job class="de.haumacher.scriniarius.scan.SearchAction"
+									job="search"
+								>
+									<function>scanSearch()</function>
+								</start-job>
+							</then>
+						</if>
+					</generic-command>
+				</commands>
 				<form
 					input="selected"
 					label-position="side"
@@ -151,7 +216,17 @@
 					<field attribute="device"/>
 					<field attribute="source"/>
 					<field attribute="paperSize"/>
-					<field attribute="resolution"/>
+					<!-- Any number for a scanner that is not known to have only certain resolutions. -->
+					<switch input="selected as scanner">
+						<case test="scanResolutions($scanner.get(`scan:ScannerProfile#deviceOptions`)).isEmpty()">
+							<field attribute="resolution">
+								<input-control class="com.top_logic.layout.view.form.NumberInputControlProvider"/>
+							</field>
+						</case>
+						<default>
+							<field attribute="resolution"/>
+						</default>
+					</switch>
 					<field attribute="mode"/>
 					<field attribute="skipBlankPages"/>
 					<field attribute="options"/>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
-<!-- The dialog creating the scanner drafted in the "model" channel; the created one is written to "selection". -->
+<!-- The dialog creating the scanner drafted in the "model" channel, which find-scanner.view.xml gave its device; the created one is written to "selection". -->
 <view>
 	<channels>
 		<channel name="model"/>
@@ -23,7 +23,17 @@
 			<field attribute="device"/>
 			<field attribute="source"/>
 			<field attribute="paperSize"/>
-			<field attribute="resolution"/>
+			<!-- Any number for a scanner that is not known to have only certain resolutions. -->
+			<switch input="model as scanner">
+				<case test="scanResolutions($scanner.get(`scan:ScannerProfile#deviceOptions`)).isEmpty()">
+					<field attribute="resolution">
+						<input-control class="com.top_logic.layout.view.form.NumberInputControlProvider"/>
+					</field>
+				</case>
+				<default>
+					<field attribute="resolution"/>
+				</default>
+			</switch>
 			<field attribute="mode"/>
 			<field attribute="skipBlankPages"/>
 			<field attribute="options"/>
