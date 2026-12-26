@@ -44,7 +44,9 @@ has 257). Where that is not possible for one of the two, the package installs wi
 says what to do (restart Tomcat when it suits, then `dpkg-reconfigure scriniarius`). Scriniarius shares the
 heap with the other applications of the Tomcat; sizing it is the administrator's choice (`JAVA_OPTS`
 in `/etc/default/tomcat10`, effective at Tomcat's next start). Tomcat runs on the system's default
-Java; where that is not Java 21, set `JAVA_HOME` there.
+Java (`/usr/lib/jvm/default-java`), which need not be the one `java -version` names in a shell. Where that
+is not Java 21, set `JAVA_HOME` there. The package looks at the Java Tomcat runs on: with an older one it
+installs without deploying and says so.
 
 ## Configuration, data and logs
 

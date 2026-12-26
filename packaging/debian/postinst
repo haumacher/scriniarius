@@ -20,6 +20,7 @@ DATA_DIR=/var/lib/scriniarius
 SECRETS=$DATA_DIR/secrets
 DB=$DATA_DIR/h2.mv.db
 LOG_DIR=/var/log/scriniarius
+JAVA_NEEDED=21
 CONTEXT_FILE=/etc/scriniarius/context.xml
 CONTEXT_DIR=/etc/tomcat10/Catalina/localhost
 CONTEXT=$CONTEXT_DIR/scriniarius.xml
@@ -50,6 +51,31 @@ writable() {
 	pid=$(tomcat_pid)
 	[ -z "$pid" ] && return 0
 	awk -v dir="$1" '$5 == dir { found = 1 } END { exit !found }' "/proc/$pid/mountinfo" 2>/dev/null
+}
+
+# The Java program Tomcat runs on: that of the running process, otherwise the one its next start takes
+# (/etc/default/tomcat10, then the search of Debian's start script). Empty if it cannot be told.
+tomcat_java() {
+	pid=$(tomcat_pid)
+	if [ -n "$pid" ]; then
+		# The file of the running process is gone after an upgrade of Java.
+		java=$(readlink "/proc/$pid/exe" 2>/dev/null | sed 's/ (deleted)$//' || true)
+	else
+		java=$(
+			unset JAVA_HOME
+			if [ -r /etc/default/tomcat10 ]; then . /etc/default/tomcat10; fi
+			. /usr/libexec/tomcat10/tomcat-locate-java.sh
+			echo "$JAVA_HOME/bin/java"
+		) 2>/dev/null || true
+	fi
+	if [ -x "$java" ]; then
+		echo "$java"
+	fi
+}
+
+# The major version of the given Java program, empty if it cannot be told.
+java_major() {
+	"$1" -version 2>&1 | sed -n 's/.* version "\([0-9]*\).*/\1/p' | head -n 1
 }
 
 if [ "$1" = "configure" ]; then
@@ -105,6 +131,20 @@ if [ "$1" = "configure" ]; then
 		echo "Scriniarius: Tomcat when it suits its other applications (systemctl restart tomcat10)," >&2
 		echo "Scriniarius: then run dpkg-reconfigure scriniarius." >&2
 		exit 0
+	fi
+
+	# The dependency java21-runtime-headless tells that such a Java is installed, not that Tomcat uses it.
+	JAVA=$(tomcat_java)
+	if [ -n "$JAVA" ]; then
+		MAJOR=$(java_major "$JAVA")
+		if [ -n "$MAJOR" ] && [ "$MAJOR" -lt "$JAVA_NEEDED" ]; then
+			rm -f "$CONTEXT"
+			echo "Scriniarius: Tomcat runs on Java $MAJOR ($JAVA), Scriniarius needs Java $JAVA_NEEDED." >&2
+			echo "Scriniarius: It is installed but not deployed: set JAVA_HOME in /etc/default/tomcat10 to the" >&2
+			echo "Scriniarius: directory of a Java $JAVA_NEEDED (see /usr/lib/jvm), restart Tomcat when it suits its other" >&2
+			echo "Scriniarius: applications (systemctl restart tomcat10), then run dpkg-reconfigure scriniarius." >&2
+			exit 0
+		fi
 	fi
 
 	if [ ! -e "$CONTEXT_FILE" ]; then
