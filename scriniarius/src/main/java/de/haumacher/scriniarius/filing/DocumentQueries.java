@@ -69,6 +69,10 @@ public class DocumentQueries extends TLScriptFunctions {
 
 	private static final String DOSSIERS = "dossiers";
 
+	private static final String FILING_STATE = "filingState";
+
+	private static final String NUMBERS_READ = "numbersRead";
+
 	private static final String FINGERPRINT = "fingerprint";
 
 	/** The dates "nextDate" of a document is taken from. */
@@ -218,8 +222,42 @@ public class DocumentQueries extends TLScriptFunctions {
 		}
 	}
 
+	/** The documents of all areas in the given state, also those the current user may not see. */
+	static List<TLObject> inState(String name) {
+		TLObject state = state(name);
+		return present(sources(FILING_STATE, state), FILING_STATE,
+			document -> state.equals(document.tValueByName(FILING_STATE)));
+	}
+
+	/**
+	 * The documents of all areas that have a text, but not their numbers: a former version has read them.
+	 *
+	 * <p>
+	 * This loads all documents, since the database cannot tell which ones lack a value.
+	 * </p>
+	 */
+	static List<TLObject> withoutNumbers() {
+		return present(allDocuments(), NUMBERS_READ,
+			document -> !Boolean.TRUE.equals(document.tValueByName(NUMBERS_READ))
+				&& document.tValueByName("fullText") != null);
+	}
+
+	private static List<TLObject> present(SetExpression documents, String attribute, Predicate<TLObject> condition) {
+		List<TLObject> found = search(documents).stream().filter(TLObject::tValid).toList();
+		try (PreloadContext context = new PreloadContext()) {
+			MetaElementUtil.preloadAttribute(context, found, attribute);
+			return found.stream().filter(condition).toList();
+		}
+	}
+
+	/** The filing state with the given name. */
+	static TLObject state(String name) {
+		return (TLObject) TLModelUtil.resolveQualifiedName("scriniarius:FilingState#" + name);
+	}
+
+	/** Those of the given documents that the current user may see. */
 	@SuppressWarnings("unchecked")
-	private static List<TLObject> discoverable(List<TLObject> documents) {
+	static List<TLObject> discoverable(List<TLObject> documents) {
 		return (List<TLObject>) SearchExpression.filterSecurity(documents);
 	}
 

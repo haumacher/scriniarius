@@ -5,6 +5,7 @@ package de.haumacher.scriniarius;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -32,11 +33,13 @@ import com.top_logic.basic.config.PolymorphicConfiguration;
 import com.top_logic.basic.config.SimpleInstantiationContext;
 import com.top_logic.basic.io.FileUtilities;
 import com.top_logic.basic.module.BasicRuntimeModule;
+import com.top_logic.basic.module.ModuleUtil;
 import com.top_logic.basic.thread.ThreadContext;
 import com.top_logic.element.meta.AssociationStorage;
 import com.top_logic.element.meta.AttributeOperations;
 import com.top_logic.element.meta.kbbased.WrapperMetaAttributeUtil;
 import com.top_logic.knowledge.objects.KnowledgeAssociation;
+import com.top_logic.knowledge.service.HistoryUtils;
 import com.top_logic.knowledge.service.KnowledgeBase;
 import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.service.Transaction;
@@ -57,6 +60,8 @@ import com.top_logic.search.SearchIndexService;
 import com.top_logic.tool.boundsec.wrap.Group;
 import com.top_logic.util.TLContextManager;
 import com.top_logic.util.model.ModelService;
+
+import de.haumacher.scriniarius.filing.ReadingService;
 
 /**
  * What the tests of the filing share: the services they run on, accounts, an
@@ -95,8 +100,12 @@ final class FilingFixture {
 	 *        Further services the tests need.
 	 */
 	static Test suite(Class<? extends TestCase> testClass, BasicRuntimeModule<?>... further) {
+		return suite(new TestSuite(testClass), further);
+	}
+
+	private static Test suite(Test tests, BasicRuntimeModule<?>... further) {
 		Test services = PersonManagerSetup.createPersonManagerSetup(
-			ServiceTestSetup.createSetup(ServiceTestSetup.createSetup(new TestSuite(testClass), further),
+			ServiceTestSetup.createSetup(ServiceTestSetup.createSetup(tests, further),
 				ModelService.Module.INSTANCE,
 				AiToolAccessService.Module.INSTANCE,
 				AgentRuntimeService.Module.INSTANCE,
@@ -108,6 +117,59 @@ final class FilingFixture {
 				clearStorage();
 			}
 		};
+	}
+
+	/** As {@link #suite(Class, BasicRuntimeModule...)}, with the reading of the pending documents. */
+	static Test readingSuite(Class<? extends TestCase> testClass, BasicRuntimeModule<?>... further) {
+		BasicRuntimeModule<?>[] modules = Arrays.copyOf(further, further.length + 1);
+		modules[further.length] = ReadingService.Module.INSTANCE;
+		return suite(new TestSetup(new TestSuite(testClass)) {
+			@Override
+			protected void setUp() throws Exception {
+				startReading();
+			}
+
+			@Override
+			protected void tearDown() throws Exception {
+				stopReading();
+			}
+		}, modules);
+	}
+
+	/** As an application starts its services: only then the reading begins. */
+	static void startReading() throws Exception {
+		if (!ReadingService.Module.INSTANCE.isActive()) {
+			ModuleUtil.INSTANCE.startUp(ReadingService.Module.INSTANCE);
+		}
+		ModuleUtil.INSTANCE.startApplicationServices(List.of(ReadingService.Module.INSTANCE));
+		ModuleUtil.INSTANCE.setApplicationServices(null);
+	}
+
+	/** Stops the reading and waits for the end of its thread. */
+	static void stopReading() throws InterruptedException {
+		if (ReadingService.Module.INSTANCE.isActive()) {
+			ModuleUtil.INSTANCE.shutDown(ReadingService.Module.INSTANCE);
+		}
+		for (Thread thread : Thread.getAllStackTraces().keySet()) {
+			if (thread.getName().equals(ReadingService.THREAD)) {
+				thread.join(20_000);
+				TestCase.assertFalse("The thread has ended.", thread.isAlive());
+			}
+		}
+	}
+
+	/** Waits until no document is still to be read. */
+	static void awaitRead() throws InterruptedException {
+		long end = System.currentTimeMillis() + 20_000;
+		while (true) {
+			HistoryUtils.updateSessionRevision();
+			Object queued = eval(root(), "all(`scriniarius:Document`).filter(d -> scriniariusIsQueued($d)).size()");
+			if (((Number) queued).intValue() == 0) {
+				return;
+			}
+			TestCase.assertTrue("The documents are read.", System.currentTimeMillis() < end);
+			Thread.sleep(10);
+		}
 	}
 
 	/**

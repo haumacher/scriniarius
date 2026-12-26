@@ -12,8 +12,8 @@
 
 	addDocument adds a file to the archive. A client of the MCP endpoint sends the file to the address
 	it gets from prepareUpload, a tool of the engine, and passes its identifier. The content of the file
-	never passes through a language model. The document is read after the transaction of the call
-	(webdavProcess), as a file put into a folder of the file access is.
+	never passes through a language model. The document is pending, and is read as every other one
+	(scriniarius.reading.config.xml).
 
 	A tool defined by a script belongs to no tool group by itself: scriniarius.security.config.xml
 	puts findNames into the group data.read and addDocument into data.write.
@@ -141,7 +141,6 @@
   if($area != null && $area != $target, throw(#('The dossier belongs to another area.'@en, 'Die Akte gehört zu einem anderen Bereich.'@de)));
   created = scriniariusExisting($target, $file) == null;
   document = scriniariusAddFile($target, $dossier, label($file), $file, true);
-  if($created, webdavProcess($document));
   { "document": $document, "created": $created };
 }]]></implementation>
 								</tool>

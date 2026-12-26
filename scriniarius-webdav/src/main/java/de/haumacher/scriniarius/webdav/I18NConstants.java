@@ -75,11 +75,6 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey1 TX_DELETE__NAME;
 
 	/**
-	 * @en Processed a file added in a file manager.
-	 */
-	public static ResKey TX_PROCESS;
-
-	/**
 	 * @en File manager, with changes ({0})
 	 */
 	public static ResKey1 TOKEN_NAME_WRITE__DATE;

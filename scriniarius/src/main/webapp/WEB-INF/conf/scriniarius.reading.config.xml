@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The reading of the documents by the language model, one after the other (ReadingService).
+
+	A document waits as long as its filing state is "pending", whoever has set it: an upload, a scan, a
+	file manager, the folders on the server, a client of the MCP endpoint, a script. The one waiting
+	longest is read first and has the state "reading" meanwhile. The inbox shows what is being read and
+	how many documents wait, and has the commands to halt and to resume the reading.
+
+	- "read" lets the language model read the file, or only assign the stored text, if the document was
+	  moved to another area (Document#readStoredText).
+	- "store" files the document.
+	- "check" is a tiny question asked after a failure: if it is not answered either, the documents wait,
+	  and it is asked again from time to time.
+	- "read-numbers" and "store-numbers" catch up, when nothing is waiting, on the documents read by a
+	  version that did not store their numbers. The file is not read again.
+-->
+<application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<services>
+		<config service-class="com.top_logic.basic.module.ModuleSystem">
+			<instance>
+				<modules>
+					<module key="de.haumacher.scriniarius.filing.ReadingService$Module" value="true"/>
+				</modules>
+			</instance>
+		</config>
+
+		<config service-class="de.haumacher.scriniarius.filing.ReadingService">
+			<instance class="de.haumacher.scriniarius.filing.ReadingService">
+				<read><![CDATA[document -> if($document.get(`scriniarius:Document#readStoredText`) == true,
+  scriniariusReadStored($document), scriniariusRead($document))]]></read>
+				<store><![CDATA[document -> reading -> {
+  $document.set(`scriniarius:Document#readStoredText`, null);
+  scriniariusFile($document, $reading);
+}]]></store>
+				<check><![CDATA[try({
+  aiChat(["Answer with OK."], maxTokens: scriniariusMaxOutputTokens());
+  null;
+}, message -> toString($message))]]></check>
+				<read-numbers><![CDATA[document -> scriniariusKnownNumbers($document)]]></read-numbers>
+				<store-numbers><![CDATA[document -> read -> if($document.get(`scriniarius:Document#numbersRead`) != true, {
+  /* What a person has entered meanwhile stays in front. */
+  entered = $document.get(`scriniarius:Document#numbers`)
+    .map(n -> { "label": $n.get(`scriniarius:DocumentNumber#label`), "number": $n.get(`scriniarius:DocumentNumber#number`) });
+  present = $entered.map(entry -> $entry["number"]).toSet();
+  scriniariusStoreNumbers($document, concat($entered, $read.filter(entry -> !$present.containsElement($entry["number"]))));
+})]]></store-numbers>
+			</instance>
+		</config>
+	</services>
+</application>

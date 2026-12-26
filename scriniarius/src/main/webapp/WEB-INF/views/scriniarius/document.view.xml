@@ -13,11 +13,8 @@
 		/>
 		<channel name="editing"/>
 		<channel name="scanning"/>
-		<channel name="filing"/>
 		<!-- The marks the document offers for a dossier, shown by found-marks.view.xml. -->
 		<channel name="markSearch"/>
-		<!-- The filing of a document moved to another area, which is not shown here any more. -->
-		<channel name="movedFiling"/>
 		<derived-channel name="scanner"
 			expr="scanPreferred()"
 			observed-types="scan:ScannerProfile, scan:ScannerPreference"
@@ -126,31 +123,9 @@
 				$document.set(`scriniarius:Document#file`, scanPdf(
 					$document.get(`scriniarius:Document#pages`).map(p -> $p.get(`scriniarius:Page#image`)),
 					label($document.get(`scriniarius:Document#file`))));
-				$document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
-				$document;
+				scriniariusReadAgain($document);
 			}]]></function></execute-script>
 									</with-transaction>
-									<start-job job="filing">
-										<function><![CDATA[{
-				$job.jobMessage(#('The document is being read.'@en, 'Das Dokument wird gelesen.'@de));
-				pages = $document.get(`scriniarius:Document#pages`).size();
-				reading = scriniariusRead($document);
-				{ "pages": $pages, "reading": $reading };
-			}]]></function>
-										<with-result as="read">
-											<with-transaction>
-												<commitMessage>
-													<en>Filed document.</en>
-													<de>Dokument abgelegt.</de>
-												</commitMessage>
-												<execute-script function="if($read['pages'] == $document.get(`scriniarius:Document#pages`).size(), scriniariusFile($document, $read['reading']), $document)"/>
-											</with-transaction>
-											<write-channel
-												clear="true"
-												name="filing"
-											/>
-										</with-result>
-									</start-job>
 								</with-result>
 							</start-job>
 						</generic-command>
@@ -172,7 +147,7 @@
 							</access>
 							<executability>
 								<visible-if expr="$document != null and $document.get(`scriniarius:Document#fullText`) != null"/>
-								<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+								<disabled-if expr="if(scriniariusIsQueued($document), #('The document is still to be read, and is filed then.'@en, 'Das Dokument wird noch gelesen und dann abgelegt.'@de), if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null))"/>
 							</executability>
 							<open-dialog
 								bind-input-to="model"
@@ -206,7 +181,7 @@
 							</tooltip>
 							<executability>
 								<visible-if expr="$document != null and $document.get(`scriniarius:Document#fullText`) != null"/>
-								<disabled-if expr="if($document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#duplicate`, #('Decide first whether it is a duplicate.'@en, 'Entscheiden Sie zuerst, ob es ein Duplikat ist.'@de), if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null))"/>
+								<disabled-if expr="if(scriniariusIsQueued($document), #('The document is still to be read, and is filed then.'@en, 'Das Dokument wird noch gelesen und dann abgelegt.'@de), if($document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#duplicate`, #('Decide first whether it is a duplicate.'@en, 'Entscheiden Sie zuerst, ob es ein Duplikat ist.'@de), if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)))"/>
 							</executability>
 							<open-dialog
 								bind-input-to="model"
@@ -241,7 +216,7 @@
 							</tooltip>
 							<executability>
 								<null-input-disabled/>
-								<disabled-if expr="if($document.get(`scriniarius:Document#fullText`) == null, #('The document was not read yet.'@en, 'Das Dokument wurde noch nicht gelesen.'@de), null)"/>
+								<disabled-if expr="if($document.get(`scriniarius:Document#fullText`) == null, #('The document was not read yet.'@en, 'Das Dokument wurde noch nicht gelesen.'@de), if(scriniariusIsQueued($document), #('The document is still to be read, and is filed then.'@en, 'Das Dokument wird noch gelesen und dann abgelegt.'@de), null))"/>
 							</executability>
 							<with-transaction>
 								<commitMessage>
@@ -266,32 +241,11 @@
 							</executability>
 							<with-transaction>
 								<commitMessage>
-									<en>Reading the document again.</en>
-									<de>Dokument wird erneut gelesen.</de>
+									<en>Had the document read again.</en>
+									<de>Dokument erneut lesen lassen.</de>
 								</commitMessage>
-								<execute-script function="$document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`)"/>
+								<execute-script function="scriniariusReadAgain($document)"/>
 							</with-transaction>
-							<start-job job="filing">
-								<function><![CDATA[{
-				$job.jobMessage(#('The document is being read.'@en, 'Das Dokument wird gelesen.'@de));
-				pages = $document.get(`scriniarius:Document#pages`).size();
-				reading = scriniariusRead($document);
-				{ "pages": $pages, "reading": $reading };
-			}]]></function>
-								<with-result as="read">
-									<with-transaction>
-										<commitMessage>
-											<en>Filed document.</en>
-											<de>Dokument abgelegt.</de>
-										</commitMessage>
-										<execute-script function="if($read['pages'] == $document.get(`scriniarius:Document#pages`).size(), scriniariusFile($document, $read['reading']), $document)"/>
-									</with-transaction>
-									<write-channel
-										clear="true"
-										name="filing"
-									/>
-								</with-result>
-							</start-job>
 						</generic-command>
 						<generic-command
 							clique="more"
@@ -316,10 +270,6 @@
 									channel="document"
 									to="document"
 								/>
-								<bind
-									channel="filing"
-									to="movedFiling"
-								/>
 							</open-dialog>
 						</generic-command>
 						<generic-command
@@ -343,7 +293,6 @@
 						</generic-command>
 					</commands>
 					<job-status input="scanning"/>
-					<job-status input="filing"/>
 					<alert
 						inputs="document"
 						message-expr="$document.get(`scriniarius:Document#filingMessage`)"

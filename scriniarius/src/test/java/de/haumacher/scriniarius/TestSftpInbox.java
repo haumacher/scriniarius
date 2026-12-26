@@ -144,16 +144,10 @@ public class TestSftpInbox extends BasicTestCase {
 	protected void tearDown() throws Exception {
 		stop();
 		_log.deactivate();
-		awaitRead();
+		FilingFixture.awaitRead();
 		configure(sftpConfig(), SftpInboxService.Config.PORT, "");
 		webDavConfig().reset(webDavConfig().descriptor().getProperty("max-file-size"));
 		super.tearDown();
-	}
-
-	/** Waits for the reading of the documents in the background, before the archive is cleared. */
-	private static void awaitRead() throws InterruptedException {
-		await("The documents are read.", () -> Boolean.TRUE.equals(eval(FilingFixture.root(),
-			"all(`scriniarius:Document`).filter(d -> $d.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`).isEmpty()")));
 	}
 
 	/**
@@ -1141,7 +1135,7 @@ public class TestSftpInbox extends BasicTestCase {
 
 	/** The services of the filing, and the file access. */
 	public static Test suite() {
-		return new junit.extensions.TestSetup(FilingFixture.suite(TestSftpInbox.class, WebDavService.Module.INSTANCE)) {
+		return new junit.extensions.TestSetup(FilingFixture.readingSuite(TestSftpInbox.class, WebDavService.Module.INSTANCE)) {
 			@Override
 			protected void tearDown() {
 				closeClient();

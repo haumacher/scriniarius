@@ -12,7 +12,7 @@ title, notes who sent it, the amount and the dates that matter, and puts it into
 
 1. Open the page *Inbox* and press *Upload*. Choose a PDF file or a picture. If a scanner is set up,
    press *Scan* instead.
-2. Wait a moment. The document is in the list at once, with the filing *Pending*, and is being read.
+2. Wait a moment. The document is in the list at once, with the filing *Pending*, and is read when its turn comes.
 3. Once it is filed, it leaves the inbox. Open the page *Dossiers* to see where it went. If no dossier
    for it was there, there is a new one now.
 4. Select the document and look over what was noted. With *Edit* you correct it.

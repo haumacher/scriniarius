@@ -37,12 +37,9 @@
 	  further one.
 	- "delete": a document deleted in one of several dossiers only leaves that dossier; in its last
 	  dossier or in the inbox it is deleted. A dossier is deleted only when it is empty.
-	- "process" lets the language model read a new document after the file manager got its
-	  answer, and "on-processed" files it, as the commands of the document list do.
-	- "unprocessed": the documents still pending when the application starts, whoever was reading
-	  them: the reading runs in the memory only, and a stop of the application cuts it off. After them
-	  the documents read by a version that did not store their numbers: these are taken from the stored
-	  text, the file is not read again.
+
+	A new document is pending: the reading of the application (scriniarius.reading.config.xml) finds it
+	by that after the file manager got its answer.
 
 	The scripts run with the rights of the user: an area with members is a folder of these only,
 	and what the user may not change in the application is refused here. A document in several
@@ -147,26 +144,6 @@
     $node.set(`scriniarius:Document#filedDossiers`, $node.get(`scriniarius:Document#filedDossiers`).filter(d -> $d != $folder));
   }, $node.delete());
 }, throw(#('This folder is fixed.'@en, 'Dieser Ordner ist fest.'@de))))]]></delete>
-				<process><![CDATA[document -> if(!$document.instanceOf(`scriniarius:Document`), null,
-  if($document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`, {
-    "pages": $document.get(`scriniarius:Document#pages`).size(),
-    "reading": scriniariusRead($document)
-  }, if($document.get(`scriniarius:Document#fullText`) != null && $document.get(`scriniarius:Document#numbersRead`) != true, {
-    "numbers": scriniariusKnownNumbers($document)
-  }, null)))]]></process>
-				<on-processed><![CDATA[document -> read -> if($read["numbers"] != null, if($document.get(`scriniarius:Document#numbersRead`) != true, {
-  entered = $document.get(`scriniarius:Document#numbers`)
-    .map(n -> { "label": $n.get(`scriniarius:DocumentNumber#label`), "number": $n.get(`scriniarius:DocumentNumber#number`) });
-  present = $entered.map(entry -> $entry["number"]).toSet();
-  scriniariusStoreNumbers($document, concat($entered, $read["numbers"].filter(entry -> !$present.containsElement($entry["number"]))));
-}), if($read != null && $document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`
-  && $read["pages"] == $document.get(`scriniarius:Document#pages`).size(), scriniariusFile($document, $read["reading"])))]]></on-processed>
-				<unprocessed><![CDATA[{
-  documents = all(`scriniarius:Document`).sort((d -> $d.get(`scriniarius:Document#added`)).comparator());
-  isPending = d -> $d.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`;
-  concat($documents.filter($isPending), $documents.filter(d -> !$isPending($d)
-    && $d.get(`scriniarius:Document#fullText`) != null && $d.get(`scriniarius:Document#numbersRead`) != true));
-}]]></unprocessed>
 			</instance>
 		</config>
 

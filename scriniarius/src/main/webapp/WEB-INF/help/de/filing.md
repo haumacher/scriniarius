@@ -23,7 +23,8 @@ Vertrags. Akten entstehen nie von selbst. Wie weit das Dokument ist, sagt die Sp
 
 | Ablage | Was es bedeutet |
 |---|---|
-| *Ausstehend* | Das Dokument wird gelesen oder wartet darauf. |
+| *Ausstehend* | Das Dokument wartet darauf, gelesen zu werden. |
+| *Wird gelesen* | Das Dokument wird gerade gelesen. |
 | *Abgelegt* | Das Dokument ist gelesen und liegt in einer Akte. |
 | *Keine Akte gefunden* | Das Dokument ist gelesen, aber keine Akte hat ein passendes Kennzeichen. |
 | *Vermutetes Duplikat* | Das Dokument sieht aus wie eines, das Sie schon haben. Sie entscheiden. |
@@ -31,6 +32,17 @@ Vertrags. Akten entstehen nie von selbst. Wie weit das Dokument ist, sagt die Sp
 
 Ein Sprachmodell kann sich irren. Sehen Sie nach, was wichtig ist, vor allem Beträge und Termine, und berichtigen Sie es mit
 *Bearbeiten*.
+
+## Was gerade gelesen wird
+
+Gelesen wird immer nur ein Dokument, das am längsten wartende zuerst. Über dem *Eingang* steht, welches es ist und wie viele
+warten. Steht dort nichts, ist alles gelesen. Sie brauchen Scriniarius dafür nicht offen zu lassen.
+
+- *Anhalten* lässt kein weiteres Dokument beginnen, für alle Nutzer. Das laufende wird zu Ende gelesen. *Fortsetzen* macht mit
+  den wartenden weiter.
+- **Antwortet das Sprachmodell nicht,** steht der Grund an derselben Stelle. Die Dokumente warten, und das Lesen geht von
+  selbst weiter, sobald es wieder antwortet. Mit *Fortsetzen* versuchen Sie es sofort. Dauert es länger, sagen Sie Ihrem
+  Administrator Bescheid.
 
 ## Es hat sich keine Akte gefunden
 
@@ -78,7 +90,7 @@ Ein Dokument, das Sie selbst in eine Akte gelegt haben, bleibt dort, auch wenn e
 
 Das Dokument und seine Datei sind da, nur die Beschreibung fehlt. Der Grund steht über dem Dokument. Wählen Sie im Menü
 *Mehr* den Befehl *Erneut lesen*, damit es noch einmal gelesen wird. Schlägt auch das fehl, tragen Sie Titel, Akte und
-Termine mit *Bearbeiten* selbst ein. Geschieht es bei jedem Dokument, sagen Sie Ihrem Administrator Bescheid.
+Termine mit *Bearbeiten* selbst ein.
 
 ## Erneut ablegen
 

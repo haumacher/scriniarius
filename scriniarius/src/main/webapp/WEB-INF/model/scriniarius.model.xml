@@ -15,7 +15,26 @@
 		</annotations>
 		<types>
 			<!-- What all users share: an area without members is as accessible as the archive. -->
-			<class name="Archive"/>
+			<class name="Archive">
+				<attributes>
+					<!-- Whether a person has halted the reading of the documents, see ReadingService. -->
+					<property name="readingHalted"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- Why the language model does not answer; empty while it does. The reading waits meanwhile. -->
+					<property name="readingProblem"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+				</attributes>
+			</class>
 
 			<!--
 				A part of the archive that is kept apart from the others, e.g. for a person or a
@@ -126,7 +145,14 @@
 			</enum>
 
 			<enum name="FilingState">
+				<!-- Waits for the reading. Setting this state is all it takes to have a document read. -->
 				<classifier name="pending">
+					<annotations>
+						<color role="info"/>
+					</annotations>
+				</classifier>
+				<!-- The one document the language model is reading now. Only the ReadingService sets this state. -->
+				<classifier name="reading">
 					<annotations>
 						<color role="info"/>
 					</annotations>
@@ -464,6 +490,11 @@
 					<fulltext-relevant value="true"/>
 					<lifecycle-handlers>
 						<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+						<!-- The change handler of the filing state sees no new document. -->
+						<script>
+							<created><![CDATA[document -> if($document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`,
+  $document.set(`scriniarius:Document#queuedAt`, now()))]]></created>
+						</script>
 					</lifecycle-handlers>
 					<main-properties properties="name,documentDate,kind,correspondent,dossiers"/>
 				</annotations>
@@ -696,6 +727,14 @@
 						type="FilingState"
 					>
 						<annotations>
+							<!-- Whoever has the document read, it is queued by the time of that. One whose reading was broken off keeps its place. -->
+							<change-handlers>
+								<handler without-security="true">
+									<changed><![CDATA[document -> attribute -> before -> now -> if($now == `scriniarius:FilingState#pending`
+  && $before != `scriniarius:FilingState#reading`,
+  $document.set(`scriniarius:Document#queuedAt`, now()))]]></changed>
+								</handler>
+							</change-handlers>
 							<fulltext-relevant value="false"/>
 							<visibility value="read-only"/>
 						</annotations>
@@ -706,6 +745,24 @@
 						<annotations>
 							<fulltext-relevant value="false"/>
 							<visibility value="read-only"/>
+						</annotations>
+					</property>
+					<!-- Since when the document waits for the reading: the earliest is read first. -->
+					<property name="queuedAt"
+						type="tl.core:DateTime"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- Whether the next reading takes the stored text instead of the file, as after a move to another area. -->
+					<property name="readStoredText"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
 						</annotations>
 					</property>
 					<!-- Empty for a document no user has added, e.g. one from the network folder. It gives no right. -->

@@ -2,15 +2,14 @@
 
 <!--
 	The dialog moving the document in the "model" channel to another area, where it is filed again
-	from its stored text. The document is gone from the current area then, so the "document" channel is emptied. The
-	filing goes on after the dialog is closed, so its "filing" channel is one of the opening view.
+	from its stored text in the background. The document is gone from the current area then, so the "document" channel is
+	emptied.
 -->
 <view>
 	<channels>
 		<channel name="model"/>
 		<channel name="document"/>
 		<channel name="target"/>
-		<channel name="filing"/>
 	</channels>
 	<window width="480px">
 		<title>
@@ -77,22 +76,6 @@
 							/>
 							<close-dialog/>
 							<notify expr="#('The document is now in the area &quot;{0}&quot;.'@en, 'Das Dokument liegt jetzt im Bereich „{0}“.'@de).fill($target)"/>
-							<start-job job="filing">
-								<function><![CDATA[{
-	pages = $moved.get(`scriniarius:Document#pages`).size();
-	reading = scriniariusReadStored($moved);
-	{ "pages": $pages, "reading": $reading };
-}]]></function>
-								<with-result as="read">
-									<with-transaction>
-										<commitMessage>
-											<en>Filed document.</en>
-											<de>Dokument abgelegt.</de>
-										</commitMessage>
-										<execute-script function="if($read['pages'] == $moved.get(`scriniarius:Document#pages`).size(), scriniariusFile($moved, $read['reading']), $moved)"/>
-									</with-transaction>
-								</with-result>
-							</start-job>
 						</with-result>
 					</with-transaction>
 				</action>

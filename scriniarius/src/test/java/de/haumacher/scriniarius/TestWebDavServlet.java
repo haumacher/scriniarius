@@ -89,11 +89,7 @@ public class TestWebDavServlet extends BasicTestCase {
 	protected void tearDown() throws Exception {
 		_log.deactivate();
 		// The documents are read in the background, before the archive is cleared.
-		long end = System.currentTimeMillis() + 20_000;
-		while (!documents("$d.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`").isEmpty()) {
-			assertTrue("The documents are read.", System.currentTimeMillis() < end);
-			Thread.sleep(10);
-		}
+		FilingFixture.awaitRead();
 		super.tearDown();
 	}
 
@@ -520,6 +516,6 @@ public class TestWebDavServlet extends BasicTestCase {
 
 	/** The services of the filing, and the file access. */
 	public static Test suite() {
-		return FilingFixture.suite(TestWebDavServlet.class, WebDavService.Module.INSTANCE);
+		return FilingFixture.readingSuite(TestWebDavServlet.class, WebDavService.Module.INSTANCE);
 	}
 }

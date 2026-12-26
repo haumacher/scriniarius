@@ -24,7 +24,6 @@ import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.model.TLObject;
 import com.top_logic.util.TLContextManager;
 
-import de.haumacher.scriniarius.webdav.WebDavService;
 
 /**
  * The tool {@code addDocument}, with which a client of the MCP endpoint adds a file it has uploaded.
@@ -46,7 +45,7 @@ public class TestAddDocument extends BasicTestCase {
 
 	@Override
 	protected void tearDown() throws Exception {
-		awaitRead();
+		FilingFixture.awaitRead();
 		super.tearDown();
 	}
 
@@ -55,7 +54,7 @@ public class TestAddDocument extends BasicTestCase {
 		String answer = add(Map.of("file", file("letter.pdf", "One")));
 
 		assertTrue(answer, answer.replace(" ", "").contains("\"created\":true"));
-		awaitRead();
+		FilingFixture.awaitRead();
 		assertEquals(List.of("Read by the model"), documents("$d.get(`scriniarius:Document#name`)"));
 		assertEquals(List.of(_user), documents("$d.get(`scriniarius:Document#owner`)"));
 		assertEquals(List.of("application/pdf"), documents("binaryContentType($d.get(`scriniarius:Document#file`))"));
@@ -69,7 +68,7 @@ public class TestAddDocument extends BasicTestCase {
 		String answer = add(Map.of("file", file("letter.pdf", "Two"), "dossier", id(dossier("Letters"))));
 
 		assertTrue(answer, answer.replace(" ", "").contains("\"created\":true"));
-		awaitRead();
+		FilingFixture.awaitRead();
 		assertEquals(List.of("Other: Letters"), documents(
 			"$d.get(`scriniarius:Document#area`).get(`scriniarius:Area#name`) + \": \""
 				+ " + $d.get(`scriniarius:Document#dossiers`).map(x -> $x.get(`scriniarius:Dossier#name`)).join(\", \")"));
@@ -79,7 +78,7 @@ public class TestAddDocument extends BasicTestCase {
 	public void testSameFileAgain() throws Exception {
 		FilingFixture.dossiers(List.of("Letters"));
 		add(Map.of("file", file("letter.pdf", "Three")));
-		awaitRead();
+		FilingFixture.awaitRead();
 		int requests = ScriptedProvider.requests().size();
 
 		String answer = add(Map.of("file", file("copy.pdf", "Three"), "dossier", id(dossier("Letters"))));
@@ -135,26 +134,24 @@ public class TestAddDocument extends BasicTestCase {
 		assertEquals(List.of(), documents("$d"));
 	}
 
-	/** What is rolled back is not read, as after the dry run of a change. */
+	/** What is rolled back is not read, as after the dry run of a change; once committed, it is. */
 	public void testNotReadAfterRollback() throws Exception {
 		add(Map.of("file", file("letter.pdf", "Eight")));
-		awaitRead();
-		FilingFixture.change(_user, "all(`scriniarius:Document`).foreach(d -> "
-			+ "$d.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`))");
+		FilingFixture.awaitRead();
 		int requests = ScriptedProvider.requests().size();
+		String queue = "all(`scriniarius:Document`).foreach(d -> $d.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`))";
 
 		TLContextManager.inPersonContext(_user, () -> {
 			try (Transaction tx = PersistencyLayer.getKnowledgeBase().beginTransaction()) {
-				FilingFixture.run(_user, "all(`scriniarius:Document`).foreach(d -> webdavProcess($d))");
+				FilingFixture.run(_user, queue);
 				tx.rollback();
 			}
 		});
 		Thread.sleep(200);
 		assertEquals(requests, ScriptedProvider.requests().size());
 
-		// Committed, and also without a surrounding transaction, it is read.
-		FilingFixture.run(_user, "all(`scriniarius:Document`).foreach(d -> webdavProcess($d))");
-		awaitRead();
+		FilingFixture.change(_user, queue);
+		FilingFixture.awaitRead();
 		assertTrue(ScriptedProvider.requests().size() > requests);
 	}
 
@@ -196,16 +193,8 @@ public class TestAddDocument extends BasicTestCase {
 			"all(`scriniarius:Document`).map(d -> " + value + ").toList()");
 	}
 
-	private static void awaitRead() throws Exception {
-		long end = System.currentTimeMillis() + 20_000;
-		while (documents("$d.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`").contains(Boolean.TRUE)) {
-			assertTrue("The documents are read.", System.currentTimeMillis() < end);
-			Thread.sleep(10);
-		}
-	}
-
-	/** The services of the filing, and the file access, which reads the documents. */
+	/** The services of the filing, with the reading of the documents. */
 	public static Test suite() {
-		return FilingFixture.suite(TestAddDocument.class, WebDavService.Module.INSTANCE);
+		return FilingFixture.readingSuite(TestAddDocument.class);
 	}
 }
