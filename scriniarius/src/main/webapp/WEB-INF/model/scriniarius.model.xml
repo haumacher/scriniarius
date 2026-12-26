@@ -165,6 +165,9 @@
 					<lifecycle-handlers>
 						<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
 					</lifecycle-handlers>
+					<!-- The icon chosen for the dossier, a folder without one. -->
+					<dynamic-icon icon-provider="dossier -> $dossier.get(`scriniarius:Dossier#icon`)"/>
+					<instance-presentation icon="css:bi bi-folder"/>
 					<main-properties properties="name,from,until,closed"/>
 				</annotations>
 				<attributes>
@@ -188,6 +191,14 @@
 						mandatory="true"
 						type="tl.core:String"
 					/>
+					<!-- Shown wherever the dossier is, e.g. in the tree. -->
+					<property name="icon"
+						type="tl.core:Icon"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+						</annotations>
+					</property>
 					<property name="description"
 						type="tl.core:Text"
 					/>

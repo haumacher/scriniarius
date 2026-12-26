@@ -16,6 +16,11 @@
 			init="null"
 			inputs="area"
 		/>
+		<!-- Whether the tree shows the closed dossiers, too. Remembered for the user. -->
+		<channel name="showClosed"
+			init="false"
+			personalize="true"
+		/>
 		<derived-channel name="rows"
 			inputs="selected"
 			observed-types="scriniarius:Document,scriniarius:Dossier"
@@ -85,6 +90,26 @@
 							<open-dialog dialog-view="scriniarius/file-names.view.xml"/>
 						</generic-command>
 						<generic-command
+							active-expr="$showClosed"
+							image="css:bi bi-archive"
+							inputs="showClosed"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Show closed ones</en>
+								<de>Geschlossene anzeigen</de>
+							</label>
+							<tooltip>
+								<en>Show the closed dossiers in the tree, too</en>
+								<de>Auch die geschlossenen Akten im Baum anzeigen</de>
+							</tooltip>
+							<execute-script function="!$showClosed">
+								<with-result>
+									<write-channel name="showClosed"/>
+								</with-result>
+							</execute-script>
+						</generic-command>
+						<generic-command
 							image="css:bi bi-plus-lg"
 							inputs="area, selected as parent"
 							placement="TOOLBAR"
@@ -118,13 +143,14 @@ $draft;
 							</execute-script>
 						</generic-command>
 					</commands>
+					<!-- A closed dossier hides what is below it, too. -->
 					<tree
-						inputs="area"
+						inputs="area, showClosed"
 						observed-types="scriniarius:Dossier"
 						selection="selected"
 					>
 						<root>`scriniarius:Dossier`</root>
-						<children><![CDATA[if($node == `scriniarius:Dossier`, $area.get(`scriniarius:Area#dossiers`).filter(d -> $d.get(`scriniarius:Dossier#parent`) == null), $node.get(`scriniarius:Dossier#children`)).sort((d -> $d.get(`scriniarius:Dossier#name`)).comparator())]]></children>
+						<children><![CDATA[if($node == `scriniarius:Dossier`, $area.get(`scriniarius:Area#dossiers`).filter(d -> $d.get(`scriniarius:Dossier#parent`) == null), $node.get(`scriniarius:Dossier#children`)).filter(d -> $showClosed || $d.get(`scriniarius:Dossier#closed`) != true).sort((d -> $d.get(`scriniarius:Dossier#name`)).comparator())]]></children>
 						<parents><![CDATA[if($node == `scriniarius:Dossier`, null, { parent = $node.get(`scriniarius:Dossier#parent`); if($parent == null, `scriniarius:Dossier`, $parent); })]]></parents>
 					</tree>
 				</panel>

@@ -1,5 +1,5 @@
 ---
-description: Die Seite Akten - Akten und Unterakten anlegen, die Kennzeichen, an denen die Ablage ihre Dokumente erkennt, ein Dokument in mehreren Akten, eine Akte als ZIP-Datei exportieren und löschen.
+description: Die Seite Akten - Akten und Unterakten anlegen, ihr Symbol, geschlossene Akten, die Kennzeichen, an denen die Ablage ihre Dokumente erkennt, ein Dokument in mehreren Akten, eine Akte als ZIP-Datei exportieren und löschen.
 order: 40
 ---
 
@@ -22,6 +22,15 @@ Akte ihre Dokumente erkennen kann. Ohne Dokument geht es hier:
 
 Um eine Akte umzubenennen oder zu verschieben, wählen Sie sie aus und dann im Menü *Mehr* über ihren Dokumenten den Befehl *Akte
 bearbeiten*. Ändern Sie *Teil von*, ziehen Unterakten und Dokumente mit um.
+
+Mit *Symbol* geben Sie der Akte ein eigenes Zeichen, etwa einen Blitz für den Strom. Es steht im Baum vor ihrem Namen. Ohne Symbol
+zeigt der Baum einen Ordner.
+
+## Eine Akte schließen
+
+Ist eine Angelegenheit erledigt, setzen Sie mit *Akte bearbeiten* den Haken bei *Geschlossen*. Die Akte verschwindet mit ihren
+Unterakten aus dem Baum, ihre Dokumente bleiben darin. *Geschlossene anzeigen* über den Akten blendet sie wieder ein. Die
+Einstellung gilt für Sie allein und bleibt bis zum nächsten Umschalten.
 
 ## Kennzeichen
 
