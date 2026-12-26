@@ -30,7 +30,7 @@
 		/>
 		<!-- The number of documents of the area in no dossier, the badge of the "unfiled" item. -->
 		<derived-channel name="unfiledCount"
-			expr="$area.get(`scriniarius:Area#documents`).filter(d -> $d.get(`scriniarius:Document#dossiers`).isEmpty()).size()"
+			expr="scriniariusInbox($area).size()"
 			inputs="area"
 			observed-types="scriniarius:Document"
 		/>

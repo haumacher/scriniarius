@@ -66,7 +66,7 @@
       if($node["id"] == "dossiers",
         $byName($area.get(`scriniarius:Area#dossiers`).filter(d -> $d.get(`scriniarius:Dossier#parent`) == null)),
         if($node["id"] == "inbox",
-          $files($area.get(`scriniarius:Area#documents`).filter(d -> $d.get(`scriniarius:Document#dossiers`).isEmpty())),
+          $files(scriniariusInbox($area)),
           [
             { "id": "dossiers", "name": #('Dossiers'@en, 'Akten'@de).localize(), "area": $area },
             { "id": "inbox", "name": #('Inbox'@en, 'Eingang'@de).localize(), "area": $area }

@@ -49,7 +49,7 @@
 						<column attribute="expiryDate"/>
 						<column attribute="keepUntil"/>
 					</columns>
-					<rows>$area.get(`scriniarius:Area#documents`).filter(d -> $d.get(`scriniarius:Document#nextDate`) != null)</rows>
+					<rows>scriniariusDatesAhead($area, today())</rows>
 				</table>
 			</panel>
 		</selector>
