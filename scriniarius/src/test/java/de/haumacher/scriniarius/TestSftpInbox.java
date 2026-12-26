@@ -59,6 +59,7 @@ import com.top_logic.basic.Logger.LogEntry;
 import com.top_logic.basic.config.ApplicationConfig;
 import com.top_logic.basic.config.ConfigurationItem;
 import com.top_logic.basic.io.FileUtilities;
+import com.top_logic.basic.AliasManager;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.logging.Level;
 import com.top_logic.basic.module.ModuleUtil;
@@ -606,6 +607,38 @@ public class TestSftpInbox extends BasicTestCase {
 				}
 			}
 			assertEquals(List.of(keys.get(type.getKey())), seen);
+		}
+	}
+
+	/** The name of a downloaded key tells which server it belongs to. */
+	public void testNamesOfDownloadedKeys() throws Exception {
+		start();
+		assertEquals(Set.of("scriniarius-rsa.pub", "scriniarius-ecdsa.pub", "scriniarius-ed25519.pub"),
+			namesOfKeys(null));
+		assertEquals(Set.of("scriniarius-archive.example.org-rsa.pub", "scriniarius-archive.example.org-ecdsa.pub",
+			"scriniarius-archive.example.org-ed25519.pub"), namesOfKeys("https://archive.example.org:8443"));
+		assertEquals(Set.of("scriniarius-fd00--1-rsa.pub", "scriniarius-fd00--1-ecdsa.pub",
+			"scriniarius-fd00--1-ed25519.pub"), namesOfKeys("http://[fd00::1]:8080"));
+	}
+
+	/** The names of the keys if the application has the given address. */
+	private static Set<String> namesOfKeys(String address) {
+		String variable = AliasManager.implicitEnvironmentName(AliasManager.HOST);
+		String before = System.getProperty(variable);
+		try {
+			if (address != null) {
+				System.setProperty(variable, address);
+			}
+			AliasManager.getInstance().reload();
+			Map<?, ?> keys = (Map<?, ?>) ((Map<?, ?>) eval(FilingFixture.root(), "sftpConnection()")).get("keys");
+			return keys.values().stream().map(key -> ((BinaryData) key).getName()).collect(Collectors.toSet());
+		} finally {
+			if (before == null) {
+				System.clearProperty(variable);
+			} else {
+				System.setProperty(variable, before);
+			}
+			AliasManager.getInstance().reload();
 		}
 	}
 

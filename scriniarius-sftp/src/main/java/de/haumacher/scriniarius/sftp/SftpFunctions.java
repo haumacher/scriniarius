@@ -75,19 +75,33 @@ public class SftpFunctions extends TLScriptFunctions {
 	@SideEffectFree
 	public static Map<String, Object> connection() {
 		SftpInboxService service = service();
+		String host = URI.create(DiscoveryContext.current().url(WebDavService.ENDPOINT)).getHost();
 
 		Map<String, Object> keys = new LinkedHashMap<>();
 		for (Map.Entry<HostKeys.Type, KeyPair> entry : service.getKeys().entrySet()) {
 			String key = PublicKeys.format(entry.getValue().getPublic()) + "\n";
 			keys.put(entry.getKey().id(), BinaryDataFactory.createBinaryData(key.getBytes(StandardCharsets.US_ASCII),
-				"text/plain", entry.getKey().fileName() + ".pub"));
+				"text/plain", publicKeyFileName(host, entry.getKey())));
 		}
 
 		Map<String, Object> result = new LinkedHashMap<>();
-		result.put(HOST_KEY, URI.create(DiscoveryContext.current().url(WebDavService.ENDPOINT)).getHost());
+		result.put(HOST_KEY, host);
 		result.put(PORT_KEY, Integer.valueOf(service.getPort()));
 		result.put(KEYS_KEY, keys);
 		return result;
+	}
+
+	/**
+	 * The name a public key of the server is downloaded with. It tells which server the key belongs to,
+	 * since the file is kept and entered at the device apart from the application.
+	 *
+	 * @param host
+	 *        The name of the server, <code>null</code> if it is not known.
+	 */
+	static String publicKeyFileName(String host, HostKeys.Type type) {
+		// An IPv6 address has characters that not every file system takes.
+		String server = host == null ? "" : host.replaceAll("[\\[\\]]", "").replaceAll("[^A-Za-z0-9.-]", "-") + "-";
+		return "scriniarius-" + server + type.id() + ".pub";
 	}
 
 	/**

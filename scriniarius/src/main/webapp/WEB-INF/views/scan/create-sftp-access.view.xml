@@ -30,7 +30,12 @@
 					<de>Ein Scanner, der seine Scans über SFTP speichert, erhält einen eigenen Zugang. Was er speichert, kommt im Eingang des gewählten Bereichs an und wird von dort abgelegt. Nur wer Zugriff auf den Bereich hat, sieht es.</de>
 				</label>
 			</text>
-			<field attribute="name"/>
+			<field attribute="name">
+				<label>
+					<en>Name (login name of the scanner)</en>
+					<de>Name (Anmeldename des Scanners)</de>
+				</label>
+			</field>
 			<field attribute="target"/>
 			<field attribute="signIn"/>
 			<field attribute="publicKey"/>

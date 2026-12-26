@@ -238,7 +238,8 @@ scanner, not to a user; an administrator sets it up there:
    - **Public key**: the scanner has the private key, you paste the public one, in the format of OpenSSH
      or of RFC 4716. RSA with 2048 to 7680 bits, ECDSA and Ed25519 are accepted.
 2. The access shows what the scanner needs, now and later: host, port, login name, and the public keys of
-   the server (RSA, ECDSA, Ed25519) to download, for a scanner that checks the server.
+   the server (RSA, ECDSA, Ed25519) to download, for a scanner that checks the server. The files are named
+   after the server, such as `scriniarius-archive.example.org-rsa.pub`.
 3. Delete the access when the scanner is given away. It can then store nothing more, not even over a
    connection that is still open. An access is also deleted together with its area.
 
