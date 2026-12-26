@@ -39,6 +39,8 @@
 	  dossier or in the inbox it is deleted. A dossier is deleted only when it is empty.
 	- "process" lets the language model read a new document after the file manager got its
 	  answer, and "on-processed" files it, as the commands of the document list do.
+	- "unprocessed": the documents still pending when the application starts, whoever was reading
+	  them: the reading runs in the memory only, and a stop of the application cuts it off.
 
 	The scripts run with the rights of the user: an area with members is a folder of these only,
 	and what the user may not change in the application is refused here. A document in several
@@ -163,7 +165,11 @@
   "pages": $document.get(`scriniarius:Document#pages`).size(),
   "reading": scriniariusRead($document)
 }, null)]]></process>
-				<on-processed><![CDATA[document -> read -> if($read != null && $read["pages"] == $document.get(`scriniarius:Document#pages`).size(), scriniariusFile($document, $read["reading"]))]]></on-processed>
+				<on-processed><![CDATA[document -> read -> if($read != null && $document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`
+  && $read["pages"] == $document.get(`scriniarius:Document#pages`).size(), scriniariusFile($document, $read["reading"]))]]></on-processed>
+				<unprocessed><![CDATA[all(`scriniarius:Document`)
+  .filter(d -> $d.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`)
+  .sort((d -> $d.get(`scriniarius:Document#added`)).comparator())]]></unprocessed>
 			</instance>
 		</config>
 

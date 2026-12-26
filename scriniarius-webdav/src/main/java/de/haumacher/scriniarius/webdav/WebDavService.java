@@ -29,14 +29,17 @@ import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.basic.mime.MimeTypesModule;
 import com.top_logic.basic.module.ConfiguredManagedClass;
+import com.top_logic.basic.module.ModuleUtil;
 import com.top_logic.basic.module.ServiceDependencies;
 import com.top_logic.basic.module.TypedRuntimeModule;
+import com.top_logic.basic.thread.ThreadContext;
 import com.top_logic.basic.util.ResKey;
 import com.top_logic.element.accesstoken.AccessTokenPermissions;
 import com.top_logic.knowledge.service.HistoryUtils;
 import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.service.Transaction;
 import com.top_logic.knowledge.wrap.person.Person;
+import com.top_logic.knowledge.wrap.person.PersonManager;
 import com.top_logic.layout.provider.MetaLabelProvider;
 import com.top_logic.model.TLObject;
 import com.top_logic.model.search.expr.ScriptAbort;
@@ -77,7 +80,8 @@ import com.top_logic.util.model.ModelService;
  * {@link Config#getDelete() delete}. Each runs in a transaction of its own, as the person the
  * file manager signed in as; a change without its script is refused, and so is one the script or
  * the access rights refuse. Work that takes time on a new file is done by {@link Config#getProcess() process} and
- * {@link Config#getOnProcessed() on-processed} after the file manager got its answer.
+ * {@link Config#getOnProcessed() on-processed} after the file manager got its answer. Work that a stop of
+ * the application has cut off is done after the next start, see {@link Config#getUnprocessed() unprocessed}.
  * </p>
  *
  * <p>
@@ -266,6 +270,16 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		Expr getOnProcessed();
 
 		/**
+		 * The objects still waiting for {@link #getProcess()}: a TL-Script expression without
+		 * parameters resulting in a list of objects, in the order they are to be processed. It is
+		 * asked once after each start, as the root user, since a stop of the application cuts off
+		 * the work that was waiting or running. That may be work somebody else than this service was
+		 * doing. Without the expression, such work is not taken up again.
+		 */
+		@Name("unprocessed")
+		Expr getUnprocessed();
+
+		/**
 		 * The size in bytes up to which a file is taken.
 		 */
 		@Name("max-file-size")
@@ -422,7 +436,9 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	/** The objects found under a name a file manager gave them, by account and path. */
 	private final Map<String, Alias> _aliases = new ConcurrentHashMap<>();
 
-	private ExecutorService _executor;
+	private volatile ExecutorService _executor;
+
+	private final Runnable _resume = this::resume;
 
 	/**
 	 * Creates a {@link WebDavService} from configuration.
@@ -440,13 +456,19 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 			thread.setDaemon(true);
 			return thread;
 		});
+		if (getConfig().getUnprocessed() != null) {
+			// The work may need services that start after this one.
+			ModuleUtil.INSTANCE.whenRunning(_resume);
+		}
 	}
 
 	@Override
 	protected void shutDown() {
-		if (_executor != null) {
-			_executor.shutdownNow();
+		ModuleUtil.INSTANCE.cancelWhenRunning(_resume);
+		ExecutorService executor = _executor;
+		if (executor != null) {
 			_executor = null;
+			executor.shutdownNow();
 		}
 		_placeholders.clear();
 		_aliases.clear();
@@ -864,6 +886,32 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	}
 
 	/**
+	 * Takes up the work again that the last stop of the application has cut off.
+	 */
+	private void resume() {
+		ExecutorService executor = _executor;
+		if (executor == null) {
+			return;
+		}
+		executor.execute(() -> {
+			try {
+				Person root =
+					ThreadContext.inSystemContext(WebDavService.class, () -> PersonManager.getManager().getRoot());
+				TLContextManager.inPersonContext(root, () -> {
+					Object unprocessed = QueryExecutor.compile(getConfig().getUnprocessed()).execute();
+					if (unprocessed instanceof Collection<?> objects && !objects.isEmpty()) {
+						Logger.info("Taking up the processing of " + objects.size() + " objects again.",
+							WebDavService.class);
+					}
+					processLater(unprocessed);
+				});
+			} catch (Throwable ex) {
+				Logger.error("Taking up the processing again failed.", ex, WebDavService.class);
+			}
+		});
+	}
+
+	/**
 	 * Does the work on new files that takes time, after the file manager got its answer.
 	 */
 	private void processLater(Object result) {
@@ -893,6 +941,10 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 					TLContextManager.inPersonContext(account, () -> {
 						value[0] = read(node);
 					});
+					if (executor.isShutdown()) {
+						// The stop has cut off the work: what came out of it is no result.
+						return;
+					}
 					// Stored in a session of its own, which sees what a person changed in the
 					// object while it was read. A change in the very moment of storing fails;
 					// then again.
@@ -907,6 +959,10 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 						}
 					}
 				} catch (Throwable ex) {
+					if (executor.isShutdown()) {
+						Logger.info("The stop has cut off the processing of an object.", WebDavService.class);
+						return;
+					}
 					Logger.error("Processing a file a file manager added failed.", ex, WebDavService.class);
 				}
 			});
