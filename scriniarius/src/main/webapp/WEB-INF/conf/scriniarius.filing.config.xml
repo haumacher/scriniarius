@@ -176,8 +176,8 @@
 										<de>Korrespondenten und Schlagwörter finden</de>
 									</label>
 									<description>
-										<en>Finds the known correspondents and tags whose name contains all words of the query, whatever the case. Answers "correspondents" and "tags": the names, sorted, together at most 30; "more": whether there are more matches than the listed ones.</en>
-										<de>Findet die bekannten Korrespondenten und Schlagwörter, deren Name alle Wörter des Suchtexts enthält, unabhängig von Groß- und Kleinschreibung. Antwortet mit "correspondents" und "tags": die Namen, sortiert, zusammen höchstens 30; "more": ob es mehr Treffer als die aufgelisteten gibt.</de>
+										<en>Finds the known correspondents and tags whose name contains all words of the query, whatever the case; a longer form of a word is found, too ("waterworks" finds "Waterwork"). Answers "correspondents" and "tags": the names, sorted, together at most 30; "more": whether there are more matches than the listed ones.</en>
+										<de>Findet die bekannten Korrespondenten und Schlagwörter, deren Name alle Wörter des Suchtexts enthält, unabhängig von Groß- und Kleinschreibung; auch eine längere Form eines Worts findet den Namen ("Stadtwerke" findet "Stadtwerk"). Antwortet mit "correspondents" und "tags": die Namen, sortiert, zusammen höchstens 30; "more": ob es mehr Treffer als die aufgelisteten gibt.</de>
 									</description>
 									<parameters>
 										<property name="query"
@@ -197,7 +197,12 @@
 									<implementation><![CDATA[{
   words = $query.toLowerCase().split(separator: " ", trim: true).filter(word -> $word != "");
   matching = names -> $names
-    .filter(name -> $words.filter(word -> !$name.toLowerCase().stringContains($word)).isEmpty())
+    .filter(name -> {
+      /* "Wasserwerke" finds "Wasserwerk", too: a name may be written in another form in a letter. */
+      nameWords = regex("[^\\p{L}\\p{N}]+").regexReplace($name.toLowerCase(), " ").split(separator: " ", trim: true);
+      $words.filter(word -> !$name.toLowerCase().stringContains($word)
+        && $nameWords.filter(other -> scriniariusSameWord($word, $other)).isEmpty()).isEmpty();
+    })
     .sort();
   first = list -> n -> if($list.size() > $n, $list.subList(0, $n), $list);
   correspondents = $matching(all(`scriniarius:Correspondent`).map(c -> $c.get(`scriniarius:Correspondent#name`)));
