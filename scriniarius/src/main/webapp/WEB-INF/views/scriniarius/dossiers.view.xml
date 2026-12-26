@@ -4,7 +4,7 @@
 	The dossiers of the area as a tree and, beside it, the documents of the selected dossier, those of its
 	sub-dossiers included. A selected document opens over the list.
 -->
-<view>
+<view help="dossiers">
 	<channels>
 		<!-- The area shown. Another one starts the page over. -->
 		<channel name="area"/>

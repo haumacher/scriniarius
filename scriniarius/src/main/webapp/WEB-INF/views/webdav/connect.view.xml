@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	Overlay naming the help page of the dialog that connects an app (scriniarius-webdav-view). Scriniarius opens
+	it for the app ScanMe only.
+-->
+<view help="scanme"/>

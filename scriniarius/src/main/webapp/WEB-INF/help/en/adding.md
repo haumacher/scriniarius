@@ -1,0 +1,49 @@
+---
+description: Scanning and uploading documents, a stack as one document or each sheet as its own, adding a page, and adding into a dossier.
+order: 10
+---
+
+# Adding documents
+
+You add documents on the pages *Inbox* and *Dossiers*. Each new document is read and
+[filed](doc:filing) by itself while you go on working.
+
+## Uploading
+
+Press *Upload* and choose one or more files: PDF files and pictures. Each file becomes a document.
+
+A file that is already there is not added a second time. A message names the document that has it.
+
+## Scanning
+
+Put the paper into the scanner and press *Scan*. All that is scanned in one go becomes **one** document. If the
+scanner takes the paper from its feeder, that is the whole stack.
+
+If there are several scanners, you are asked for yours the first time. Choose it, then press *Scan* again. The
+choice is remembered; *Choose scanner* in the menu *More* changes it. How a scanner gets into the list is
+described in [Scanners](doc:scanners).
+
+### Several papers in one go
+
+For a pile of separate papers of one sheet each, choose *Scan each sheet as a document* in the menu *More*. Each
+sheet becomes a document of its own. The command is there only if your scanner is set to take the paper from the
+feeder.
+
+## Adding a page
+
+Is a page missing from a scanned document? Put it into the scanner, select the document and press *Add
+page*. The page is added at the end, and the document is read again. The command is there for documents that were
+scanned here, not for uploaded files.
+
+## Straight into a dossier
+
+If a dossier is selected on the page *Dossiers*, everything you scan or upload goes into that dossier. It is read
+and described there too, but stays where you put it: the filing adds no further dossier.
+
+On the page *Inbox*, the filing looks for the dossier.
+
+## Other ways
+
+- With the phone, or a scanner beside another computer: [the app ScanMe](doc:scanme).
+- By copying files on your computer: [the file manager](doc:file-manager).
+- At the press of a button on the scanner: ask your administrator. The scans then arrive in the inbox by themselves.

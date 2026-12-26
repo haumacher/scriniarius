@@ -5,7 +5,7 @@
 	are shown as files, e.g. in a file manager: a pattern with placeholders, kept for the user by
 	scriniariusFileNamePatternSet. Below the pattern, an example shows what it makes of a document.
 -->
-<view>
+<view help="file-manager">
 	<channels>
 		<channel name="pattern"
 			init="scriniariusFileNamePattern()"

@@ -1,0 +1,59 @@
+---
+description: Dossiers and documents as folders and files on your computer - connecting the file manager, what adding, moving, renaming and deleting do, and the names of the files.
+order: 120
+---
+
+# File manager
+
+The file manager of your computer can show your dossiers as folders and your documents as files. You can open them there and, if you
+wish, sort them.
+
+## Connecting
+
+1. On the page *Dossiers*, choose *Open in the file manager* in the menu *More* above the dossiers.
+2. Press *Token for reading* if you only want to look, or *Token for changing* if you also want to add and move files. A token
+   is a password made for this purpose. It is shown **only once**, so leave the dialog open for now.
+3. Connect your computer to the address shown:
+   - **Windows:** in the Explorer, "Map network drive"
+   - **macOS:** in the Finder, "Connect to Server"
+   - **Linux:** in the file manager, "Other locations", with the second address
+4. Sign in with the *Login name* shown and the token as password.
+
+You see a folder for each [area](doc:areas) you have access to, and in it the folders *Dossiers* and *Inbox*.
+
+## What happens when you change something
+
+You need a token for changing.
+
+| What you do | What happens |
+|---|---|
+| Put a PDF file or a picture into *Inbox* | It is read and [filed](doc:filing). It then disappears from the folder and is found in its dossier. |
+| Put a file into a dossier | It becomes a document of this dossier. It is read, but stays where you put it. |
+| Move a document to another dossier | It changes the dossier. |
+| Move a document to *Inbox* | It leaves its dossiers and is filed anew. |
+| Copy a document into a dossier | It is then in both dossiers. It is still one document, not two. |
+| Rename a document | Its title changes. |
+| Create or rename a folder | You create or rename a dossier. |
+| Delete a document | If it is in other dossiers too, it only leaves this one. In its last dossier or in *Inbox* **it is deleted for good**. |
+| Delete a folder | Works only with an empty dossier. |
+
+Nothing can be moved to another area here. Use *Move to another area* at the [document](doc:areas#moving-a-document) instead.
+
+## The names of the files
+
+At first, a file is called like this: `2026-11-27 Electricity bill.pdf`. With the date in front, a folder is in the order of time.
+To change this, choose *File names* in the menu *More* above the dossiers. In the *Pattern*, the words in braces are replaced:
+
+| Placeholder | Becomes |
+|---|---|
+| `{date}` | the date of the document, or the day it was added if it has none |
+| `{title}` | the title |
+| `{correspondent}` | the sender |
+| `{kind}` | the kind, such as "Invoice" |
+
+*Example* shows the result at once. The pattern applies to you only; other users keep theirs.
+
+## Ending the connection
+
+Open the menu with your name at the top right, then *Settings*, and there *Connected applications*. Select the entry *File manager*
+and press *Revoke*.

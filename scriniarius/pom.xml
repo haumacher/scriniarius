@@ -89,6 +89,13 @@
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
+		<!-- Checks the pages of the help: descriptions, links and the pages named by the views. -->
+		<dependency>
+			<groupId>com.top-logic</groupId>
+			<artifactId>tl-layout-view</artifactId>
+			<type>test-jar</type>
+			<scope>test</scope>
+		</dependency>
 		<!-- The scripted model provider: the tests of the filing run without a model and without a key. -->
 		<dependency>
 			<groupId>com.top-logic</groupId>

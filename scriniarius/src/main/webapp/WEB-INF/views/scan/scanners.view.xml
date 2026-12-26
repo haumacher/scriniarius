@@ -5,7 +5,7 @@
 	with the app ScanMe instead, which each user connects in the settings (connections.view.xml). A scanner in the
 	network that stores files over SFTP gets an access from an administrator (sftp-accesses.view.xml).
 -->
-<view>
+<view help="scanners">
 	<channels>
 		<!-- The area the other pages show. A scanner belongs to none. -->
 		<channel name="area"/>

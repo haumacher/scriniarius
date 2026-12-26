@@ -1,0 +1,48 @@
+---
+description: Dokumente scannen und hochladen, einen Stapel als ein Dokument oder jedes Blatt einzeln, eine Seite nachreichen und direkt in eine Akte hinzufügen.
+order: 10
+---
+
+# Dokumente hinzufügen
+
+Dokumente fügen Sie auf den Seiten *Eingang* und *Akten* hinzu. Jedes neue Dokument wird von selbst gelesen und
+[abgelegt](doc:filing), während Sie weiterarbeiten.
+
+## Hochladen
+
+Drücken Sie *Hochladen* und wählen Sie eine oder mehrere Dateien: PDF-Dateien und Bilder. Aus jeder Datei wird ein Dokument.
+
+Eine Datei, die es schon gibt, wird kein zweites Mal aufgenommen. Eine Meldung nennt das Dokument, zu dem sie gehört.
+
+## Scannen
+
+Legen Sie das Papier in den Scanner und drücken Sie *Scannen*. Was in einem Zug gescannt wird, wird **ein** Dokument. Nimmt der
+Scanner das Papier aus dem Einzug, ist das der ganze Stapel.
+
+Gibt es mehrere Scanner, werden Sie beim ersten Mal nach Ihrem gefragt. Wählen Sie ihn aus und drücken Sie dann noch einmal
+*Scannen*. Die Anwendung merkt sich die Wahl; mit *Scanner wählen* im Menü *Mehr* ändern Sie sie. Wie ein Scanner in die Liste
+kommt, steht unter [Scanner](doc:scanners).
+
+### Mehrere Papiere auf einmal
+
+Haben Sie einen Stapel einzelner Papiere von je einem Blatt, wählen Sie im Menü *Mehr* den Befehl *Jedes Blatt als Dokument
+scannen*. Jedes Blatt wird ein eigenes Dokument. Den Befehl gibt es nur, wenn Ihr Scanner das Papier aus dem Einzug nimmt.
+
+## Eine Seite nachreichen
+
+Fehlt in einem gescannten Dokument eine Seite? Legen Sie sie in den Scanner, wählen Sie das Dokument aus und drücken Sie *Seite
+hinzufügen*. Die Seite kommt ans Ende, und das Dokument wird neu gelesen. Den Befehl gibt es bei Dokumenten, die hier
+gescannt wurden, nicht bei hochgeladenen Dateien.
+
+## Direkt in eine Akte
+
+Ist auf der Seite *Akten* eine Akte ausgewählt, kommt alles, was Sie scannen oder hochladen, in diese Akte. Auch dort wird es
+gelesen und beschrieben, bleibt aber, wo Sie es hingelegt haben: Die Ablage fügt keine weitere Akte hinzu.
+
+Auf der Seite *Eingang* sucht die Ablage die Akte aus.
+
+## Andere Wege
+
+- Mit dem Handy oder einem Scanner an einem anderen Rechner: [die App ScanMe](doc:scanme).
+- Durch Kopieren von Dateien auf Ihrem Rechner: [der Dateimanager](doc:file-manager).
+- Mit einem Knopfdruck am Scanner: Fragen Sie Ihren Administrator. Die Scans kommen dann von selbst im Eingang an.
