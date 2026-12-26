@@ -959,6 +959,10 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 						}
 					}
 				} catch (Throwable ex) {
+					if (executor.isShutdown()) {
+						Logger.info("The stop has cut off the processing of an object.", WebDavService.class);
+						return;
+					}
 					Logger.error("Processing a file a file manager added failed.", ex, WebDavService.class);
 				}
 			});
