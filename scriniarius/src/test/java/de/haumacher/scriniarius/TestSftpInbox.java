@@ -20,6 +20,7 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -62,6 +63,7 @@ import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.logging.Level;
 import com.top_logic.basic.module.ModuleUtil;
 import com.top_logic.basic.tools.CollectingLogListener;
+import com.top_logic.basic.util.ResKey;
 import com.top_logic.element.accesstoken.AccessTokens;
 import com.top_logic.element.accesstoken.SecretTokens;
 import com.top_logic.knowledge.service.HistoryUtils;
@@ -69,11 +71,16 @@ import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.service.Transaction;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.layout.view.ViewLoader;
+import com.top_logic.model.TLObject;
+import com.top_logic.model.TLStructuredTypePart;
+import com.top_logic.model.annotate.util.ConstraintCheck;
 import com.top_logic.model.search.expr.config.ExprFormat;
 import com.top_logic.util.Resources;
 import com.top_logic.util.TLContextManager;
 import com.top_logic.util.error.TopLogicException;
 
+import de.haumacher.scriniarius.sftp.AccessKeyCheck;
+import de.haumacher.scriniarius.sftp.AccessNameCheck;
 import de.haumacher.scriniarius.sftp.SftpInboxService;
 import de.haumacher.scriniarius.webdav.WebDavService;
 
@@ -83,9 +90,15 @@ import de.haumacher.scriniarius.webdav.WebDavService;
 @SuppressWarnings("javadoc")
 public class TestSftpInbox extends BasicTestCase {
 
-	private static final String ANNA = "sftp-test-anna";
+	/** The names of accesses, with which devices sign in. */
+	private static final String HALL = "Hall_1.scan-A";
 
-	private static final String BEN = "sftp-test-ben";
+	private static final String OFFICE = "office";
+
+	private static final String HOME = "Home of Anna";
+
+	private static final String AREAS =
+		"all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#area`).get(`scriniarius:Area#name`))";
 
 	private static final long MAX_FILE_SIZE = 100_000;
 
@@ -102,6 +115,9 @@ public class TestSftpInbox extends BasicTestCase {
 
 	private Person _ben;
 
+	/** The area of Anna, whose documents Ben does not see. */
+	private TLObject _home;
+
 	private CollectingLogListener _log;
 
 	@Override
@@ -110,12 +126,12 @@ public class TestSftpInbox extends BasicTestCase {
 		ScriptedProvider.install((request, turn) -> Reply.text(request.tools().isEmpty()
 			? "{\"title\": \"Read by the model\", \"kind\": \"letter\", \"text\": \"Some text\"}"
 			: "{\"dossiers\": [], \"tags\": [], \"persons\": []}"));
-		_anna = FilingFixture.account(ANNA);
-		_ben = FilingFixture.account(BEN);
+		_anna = FilingFixture.account("sftp-test-anna");
+		_ben = FilingFixture.account("sftp-test-ben");
 		HistoryUtils.updateSessionRevision();
 		FilingFixture.clearArchive();
-		FilingFixture.change(_anna, "area -> scriniariusChooseArea($area)", FilingFixture.area("Home of Anna", _anna));
 		FilingFixture.change(FilingFixture.root(), "all(`sftp:Access`).delete()");
+		_home = FilingFixture.area(HOME, _anna);
 		if (_directory == null) {
 			_directory = Files.createTempDirectory("sftp-inbox-test");
 		}
@@ -140,27 +156,28 @@ public class TestSftpInbox extends BasicTestCase {
 	}
 
 	/**
-	 * With a key of each type and with a password, a PDF becomes a document of the user, in
-	 * whatever folder it is put, and is filed.
+	 * With a key of each type and with a password, a PDF becomes a document of the area of the
+	 * access, in whatever folder it is put, and is filed.
 	 */
 	public void testFilesBecomeDocuments() throws Exception {
 		start();
 		List<KeyPair> keys = List.of(KeyUtils.generateKeyPair("ssh-rsa", 2048),
 			KeyUtils.generateKeyPair("ecdsa-sha2-nistp256", 256), KeyUtils.generateKeyPair("ssh-ed25519", 256));
 		for (KeyPair key : keys) {
-			createWithKey(_anna, PublicKeyEntry.toString(key.getPublic()) + " scanner@hall");
+			createWithKey(KeyUtils.getKeyType(key), PublicKeyEntry.toString(key.getPublic()) + " scanner@hall");
 		}
-		String password = createWithPassword(_anna);
+		String password = createWithPassword(HALL);
 		assertTrue(password, password.matches("[A-Za-z0-9]{24}"));
 
 		byte[] content = FilingFixture.pdf("Umlauts");
 		String name = "Rechnung für Müller 2026.pdf";
-		try (ClientSession session = signIn(ANNA, keys.get(0)); SftpClient sftp = sftp(session)) {
+		try (ClientSession session = signIn(KeyUtils.getKeyType(keys.get(0)), keys.get(0)); SftpClient sftp = sftp(session)) {
 			put(sftp, "/Scans/Büro 1/" + name, content);
 			assertEquals("The document is there when the file is closed.", 1, documents());
-			assertEquals("It belongs to the user.", List.of(_anna), eval(FilingFixture.root(),
-				"all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#owner`))"));
-			assertEquals("Nobody else sees it.", List.of(), eval(_ben, "all(`scriniarius:Document`)"));
+			assertEquals("It is in the area, in no dossier, and no user has added it.", List.of(HOME, Boolean.TRUE, Boolean.TRUE),
+				eval(FilingFixture.root(), "all(`scriniarius:Document`).flatMap(d -> [$d.get(`scriniarius:Document#area`).get(`scriniarius:Area#name`), "
+					+ "$d.get(`scriniarius:Document#dossiers`).isEmpty(), $d.get(`scriniarius:Document#owner`) == null])"));
+			assertEquals("Who has no access to the area does not see it.", List.of(), eval(_ben, "all(`scriniarius:Document`)"));
 			assertEquals(List.of(name),
 				eval(_anna, "all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#file`).label())"));
 			assertEquals(List.of(Base64.getEncoder().encodeToString(content)),
@@ -170,20 +187,20 @@ public class TestSftpInbox extends BasicTestCase {
 		}
 		int expected = 2;
 		for (KeyPair key : keys.subList(1, keys.size())) {
-			try (ClientSession session = signIn(ANNA, key); SftpClient sftp = sftp(session)) {
+			try (ClientSession session = signIn(KeyUtils.getKeyType(key), key); SftpClient sftp = sftp(session)) {
 				put(sftp, "/scan.pdf", FilingFixture.pdf(KeyUtils.getKeyType(key)));
 				assertEquals(++expected, documents());
 			}
 		}
-		try (ClientSession session = signIn(ANNA, password); SftpClient sftp = sftp(session)) {
+		try (ClientSession session = signIn(HALL, password); SftpClient sftp = sftp(session)) {
 			put(sftp, "/scan.pdf", FilingFixture.pdf("Password"));
 			assertEquals(++expected, documents());
 			put(sftp, "/again.pdf", FilingFixture.pdf("Password"));
-			assertEquals("The archive has it already.", expected, documents());
+			assertEquals("The area has it already.", expected, documents());
 		}
 		await("The documents are filed.", () -> Boolean.TRUE.equals(eval(_anna,
 			"all(`scriniarius:Document`).filter(d -> $d.get(`scriniarius:Document#name`) != \"Read by the model\").isEmpty()")));
-		await("The use is recorded.", () -> Boolean.TRUE.equals(eval(_anna,
+		await("The use of each is recorded.", () -> Boolean.TRUE.equals(eval(FilingFixture.root(),
 			"all(`sftp:Access`).filter(a -> $a.get(`sftp:Access#lastUsed`) == null).isEmpty()")));
 		assertEquals(Set.of(), incoming());
 		assertLogged(0, password);
@@ -194,19 +211,13 @@ public class TestSftpInbox extends BasicTestCase {
 	public void testRefusedSignIns() throws Exception {
 		start();
 		KeyPair key = KeyUtils.generateKeyPair("ssh-ed25519", 256);
-		createWithKey(_anna, PublicKeyEntry.toString(key.getPublic()));
-		String annas = createWithPassword(_anna);
-		String bens = createWithPassword(_ben);
-		String revoked = createWithPassword(_anna);
-		change(_anna, "sftpDeleteAccess(all(`sftp:Access`).filter(a -> $a.get(`sftp:Access#passwordHash`) != null)"
-			+ ".sort((a -> $a.get(`sftp:Access#createdAt`)).comparator()).lastElement())");
+		createWithKey("with-key", PublicKeyEntry.toString(key.getPublic()));
+		String password = createWithPassword(HALL);
+		String other = createWithPassword(OFFICE);
+		String revoked = createWithPassword("revoked");
+		deleteAccess("revoked");
 		String token = TLContextManager.inPersonContext(_anna, () -> AccessTokens
 			.create(_anna, "Test", null, List.of(WebDavService.WRITE_PERMISSION), null).plain());
-		Person locked = FilingFixture.account("sftp-test-locked");
-		String lockedPassword = createWithPassword(locked);
-		change(FilingFixture.root(), "all(`tl.accounts:Person`)"
-			+ ".filter(p -> $p.get(`tl.accounts:Person#name`) == 'sftp-test-locked')"
-			+ ".foreach(p -> $p.set(`tl.accounts:Person#locked`, true))");
 		String accountPassword = "Account-Password-1";
 		setAccountPassword(_anna, accountPassword);
 
@@ -214,15 +225,19 @@ public class TestSftpInbox extends BasicTestCase {
 		List<ClientSession> sessions = new ArrayList<>();
 		List<AuthFuture> attempts = new ArrayList<>();
 		long start = System.nanoTime();
-		Map<String, String> passwords = Map.of("wrong", "x" + annas, "of another user", bens, "revoked", revoked, "token",
-			token, "account", accountPassword);
-		for (String password : passwords.values()) {
-			attempts.add(attempt(sessions, ANNA, password, null));
+		List<String> passwords = List.of("x" + password, other, revoked);
+		for (String wrong : passwords) {
+			attempts.add(attempt(sessions, HALL, wrong, null));
 		}
-		attempts.add(attempt(sessions, "sftp-test-locked", lockedPassword, null));
-		attempts.add(attempt(sessions, "nobody\nknows", annas, null));
-		attempts.add(attempt(sessions, ANNA, null, KeyUtils.generateKeyPair("ssh-ed25519", 256)));
-		attempts.add(attempt(sessions, BEN, null, key));
+		attempts.add(attempt(sessions, "revoked", revoked, null));
+		// An account is no access.
+		attempts.add(attempt(sessions, _anna.getName(), token, null));
+		attempts.add(attempt(sessions, _anna.getName(), accountPassword, null));
+		attempts.add(attempt(sessions, _anna.getName(), password, null));
+		attempts.add(attempt(sessions, "nobody\nknows", password, null));
+		attempts.add(attempt(sessions, HALL.toLowerCase(Locale.ROOT), password, null));
+		attempts.add(attempt(sessions, "with-key", null, KeyUtils.generateKeyPair("ssh-ed25519", 256)));
+		attempts.add(attempt(sessions, HALL, null, key));
 		for (AuthFuture attempt : attempts) {
 			assertTrue(attempt.await(TIMEOUT));
 			assertFalse(attempt.isSuccess());
@@ -232,23 +247,23 @@ public class TestSftpInbox extends BasicTestCase {
 			session.close(true);
 		}
 		assertLogged(attempts.size(), "Refused the sign-in of");
-		assertLogged(6, "Refused the sign-in of '" + ANNA + "' over SFTP from /127.0.0.1:");
+		assertLogged(4, "Refused the sign-in of '" + HALL + "' over SFTP from /127.0.0.1:");
 		assertLogged(1, "'nobody?knows'");
 		assertLogged(2, "with a wrong key");
-		for (String password : passwords.values()) {
-			assertLogged(0, password);
+		for (String secret : List.of(password, other, revoked, token, accountPassword)) {
+			assertLogged(0, secret);
 		}
 
-		signIn(ANNA, annas).close();
-		signIn(ANNA, key).close();
+		signIn(HALL, password).close();
+		signIn("with-key", key).close();
 	}
 
 	/** The third wrong attempt is the last one of a connection. */
 	public void testThreeWrongAttempts() throws Exception {
 		start();
-		String password = createWithPassword(_anna);
+		String password = createWithPassword(HALL);
 		long start = System.nanoTime();
-		try (ClientSession session = connect(ANNA)) {
+		try (ClientSession session = connect(HALL)) {
 			for (String wrong : List.of("first", "second", "third")) {
 				session.addPasswordIdentity(wrong);
 			}
@@ -266,12 +281,13 @@ public class TestSftpInbox extends BasicTestCase {
 	/** An access that is deleted stores nothing more, not even in an open connection. */
 	public void testDeletedAccess() throws Exception {
 		start();
-		String password = createWithPassword(_anna);
-		try (ClientSession session = signIn(ANNA, password); SftpClient sftp = sftp(session)) {
+		String password = createWithPassword(HALL);
+		try (ClientSession session = signIn(HALL, password); SftpClient sftp = sftp(session)) {
 			CloseableHandle file = sftp.open("/scan.pdf", OpenMode.Write, OpenMode.Create);
 			byte[] content = FilingFixture.pdf("Revoked");
 			sftp.write(file, 0, content);
-			change(_anna, "sftpDeleteAccess(all(`sftp:Access`).singleElement())");
+			awaitUseRecorded();
+			deleteAccess(HALL);
 			assertFailure(SftpConstants.SSH_FX_PERMISSION_DENIED, "The access was deleted.", file::close);
 			assertFailure(SftpConstants.SSH_FX_PERMISSION_DENIED, "The access was deleted.",
 				() -> put(sftp, "/next.pdf", content));
@@ -280,25 +296,29 @@ public class TestSftpInbox extends BasicTestCase {
 		assertEquals(Set.of(), incoming());
 	}
 
-	/** With the account, its accesses are deleted. */
-	public void testDeletedAccount() throws Exception {
+	/** With its area, an access is deleted, and does not keep the area from being deleted. */
+	public void testDeletedArea() throws Exception {
 		start();
-		Person account = FilingFixture.account("sftp-test-gone");
-		createWithPassword(account);
-		createWithPassword(_anna);
+		String password = createWithPassword(HALL);
+		createWithPassword(OFFICE, FilingFixture.area());
 		assertEquals(2, accesses());
-		change(FilingFixture.root(),
-			"all(`tl.accounts:Person`).filter(p -> $p.get(`tl.accounts:Person#name`) == 'sftp-test-gone').delete()");
-		assertEquals(1, accesses());
+		try (ClientSession session = signIn(HALL, password); SftpClient sftp = sftp(session)) {
+			awaitUseRecorded();
+			FilingFixture.change(FilingFixture.root(), "area -> $area.delete()", _home);
+			assertEquals(List.of(OFFICE), eval(FilingFixture.root(), "all(`sftp:Access`).map(a -> $a.get(`sftp:Access#name`))"));
+			assertFailure(SftpConstants.SSH_FX_PERMISSION_DENIED, "The access was deleted.",
+				() -> put(sftp, "/scan.pdf", FilingFixture.pdf("Late")));
+		}
+		assertEquals(0, documents());
 	}
 
 	/** Only the device knows whether a file is complete: a connection that ends stores nothing. */
 	public void testCutConnection() throws Exception {
 		start();
-		String password = createWithPassword(_anna);
+		String password = createWithPassword(HALL);
 		byte[] content = FilingFixture.pdf("Cut");
 		for (int length : new int[] { content.length / 2, content.length }) {
-			ClientSession session = signIn(ANNA, password);
+			ClientSession session = signIn(HALL, password);
 			SftpClient sftp = sftp(session);
 			CloseableHandle file = sftp.open("/scan.pdf", OpenMode.Write, OpenMode.Create);
 			// Returns when the server has the content.
@@ -310,7 +330,7 @@ public class TestSftpInbox extends BasicTestCase {
 			session.close(true);
 		}
 		// The orderly end of a connection is no closing of the file either.
-		ClientSession session = signIn(ANNA, password);
+		ClientSession session = signIn(HALL, password);
 		SftpClient sftp = sftp(session);
 		sftp.write(sftp.open("/scan.pdf", OpenMode.Write, OpenMode.Create), 0, content);
 		session.disconnect(11, "Goodbye");
@@ -325,8 +345,8 @@ public class TestSftpInbox extends BasicTestCase {
 	/** What the application refuses fails at the device with the reason, and nothing is stored. */
 	public void testRefusedFiles() throws Exception {
 		start();
-		String password = createWithPassword(_anna);
-		try (ClientSession session = signIn(ANNA, password); SftpClient sftp = sftp(session)) {
+		String password = createWithPassword(HALL);
+		try (ClientSession session = signIn(HALL, password); SftpClient sftp = sftp(session)) {
 			CloseableHandle text = sftp.open("/notes.txt", OpenMode.Write, OpenMode.Create);
 			sftp.write(text, 0, "Some text".getBytes(StandardCharsets.UTF_8));
 			assertFailure(SftpConstants.SSH_FX_FAILURE, "The archive takes PDF files and images only.", text::close);
@@ -352,11 +372,11 @@ public class TestSftpInbox extends BasicTestCase {
 	/** A failure that is no decision is one for the device as well, and the log has its reason. */
 	public void testFailureIsReported() throws Exception {
 		Object target = sftpConfig().value(sftpConfig().descriptor().getProperty(SftpInboxService.Config.TARGET_FOLDER));
-		configure(sftpConfig(), SftpInboxService.Config.TARGET_FOLDER, ExprFormat.INSTANCE.getValue("target", "'missing'"));
+		configure(sftpConfig(), SftpInboxService.Config.TARGET_FOLDER, ExprFormat.INSTANCE.getValue("target", "area -> 'missing'"));
 		try {
 			start();
-			String password = createWithPassword(_anna);
-			try (ClientSession session = signIn(ANNA, password); SftpClient sftp = sftp(session)) {
+			String password = createWithPassword(HALL);
+			try (ClientSession session = signIn(HALL, password); SftpClient sftp = sftp(session)) {
 				assertFailure(SftpConstants.SSH_FX_FAILURE, "The file could not be stored.",
 					() -> put(sftp, "/scan.pdf", FilingFixture.pdf("Failure")));
 			}
@@ -369,36 +389,114 @@ public class TestSftpInbox extends BasicTestCase {
 	}
 
 	/**
-	 * What a device sends goes to the area its user works in when it arrives. Without any area, the device
-	 * is told so.
+	 * A scan becomes a document of the area of the access, seen by its members and by nobody else. The
+	 * same file gives one document in each area, and an access whose area was changed fills the new one.
 	 */
-	public void testCurrentAreaOfTheUser() throws Exception {
-		String areas = "all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#area`).get(`scriniarius:Area#name`)).toSet()";
+	public void testAreaOfTheAccess() throws Exception {
+		TLObject work = FilingFixture.area("Work of Ben", _ben);
 		start();
-		String password = createWithPassword(_anna);
-		try (ClientSession session = signIn(ANNA, password); SftpClient sftp = sftp(session)) {
-			put(sftp, "/first.pdf", FilingFixture.pdf("First"));
-			assertEquals(Set.of("Home of Anna"), eval(FilingFixture.root(), areas));
+		String hall = createWithPassword(HALL);
+		String office = createWithPassword(OFFICE, work);
+		String second = createWithPassword("second", work);
+		byte[] content = FilingFixture.pdf("Same");
+		send(HALL, hall, content);
+		assertEquals(List.of(HOME), eval(_anna, AREAS));
+		assertEquals(List.of(), eval(_ben, AREAS));
 
-			change(_anna, "scriniariusChooseArea(all(`scriniarius:Area`).filter(a -> $a.get(`scriniarius:Area#name`) == 'Archiv').singleElement())");
-			put(sftp, "/second.pdf", FilingFixture.pdf("Second"));
-			assertEquals(Set.of("Home of Anna", FilingFixture.AREA), eval(FilingFixture.root(), areas));
+		send(OFFICE, office, content);
+		assertEquals("The other area has a document of its own.", List.of("Work of Ben"), eval(_ben, AREAS));
+		send("second", second, content);
+		assertEquals("Through another access of the same area, it is the same document.", 2, documents());
+		assertEquals(List.of(HOME), eval(_anna, AREAS));
 
-			// What is still being read is filed with the rights of the user.
-			awaitRead();
-			FilingFixture.change(FilingFixture.root(),
-				"ben -> all(`scriniarius:Area`).foreach(a -> $a.set(`scriniarius:Area#members`, [$ben]))", _ben);
-			assertFailure(SftpConstants.SSH_FX_FAILURE, "There is no area the user has access to.",
-				() -> put(sftp, "/third.pdf", FilingFixture.pdf("Third")));
-			assertEquals(2, documents());
+		FilingFixture.change(FilingFixture.root(),
+			"area -> all(`sftp:Access`).filter(a -> $a.get(`sftp:Access#name`) == '" + HALL + "').foreach(a -> $a.set(`sftp:Access#target`, $area))", work);
+		send(HALL, hall, FilingFixture.pdf("After the change"));
+		assertEquals("What was sent before stays where it is.", List.of(HOME), eval(_anna, AREAS));
+		assertEquals(List.of("Work of Ben", "Work of Ben"), eval(_ben, AREAS));
+	}
+
+	/** A scanner that is set up goes on storing when its area is renamed, closed, or could not be deleted. */
+	public void testAreaChangesBehindTheAccess() throws Exception {
+		TLObject work = FilingFixture.area("Work");
+		start();
+		String office = createWithPassword(OFFICE, work);
+		send(OFFICE, office, FilingFixture.pdf("Open"));
+		assertEquals("The area is open.", List.of("Work"), eval(_ben, AREAS));
+
+		assertRefused(() -> change(FilingFixture.root(), "all(`scriniarius:Area`).filter(a -> $a.get(`scriniarius:Area#name`) == 'Work').delete()"));
+		assertEquals("The area has a document, so it stays, and the access with it.", 1, accesses());
+
+		FilingFixture.change(FilingFixture.root(), "area -> anna -> $area..set(`scriniarius:Area#name`, 'Office 2')"
+			+ "..set(`scriniarius:Area#members`, [$anna])", work, _anna);
+		send(OFFICE, office, FilingFixture.pdf("Closed"));
+		assertEquals(List.of("Office 2", "Office 2"), eval(_anna, AREAS));
+		assertEquals("Closed to him, with what was sent before.", List.of(), eval(_ben, AREAS));
+	}
+
+	/** The name is what a device can enter, and no two accesses have the same. */
+	public void testNames() throws Exception {
+		start();
+		createWithPassword(HALL);
+		createWithPassword("x".repeat(64));
+		String invalid = "A name has 1 to 64 characters";
+		for (String name : List.of("x".repeat(65), "Hall 1", " Hall", "Büro", "a/b", "a\n")) {
+			assertRefused(invalid, () -> createWithPassword(name));
 		}
+		assertRefused("Enter a name for the access.", () -> createWithPassword(""));
+		String used = "There is already an access with the name \"" + HALL + "\".";
+		assertRefused(used, () -> createWithPassword(HALL, FilingFixture.area()));
+		String key = PublicKeyEntry.toString(KeyUtils.generateKeyPair("ssh-ed25519", 256).getPublic());
+		assertRefused(used, () -> createWithKey(HALL, key));
+		assertEquals(2, accesses());
+
+		// Without the functions as well.
+		assertRefused(() -> change(FilingFixture.root(), "all(`sftp:Access`).foreach(a -> $a.set(`sftp:Access#name`, 'same'))"));
+		assertRefused(() -> change(FilingFixture.root(), "all(`sftp:Access`).foreach(a -> $a.set(`sftp:Access#target`, null))"));
+	}
+
+	/** Whatever is no area is no target. */
+	public void testTargetIsAnArea() throws Exception {
+		start();
+		FilingFixture.tags(List.of("Tag"));
+		TLObject tag = (TLObject) eval(FilingFixture.root(), "all(`scriniarius:Tag`).singleElement()");
+		assertRefused(() -> createWithPassword(HALL, tag));
+		assertRefused(() -> createWithPassword(HALL, null));
+		assertEquals(0, accesses());
+	}
+
+	/** The checks of the dialog report a problem at its field. */
+	public void testChecksOfTheDialog() throws Exception {
+		start();
+		createWithPassword(HALL);
+		String key = PublicKeyEntry.toString(KeyUtils.generateKeyPair("ssh-ed25519", 256).getPublic());
+		assertNull(problem("name", OFFICE, false, null));
+		assertContains("A name has 1 to 64 characters", problem("name", "Büro", false, null));
+		assertContains("There is already an access", problem("name", HALL, false, null));
+		assertNull("Without a key, none is needed.", problem("publicKey", OFFICE, false, "no key"));
+		assertNull(problem("publicKey", OFFICE, true, key));
+		assertContains("This is not a public key", problem("publicKey", OFFICE, true, "no key"));
+		assertContains("Paste the public key", problem("publicKey", OFFICE, true, null));
+	}
+
+	/** What the checks of the attribute say to a request for an access. */
+	private static String problem(String attribute, String name, boolean withKey, String key) {
+		Object request = eval(FilingFixture.root(), "new(`sftp:NewAccess`, transient: true)");
+		TLObject object = (TLObject) request;
+		object.tUpdateByName("name", name);
+		object.tUpdateByName("signIn", eval(FilingFixture.root(), withKey ? "`sftp:SignIn#PublicKey`" : "`sftp:SignIn#Password`"));
+		object.tUpdateByName("publicKey", key);
+		TLStructuredTypePart part = object.tType().getPart(attribute);
+		ConstraintCheck check = attribute.equals("name") ? new AccessNameCheck() : new AccessKeyCheck();
+		ResKey problem = check.check(object, part);
+		return problem == null ? null : Resources.getSystemInstance().getString(problem);
 	}
 
 	/** A device that sends under a temporary name and renames the file gives one document. */
 	public void testTemporaryName() throws Exception {
 		start();
-		String password = createWithPassword(_anna);
-		try (ClientSession session = signIn(ANNA, password); SftpClient sftp = sftp(session)) {
+		String password = createWithPassword(HALL);
+		try (ClientSession session = signIn(HALL, password); SftpClient sftp = sftp(session)) {
 			sftp.mkdir("/new folder");
 			assertTrue(sftp.stat("/new folder").isDirectory());
 			assertFailure(SftpConstants.SSH_FX_NO_SUCH_FILE, "No such file", () -> sftp.stat("/new folder/scan.pdf"));
@@ -423,11 +521,11 @@ public class TestSftpInbox extends BasicTestCase {
 	/** A device sees what it sent and nothing else, and gets nothing but SFTP. */
 	public void testNothingButAdding() throws Exception {
 		start();
-		String password = createWithPassword(_anna);
-		try (ClientSession session = signIn(ANNA, password); SftpClient sftp = sftp(session)) {
+		String password = createWithPassword(HALL);
+		try (ClientSession session = signIn(HALL, password); SftpClient sftp = sftp(session)) {
 			put(sftp, "/scan.pdf", FilingFixture.pdf("First"));
 		}
-		try (ClientSession session = signIn(ANNA, password); SftpClient sftp = sftp(session)) {
+		try (ClientSession session = signIn(HALL, password); SftpClient sftp = sftp(session)) {
 			assertEquals("/", sftp.canonicalPath("."));
 			for (String folder : List.of("/", "/inbox", "/dossiers", "/etc", "../../etc")) {
 				assertEquals(List.of(), list(sftp, folder));
@@ -494,7 +592,7 @@ public class TestSftpInbox extends BasicTestCase {
 			assertEquals("rw-------", PosixFilePermissions
 				.toString(Files.getPosixFilePermissions(_directory.resolve("ssh_host_" + type + "_key"))));
 		}
-		String password = createWithPassword(_anna);
+		String password = createWithPassword(HALL);
 		for (Map.Entry<String, List<String>> type : Map.of("rsa", List.of("rsa-sha2-512"), "ecdsa",
 			List.of("ecdsa-sha2-nistp256"), "ed25519", List.of("ssh-ed25519")).entrySet()) {
 			List<String> seen = new ArrayList<>();
@@ -502,7 +600,7 @@ public class TestSftpInbox extends BasicTestCase {
 				client.setSignatureFactoriesNames(type.getValue());
 				client.setServerKeyVerifier((session, address, key) -> seen.add(PublicKeyEntry.toString(key)));
 				client.start();
-				try (ClientSession session = connect(client, ANNA)) {
+				try (ClientSession session = connect(client, HALL)) {
 					session.addPasswordIdentity(password);
 					session.auth().verify(TIMEOUT);
 				}
@@ -525,7 +623,7 @@ public class TestSftpInbox extends BasicTestCase {
 			assertTrue(Arrays.equals(broken, Files.readAllBytes(file)));
 			assertEquals(Set.of("rsa", "ed25519"), serverKeys().keySet());
 			assertLogged(1, "cannot be read and is not offered");
-			signIn(ANNA, createWithPassword(_anna)).close();
+			signIn(HALL, createWithPassword(HALL)).close();
 			stop();
 		} finally {
 			Files.write(file, content);
@@ -534,52 +632,68 @@ public class TestSftpInbox extends BasicTestCase {
 		assertEquals(keys, serverKeys());
 	}
 
-	/** A user sees and changes only the own accesses, and nobody sees a key or a hash. */
+	/**
+	 * Who is no administrator sees no access, not even of an own area, and neither makes nor changes one,
+	 * also through the assistant; nobody sees a key or a hash.
+	 */
 	public void testAccessRights() throws Exception {
 		start();
-		String password = createWithPassword(_anna);
+		String password = createWithPassword(HALL);
 		KeyPair key = KeyUtils.generateKeyPair("ecdsa-sha2-nistp256", 256);
 		String publicKey = PublicKeyEntry.toString(key.getPublic());
-		createWithKey(_anna, publicKey);
+		createWithKey("with-key", publicKey);
 		assertEquals(2, accesses());
-		assertEquals(Integer.valueOf(2), size(_anna));
+		assertEquals(Integer.valueOf(0), size(_anna));
 		assertEquals(Integer.valueOf(0), size(_ben));
-		assertEquals(Set.of("Password", "PublicKey"), Set.copyOf((List<?>) eval(_anna,
+		assertEquals(Set.of("Password", "PublicKey"), Set.copyOf((List<?>) eval(FilingFixture.root(),
 			"all(`sftp:Access`).map(a -> $a.get(`sftp:Access#signIn`).get(`tl.model:TLNamedPart#name`))")));
 
-		Object annas = ((List<?>) eval(FilingFixture.root(), "all(`sftp:Access`)")).get(0);
-		for (Person other : List.of(_ben, FilingFixture.root())) {
-			assertRefused(() -> FilingFixture.change(other, "access -> sftpDeleteAccess($access)", annas));
+		TLObject access = (TLObject) ((List<?>) eval(FilingFixture.root(), "all(`sftp:Access`)")).get(0);
+		String administrator = "Only an administrator may set up scan accesses.";
+		String tools = "[aiCallTool('model-instances.listInstances', {'moduleName': 'sftp', 'typeName': 'Access', 'attributes': ['name']}),"
+			+ " aiCallTool('model-query.query', {'expression': 'all(`sftp:Access`).map(a -> $a.get(`sftp:Access#name`))'})]";
+		List<?> all = (List<?>) eval(FilingFixture.root(), tools);
+		for (Object answer : all) {
+			assertTrue("An administrator is shown the accesses: " + answer, answer.toString().contains(HALL));
 		}
-		String create = "user -> new(`sftp:Access`)..set(`sftp:Access#name`, 'x')..set(`sftp:Access#user`, $user)"
-			+ "..set(`sftp:Access#createdAt`, now())";
-		assertRefused(() -> FilingFixture.change(_ben, create, _anna));
-		assertRefused(() -> FilingFixture.change(_anna, create, _anna));
-		assertRefused(() -> change(_anna, "all(`sftp:Access`).foreach(a -> $a.set(`sftp:Access#name`, 'x'))"));
-		assertRefused(() -> change(_anna, "all(`sftp:Access`).delete()"));
+		for (Person user : List.of(_anna, _ben)) {
+			assertRefused(administrator, () -> FilingFixture.change(user, "access -> sftpDeleteAccess($access)", access));
+			assertRefused(administrator, () -> FilingFixture.change(user, "area -> sftpCreatePasswordAccess('x', $area)", _home));
+			assertRefused(administrator,
+				() -> FilingFixture.change(user, "area -> key -> sftpCreateKeyAccess('x', $key, $area)", _home, publicKey));
+			assertRefused(() -> FilingFixture.change(user, "area -> new(`sftp:Access`)..set(`sftp:Access#name`, 'x')"
+				+ "..set(`sftp:Access#target`, $area)..set(`sftp:Access#createdAt`, now())", _home));
+			assertRefused(() -> FilingFixture.change(user, "access -> area -> $access.set(`sftp:Access#target`, $area)", access,
+				FilingFixture.area()));
+			assertRefused(() -> FilingFixture.change(user, "access -> $access.delete()", access));
+			// With the rights of a run of the assistant for this user.
+			String shown = String.valueOf(eval(user, tools));
+			assertContains("\"totalCount\":0", shown);
+			assertFalse(shown, shown.contains(HALL) || shown.contains("with-key"));
+		}
+		assertRefused("This is not an SFTP access.",
+			() -> FilingFixture.change(FilingFixture.root(), "area -> sftpDeleteAccess($area)", _home));
 		assertEquals(2, accesses());
 
 		// The scripts are what the assistant and a client of the MCP endpoint reach the data with.
 		String hash = SecretTokens.hash(password);
 		String keyData = publicKey.split(" ")[1];
-		for (Person user : List.of(_anna, FilingFixture.root())) {
-			for (String attribute : List.of("passwordHash", "publicKey")) {
-				String values = "all(`sftp:Access`).map(a -> $a.get(`sftp:Access#" + attribute + "`)).filter(v -> $v != null)";
-				List<?> secrets = (List<?>) eval(user, values);
-				assertEquals(1, secrets.size());
-				assertTrue(secrets.get(0) instanceof Secret);
-				for (String script : List.of(values + ".map(v -> toString($v))", values + ".map(v -> $v.label())",
-					values + ".map(v -> '' + $v)", "[" + values + "].toString()")) {
-					String text = String.valueOf(eval(user, script));
-					assertFalse(text, text.contains(hash) || text.contains(keyData));
-				}
+		for (String attribute : List.of("passwordHash", "publicKey")) {
+			String values = "all(`sftp:Access`).map(a -> $a.get(`sftp:Access#" + attribute + "`)).filter(v -> $v != null)";
+			List<?> secrets = (List<?>) eval(FilingFixture.root(), values);
+			assertEquals(1, secrets.size());
+			assertTrue(secrets.get(0) instanceof Secret);
+			for (String script : List.of(values + ".map(v -> toString($v))", values + ".map(v -> $v.label())",
+				values + ".map(v -> '' + $v)", "[" + values + "].toString()")) {
+				String text = String.valueOf(eval(FilingFixture.root(), script));
+				assertFalse(text, text.contains(hash) || text.contains(keyData));
 			}
 		}
 		for (String answer : toolAnswers()) {
 			assertFalse(answer, answer.contains(hash) || answer.contains(keyData));
 		}
 		FilingFixture.awaitIndex();
-		for (String term : List.of(hash, keyData, "Scanner in the hall")) {
+		for (String term : List.of(hash, keyData, HALL)) {
 			assertEquals("Not in the search: " + term, List.of(),
 				FilingFixture.eval(FilingFixture.root(), "query -> searchIndex($query)", term));
 		}
@@ -591,9 +705,9 @@ public class TestSftpInbox extends BasicTestCase {
 		KeyPair rsa = KeyUtils.generateKeyPair("ssh-rsa", 2048);
 		String line = PublicKeyEntry.toString(rsa.getPublic());
 		String data = line.split(" ")[1];
-		createWithKey(_anna, "---- BEGIN SSH2 PUBLIC KEY ----\r\nSubject: scanner\r\nComment: \"2048-bit RSA, \\\r\n"
+		createWithKey(HALL, "---- BEGIN SSH2 PUBLIC KEY ----\r\nSubject: scanner\r\nComment: \"2048-bit RSA, \\\r\n"
 			+ "of the scanner\"\r\n" + data.replaceAll("(.{70})", "$1\r\n") + "\r\n---- END SSH2 PUBLIC KEY ----\r\n");
-		signIn(ANNA, rsa).close();
+		signIn(HALL, rsa).close();
 
 		String shortKey = PublicKeyEntry.toString(KeyUtils.generateKeyPair("ssh-rsa", 1024).getPublic());
 		assertRefusedKey("The RSA key has 1,024 bits, at least 2,048 are needed.", shortKey);
@@ -605,7 +719,6 @@ public class TestSftpInbox extends BasicTestCase {
 		assertRefusedKey("Keys of the type \"ssh-dss\" are not accepted",
 			"ssh-dss " + Base64.getEncoder().encodeToString("\0\0\0\7ssh-dss".getBytes(StandardCharsets.US_ASCII)));
 		assertEquals(1, accesses());
-		assertRefused(() -> change(_anna, "sftpCreatePasswordAccess(' ')"));
 	}
 
 	/** Without a port, with a wrong one and with one that is in use, the application runs without the server. */
@@ -615,7 +728,7 @@ public class TestSftpInbox extends BasicTestCase {
 			startService(port);
 			assertEquals(port, Boolean.FALSE, eval(_anna, "sftpEnabled()"));
 			assertClosed(_port);
-			assertRefused(() -> change(_anna, "sftpCreatePasswordAccess('Scanner')"));
+			assertRefused(() -> createWithPassword(HALL));
 			stop();
 		}
 		assertLogged(3, "its port is not valid");
@@ -633,8 +746,8 @@ public class TestSftpInbox extends BasicTestCase {
 		List<?> providers = List.of(Security.getProviders());
 		Set<Thread> threads = Thread.getAllStackTraces().keySet();
 		start();
-		String password = createWithPassword(_anna);
-		ClientSession session = signIn(ANNA, password);
+		String password = createWithPassword(HALL);
+		ClientSession session = signIn(HALL, password);
 		SftpClient sftp = sftp(session);
 		put(sftp, "/scan.pdf", FilingFixture.pdf("Before the end"));
 		sftp.write(sftp.open("/open.pdf", OpenMode.Write, OpenMode.Create), 0, new byte[10]);
@@ -657,9 +770,9 @@ public class TestSftpInbox extends BasicTestCase {
 	/** Connections nobody signs in to are limited, and do not get in the way of those signed in. */
 	public void testManyConnections() throws Exception {
 		start();
-		String password = createWithPassword(_anna);
+		String password = createWithPassword(HALL);
 		List<Socket> sockets = new ArrayList<>();
-		try (ClientSession session = signIn(ANNA, password); SftpClient sftp = sftp(session)) {
+		try (ClientSession session = signIn(HALL, password); SftpClient sftp = sftp(session)) {
 			for (int n = 0; n < 25; n++) {
 				sockets.add(new Socket(InetAddress.getLoopbackAddress(), _port));
 			}
@@ -673,7 +786,7 @@ public class TestSftpInbox extends BasicTestCase {
 		}
 		await("There is room again.", () -> {
 			try {
-				signIn(ANNA, password).close();
+				signIn(HALL, password).close();
 				return true;
 			} catch (IOException ex) {
 				return false;
@@ -681,16 +794,17 @@ public class TestSftpInbox extends BasicTestCase {
 		});
 	}
 
-	/** The dialog and the page with its command are consistent with the model and the functions. */
+	/** The page and its dialogs are consistent with the model and the functions. */
 	public void testViews() throws Exception {
 		start();
-		assertNotNull(ViewLoader.loadView(ViewLoader.VIEW_BASE_PATH + "scan/connect-sftp.view.xml"));
-		assertNotNull(ViewLoader.loadView(ViewLoader.VIEW_BASE_PATH + "scan/scanners.view.xml"));
-		Map<?, ?> connection = (Map<?, ?>) eval(_anna, "sftpConnection()");
+		for (String view : List.of("admin/admin", "scan/sftp-accesses", "scan/create-sftp-access", "scan/sftp-access-password",
+			"scan/scanners")) {
+			assertNotNull(ViewLoader.loadView(ViewLoader.VIEW_BASE_PATH + view + ".view.xml"));
+		}
+		Map<?, ?> connection = (Map<?, ?>) eval(FilingFixture.root(), "sftpConnection()");
 		assertEquals(_port, ((Number) connection.get("port")).intValue());
-		assertEquals(ANNA, connection.get("user"));
 		// The name of the server comes from the request of a browser, of which there is none here.
-		assertTrue(connection.containsKey("host"));
+		assertEquals(Set.of("host", "port", "keys"), connection.keySet());
 	}
 
 	// ---------------------------------------------------------------------------------------------
@@ -700,7 +814,7 @@ public class TestSftpInbox extends BasicTestCase {
 		return TLContextManager.inPersonContext(FilingFixture.root(), () -> {
 			List<String> attributes = List.of("name", "publicKey", "passwordHash");
 			String listed = new InstanceBrowserTool().listInstances("sftp", "Access", attributes, null, null, ToolContext.EMPTY);
-			assertContains("Scanner in the hall", listed);
+			assertContains(HALL, listed);
 			List<String> result = new ArrayList<>(List.of(listed));
 			for (String attribute : attributes) {
 				String answer = new QueryTool()
@@ -747,23 +861,52 @@ public class TestSftpInbox extends BasicTestCase {
 		fail("Not refused.");
 	}
 
-	private void assertRefusedKey(String message, String key) {
+	private static void assertRefused(String message, Runnable action) {
 		try {
-			createWithKey(_anna, key);
+			action.run();
 		} catch (TopLogicException ex) {
 			assertContains(message, Resources.getSystemInstance().getString(ex.getErrorKey()));
 			return;
 		}
-		fail("Accepted: " + key);
+		fail("Not refused: " + message);
 	}
 
-	private static String createWithPassword(Person user) {
-		return (String) change(user, "sftpCreatePasswordAccess('Scanner in the hall')");
+	private void assertRefusedKey(String message, String key) {
+		assertRefused(message, () -> createWithKey(OFFICE, key));
 	}
 
-	private static void createWithKey(Person user, String key) {
+	/** Waits until an access was used, which is recorded by another thread. A change meanwhile could be refused. */
+	private static void awaitUseRecorded() throws InterruptedException {
+		await("The use is recorded.", () -> Boolean.FALSE.equals(eval(FilingFixture.root(),
+			"all(`sftp:Access`).filter(a -> $a.get(`sftp:Access#lastUsed`) != null).isEmpty()")));
+	}
+
+	/** Creates an access for the area of Anna. */
+	private String createWithPassword(String name) {
+		return createWithPassword(name, _home);
+	}
+
+	private static String createWithPassword(String name, TLObject area) {
 		HistoryUtils.updateSessionRevision();
-		FilingFixture.change(user, "key -> sftpCreateKeyAccess('Scanner with a key', $key)", key);
+		return (String) FilingFixture.change(FilingFixture.root(), "name -> area -> sftpCreatePasswordAccess($name, $area)", name, area);
+	}
+
+	/** Creates an access for the area of Anna. */
+	private void createWithKey(String name, String key) {
+		HistoryUtils.updateSessionRevision();
+		FilingFixture.change(FilingFixture.root(), "name -> key -> area -> sftpCreateKeyAccess($name, $key, $area)", name, key, _home);
+	}
+
+	private static void deleteAccess(String name) {
+		change(FilingFixture.root(),
+			"sftpDeleteAccess(all(`sftp:Access`).filter(a -> $a.get(`sftp:Access#name`) == '" + name + "').singleElement())");
+	}
+
+	/** Sends one file in a connection of its own. */
+	private void send(String login, String password, byte[] content) throws IOException {
+		try (ClientSession session = signIn(login, password); SftpClient sftp = sftp(session)) {
+			put(sftp, "/scan.pdf", content);
+		}
 	}
 
 	private static int accesses() {

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	An access belongs to a scanner and no longer to a user. The accesses of the former version are deleted and
+	are created anew: with the type, all of them go. The automatic upgrade of the model then creates the type
+	as it is now.
+
+	The dependency on tl-security-auth-pac4j is left out for the reason given in SFTP_access.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Access_of_scanner"
+		module="scriniarius-sftp"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="SFTP_access"
+			module="scriniarius-sftp"
+		/>
+	</dependencies>
+	<processors>
+		<delete-class name="sftp:Access"
+			type-table="GenericObject"
+		/>
+	</processors>
+</migration>

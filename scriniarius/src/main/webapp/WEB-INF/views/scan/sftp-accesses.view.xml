@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The accesses of the scanners that store their scans over SFTP, for an administrator. An access belongs
+	to a scanner and names the area its scans go to. The detail tells at any time what is to be
+	entered at the scanner, but for the password, of which only the hash is stored.
+-->
+<view>
+	<channels>
+		<channel name="selected"/>
+		<derived-channel name="connection"
+			expr="sftpConnection()"
+		/>
+		<derived-channel name="host"
+			expr="$connection['host']"
+			inputs="connection"
+		/>
+		<derived-channel name="port"
+			expr="toString($connection['port'])"
+			inputs="connection"
+		/>
+		<derived-channel name="rsaKey"
+			expr="$connection['keys']['rsa']"
+			inputs="connection"
+		/>
+		<derived-channel name="ecdsaKey"
+			expr="$connection['keys']['ecdsa']"
+			inputs="connection"
+		/>
+		<derived-channel name="ed25519Key"
+			expr="$connection['keys']['ed25519']"
+			inputs="connection"
+		/>
+	</channels>
+	<adaptive-detail selection="selected">
+		<home-label>
+			<en>Scan accesses</en>
+			<de>Scan-Zugänge</de>
+		</home-label>
+		<selector
+			min-size="320"
+			size="60"
+		>
+			<panel>
+				<title>
+					<en>Scan accesses</en>
+					<de>Scan-Zugänge</de>
+				</title>
+				<commands>
+					<generic-command
+						image="css:bi bi-plus-lg"
+						placement="TOOLBAR"
+					>
+						<label>
+							<en>New access</en>
+							<de>Neuer Zugang</de>
+						</label>
+						<tooltip>
+							<en>Set up a scanner in the network that stores its scans over SFTP</en>
+							<de>Einen Scanner im Netzwerk einrichten, der seine Scans über SFTP speichert</de>
+						</tooltip>
+						<execute-script function="new(`sftp:NewAccess`, transient: true)">
+							<with-result>
+								<open-dialog
+									bind-input-to="model"
+									close-on-backdrop="false"
+									dialog-view="scan/create-sftp-access.view.xml"
+								>
+									<bind
+										channel="selection"
+										to="selected"
+									/>
+								</open-dialog>
+							</with-result>
+						</execute-script>
+					</generic-command>
+				</commands>
+				<table
+					observed-types="sftp:Access"
+					selection="selected"
+					types="sftp:Access"
+				>
+					<columns>
+						<column
+							attribute="name"
+							width="125"
+						/>
+						<column
+							attribute="target"
+							width="115"
+						/>
+						<column
+							attribute="signIn"
+							hide-when-compact="true"
+							width="175"
+						/>
+						<column
+							attribute="lastUsed"
+							hide-when-compact="true"
+							width="145"
+						/>
+					</columns>
+					<rows><![CDATA[all(`sftp:Access`).sort((a -> $a.get(`sftp:Access#name`)).comparator())]]></rows>
+				</table>
+			</panel>
+		</selector>
+		<detail>
+			<panel>
+				<title>
+					<en>Scan access</en>
+					<de>Scan-Zugang</de>
+				</title>
+				<commands>
+					<generic-command
+						image="css:bi bi-trash"
+						inputs="selected as access"
+						placement="TOOLBAR"
+					>
+						<label>
+							<en>Delete</en>
+							<de>Löschen</de>
+						</label>
+						<executability>
+							<null-input-disabled/>
+						</executability>
+						<confirm expr="#('Delete the access &quot;{0}&quot;? The scanner can then store nothing more.'@en, 'Den Zugang „{0}“ löschen? Der Scanner kann danach nichts mehr speichern.'@de).fill($access.get(`sftp:Access#name`))"/>
+						<with-transaction>
+							<execute-script function="sftpDeleteAccess($access)"/>
+							<with-result>
+								<write-channel
+									clear="true"
+									name="selected"
+								/>
+							</with-result>
+						</with-transaction>
+					</generic-command>
+				</commands>
+				<form
+					input="selected"
+					label-position="side"
+					max-columns="1"
+					with-inset="true"
+				>
+					<commitMessage>
+						<en>Scan access changed: {0}</en>
+						<de>Scan-Zugang geändert: {0}</de>
+					</commitMessage>
+					<field attribute="name">
+						<label>
+							<en>Name (login name)</en>
+							<de>Name (Anmeldename)</de>
+						</label>
+					</field>
+					<field attribute="target"/>
+					<field attribute="signIn"/>
+					<field attribute="createdAt"/>
+					<field attribute="lastUsed"/>
+					<visible-if
+						expr="$selected != null"
+						input="selected"
+					>
+						<stack gap="default">
+							<value-input
+								readonly="true"
+								type="tl.core:String"
+								value="host"
+							>
+								<label>
+									<en>Host</en>
+									<de>Host</de>
+								</label>
+								<annotations>
+									<multi-line rows="1"/>
+								</annotations>
+							</value-input>
+							<value-input
+								readonly="true"
+								type="tl.core:String"
+								value="port"
+							>
+								<label>
+									<en>Port</en>
+									<de>Port</de>
+								</label>
+							</value-input>
+							<group
+								border="subtle"
+								collapsed="true"
+								collapsible="true"
+							>
+								<label>
+									<en>Public keys of the server</en>
+									<de>Öffentliche Schlüssel des Servers</de>
+								</label>
+								<stack gap="default">
+									<text>
+										<label>
+											<en>If the scanner asks for the public key of the server, give it the one of the type it is set to: RSA, ECDSA or Ed25519.</en>
+											<de>Wenn der Scanner nach dem öffentlichen Schlüssel des Servers fragt, geben Sie ihm den der Art, auf die er eingestellt ist: RSA, ECDSA oder Ed25519.</de>
+										</label>
+									</text>
+									<download input="rsaKey"/>
+									<download input="ecdsaKey"/>
+									<download input="ed25519Key"/>
+								</stack>
+							</group>
+						</stack>
+					</visible-if>
+				</form>
+			</panel>
+		</detail>
+	</adaptive-detail>
+</view>

@@ -16,33 +16,40 @@
 			</enum>
 
 			<!--
-				One device storing files for a user. It is made by the functions "sftpCreate..." and
-				never changed: a lost password or a new key needs a new access.
+				What one device storing files signs in with: the name of the access, and the password or
+				key. It is made by the functions "sftpCreate...". Only its target is changed: a lost
+				password or a new key needs a new access.
 			-->
 			<class name="Access">
 				<annotations>
-					<main-properties properties="name,signIn,createdAt,lastUsed"/>
+					<main-properties properties="name,target,signIn,createdAt,lastUsed"/>
 				</annotations>
 				<attributes>
+					<!-- The login name of the device. No two accesses have the same. -->
 					<property name="name"
 						mandatory="true"
 						type="tl.core:String"
 					>
 						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.sftp.AccessNameCheck"/>
+							</constraints>
+							<!-- A long name is wrapped where there is little room, not cut off. -->
+							<multi-line rows="1"/>
 							<visibility value="read-only"/>
 						</annotations>
 					</property>
-					<!-- The files belong to this account. Without the account, there is no access. -->
-					<reference name="user"
+					<!--
+						What the files of the device go to; without it, there is no access. The application
+						says of which type it is (an extension of this model) and to which folder of the
+						file access it leads (the "target-folder" of the SftpInboxService).
+					-->
+					<reference name="target"
 						deletion-policy="delete-referer"
 						kind="forwards"
 						mandatory="true"
-						type="tl.accounts:Person"
-					>
-						<annotations>
-							<visibility value="read-only"/>
-						</annotations>
-					</reference>
+						type="tl.model:TLObject"
+					/>
 					<!--
 						The public key of the device in the form "type base64", without a comment. Either
 						this or the hash of a password is set. Both are secrets, so that nothing that
@@ -87,6 +94,53 @@
 					>
 						<annotations>
 							<visibility value="read-only"/>
+						</annotations>
+					</property>
+				</attributes>
+			</class>
+
+			<!--
+				What the dialog creating an access asks for. Only shown, never stored. The checks are those
+				of the functions "sftpCreate...", here to report a problem at the field.
+			-->
+			<class name="NewAccess">
+				<attributes>
+					<property name="name"
+						mandatory="true"
+						type="tl.core:String"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.sftp.AccessNameCheck"/>
+							</constraints>
+						</annotations>
+					</property>
+					<!-- Of the type of Access#target, which the application says here as well. -->
+					<reference name="target"
+						kind="forwards"
+						mandatory="true"
+						type="tl.model:TLObject"
+					/>
+					<reference name="signIn"
+						kind="forwards"
+						mandatory="true"
+						type="SignIn"
+					>
+						<annotations>
+							<default-value>
+								<classifier value="Password"/>
+							</default-value>
+						</annotations>
+					</reference>
+					<property name="publicKey"
+						type="tl.core:String"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.sftp.AccessKeyCheck"/>
+							</constraints>
+							<dynamic-visibility mode-selector="request -&gt; if($request.get(`sftp:NewAccess#signIn`) == `sftp:SignIn#PublicKey`, 'mandatory', 'hidden')"/>
+							<multi-line rows="6"/>
 						</annotations>
 					</property>
 				</attributes>

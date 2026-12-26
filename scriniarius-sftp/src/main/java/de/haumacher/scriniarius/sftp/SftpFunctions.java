@@ -11,23 +11,23 @@ import java.util.Map;
 
 import com.top_logic.base.discovery.DiscoveryContext;
 import com.top_logic.basic.config.annotation.Label;
+import com.top_logic.basic.config.annotation.Mandatory;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
-import com.top_logic.knowledge.wrap.person.Person;
+import com.top_logic.basic.thread.ThreadContext;
 import com.top_logic.model.TLObject;
 import com.top_logic.model.search.expr.config.operations.ScriptPrefix;
 import com.top_logic.model.search.expr.config.operations.SideEffectFree;
 import com.top_logic.model.search.expr.config.operations.TLScriptFunctions;
-import com.top_logic.util.TLContext;
 import com.top_logic.util.error.TopLogicException;
 
 import de.haumacher.scriniarius.webdav.WebDavService;
 
 /**
- * TL-Script functions of the SFTP inbox: what a person needs to set up a device.
+ * TL-Script functions of the SFTP inbox: what an administrator needs to set up a device.
  *
  * <p>
- * They act for the account that runs the script and check that here: nobody needs the right to
- * create or change an access, with which a script could make one for somebody else.
+ * An access is created here and not by a script, so that its name is valid and unique and its
+ * password is new. The functions check themselves that an administrator runs the script.
  * </p>
  */
 @ScriptPrefix("sftp")
@@ -38,9 +38,6 @@ public class SftpFunctions extends TLScriptFunctions {
 
 	/** Key of the port in the result of {@link #connection()}. */
 	public static final String PORT_KEY = "port";
-
-	/** Key of the login name in the result of {@link #connection()}. */
-	public static final String USER_KEY = "user";
 
 	/** Key of the public keys of the server in the result of {@link #connection()}. */
 	public static final String KEYS_KEY = "keys";
@@ -62,22 +59,21 @@ public class SftpFunctions extends TLScriptFunctions {
 	}
 
 	/**
-	 * What the current user enters at a device that stores files over SFTP.
+	 * What is entered at a device that stores files over SFTP, besides the name of its access and the
+	 * password or key.
 	 *
 	 * <p>
 	 * Example: <code>sftpConnection()["port"]</code>
 	 * </p>
 	 *
 	 * @return A dictionary with <code>host</code> (the name of the server, as the user opened the
-	 *         application), <code>port</code> (the number of the port), <code>user</code> (the login
-	 *         name) and <code>keys</code> (the public keys of the server in the format of <code>OpenSSH</code>,
-	 *         a dictionary of files with the entries <code>rsa</code>, <code>ecdsa</code> and
-	 *         <code>ed25519</code>).
+	 *         application), <code>port</code> (the number of the port) and <code>keys</code> (the
+	 *         public keys of the server in the format of <code>OpenSSH</code>, a dictionary of files
+	 *         with the entries <code>rsa</code>, <code>ecdsa</code> and <code>ed25519</code>).
 	 */
 	@Label("Connection of a device over SFTP")
 	@SideEffectFree
 	public static Map<String, Object> connection() {
-		Person account = account();
 		SftpInboxService service = service();
 
 		Map<String, Object> keys = new LinkedHashMap<>();
@@ -90,54 +86,59 @@ public class SftpFunctions extends TLScriptFunctions {
 		Map<String, Object> result = new LinkedHashMap<>();
 		result.put(HOST_KEY, URI.create(DiscoveryContext.current().url(WebDavService.ENDPOINT)).getHost());
 		result.put(PORT_KEY, Integer.valueOf(service.getPort()));
-		result.put(USER_KEY, account.getName());
 		result.put(KEYS_KEY, keys);
 		return result;
 	}
 
 	/**
-	 * Creates an SFTP access of the current user, with which one device stores files for this user
-	 * by signing in with a password.
+	 * Creates an SFTP access with which one device stores files by signing in with a password. Only an
+	 * administrator may do so.
 	 *
 	 * <p>
-	 * Example: <code>sftpCreatePasswordAccess("Scanner in the hall")</code>
+	 * Example: <code>sftpCreatePasswordAccess("Hall", $target)</code>
 	 * </p>
 	 *
 	 * @param name
-	 *        What the user calls the device.
-	 * @return The new password. Only its hash is stored, so show it to the user once and do not keep
-	 *         it anywhere.
+	 *        The name of the access, with which the device signs in: letters from A to Z, digits,
+	 *        <code>.</code>, <code>_</code> and <code>-</code>. No other access may have it.
+	 * @param target
+	 *        What the files of the device go to; the application says which folder that is.
+	 * @return The new password. Only its hash is stored, so show it once and do not keep it anywhere.
 	 */
 	@Label("Create SFTP access with a password")
-	public static String createPasswordAccess(String name) {
-		Person account = account();
+	public static String createPasswordAccess(@Mandatory String name, @Mandatory TLObject target) {
+		checkAdministrator();
 		service();
-		return SftpAccesses.createWithPassword(account, name);
+		return SftpAccesses.createWithPassword(name, target);
 	}
 
 	/**
-	 * Creates an SFTP access of the current user, with which one device stores files for this user
-	 * by signing in with a key.
+	 * Creates an SFTP access with which one device stores files by signing in with a key. Only an
+	 * administrator may do so.
 	 *
 	 * <p>
-	 * Example: <code>sftpCreateKeyAccess("Scanner in the hall", "ssh-ed25519 AAAA...")</code>
+	 * Example: <code>sftpCreateKeyAccess("Hall", "ssh-ed25519 AAAA...", $target)</code>
 	 * </p>
 	 *
 	 * @param name
-	 *        What the user calls the device.
+	 *        The name of the access, with which the device signs in: letters from A to Z, digits,
+	 *        <code>.</code>, <code>_</code> and <code>-</code>. No other access may have it.
 	 * @param publicKey
 	 *        The public key of the device, in the format of <code>OpenSSH</code> or of RFC 4716.
+	 * @param target
+	 *        What the files of the device go to; the application says which folder that is.
+	 * @return The new access.
 	 */
 	@Label("Create SFTP access with a key")
-	public static void createKeyAccess(String name, String publicKey) {
-		Person account = account();
+	public static TLObject createKeyAccess(@Mandatory String name, @Mandatory String publicKey, @Mandatory TLObject target) {
+		checkAdministrator();
 		service();
-		SftpAccesses.createWithKey(account, name, PublicKeys.parse(publicKey));
+		return SftpAccesses.createWithKey(name, PublicKeys.parse(publicKey), target);
 	}
 
 	/**
-	 * Deletes an SFTP access of the current user. The device cannot sign in any more, and a
-	 * connection that is still open cannot store anything.
+	 * Deletes an SFTP access. The device cannot sign in any more, and a connection that is still open
+	 * cannot store anything. Only an administrator may do so.
 	 *
 	 * <p>
 	 * Example: <code>sftpDeleteAccess($access)</code>
@@ -148,18 +149,17 @@ public class SftpFunctions extends TLScriptFunctions {
 	 */
 	@Label("Delete SFTP access")
 	public static void deleteAccess(TLObject access) {
-		if (!SftpAccesses.belongsTo(access, account())) {
-			throw new TopLogicException(I18NConstants.ERROR_NOT_YOUR_ACCESS);
+		checkAdministrator();
+		if (!SftpAccesses.isAccess(access)) {
+			throw new TopLogicException(I18NConstants.ERROR_NO_ACCESS);
 		}
 		SftpAccesses.delete(access);
 	}
 
-	private static Person account() {
-		Person account = TLContext.currentUser();
-		if (account == null) {
-			throw new TopLogicException(I18NConstants.ERROR_NO_ACCOUNT);
+	private static void checkAdministrator() {
+		if (!ThreadContext.isAdmin()) {
+			throw new TopLogicException(I18NConstants.ERROR_NO_ADMINISTRATOR);
 		}
-		return account;
 	}
 
 	private static SftpInboxService service() {

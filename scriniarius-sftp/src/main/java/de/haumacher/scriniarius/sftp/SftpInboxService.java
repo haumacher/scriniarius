@@ -78,12 +78,12 @@ import de.haumacher.scriniarius.webdav.WebDavService.Refusal;
  * as a scanner with the function "scan to SFTP".
  *
  * <p>
- * A device signs in with the login name of an account and a key or a password that was made for
- * this device only. What it sends is added to a folder of the file access as if the account had put
- * it there with a file manager, see
- * {@link WebDavService}. The device can only add files: it
- * sees nothing but the files sent in the same connection. The names of folders do not matter, every
- * folder the device asks for exists.
+ * A device signs in with an access of its own, which has a name and a key or a password. What it
+ * sends is added to a folder of the file access, see {@link WebDavService}, which follows from the
+ * target of the access. It is added by the initial administrator: the device stands for no account,
+ * and what the application does with a file must not depend on what some account may see. The device
+ * can only add files: it sees nothing but the files sent in the same connection. The names of folders
+ * do not matter, every folder the device asks for exists.
  * </p>
  *
  * <p>
@@ -119,8 +119,8 @@ public class SftpInboxService extends ConfiguredManagedClass<SftpInboxService.Co
 	/** The time after which a connection without any traffic is closed. */
 	private static final Duration IDLE_TIMEOUT = Duration.ofMinutes(10);
 
-	/** Connections of the same account at the same time. */
-	private static final int MAX_CONNECTIONS_PER_ACCOUNT = 10;
+	/** Connections with the same access at the same time. */
+	private static final int MAX_CONNECTIONS_PER_ACCESS = 10;
 
 	/** Channels of a connection, each of which can run SFTP once. */
 	private static final int MAX_CHANNELS = 5;
@@ -166,11 +166,11 @@ public class SftpInboxService extends ConfiguredManagedClass<SftpInboxService.Co
 		String getPort();
 
 		/**
-		 * The folder of the file access the files are added to: a TL-Script expression without
-		 * parameters, evaluated for the user of the access, resulting in the names of the folders
-		 * from the top folder down, separated by <code>/</code>. A folder that is no object is best
-		 * named by its <code>"id"</code>, since its name may be in the language of the user. With
-		 * <code>throw</code>, the expression refuses the file.
+		 * The folder of the file access the files are added to: a TL-Script function that gets the
+		 * target of the access and returns the names of the folders from the top folder down,
+		 * separated by <code>/</code>. It is evaluated for the initial administrator, who adds the
+		 * files. A folder that is no object is best named by its <code>"id"</code>, since its name
+		 * may be in the language of the user. With <code>throw</code>, the function refuses the file.
 		 */
 		@Name(TARGET_FOLDER)
 		Expr getTargetFolder();
@@ -357,7 +357,7 @@ public class SftpInboxService extends ConfiguredManagedClass<SftpInboxService.Co
 		CoreModuleProperties.AUTH_TIMEOUT.set(server, SIGN_IN_TIMEOUT);
 		CoreModuleProperties.IDLE_TIMEOUT.set(server, IDLE_TIMEOUT);
 		CoreModuleProperties.MAX_AUTH_REQUESTS.set(server, Integer.valueOf(MAX_SIGN_IN_REQUESTS));
-		CoreModuleProperties.MAX_CONCURRENT_SESSIONS.set(server, Integer.valueOf(MAX_CONNECTIONS_PER_ACCOUNT));
+		CoreModuleProperties.MAX_CONCURRENT_SESSIONS.set(server, Integer.valueOf(MAX_CONNECTIONS_PER_ACCESS));
 		CoreModuleProperties.MAX_CONCURRENT_CHANNELS.set(server, Integer.valueOf(MAX_CHANNELS));
 		// A wrong attempt to sign in holds a thread while it waits for its answer. There are more
 		// threads than connections that can do that, so that those signed in do not wait.
@@ -613,14 +613,20 @@ public class SftpInboxService extends ConfiguredManagedClass<SftpInboxService.Co
 		BinaryData data = BinaryDataFactory.createBinaryDataWithName(content, name);
 
 		// Now and not only at the sign-in: the access may have been deleted since then.
-		Person user = ThreadContext.inSystemContext(SftpInboxService.class,
-			() -> SftpAccesses.isUsable(access) ? SftpAccesses.user(access) : null);
-		if (user == null) {
+		TLObject target = ThreadContext.inSystemContext(SftpInboxService.class,
+			() -> SftpAccesses.isAccess(access) ? SftpAccesses.target(access) : null);
+		if (target == null) {
 			throw NotStored.accessGone();
 		}
-		NotStored refusal = TLContextManager.inPersonContext(user, () -> {
+		Person administrator =
+			ThreadContext.inSystemContext(SftpInboxService.class, () -> PersonManager.getManager().getRoot());
+		if (administrator == null) {
+			throw new IllegalStateException("There is no account '" + PersonManager.getManager().getSuperUserName()
+				+ "', which stores the files received over SFTP.");
+		}
+		NotStored refusal = TLContextManager.inPersonContext(administrator, () -> {
 			try {
-				WebDavService.getInstance().addFile(targetFolder(), name, data, true,
+				WebDavService.getInstance().addFile(targetFolder(target), name, data, false,
 					I18NConstants.TX_RECEIVE_FILE__NAME.fill(name));
 				return null;
 			} catch (Refusal ex) {
@@ -637,15 +643,15 @@ public class SftpInboxService extends ConfiguredManagedClass<SftpInboxService.Co
 		Logger.info("Received the file '" + printable(sentName) + "' over SFTP.", SftpInboxService.class);
 	}
 
-	/** The folder of the file access the files are added to, for the current user. */
-	private Node targetFolder() {
+	/** The folder of the file access for the files of an access with the given target. */
+	private Node targetFolder(TLObject target) {
 		QueryExecutor script = _targetFolder;
 		if (script == null) {
 			_targetFolder = script = QueryExecutor.compile(getConfig().getTargetFolder());
 		}
 		String path;
 		try {
-			path = (String) script.execute();
+			path = (String) script.execute(target);
 		} catch (ScriptAbort ex) {
 			throw new Refusal(HttpServletResponse.SC_FORBIDDEN, ex.getErrorKey());
 		}

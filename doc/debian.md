@@ -213,24 +213,29 @@ log says so, and Scriniarius runs without it.
 **The reverse proxy does not cover this port.** Tomcat's process opens it on all interfaces. Let the
 firewall admit it from the local network only.
 
-With the port open, the page *Scanners* has the command *Connect a scanner (SFTP)*. Every user sets up
-their own scanners there:
+With the port open, the administration has the page *Access control › Scan accesses*. An access belongs to a
+scanner, not to a user; an administrator sets it up there:
 
-1. Enter a name for the scanner and choose how it signs in:
+1. *New access* asks for a name, which is the login name of the scanner (letters from A to Z, digits, `.`,
+   `_` and `-`), for the area its scans go to, and how it signs in. The area can be changed later, which
+   applies to new scans only; the name cannot.
    - **Password**: Scriniarius makes one, 24 letters and digits. It is shown once.
    - **Public key**: the scanner has the private key, you paste the public one, in the format of OpenSSH
      or of RFC 4716. RSA with 2048 to 7680 bits, ECDSA and Ed25519 are accepted.
-2. *Create access* shows what the scanner needs: host, port, login name, the password if there is one,
-   and the public keys of the server (RSA, ECDSA, Ed25519) to download, for a scanner that checks the
-   server.
-3. Delete the access in the list of the same dialog when the scanner is given away. It can then
-   store nothing more, not even over a connection that is still open.
+2. The access shows what the scanner needs, now and later: host, port, login name, and the public keys of
+   the server (RSA, ECDSA, Ed25519) to download, for a scanner that checks the server.
+3. Delete the access when the scanner is given away. It can then store nothing more, not even over a
+   connection that is still open. An access is also deleted together with its area.
+
+In former versions an access belonged to a user. The upgrade deletes these accesses: create them anew and enter
+the new login name, and the new password if it signs in with one, at the scanner.
 
 Neither the password of the account nor an access token signs in here, and the password of an access is
-good for nothing else. What the scanner stores goes to the inbox of the area the user currently works in
-(chosen at the top of the sidebar), like a file this user uploads, and is read and filed:
+good for nothing else. What the scanner stores arrives in the area of the access under *Unfiled*, and
+is read and filed there:
 
-- The folder does not matter: every folder exists, and all of them lead to the inbox. A listing shows
+- Whoever may access the area sees the scan, and nobody else. Nobody is named as the one who added it.
+- The folder does not matter: every folder exists, and all of them lead to *Unfiled*. A listing shows
   only what was sent in the same connection. Nothing can be read, changed or deleted.
 - A file becomes a document when the scanner closes it, before the scanner is told that it is
   stored. If the connection breaks before that, nothing is stored.
@@ -240,7 +245,7 @@ good for nothing else. What the scanner stores goes to the inbox of the area the
   the area already has is not added again.
 - After three wrong attempts to sign in, the connection is closed. The log names the login name and
   the address. A program that offers several keys one after the other, as `sftp` does with the keys of an
-  agent, uses up the attempts: `sftp -o IdentitiesOnly=yes -i <key> -P 2222 anna@<host>`.
+  agent, uses up the attempts: `sftp -o IdentitiesOnly=yes -i <key> -P 2222 <name of the access>@<host>`.
 
 The keys of the server are made at the first start with a port and kept in `/var/lib/scriniarius/sftp`,
 readable by `tomcat` only. A scanner that knows them refuses a server with other keys, so they stay at
@@ -248,20 +253,21 @@ an upgrade and belong into the backup of the host. A key that cannot be read is 
 names the file, and the server goes on with the others.
 
 An example with a scanner that has a profile for each button, such as the Brother ADS-4300N (**not tried
-with this scanner**; which algorithms it supports is not known): Anna and Ben each create an access in
-their own account, and the scanner gets a profile for each of them.
+with this scanner**; which algorithms it supports is not known): one button is for the scans of the family, the
+other for those of the company. The administrator creates two accesses, `scan-family` with the area "Family" and
+`scan-company` with the area "Company", and the scanner gets a profile for each of them.
 
 | | First button | Second button |
 | --- | --- | --- |
 | Host, port | the server, 2222 | the server, 2222 |
-| Login name | `anna` | `ben` |
-| Sign-in | the password of Anna's access | the password of Ben's access |
+| Login name | `scan-family` | `scan-company` |
+| Sign-in | the password of the access `scan-family` | the password of the access `scan-company` |
 | Folder | any | any |
 | File type | PDF | PDF |
 
 To sign in with a key instead, let the scanner make a key pair, export its public key, and paste it when
-creating the access. One key serves both buttons: Anna and Ben each paste it into an access of their
-own, and the login name decides into whose current area the scan goes. If the scanner checks the server, import the
+creating the access. One key serves both buttons: paste it into both accesses, and the login name decides
+into which area the scan goes. If the scanner checks the server, import the
 downloaded key of the server in the type it is set to.
 
 ## Moving an archive from a development checkout

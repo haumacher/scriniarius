@@ -4,17 +4,19 @@
 package de.haumacher.scriniarius.sftp;
 
 import java.security.SecureRandom;
-import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import com.top_logic.base.security.util.Secret;
+import com.top_logic.basic.util.ResKey;
 import com.top_logic.element.accesstoken.SecretTokens;
 import com.top_logic.element.meta.MetaElementUtil;
+import com.top_logic.knowledge.service.HistoryUtils;
 import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.service.Transaction;
-import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.model.TLClass;
+import com.top_logic.model.TLClassifier;
 import com.top_logic.model.TLObject;
 import com.top_logic.model.util.TLModelUtil;
 import com.top_logic.util.error.TopLogicException;
@@ -33,11 +35,16 @@ final class SftpAccesses {
 
 	private static final String NAME = "name";
 
-	private static final String USER = "user";
+	private static final String TARGET = "target";
 
 	private static final String PUBLIC_KEY = "publicKey";
 
 	private static final String PASSWORD_HASH = "passwordHash";
+
+	private static final String SIGN_IN = "signIn";
+
+	/** The classifier of the type <code>sftp:SignIn</code>. */
+	private static final String PUBLIC_KEY_SIGN_IN = "PublicKey";
 
 	private static final String CREATED_AT = "createdAt";
 
@@ -52,6 +59,15 @@ final class SftpAccesses {
 	/** Letters and digits without those easily taken for another one when typed from a screen. */
 	static final String PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
 
+	/** The most characters of a name. */
+	static final int MAX_NAME_LENGTH = 64;
+
+	/** The name is the login name of the device, so it has only what every device can enter. */
+	private static final Pattern VALID_NAME = Pattern.compile("[A-Za-z0-9._-]{1," + MAX_NAME_LENGTH + "}");
+
+	/** Held while an access is created, so that no name is given twice. */
+	private static final Object CREATION = new Object();
+
 	private static final SecureRandom RANDOM = new SecureRandom();
 
 	private SftpAccesses() {
@@ -64,8 +80,8 @@ final class SftpAccesses {
 	 * @param key
 	 *        The key as {@link PublicKeys#parse(String)} returns it.
 	 */
-	static TLObject createWithKey(Person user, String name, String key) {
-		return create(user, name, PUBLIC_KEY, key);
+	static TLObject createWithKey(String name, String key, TLObject target) {
+		return create(name, target, PUBLIC_KEY, key);
 	}
 
 	/**
@@ -73,30 +89,56 @@ final class SftpAccesses {
 	 *
 	 * @return The password, of which only the hash is stored.
 	 */
-	static String createWithPassword(Person user, String name) {
+	static String createWithPassword(String name, TLObject target) {
 		StringBuilder password = new StringBuilder(PASSWORD_LENGTH);
 		for (int n = 0; n < PASSWORD_LENGTH; n++) {
 			password.append(PASSWORD_ALPHABET.charAt(RANDOM.nextInt(PASSWORD_ALPHABET.length())));
 		}
-		create(user, name, PASSWORD_HASH, SecretTokens.hash(password.toString()));
+		create(name, target, PASSWORD_HASH, SecretTokens.hash(password.toString()));
 		return password.toString();
 	}
 
-	private static TLObject create(Person user, String name, String secretAttribute, String secret) {
-		if (name == null || name.isBlank()) {
-			throw new TopLogicException(I18NConstants.ERROR_NAME_MISSING);
+	private static TLObject create(String name, TLObject target, String secretAttribute, String secret) {
+		synchronized (CREATION) {
+			// To see an access that was created since the session looked last.
+			HistoryUtils.updateSessionRevision();
+			ResKey problem = checkName(null, name);
+			if (problem != null) {
+				throw new TopLogicException(problem);
+			}
+			try (Transaction tx = PersistencyLayer.getKnowledgeBase()
+				.beginTransaction(I18NConstants.TX_CREATE_ACCESS__NAME.fill(name))) {
+				TLObject access = ModelService.getInstance().getFactory().createObject(type());
+				access.tUpdateByName(NAME, name);
+				access.tUpdateByName(TARGET, target);
+				access.tUpdateByName(secretAttribute, new Secret(secret));
+				access.tUpdateByName(CREATED_AT, new Date());
+				tx.commit();
+				return access;
+			}
 		}
-		String label = name.strip();
-		try (Transaction tx =
-			PersistencyLayer.getKnowledgeBase().beginTransaction(I18NConstants.TX_CREATE_ACCESS__NAME.fill(label))) {
-			TLObject access = ModelService.getInstance().getFactory().createObject(type());
-			access.tUpdateByName(NAME, label);
-			access.tUpdateByName(USER, user);
-			access.tUpdateByName(secretAttribute, new Secret(secret));
-			access.tUpdateByName(CREATED_AT, new Date());
-			tx.commit();
-			return access;
+	}
+
+	/**
+	 * Why an access cannot have the given name.
+	 *
+	 * @param self
+	 *        The access, <code>null</code> for a new one.
+	 * @return <code>null</code> if it can.
+	 */
+	static ResKey checkName(TLObject self, String name) {
+		if (name == null || name.isEmpty()) {
+			return I18NConstants.ERROR_NAME_MISSING;
 		}
+		if (!VALID_NAME.matcher(name).matches()) {
+			return I18NConstants.ERROR_NAME_NOT_VALID__MAX.fill(Integer.valueOf(MAX_NAME_LENGTH));
+		}
+		for (TLObject access : accesses()) {
+			if (access != self && name.equals(name(access))) {
+				return I18NConstants.ERROR_NAME_IN_USE__NAME.fill(name);
+			}
+		}
+		return null;
 	}
 
 	static void delete(TLObject access) {
@@ -107,70 +149,60 @@ final class SftpAccesses {
 		}
 	}
 
-	/** Whether the given object is an access of the given account. */
-	static boolean belongsTo(Object object, Person user) {
-		return object instanceof TLObject access && access.tValid() && type().equals(access.tType())
-			&& user.equals(access.tValueByName(USER));
+	/** Whether the given object is an access that exists. */
+	static boolean isAccess(Object object) {
+		return object instanceof TLObject access && access.tValid() && type().equals(access.tType());
 	}
 
 	/**
-	 * The access the given password belongs to.
+	 * The access with the given name and password.
 	 *
-	 * @return <code>null</code> if there is none or its account may not sign in.
+	 * @return <code>null</code> if there is none.
 	 */
 	static TLObject findByPassword(String login, String password) {
 		return find(login, PASSWORD_HASH, SecretTokens.hash(password));
 	}
 
 	/**
-	 * The access the given key belongs to.
+	 * The access with the given name and key.
 	 *
 	 * @param key
 	 *        The key as {@link PublicKeys#format(java.security.PublicKey)} returns it.
-	 * @return <code>null</code> if there is none or its account may not sign in.
+	 * @return <code>null</code> if there is none.
 	 */
 	static TLObject findByKey(String login, String key) {
 		return find(login, PUBLIC_KEY, key);
 	}
 
 	/**
-	 * Compares with every access of the account, in constant time and without an early end, so that
-	 * the time tells nothing about what is stored.
+	 * Compares with every access, in constant time and without an early end, so that the time tells
+	 * nothing about what is stored, not even whether there is an access with that name.
 	 */
 	private static TLObject find(String login, String attribute, String presented) {
-		Person user = login.isEmpty() ? null : Person.byName(login);
 		TLObject result = null;
-		for (TLObject access : accesses(user)) {
+		for (TLObject access : accesses()) {
 			String expected = Secret.valueOf((Secret) access.tValueByName(attribute));
-			if (SecretTokens.constantTimeEquals(expected, presented)) {
+			boolean sameName = SecretTokens.constantTimeEquals(name(access), login);
+			boolean sameSecret = SecretTokens.constantTimeEquals(expected, presented);
+			if (sameName & sameSecret) {
 				result = access;
-			}
-		}
-		return isUsable(result) ? result : null;
-	}
-
-	private static List<TLObject> accesses(Person user) {
-		List<TLObject> result = new ArrayList<>();
-		for (TLObject access : MetaElementUtil.getAllDirectInstancesOf(type(), TLObject.class)) {
-			if (user != null && user.equals(access.tValueByName(USER))) {
-				result.add(access);
 			}
 		}
 		return result;
 	}
 
-	/** Whether files may be stored with the access: it exists, and its account may sign in. */
-	static boolean isUsable(TLObject access) {
-		if (access == null || !access.tValid()) {
-			return false;
-		}
-		Person user = user(access);
-		return user != null && user.isAlive() && !Boolean.TRUE.equals(user.isLocked());
+	private static List<TLObject> accesses() {
+		return MetaElementUtil.getAllDirectInstancesOf(type(), TLObject.class);
 	}
 
-	/** The account the files of the access belong to. */
-	static Person user(TLObject access) {
-		return (Person) access.tValueByName(USER);
+	/** What the files of the access go to. */
+	static TLObject target(TLObject access) {
+		return (TLObject) access.tValueByName(TARGET);
+	}
+
+	/** Whether the device of the given access, or of the given request for one, signs in with a key. */
+	static boolean signsInWithKey(TLObject object) {
+		return object.tValueByName(SIGN_IN) instanceof TLClassifier signIn && PUBLIC_KEY_SIGN_IN.equals(signIn.getName());
 	}
 
 	private static String name(TLObject access) {

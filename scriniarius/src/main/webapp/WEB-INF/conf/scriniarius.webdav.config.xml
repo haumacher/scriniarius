@@ -180,16 +180,11 @@
 		</config>
 
 		<!--
-			What a device sends over SFTP goes to the inbox of the area the user it signs in for
-			currently works in.
+			What a device sends over SFTP goes to the inbox of the area of its access.
 		-->
 		<config service-class="de.haumacher.scriniarius.sftp.SftpInboxService">
 			<instance port="%SFTP_PORT%">
-				<target-folder><![CDATA[{
-  area = scriniariusArea();
-  if($area == null, throw(#('There is no area the user has access to.'@en, 'Es gibt keinen Bereich, auf den der Nutzer Zugriff hat.'@de)));
-  objectId($area) + "/inbox";
-}]]></target-folder>
+				<target-folder><![CDATA[area -> objectId($area) + "/inbox"]]></target-folder>
 			</instance>
 		</config>
 	</services>

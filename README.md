@@ -39,7 +39,8 @@ to another. The filing of a document knows only what there is in its area. Who m
 changes everything in it; nothing else decides on access. A new installation has the area "Archiv".
 
 Administrators create areas in *Administration - Access control - Areas* and name the members. An area
-without members is open to all users. An area can be deleted once it has no documents and no dossiers.
+without members is open to all users. An area can be deleted once it has no documents and no dossiers;
+the accesses of the scanners that store into it are deleted with it.
 
 Whoever has access to several areas chooses the current one at the top of the sidebar. All pages show this
 area, and what is added goes into it; the assistant searches all areas you have access to. A document gets into
@@ -65,11 +66,11 @@ The administrator switches this on with the variable `tl_inbox_dir`;
 example for Samba.
 
 A scanner that stores its scans over SFTP can send them to Scriniarius itself. The administrator
-switches this on with the variable `tl_sftp_port`. Then every user sets up a scanner in *Scanners -
-Connect a scanner (SFTP)*: Scriniarius creates an access for this scanner only, with a password or for the
-public key of the scanner, and tells what to enter there. What the scanner stores arrives in the
-inbox of the area this user currently works in and is filed; it can add files, but neither read nor change anything. The same dialog
-lists your accesses and deletes one, after which the scanner can store nothing more.
+switches this on with the variable `tl_sftp_port` and gives each scanner an access of its own in
+*Administration - Access control - Scan accesses*: with a name to sign in with, the area its scans go to, and
+a password or the public key of the scanner. What the scanner stores arrives in that area under *Unfiled* and
+is filed there; it can add files, but neither read nor change anything. Once the access is deleted, the scanner
+can store nothing more.
 [doc/debian.md](doc/debian.md#scanners-that-store-over-sftp) describes it.
 
 ## Working with the documents in a file manager
@@ -115,8 +116,8 @@ A Maven build of these modules:
 - `scriniarius-webdav-view` - its dialogs for the React UI.
 - `scriniarius-sftp` - an SFTP server for devices that store files but cannot send them over WebDAV
   (`SftpInboxService`): it adds what a device sends to a folder of the file access. It has the model of
-  the accesses (`sftp:Access`) and knows nothing of Scriniarius either; the dialog is a view of the
-  application.
+  the accesses (`sftp:Access`) and knows nothing of Scriniarius either; the application says what
+  an access can have as its target, here an area, and has the page on which administrators manage the accesses.
 
 The `scriniarius-webdav` modules and `scriniarius-sftp` are meant for other TopLogic applications as well and move to a repository
 of their own later.

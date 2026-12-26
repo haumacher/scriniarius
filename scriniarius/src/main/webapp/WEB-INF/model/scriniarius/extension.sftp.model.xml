@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- The files of a device that stores them over SFTP go to an area. -->
+<model xmlns="http://www.top-logic.com/ns/dynamic-types/6.0">
+	<module name="sftp">
+		<class name="Access">
+			<attributes>
+				<reference name="target"
+					type="scriniarius:Area"
+				/>
+			</attributes>
+		</class>
+		<class name="NewAccess">
+			<attributes>
+				<reference name="target"
+					type="scriniarius:Area"
+				/>
+			</attributes>
+		</class>
+	</module>
+</model>

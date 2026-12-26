@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog creating the access of a scanner that stores its scans over SFTP. The "model" channel holds
+	a transient sftp:NewAccess, whose checks report a problem at its field. "Create" selects the new access
+	in the list and, if the scanner signs in with a password, shows it: only its hash is stored.
+-->
+<view>
+	<channels>
+		<channel name="model"/>
+		<channel name="selection"/>
+	</channels>
+	<window
+		resizable="false"
+		width="560px"
+	>
+		<title>
+			<en>New scan access</en>
+			<de>Neuer Scan-Zugang</de>
+		</title>
+		<form
+			initial-edit-mode="true"
+			input="model"
+			mode-switch="false"
+			with-inset="true"
+		>
+			<text>
+				<label>
+					<en>A scanner that stores its scans over SFTP gets an access of its own. What it stores arrives in the chosen area under "Unfiled" and is filed from there. Only who has access to the area sees it.</en>
+					<de>Ein Scanner, der seine Scans über SFTP speichert, erhält einen eigenen Zugang. Was er speichert, kommt im gewählten Bereich unter „Nicht abgelegt“ an und wird von dort abgelegt. Nur wer Zugriff auf den Bereich hat, sieht es.</de>
+				</label>
+			</text>
+			<field attribute="name"/>
+			<field attribute="target"/>
+			<field attribute="signIn"/>
+			<field attribute="publicKey"/>
+			<commands>
+				<generic-command
+					image="css:bi bi-check-lg"
+					inputs="model as request"
+					placement="BUTTON_BAR"
+				>
+					<label>
+						<en>Create</en>
+						<de>Anlegen</de>
+					</label>
+					<store-form-state/>
+					<execute-script>
+						<function><![CDATA[{
+	name = $request.get(`sftp:NewAccess#name`);
+	area = $request.get(`sftp:NewAccess#target`);
+	password = if($request.get(`sftp:NewAccess#signIn`) == `sftp:SignIn#PublicKey`, {
+		sftpCreateKeyAccess($name, $request.get(`sftp:NewAccess#publicKey`), $area);
+		null;
+	}, sftpCreatePasswordAccess($name, $area));
+	{
+		'access': all(`sftp:Access`).filter(a -> $a.get(`sftp:Access#name`) == $name).firstElement(),
+		'name': $name,
+		'password': $password
+	};
+}]]></function>
+						<with-result as="created">
+							<execute-script function="$created['access']">
+								<with-result>
+									<write-channel name="selection"/>
+								</with-result>
+							</execute-script>
+							<close-dialog/>
+							<if test="$created['password'] != null">
+								<then>
+									<open-dialog
+										bind-input-to="model"
+										close-on-backdrop="false"
+										dialog-view="scan/sftp-access-password.view.xml"
+										value="created"
+									/>
+								</then>
+							</if>
+						</with-result>
+					</execute-script>
+				</generic-command>
+			</commands>
+		</form>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

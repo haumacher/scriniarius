@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	Overlay contributing the view "Areas" to the section "Access control" of the administration
-	(tl-layout-view): the areas of the archive and who has access to each.
+	Overlay contributing two views to the section "Access control" of the administration (tl-layout-view),
+	after the access tokens: "Scan accesses", what scanners that store their scans over SFTP sign in
+	with, which is there if the application has a port for them (configuration variable %SFTP_PORT%), and
+	"Areas", the areas of the archive and who has access to each.
 -->
 <view xmlns:config="http://www.top-logic.com/ns/config/6.0">
 	<tab-bar config:ref="access-control-views">
@@ -18,6 +20,19 @@
 				</label>
 				<access-control operation="Administration"/>
 				<view-ref view="scriniarius/areas.view.xml"/>
+			</tab>
+			<tab id="scan-accesses"
+				config:operation="add"
+				config:position="after"
+				config:reference="access-tokens"
+			>
+				<label>
+					<en>Scan accesses</en>
+					<de>Scan-Zugänge</de>
+				</label>
+				<access-control operation="Administration"/>
+				<visibility expr="sftpEnabled()"/>
+				<view-ref view="scan/sftp-accesses.view.xml"/>
 			</tab>
 		</tabs>
 	</tab-bar>
