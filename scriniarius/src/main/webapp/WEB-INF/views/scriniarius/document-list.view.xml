@@ -270,10 +270,9 @@
 				</executability>
 				<execute-script><function><![CDATA[zipArchive(
 name: $dossier.get(`scriniarius:Dossier#name`) + ".zip",
-entries: $rows
+entries: scriniariusDistinctNames($rows
 	.map(d -> $d.get(`scriniarius:Document#file`))
-	.filter(f -> $f != null)
-	.map(f -> zipEntry(contents: $f)))]]></function>
+	.filter(f -> $f != null)))]]></function>
 					<with-result>
 						<download/>
 					</with-result>
