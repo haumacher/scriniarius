@@ -1,6 +1,6 @@
 # Scriniarius
 
-Scriniarius keeps the paperwork of a household: invoices, contracts, insurance policies, tax
+Scriniarius is a document management system: it keeps invoices, contracts, insurance policies, tax
 documents, payslips, letters.
 
 You scan a paper or upload a file, and the application does the filing. It reads the document, gives
@@ -13,11 +13,10 @@ it into the right dossier. Nothing has to be sorted by hand.
   separate papers in one go.
 - **Find things again.** Search by what a document says, not only by its title, or ask the built-in
   assistant.
-- **Keep matters together.** Dossiers such as "Home / Electricity" or "Taxes / 2026" collect what
+- **Keep matters together.** Dossiers such as "Contracts / Electricity" or "Taxes / 2026" collect what
   belongs together. A document can be in several of them.
 - **Not miss a date.** Payments due, notice periods and expiring documents are listed in one place.
-- **Share within the household, or not.** A dossier is open to everyone or private to the people
-  you name.
+- **Share, or not.** A dossier is open to everyone or private to the people you name.
 - **Hand things over.** Export a dossier as a ZIP file, for the tax adviser for example.
 
 The user interface is available in English and German and works on a phone.

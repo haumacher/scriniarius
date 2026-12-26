@@ -37,7 +37,7 @@ import com.top_logic.util.TLContextManager;
 import com.top_logic.util.model.ModelService;
 
 /**
- * What the tests of the filing share: the services they run on, accounts of the household, an
+ * What the tests of the filing share: the services they run on, accounts, an
  * archive of invented dossiers, correspondents and documents, and the evaluation of TL-Script as
  * one of the accounts.
  *
@@ -54,7 +54,7 @@ final class FilingFixture {
 	 */
 	private static final File TEST_STORAGE = new File("target/test-app-data");
 
-	/** The name of the group every user of the household belongs to, see the role rules. */
+	/** The name of the group every user of the archive belongs to, see the role rules. */
 	private static final String USERS = "user";
 
 	private FilingFixture() {
@@ -102,7 +102,7 @@ final class FilingFixture {
 	}
 
 	/**
-	 * The account with the given login name, a user of the household; created when it does not
+	 * The account with the given login name, a user of the archive; created when it does not
 	 * exist yet.
 	 */
 	static Person account(String name) {

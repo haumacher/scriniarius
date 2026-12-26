@@ -95,7 +95,7 @@
 			<instance>
 				<role-rules>
 					<rules>
-						<singleton-rule id="scriniarius.UsersOfHousehold"
+						<singleton-rule id="scriniarius.UsersOfArchive"
 							role="SecurityStructure.user"
 							target="scriniarius#ROOT"
 						>

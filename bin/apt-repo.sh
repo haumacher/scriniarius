@@ -91,7 +91,7 @@ apt-ftparchive \
 	-o APT::FTPArchive::Release::Codename=$SUITE \
 	-o "APT::FTPArchive::Release::Architectures=$ARCHES" \
 	-o APT::FTPArchive::Release::Components=main \
-	-o "APT::FTPArchive::Release::Description=Scriniarius, an archive for the paperwork of a household" \
+	-o "APT::FTPArchive::Release::Description=Scriniarius, a document management system" \
 	release "dists/$SUITE" > "dists/$SUITE/Release.tmp"
 mv "dists/$SUITE/Release.tmp" "dists/$SUITE/Release"
 sign --clearsign -o "dists/$SUITE/InRelease" "dists/$SUITE/Release"

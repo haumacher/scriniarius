@@ -15,7 +15,7 @@ import com.top_logic.model.TLObject;
 
 /**
  * Test for the TL-Script functions giving a scanner its device and offering its settings, called by
- * a user of the household.
+ * a user of the archive.
  */
 public class TestScannerSetUp extends BasicTestCase {
 

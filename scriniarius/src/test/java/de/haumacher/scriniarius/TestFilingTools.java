@@ -16,7 +16,7 @@ import com.top_logic.basic.json.JSON;
 import com.top_logic.knowledge.wrap.person.Person;
 
 /**
- * The tools of the filing, called as an account of the household: each answers at most 30 entries
+ * The tools of the filing, called as an account: each answers at most 30 entries
  * and says when there are more, and each answers only what the account may see.
  */
 public class TestFilingTools extends BasicTestCase {

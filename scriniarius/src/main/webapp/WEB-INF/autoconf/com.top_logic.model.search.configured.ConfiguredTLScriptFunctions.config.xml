@@ -390,8 +390,8 @@
 
 					<configured-script name="scriniariusMembers">
 						<label>
-							<en>Members of the household</en>
-							<de>Mitglieder des Haushalts</de>
+							<en>Persons a document can concern</en>
+							<de>Personen, die ein Dokument betreffen kann</de>
 						</label>
 						<description>
 							<en><![CDATA[<p>The persons a document can concern: all accounts but the anonymous one, which stands for a session nobody has logged in to. The initial account <code>root</code> is an account like any other.</p>]]></en>
@@ -406,8 +406,8 @@
 							<de>Beschriebenes Dokument zuordnen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The second step of the filing: lets the language model decide from the description of a document, not from its file, to which dossiers, which correspondent, which tags and which persons it belongs. The model gets what <code>scriniariusFilingContext</code> lists within the number of characters of the configuration variable <code>SCRINIARIUS_FILING_CONTEXT_CHARS</code> (<code>scriniariusFilingBudget</code>), the members of the household, and the known correspondents whose name resembles the sender, each with the dossiers of its latest documents. What the lists do not show, it looks up with the tools <code>listDossiers</code>, <code>findDossiers</code>, <code>listDocumentsOf</code> and <code>findNames</code>. The result is a dictionary with <code>dossiers</code> (paths), <code>correspondent</code>, <code>tags</code> and <code>persons</code>. A second, short request without tools brings the decision into this form. Nothing is stored.</p>]]></en>
-							<de><![CDATA[<p>Der zweite Schritt der Ablage: Lässt das Sprachmodell anhand der Beschreibung eines Dokuments, nicht anhand seiner Datei, entscheiden, zu welchen Akten, welchem Korrespondenten, welchen Schlagwörtern und welchen Personen es gehört. Das Modell bekommt, was <code>scriniariusFilingContext</code> innerhalb der Zeichenzahl der Konfigurationsvariablen <code>SCRINIARIUS_FILING_CONTEXT_CHARS</code> (<code>scriniariusFilingBudget</code>) aufführt, die Mitglieder des Haushalts und die bekannten Korrespondenten, deren Name dem Absender ähnelt, jeweils mit den Akten ihrer letzten Dokumente. Was die Listen nicht zeigen, schlägt es mit den Werkzeugen <code>listDossiers</code>, <code>findDossiers</code>, <code>listDocumentsOf</code> und <code>findNames</code> nach. Das Ergebnis ist ein Wörterbuch mit <code>dossiers</code> (Pfade), <code>correspondent</code>, <code>tags</code> und <code>persons</code>. Eine zweite, kurze Anfrage ohne Werkzeuge bringt die Entscheidung in diese Form. Gespeichert wird nichts.</p>]]></de>
+							<en><![CDATA[<p>The second step of the filing: lets the language model decide from the description of a document, not from its file, to which dossiers, which correspondent, which tags and which persons it belongs. The model gets what <code>scriniariusFilingContext</code> lists within the number of characters of the configuration variable <code>SCRINIARIUS_FILING_CONTEXT_CHARS</code> (<code>scriniariusFilingBudget</code>), the persons a document can concern, and the known correspondents whose name resembles the sender, each with the dossiers of its latest documents. What the lists do not show, it looks up with the tools <code>listDossiers</code>, <code>findDossiers</code>, <code>listDocumentsOf</code> and <code>findNames</code>. The result is a dictionary with <code>dossiers</code> (paths), <code>correspondent</code>, <code>tags</code> and <code>persons</code>. A second, short request without tools brings the decision into this form. Nothing is stored.</p>]]></en>
+							<de><![CDATA[<p>Der zweite Schritt der Ablage: Lässt das Sprachmodell anhand der Beschreibung eines Dokuments, nicht anhand seiner Datei, entscheiden, zu welchen Akten, welchem Korrespondenten, welchen Schlagwörtern und welchen Personen es gehört. Das Modell bekommt, was <code>scriniariusFilingContext</code> innerhalb der Zeichenzahl der Konfigurationsvariablen <code>SCRINIARIUS_FILING_CONTEXT_CHARS</code> (<code>scriniariusFilingBudget</code>) aufführt, die Personen, die ein Dokument betreffen kann, und die bekannten Korrespondenten, deren Name dem Absender ähnelt, jeweils mit den Akten ihrer letzten Dokumente. Was die Listen nicht zeigen, schlägt es mit den Werkzeugen <code>listDossiers</code>, <code>findDossiers</code>, <code>listDocumentsOf</code> und <code>findNames</code> nach. Das Ergebnis ist ein Wörterbuch mit <code>dossiers</code> (Pfade), <code>correspondent</code>, <code>tags</code> und <code>persons</code>. Eine zweite, kurze Anfrage ohne Werkzeuge bringt die Entscheidung in diese Form. Gespeichert wird nichts.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="description"
@@ -475,11 +475,11 @@
     + "Summary: " + $text($description["summary"]) + "\n"
     + "Text:\n" + if($content.length() > 4000, $content.subString(0, 4000), $content);
 
-  instructions = """You file the papers of a private household. A document was read and is described in the message. Decide where it belongs. Answer with the four entries correspondent, dossiers, persons and tags, as JSON.
+  instructions = """You file the documents of an archive. A document was read and is described in the message. Decide where it belongs. Answer with the four entries correspondent, dossiers, persons and tags, as JSON.
 
-- correspondent: who the document comes from (a company, an authority, a person outside the household). Use the name of a known correspondent if it is the same one; otherwise the name as short as it is commonly used. null if the document names no sender.
-- dossiers: the matters the document belongs to, each written as a path "Area / Matter", e.g. "Work / ACME Ltd." or "Taxes / 2026". Use a known dossier wherever one fits. Propose a new one only if none fits, below a known area if possible, named in the language of the known dossiers or else of the document. A document may belong to several dossiers, e.g. a tradesman's invoice to the flat and to the tax year.
-- persons: the members of the household the document concerns, by their names as listed.
+- correspondent: who the document comes from (a company, an authority, a person). Use the name of a known correspondent if it is the same one; otherwise the name as short as it is commonly used. null if the document names no sender.
+- dossiers: the matters the document belongs to, each written as a path "Area / Matter", e.g. "Contracts / ACME Ltd." or "Taxes / 2026". Use a known dossier wherever one fits. Propose a new one only if none fits, below a known area if possible, named in the language of the known dossiers or else of the document. A document may belong to several dossiers, e.g. an invoice for a repair to the building and to the tax year.
+- persons: the persons the document concerns, only those listed under "Persons", by their names as listed.
 - tags: known tags that fit; a new tag only if it is clearly useful.
 - A list without entries is empty. Do not guess.
 
@@ -489,7 +489,7 @@ Look up what the lists do not show with the tools: listDossiers lists the sub-do
 
 Propose a new dossier, a new correspondent or a new tag only if its list is complete or a search with the tools found none that fits."""
     + "\n\n" + scriniariusFilingContext(scriniariusFilingBudget())
-    + "\n\nMembers of the household:\n" + scriniariusMembers().map(p -> label($p)).sort().join("\n");
+    + "\n\nPersons:\n" + scriniariusMembers().map(p -> label($p)).sort().join("\n");
 
   /*
    * Two requests, since a schema and tools do not go together with every model server: some force
