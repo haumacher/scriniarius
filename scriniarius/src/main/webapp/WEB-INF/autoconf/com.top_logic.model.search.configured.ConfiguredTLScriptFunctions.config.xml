@@ -135,7 +135,40 @@
     },
     null,
     maxTokens: scriniariusMaxOutputTokens());
-  parseJson($answer);
+  described = parseJson($answer);
+
+  /*
+   * A model that reads no images gets of a PDF only the text of its pages, each after a line
+   * "--- Page 1 of 3 ---". Of a scan that is nothing but these lines, and the rest of the
+   * description is made up.
+   */
+  pageLine = regex("--- Page [0-9]+ of [0-9]+ ---");
+  text = $described["text"];
+  if($text != null && !$pageLine.regexSearch($text).isEmpty() && $pageLine.regexReplace($text, "").trim().isEmpty(),
+    throw(#('The language model found no text on the pages. A scanned document needs a model that reads images.'@en, 'Das Sprachmodell hat auf den Seiten keinen Text gefunden. Ein gescanntes Dokument braucht ein Modell, das Bilder liest.'@de)));
+
+  stated = name -> scriniariusStated($described[$name]);
+  /* A date stays a text here, but one that cannot be read is an error of the reading. */
+  date = name -> {
+    value = $stated($name);
+    if($value != null, dateFormat("yyyy-MM-dd").parse($value));
+    $value;
+  };
+  {
+    "title": $described["title"],
+    "documentDate": $date("documentDate"),
+    "kind": $described["kind"],
+    "sender": $stated("sender"),
+    "amount": $described["amount"],
+    "currency": $stated("currency"),
+    "reference": $stated("reference"),
+    "dueDate": $date("dueDate"),
+    "cancellationDate": $date("cancellationDate"),
+    "expiryDate": $date("expiryDate"),
+    "keepUntil": $date("keepUntil"),
+    "summary": $stated("summary"),
+    "text": $text
+  };
 }]]></implementation>
 					</configured-script>
 
@@ -295,6 +328,28 @@
 						</description>
 						<implementation><![CDATA[numberFormat("0").parse(configVariable("SCRINIARIUS_AI_MAX_OUTPUT_TOKENS"))]]></implementation>
 					</privileged-script>
+
+					<configured-script name="scriniariusStated">
+						<label>
+							<en>What the language model states</en>
+							<de>Was das Sprachmodell angibt</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The given text of an answer of the language model, or <code>null</code> if it states nothing: if it is empty or the word <code>null</code>, which some models write as a text where the schema allows the value.</p>]]></en>
+							<de><![CDATA[<p>Der gegebene Text einer Antwort des Sprachmodells, oder <code>null</code>, wenn er nichts angibt: wenn er leer ist oder das Wort <code>null</code>, das manche Modelle als Text schreiben, wo das Schema den Wert erlaubt.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="text"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The text of the answer.</en>
+									<de>Der Text der Antwort.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[if($text == null || $text.trim().isEmpty() || $text.trim().toLowerCase() == "null", null, $text)]]></implementation>
+					</configured-script>
 
 					<configured-script name="scriniariusSameWord">
 						<label>
@@ -466,7 +521,13 @@ Propose a new dossier, a new correspondent or a new tag only if its list is comp
       }
     },
     maxTokens: scriniariusMaxOutputTokens());
-  parseJson($answer);
+  assignment = parseJson($answer);
+  {
+    "dossiers": $assignment["dossiers"],
+    "correspondent": scriniariusStated($assignment["correspondent"]),
+    "tags": $assignment["tags"],
+    "persons": $assignment["persons"]
+  };
 }]]></implementation>
 					</configured-script>
 

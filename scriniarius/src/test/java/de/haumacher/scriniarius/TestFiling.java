@@ -264,11 +264,90 @@ public class TestFiling extends BasicTestCase {
 			FilingFixture.eval(FilingFixture.root(), "doc -> $doc.get(`scriniarius:Document#name`)", document));
 	}
 
+	/**
+	 * A model that is held to the schema may still write the text "null" where the document states
+	 * nothing. That is no value: the document is filed without it, and no correspondent of that name
+	 * is created.
+	 */
+	public void testTextNullIsNoValue() {
+		describeAs("""
+			{"title": "Receipt", "documentDate": "2026-12-26", "kind": "receipt", "sender": "null",
+			 "amount": 0.0, "currency": "EUR", "reference": "null", "dueDate": "null", "cancellationDate": " NULL ",
+			 "expiryDate": "", "keepUntil": null, "summary": "A receipt.", "text": "Total 0.00 EUR"}""", """
+			{"dossiers": ["Home / Energy"], "correspondent": "null", "tags": [], "persons": []}""");
+		TLObject document = newDocument();
+
+		FilingFixture.change(_filer, FILE, document);
+
+		assertEquals("filed", state(document));
+		assertEquals(Boolean.TRUE, FilingFixture.eval(FilingFixture.root(), """
+			doc -> $doc.get(`scriniarius:Document#documentDate`) != null
+			  && [$doc.get(`scriniarius:Document#correspondent`), $doc.get(`scriniarius:Document#reference`),
+			    $doc.get(`scriniarius:Document#dueDate`), $doc.get(`scriniarius:Document#cancellationDate`),
+			    $doc.get(`scriniarius:Document#expiryDate`), $doc.get(`scriniarius:Document#keepUntil`)]
+			    .filter(value -> $value != null && $value != "").isEmpty()""", document));
+		assertEquals("No correspondent is created.", 2.0,
+			FilingFixture.eval(FilingFixture.root(), "all(`scriniarius:Correspondent`).size()"));
+	}
+
+	/** A date that is none fails the filing with a message at the document, instead of an error of the job. */
+	public void testUnreadableDateFailsTheFiling() {
+		describeAs(DESCRIPTION.replace("2026-12-11", "in two weeks"), ASSIGNMENT);
+		TLObject document = newDocument();
+
+		FilingFixture.change(_filer, FILE, document);
+
+		assertFailed(document, "in two weeks");
+	}
+
+	/**
+	 * A model that reads no images gets of a scan only the lines the engine puts before each page.
+	 * What it makes up from them is not filed; the document tells why.
+	 */
+	public void testScanTheModelCannotSeeFailsTheFiling() {
+		describeAs("""
+			{"title": "Scan 2026-12-26 10:20.pdf", "documentDate": "2026-12-26", "kind": "receipt", "sender": null,
+			 "amount": 0.0, "currency": "EUR", "reference": null, "dueDate": null, "cancellationDate": null,
+			 "expiryDate": null, "keepUntil": null, "summary": null,
+			 "text": "--- Page 1 of 3 ---\\n\\n--- Page 2 of 3 ---\\n\\n--- Page 3 of 3 ---"}""", ASSIGNMENT);
+		TLObject document = newDocument();
+
+		FilingFixture.change(_filer, FILE, document);
+
+		// In the English and in the German message.
+		assertFailed(document, "scann");
+		assertEquals("The assign step does not run.", 1, ScriptedProvider.requests().size());
+	}
+
+	/** Page lines between text are no reason to fail. */
+	public void testTextBetweenPageLinesIsFiled() {
+		describeAs(DESCRIPTION.replace("Invoice INV-4711", "--- Page 1 of 1 ---\\nInvoice INV-4711"), ASSIGNMENT);
+		TLObject document = newDocument();
+
+		FilingFixture.change(_filer, FILE, document);
+
+		assertEquals("filed", state(document));
+	}
+
+	/** Lets the model give the given answers to the requests describe and write down. */
+	private static void describeAs(String description, String assignment) {
+		ScriptedProvider.install((request, turn) -> {
+			if (!request.tools().isEmpty()) {
+				return Reply.text(DECISION);
+			}
+			return Reply.text(request.messages().toString().contains(DECISION) ? assignment : description);
+		});
+	}
+
 	private void assertFailed(TLObject document) {
+		assertFailed(document, REFUSAL);
+	}
+
+	private void assertFailed(TLObject document, String reason) {
 		assertEquals("failed", state(document));
 		String message = (String) FilingFixture.eval(FilingFixture.root(),
 			"doc -> $doc.get(`scriniarius:Document#filingMessage`)", document);
-		assertTrue("The document tells why: " + message, message != null && message.contains(REFUSAL));
+		assertTrue("The document tells why: " + message, message != null && message.contains(reason));
 	}
 
 	private static String state(TLObject document) {
