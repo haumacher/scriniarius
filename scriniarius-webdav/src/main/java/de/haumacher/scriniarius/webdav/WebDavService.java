@@ -706,7 +706,7 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	 * @throws Refusal
 	 *         If the file is refused, see {@link Refusal#isDecision()}.
 	 */
-	Object addFile(Node folder, String name, BinaryData content, ResKey message) {
+	public Object addFile(Node folder, String name, BinaryData content, ResKey message) {
 		Object created =
 			change("create-file", getConfig().getCreateFile(), message, folder.scriptValue(), name, content);
 		processLater(created);

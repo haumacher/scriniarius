@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<services>
+		<config service-class="com.top_logic.basic.module.ModuleSystem">
+			<instance>
+				<modules>
+					<module key="de.haumacher.scriniarius.sftp.SftpInboxService$Module" value="true"/>
+				</modules>
+			</instance>
+		</config>
+
+		<!--
+			The SFTP server: files a device sends are added to the folder "target-folder" of the file
+			access (WebDavService) as the account the device signs in for. Without "port", no port is
+			opened; the application configures both. The device signs in with an access
+			(sftp:Access), which only its owner may see: the application grants the reading of it, creating
+			and deleting is done by the functions "sftpCreatePasswordAccess", "sftpCreateKeyAccess" and
+			"sftpDeleteAccess" only.
+		-->
+		<config service-class="de.haumacher.scriniarius.sftp.SftpInboxService">
+			<instance class="de.haumacher.scriniarius.sftp.SftpInboxService"
+				directory="%STORAGE_PATH%/sftp"
+			/>
+		</config>
+
+		<config service-class="com.top_logic.knowledge.service.migration.MigrationService">
+			<instance>
+				<modules>
+					<module name="scriniarius-sftp"/>
+				</modules>
+			</instance>
+		</config>
+	</services>
+</application>

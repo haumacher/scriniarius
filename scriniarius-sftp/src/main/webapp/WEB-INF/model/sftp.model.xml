@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	What devices sign in with at the SFTP server.
+-->
+<model xmlns="http://www.top-logic.com/ns/dynamic-types/6.0">
+	<module name="sftp">
+		<annotations>
+			<!-- What a device signs in with is not searched. -->
+			<fulltext-relevant value="false"/>
+		</annotations>
+		<types>
+			<enum name="SignIn">
+				<classifier name="Password"/>
+				<classifier name="PublicKey"/>
+			</enum>
+
+			<!--
+				One device storing files for a user. It is made by the functions "sftpCreate..." and
+				never changed: a lost password or a new key needs a new access.
+			-->
+			<class name="Access">
+				<annotations>
+					<main-properties properties="name,signIn,createdAt,lastUsed"/>
+				</annotations>
+				<attributes>
+					<property name="name"
+						mandatory="true"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+					<!-- The files belong to this account. Without the account, there is no access. -->
+					<reference name="user"
+						deletion-policy="delete-referer"
+						kind="forwards"
+						mandatory="true"
+						type="tl.accounts:Person"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</reference>
+					<!--
+						The public key of the device in the form "type base64", without a comment. Either
+						this or the hash of a password is set. Both are secrets, so that nothing that
+						shows, exports or searches objects shows them.
+					-->
+					<property name="publicKey"
+						type="tl.core:Secret"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- Lower-case hex SHA-256 of the password, which is nowhere stored. -->
+					<property name="passwordHash"
+						type="tl.core:Secret"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<reference name="signIn"
+						kind="forwards"
+						type="SignIn"
+					>
+						<annotations>
+							<storage-algorithm>
+								<query expr="access -&gt; if($access.get(`sftp:Access#publicKey`) != null, `sftp:SignIn#PublicKey`, `sftp:SignIn#Password`)"/>
+							</storage-algorithm>
+						</annotations>
+					</reference>
+					<property name="createdAt"
+						mandatory="true"
+						type="tl.core:DateTime"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+					<!-- Written at most once a minute. -->
+					<property name="lastUsed"
+						type="tl.core:DateTime"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+				</attributes>
+			</class>
+		</types>
+	</module>
+</model>

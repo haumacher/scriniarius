@@ -57,7 +57,7 @@ fi
 # The context descriptor the administrator edits (/etc/scriniarius/context.xml): well-formed as shipped and
 # with every commented entry uncommented, no name twice, the paths of the package, no secret, and an
 # entry, active or commented out, for every variable (alias) the app's own configuration defines.
-python3 - "$SRC/context.xml" "$ROOT/scriniarius/src/main/webapp/WEB-INF" "$ROOT/scriniarius-webdav/src/main/webapp/WEB-INF" "$ROOT/scriniarius-webdav-view/src/main/webapp/WEB-INF" <<'END' >&2
+python3 - "$SRC/context.xml" "$ROOT/scriniarius/src/main/webapp/WEB-INF" "$ROOT/scriniarius-webdav/src/main/webapp/WEB-INF" "$ROOT/scriniarius-webdav-view/src/main/webapp/WEB-INF" "$ROOT/scriniarius-sftp/src/main/webapp/WEB-INF" <<'END' >&2
 import pathlib, re, sys
 import xml.etree.ElementTree as ET
 
