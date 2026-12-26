@@ -36,12 +36,22 @@ If more documents of this kind will come, create a dossier for them: select the 
 
 1. Enter a *Name*. With *Part of* you choose the dossier the new one is part of.
 2. The table shows the numbers the document states, such as a customer number or a contract number, and its correspondent.
-   *Documents* says how many documents have it. Choose what all documents of the dossier have in common. A number of an
-   invoice has only this one document, a customer number may have too many.
+   *Documents* says how many documents have it. Tick everything the dossier is to know its documents by; one of them
+   is enough then. A number of an invoice has only this one document, a customer number may have too many.
 3. If others may write the number as well, your bank for example, tick *Only from the same correspondent*.
 4. Press *Create*. All documents of the inbox that fit go into the dossier, and so does every later one.
 
-A single document you put into a dossier by hand: press *Edit*, choose one or more *Dossiers* and press *Save*.
+## Assigning to a dossier you have
+
+If the dossier is there already, press *Assign to a dossier* at the document and choose the dossier. Or drag the document onto
+the dossier on the page [*Dossiers*](doc:dossiers#dragging-documents).
+
+- **To let the dossier know such documents by itself in future,** tick one or more numbers or the correspondent. They become
+  [marks](doc:dossiers#marks) of the dossier, and the documents of the inbox that fit come along at once. Without a tick, only
+  this one document is assigned; you need not wait for the numbers then.
+- **If the document is in a dossier already,** it stays there, too. If it is to move, tick *Take it out there*.
+
+A document you have assigned yourself stays in all its dossiers, also if you choose *File again* later.
 
 ## A date could not be read
 

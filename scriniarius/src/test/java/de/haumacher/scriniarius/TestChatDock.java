@@ -42,7 +42,7 @@ public class TestChatDock extends BasicTestCase {
 		"scriniarius/inbox", "document,area",
 		"scriniarius/search", "document,area",
 		"scriniarius/deadlines", "document,area",
-		"scriniarius/dossiers", "document,selected,area",
+		"scriniarius/dossiers", "document,dossier,area",
 		"scriniarius/correspondents", "selected,area",
 		"scriniarius/tags", "selected,area",
 		"scan/scanners", "selected,area");

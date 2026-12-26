@@ -951,14 +951,140 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 }]]></implementation>
 					</configured-script>
 
+					<configured-script name="scriniariusAddMarks">
+						<label>
+							<en>Give a dossier marks of a document</en>
+							<de>Akte um Kennzeichen eines Dokuments ergänzen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Adds marks found in a document to a dossier. One mark that fits is enough, so each of them brings further documents. A mark is a number, and the correspondent of the document in addition if wanted, or the correspondent alone. What the marks of the dossier cover already is left out. The documents that fit follow with <code>scriniariusPlaceAll</code>, in a transaction of its own.</p>]]></en>
+							<de><![CDATA[<p>Ergänzt eine Akte um Kennzeichen, die in einem Dokument gefunden wurden. Es genügt, wenn eines passt, jedes bringt also weitere Dokumente. Ein Kennzeichen ist eine Nummer, auf Wunsch zusätzlich der Korrespondent des Dokuments, oder der Korrespondent allein. Was die Kennzeichen der Akte schon abdecken, wird weggelassen. Die passenden Dokumente folgen mit <code>scriniariusPlaceAll</code> in einer eigenen Transaktion.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="dossier"
+								mandatory="true"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en>The dossier.</en>
+									<de>Die Akte.</de>
+								</description>
+							</parameter>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+							<parameter name="marks">
+								<description>
+									<en>Some of scriniariusFoundMarks for the document.</en>
+									<de>Einige von scriniariusFoundMarks für das Dokument.</de>
+								</description>
+							</parameter>
+							<parameter name="sameSender"
+								mandatory="true"
+								type="tl.core:Boolean"
+							>
+								<description>
+									<en>Whether the numbers count only on documents of the same correspondent.</en>
+									<de>Ob die Nummern nur auf Dokumenten desselben Korrespondenten zählen.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  correspondent = $document.get(`scriniarius:Document#correspondent`);
+  $marks.foreach(mark -> {
+    number = $mark.get(`scriniarius:FoundMark#number`);
+    from = if($number == null || $sameSender == true, $correspondent, null);
+    covered = $dossier.get(`scriniarius:Dossier#marks`).filter(m -> {
+      known = $m.get(`scriniarius:Mark#number`);
+      sender = $m.get(`scriniarius:Mark#correspondent`);
+      if($number == null, $known == null && $sender == $from,
+        $known != null && scriniariusHasNumber($known, $number) && scriniariusHasNumber($number, $known) && ($sender == null || $sender == $from));
+    });
+    if($covered.isEmpty(), {
+      stored = new(`scriniarius:Mark`, $dossier);
+      $stored.set(`scriniarius:Mark#label`, if($number == null, null, $mark.get(`scriniarius:FoundMark#label`)));
+      $stored.set(`scriniarius:Mark#number`, $number);
+      $stored.set(`scriniarius:Mark#correspondent`, $from);
+      $dossier.add(`scriniarius:Dossier#marks`, $stored);
+    });
+  });
+  $dossier;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusAssignTo">
+						<label>
+							<en>Put a document into a dossier by hand</en>
+							<de>Dokument von Hand in eine Akte legen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Puts a document into a dossier as a person does: it stays in all the dossiers it is in now, whatever their marks are, and the filing adds no further one. If wanted, the dossier learns marks of the document (<code>scriniariusAddMarks</code>).</p>]]></en>
+							<de><![CDATA[<p>Legt ein Dokument in eine Akte, wie es eine Person tut: Es bleibt in allen Akten, in denen es jetzt liegt, was auch immer deren Kennzeichen sind, und die Ablage fügt keine weitere hinzu. Auf Wunsch lernt die Akte Kennzeichen des Dokuments (<code>scriniariusAddMarks</code>).</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+							<parameter name="dossier"
+								mandatory="true"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en>The dossier.</en>
+									<de>Die Akte.</de>
+								</description>
+							</parameter>
+							<parameter name="leaving">
+								<description>
+									<en>The dossiers the document leaves for it.</en>
+									<de>Die Akten, die das Dokument dafür verlässt.</de>
+								</description>
+							</parameter>
+							<parameter name="marks">
+								<description>
+									<en>Some of scriniariusFoundMarks for the document.</en>
+									<de>Einige von scriniariusFoundMarks für das Dokument.</de>
+								</description>
+							</parameter>
+							<parameter name="sameSender"
+								mandatory="true"
+								type="tl.core:Boolean"
+							>
+								<description>
+									<en>Whether the numbers count only on documents of the same correspondent.</en>
+									<de>Ob die Nummern nur auf Dokumenten desselben Korrespondenten zählen.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  gone = $leaving.toSet();
+  $document.set(`scriniarius:Document#dossiers`, concat($document.get(`scriniarius:Document#dossiers`).filter(d -> !$gone.containsElement($d)), [$dossier]).toSet());
+  $document.set(`scriniarius:Document#filedDossiers`, []);
+  scriniariusAddMarks($dossier, $document, $marks, $sameSender);
+  $document;
+}]]></implementation>
+					</configured-script>
+
 					<configured-script name="scriniariusDossierFor">
 						<label>
 							<en>New dossier from a document</en>
 							<de>Neue Akte aus einem Dokument</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Creates a dossier with the mark found in a document and puts the document into it. What else fits the mark follows with <code>scriniariusPlaceAll</code> on the inbox, in a transaction of its own: a filing knows only the dossiers that are stored. The mark is a number, and the correspondent of the document in addition if wanted, or the correspondent alone.</p>]]></en>
-							<de><![CDATA[<p>Legt eine Akte mit dem in einem Dokument gefundenen Kennzeichen an und legt das Dokument hinein. Was sonst zum Kennzeichen passt, folgt mit <code>scriniariusPlaceAll</code> für den Eingang in einer eigenen Transaktion: Eine Ablage kennt nur gespeicherte Akten. Das Kennzeichen ist eine Nummer, auf Wunsch zusätzlich der Korrespondent des Dokuments, oder der Korrespondent allein.</p>]]></de>
+							<en><![CDATA[<p>Creates a dossier with marks found in a document (<code>scriniariusAddMarks</code>) and puts the document into it. What else fits one of them follows with <code>scriniariusPlaceAll</code> on the inbox, in a transaction of its own: a filing knows only the dossiers that are stored.</p>]]></en>
+							<de><![CDATA[<p>Legt eine Akte mit Kennzeichen an, die in einem Dokument gefunden wurden (<code>scriniariusAddMarks</code>), und legt das Dokument hinein. Was sonst zu einem davon passt, folgt mit <code>scriniariusPlaceAll</code> für den Eingang in einer eigenen Transaktion: Eine Ablage kennt nur gespeicherte Akten.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -987,13 +1113,12 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 									<de>Die übergeordnete Akte, keine für eine oberste Akte.</de>
 								</description>
 							</parameter>
-							<parameter name="mark"
+							<parameter name="marks"
 								mandatory="true"
-								type="scriniarius:FoundMark"
 							>
 								<description>
-									<en>One of scriniariusFoundMarks for the document.</en>
-									<de>Eines von scriniariusFoundMarks für das Dokument.</de>
+									<en>Some of scriniariusFoundMarks for the document.</en>
+									<de>Einige von scriniariusFoundMarks für das Dokument.</de>
 								</description>
 							</parameter>
 							<parameter name="sameSender"
@@ -1001,23 +1126,18 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 								type="tl.core:Boolean"
 							>
 								<description>
-									<en>Whether the number counts only on documents of the same correspondent.</en>
-									<de>Ob die Nummer nur auf Dokumenten desselben Korrespondenten zählt.</de>
+									<en>Whether the numbers count only on documents of the same correspondent.</en>
+									<de>Ob die Nummern nur auf Dokumenten desselben Korrespondenten zählen.</de>
 								</description>
 							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
   area = $document.get(`scriniarius:Document#area`);
-  number = $mark.get(`scriniarius:FoundMark#number`);
   dossier = new(`scriniarius:Dossier`);
   $dossier.set(`scriniarius:Dossier#area`, $area);
   $dossier.set(`scriniarius:Dossier#name`, $name.trim());
   $dossier.set(`scriniarius:Dossier#parent`, $parent);
-  stored = new(`scriniarius:Mark`, $dossier);
-  $stored.set(`scriniarius:Mark#label`, if($number == null, null, $mark.get(`scriniarius:FoundMark#label`)));
-  $stored.set(`scriniarius:Mark#number`, $number);
-  $stored.set(`scriniarius:Mark#correspondent`, if($number == null || $sameSender == true, $document.get(`scriniarius:Document#correspondent`), null));
-  $dossier.set(`scriniarius:Dossier#marks`, [$stored]);
+  scriniariusAddMarks($dossier, $document, $marks, $sameSender);
   /* It replaces the dossiers of an earlier filing; where a person has put the document it stays, too. */
   before = $document.get(`scriniarius:Document#filedDossiers`).toSet();
   $document.set(`scriniarius:Document#dossiers`, concat($document.get(`scriniarius:Document#dossiers`).filter(d -> !$before.containsElement($d)), [$dossier]).toSet());

@@ -204,6 +204,86 @@ public class TestMarks extends BasicTestCase {
 		assertFiled(house, "Workshop / House");
 	}
 
+	/** Several marks are chosen at once: each of them brings its documents. */
+	public void testDossierWithSeveralMarks() {
+		TLObject both = file(UTILITIES, "2022-04-12", null, "Meters 204711 and 204712");
+		TLObject one = file(UTILITIES, "2022-04-12", null, "Meter 204711");
+		TLObject other = file(COUNTY, "2022-04-12", null, "Meter 204712");
+		change("""
+			d -> scriniariusDossierFor($d, "House", null,
+			  scriniariusFoundMarks($d, [{"label": "Meter", "number": "204711"}, {"label": "Meter", "number": "204712"}]).subList(0, 2).toSet(), false)""",
+			both);
+		change("area -> scriniariusPlaceAll(scriniariusInbox($area))", _area);
+
+		assertFiled(both, "House");
+		assertFiled(one, "House");
+		assertFiled(other, "House");
+		assertEquals(2.0, eval("all(`scriniarius:Mark`).size()"));
+	}
+
+	/** Assigned to a further dossier, the document stays where the filing has put it, also when it is filed again. */
+	public void testAlsoInADossier() {
+		dossiers("Power", "Taxes");
+		mark("Power", "204711", null);
+		TLObject document = file(UTILITIES, "2022-01-01", null, "Meter 204711");
+
+		assign(document, "Taxes", "[]", "[]", false);
+		assertEquals(List.of("Power", "Taxes"), dossiersOf(document));
+
+		change("d -> scriniariusPlace($d)", document);
+		assertEquals(List.of("Power", "Taxes"), dossiersOf(document));
+		assertEquals("filed", state(document));
+		assertEquals("Nothing was to be learned.", 1.0, eval("all(`scriniarius:Mark`).size()"));
+	}
+
+	/** Moved to another dossier, the document leaves only the dossiers named. */
+	public void testMoveToADossier() {
+		dossiers("Power", "Taxes", "House");
+		TLObject document = file(UTILITIES, "2022-01-01", null, "Meter 204711");
+		assign(document, "Power", "[]", "[]", false);
+		assign(document, "Taxes", "[]", "[]", false);
+
+		assign(document, "House", "all(`scriniarius:Dossier`).filter(x -> $x.get(`scriniarius:Dossier#name`) == \"Power\")", "[]", false);
+
+		assertEquals(List.of("House", "Taxes"), dossiersOf(document));
+	}
+
+	/** A dossier learns a mark of an assigned document, once, and takes what else waits with it. */
+	public void testLearnAMark() {
+		dossiers("Power");
+		mark("Power", "998877", null);
+		TLObject document = file(UTILITIES, "2022-01-01", null, "Meter 204711");
+		TLObject waiting = file(COUNTY, "2022-01-02", null, "Meter 20 47 11");
+		String meter = "scriniariusFoundMarks($d, [{\"label\": \"Meter\", \"number\": \"204711\"}])[0]";
+
+		assign(document, "Power", "[]", meter, false);
+		change("area -> scriniariusPlaceAll(scriniariusInbox($area))", _area);
+		assertFiled(document, "Power");
+		assertFiled(waiting, "Power");
+		assertEquals(2.0, eval("all(`scriniarius:Mark`).size()"));
+
+		assign(document, "Power", "[]", meter, true);
+		assertEquals("The mark for every correspondent covers it.", 2.0, eval("all(`scriniarius:Mark`).size()"));
+	}
+
+	/** A document still being read stays pending: its reading is stored only then. */
+	public void testAssignWhileReading() {
+		dossiers("Power");
+		TLObject document = file(UTILITIES, "2022-01-01", null, "Meter 204711");
+		change("d -> $d.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`)", document);
+
+		assign(document, "Power", "[]", "[]", false);
+
+		assertEquals(List.of("Power"), dossiersOf(document));
+		assertEquals("pending", state(document));
+	}
+
+	private void assign(TLObject document, String dossier, String leaving, String marks, boolean sameSender) {
+		change("d -> name -> sameSender -> scriniariusAssignTo($d, all(`scriniarius:Dossier`)"
+			+ ".filter(x -> $x.get(`scriniarius:Dossier#name`) == $name).singleElement(), " + leaving + ", " + marks
+			+ ", $sameSender)", document, dossier, sameSender);
+	}
+
 	private void dossierFor(TLObject document, String name, int mark, boolean sameSender) {
 		change("""
 			d -> name -> mark -> sameSender -> scriniariusDossierFor($d, $name, null,

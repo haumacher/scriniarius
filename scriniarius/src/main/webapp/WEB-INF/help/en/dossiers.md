@@ -52,6 +52,19 @@ and in the inbox.
 The invoice for a new roof belongs to the house and to the tax year. So a document can be in several dossiers. It is
 still one document: a correction shows everywhere. Select the document, press *Edit* and choose the *Dossiers*.
 
+*Assign to a dossier* at the document is quicker, see
+[Assigning to a dossier you have](doc:filing#assigning-to-a-dossier-you-have).
+
+## Dragging documents
+
+At the very top of the tree is the *Inbox* with the number of its documents. Select it, and you see on the right what is in no
+dossier yet. With the mouse, drag a document out of the list
+
+- **onto a dossier:** it goes there, and you can let the dossier learn a mark at once. It is taken out of the dossier shown up to
+  now; clear *Take it out there* if it is to be in both. Dossiers you are not looking at keep it in any case.
+- **onto the inbox:** it leaves all its dossiers. If it still fits a mark of a dossier, it goes back there the next time the inbox
+  is filed again; change the mark then.
+
 ## Handing a dossier over
 
 Choose *Export as ZIP* in the menu *More* above the documents, for your tax adviser for example. You get one file with

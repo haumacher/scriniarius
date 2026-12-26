@@ -347,6 +347,8 @@ entries: scriniariusDistinctNames($rows
 				/>
 			</columns>
 			<rows>$rows</rows>
+			<!-- Dropped on a dossier of dossiers.view.xml. -->
+			<drag kind="document"/>
 		</table>
 	</panel>
 </view>

@@ -2,7 +2,7 @@
 
 <!--
 	The dialog creating a dossier for the document in the "model" channel: which of its numbers, or its
-	correspondent, is the mark of the dossier. Every document of the inbox with that mark follows.
+	correspondent, are the marks of the dossier. Every document of the inbox with one of them follows.
 
 	The opener starts the reading of the numbers on the "search" channel, right after opening the dialog.
 -->
@@ -19,11 +19,6 @@
 		/>
 		<channel name="sameSender"
 			init="false"
-		/>
-		<!-- Whether the correspondent can be asked for in addition: a number is chosen. -->
-		<derived-channel name="combinable"
-			expr="$chosen != null and $chosen.get(`scriniarius:FoundMark#number`) != null and $model.get(`scriniarius:Document#correspondent`) != null"
-			inputs="chosen, model"
 		/>
 	</channels>
 	<window width="720px">
@@ -60,69 +55,28 @@
 				</fields>
 				<text>
 					<label>
-						<en>What do all documents of the dossier have in common?</en>
-						<de>Was haben alle Dokumente der Akte gemeinsam?</de>
+						<en>What does the dossier know its documents by? One of the chosen marks is enough.</en>
+						<de>Woran erkennt die Akte ihre Dokumente? Eines der gewählten Kennzeichen genügt.</de>
 					</label>
 				</text>
-				<visible-if
-					expr="jobIsRunning($search)"
-					input="search"
-				>
-					<text>
-						<label>
-							<en>The numbers of the document are being read …</en>
-							<de>Die Nummern des Dokuments werden gelesen …</de>
-						</label>
-					</text>
-				</visible-if>
-				<visible-if
-					expr="jobIsRunning($search) or jobStatus($search) == 'failed'"
-					input="search"
-				>
-					<job-status
-						closable="false"
-						input="search"
+				<view-ref view="scriniarius/found-marks.view.xml">
+					<bind
+						channel="document"
+						to="model"
 					/>
-				</visible-if>
-				<visible-if
-					expr="jobStatus($search) == 'completed'"
-					input="search"
-				>
-					<table
-						inputs="search"
-						selection="chosen"
-						types="scriniarius:FoundMark"
-					>
-						<columns>
-							<column attribute="label"
-								width="260"
-							/>
-							<column attribute="value"
-								width="240"
-							/>
-							<column attribute="documents"
-								width="110"
-							/>
-						</columns>
-						<rows>$search.jobResult()</rows>
-					</table>
-				</visible-if>
-				<visible-if
-					expr="$combinable"
-					input="combinable"
-				>
-					<fields max-columns="1">
-						<value-input
-							type="tl.core:Boolean"
-							value="sameSender"
-						>
-							<label>
-								<en>Only from the same correspondent</en>
-								<de>Nur vom selben Korrespondenten</de>
-							</label>
-						</value-input>
-					</fields>
-				</visible-if>
+					<bind
+						channel="search"
+						to="search"
+					/>
+					<bind
+						channel="chosen"
+						to="chosen"
+					/>
+					<bind
+						channel="sameSender"
+						to="sameSender"
+					/>
+				</view-ref>
 			</stack>
 		</inset>
 		<actions>
@@ -146,7 +100,7 @@
 						<de>Anlegen</de>
 					</label>
 					<executability>
-						<disabled-if expr="if($name == null or $name.trim() == '', #('Enter a name.'@en, 'Geben Sie einen Namen ein.'@de), if($chosen == null, #('Choose what the documents have in common.'@en, 'Wählen Sie, was die Dokumente gemeinsam haben.'@de), null))"/>
+						<disabled-if expr="if($name == null or $name.trim() == '', #('Enter a name.'@en, 'Geben Sie einen Namen ein.'@de), if($chosen.isEmpty(), #('Choose at least one mark.'@en, 'Wählen Sie mindestens ein Kennzeichen.'@de), null))"/>
 					</executability>
 					<with-transaction>
 						<commitMessage>

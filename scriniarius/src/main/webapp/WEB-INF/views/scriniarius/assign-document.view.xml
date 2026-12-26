@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog putting the document in the "model" channel into the dossier in the "dossier" channel. It
+	stays in its other dossiers, too, or leaves those of the "from" channel - a dossier with what is below
+	it - or, without one, all others. The dossier can learn marks of the document: every document of the
+	inbox with one of them follows.
+
+	The opener starts the reading of the numbers on the "search" channel, right after opening the dialog.
+-->
+<view>
+	<channels>
+		<channel name="model"/>
+		<channel name="search"/>
+		<channel name="dossier"/>
+		<channel name="from"/>
+		<channel name="leave"
+			init="false"
+		/>
+		<!-- A new reading leaves nothing chosen. -->
+		<channel name="chosen"
+			init="null"
+			inputs="search"
+		/>
+		<channel name="sameSender"
+			init="false"
+		/>
+		<!-- The dossiers the document can leave. -->
+		<derived-channel name="former"
+			inputs="model, from, dossier"
+		>
+			<expr><![CDATA[{
+	below = if($from == null, null, $from.recursion(d -> $d.get(`scriniarius:Dossier#children`)).toSet());
+	$model.get(`scriniarius:Document#dossiers`).filter(d -> $d != $dossier && ($below == null || $below.containsElement($d)));
+}]]></expr>
+		</derived-channel>
+	</channels>
+	<window width="720px">
+		<title>
+			<en>Assign the document to a dossier</en>
+			<de>Dokument einer Akte zuordnen</de>
+		</title>
+		<inset>
+			<stack gap="default">
+				<fields max-columns="1">
+					<value-input
+						mandatory="true"
+						type="scriniarius:Dossier"
+						value="dossier"
+					>
+						<label>
+							<en>Dossier</en>
+							<de>Akte</de>
+						</label>
+						<inputs>
+							<input channel="model"/>
+						</inputs>
+						<options>all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#area`) == $model.get(`scriniarius:Document#area`)).sort((d -> $d.get(`scriniarius:Dossier#path`)).comparator())</options>
+					</value-input>
+				</fields>
+				<visible-if
+					expr="!$former.isEmpty()"
+					input="former"
+				>
+					<fields max-columns="1">
+						<value-input
+							multiple="true"
+							readonly="true"
+							type="scriniarius:Dossier"
+							value="former"
+						>
+							<label>
+								<en>Up to now in</en>
+								<de>Bisher in</de>
+							</label>
+						</value-input>
+						<value-input
+							type="tl.core:Boolean"
+							value="leave"
+						>
+							<label>
+								<en>Take it out there</en>
+								<de>Dort herausnehmen</de>
+							</label>
+						</value-input>
+					</fields>
+				</visible-if>
+				<text>
+					<label>
+						<en>Should the dossier know such documents by itself in future? Then choose what it knows them by. One of the chosen marks is enough.</en>
+						<de>Soll die Akte solche Dokumente künftig von selbst erkennen? Dann wählen Sie, woran. Eines der gewählten Kennzeichen genügt.</de>
+					</label>
+				</text>
+				<view-ref view="scriniarius/found-marks.view.xml">
+					<bind
+						channel="document"
+						to="model"
+					/>
+					<bind
+						channel="search"
+						to="search"
+					/>
+					<bind
+						channel="chosen"
+						to="chosen"
+					/>
+					<bind
+						channel="sameSender"
+						to="sameSender"
+					/>
+				</view-ref>
+			</stack>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button appearance="primary">
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-check-lg"
+					inputs="model, dossier, former, leave, chosen, sameSender"
+				>
+					<label>
+						<en>Assign</en>
+						<de>Zuordnen</de>
+					</label>
+					<executability>
+						<disabled-if expr="if($dossier == null, #('Choose a dossier.'@en, 'Wählen Sie eine Akte.'@de), null)"/>
+					</executability>
+					<with-transaction>
+						<commitMessage>
+							<en>Assigned a document to a dossier.</en>
+							<de>Dokument einer Akte zugeordnet.</de>
+						</commitMessage>
+						<execute-script function="scriniariusAssignTo($model, $dossier, if($leave == true, $former, []), $chosen, $sameSender)"/>
+						<with-result as="assigned">
+							<!-- In a transaction of its own: the filing knows only the marks that are stored. -->
+							<if test="!$chosen.isEmpty()">
+								<then>
+									<with-transaction>
+										<commitMessage>
+											<en>Filed the documents that fit the new marks.</en>
+											<de>Zu den neuen Kennzeichen passende Dokumente abgelegt.</de>
+										</commitMessage>
+										<execute-script function="scriniariusPlaceAll(scriniariusInbox($dossier.get(`scriniarius:Dossier#area`)))"/>
+									</with-transaction>
+								</then>
+							</if>
+							<close-dialog/>
+							<notify expr="#('Documents in the dossier &quot;{0}&quot;: {1}'@en, 'Dokumente in der Akte „{0}“: {1}'@de).fill(label($dossier), $dossier.get(`scriniarius:Dossier#documents`).size())"/>
+						</with-result>
+					</with-transaction>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

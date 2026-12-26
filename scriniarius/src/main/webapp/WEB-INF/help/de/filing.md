@@ -38,13 +38,23 @@ Kommen noch mehr Dokumente dieser Art, legen Sie eine Akte dafür an: Wählen Si
 
 1. Geben Sie einen *Namen* ein. Mit *Teil von* wählen Sie die Akte, zu der die neue gehört.
 2. Die Tabelle zeigt die Nummern, die das Dokument nennt, etwa eine Kundennummer oder eine Vertragsnummer, und seinen
-   Korrespondenten. *Dokumente* sagt, auf wie vielen Dokumenten sie stehen. Wählen Sie, was alle Dokumente der Akte gemeinsam
-   haben. Eine Rechnungsnummer steht nur auf diesem einen, eine Kundennummer vielleicht auf zu vielen.
+   Korrespondenten. *Dokumente* sagt, auf wie vielen Dokumenten sie stehen. Setzen Sie den Haken bei allem, woran die Akte ihre
+   Dokumente erkennen soll; eines davon genügt dann. Eine Rechnungsnummer steht nur auf diesem einen, eine Kundennummer
+   vielleicht auf zu vielen.
 3. Schreiben auch andere diese Nummer, zum Beispiel Ihre Bank, setzen Sie den Haken bei *Nur vom selben Korrespondenten*.
 4. Drücken Sie *Anlegen*. Alle passenden Dokumente des Eingangs kommen in die Akte, und jedes spätere auch.
 
-Ein einzelnes Dokument legen Sie von Hand in eine Akte: Drücken Sie *Bearbeiten*, wählen Sie eine oder mehrere *Akten* und drücken
-Sie *Speichern*.
+## Einer vorhandenen Akte zuordnen
+
+Gibt es die Akte schon, drücken Sie am Dokument *Akte zuordnen* und wählen die Akte. Oder ziehen Sie das Dokument auf der Seite
+[*Akten*](doc:dossiers#dokumente-ziehen) auf die Akte.
+
+- **Damit die Akte solche Dokumente künftig selbst erkennt,** setzen Sie den Haken bei einer oder mehreren Nummern oder beim
+  Korrespondenten. Sie werden zu [Kennzeichen](doc:dossiers#kennzeichen) der Akte, und passende Dokumente des Eingangs kommen gleich
+  mit. Ohne Haken wird nur dieses eine Dokument zugeordnet; auf die Nummern müssen Sie dann nicht warten.
+- **Liegt das Dokument schon in einer Akte,** bleibt es auch dort. Soll es umziehen, setzen Sie den Haken bei *Dort herausnehmen*.
+
+Ein Dokument, das Sie selbst zugeordnet haben, bleibt in allen seinen Akten, auch wenn Sie später *Erneut ablegen* wählen.
 
 ## Ein Datum war nicht lesbar
 
