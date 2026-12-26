@@ -1,0 +1,211 @@
+/*
+ * Copyright (c) 2026 Bernhard Haumacher
+ */
+package de.haumacher.scriniarius;
+
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import junit.framework.Test;
+
+import test.com.top_logic.basic.BasicTestCase;
+
+import com.top_logic.ai.core.provider.ScriptedModel.Reply;
+import com.top_logic.ai.core.provider.ScriptedProvider;
+import com.top_logic.ai.core.execution.model.AgentFile;
+import com.top_logic.basic.IdentifierUtil;
+import com.top_logic.basic.io.binary.BinaryDataFactory;
+import com.top_logic.knowledge.service.HistoryUtils;
+import com.top_logic.knowledge.service.PersistencyLayer;
+import com.top_logic.knowledge.service.Transaction;
+import com.top_logic.knowledge.wrap.person.Person;
+import com.top_logic.model.TLObject;
+import com.top_logic.util.TLContextManager;
+
+import de.haumacher.scriniarius.webdav.WebDavService;
+
+/**
+ * The tool {@code addDocument}, with which a client of the MCP endpoint adds a file it has uploaded.
+ */
+public class TestAddDocument extends BasicTestCase {
+
+	private Person _user;
+
+	@Override
+	protected void setUp() throws Exception {
+		super.setUp();
+		ScriptedProvider.install((request, turn) -> Reply.text(request.tools().isEmpty()
+			? "{\"title\": \"Read by the model\", \"kind\": \"letter\", \"text\": \"Some text\"}"
+			: "{\"dossiers\": [], \"tags\": [], \"persons\": []}"));
+		_user = FilingFixture.account("add-document-user");
+		HistoryUtils.updateSessionRevision();
+		FilingFixture.clearArchive();
+	}
+
+	@Override
+	protected void tearDown() throws Exception {
+		awaitRead();
+		super.tearDown();
+	}
+
+	/** With one area, the file alone is enough: the document is in the inbox and is read. */
+	public void testAddToInbox() throws Exception {
+		String answer = add(Map.of("file", file("letter.pdf", "One")));
+
+		assertTrue(answer, answer.replace(" ", "").contains("\"created\":true"));
+		awaitRead();
+		assertEquals(List.of("Read by the model"), documents("$d.get(`scriniarius:Document#name`)"));
+		assertEquals(List.of(_user), documents("$d.get(`scriniarius:Document#owner`)"));
+		assertEquals(List.of("application/pdf"), documents("binaryContentType($d.get(`scriniarius:Document#file`))"));
+	}
+
+	/** In a given dossier the document stays, in the area of that dossier. */
+	public void testAddToDossier() throws Exception {
+		TLObject other = FilingFixture.area("Other");
+		FilingFixture.dossiers(other, List.of("Letters"));
+
+		String answer = add(Map.of("file", file("letter.pdf", "Two"), "dossier", id(dossier("Letters"))));
+
+		assertTrue(answer, answer.replace(" ", "").contains("\"created\":true"));
+		awaitRead();
+		assertEquals(List.of("Other: Letters"), documents(
+			"$d.get(`scriniarius:Document#area`).get(`scriniarius:Area#name`) + \": \""
+				+ " + $d.get(`scriniarius:Document#dossiers`).map(x -> $x.get(`scriniarius:Dossier#name`)).join(\", \")"));
+	}
+
+	/** A file the area has creates nothing; the document gets the given dossier. */
+	public void testSameFileAgain() throws Exception {
+		FilingFixture.dossiers(List.of("Letters"));
+		add(Map.of("file", file("letter.pdf", "Three")));
+		awaitRead();
+		int requests = ScriptedProvider.requests().size();
+
+		String answer = add(Map.of("file", file("copy.pdf", "Three"), "dossier", id(dossier("Letters"))));
+
+		assertTrue(answer, answer.replace(" ", "").contains("\"created\":false"));
+		assertEquals(List.of("Letters"),
+			documents("$d.get(`scriniarius:Document#dossiers`).map(x -> $x.get(`scriniarius:Dossier#name`)).join(\", \")"));
+		assertEquals("It is not read again.", requests, ScriptedProvider.requests().size());
+	}
+
+	/** Of several areas none is chosen silently. */
+	public void testSeveralAreas() throws Exception {
+		TLObject other = FilingFixture.area("Other");
+		String file = file("letter.pdf", "Four");
+
+		String refused = add(Map.of("file", file));
+		assertTrue(refused, refused.contains("Archiv, Other"));
+		assertEquals(List.of(), documents("$d"));
+
+		add(Map.of("file", file, "area", id(other)));
+		assertEquals(List.of("Other"), documents("$d.get(`scriniarius:Document#area`).get(`scriniarius:Area#name`)"));
+	}
+
+	/** An area and a dossier of another one contradict each other. */
+	public void testDossierOfAnotherArea() throws Exception {
+		TLObject other = FilingFixture.area("Other");
+		FilingFixture.dossiers(List.of("Letters"));
+
+		String answer = add(Map.of("file", file("letter.pdf", "Five"), "area", id(other), "dossier", id(dossier("Letters"))));
+
+		assertTrue(answer, answer.contains("another area") || answer.contains("anderen Bereich"));
+
+		assertEquals(List.of(), documents("$d"));
+	}
+
+	/** Nothing gets into an area the account may not access. */
+	public void testForeignArea() throws Exception {
+		TLObject foreign = FilingFixture.area("Private", FilingFixture.account("add-document-member"));
+
+		String answer = add(Map.of("file", file("letter.pdf", "Six"), "area", id(foreign)));
+
+		assertTrue(answer, answer.contains("the arguments do not fit"));
+		assertFalse(answer, answer.contains("Private"));
+
+		assertEquals(List.of(), documents("$d"));
+	}
+
+	/** Only a PDF or an image becomes a document. */
+	public void testOtherType() throws Exception {
+		String answer = add(Map.of("file", file("notes.txt", "Seven")));
+
+		assertTrue(answer, answer.contains("PDF"));
+		assertEquals(List.of(), documents("$d"));
+	}
+
+	/** What is rolled back is not read, as after the dry run of a change. */
+	public void testNotReadAfterRollback() throws Exception {
+		add(Map.of("file", file("letter.pdf", "Eight")));
+		awaitRead();
+		FilingFixture.change(_user, "all(`scriniarius:Document`).foreach(d -> "
+			+ "$d.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`))");
+		int requests = ScriptedProvider.requests().size();
+
+		TLContextManager.inPersonContext(_user, () -> {
+			try (Transaction tx = PersistencyLayer.getKnowledgeBase().beginTransaction()) {
+				FilingFixture.run(_user, "all(`scriniarius:Document`).foreach(d -> webdavProcess($d))");
+				tx.rollback();
+			}
+		});
+		Thread.sleep(200);
+		assertEquals(requests, ScriptedProvider.requests().size());
+
+		// Committed, and also without a surrounding transaction, it is read.
+		FilingFixture.run(_user, "all(`scriniarius:Document`).foreach(d -> webdavProcess($d))");
+		awaitRead();
+		assertTrue(ScriptedProvider.requests().size() > requests);
+	}
+
+	private String add(Map<String, Object> arguments) {
+		HistoryUtils.updateSessionRevision();
+		String answer = (String) FilingFixture.change(_user, "tool -> arguments -> aiCallTool($tool, $arguments)",
+			"scriniarius.addDocument", new HashMap<>(arguments));
+		HistoryUtils.updateSessionRevision();
+		return answer;
+	}
+
+	/** The id of a file the user has uploaded. */
+	private String file(String name, String text) {
+		return TLContextManager.inPersonContext(_user, () -> {
+			try (Transaction tx = PersistencyLayer.getKnowledgeBase().beginTransaction()) {
+				AgentFile file = AgentFile.create(_user, name,
+					BinaryDataFactory.createBinaryData(FilingFixture.pdf(text),
+						name.endsWith(".pdf") ? "application/pdf" : "text/plain", name),
+					new Date(System.currentTimeMillis() + 3_600_000));
+				tx.commit();
+				return id(file);
+			}
+		});
+	}
+
+	private static String id(TLObject object) {
+		return object.tTable().getName() + ":" + IdentifierUtil.toExternalForm(object.tIdLocal());
+	}
+
+	private static TLObject dossier(String name) {
+		HistoryUtils.updateSessionRevision();
+		return (TLObject) FilingFixture.eval(FilingFixture.root(),
+			"name -> all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#name`) == $name).singleElement()", name);
+	}
+
+	private static List<?> documents(String value) {
+		HistoryUtils.updateSessionRevision();
+		return (List<?>) FilingFixture.eval(FilingFixture.root(),
+			"all(`scriniarius:Document`).map(d -> " + value + ").toList()");
+	}
+
+	private static void awaitRead() throws Exception {
+		long end = System.currentTimeMillis() + 20_000;
+		while (documents("$d.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`").contains(Boolean.TRUE)) {
+			assertTrue("The documents are read.", System.currentTimeMillis() < end);
+			Thread.sleep(10);
+		}
+	}
+
+	/** The services of the filing, and the file access, which reads the documents. */
+	public static Test suite() {
+		return FilingFixture.suite(TestAddDocument.class, WebDavService.Module.INSTANCE);
+	}
+}

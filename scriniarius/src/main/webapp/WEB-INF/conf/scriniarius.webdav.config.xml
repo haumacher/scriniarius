@@ -84,24 +84,8 @@
   dossier = if($folder.instanceOf(`scriniarius:Dossier`), $folder, null);
   inbox = if($folder == null || $dossier != null, false, $folder["id"] == "inbox");
   if($dossier == null && !$inbox, throw(#('Put the file into a dossier or into the inbox.'@en, 'Legen Sie die Datei in eine Akte oder in den Eingang.'@de)));
-  type = binaryContentType($content);
-  if($type != "application/pdf" && $type.split("/", false, -1)[0] != "image", throw(#('The archive takes PDF files and images only.'@en, 'Das Archiv nimmt nur PDF-Dateien und Bilder.'@de)));
   area = if($dossier != null, $dossier.get(`scriniarius:Dossier#area`), $folder["area"]);
-  existing = scriniariusExisting($area, $content);
-  if($existing != null, {
-    if($dossier != null, $existing.set(`scriniarius:Document#dossiers`, concat($existing.get(`scriniarius:Document#dossiers`), [$dossier]).toSet()));
-    $existing;
-  }, {
-    doc = new(`scriniarius:Document`);
-    $doc.set(`scriniarius:Document#area`, $area);
-    if(!$byUser, $doc.set(`scriniarius:Document#owner`, null));
-    $doc.set(`scriniarius:Document#name`, regex("\\.[A-Za-z0-9]{1,8}$").regexReplace($name, ""));
-    $doc.set(`scriniarius:Document#file`, $content);
-    $doc.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint($content));
-    $doc.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
-    if($dossier != null, $doc.set(`scriniarius:Document#dossiers`, [$dossier]));
-    $doc;
-  });
+  scriniariusAddFile($area, $dossier, $name, $content, $byUser);
 }]]></create-file>
 				<write-file><![CDATA[node -> content -> {
   if(!$node.instanceOf(`scriniarius:Document`), throw(#('Only the file of a document can be replaced.'@en, 'Nur die Datei eines Dokuments lässt sich ersetzen.'@de)));

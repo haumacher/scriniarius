@@ -22,8 +22,10 @@ import com.top_logic.base.discovery.DiscoveryContext;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.basic.config.annotation.Label;
+import com.top_logic.basic.config.annotation.Mandatory;
 import com.top_logic.element.accesstoken.AccessTokens;
 import com.top_logic.knowledge.wrap.person.Person;
+import com.top_logic.model.TLObject;
 import com.top_logic.model.search.expr.config.operations.ScriptPrefix;
 import com.top_logic.model.search.expr.config.operations.TLScriptFunctions;
 import com.top_logic.util.Resources;
@@ -202,6 +204,33 @@ public class WebDavFunctions extends TLScriptFunctions {
 		result.put(USER_KEY, account.getName());
 		result.put(TOKEN_KEY, token);
 		return result;
+	}
+
+	/**
+	 * Lets the application do the work on an object that it does on a file a file manager added, e.g.
+	 * read it.
+	 *
+	 * <p>
+	 * The work takes time. It starts in the background once the current transaction is committed, and
+	 * not at all if that is rolled back. The function does not wait for it.
+	 * </p>
+	 *
+	 * <p>
+	 * Example: <code>webdavProcess($document)</code>
+	 * </p>
+	 *
+	 * @param object
+	 *        The object to work on.
+	 * @return The given object.
+	 */
+	@Label("Process an object in the background")
+	public static TLObject process(@Mandatory TLObject object) {
+		WebDavService service = WebDavService.getInstance();
+		if (service == null) {
+			throw new TopLogicException(I18NConstants.ERROR_OFF);
+		}
+		service.processAfterCommit(object);
+		return object;
 	}
 
 	/**
