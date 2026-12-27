@@ -31,9 +31,12 @@ feeder.
 
 ## Adding a page
 
-Is a page missing from a scanned document? Put it into the scanner, select the document and press *Add
-page*. The page is added at the end, and the document is read again. The command is there for documents that were
-scanned here, not for uploaded files.
+Is a page missing from a document? Put it into the scanner, select the document and press *Add page*. The page is
+added at the end, and the document is read again. It does not matter whether the document was scanned or uploaded; a
+picture becomes a PDF file with it.
+
+If the pages are in the wrong order or upside down, or if several papers ended up in one document, see
+[Editing pages](doc:documents#editing-pages).
 
 ## Straight into a dossier
 

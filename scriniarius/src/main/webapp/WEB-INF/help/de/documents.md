@@ -1,5 +1,5 @@
 ---
-description: Die Seite Suche - Dokumente nach ihrem Inhalt finden, ihre Angaben berichtigen, die Datei herunterladen und ein Dokument löschen.
+description: Die Seite Suche - Dokumente nach ihrem Inhalt finden, ihre Angaben berichtigen, die Datei herunterladen, ihre Seiten bearbeiten und ein Dokument löschen.
 order: 30
 ---
 
@@ -41,6 +41,28 @@ Vertrags, eines Zählers, der Rechnung. Sie werden beim Einlesen erfasst. *Neue 
 
 Fehlt eine Nummer oder wurde sie falsch gelesen, tragen Sie sie mit *Bearbeiten* ein. Die Ablage findet ein Dokument über die
 Nummern dieser Liste ebenso wie über seinen Text.
+
+## Seiten bearbeiten
+
+*Seiten bearbeiten* im Menü *Mehr* des Dokuments zeigt kleine Bilder aller Seiten. Unter jeder Seite stehen Schaltflächen:
+
+- *Nach vorn* und *Nach hinten* ändern die Reihenfolge.
+- *Drehen* dreht die Seite um ein Viertel im Uhrzeigersinn.
+- *Neues Dokument ab hier* macht aus dieser und den folgenden Seiten ein eigenes Dokument. Drücken Sie noch einmal, um das
+  zurückzunehmen.
+- *Löschen* entfernt die Seite. In jedem Dokument muss mindestens eine Seite bleiben.
+
+Geändert wird erst etwas, wenn Sie *Speichern* drücken. Haben Sie Seiten gelöscht, werden Sie vorher gefragt: Die Datei, wie sie
+vorher war, wird **nicht aufgehoben**.
+
+Nach dem Drehen, Verschieben und Löschen bleiben die Angaben zum Dokument, wie sie sind. Soll es neu gelesen werden, wählen Sie
+*Erneut lesen*. Haben Sie aus einem Dokument mehrere gemacht, bleibt der erste Teil das bisherige Dokument. Die anderen sind neue
+Dokumente in denselben Akten, und alle werden neu gelesen.
+
+Ein Bild zählt als Dokument mit einer Seite. Speichern Sie eine Änderung, wird daraus eine PDF-Datei.
+
+Den Befehl gibt es nicht, solange das Dokument gelesen wird oder seine Angaben bearbeitet werden. Die Seiten einer PDF-Datei, die
+digital signiert, mit einem Passwort geschützt oder beschädigt ist, lassen sich nicht ändern; eine Meldung sagt es.
 
 ## Verschieben und löschen
 

@@ -1,5 +1,5 @@
 ---
-description: The page Search - finding documents by what they say, correcting their data, downloading the file and deleting a document.
+description: The page Search - finding documents by what they say, correcting their data, downloading the file, editing its pages and deleting a document.
 order: 30
 ---
 
@@ -40,6 +40,27 @@ meter, the invoice. They are read with the document. *New dossier* and *Assign t
 
 If a number is missing or was read wrongly, enter it with *Edit*. The filing finds a document by the numbers in this list as well
 as by its text.
+
+## Editing pages
+
+*Edit pages* in the menu *More* of the document shows small pictures of all its pages. Under each page there are buttons:
+
+- *Move earlier* and *Move later* change the order.
+- *Rotate* turns the page clockwise by a quarter.
+- *New document from here* makes a document of its own of this page and those that follow. Press it again to undo that.
+- *Delete* removes the page. At least one page has to stay in each document.
+
+Nothing is changed before you press *Save*. If you have deleted pages, you are asked first: the file as it was before is
+**not kept**.
+
+After rotating, moving and deleting, the data of the document stay as they are. To have it read again, choose *Read again*.
+If you have made several documents of one, the first part stays the document it was. The others are new documents in the
+same dossiers, and all of them are read again.
+
+A picture counts as a document with one page. When you save a change, it becomes a PDF file.
+
+The command is not available while the document is being read or its data are being edited. The pages of a PDF file that is
+digitally signed, protected by a password or damaged cannot be changed; a message says so.
 
 ## Moving and deleting
 

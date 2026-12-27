@@ -12,6 +12,7 @@ a contract.
 
 - **Scan and upload.** One page, a whole stack from a document feeder as one document, or a pile of
   separate papers in one go.
+- **Put pages right.** Turn, move or delete the pages of a document, or make several documents of one.
 - **Find things again.** The search looks at what a document says, not only at its title: by words and,
   with the language model for the search installed, by meaning.
 - **Ask the assistant.** The button in the corner of every page opens it. It knows what you have open:
