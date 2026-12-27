@@ -12,6 +12,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 
@@ -370,9 +372,26 @@ public class TestElectronicInvoices extends BasicTestCase {
 		assertEquals(before, note(read));
 		assertEquals("[Seller name]", correspondent(waiting, "name"));
 
-		// While they are read again.
-		change("ds -> $ds.foreach(d -> scriniariusReadAgain($d))", all);
-		assertEquals(3.0, change("ds -> scriniariusDeleteAll($ds)['number']", all));
+		// While the language model is asked about the first one, and the others wait.
+		CountDownLatch asked = new CountDownLatch(1);
+		CountDownLatch deleted = new CountDownLatch(1);
+		ScriptedProvider.install((request, turn) -> {
+			asked.countDown();
+			try {
+				deleted.await();
+			} catch (InterruptedException ex) {
+				throw new IllegalStateException("The connection was closed.", ex);
+			}
+			return Reply.text(answer(request));
+		});
+		try {
+			change("ds -> $ds.foreach(d -> scriniariusReadAgain($d))", all);
+			assertTrue("The language model is asked.", asked.await(20, TimeUnit.SECONDS));
+			HistoryUtils.updateSessionRevision();
+			assertEquals(3.0, change("ds -> scriniariusDeleteAll($ds)['number']", all));
+		} finally {
+			deleted.countDown();
+		}
 		FilingFixture.awaitRead();
 		assertEquals(1, count());
 	}
