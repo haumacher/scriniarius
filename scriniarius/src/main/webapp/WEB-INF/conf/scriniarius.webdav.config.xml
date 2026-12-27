@@ -28,7 +28,8 @@
 	  the inbox. A file the area already
 	  has creates nothing: the document it is gets the dossier as a further one. "Added by" stays
 	  empty for a file that no user has put there.
-	- "write-file": new content replaces the file of a document.
+	- "write-file": new content replaces the file of a document. It has to be a PDF or image as well
+	  (scriniariusCheckFile).
 	- "create-folder": a dossier, in a dossier or as a top one.
 	- "move": a document goes from the one dossier to the other, keeping its further dossiers; into
 	  the inbox it leaves all its dossiers and is filed anew. A dossier gets another parent. Nothing
@@ -94,6 +95,7 @@
 }]]></create-file>
 				<write-file><![CDATA[node -> content -> {
   if(!$node.instanceOf(`scriniarius:Document`), throw(#('Only the file of a document can be replaced.'@en, 'Nur die Datei eines Dokuments lässt sich ersetzen.'@de)));
+  scriniariusCheckFile($content);
   $node.set(`scriniarius:Document#file`, $content);
   $node.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint($content));
 }]]></write-file>
