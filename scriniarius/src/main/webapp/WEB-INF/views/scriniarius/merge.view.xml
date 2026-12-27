@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog merging the correspondent or tag in the "model" channel into another one of its area,
+	which is written to "selection" then.
+-->
+<view>
+	<channels>
+		<channel name="model"/>
+		<channel name="selection"/>
+		<channel name="target"/>
+		<derived-channel name="effect"
+			expr="if($model == null, null, scriniariusMergeEffect($model))"
+			inputs="model"
+			observed-types="scriniarius:Document,scriniarius:Dossier,scriniarius:Mark"
+		/>
+		<derived-channel name="refusal"
+			expr="$effect[&quot;refusal&quot;]"
+			inputs="effect"
+		/>
+		<derived-channel name="numbers"
+			inputs="model, effect"
+		>
+			<expr><![CDATA[if($effect == null, null, if($model.instanceOf(`scriniarius:Tag`),
+	#('Documents that move: {0}'@en, 'Dokumente, die übergehen: {0}'@de).fill($effect["documents"]),
+	#('Documents that move: {0}. Dossiers whose marks move: {1}.'@en, 'Dokumente, die übergehen: {0}. Akten, deren Kennzeichen übergehen: {1}.'@de).fill($effect["documents"], $effect["dossiers"])))]]></expr>
+		</derived-channel>
+		<derived-channel name="outcome"
+			inputs="model, target"
+		>
+			<expr><![CDATA[if($model == null || $target == null, null,
+	#('"{1}" stays. "{0}" is deleted, and its name is kept under "Also known as". This cannot be undone.'@en, '„{1}“ bleibt. „{0}“ wird gelöscht, der Name bleibt unter „Auch bekannt als“ erhalten. Das lässt sich nicht rückgängig machen.'@de).fill(label($model), label($target)))]]></expr>
+		</derived-channel>
+	</channels>
+	<window width="560px">
+		<title>
+			<en>Merge into ...</en>
+			<de>Zusammenführen mit ...</de>
+		</title>
+		<inset>
+			<switch input="refusal">
+				<case test="$refusal != null">
+					<text input="refusal"/>
+				</case>
+				<default>
+					<stack gap="default">
+						<value-input
+							mandatory="true"
+							type="tl.model:TLObject"
+							value="target"
+						>
+							<label>
+								<en>The one that stays</en>
+								<de>Bleiben soll</de>
+							</label>
+							<inputs>
+								<input channel="model"/>
+							</inputs>
+							<options><![CDATA[if($model == null, [], if($model.instanceOf(`scriniarius:Tag`),
+	$model.get(`scriniarius:Tag#area`).get(`scriniarius:Area#tags`),
+	$model.get(`scriniarius:Correspondent#area`).get(`scriniarius:Area#correspondents`))
+	.filter(x -> $x != $model).sort((x -> label($x)).comparator()))]]></options>
+						</value-input>
+						<text input="numbers"/>
+						<text input="outcome"/>
+					</stack>
+				</default>
+			</switch>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button appearance="primary">
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-sign-merge-right"
+					inputs="target, model, refusal"
+				>
+					<label>
+						<en>Merge</en>
+						<de>Zusammenführen</de>
+					</label>
+					<executability>
+						<visible-if expr="$refusal == null"/>
+						<disabled-if expr="if($target == null, #('Choose the one that stays.'@en, 'Wählen Sie, was bleiben soll.'@de), null)"/>
+					</executability>
+					<with-transaction>
+						<commitMessage>
+							<en>Merged into "{0}".</en>
+							<de>Zusammengeführt mit „{0}“.</de>
+						</commitMessage>
+						<execute-script function="scriniariusMerge($model, $target)"/>
+						<with-result as="kept">
+							<write-channel name="selection"/>
+							<close-dialog/>
+						</with-result>
+					</with-transaction>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

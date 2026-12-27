@@ -1,5 +1,5 @@
 ---
-description: The page Correspondents - who your documents come from, creating a correspondent, correcting its name and deleting it.
+description: The page Correspondents - who your documents come from, creating a correspondent, correcting its name, merging two into one and deleting one.
 order: 70
 ---
 
@@ -16,7 +16,27 @@ address yet, it gets the one in the document; an address that is there is never 
 
 To correct a name, select the correspondent, press *Edit*, then *Save*. All its documents show the new name.
 
-If the same sender is there twice, give its documents the correspondent you want to keep, and delete the other one.
+## Further names
+
+*Also known as* holds further names of the same sender, such as "Phone" for "Phone Ltd." The filing gives a document with
+such a name to this correspondent, instead of creating a new one. Upper and lower case make no difference. To enter one, press
+*Edit*, then the plus sign below the names. A further name belongs to one correspondent only. If it is taken, a message
+says by whom.
+
+## Merging two into one
+
+If the same sender is there twice, make one of the two:
+
+1. Select the one you do **not** want to keep, and press *Merge into ...*.
+2. Choose *The one that stays*. You see how many documents and dossiers are concerned.
+3. Press *Merge*. **This cannot be undone.**
+
+All documents and marks of the other one move to the one that stays, and the other one is deleted. Its name is kept under
+*Also known as*, so new documents with it are filed with the one that stays. The one that stays keeps its address, or gets that
+of the other one if it has none. The notes of both are kept.
+
+*Merge into ...* is not there while you edit, or if the area has no other correspondent. You cannot merge if you may not
+change one of the documents or dossiers concerned.
 
 ## Deleting
 

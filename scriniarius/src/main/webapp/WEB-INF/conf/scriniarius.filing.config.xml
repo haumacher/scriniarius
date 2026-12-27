@@ -36,8 +36,8 @@
 										<de>Korrespondenten und Schlagwörter finden</de>
 									</label>
 									<description>
-										<en>Finds the known correspondents and tags whose name contains all words of the query, whatever the case; a longer form of a word is found, too ("waterworks" finds "Waterwork"). Answers "correspondents" and "tags": the names, sorted, together at most 30; "more": whether there are more matches than the listed ones.</en>
-										<de>Findet die bekannten Korrespondenten und Schlagwörter, deren Name alle Wörter des Suchtexts enthält, unabhängig von Groß- und Kleinschreibung; auch eine längere Form eines Worts findet den Namen ("Stadtwerke" findet "Stadtwerk"). Antwortet mit "correspondents" und "tags": die Namen, sortiert, zusammen höchstens 30; "more": ob es mehr Treffer als die aufgelisteten gibt.</de>
+										<en>Finds the known correspondents and tags whose name, or one of whose further names, contains all words of the query, whatever the case; a longer form of a word is found, too ("waterworks" finds "Waterwork"). Answers "correspondents" and "tags": the names, also of those found by a further name, sorted, together at most 30; "more": whether there are more matches than the listed ones.</en>
+										<de>Findet die bekannten Korrespondenten und Schlagwörter, deren Name oder einer ihrer weiteren Namen alle Wörter des Suchtexts enthält, unabhängig von Groß- und Kleinschreibung; auch eine längere Form eines Worts findet den Namen ("Stadtwerke" findet "Stadtwerk"). Antwortet mit "correspondents" und "tags": die Namen, auch bei einem Treffer in einem weiteren Namen, sortiert, zusammen höchstens 30; "more": ob es mehr Treffer als die aufgelisteten gibt.</de>
 									</description>
 									<parameters>
 										<property name="query"
@@ -57,17 +57,20 @@
 									<implementation><![CDATA[{
   area = scriniariusFilingArea();
   words = $query.toLowerCase().split(separator: " ", trim: true).filter(word -> $word != "");
-  matching = names -> $names
-    .filter(name -> {
-      /* "Wasserwerke" finds "Wasserwerk", too: a name may be written in another form in a letter. */
-      nameWords = regex("[^\\p{L}\\p{N}]+").regexReplace($name.toLowerCase(), " ").split(separator: " ", trim: true);
-      $words.filter(word -> !$name.toLowerCase().stringContains($word)
-        && $nameWords.filter(other -> scriniariusSameWord($word, $other)).isEmpty()).isEmpty();
-    })
+  fits = name -> {
+    /* "Wasserwerke" finds "Wasserwerk", too: a name may be written in another form in a letter. */
+    nameWords = regex("[^\\p{L}\\p{N}]+").regexReplace($name.toLowerCase(), " ").split(separator: " ", trim: true);
+    $words.filter(word -> !$name.toLowerCase().stringContains($word)
+      && $nameWords.filter(other -> scriniariusSameWord($word, $other)).isEmpty()).isEmpty();
+  };
+  /* What is found by a further name is answered with its name. */
+  matching = known -> $known.map(x -> scriniariusNames($x))
+    .filter(names -> !$names.filter($fits).isEmpty())
+    .map(names -> $names.firstElement())
     .sort();
   first = list -> n -> if($list.size() > $n, $list.subList(0, $n), $list);
-  correspondents = $matching(all(`scriniarius:Correspondent`).filter(c -> $c.get(`scriniarius:Correspondent#area`) == $area).map(c -> $c.get(`scriniarius:Correspondent#name`)));
-  tags = $matching(all(`scriniarius:Tag`).filter(t -> $t.get(`scriniarius:Tag#area`) == $area).map(t -> $t.get(`scriniarius:Tag#name`)));
+  correspondents = $matching(all(`scriniarius:Correspondent`).filter(c -> $c.get(`scriniarius:Correspondent#area`) == $area));
+  tags = $matching(all(`scriniarius:Tag`).filter(t -> $t.get(`scriniarius:Tag#area`) == $area));
   /* Each list gets half of the 30 entries, and what the other one leaves. */
   shownTags = $first($tags, max(15, 30 - $correspondents.size()));
   shownCorrespondents = $first($correspondents, 30 - $shownTags.size());

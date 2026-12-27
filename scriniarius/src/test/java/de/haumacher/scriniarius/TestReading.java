@@ -252,6 +252,47 @@ public class TestReading extends BasicTestCase {
 		assertEquals(List.of("describe Scan", "assign", "describe Two pages", "assign"), _asked);
 	}
 
+	/** What a reading names was merged into another one meanwhile: the document gets the one that stays. */
+	public void testMergedWhileReading() throws Exception {
+		FilingFixture.correspondents(_area, List.of("Phone", "Phone Ltd."));
+		FilingFixture.tags(_area, List.of("bill", "invoice"));
+		Block block = new Block();
+		String answer = "{\"correspondent\": \"Phone\", \"tags\": [\"bill\"], \"persons\": []}";
+		ScriptedProvider.install((request, turn) -> {
+			if (request.messages().toString().contains(answer)) {
+				return Reply.text(answer);
+			}
+			if (request.tools().isEmpty()) {
+				return Reply.text(DESCRIPTION);
+			}
+			block.pass();
+			return Reply.text(answer);
+		});
+		TLObject document = document("Scan", "pending");
+		change("""
+			doc -> {
+			  $doc.set(`scriniarius:Document#correspondent`, all(`scriniarius:Correspondent`).filter(c -> label($c) == "Phone").singleElement());
+			  $doc.set(`scriniarius:Document#tags`, all(`scriniarius:Tag`).filter(t -> label($t) == "bill"));
+			}""", document);
+		FilingFixture.startReading();
+		block.awaitReached();
+		change("""
+			{
+			  correspondent = name -> all(`scriniarius:Correspondent`).filter(c -> label($c) == $name).singleElement();
+			  tag = name -> all(`scriniarius:Tag`).filter(t -> label($t) == $name).singleElement();
+			  scriniariusMerge($correspondent("Phone"), $correspondent("Phone Ltd."));
+			  scriniariusMerge($tag("bill"), $tag("invoice"));
+			}""");
+		block.release();
+		awaitState(document, "unmatched");
+
+		assertEquals(List.of("Phone Ltd.", "invoice"), eval("""
+			doc -> [label($doc.get(`scriniarius:Document#correspondent`)), $doc.get(`scriniarius:Document#tags`).map(t -> label($t)).join(", ")]""",
+			document));
+		assertEquals("Nothing is created anew.", List.of(1.0, 1.0),
+			eval("[all(`scriniarius:Correspondent`).size(), all(`scriniarius:Tag`).size()]"));
+	}
+
 	/** A document deleted while it is read does not keep the others from being read. */
 	public void testDeletedWhileReading() throws Exception {
 		Block block = new Block();

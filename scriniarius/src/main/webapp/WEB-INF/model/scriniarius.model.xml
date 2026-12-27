@@ -392,6 +392,7 @@
 				<annotations>
 					<lifecycle-handlers>
 						<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+						<handler class="de.haumacher.scriniarius.area.OtherNames"/>
 					</lifecycle-handlers>
 					<main-properties properties="name"/>
 				</annotations>
@@ -415,7 +416,31 @@
 					<property name="name"
 						mandatory="true"
 						type="tl.core:String"
-					/>
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.area.OtherNames"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.OtherNames"/>
+							</constraints>
+						</annotations>
+					</property>
+					<!-- Known by these as well, e.g. the names of others merged into it (scriniariusMerge). -->
+					<property name="otherNames"
+						multiple="true"
+						ordered="true"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.area.OtherNames"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.OtherNames"/>
+							</constraints>
+						</annotations>
+					</property>
 					<property name="address"
 						type="tl.core:Text"
 					/>
@@ -439,6 +464,7 @@
 				<annotations>
 					<lifecycle-handlers>
 						<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+						<handler class="de.haumacher.scriniarius.area.OtherNames"/>
 					</lifecycle-handlers>
 					<main-properties properties="name"/>
 				</annotations>
@@ -462,7 +488,31 @@
 					<property name="name"
 						mandatory="true"
 						type="tl.core:String"
-					/>
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.area.OtherNames"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.OtherNames"/>
+							</constraints>
+						</annotations>
+					</property>
+					<!-- Known by these as well, e.g. the names of others merged into it (scriniariusMerge). -->
+					<property name="otherNames"
+						multiple="true"
+						ordered="true"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.area.OtherNames"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.OtherNames"/>
+							</constraints>
+						</annotations>
+					</property>
 					<reference name="documents"
 						inverse-reference="tags"
 						kind="backwards"

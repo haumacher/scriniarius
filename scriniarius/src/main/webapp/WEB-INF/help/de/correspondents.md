@@ -1,5 +1,5 @@
 ---
-description: Die Seite Korrespondenten - von wem Ihre Dokumente kommen, einen Korrespondenten anlegen, seinen Namen berichtigen und ihn löschen.
+description: Die Seite Korrespondenten - von wem Ihre Dokumente kommen, einen Korrespondenten anlegen, seinen Namen berichtigen, zwei zu einem zusammenführen und einen löschen.
 order: 70
 ---
 
@@ -17,8 +17,27 @@ Sie *Neuer Korrespondent*, geben Sie einen Namen ein und drücken Sie *Anlegen*.
 Um einen Namen zu berichtigen, wählen Sie den Korrespondenten aus und drücken Sie *Bearbeiten*, danach *Speichern*. Alle seine
 Dokumente zeigen den neuen Namen.
 
-Gibt es denselben Absender zweimal, geben Sie seinen Dokumenten den Korrespondenten, den Sie behalten möchten, und löschen Sie den
-anderen.
+## Weitere Namen
+
+Unter *Auch bekannt als* stehen weitere Namen desselben Absenders, etwa „Telefon“ bei „Telefon GmbH“. Ein Dokument mit einem
+solchen Namen gibt die Ablage diesem Korrespondenten, statt einen neuen anzulegen. Groß- und Kleinschreibung spielen keine Rolle.
+Um einen einzutragen, drücken Sie *Bearbeiten* und dann das Pluszeichen unter den Namen. Ein weiterer Name gehört nur zu einem
+Korrespondenten. Ist er vergeben, sagt eine Meldung, an wen.
+
+## Zwei zusammenführen
+
+Gibt es denselben Absender zweimal, machen Sie aus beiden einen:
+
+1. Wählen Sie den aus, den Sie **nicht** behalten möchten, und drücken Sie *Zusammenführen mit ...*.
+2. Wählen Sie unter *Bleiben soll* den anderen. Sie sehen, wie viele Dokumente und Akten es betrifft.
+3. Drücken Sie *Zusammenführen*. **Das lässt sich nicht rückgängig machen.**
+
+Alle Dokumente und Kennzeichen gehen auf den über, der bleibt, und der andere wird gelöscht. Sein Name bleibt unter *Auch bekannt
+als* erhalten. Neue Dokumente mit diesem Namen bekommen deshalb den, der bleibt. Dieser behält seine Adresse; hat er keine,
+bekommt er die des anderen. Die Notizen von beiden bleiben erhalten.
+
+*Zusammenführen mit ...* fehlt, während Sie bearbeiten und wenn es im Bereich keinen anderen Korrespondenten gibt. Dürfen Sie
+eines der betroffenen Dokumente oder eine der Akten nicht ändern, können Sie nicht zusammenführen.
 
 ## Löschen
 

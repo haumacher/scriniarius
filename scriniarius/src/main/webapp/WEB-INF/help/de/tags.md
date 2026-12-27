@@ -1,5 +1,5 @@
 ---
-description: Die Seite Schlagwörter - wozu Schlagwörter da sind, ein Schlagwort anlegen, umbenennen und löschen.
+description: Die Seite Schlagwörter - wozu Schlagwörter da sind, ein Schlagwort anlegen und umbenennen, zwei zu einem zusammenführen und eines löschen.
 order: 80
 ---
 
@@ -15,6 +15,27 @@ anzulegen, drücken Sie *Neues Schlagwort*, geben Sie einen Namen ein und drück
 
 Um ein Schlagwort umzubenennen, wählen Sie es aus und drücken Sie *Bearbeiten*, danach *Speichern*. Alle Dokumente mit diesem
 Schlagwort zeigen den neuen Namen.
+
+## Weitere Namen
+
+Unter *Auch bekannt als* stehen weitere Namen desselben Schlagworts, etwa „Rechnung“ bei „Rechnungen“. Würde die Ablage einem
+Dokument einen solchen Namen geben, bekommt es dieses Schlagwort, und es wird kein neues angelegt. Groß- und Kleinschreibung spielen
+keine Rolle. Um einen einzutragen, drücken Sie *Bearbeiten* und dann das Pluszeichen unter den Namen. Ein weiterer Name gehört nur
+zu einem Schlagwort. Ist er vergeben, sagt eine Meldung, an welches.
+
+## Zwei zusammenführen
+
+Bedeuten zwei Schlagwörter dasselbe, machen Sie aus beiden eines:
+
+1. Wählen Sie das aus, das Sie **nicht** behalten möchten, und drücken Sie *Zusammenführen mit ...*.
+2. Wählen Sie unter *Bleiben soll* das andere. Sie sehen, wie viele Dokumente es betrifft.
+3. Drücken Sie *Zusammenführen*. **Das lässt sich nicht rückgängig machen.**
+
+Alle Dokumente des anderen Schlagworts bekommen das, das bleibt, und das andere wird gelöscht. Sein Name bleibt unter *Auch bekannt
+als* erhalten.
+
+*Zusammenführen mit ...* fehlt, während Sie bearbeiten und wenn es im Bereich kein anderes Schlagwort gibt. Dürfen Sie eines der
+betroffenen Dokumente nicht ändern, können Sie nicht zusammenführen.
 
 ## Einem Dokument Schlagwörter geben
 
