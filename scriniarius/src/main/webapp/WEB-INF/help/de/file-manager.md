@@ -55,7 +55,8 @@ Zunächst heißt eine Datei so: `2026-11-27 Stromrechnung.pdf`. Mit dem Datum vo
 | `{correspondent}` | Absender |
 | `{kind}` | Art, etwa „Rechnung“ |
 
-*Beispiel* zeigt sofort, was herauskommt. Das Muster gilt nur für Sie; andere Benutzer behalten ihres.
+*Beispiel* zeigt sofort, was herauskommt. Das Muster gilt nur für Sie; andere Benutzer behalten ihres. Auch eine Datei, die Sie
+beim [Dokument](doc:documents) mit *Herunterladen* holen, heißt so.
 
 ## Die Verbindung beenden
 

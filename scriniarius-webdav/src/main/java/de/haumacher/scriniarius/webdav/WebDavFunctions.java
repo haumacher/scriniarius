@@ -22,6 +22,7 @@ import com.top_logic.base.discovery.DiscoveryContext;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.basic.config.annotation.Label;
+import com.top_logic.basic.config.annotation.Mandatory;
 import com.top_logic.element.accesstoken.AccessTokens;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.model.search.expr.config.operations.ScriptPrefix;
@@ -202,6 +203,27 @@ public class WebDavFunctions extends TLScriptFunctions {
 		result.put(USER_KEY, account.getName());
 		result.put(TOKEN_KEY, token);
 		return result;
+	}
+
+	/**
+	 * How the file access names a file: the given name without the characters a file system does
+	 * not take, with the extension of the file.
+	 *
+	 * <p>
+	 * Example: <code>webdavFileName("Invoice 3/2026", $file)</code> gives
+	 * <code>Invoice 3_2026.pdf</code>.
+	 * </p>
+	 *
+	 * @param name
+	 *        The name without extension.
+	 * @param file
+	 *        The file, whose own name has the extension.
+	 * @return The name of the file. Unlike in a folder, it is not numbered if another file has the
+	 *         same name.
+	 */
+	@Label("Name of a file in the file access")
+	public static String fileName(@Mandatory String name, @Mandatory BinaryData file) {
+		return WebDavService.fileName(name, file);
 	}
 
 	/**

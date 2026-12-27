@@ -175,7 +175,8 @@ copy it from there in the file manager.
 *File names* in the same menu says how the files are called, with a pattern of placeholders. The
 default `{date} {title}` puts the date of the document in front, or the day it was added if it has
 none, so that the files of a folder stand in the order of time: `2026-11-27 Electricity bill.pdf`.
-Further placeholders are `{correspondent}` and `{kind}`.
+Further placeholders are `{correspondent}` and `{kind}`. The command *Download* of a document gives the
+file the same name.
 
 ## Layout of the repository
 

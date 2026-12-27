@@ -30,7 +30,8 @@ Seiten mit Dokumenten gleich.
 Um etwas zu ändern, drücken Sie *Bearbeiten* und danach *Speichern*. Unter *Weiteres* ist Platz für eigene *Notizen* und für den
 Ort, an dem Sie das *Papieroriginal* aufbewahren.
 
-Brauchen Sie die Datei auf Ihrem Rechner, klappen Sie *Weiteres* auf und drücken Sie bei *Datei* auf den Pfeil.
+Brauchen Sie die Datei auf Ihrem Rechner, etwa um sie per E-Mail zu verschicken, drücken Sie *Herunterladen*. Sie heißt dann wie
+im [Dateimanager](doc:file-manager#wie-die-dateien-heißen).
 
 ## Die Nummern eines Dokuments
 

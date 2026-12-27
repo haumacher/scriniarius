@@ -29,7 +29,8 @@ documents.
 Press *Edit* to change something, then *Save*. Under *More* there is room for your own *Notes* and for the place where
 you keep the *Paper original*.
 
-To get the file onto your computer, open *More* and press the arrow at *File*.
+To get the file onto your computer, for example to send it by e-mail, press *Download*. It gets the same name as in the
+[file manager](doc:file-manager#the-names-of-the-files).
 
 ## The numbers of a document
 

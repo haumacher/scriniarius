@@ -10,7 +10,9 @@ import java.io.StringWriter;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 import java.net.URLDecoder;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
 import java.util.Base64;
 import java.util.Date;
 import java.util.HashMap;
@@ -362,6 +364,42 @@ public class TestWebDavServlet extends BasicTestCase {
 		try (InputStream in = file.getStream()) {
 			return new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
 		}
+	}
+
+	/** A downloaded file is named as in the file manager, by the pattern of the user. */
+	public void testDownloadName() throws Exception {
+		assertDownloadName("2026-11-27 Bill 3_2026_ water_.pdf", "Bill 3/2026: water?", "2026-11-27", "scan 1.PDF.pdf");
+		assertDownloadName("2026-11-27 Photo.jpeg", "Photo", "2026-11-27", "IMG_1.jpeg");
+		assertDownloadName("2026-11-27 Größe.pdf", "Größe.pdf", "2026-11-27", "x.pdf");
+		assertDownloadName("2026-11-27 No extension", "No extension", "2026-11-27", "scan");
+
+		String today = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
+		assertDownloadName(today + " Undated.pdf", "Undated", null, "x.pdf");
+
+		HistoryUtils.updateSessionRevision();
+		FilingFixture.change(_anna, "scriniariusFileNamePatternSet('{kind} - {title} ({date})')");
+		try {
+			assertDownloadName("Bill 1 (2026-11-27).pdf", "Bill 1", "2026-11-27", "x.pdf");
+		} finally {
+			FilingFixture.change(_anna, "scriniariusFileNamePatternSet(null)");
+		}
+	}
+
+	private void assertDownloadName(String expected, String title, String date, String fileName) throws Exception {
+		FilingFixture.clearArchive();
+		FilingFixture.change(FilingFixture.root(), """
+			new(`scriniarius:Document`)
+				..set(`scriniarius:Document#area`, scriniariusAreas().firstElement())
+				..set(`scriniarius:Document#name`, "%s")
+				..set(`scriniarius:Document#documentDate`, %s)
+				..set(`scriniarius:Document#filingState`, `scriniarius:FilingState#unmatched`)
+				..set(`scriniarius:Document#file`, binary(name: "%s", data: "content", contentType: "application/octet-stream", encoding: "utf-8"))""".formatted(title,
+			date == null ? "null" : "dateFormat('yyyy-MM-dd').parse('" + date + "')", fileName));
+		HistoryUtils.updateSessionRevision();
+		assertEquals(expected, FilingFixture.eval(_anna, "scriniariusDownloadName(all(`scriniarius:Document`).singleElement())"));
+		assertEquals("The same in the file manager.", 207, send(_readToken, "PROPFIND",
+			INBOX + "/" + URLEncoder.encode(expected, StandardCharsets.UTF_8).replace("+", "%20"),
+			Map.of("Depth", "0"), "")._status);
 	}
 
 	/** The single area is not listed, its folders are; the address with the area answers as before. */

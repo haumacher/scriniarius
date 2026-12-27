@@ -3,7 +3,7 @@
 <!--
 	The document in the "document" channel: its describing attributes in a form beside the preview
 	of its file - a picture in the image element, a PDF file in the PDF viewer - with the commands
-	acting on it: scanning a further page, deciding that it is no duplicate, having it read and filed
+	acting on it: downloading the file, scanning a further page, deciding that it is no duplicate, having it read and filed
 	again, moving it to another area, deleting it.
 
 	The form begins with what tells documents apart, what they cost and when something is due. A field
@@ -203,6 +203,25 @@
 							>
 								<function>scriniariusFoundMarks($document, scriniariusKnownNumbers($document))</function>
 							</start-job>
+						</generic-command>
+						<!-- The name is the one the file has in the file manager. -->
+						<generic-command
+							image="css:bi bi-download"
+							inputs="document"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Download</en>
+								<de>Herunterladen</de>
+							</label>
+							<executability>
+								<visible-if expr="$document != null and $document.get(`scriniarius:Document#file`) != null"/>
+							</executability>
+							<execute-script function="$document.get(`scriniarius:Document#file`)">
+								<with-result>
+									<download file-name="scriniariusDownloadName($document)"/>
+								</with-result>
+							</execute-script>
 						</generic-command>
 						<generic-command
 							clique="more"
