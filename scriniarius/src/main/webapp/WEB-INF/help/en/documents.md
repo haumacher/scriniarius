@@ -1,5 +1,5 @@
 ---
-description: The page Search - finding documents by what they say, correcting their data, downloading the file, editing its pages and deleting a document.
+description: The page Search - finding documents by what they say, correcting their data, downloading the file, editing its pages and deleting a document, and doing the same with several documents at once.
 order: 30
 ---
 
@@ -69,6 +69,28 @@ A picture counts as a document with one page. When you save a change, it becomes
 
 The command is not available while the document is being read or its data are being edited. The pages of a PDF file that is
 digitally signed, protected by a password or damaged cannot be changed; a message says so.
+
+## Several documents at once
+
+On the pages *Inbox*, *Dossiers* and *Search* you can select several documents and handle them together:
+
+- Tick the documents, or click them while holding *Ctrl*. A click while holding *Shift* selects all from the last one to this one.
+- The box in the head of the list, or *Ctrl+A*, selects everything the list shows. So filter first, then select all.
+
+The number of the selected documents and the commands for them are beside the list, on the page *Dossiers* above it:
+
+- *Assign to a dossier* puts them into a dossier. They stay in their other dossiers unless you tick *Take them out of their
+  dossiers up to now*. The dossier learns no [marks](doc:dossiers#marks) here; do that with one document.
+- *Tags* adds [tags](doc:tags) to all of them, or removes tags. Their other tags stay.
+- *Export as ZIP* gives you one file with the files of all of them.
+- *Move to another area* and *Delete documents* are in the menu *More*. Before deleting, you are asked and see the number.
+
+**Only what the list shows is handled.** If a filter hides a selected document, it stays as it is and is not counted.
+
+If something is not possible for some of the documents, you see before for how many and why, for example because the other area
+has the file already. The others are handled.
+
+On a phone, you select one document at a time.
 
 ## Moving and deleting
 

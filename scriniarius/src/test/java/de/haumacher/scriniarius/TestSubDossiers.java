@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 
 import junit.framework.Test;
@@ -141,11 +142,36 @@ public class TestSubDossiers extends BasicTestCase {
 	public void testOpenDocument() throws Exception {
 		select("Home");
 		toggle();
-		set("document", ((Collection<?>) channel("rows").get()).iterator().next());
-		set("document", null);
+		set("opened", ((Collection<?>) channel("rows").get()).iterator().next());
+		set("opened", null);
 
 		assertEquals(Boolean.TRUE, channel("withSub").get());
 		assertEquals(List.of("both", "home", "two"), rows());
+	}
+
+	/** The commands act on what is selected and displayed. Opening a document leaves the selection, another dossier does not. */
+	public void testSelection() throws Exception {
+		select("Home");
+		toggle();
+		List<?> rows = List.copyOf((Collection<?>) channel("rows").get());
+		set("displayed", rows.subList(1, 3));
+
+		set("selection", rows.get(1));
+		assertEquals(rows.get(1), channel("document").get());
+		assertEquals(rows.subList(1, 2), channel("chosen").get());
+
+		set("selection", Set.copyOf(rows));
+		assertNull("Several are no document.", channel("document").get());
+		assertEquals("Without the one a filter hides.", rows.subList(1, 3), channel("chosen").get());
+
+		set("opened", rows.get(0));
+		set("opened", null);
+		assertEquals(Set.copyOf(rows), channel("selection").get());
+
+		set("opened", rows.get(0));
+		select("Garden");
+		assertNull(channel("selection").get());
+		assertNull(channel("opened").get());
 	}
 
 	/** "File all again" acts on the documents of the dossier itself, also while those below are listed. */

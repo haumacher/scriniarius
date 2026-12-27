@@ -218,18 +218,14 @@
 							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
-  if($document.get(`scriniarius:Document#area`) == $area,
-    throw(#('The document already is in the area "{0}".'@en, 'Das Dokument liegt schon im Bereich „{0}“.'@de).fill($area)));
-  file = scriniariusAddedFile($document);
-  existing = if($file == null, null, scriniariusExisting($area, $file));
-  if($existing != null,
-    throw(#('The area "{0}" already has this file: "{1}".'@en, 'Der Bereich „{0}“ hat diese Datei schon: „{1}“.'@de).fill($area, $existing)));
-  /* A document that was read needs new assignments only. One still to be read stays that. */
-  if(!scriniariusIsQueued($document), $document.set(`scriniarius:Document#readStoredText`, true));
-  /* What belongs to the former area is left behind by the model (AreaKeeper), whoever changes the area. */
-  $document.set(`scriniarius:Document#area`, $area);
-  $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
-  $document.set(`scriniarius:Document#filingMessage`, null);
+  /* The rule is the one for several documents. */
+  result = scriniariusMoveAll([$document], $area);
+  if($result["number"] == 0, {
+    file = scriniariusAddedFile($document);
+    existing = if($file == null || $document.get(`scriniarius:Document#area`) == $area, null, scriniariusExisting($area, $file));
+    throw(if($existing == null, $result["skipped"].firstElement()["reason"],
+      #('The area "{0}" already has this file: "{1}".'@en, 'Der Bereich „{0}“ hat diese Datei schon: „{1}“.'@de).fill($area, $existing)));
+  });
   $document;
 }]]></implementation>
 					</configured-script>

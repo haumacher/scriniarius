@@ -2,8 +2,10 @@
 
 <!--
 	The inbox and the dossiers of the area as a tree and, beside it, the documents of the selected dossier,
-	on request with those of its sub-dossiers, or those of the inbox. A selected document opens in place of the list,
-	with a way back above it. A document of the list is dropped on a dossier to assign it, or on the inbox to take it out of its dossiers.
+	on request with those of its sub-dossiers, or those of the inbox. A document opens in place of the list with a
+	double-click, Enter or the arrow of its row, on a phone with a tap, with a way back above it. The commands for the
+	selected ones are above the list. Documents of the list are dropped on a dossier to assign them, or on
+	the inbox to take them out of their dossiers.
 	A dossier of the tree is dropped on another one to become part of it, or between the top ones.
 -->
 <view help="dossiers">
@@ -20,13 +22,32 @@
 			init="if($selected != null and $selected.instanceOf(`scriniarius:Dossier`), $selected, null)"
 			inputs="selected"
 		/>
-		<!-- Another dossier shows its list. -->
-		<channel name="document"
+		<!-- The way to the document opened in place of the list; empty for the list. -->
+		<channel name="path"/>
+		<!-- The documents selected in the list. Another dossier shows its list, without a selection. -->
+		<channel name="selection"
 			init="null"
 			inputs="area, selected"
 		/>
-		<!-- The document opened in place of the list; empty for the list. -->
-		<channel name="path"/>
+		<channel name="displayed"/>
+		<!-- The document opened in place of the list. The selection stays meanwhile. -->
+		<channel name="opened"
+			init="null"
+			inputs="area, selected"
+		/>
+		<channel name="inPlace"
+			init="true"
+		/>
+		<!-- The one selected document. Several are no document, see "chosen". -->
+		<derived-channel name="document"
+			expr="if($selection.size() == 1, $selection.singleElement(), null)"
+			inputs="selection"
+		/>
+		<!-- What the commands for several documents work on. -->
+		<derived-channel name="chosen"
+			expr="scriniariusChosen($selection, $displayed)"
+			inputs="selection, displayed"
+		/>
 		<!-- Whether the tree shows the closed dossiers, too. Remembered for the user. -->
 		<channel name="showClosed"
 			init="false"
@@ -80,7 +101,7 @@
 		<!-- What Albert is told the user has open. -->
 		<feed-channel
 			channel="window:pageSelection"
-			inputs="document, dossier, area"
+			inputs="opened, document, dossier, area"
 		/>
 		<adaptive-detail selection="selected">
 			<home-label>
@@ -249,80 +270,113 @@ $draft;
 								<execute-script function="$dossiers.foreach(d -> $d.set(`scriniarius:Dossier#parent`, $place))"/>
 							</with-transaction>
 						</drop>
+						<!-- Dragging a selected document takes all selected ones along, also those a filter hides: these stay. -->
 						<drop
 							accept="document"
 							as="documents"
+							input="displayed"
 							target="node"
 							target-as="place"
 						>
 							<refuse-if><![CDATA[{
-	document = $documents.firstElement();
-	dossiers = $document.get(`scriniarius:Document#dossiers`);
-	if($place.instanceOf(`scriniarius:Area`),
-		if($dossiers.isEmpty(), #('The document is in the inbox already.'@en, 'Das Dokument ist schon im Eingang.'@de), null),
-		if($dossiers.containsElement($place), #('The document is in this dossier already.'@en, 'Das Dokument liegt schon in dieser Akte.'@de),
-			if($document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#duplicate`, #('Decide first whether it is a duplicate.'@en, 'Entscheiden Sie zuerst, ob es ein Duplikat ist.'@de), null)));
+	shown = scriniariusChosen($documents, $displayed);
+	effect = if($place.instanceOf(`scriniarius:Area`), scriniariusTakeOutEffect($shown), scriniariusAssignEffect($shown, $place, []));
+	if($effect["number"] > 0, null, if($shown.size() == 1, $effect["skipped"].firstElement()["reason"], $effect["message"]));
 }]]></refuse-if>
-							<if test="$place.instanceOf(`scriniarius:Area`)">
-								<then>
-									<with-transaction>
-										<commitMessage>
-											<en>Put a document back into the inbox.</en>
-											<de>Dokument zurück in den Eingang gelegt.</de>
-										</commitMessage>
-										<execute-script function="$documents.foreach(d -> { $d.set(`scriniarius:Document#dossiers`, []); $d.set(`scriniarius:Document#filedDossiers`, []); })"/>
-									</with-transaction>
-								</then>
-								<else>
-									<execute-script function="$place">
-										<with-result>
-											<write-channel name="dropDossier"/>
-										</with-result>
-									</execute-script>
-									<execute-script function="true">
-										<with-result>
-											<write-channel name="dropLeave"/>
-										</with-result>
-									</execute-script>
-									<execute-script function="$documents.firstElement()">
-										<with-result as="document">
-											<open-dialog
-												bind-input-to="model"
-												close-on-backdrop="false"
-												dialog-view="scriniarius/assign-document.view.xml"
-											>
-												<bind
-													channel="dossier"
-													to="dropDossier"
-												/>
-												<bind
-													channel="from"
-													to="dossier"
-												/>
-												<bind
-													channel="leave"
-													to="dropLeave"
-												/>
-												<bind
-													channel="search"
-													to="markSearch"
-												/>
-											</open-dialog>
-											<!-- What was not read has no numbers to look for. -->
-											<if test="$document.get(`scriniarius:Document#fullText`) != null">
+							<execute-script function="scriniariusChosen($documents, $displayed)">
+								<with-result as="shown">
+									<if test="$place.instanceOf(`scriniarius:Area`)">
+										<then>
+											<!-- One document is refused above if it is there already. -->
+											<confirm expr="{ message = scriniariusTakeOutEffect($shown)['message']; if($message == null, null, #('Put these documents back into the inbox: {0}'@en, 'Diese Dokumente zurück in den Eingang legen: {0}'@de).fill(scriniariusTakeOutEffect($shown)['number']).localize() + '\n' + $message); }"/>
+											<with-transaction>
+												<commitMessage>
+													<en>Put documents back into the inbox.</en>
+													<de>Dokumente zurück in den Eingang gelegt.</de>
+												</commitMessage>
+												<execute-script function="scriniariusTakeOutAll($shown)"/>
+											</with-transaction>
+										</then>
+										<else>
+											<execute-script function="$place">
+												<with-result>
+													<write-channel name="dropDossier"/>
+												</with-result>
+											</execute-script>
+											<execute-script function="true">
+												<with-result>
+													<write-channel name="dropLeave"/>
+												</with-result>
+											</execute-script>
+											<if test="$shown.size() == 1">
 												<then>
-													<start-job
-														cancelable="true"
-														job="markSearch"
-													>
-														<function>scriniariusFoundMarks($document, scriniariusKnownNumbers($document))</function>
-													</start-job>
+													<execute-script function="$shown.firstElement()">
+														<with-result as="document">
+															<open-dialog
+																bind-input-to="model"
+																close-on-backdrop="false"
+																dialog-view="scriniarius/assign-document.view.xml"
+															>
+																<bind
+																	channel="dossier"
+																	to="dropDossier"
+																/>
+																<bind
+																	channel="from"
+																	to="dossier"
+																/>
+																<bind
+																	channel="leave"
+																	to="dropLeave"
+																/>
+																<bind
+																	channel="search"
+																	to="markSearch"
+																/>
+															</open-dialog>
+															<!-- What was not read has no numbers to look for. -->
+															<if test="$document.get(`scriniarius:Document#fullText`) != null">
+																<then>
+																	<start-job
+																		cancelable="true"
+																		job="markSearch"
+																	>
+																		<function>scriniariusFoundMarks($document, scriniariusKnownNumbers($document))</function>
+																	</start-job>
+																</then>
+															</if>
+														</with-result>
+													</execute-script>
 												</then>
+												<else>
+													<!-- A dossier learns marks of one document only. -->
+													<open-dialog
+														close-on-backdrop="false"
+														dialog-view="scriniarius/assign-documents.view.xml"
+													>
+														<bind
+															channel="documents"
+															to="chosen"
+														/>
+														<bind
+															channel="dossier"
+															to="dropDossier"
+														/>
+														<bind
+															channel="from"
+															to="dossier"
+														/>
+														<bind
+															channel="leave"
+															to="dropLeave"
+														/>
+													</open-dialog>
+												</else>
 											</if>
-										</with-result>
-									</execute-script>
-								</else>
-							</if>
+										</else>
+									</if>
+								</with-result>
+							</execute-script>
 						</drop>
 					</tree>
 				</panel>
@@ -343,8 +397,32 @@ $draft;
 						</inset>
 					</visible-if>
 					<!--
-						The list, and in its place the selected document. The document is bound, not only handed over
-						as the parameter, so that opening the original of a duplicate selects that one here.
+						The commands for the selected documents, on a wide screen. They stay with the list, whatever is
+						selected: coming and going, they would move the rows below the mouse between two clicks.
+					-->
+					<display-switch>
+						<regular>
+							<visible-if
+								expr="$path.isEmpty()"
+								input="path"
+							>
+								<view-ref view="scriniarius/several-documents.view.xml">
+									<bind
+										channel="documents"
+										to="chosen"
+									/>
+									<bind
+										channel="from"
+										to="dossier"
+									/>
+								</view-ref>
+							</visible-if>
+						</regular>
+						<compact/>
+					</display-switch>
+					<!--
+						The list, and in its place the opened document. The document is bound, not only handed over
+						as the parameter, so that opening the original of a duplicate opens that one here.
 					-->
 					<tile-stack
 						initial="scriniarius/document-list.view.xml"
@@ -365,7 +443,19 @@ $draft;
 							/>
 							<bind
 								channel="selection"
-								to="document"
+								to="selection"
+							/>
+							<bind
+								channel="inPlace"
+								to="inPlace"
+							/>
+							<bind
+								channel="displayed"
+								to="displayed"
+							/>
+							<bind
+								channel="opened"
+								to="opened"
 							/>
 							<bind
 								channel="dossier"
@@ -373,7 +463,7 @@ $draft;
 							/>
 							<bind
 								channel="document"
-								to="document"
+								to="opened"
 							/>
 							<bind
 								channel="withSub"
@@ -385,7 +475,7 @@ $draft;
 							/>
 						</bindings>
 						<frame
-							follow="document as shown"
+							follow="opened as shown"
 							id="document"
 							view="scriniarius/document.view.xml"
 						>

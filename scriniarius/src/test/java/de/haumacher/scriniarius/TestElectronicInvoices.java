@@ -335,6 +335,48 @@ public class TestElectronicInvoices extends BasicTestCase {
 		assertEquals(before, note(document));
 	}
 
+	/** Several at once: one that was read, one that has no PDF file yet, and one the other area has already. */
+	public void testSeveral() throws Exception {
+		TLObject read = read(InvoiceSamples.pdf(InvoiceSamples.content(InvoiceSamples.ZUGFERD), "bill.pdf"));
+		String before = note(read);
+		FilingFixture.stopReading();
+		TLObject waiting = add(InvoiceSamples.sent(InvoiceSamples.content(InvoiceSamples.UBL), "bill.xml"));
+		TLObject known = add(InvoiceSamples.sent(InvoiceSamples.content(InvoiceSamples.CII), "known.xml"));
+		TLObject other = FilingFixture.area("Other");
+		change("area -> file -> scriniariusAddFile($area, null, 'There', $file, true)", other,
+			InvoiceSamples.sent(InvoiceSamples.content(InvoiceSamples.CII), "there.xml"));
+		FilingFixture.dossiers(List.of("House"));
+		FilingFixture.tags(FilingFixture.area(), List.of("bill", "invoice"));
+		List<TLObject> all = List.of(read, waiting, known);
+
+		String tag = "all(`scriniarius:Tag`).filter(t -> $t.get(`scriniarius:Tag#name`) == '%s').singleElement()";
+		assertEquals(3.0, change("ds -> scriniariusTagAll($ds, [" + tag.formatted("bill") + "], [])['number']", all));
+		change("scriniariusMerge(" + tag.formatted("bill") + ", " + tag.formatted("invoice") + ")");
+		assertEquals(3.0, change("ds -> scriniariusAssignAll($ds, all(`scriniarius:Dossier`).singleElement(), [])['number']", all));
+		FilingFixture.startReading();
+		FilingFixture.awaitRead();
+		for (TLObject document : all) {
+			assertEquals("filed", state(document));
+			assertEquals(List.of("House"), eval("d -> $d.get(`scriniarius:Document#dossiers`).map(x -> label($x)).toList()", document));
+			assertEquals(List.of("invoice"), eval("d -> $d.get(`scriniarius:Document#tags`).map(x -> label($x)).toList()", document));
+			assertNotNull(note(document));
+		}
+
+		assertEquals(2.0, change("ds -> area -> scriniariusMoveAll($ds, $area)['number']", all, other));
+		FilingFixture.awaitRead();
+		assertEquals("The other area has it already.", "filed", state(known));
+		assertEquals("unmatched", state(waiting));
+		assertEquals("Bei Spiel GmbH", correspondent(read, "name"));
+		assertEquals(before, note(read));
+		assertEquals("[Seller name]", correspondent(waiting, "name"));
+
+		// While they are read again.
+		change("ds -> $ds.foreach(d -> scriniariusReadAgain($d))", all);
+		assertEquals(3.0, change("ds -> scriniariusDeleteAll($ds)['number']", all));
+		FilingFixture.awaitRead();
+		assertEquals(1, count());
+	}
+
 	/** "Edit pages": turned pages keep the data in the file, a part that is split off has none. */
 	public void testEditPages() throws Exception {
 		TLObject document = read(InvoiceSamples.pdf(

@@ -5,6 +5,7 @@ scan.config.xml
 scriniarius.security.config.xml
 scriniarius.mcp.config.xml
 scriniarius.filenames.config.xml
+scriniarius.several.config.xml
 scriniarius.filing.config.xml
 scriniarius.reading.config.xml
 scriniarius.webdav.config.xml

@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog moving the documents in the "documents" channel to another area, where they are filed again from their
+	stored text in the background.
+
+	The page binds what is selected and displayed, so the numbers follow it while the dialog is open. The command
+	asks the same rule again.
+-->
+<view>
+	<channels>
+		<channel name="documents"/>
+		<channel name="target"/>
+		<derived-channel name="effect"
+			expr="if($target == null, null, scriniariusMoveEffect($documents, $target))"
+			inputs="documents, target"
+			observed-types="scriniarius:Document"
+		/>
+		<derived-channel name="skipped"
+			expr="$effect['message']"
+			inputs="effect"
+		/>
+		<derived-channel name="number"
+			expr="if($effect == null, null, #('Documents that are moved: {0}'@en, 'Dokumente, die verschoben werden: {0}'@de).fill($effect['number']))"
+			inputs="effect"
+		/>
+	</channels>
+	<window width="560px">
+		<title>
+			<en>Move to another area</en>
+			<de>In anderen Bereich verschieben</de>
+		</title>
+		<inset>
+			<stack gap="default">
+				<text>
+					<label>
+						<en>The documents leave their dossiers and lose their correspondent and their tags, which belong to this area. They are then filed again in the other area.</en>
+						<de>Die Dokumente verlassen ihre Akten und verlieren Korrespondent und Schlagwörter, denn sie gehören zu diesem Bereich. Danach werden sie im anderen Bereich neu abgelegt.</de>
+					</label>
+				</text>
+				<value-input
+					mandatory="true"
+					type="scriniarius:Area"
+					value="target"
+				>
+					<label>
+						<en>Area</en>
+						<de>Bereich</de>
+					</label>
+					<inputs>
+						<input channel="documents"/>
+					</inputs>
+					<options>scriniariusAreas().filter(a -> $a != $documents.firstElement().get(`scriniarius:Document#area`))</options>
+				</value-input>
+				<visible-if
+					expr="$number != null"
+					input="number"
+				>
+					<text input="number"/>
+				</visible-if>
+				<visible-if
+					expr="$skipped != null"
+					input="skipped"
+				>
+					<text input="skipped"/>
+				</visible-if>
+			</stack>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button appearance="primary">
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-box-arrow-right"
+					inputs="documents, target, effect"
+				>
+					<label>
+						<en>Move</en>
+						<de>Verschieben</de>
+					</label>
+					<executability>
+						<disabled-if expr="if($target == null, #('Choose an area.'@en, 'Wählen Sie einen Bereich.'@de), if($effect['number'] == 0, #('This is not possible for any of the documents.'@en, 'Das ist für keines der Dokumente möglich.'@de), null))"/>
+					</executability>
+					<with-transaction>
+						<commitMessage>
+							<en>Moved documents to another area.</en>
+							<de>Dokumente in einen anderen Bereich verschoben.</de>
+						</commitMessage>
+						<execute-script function="scriniariusMoveAll($documents, $target)"/>
+						<with-result as="result">
+							<close-dialog/>
+							<notify expr="scriniariusDone(#('Documents moved: {0}'@en, 'Verschobene Dokumente: {0}'@de).fill($result['number']), $result)"/>
+						</with-result>
+					</with-transaction>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

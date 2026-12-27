@@ -161,6 +161,27 @@ public class DocumentQueries extends TLScriptFunctions {
 	}
 
 	/**
+	 * The documents of an area with any of the given fingerprints, see <code>scriniariusFingerprint</code>.
+	 *
+	 * @param area
+	 *        The area to look in. Without one, there are no documents.
+	 * @param fingerprints
+	 *        The fingerprints of the files.
+	 */
+	@Label("Documents of an area with one of several fingerprints")
+	@SideEffectFree
+	public static List<TLObject> withFingerprints(@Mandatory TLObject area, @Mandatory Collection<String> fingerprints,
+			@UsesSecurity boolean usesSecurity) {
+		Set<String> wanted = new LinkedHashSet<>(fingerprints);
+		if (wanted.isEmpty()) {
+			return List.of();
+		}
+		Expression any = inLiteralSet(flex(MOPrimitive.STRING, FINGERPRINT), wanted);
+		return documents(area, usesSecurity, filter(allDocuments(), any), List.of(FINGERPRINT),
+			document -> wanted.contains(document.tValueByName(FINGERPRINT)));
+	}
+
+	/**
 	 * The number of documents of an area, counted up to a limit: an area with more documents gives the
 	 * limit.
 	 *

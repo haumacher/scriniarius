@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The number of the selected documents in the "documents" channel, and the commands for them. The page puts in what
+	is selected and displayed (scriniariusChosen). The "from" channel holds the dossier whose documents are listed,
+	if there is one: these can leave it when they are assigned to another one.
+
+	Each command tells before for how many documents it is not possible, and why (scriniarius.several.config.xml).
+-->
+<view>
+	<channels>
+		<channel name="documents"/>
+		<channel name="from"/>
+		<derived-channel name="number"
+			expr="if($documents.isEmpty(), #('No document selected'@en, 'Kein Dokument gewählt'@de), if($documents.size() == 1, #('1 document selected'@en, '1 Dokument gewählt'@de), #('{0} documents selected'@en, '{0} Dokumente gewählt'@de).fill($documents.size())))"
+			inputs="documents"
+		/>
+		<derived-channel name="areas"
+			expr="scriniariusAreas()"
+			observed-types="scriniarius:Area"
+		/>
+	</channels>
+	<panel>
+		<title-content>
+			<text input="number"/>
+		</title-content>
+		<commands>
+			<generic-command
+				image="css:bi bi-folder-check"
+				inputs="documents"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Assign to a dossier</en>
+					<de>Akte zuordnen</de>
+				</label>
+				<executability>
+					<disabled-if expr="if($documents.isEmpty(), #('Select documents of the list.'@en, 'Wählen Sie Dokumente der Liste.'@de), null)"/>
+				</executability>
+				<open-dialog
+					close-on-backdrop="false"
+					dialog-view="scriniarius/assign-documents.view.xml"
+				>
+					<bind
+						channel="documents"
+						to="documents"
+					/>
+					<bind
+						channel="from"
+						to="from"
+					/>
+				</open-dialog>
+			</generic-command>
+			<generic-command
+				image="css:bi bi-tags"
+				inputs="documents"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Tags</en>
+					<de>Schlagwörter</de>
+				</label>
+				<executability>
+					<disabled-if expr="if($documents.isEmpty(), #('Select documents of the list.'@en, 'Wählen Sie Dokumente der Liste.'@de), null)"/>
+				</executability>
+				<open-dialog
+					close-on-backdrop="false"
+					dialog-view="scriniarius/tag-documents.view.xml"
+				>
+					<bind
+						channel="documents"
+						to="documents"
+					/>
+				</open-dialog>
+			</generic-command>
+			<generic-command
+				image="css:bi bi-file-earmark-zip"
+				inputs="documents"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Export as ZIP</en>
+					<de>Als ZIP exportieren</de>
+				</label>
+				<executability>
+					<disabled-if expr="if($documents.isEmpty(), #('Select documents of the list.'@en, 'Wählen Sie Dokumente der Liste.'@de), null)"/>
+				</executability>
+				<if test="scriniariusExportEffect($documents)['number'] == 0">
+					<then>
+						<notify
+							expr="scriniariusExportEffect($documents)['message']"
+							kind="warning"
+							stop="true"
+						/>
+					</then>
+				</if>
+				<confirm expr="{ effect = scriniariusExportEffect($documents); if($effect['message'] == null, null, #('Export these documents: {0}'@en, 'Diese Dokumente exportieren: {0}'@de).fill($effect['number']).localize() + '\n' + $effect['message']); }"/>
+				<execute-script function="scriniariusExportAll($documents)">
+					<with-result>
+						<download/>
+					</with-result>
+				</execute-script>
+			</generic-command>
+			<generic-command
+				clique="more"
+				image="css:bi bi-box-arrow-right"
+				inputs="documents, areas"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Move to another area</en>
+					<de>In anderen Bereich verschieben</de>
+				</label>
+				<executability>
+					<visible-if expr="$areas.size() > 1"/>
+					<disabled-if expr="if($documents.isEmpty(), #('Select documents of the list.'@en, 'Wählen Sie Dokumente der Liste.'@de), null)"/>
+				</executability>
+				<open-dialog
+					close-on-backdrop="false"
+					dialog-view="scriniarius/move-documents.view.xml"
+				>
+					<bind
+						channel="documents"
+						to="documents"
+					/>
+				</open-dialog>
+			</generic-command>
+			<generic-command
+				clique="more"
+				image="css:bi bi-trash"
+				inputs="documents"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Delete documents</en>
+					<de>Dokumente löschen</de>
+				</label>
+				<executability>
+					<disabled-if expr="if($documents.isEmpty(), #('Select documents of the list.'@en, 'Wählen Sie Dokumente der Liste.'@de), null)"/>
+				</executability>
+				<if test="scriniariusDeleteEffect($documents)['number'] == 0">
+					<then>
+						<notify
+							expr="scriniariusDeleteEffect($documents)['message']"
+							kind="warning"
+							stop="true"
+						/>
+					</then>
+				</if>
+				<confirm expr="{ effect = scriniariusDeleteEffect($documents); #('Documents that are deleted: {0}\nThey are deleted with their files, in all dossiers. This cannot be undone.'@en, 'Dokumente, die gelöscht werden: {0}\nSie werden samt Dateien gelöscht, aus allen Akten. Das lässt sich nicht rückgängig machen.'@de).fill($effect['number']).localize() + if($effect['message'] == null, '', '\n' + $effect['message']); }"/>
+				<with-transaction>
+					<commitMessage>
+						<en>Deleted documents.</en>
+						<de>Dokumente gelöscht.</de>
+					</commitMessage>
+					<execute-script function="scriniariusDeleteAll($documents)"/>
+					<with-result as="result">
+						<notify expr="scriniariusDone(#('Documents deleted: {0}'@en, 'Gelöschte Dokumente: {0}'@de).fill($result['number']), $result)"/>
+					</with-result>
+				</with-transaction>
+			</generic-command>
+		</commands>
+	</panel>
+</view>

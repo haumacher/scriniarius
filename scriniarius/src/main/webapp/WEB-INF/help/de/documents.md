@@ -1,5 +1,5 @@
 ---
-description: Die Seite Suche - Dokumente nach ihrem Inhalt finden, ihre Angaben berichtigen, die Datei herunterladen, ihre Seiten bearbeiten und ein Dokument löschen.
+description: Die Seite Suche - Dokumente nach ihrem Inhalt finden, ihre Angaben berichtigen, die Datei herunterladen, ihre Seiten bearbeiten und ein Dokument löschen, und dasselbe mit mehreren Dokumenten auf einmal tun.
 order: 30
 ---
 
@@ -72,6 +72,31 @@ Ein Bild zählt als Dokument mit einer Seite. Speichern Sie eine Änderung, wird
 
 Den Befehl gibt es nicht, solange das Dokument gelesen wird oder seine Angaben bearbeitet werden. Die Seiten einer PDF-Datei, die
 digital signiert, mit einem Passwort geschützt oder beschädigt ist, lassen sich nicht ändern; eine Meldung sagt es.
+
+## Mehrere Dokumente auf einmal
+
+Auf den Seiten *Eingang*, *Akten* und *Suche* können Sie mehrere Dokumente auswählen und zusammen bearbeiten:
+
+- Setzen Sie bei den Dokumenten den Haken, oder klicken Sie sie mit gedrückter Taste *Strg* an. Ein Klick mit gedrückter
+  *Umschalttaste* wählt alle vom letzten bis zu diesem.
+- Das Kästchen im Kopf der Liste oder *Strg+A* wählt alles, was die Liste zeigt. Filtern Sie also zuerst, und wählen Sie dann alle.
+
+Die Anzahl der gewählten Dokumente und die Befehle dafür stehen neben der Liste, auf der Seite *Akten* darüber:
+
+- *Akte zuordnen* legt sie in eine Akte. In ihren anderen Akten bleiben sie, außer Sie setzen den Haken bei *Aus den bisherigen
+  Akten herausnehmen*. [Kennzeichen](doc:dossiers#kennzeichen) lernt die Akte hier nicht; das geht mit einem einzelnen Dokument.
+- *Schlagwörter* gibt allen [Schlagwörter](doc:tags) oder nimmt sie ihnen. Ihre übrigen Schlagwörter bleiben.
+- *Als ZIP exportieren* gibt Ihnen eine Datei mit den Dateien aller gewählten Dokumente.
+- *In anderen Bereich verschieben* und *Dokumente löschen* stehen im Menü *Mehr*. Vor dem Löschen werden Sie gefragt und sehen die
+  Anzahl.
+
+**Bearbeitet wird nur, was die Liste zeigt.** Blendet ein Filter ein gewähltes Dokument aus, bleibt es, wie es ist, und wird nicht
+mitgezählt.
+
+Ist etwas für einige der Dokumente nicht möglich, sehen Sie vorher, für wie viele und warum, etwa weil der andere Bereich die Datei
+schon hat. Die übrigen werden bearbeitet.
+
+Auf dem Handy wählen Sie immer nur ein Dokument.
 
 ## Verschieben und löschen
 
