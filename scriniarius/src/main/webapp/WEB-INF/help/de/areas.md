@@ -20,7 +20,8 @@ Dokumente *Kein Bereich*, bitten Sie darum, als Mitglied aufgenommen zu werden.
 ## In einen anderen Bereich wechseln
 
 Haben Sie auf mehrere Bereiche Zugriff, steht der aktuelle ganz oben in der Navigation. Dort wählen Sie einen anderen. Alle Seiten
-zeigen dann diesen Bereich, und was Sie hinzufügen, kommt hinein. Die Anwendung merkt sich Ihre Wahl.
+zeigen dann diesen Bereich, und was Sie hinzufügen, kommt hinein. Die Wahl gilt nur für diesen Browser-Tab, Sie können also zwei
+Bereiche nebeneinander offen haben. Ein neuer Tab beginnt mit dem zuletzt gewählten.
 
 Die Seite *Scanner* ist in allen Bereichen gleich, und [Albert](doc:albert) kennt alle Bereiche, auf die Sie Zugriff haben.
 

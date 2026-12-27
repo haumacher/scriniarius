@@ -19,7 +19,8 @@ your documents, ask to be made a member of one.
 ## Switching to another area
 
 If you have access to several areas, the current one is shown at the top of the navigation. Choose another one there. All
-pages then show that area, and what you add goes into it. The application remembers your choice.
+pages then show that area, and what you add goes into it. The choice applies to this browser tab only, so you can have two
+areas open side by side. A new tab begins with the area you chose last.
 
 The page *Scanners* is the same in all areas, and [Albert](doc:albert) knows all areas you have access to.
 

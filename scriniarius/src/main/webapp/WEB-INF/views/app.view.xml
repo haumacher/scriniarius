@@ -5,7 +5,7 @@
 	the app bar and the header of the sidebar; the footer of the sidebar keeps the TopLogic credit.
 	The sidebar items leading to the pages of the application stand in the application section of
 	the shell. The pages show one area of the archive, which a user with access to several chooses in
-	the header of the sidebar, in place of the name of the application.
+	the header of the sidebar, in place of the name of the application. The choice belongs to the browser tab.
 
 	The dock in the footer of the shell shows, over every page, the chat page of the assistant Albert
 	that tl-chat ships (tl-chat/albert.view.xml). To change that page, write a same-path overlay
@@ -22,10 +22,18 @@
 			expr="scriniariusAreas()"
 			observed-types="scriniarius:Area"
 		/>
-		<!-- The area all pages show: the one chosen in the header of the sidebar. -->
-		<channel name="area"
+		<!--
+			The area chosen in this browser tab. A new tab begins with the last one chosen by the user. It observes
+			nothing, so that a choice in another tab does not switch this one.
+		-->
+		<channel name="chosenArea"
 			init="scriniariusArea()"
-			observed-types="scriniarius:Area, scriniarius:AreaPreference"
+		/>
+		<!-- The area all pages of this tab show: the chosen one, or the first if that is gone or not accessible any more. -->
+		<derived-channel name="area"
+			expr="if($chosenArea != null and $areas.containsElement($chosenArea), $chosenArea, $areas.firstElement())"
+			inputs="chosenArea, areas"
+			reverse="$value"
 		/>
 		<!-- The area picked in the header, until its command has made it the one shown. -->
 		<channel name="pickedArea"

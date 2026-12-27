@@ -28,12 +28,12 @@
 
 					<configured-script name="scriniariusArea">
 						<label>
-							<en>Current area</en>
-							<de>Aktueller Bereich</de>
+							<en>Area chosen last</en>
+							<de>Zuletzt gewählter Bereich</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The area the current user works in: the one chosen with <code>scriniariusChooseArea</code>, or the first by name if none was chosen or the user has no access to it any more. Nothing if there is no area for the user.</p>]]></en>
-							<de><![CDATA[<p>Der Bereich, in dem der aktuelle Nutzer arbeitet: der mit <code>scriniariusChooseArea</code> gewählte, oder der erste nach Namen, wenn keiner gewählt wurde oder der Nutzer keinen Zugriff mehr darauf hat. Nichts, wenn es für den Nutzer keinen Bereich gibt.</p>]]></de>
+							<en><![CDATA[<p>The area the current user chose last, with which a new browser tab begins: the one chosen with <code>scriniariusChooseArea</code>, or the first by name if none was chosen or the user has no access to it any more. Nothing if there is no area for the user.</p>]]></en>
+							<de><![CDATA[<p>Der Bereich, den der aktuelle Nutzer zuletzt gewählt hat und mit dem ein neuer Browser-Tab beginnt: der mit <code>scriniariusChooseArea</code> gewählte, oder der erste nach Namen, wenn keiner gewählt wurde oder der Nutzer keinen Zugriff mehr darauf hat. Nichts, wenn es für den Nutzer keinen Bereich gibt.</p>]]></de>
 						</description>
 						<implementation><![CDATA[{
   user = currentUser();
@@ -48,12 +48,12 @@
 
 					<configured-script name="scriniariusChooseArea">
 						<label>
-							<en>Choose the current area</en>
-							<de>Aktuellen Bereich wählen</de>
+							<en>Remember the chosen area</en>
+							<de>Gewählten Bereich merken</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Makes the given area the one the current user works in.</p>]]></en>
-							<de><![CDATA[<p>Macht den gegebenen Bereich zu dem, in dem der aktuelle Nutzer arbeitet.</p>]]></de>
+							<en><![CDATA[<p>Remembers the given area as the one the current user chose last. A new browser tab begins with it; those already open keep theirs.</p>]]></en>
+							<de><![CDATA[<p>Merkt sich den gegebenen Bereich als den, den der aktuelle Nutzer zuletzt gewählt hat. Ein neuer Browser-Tab beginnt mit ihm; die schon offenen behalten ihren.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="area"
@@ -61,8 +61,8 @@
 								type="scriniarius:Area"
 							>
 								<description>
-									<en>The area to work in.</en>
-									<de>Der Bereich, in dem gearbeitet wird.</de>
+									<en>The chosen area.</en>
+									<de>Der gewählte Bereich.</de>
 								</description>
 							</parameter>
 						</parameters>
