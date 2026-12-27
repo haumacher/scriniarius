@@ -1,0 +1,285 @@
+/*
+ * Copyright (c) 2026 Bernhard Haumacher
+ */
+package de.haumacher.scriniarius;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+
+import junit.framework.Test;
+
+import test.com.top_logic.basic.BasicTestCase;
+
+import com.top_logic.basic.config.DefaultInstantiationContext;
+import com.top_logic.knowledge.service.HistoryUtils;
+import com.top_logic.knowledge.wrap.person.Person;
+import com.top_logic.layout.react.DefaultReactContext;
+import com.top_logic.layout.react.servlet.SSEUpdateQueue;
+import com.top_logic.layout.react.window.ReactWindowRegistry;
+import com.top_logic.layout.view.DefaultViewContext;
+import com.top_logic.layout.view.ViewContext;
+import com.top_logic.layout.view.ViewElement;
+import com.top_logic.layout.view.ViewLoader;
+import com.top_logic.layout.view.channel.ChannelConfig;
+import com.top_logic.layout.view.channel.ChannelFactory;
+import com.top_logic.layout.view.channel.ChannelRef;
+import com.top_logic.layout.view.channel.ObservingChannel;
+import com.top_logic.layout.view.channel.ViewChannel;
+import com.top_logic.layout.view.command.GenericViewCommand;
+import com.top_logic.layout.view.command.ViewCommand;
+import com.top_logic.layout.view.command.ViewCommandModel;
+import com.top_logic.model.TLObject;
+import com.top_logic.util.TLContextManager;
+
+/**
+ * The switch <i>With sub-dossiers</i> of the page <i>Dossiers</i>: the channels of its views and the commands above
+ * the list, as they are configured.
+ */
+public class TestSubDossiers extends BasicTestCase {
+
+	/** The channels the page hands to the list. */
+	private static final List<String> BOUND = List.of("area", "rows", "list", "dossier", "withSub", "hasSub");
+
+	private Person _user;
+
+	private ViewContext _page;
+
+	private ViewContext _list;
+
+	@Override
+	protected void setUp() throws Exception {
+		super.setUp();
+		_user = FilingFixture.account("sub-dossiers-test-user");
+		FilingFixture.clearArchive();
+		FilingFixture.dossiers(List.of("Home / Power / 2026", "Home / Garden", "Home / Sold / Boat", "Taxes / Past", "Attic / Old"));
+		FilingFixture.change(FilingFixture.root(), """
+			all(`scriniarius:Dossier`).filter(d -> ["Sold", "Old"].containsElement($d.get(`scriniarius:Dossier#name`)))
+			  .foreach(d -> $d.set(`scriniarius:Dossier#closed`, true))""");
+		FilingFixture.documents(List.of(
+			document("home", "Home"),
+			document("both", "Home", "Home / Power"),
+			document("two", "Home / Power / 2026", "Home / Garden"),
+			document("sold", "Home / Sold"),
+			document("boat", "Home / Sold / Boat"),
+			document("past", "Taxes / Past"),
+			document("inbox")));
+		HistoryUtils.updateSessionRevision();
+
+		inContext(() -> {
+			_page = context();
+			open(_page, "dossiers");
+			set("area", FilingFixture.area());
+			set("showClosed", Boolean.FALSE);
+			_list = context();
+			for (String name : BOUND) {
+				_list.registerChannel(name, channel(name));
+			}
+			open(_list, "document-list");
+			return null;
+		});
+	}
+
+	/** A dossier shows its own documents; on request those below it, at any depth, each once. */
+	public void testWithSubDossiers() throws Exception {
+		select("Home");
+		assertEquals(List.of("both", "home"), rows());
+
+		toggle();
+		assertEquals(List.of("both", "home", "two"), rows());
+
+		toggle();
+		assertEquals(List.of("both", "home"), rows());
+	}
+
+	/** A closed sub-dossier counts, with what is below it, only while the tree shows it. */
+	public void testClosed() throws Exception {
+		select("Home");
+		toggle();
+		set("showClosed", Boolean.TRUE);
+		assertEquals(List.of("boat", "both", "home", "sold", "two"), rows());
+
+		set("showClosed", Boolean.FALSE);
+		assertEquals(List.of("both", "home", "two"), rows());
+	}
+
+	/** There is a switch only for a dossier with sub-dossiers in the tree. */
+	public void testSwitchOffered() throws Exception {
+		assertFalse(toggleVisible());
+		select("Home");
+		assertTrue(toggleVisible());
+		select("Garden");
+		assertFalse(toggleVisible());
+		select("Attic");
+		assertFalse(toggleVisible());
+		set("showClosed", Boolean.TRUE);
+		assertTrue(toggleVisible());
+
+		set("selected", FilingFixture.area());
+		assertFalse(toggleVisible());
+		assertEquals(List.of("inbox"), rows());
+	}
+
+	/** Another dossier switches it off, and at no moment are the documents below that one computed. */
+	public void testOtherDossier() throws Exception {
+		select("Home");
+		toggle();
+		List<List<String>> computed = new ArrayList<>();
+		channel("rows").addListener((sender, oldValue, newValue) -> computed.add(titles(newValue)));
+
+		select("Taxes");
+
+		assertEquals(Boolean.FALSE, channel("withSub").get());
+		assertEquals(List.of(List.of()), computed);
+		select("Home");
+		assertEquals(List.of("both", "home"), rows());
+	}
+
+	/** Opening a document and going back leaves the switch as it is. */
+	public void testOpenDocument() throws Exception {
+		select("Home");
+		toggle();
+		set("document", ((Collection<?>) channel("rows").get()).iterator().next());
+		set("document", null);
+
+		assertEquals(Boolean.TRUE, channel("withSub").get());
+		assertEquals(List.of("both", "home", "two"), rows());
+	}
+
+	/** "File all again" acts on the documents of the dossier itself, also while those below are listed. */
+	public void testFileAllAgain() throws Exception {
+		// Without marks, whatever the filing has placed goes to the inbox when it is filed again.
+		FilingFixture.change(FilingFixture.root(), """
+			all(`scriniarius:Document`).foreach(d -> {
+			  $d.set(`scriniarius:Document#fullText`, "Text");
+			  $d.set(`scriniarius:Document#filedDossiers`, $d.get(`scriniarius:Document#dossiers`));
+			})""");
+		HistoryUtils.updateSessionRevision();
+		select("Home");
+		toggle();
+
+		run("scriniariusPlaceAll");
+
+		assertEquals(List.of("both", "home", "inbox"), titles(FilingFixture.eval(FilingFixture.root(),
+			"area -> scriniariusInbox($area)", FilingFixture.area())));
+		assertEquals("The switch stays on, the documents below are still there.", List.of("two"), rows());
+	}
+
+	/** In the inbox, "File all again" acts on what is listed. */
+	public void testFileInboxAgain() throws Exception {
+		FilingFixture.mark("Home / Garden", "4711", null);
+		FilingFixture.change(FilingFixture.root(), """
+			all(`scriniarius:Document`).filter(d -> $d.get(`scriniarius:Document#name`) == "inbox")
+			  .foreach(d -> $d.set(`scriniarius:Document#fullText`, "Number 4711"))""");
+		HistoryUtils.updateSessionRevision();
+		set("selected", FilingFixture.area());
+
+		run("scriniariusPlaceAll");
+
+		select("Garden");
+		assertEquals(List.of("inbox", "two"), rows());
+	}
+
+	private static Map<String, Object> document(String title, String... dossiers) {
+		return Map.of("title", title, "dossiers", List.of(dossiers), "tags", List.of());
+	}
+
+	private void select(String dossier) throws Exception {
+		set("selected", FilingFixture.eval(FilingFixture.root(),
+			"name -> all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#name`) == $name).singleElement()", dossier));
+	}
+
+	private void set(String channel, Object value) throws Exception {
+		inContext(() -> channel(channel).set(value));
+	}
+
+	private ViewChannel channel(String name) {
+		return _page.resolveChannel(ChannelRef.parse(name));
+	}
+
+	private List<String> rows() {
+		return titles(channel("rows").get());
+	}
+
+	/** The titles of the documents, sorted, each as often as it is listed. */
+	private static List<String> titles(Object documents) {
+		return ((Collection<?>) documents).stream().map(d -> (String) ((TLObject) d).tValueByName("name")).sorted().toList();
+	}
+
+	private void toggle() throws Exception {
+		run("!$withSub");
+	}
+
+	private boolean toggleVisible() throws Exception {
+		return inContext(() -> {
+			ViewCommandModel command = command("!$withSub");
+			return command.executability(command.resolveInput()).isVisible();
+		});
+	}
+
+	private void run(String script) throws Exception {
+		inContext(() -> {
+			ViewCommandModel command = command(script);
+			command.execute(command.resolveInput());
+			return null;
+		});
+		HistoryUtils.updateSessionRevision();
+		inContext(() -> {
+			// Computes the list again, as the page does when an object it shows has changed.
+			ObservingChannel rows = (ObservingChannel) channel("rows");
+			rows.attach(null);
+			rows.detach();
+			return null;
+		});
+	}
+
+	/** The command above the list whose configuration contains the given script. */
+	private ViewCommandModel command(String script) throws Exception {
+		List<GenericViewCommand.Config> commands = TestChatDock.find(view("document-list"), GenericViewCommand.Config.class)
+			.stream().filter(config -> config.toString().contains(script)).toList();
+		assertEquals(1, commands.size());
+		GenericViewCommand.Config config = commands.get(0);
+		DefaultInstantiationContext problems = new DefaultInstantiationContext(TestSubDossiers.class);
+		ViewCommand command = problems.getInstance(config);
+		problems.checkErrors();
+		return ViewCommandModel.forCommand(_list, command, config);
+	}
+
+	private static ViewElement.Config view(String name) throws Exception {
+		return ViewLoader.loadConfig(ViewLoader.VIEW_BASE_PATH + "scriniarius/" + name + ".view.xml");
+	}
+
+	private static ViewContext context() {
+		return new DefaultViewContext(new DefaultReactContext("", "sub-dossiers-test", new SSEUpdateQueue(),
+			new ReactWindowRegistry("sub-dossiers-test")));
+	}
+
+	/** Creates the channels of the view that are not given, and binds them in their order, as the view does. */
+	private static void open(ViewContext context, String view) throws Exception {
+		DefaultInstantiationContext problems = new DefaultInstantiationContext(TestSubDossiers.class);
+		List<Runnable> bindings = new ArrayList<>();
+		for (ChannelConfig config : view(view).getChannels()) {
+			if (context.hasChannel(config.getName())) {
+				continue;
+			}
+			ChannelFactory factory = problems.getInstance(config);
+			ViewChannel channel = factory.createChannel(context);
+			context.registerChannel(config.getName(), channel);
+			bindings.add(() -> factory.bindChannel(context, channel));
+		}
+		problems.checkErrors();
+		bindings.forEach(Runnable::run);
+	}
+
+	private <T> T inContext(Callable<T> action) throws Exception {
+		return TLContextManager.inPersonContext(_user, action::call);
+	}
+
+	/** The tests on the services of the filing. */
+	public static Test suite() {
+		return FilingFixture.suite(TestSubDossiers.class);
+	}
+
+}
