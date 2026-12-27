@@ -34,6 +34,19 @@ Albert sieht, worauf Sie Zugriff haben, in allen Ihren Bereichen, und sonst nich
 Albert kann auch etwas für Sie ändern, zum Beispiel: „Lege diese drei Rechnungen in die Akte Steuern / 2026.“ Er zeigt Ihnen, was er
 tun will, und wartet auf Ihre Zustimmung, solange der Schalter *Automatisch freigeben* unter dem Text ausgeschaltet ist.
 
+## Einen Brief schreiben
+
+Wählen Sie zum Beispiel einen Vertrag aus und schreiben Sie: „Schreibe eine Kündigung für diesen Vertrag.“ Albert übernimmt Empfänger,
+Anschrift und Vertragsnummer aus dem Dokument und sagt, was fehlt. Kennt er Ihre eigene Anschrift nicht, fragt er danach. Für den
+nächsten Brief merkt er sie sich nur, wenn Sie zustimmen.
+
+Der Brief erscheint neben dem Chat. Dort können Sie ihn bearbeiten und herunterladen, zum Beispiel als PDF, oder Sie sagen Albert, was
+er ändern soll. Albert verschickt ihn nicht. Auf Wunsch („Lege den Brief ins Archiv“) legt er ihn als PDF in die Akten des Vertrags,
+sobald Sie zustimmen.
+
+Lesen Sie den Brief, bevor Sie ihn verschicken. Prüfen Sie bei einer Kündigung die Kündigungsfrist und die verlangte Form im Vertrag:
+Albert gibt keinen Rechtsrat.
+
 ## Einen anderen Assistenten verwenden
 
 Auch ein Assistent auf Ihrem Rechner, etwa Claude Code, kann mit Ihren Dokumenten arbeiten:

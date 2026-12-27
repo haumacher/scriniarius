@@ -33,6 +33,19 @@ Albert sees what you have access to, in all your areas, and nothing else. What y
 Albert can also change something for you, for example "Put these three invoices into the dossier Taxes / 2026". It shows you what
 it is about to do and waits for your consent, as long as the switch *Auto-approve* below the text is off.
 
+## Writing a letter
+
+Select a contract, for example, and write "Write a cancellation for this contract". Albert takes the recipient, the address and the
+contract number from the document, and says what is missing. If it does not know your own address, it asks for it, and remembers it
+for the next letter only if you agree.
+
+The letter appears beside the chat. You can edit and download it there, for example as a PDF, or tell Albert what to change. Albert
+does not send it. On request ("Put the letter into the archive"), it stores the letter as a PDF in the dossiers of the contract, once you
+agree.
+
+Read the letter before you send it. For a cancellation, check the notice period and the required form in the contract: Albert gives
+no legal advice.
+
 ## Using another assistant
 
 An assistant on your computer, such as Claude Code, can work with your documents too:

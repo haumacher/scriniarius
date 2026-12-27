@@ -229,7 +229,9 @@
 
 		<!--
 			Albert and a client of the MCP endpoint read and change the data of the archive for every
-			user, within the rights of that user.
+			user, within the rights of that user. The group "workspace" is what Albert keeps for the user
+			in a chat: documents like a letter, the plan of his work, and what the user lets him
+			remember. Nobody else sees it.
 		-->
 		<config service-class="com.top_logic.ai.core.security.AiToolAccessService">
 			<instance class="com.top_logic.ai.core.security.AiToolAccessService">
@@ -253,6 +255,7 @@
 							<grant group="data.read"/>
 							<grant group="data.write"/>
 							<grant group="script"/>
+							<grant group="workspace"/>
 						</grants>
 						<denies>
 							<deny group="egress"/>
