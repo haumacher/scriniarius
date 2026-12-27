@@ -51,7 +51,7 @@ public class TestChatDock extends BasicTestCase {
 	private static final List<String> SILENT = List.of(
 		"admin/admin", "connections",
 		"mail/edit-mailbox", "mail/mailboxes",
-		"scan/choose-scanner", "scan/create-scanner", "scan/create-sftp-access", "scan/find-scanner",
+		"scan/add-page-with", "scan/create-scanner", "scan/create-sftp-access", "scan/find-scanner", "scan/scan-with",
 		"scan/sftp-accesses", "scan/sftp-access-password",
 		"scriniarius/areas", "scriniarius/assign-documents", "scriniarius/connect-assistant", "scriniarius/connect-scanme", "scriniarius/create-area",
 		"scriniarius/create-correspondent", "scriniarius/create-dossier", "scriniarius/create-tag",

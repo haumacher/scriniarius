@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog scanning new documents with the chosen scanner, which is the one the command "Scan" of
+	document-list.view.xml uses from then on. The channels are those of that view: the scan runs there, after the
+	dialog is closed, and its follow-up is the same as that of "Scan".
+-->
+<view>
+	<channels>
+		<channel name="area"/>
+		<channel name="dossier"/>
+		<channel name="scanning"/>
+		<channel name="selection"/>
+		<channel name="opened"/>
+		<channel name="chosen"
+			init="scanPreferred()"
+		/>
+	</channels>
+	<window width="960px">
+		<title>
+			<en>Scan with …</en>
+			<de>Scannen mit …</de>
+		</title>
+		<table
+			activate-as="scanner"
+			observed-types="scan:ScannerProfile"
+			selection="chosen"
+			types="scan:ScannerProfile"
+		>
+			<!-- On a phone, the name and the paper source fit beside the button of the row. -->
+			<columns>
+				<column attribute="name"
+					sort="ASC"
+					width="220"
+				/>
+				<column attribute="resolution"
+					hide-when-compact="true"
+				/>
+				<column attribute="mode"
+					hide-when-compact="true"
+				/>
+				<column attribute="source"/>
+				<column attribute="paperSize"
+					hide-when-compact="true"
+				/>
+				<column attribute="separateSheets"
+					hide-when-compact="true"
+					width="200"
+				/>
+			</columns>
+			<rows>all(`scan:ScannerProfile`)</rows>
+			<!-- The same as the button below, with the scanner of the row. -->
+			<on-activate class="com.top_logic.layout.view.command.GenericViewCommand"
+				image="css:bi bi-printer"
+				inputs="area, dossier"
+			>
+				<label>
+					<en>Scan</en>
+					<de>Scannen</de>
+				</label>
+				<!-- Remembered also if the scan fails. -->
+				<with-transaction>
+					<commitMessage>
+						<en>Chose a scanner.</en>
+						<de>Scanner gewählt.</de>
+					</commitMessage>
+					<execute-script function="scanPrefer($scanner)"/>
+				</with-transaction>
+				<!-- Before the scan, which would keep the dialog open. -->
+				<close-dialog/>
+				<start-job job="scanning">
+					<function><![CDATA[{
+	$job.jobMessage(scanMessage($scanner));
+	{ "separate": $scanner.get(`scan:ScannerProfile#separateSheets`) == true, "sheets": scanSheets($scanner) };
+}]]></function>
+					<with-result as="scanned">
+						<write-channel
+							clear="true"
+							name="scanning"
+						/>
+						<with-transaction>
+							<commitMessage>
+								<en>Scanned documents.</en>
+								<de>Dokumente gescannt.</de>
+							</commitMessage>
+							<execute-script function="scriniariusAddScan($area, $dossier, $scanned['sheets'], $scanned['separate'])"/>
+							<with-result as="documents">
+								<!-- Another area may have been chosen while the scanner was working. -->
+								<if inputs="area as shownArea"
+									test="$area == $shownArea and $documents.size() == 1"
+								>
+									<then>
+										<execute-script function="$documents.firstElement()">
+											<with-result>
+												<write-channel name="selection"/>
+												<write-channel name="opened"/>
+											</with-result>
+										</execute-script>
+									</then>
+								</if>
+							</with-result>
+						</with-transaction>
+					</with-result>
+				</start-job>
+			</on-activate>
+		</table>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button appearance="primary">
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-printer"
+					inputs="chosen as scanner, area, dossier"
+				>
+					<label>
+						<en>Scan</en>
+						<de>Scannen</de>
+					</label>
+					<executability>
+						<null-input-disabled/>
+					</executability>
+					<!-- Remembered also if the scan fails. -->
+					<with-transaction>
+						<commitMessage>
+							<en>Chose a scanner.</en>
+							<de>Scanner gewählt.</de>
+						</commitMessage>
+						<execute-script function="scanPrefer($scanner)"/>
+					</with-transaction>
+					<!-- Before the scan, which would keep the dialog open. -->
+					<close-dialog/>
+					<start-job job="scanning">
+						<function><![CDATA[{
+	$job.jobMessage(scanMessage($scanner));
+	{ "separate": $scanner.get(`scan:ScannerProfile#separateSheets`) == true, "sheets": scanSheets($scanner) };
+}]]></function>
+						<with-result as="scanned">
+							<write-channel
+								clear="true"
+								name="scanning"
+							/>
+							<with-transaction>
+								<commitMessage>
+									<en>Scanned documents.</en>
+									<de>Dokumente gescannt.</de>
+								</commitMessage>
+								<execute-script function="scriniariusAddScan($area, $dossier, $scanned['sheets'], $scanned['separate'])"/>
+								<with-result as="documents">
+									<!-- Another area may have been chosen while the scanner was working. -->
+									<if inputs="area as shownArea"
+										test="$area == $shownArea and $documents.size() == 1"
+									>
+										<then>
+											<execute-script function="$documents.firstElement()">
+												<with-result>
+													<write-channel name="selection"/>
+													<write-channel name="opened"/>
+												</with-result>
+											</execute-script>
+										</then>
+									</if>
+								</with-result>
+							</with-transaction>
+						</with-result>
+					</start-job>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

@@ -25,6 +25,10 @@
 			expr="scanPreferred()"
 			observed-types="scan:ScannerProfile, scan:ScannerPreference"
 		/>
+		<derived-channel name="severalScanners"
+			expr="all(`scan:ScannerProfile`).size() > 1"
+			observed-types="scan:ScannerProfile"
+		/>
 		<derived-channel name="areas"
 			expr="scriniariusAreas()"
 			observed-types="scriniarius:Area"
@@ -122,6 +126,7 @@
 								<en>Add page</en>
 								<de>Seite hinzufügen</de>
 							</label>
+							<tooltip-expr><![CDATA[if($scanner == null, null, #('Add a page with “{0}”'@en, 'Seite mit „{0}“ hinzufügen'@de).fill($scanner.get(`scan:ScannerProfile#name`)))]]></tooltip-expr>
 							<access>
 								<operation name="Write"
 									object="$document"
@@ -130,26 +135,53 @@
 							</access>
 							<executability>
 								<visible-if expr="$document != null and $document.get(`scriniarius:Document#file`) != null and scriniariusCanRead($document)"/>
-								<disabled-if expr="if($scanner == null, #('No scanner is chosen.'@en, 'Es ist kein Scanner gewählt.'@de), if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null))"/>
+								<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
 							</executability>
 							<!-- Before the sheet goes through the scanner. -->
 							<execute-script function="scriniariusPagesCheck($document.get(`scriniarius:Document#file`))"/>
-							<start-job job="scanning">
-								<function>scanWith($scanner)</function>
-								<with-result as="scanned">
-									<write-channel
-										clear="true"
-										name="scanning"
-									/>
+							<if test="$scanner == null">
+								<then>
+									<open-dialog dialog-view="scan/add-page-with.view.xml">
+										<bind
+											channel="document"
+											to="document"
+										/>
+										<bind
+											channel="scanning"
+											to="scanning"
+										/>
+									</open-dialog>
+								</then>
+								<else>
+									<!-- Remembered also if the scan fails. -->
 									<with-transaction>
 										<commitMessage>
-											<en>Scanned a further page.</en>
-											<de>Weitere Seite gescannt.</de>
+											<en>Chose a scanner.</en>
+											<de>Scanner gewählt.</de>
 										</commitMessage>
-										<execute-script function="scriniariusPagesAdd($document, $scanned)"/>
+										<execute-script function="scanPrefer($scanner)"/>
 									</with-transaction>
-								</with-result>
-							</start-job>
+									<start-job job="scanning">
+										<function><![CDATA[{
+	$job.jobMessage(scanMessage($scanner));
+	scanWith($scanner);
+}]]></function>
+										<with-result as="scanned">
+											<write-channel
+												clear="true"
+												name="scanning"
+											/>
+											<with-transaction>
+												<commitMessage>
+													<en>Scanned a further page.</en>
+													<de>Weitere Seite gescannt.</de>
+												</commitMessage>
+												<execute-script function="scriniariusPagesAdd($document, $scanned)"/>
+											</with-transaction>
+										</with-result>
+									</start-job>
+								</else>
+							</if>
 						</generic-command>
 						<generic-command
 							image="css:bi bi-folder-plus"
@@ -245,6 +277,43 @@
 									<download file-name="scriniariusDownloadName($document)"/>
 								</with-result>
 							</execute-script>
+						</generic-command>
+						<generic-command key="Shift+F8"
+							clique="more"
+							image="css:bi bi-file-earmark-plus"
+							inputs="document, severalScanners, editing"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Add page with …</en>
+								<de>Seite hinzufügen mit …</de>
+							</label>
+							<tooltip>
+								<en>Choose the scanner and add a page. “Scan” and “Add page” use the same one from then on.</en>
+								<de>Den Scanner wählen und eine Seite hinzufügen. „Scannen“ und „Seite hinzufügen“ nehmen von da an denselben.</de>
+							</tooltip>
+							<access>
+								<operation name="Write"
+									object="$document"
+									type="scriniarius:Document"
+								/>
+							</access>
+							<executability>
+								<visible-if expr="$severalScanners and $document != null and $document.get(`scriniarius:Document#file`) != null and scriniariusCanRead($document)"/>
+								<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+							</executability>
+							<!-- Before the scanner is chosen. -->
+							<execute-script function="scriniariusPagesCheck($document.get(`scriniarius:Document#file`))"/>
+							<open-dialog dialog-view="scan/add-page-with.view.xml">
+								<bind
+									channel="document"
+									to="document"
+								/>
+								<bind
+									channel="scanning"
+									to="scanning"
+								/>
+							</open-dialog>
 						</generic-command>
 						<generic-command
 							clique="more"

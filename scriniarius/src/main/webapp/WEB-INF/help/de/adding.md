@@ -74,20 +74,22 @@ werden von dort übernommen, siehe
 Legen Sie das Papier in den Scanner und drücken Sie *Scannen*. Was in einem Zug gescannt wird, wird **ein** Dokument. Nimmt der
 Scanner das Papier aus dem Einzug, ist das der ganze Stapel.
 
-Gibt es mehrere Scanner, werden Sie beim ersten Mal nach Ihrem gefragt. Wählen Sie ihn aus und drücken Sie dann noch einmal
-*Scannen*. Die Anwendung merkt sich die Wahl; mit *Scanner wählen* im Menü *Mehr* ändern Sie sie. Wie ein Scanner in die Liste
-kommt, steht unter [Scanner](doc:scanners).
+Gibt es mehrere Scanner, drücken Sie *Scannen mit …* und doppelklicken Sie auf den gewünschten: Er scannt sofort. *Scannen*
+nimmt von da an denselben, ohne zu fragen. Wie ein Scanner in die Liste kommt, steht unter [Scanner](doc:scanners).
 
 ### Mehrere Papiere auf einmal
 
-Haben Sie einen Stapel einzelner Papiere von je einem Blatt, wählen Sie im Menü *Mehr* den Befehl *Jedes Blatt als Dokument
-scannen*. Jedes Blatt wird ein eigenes Dokument. Den Befehl gibt es nur, wenn Ihr Scanner das Papier aus dem Einzug nimmt.
+Für Stapel einzelner Papiere von je einem Blatt, etwa Quittungen, richten Sie einen eigenen Scanner ein:
+[Duplizieren](doc:scanners#andere-einstellungen-für-denselben-scanner) Sie Ihren und schalten Sie *Jedes Blatt ein Dokument*
+ein. Wählen Sie ihn mit *Scannen mit …*, dann wird jedes Blatt ein eigenes Dokument. Einen einzelnen Stapel können Sie auch
+als ein Dokument scannen und mit [Seiten bearbeiten](doc:documents#seiten-bearbeiten) trennen.
 
 ## Eine Seite nachreichen
 
 Fehlt in einem Dokument eine Seite? Legen Sie sie in den Scanner, wählen Sie das Dokument aus und drücken Sie *Seite
 hinzufügen*. Die Seite kommt ans Ende, und das Dokument wird neu gelesen. Ob das Dokument gescannt oder hochgeladen wurde,
-spielt keine Rolle; aus einem Bild wird dabei eine PDF-Datei.
+spielt keine Rolle; aus einem Bild wird dabei eine PDF-Datei. Soll ein anderer Scanner sie einlesen, wählen Sie im Menü
+*Mehr* den Befehl *Seite hinzufügen mit …*.
 
 Sind die Seiten vertauscht oder stehen sie auf dem Kopf, oder sind mehrere Schreiben in einem Dokument gelandet, hilft
 [Seiten bearbeiten](doc:documents#seiten-bearbeiten).

@@ -69,21 +69,22 @@ taken from there, see [Values of an electronic invoice](doc:filing#values-of-an-
 Put the paper into the scanner and press *Scan*. All that is scanned in one go becomes **one** document. If the
 scanner takes the paper from its feeder, that is the whole stack.
 
-If there are several scanners, you are asked for yours the first time. Choose it, then press *Scan* again. The
-choice is remembered; *Choose scanner* in the menu *More* changes it. How a scanner gets into the list is
-described in [Scanners](doc:scanners).
+If there are several scanners, press *Scan with …* and double-click the one you want: it scans at once. *Scan* uses
+the same one from then on, without asking. How a scanner gets into the list is described in
+[Scanners](doc:scanners).
 
 ### Several papers in one go
 
-For a pile of separate papers of one sheet each, choose *Scan each sheet as a document* in the menu *More*. Each
-sheet becomes a document of its own. The command is there only if your scanner is set to take the paper from the
-feeder.
+For piles of separate papers of one sheet each, such as receipts, set up a scanner of its own:
+[duplicate](doc:scanners#other-settings-for-the-same-scanner) yours and switch on *Each sheet is a document*. Pick
+it with *Scan with …*, and each sheet becomes a document of its own. For a single pile, you can also scan it as one
+document and separate it with [Editing pages](doc:documents#editing-pages).
 
 ## Adding a page
 
 Is a page missing from a document? Put it into the scanner, select the document and press *Add page*. The page is
-added at the end, and the document is read again. It does not matter whether the document was scanned or uploaded; a
-picture becomes a PDF file with it.
+added at the end, and the document is read again. It does not matter whether the document was scanned or uploaded;
+a picture becomes a PDF file with it. To use another scanner for it, choose *Add page with …* in the menu *More*.
 
 If the pages are in the wrong order or upside down, or if several papers ended up in one document, see
 [Editing pages](doc:documents#editing-pages).

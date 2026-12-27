@@ -75,7 +75,7 @@
     };
     default: [
       $question(#('Delete the scanner "{0}"?'@en, 'Scanner „{0}“ löschen?'@de)),
-      $effect(#('Users who have chosen it and have to choose another one: {0}'@en, 'Nutzer, die ihn gewählt haben und einen anderen wählen müssen: {0}'@de),
+      $effect(#('Users who scan with it and need another one then: {0}'@en, 'Nutzer, die mit ihm scannen und dann einen anderen brauchen: {0}'@de),
         $object.referers(`scan:ScannerPreference#scanner`).size())
     ];
   };

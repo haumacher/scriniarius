@@ -277,13 +277,13 @@ public class TestSubDossiers extends BasicTestCase {
 		return ViewLoader.loadConfig(ViewLoader.VIEW_BASE_PATH + "scriniarius/" + name + ".view.xml");
 	}
 
-	private static ViewContext context() {
+	static ViewContext context() {
 		return new DefaultViewContext(new DefaultReactContext("", "sub-dossiers-test", new SSEUpdateQueue(),
 			new ReactWindowRegistry("sub-dossiers-test")));
 	}
 
 	/** Creates the channels of the view that are not given, and binds them in their order, as the view does. */
-	private static void open(ViewContext context, String view) throws Exception {
+	static void open(ViewContext context, String view) throws Exception {
 		DefaultInstantiationContext problems = new DefaultInstantiationContext(TestSubDossiers.class);
 		List<Runnable> bindings = new ArrayList<>();
 		for (ChannelConfig config : view(view).getChannels()) {

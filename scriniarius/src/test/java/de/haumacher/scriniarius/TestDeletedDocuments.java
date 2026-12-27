@@ -362,7 +362,7 @@ public class TestDeletedDocuments extends BasicTestCase {
 		change("all(`scriniarius:Document`).delete()");
 		assertEquals("Bereich „Archiv“ löschen? Was zu ihm gehört, wird mit gelöscht.\nKorrespondenten: 1\nSchlagwörter: 2\n"
 			+ "Gelöschte Dokumente, die sich nicht mehr wiederherstellen lassen: 2", question("`scriniarius:Area`", "Archiv"));
-		assertEquals("Scanner „Office“ löschen?\nNutzer, die ihn gewählt haben und einen anderen wählen müssen: 1", change("""
+		assertEquals("Scanner „Office“ löschen?\nNutzer, die mit ihm scannen und dann einen anderen brauchen: 1", change("""
 			{ s = new(`scan:ScannerProfile`)..set(`scan:ScannerProfile#name`, 'Office')..set(`scan:ScannerProfile#device`, 'x');
 			  scanPrefer($s);
 			  question = scriniariusDeleteQuestion($s);

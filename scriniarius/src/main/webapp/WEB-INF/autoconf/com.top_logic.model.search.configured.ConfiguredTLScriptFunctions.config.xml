@@ -683,6 +683,66 @@
 }]]></implementation>
 					</configured-script>
 
+					<configured-script name="scriniariusAddScan">
+						<label>
+							<en>Add scanned sheets as documents</en>
+							<de>Gescannte Blätter als Dokumente hinzufügen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Creates pending documents of scanned sheets and answers the list of them: one document of all pages, or one of each sheet. They are named after the time of the scan, and numbered if there are several. The language model reads them in the background after the transaction.</p>]]></en>
+							<de><![CDATA[<p>Legt aus gescannten Blättern ausstehende Dokumente an und liefert deren Liste: ein Dokument aus allen Seiten oder eines je Blatt. Sie heißen nach dem Zeitpunkt des Scans und sind nummeriert, wenn es mehrere sind. Das Sprachmodell liest sie nach der Transaktion im Hintergrund.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="area"
+								mandatory="true"
+								type="scriniarius:Area"
+							>
+								<description>
+									<en>The area of the documents.</en>
+									<de>Der Bereich der Dokumente.</de>
+								</description>
+							</parameter>
+							<parameter name="dossier"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en>The dossier of that area to put the documents into. Without it, they are in the inbox and get their dossiers from the filing.</en>
+									<de>Die Akte dieses Bereichs, in die die Dokumente gelegt werden. Ohne sie liegen sie im Eingang und bekommen ihre Akten bei der Ablage.</de>
+								</description>
+							</parameter>
+							<parameter name="sheets"
+								mandatory="true"
+							>
+								<description>
+									<en>The sheets, each the list of its pages as pictures, as scanSheets delivers them.</en>
+									<de>Die Blätter, jedes als Liste seiner Seiten als Bilder, wie von scanSheets geliefert.</de>
+								</description>
+							</parameter>
+							<parameter name="separate"
+								type="tl.core:Boolean"
+							>
+								<description>
+									<en>Whether each sheet becomes a document of its own. Without a value, all pages are one document.</en>
+									<de>Ob jedes Blatt ein eigenes Dokument wird. Ohne Wert sind alle Seiten ein Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  scanned = "Scan " + dateFormat("yyyy-MM-dd HH:mm").format(now());
+  parts = if($separate == true, $sheets, [$sheets.flatten()]);
+  count(0, $parts.size()).map(i -> {
+    name = if($parts.size() == 1, $scanned, $scanned + " - " + ($i + 1));
+    doc = new(`scriniarius:Document`);
+    $doc.set(`scriniarius:Document#area`, $area);
+    $doc.set(`scriniarius:Document#name`, $name);
+    $doc.set(`scriniarius:Document#file`, scanPdf($parts[$i], $name));
+    $doc.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
+    if($dossier != null, $doc.set(`scriniarius:Document#dossiers`, [$dossier]));
+    $doc;
+  });
+}]]></implementation>
+					</configured-script>
+
 					<configured-script name="scriniariusReplaceFile">
 						<label>
 							<en>Replace the file of a document</en>
