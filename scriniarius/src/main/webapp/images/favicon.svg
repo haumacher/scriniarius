@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Scriniarius</title>
+  <rect width="64" height="64" rx="12" fill="#1D4070"/>
+  <!-- Three scrolls; all edges on the grid of a 16 pixel icon (4 units). -->
+  <g fill="#FBF3E0">
+    <path d="M8 20a6 4 0 0 1 12 0v20H8z"/>
+    <path d="M44 20a6 4 0 0 1 12 0v20H44z"/>
+    <path d="M24 12a8 5 0 0 1 16 0v28H24z"/>
+  </g>
+  <g fill="#1D4070">
+    <ellipse cx="14" cy="20.500" rx="2.600" ry="1.700"/>
+    <ellipse cx="50" cy="20.500" rx="2.600" ry="1.700"/>
+    <ellipse cx="32" cy="13" rx="3.600" ry="2.200"/>
+  </g>
+  <!-- The scrinium: the round case of a Roman archive, with strap and clasp. -->
+  <path d="M6 30c0 6 52 6 52 0v22c0 8-52 8-52 0z" fill="#EBA33F"/>
+  <path d="M6 39c0 6 52 6 52 0v5c0 6-52 6-52 0z" fill="#A85C17"/>
+  <rect x="28" y="40" width="8" height="12" rx="1.500" fill="#FBF3E0"/>
+</svg>
