@@ -8,8 +8,10 @@ order: 40
 Eine Akte sammelt, was zusammengehört: ein Vertrag, ein Steuerjahr, ein Haus. Akten können Unterakten haben, etwa „Verträge“ mit
 „Strom“ und „Internet“.
 
-Wählen Sie eine Akte aus, dann sehen Sie ihre Dokumente, auch die ihrer Unterakten. Was Sie jetzt scannen oder hochladen, kommt
+Wählen Sie eine Akte aus, dann sehen Sie die Dokumente, die direkt in ihr liegen. Die ihrer Unterakten sehen Sie dort. Was Sie jetzt scannen oder hochladen, kommt
 [direkt in diese Akte](doc:adding#direkt-in-eine-akte).
+
+Klicken Sie auf ein Dokument, dann öffnet es sich anstelle der Liste. *Dokumente* darüber bringt Sie zur Liste zurück.
 
 ## Eine Akte anlegen
 
@@ -20,8 +22,11 @@ Akte ihre Dokumente erkennen kann. Ohne Dokument geht es hier:
 2. Drücken Sie *Neue Akte* und geben Sie einen Namen ein. *Teil von* zeigt, wohin die Akte kommt; Sie können es noch ändern.
 3. Drücken Sie *Anlegen*.
 
-Um eine Akte umzubenennen oder zu verschieben, wählen Sie sie aus und dann im Menü *Mehr* über ihren Dokumenten den Befehl *Akte
-bearbeiten*. Ändern Sie *Teil von*, ziehen Unterakten und Dokumente mit um.
+Um eine Akte umzubenennen, wählen Sie sie aus und dann im Menü *Mehr* über ihren Dokumenten den Befehl *Akte bearbeiten*.
+
+Um eine Akte zu verschieben, ziehen Sie sie im Baum mit der Maus auf die Akte, zu der sie gehören soll. Zwischen zwei Akten der
+obersten Ebene oder auf der freien Fläche unter dem Baum kommt sie auf die oberste Ebene. Ohne Maus ändern Sie *Teil von* mit *Akte
+bearbeiten*. Unterakten und Dokumente ziehen mit um. Die Akten sind immer nach Namen sortiert.
 
 Mit *Symbol* geben Sie der Akte ein eigenes Zeichen, etwa einen Blitz für den Strom. Es steht im Baum vor ihrem Namen. Ohne Symbol
 zeigt der Baum einen Ordner.
@@ -45,7 +50,7 @@ Rolle. Die *Bezeichnung* ist für Sie, etwa „Zähler“.
 - **Eine Akte ohne Kennzeichen** bekommt nur, was Sie selbst hineinlegen.
 
 Sie finden die Kennzeichen mit *Akte bearbeiten* im Menü *Mehr* über den Dokumenten. Wählen Sie nach einer Änderung *Alle erneut
-ablegen*, dort und im Eingang.
+ablegen*, dort, in den Unterakten und im Eingang.
 
 ## Ein Dokument in mehreren Akten
 
@@ -70,7 +75,7 @@ Akte liegt. Mit der Maus ziehen Sie ein Dokument aus der Liste
 ## Eine Akte weitergeben
 
 Wählen Sie im Menü *Mehr* über den Dokumenten *Als ZIP exportieren*, etwa für Ihre Steuerberatung. Sie erhalten eine einzige Datei
-mit den Dateien aller angezeigten Dokumente, auch derer aus den Unterakten.
+mit den Dateien aller Dokumente der Akte, auch derer aus den Unterakten.
 
 ## Eine Akte löschen
 

@@ -8,8 +8,10 @@ order: 40
 A dossier collects what belongs together: a contract, a tax year, a house. Dossiers can contain
 sub-dossiers, such as "Contracts" with "Electricity" and "Internet".
 
-Select a dossier, and you see its documents, those of its sub-dossiers included. What you scan or upload now goes
+Select a dossier, and you see the documents that are directly in it. Those of its sub-dossiers you see there. What you scan or upload now goes
 [straight into this dossier](doc:adding#straight-into-a-dossier).
+
+Click a document, and it opens in place of the list. *Documents* above it takes you back to the list.
 
 ## Creating a dossier
 
@@ -20,8 +22,11 @@ know its documents by. Without a document, do it here:
 2. Press *New dossier* and enter a *Name*. *Part of* shows where the dossier will be; you can still change it.
 3. Press *Create*.
 
-To rename a dossier or move it, select it and choose *Edit dossier* in the menu *More* above its documents. If you change
-*Part of*, its sub-dossiers and documents go along.
+To rename a dossier, select it and choose *Edit dossier* in the menu *More* above its documents.
+
+To move a dossier, drag it in the tree with the mouse onto the dossier it is to be part of. Between two top dossiers, or in the
+free space below the tree, it becomes a top one. Without a mouse, change *Part of* with *Edit dossier*. Its sub-dossiers and
+documents go along. The dossiers are always sorted by name.
 
 With *Icon* you give the dossier a sign of its own, such as a lightning bolt for the electricity. It stands before the name in
 the tree. Without an icon, the tree shows a folder.
@@ -44,8 +49,8 @@ number must be written in the document; spaces, hyphens and slashes in it do not
 - **The lowest dossier counts.** A document that fits "House" and "House / Electricity" goes into "House / Electricity".
 - **A dossier without marks** gets only what you put into it yourself.
 
-You find the marks with *Edit dossier* in the menu *More* above the documents. After a change, choose *File all again* there
-and in the inbox.
+You find the marks with *Edit dossier* in the menu *More* above the documents. After a change, choose *File all again* there,
+in the sub-dossiers and in the inbox.
 
 ## A document in several dossiers
 
@@ -68,7 +73,7 @@ dossier yet. With the mouse, drag a document out of the list
 ## Handing a dossier over
 
 Choose *Export as ZIP* in the menu *More* above the documents, for your tax adviser for example. You get one file with
-the files of all documents shown, those of the sub-dossiers included.
+the files of all documents of the dossier, those of the sub-dossiers included.
 
 ## Deleting a dossier
 
