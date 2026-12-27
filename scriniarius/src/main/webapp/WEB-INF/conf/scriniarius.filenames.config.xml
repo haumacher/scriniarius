@@ -2,7 +2,7 @@
 
 <!--
 	How the file of a document is called where the documents are shown as files, e.g. to a file
-	manager (scriniarius.webdav.config.xml). Each user says so with a pattern of their own
+	manager (scriniarius.webdav.config.xml), and when it is downloaded. Each user says so with a pattern of their own
 	("Dossiers - More - File names"); the default puts the date first, so that a file manager sorts
 	the files of a folder by time.
 
@@ -145,6 +145,23 @@
     if($correspondent == null, null, $correspondent.get(`scriniarius:Correspondent#name`)),
     if($kind == null, null, label($kind)));
 }]]></implementation>
+					</configured-script>
+					<configured-script name="scriniariusDownloadName">
+						<label>
+							<en>File name of a downloaded document</en>
+							<de>Dateiname eines heruntergeladenen Dokuments</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The name under which the current user downloads the file of a document: the one it has in the file manager, <code>scriniariusFileName</code> with the extension of the file.</p>]]></en>
+							<de><![CDATA[<p>Der Name, unter dem der aktuelle Nutzer die Datei eines Dokuments herunterlädt: der, den sie im Dateimanager hat, also <code>scriniariusFileName</code> mit der Endung der Datei.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							/>
+						</parameters>
+						<implementation><![CDATA[webdavFileName(scriniariusFileName($document), $document.get(`scriniarius:Document#file`))]]></implementation>
 					</configured-script>
 					<configured-script name="scriniariusTitleOf">
 						<label>

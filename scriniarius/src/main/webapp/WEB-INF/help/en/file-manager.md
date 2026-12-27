@@ -53,7 +53,8 @@ To change this, choose *File names* in the menu *More* above the dossiers. In th
 | `{correspondent}` | the sender |
 | `{kind}` | the kind, such as "Invoice" |
 
-*Example* shows the result at once. The pattern applies to you only; other users keep theirs.
+*Example* shows the result at once. The pattern applies to you only; other users keep theirs. A file you get with *Download* at a
+[document](doc:documents) is named by it, too.
 
 ## Ending the connection
 
