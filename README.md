@@ -171,8 +171,8 @@ without members is open to all users. An area can be deleted once it has no docu
 the accesses of the scanners that store into it are deleted with it.
 The mailboxes whose attachments go to it are deleted here as well; the mails stay with the mail provider.
 
-Whoever has access to several areas chooses the current one at the top of the sidebar. All pages show this
-area, and what is added goes into it; the assistant searches all areas you have access to. A document gets into
+Whoever has access to several areas chooses the current one at the top of the sidebar. The choice applies to
+the browser tab: two tabs can show two areas. All pages show this area, and what is added goes into it; the assistant searches all areas you have access to. A document gets into
 another area with *Move to another area* in its menu, or in the one for several selected documents: it leaves its dossiers and loses its correspondent and its
 tags, which belong to the former area, and is filed again in the new one. An area that has the
 file already does not take it a second time.

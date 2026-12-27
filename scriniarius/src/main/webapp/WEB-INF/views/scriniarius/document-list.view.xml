@@ -150,7 +150,9 @@
 		}]]></function></execute-script>
 									<with-result as="document">
 										<!-- Another area may have been chosen while the scanner was working. -->
-										<if test="$area == scriniariusArea()">
+										<if inputs="area as shownArea"
+											test="$area == $shownArea"
+										>
 											<then>
 												<write-channel name="selection"/>
 												<write-channel name="opened"/>
