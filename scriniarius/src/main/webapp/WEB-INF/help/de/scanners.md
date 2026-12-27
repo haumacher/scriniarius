@@ -26,6 +26,8 @@ Die wichtigsten Einstellungen:
 - *Papier aus*: Mit *Einzug* nimmt ein Scan den ganzen Stapel, mit *Einzug, beidseitig* auch die Rückseiten. Mit *Glasplatte* nimmt
   er die eine Seite, die aufliegt.
 - *Leere Seiten auslassen* lässt leere Rückseiten aus dem Einzug weg.
+- *Jedes Blatt ein Dokument* macht aus jedem Blatt aus dem Einzug ein eigenes Dokument, etwa bei Quittungen. Sonst wird der ganze
+  Stapel ein Dokument.
 - *Auflösung (dpi)*: 300 passt für Briefe.
 
 ## Andere Einstellungen für denselben Scanner
@@ -37,8 +39,8 @@ eingeschaltet sein.
 
 ## Ihren Scanner auswählen
 
-Gibt es nur einen Scanner, nimmt *Scannen* diesen. Gibt es mehrere, wählt jeder Benutzer seinen eigenen: mit *Scanner wählen* im Menü
-*Mehr* über den Dokumenten, auf den Seiten *Eingang* und *Akten*.
+Gibt es nur einen Scanner, nimmt *Scannen* diesen. Gibt es mehrere, wählen Sie mit *Scannen mit …* einen aus, und *Scannen* nimmt
+den, den Sie zuletzt benutzt haben. Das wird für jeden Benutzer gemerkt.
 
 ## Der Scanner wird nicht mehr gefunden
 
@@ -48,4 +50,4 @@ Ein Scanner kann eine andere Adresse bekommen, oder Sie kaufen einen neuen. Wäh
 Haben Sie den Scanner dupliziert, ändern Sie das Gerät auch bei jeder Kopie.
 
 Um einen Scanner zu entfernen, wählen Sie ihn aus und im Menü *Mehr* den Befehl *Löschen*. Sie werden vorher
-gefragt und sehen, wie viele Nutzer ihn gewählt haben: Diese müssen einen anderen wählen.
+gefragt und sehen, wie viele Nutzer mit ihm scannen: Diese brauchen dann einen anderen.

@@ -36,6 +36,7 @@
 			</switch>
 			<field attribute="mode"/>
 			<field attribute="skipBlankPages"/>
+			<field attribute="separateSheets"/>
 			<field attribute="options"/>
 			<commands>
 				<generic-command

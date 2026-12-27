@@ -41,6 +41,7 @@ public class TestScannerSetUp extends BasicTestCase {
 		  toString($s.get(`scan:ScannerProfile#resolution`)),
 		  $s.get(`scan:ScannerProfile#paperSize`).get(`tl.model:TLClassifier#name`),
 		  $s.get(`scan:ScannerProfile#skipBlankPages`),
+		  $s.get(`scan:ScannerProfile#separateSheets`),
 		  $s.get(`scan:ScannerProfile#options`)]""";
 
 	private static final String OFFERED = """
@@ -56,7 +57,7 @@ public class TestScannerSetUp extends BasicTestCase {
 		_user = FilingFixture.account("scanner-test-user");
 	}
 
-	/** A draft gets the name and the best settings of the device, and is stored with them. */
+	/** A draft gets the name and the best settings of the device, and is stored with them. A stack is one document. */
 	public void testSetUp() {
 		TLObject scanner = (TLObject) FilingFixture.change(_user, """
 			options -> new(`scan:ScannerProfile`, transient: true)
@@ -64,7 +65,7 @@ public class TestScannerSetUp extends BasicTestCase {
 			  .copy(transient: false)""", FEEDER);
 
 		assertEquals(Arrays.asList("Brother ADS-4300N", "airscan:e0:Brother", "FeederBothSides", "Color", "300", "A4",
-			true, null), FilingFixture.eval(_user, SETTINGS, scanner));
+			true, false, null), FilingFixture.eval(_user, SETTINGS, scanner));
 		assertEquals(List.of("Feeder,FeederBothSides", "Color,Gray", "75,150,200,300,600"),
 			FilingFixture.eval(_user, OFFERED, scanner));
 	}
@@ -75,11 +76,11 @@ public class TestScannerSetUp extends BasicTestCase {
 
 		FilingFixture.change(_user, "s -> options -> $s.scanChangeDevice(\"airscan:e1:Other\", $options)", scanner,
 			FEEDER);
-		assertEquals(Arrays.asList("Hall", "airscan:e1:Other", "FeederBothSides", "Gray", "200", "A5", false, "-y 100"),
+		assertEquals(Arrays.asList("Hall", "airscan:e1:Other", "FeederBothSides", "Gray", "200", "A5", false, true, "-y 100"),
 			FilingFixture.eval(_user, SETTINGS, scanner));
 
 		FilingFixture.change(_user, "s -> options -> $s.scanChangeDevice(\"usb:1\", $options)", scanner, FLATBED);
-		assertEquals(Arrays.asList("Hall", "usb:1", "Glass", "Gray", "200", "A5", false, "-y 100"),
+		assertEquals(Arrays.asList("Hall", "usb:1", "Glass", "Gray", "200", "A5", false, true, "-y 100"),
 			FilingFixture.eval(_user, SETTINGS, scanner));
 		assertEquals(List.of("Glass", "Gray,Lineart", "100,150,200,300,400"),
 			FilingFixture.eval(_user, OFFERED, scanner));
@@ -102,7 +103,7 @@ public class TestScannerSetUp extends BasicTestCase {
 			+ "..set(`scan:ScannerProfile#device`, \"airscan:e0:Brother\")", scanner, FEEDER);
 		Object settings = FilingFixture.eval(_user, SETTINGS, scanner);
 		Object offered = FilingFixture.eval(_user, OFFERED, scanner);
-		assertEquals(Arrays.asList("Hall", "airscan:e0:Brother", "Feeder", "Gray", "200", "A5", false, "-y 100"),
+		assertEquals(Arrays.asList("Hall", "airscan:e0:Brother", "Feeder", "Gray", "200", "A5", false, true, "-y 100"),
 			settings);
 
 		int before = scanners();
@@ -164,6 +165,7 @@ public class TestScannerSetUp extends BasicTestCase {
 			  ..set(`scan:ScannerProfile#name`, "Hall")
 			  ..set(`scan:ScannerProfile#paperSize`, `scan:PaperSize#A5`)
 			  ..set(`scan:ScannerProfile#skipBlankPages`, false)
+			  ..set(`scan:ScannerProfile#separateSheets`, true)
 			  ..set(`scan:ScannerProfile#options`, "-y 100")
 			  ..set(`scan:ScannerProfile#source`, `%s`)
 			  ..set(`scan:ScannerProfile#mode`, %s)

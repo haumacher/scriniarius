@@ -135,6 +135,19 @@
 							</default-value>
 						</annotations>
 					</property>
+					<!--
+						Whether each sheet of a stack from the feeder becomes a document of its own, see
+						"scriniariusAddScan". Scanners from before have no value, which counts as off.
+					-->
+					<property name="separateSheets"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<default-value>
+								<boolean value="false"/>
+							</default-value>
+						</annotations>
+					</property>
 					<!-- Further options of "scanimage", separated by spaces, e.g. for the brightness. -->
 					<property name="options"
 						type="tl.core:String"

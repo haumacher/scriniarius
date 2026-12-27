@@ -26,6 +26,8 @@ The most important settings:
 - *Paper from*: with *Feeder*, a scan takes the whole stack; with *Feeder, both sides* also the backs. With *Glass* it takes
   the one page that lies on it.
 - *Skip blank pages* leaves out empty backs from the feeder.
+- *Each sheet is a document* makes a document of its own of each sheet from the feeder, e.g. for receipts. Otherwise the whole
+  stack becomes one document.
 - *Resolution (dpi)*: 300 is right for letters.
 
 ## Other settings for the same scanner
@@ -36,8 +38,8 @@ photos", change what should differ, and press *Create*. The scanner need not be 
 
 ## Choosing your scanner
 
-If there is only one scanner, *Scan* uses it. If there are several, each user chooses their own: with *Choose scanner* in the
-menu *More* above the documents, on the pages *Inbox* and *Dossiers*.
+If there is only one scanner, *Scan* uses it. If there are several, *Scan with …* lets you pick one, and *Scan* uses the one
+you used last. This is remembered for each user.
 
 ## The scanner is not found any more
 
@@ -47,4 +49,4 @@ scanner as before. The other settings stay, as far as the new device knows them.
 If you have duplicated the scanner, change the device of each copy, too.
 
 To remove a scanner, select it and choose *Delete* in the menu *More*. You are asked first and see how
-many users have chosen it: they have to choose another one.
+many users scan with it: they need another one then.
