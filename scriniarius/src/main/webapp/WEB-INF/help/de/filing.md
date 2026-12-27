@@ -96,8 +96,9 @@ Termine mit *Bearbeiten* selbst ein.
 ## Erneut ablegen
 
 *Erneut ablegen* im Menü *Mehr* eines Dokuments vergleicht es noch einmal mit den Kennzeichen der Akten, zum Beispiel wenn Sie
-diese geändert haben. *Alle erneut ablegen* im Menü *Mehr* über den Dokumenten tut das für alle angezeigten Dokumente. Gelesen
-werden sie dabei nicht, und nichts, was Sie berichtigt haben, ändert sich.
+diese geändert haben. *Alle erneut ablegen* im Menü *Mehr* über den Dokumenten tut das für alle Dokumente des
+Eingangs oder der ausgewählten Akte, ohne die ihrer Unterakten. Gelesen werden sie dabei nicht, und nichts, was Sie berichtigt haben,
+ändert sich.
 
 Akten, die die Ablage ausgesucht hat, sucht sie neu aus: Ein Dokument, das zu keiner mehr passt, kommt in den Eingang. Haben Sie das
 Dokument selbst in eine Akte gelegt, bleibt es dort und bekommt keine andere.

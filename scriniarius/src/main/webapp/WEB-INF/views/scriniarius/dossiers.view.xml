@@ -2,7 +2,7 @@
 
 <!--
 	The inbox and the dossiers of the area as a tree and, beside it, the documents of the selected dossier,
-	without those of its sub-dossiers, or those of the inbox. A selected document opens in place of the list,
+	on request with those of its sub-dossiers, or those of the inbox. A selected document opens in place of the list,
 	with a way back above it. A document of the list is dropped on a dossier to assign it, or on the inbox to take it out of its dossiers.
 	A dossier of the tree is dropped on another one to become part of it, or between the top ones.
 -->
@@ -32,6 +32,21 @@
 			init="false"
 			personalize="true"
 		/>
+		<!--
+			Whether the list has the documents of the sub-dossiers, too. Another dossier switches it off, before "rows"
+			is computed for it: channels follow an input in the order they are declared. So no documents are looked for
+			below a dossier until the user asks for them.
+		-->
+		<channel name="withSub"
+			init="false"
+			inputs="selected"
+		/>
+		<!-- Whether the selected dossier has sub-dossiers in the tree. This looks for no documents. -->
+		<derived-channel name="hasSub"
+			expr="$dossier != null and !$dossier.get(`scriniarius:Dossier#children`).filter(d -> $showClosed or $d.get(`scriniarius:Dossier#closed`) != true).isEmpty()"
+			inputs="dossier, showClosed"
+			observed-types="scriniarius:Dossier"
+		/>
 		<derived-channel name="waiting"
 			expr="scriniariusInbox($area).size()"
 			inputs="area"
@@ -46,11 +61,19 @@
 			expr="if($selected != null and $selected.instanceOf(`scriniarius:Area`), 'inbox', 'dossier')"
 			inputs="selected"
 		/>
+		<!-- A closed dossier leaves out what is below it, too, as in the tree. -->
 		<derived-channel name="rows"
-			inputs="selected"
+			inputs="selected, withSub, showClosed"
 			observed-types="scriniarius:Document,scriniarius:Dossier"
 		>
-			<expr><![CDATA[if($selected == null, [], if($selected.instanceOf(`scriniarius:Area`), scriniariusInbox($selected), $selected.get(`scriniarius:Dossier#documents`)))]]></expr>
+			<expr><![CDATA[if($selected == null, [],
+	if($selected.instanceOf(`scriniarius:Area`), scriniariusInbox($selected),
+	if(!$withSub, $selected.get(`scriniarius:Dossier#documents`),
+	$selected.recursion(d -> $d.get(`scriniarius:Dossier#children`).filter(c -> $showClosed || $c.get(`scriniarius:Dossier#closed`) != true))
+		.map(d -> $d.get(`scriniarius:Dossier#documents`))
+		.flatten()
+		.toSet()
+		.toList())))]]></expr>
 		</derived-channel>
 	</channels>
 	<stack>
@@ -351,6 +374,14 @@ $draft;
 							<bind
 								channel="document"
 								to="document"
+							/>
+							<bind
+								channel="withSub"
+								to="withSub"
+							/>
+							<bind
+								channel="hasSub"
+								to="hasSub"
 							/>
 						</bindings>
 						<frame

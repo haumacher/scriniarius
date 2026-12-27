@@ -8,8 +8,12 @@ order: 40
 A dossier collects what belongs together: a contract, a tax year, a house. Dossiers can contain
 sub-dossiers, such as "Contracts" with "Electricity" and "Internet".
 
-Select a dossier, and you see the documents that are directly in it. Those of its sub-dossiers you see there. What you scan or upload now goes
+Select a dossier, and you see the documents that are directly in it. What you scan or upload now goes
 [straight into this dossier](doc:adding#straight-into-a-dossier).
+
+If the dossier has sub-dossiers, press *With sub-dossiers* above the documents to see theirs as well, however deep they are.
+A document in several of them is listed once. Closed sub-dossiers are left out unless you see them in the tree. Select another
+dossier, and *With sub-dossiers* is off again. Scanning, uploading and *File all again* always apply to the selected dossier alone.
 
 Click a document, and it opens in place of the list. *Documents* above it takes you back to the list.
 

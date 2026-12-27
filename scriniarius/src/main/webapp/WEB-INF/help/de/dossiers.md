@@ -8,8 +8,13 @@ order: 40
 Eine Akte sammelt, was zusammengehört: ein Vertrag, ein Steuerjahr, ein Haus. Akten können Unterakten haben, etwa „Verträge“ mit
 „Strom“ und „Internet“.
 
-Wählen Sie eine Akte aus, dann sehen Sie die Dokumente, die direkt in ihr liegen. Die ihrer Unterakten sehen Sie dort. Was Sie jetzt scannen oder hochladen, kommt
+Wählen Sie eine Akte aus, dann sehen Sie die Dokumente, die direkt in ihr liegen. Was Sie jetzt scannen oder hochladen, kommt
 [direkt in diese Akte](doc:adding#direkt-in-eine-akte).
+
+Hat die Akte Unterakten, dann drücken Sie *Mit Unterakten* über den Dokumenten, um auch deren Dokumente zu sehen, egal wie tief sie
+liegen. Ein Dokument, das in mehreren davon liegt, steht nur einmal da. Geschlossene Unterakten fehlen, solange Sie sie nicht im
+Baum anzeigen. Wählen Sie eine andere Akte aus, ist *Mit Unterakten* wieder ausgeschaltet. Scannen, Hochladen und *Alle erneut
+ablegen* gelten immer nur für die ausgewählte Akte.
 
 Klicken Sie auf ein Dokument, dann öffnet es sich anstelle der Liste. *Dokumente* darüber bringt Sie zur Liste zurück.
 

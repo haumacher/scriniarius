@@ -91,8 +91,9 @@ the dates yourself with *Edit*.
 ## Filing again
 
 *File again* in the menu *More* of a document compares it with the marks of the dossiers once more, for example after you
-have changed them. *File all again* in the menu *More* above the documents does so for all documents shown. The documents
-are not read again, and nothing you have corrected changes.
+have changed them. *File all again* in the menu *More* above the documents does so for all documents of the inbox or
+of the selected dossier, without those of its sub-dossiers. The documents are not read again, and nothing you
+have corrected changes.
 
 Dossiers chosen by the filing are chosen anew: a document that fits none any more goes to the inbox. If you have put the
 document into a dossier yourself, it stays there and gets no other.
