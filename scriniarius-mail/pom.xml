@@ -1,0 +1,66 @@
+<?xml version="1.0"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<!-- The TopLogic version, the BOM import and the TopLogic repositories are declared there. -->
+	<parent>
+		<groupId>de.haumacher</groupId>
+		<artifactId>scriniarius-build</artifactId>
+		<version>1.7.0-SNAPSHOT</version>
+	</parent>
+
+	<artifactId>scriniarius-mail</artifactId>
+	<name>${project.artifactId}</name>
+	<description>Collects the attachments of the mails in folders of mailboxes over IMAP and adds them to a folder of the file access.</description>
+
+	<!--
+		A TopLogic fragment module. The packaging tl-fragment of the tl-maven-plugin (declared with
+		extensions below) builds it with the configuration of the TopLogic parent POM
+		tl-parent-core, without inheriting from it.
+	-->
+	<packaging>tl-fragment</packaging>
+
+	<dependencies>
+		<!-- The file access the files are added to. -->
+		<dependency>
+			<groupId>de.haumacher</groupId>
+			<artifactId>scriniarius-webdav</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>com.top-logic</groupId>
+			<artifactId>tl-core</artifactId>
+		</dependency>
+		<!-- The accounts and the model service. -->
+		<dependency>
+			<groupId>com.top-logic</groupId>
+			<artifactId>tl-element</artifactId>
+		</dependency>
+		<!-- The TL-Script functions. -->
+		<dependency>
+			<groupId>com.top-logic</groupId>
+			<artifactId>tl-model-search</artifactId>
+		</dependency>
+		<!-- The password input, which tells the browser only whether there is a password. -->
+		<dependency>
+			<groupId>com.top-logic</groupId>
+			<artifactId>tl-layout-view</artifactId>
+		</dependency>
+		<!-- IMAP and the format of mails. The engine brings it for sending mails. -->
+		<dependency>
+			<groupId>org.eclipse.angus</groupId>
+			<artifactId>angus-mail</artifactId>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>com.top-logic</groupId>
+				<artifactId>tl-maven-plugin</artifactId>
+				<version>${tl.version}</version>
+				<!-- Provides the packaging of this project. -->
+				<extensions>true</extensions>
+			</plugin>
+		</plugins>
+	</build>
+</project>

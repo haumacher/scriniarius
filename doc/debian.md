@@ -304,6 +304,22 @@ creating the access. One key serves both buttons: paste it into both accesses, a
 into which area the scan goes. If the scanner checks the server, import the
 downloaded key of the server in the type it is set to.
 
+### Mailboxes
+
+An administrator sets up mailboxes in *Administration › Access control › Mailboxes*; the help of the page describes it.
+Nothing has to be set in `context.xml`. The server has to reach the mail server, usually at port 993.
+
+- **The passwords** are in the database, encrypted with the key `scriniarius_mail_key`. Scriniarius makes this key
+  when the first mailbox is saved, as a file in `/var/lib/scriniarius/secrets`. A nightly backup has the
+  database and the key, so a restored Scriniarius goes on collecting; whoever has such an archive can open the
+  mailboxes. The copy of the database alone, such as the backup of an upgrade, does not disclose them.
+- **Without the key** (deleted, or not copied along with the database) the page shows that the stored password cannot be read: enter
+  the passwords again. A purge deletes the key.
+- A replaced or deleted password stays in the database for up to about an hour, encrypted, until the engine clears it away.
+- **The certificate** of the mail server is checked. For a server with a certificate of your own CA, put the
+  certificate of the CA into `/usr/local/share/ca-certificates` as a `.crt` file, call
+  `sudo update-ca-certificates` and restart Tomcat (**not tried**).
+
 ## Moving an archive from a development checkout
 
 The checkout must be on the same version as the package or an older one. As `root`:
@@ -397,6 +413,7 @@ contains what is not in `var`:
 - `h2.mv.db`, a consistent copy of the database. **Never copy `/var/lib/scriniarius/h2.mv.db` itself** while
   Scriniarius runs: such a copy may not open.
 - `secrets/`, with the password of the database, without which it does not open,
+  and the key of the passwords of the [mailboxes](#mailboxes),
 - `autoconf/`, what was set in the UI,
 - `sftp/`, the keys of the SFTP server, if there are any,
 - `context.xml`, the settings of `/etc/scriniarius`.
@@ -518,7 +535,7 @@ signed with the only secret key of the GnuPG keyring (or `$APT_SIGNING_KEY_ID`),
 
 A release is a tag `vX.Y.Z` on the commit of `main` whose POMs have the version `X.Y.Z`. The version is
 in the root `pom.xml` (`<artifactId>scriniarius-build</artifactId>`, the line after it) and in the
-`<parent>` of the four modules:
+`<parent>` of the modules:
 
 ```bash
 # 1. The release commit

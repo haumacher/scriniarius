@@ -1,0 +1,261 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The mailboxes whose attachments are collected.
+-->
+<model xmlns="http://www.top-logic.com/ns/dynamic-types/6.0">
+	<module name="mailbox">
+		<annotations>
+			<!-- How to sign in at a mail server is not searched. -->
+			<fulltext-relevant value="false"/>
+		</annotations>
+		<types>
+			<enum name="Encryption">
+				<classifier name="TLS"/>
+				<classifier name="StartTLS"/>
+				<classifier name="None"/>
+			</enum>
+
+			<!--
+				One folder of a mailbox and where the attachments of its mails go. Another folder of the same
+				mailbox is another object. The password is no attribute, so that nothing that shows,
+				exports or changes objects reaches it (MailboxMeta.xml). It is bound to the server and
+				the login name: after a change of these it does not work any more. They are therefore changed
+				only by the dialog, together with the password.
+			-->
+			<class name="Mailbox">
+				<annotations>
+					<main-properties properties="name,target,folder,problem"/>
+				</annotations>
+				<attributes>
+					<property name="name"
+						mandatory="true"
+						type="tl.core:String"
+					>
+						<annotations>
+							<multi-line rows="1"/>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+					<property name="server"
+						mandatory="true"
+						type="tl.core:String"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.mail.ServerNameCheck"/>
+							</constraints>
+							<multi-line rows="1"/>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+					<property name="port"
+						mandatory="true"
+						type="tl.core:Integer"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="0"/>
+							</format>
+							<value-range
+								max="65535"
+								min="1"
+							/>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+					<reference name="encryption"
+						kind="forwards"
+						mandatory="true"
+						type="Encryption"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</reference>
+					<property name="login"
+						mandatory="true"
+						type="tl.core:String"
+					>
+						<annotations>
+							<multi-line rows="1"/>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+					<!-- The full name on the server, with its separators. No two mailboxes have the same. -->
+					<property name="folder"
+						mandatory="true"
+						type="tl.core:String"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.mail.FolderCheck"/>
+							</constraints>
+							<multi-line rows="1"/>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+					<!--
+						What the attachments go to; without it, there is no mailbox. The application says of which
+						type it is (an extension of this model) and to which folder of the file access it
+						leads (the "target-folder" of the MailboxService).
+					-->
+					<reference name="target"
+						deletion-policy="delete-referer"
+						kind="forwards"
+						mandatory="true"
+						type="tl.model:TLObject"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</reference>
+					<!--
+						The names of the folders below the folder for mails that are done, in the language of
+						who created the mailbox. They are kept, since the folders are there.
+					-->
+					<property name="processedFolder"
+						mandatory="true"
+						type="tl.core:String"
+					>
+						<annotations>
+							<multi-line rows="1"/>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+					<property name="notTakenFolder"
+						mandatory="true"
+						type="tl.core:String"
+					>
+						<annotations>
+							<multi-line rows="1"/>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+					<!-- Why the last check failed, empty if it did not. Only written when it changes. -->
+					<property name="problem"
+						type="tl.model.i18n:I18NString"
+					>
+						<annotations>
+							<multi-line rows="3"/>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+				</attributes>
+			</class>
+
+			<!--
+				What the dialog for a mailbox asks for. Only shown, never stored.
+			-->
+			<class name="Settings">
+				<attributes>
+					<!-- The mailbox being changed, empty for a new one. -->
+					<reference name="mailbox"
+						kind="forwards"
+						type="Mailbox"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+					<property name="name"
+						mandatory="true"
+						type="tl.core:String"
+					/>
+					<property name="server"
+						mandatory="true"
+						type="tl.core:String"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.mail.ServerNameCheck"/>
+							</constraints>
+						</annotations>
+					</property>
+					<reference name="encryption"
+						kind="forwards"
+						mandatory="true"
+						type="Encryption"
+					>
+						<annotations>
+							<default-value>
+								<classifier value="TLS"/>
+							</default-value>
+							<value-listeners>
+								<listener>
+									<value-changed><![CDATA[settings -> attribute -> oldValue -> newValue ->
+							  $settings.set(`mailbox:Settings#port`, if($newValue == `mailbox:Encryption#TLS`, 993, 143))]]></value-changed>
+								</listener>
+							</value-listeners>
+						</annotations>
+					</reference>
+					<property name="port"
+						mandatory="true"
+						type="tl.core:Integer"
+					>
+						<annotations>
+							<default-value>
+								<int value="993"/>
+							</default-value>
+							<format>
+								<decimal pattern="0"/>
+							</format>
+							<value-range
+								max="65535"
+								min="1"
+							/>
+						</annotations>
+					</property>
+					<property name="login"
+						mandatory="true"
+						type="tl.core:String"
+					/>
+					<!--
+						Empty to keep the stored one, which only works as long as the server and the login name
+						stay. The input tells the browser only whether there is a password. The value is
+						taken away as soon as the password is stored.
+					-->
+					<property name="password"
+						type="tl.core:Password"
+					>
+						<annotations>
+							<dynamic-visibility mode-selector="settings -&gt; { mailbox = $settings.get(`mailbox:Settings#mailbox`); if($mailbox == null or $mailbox.get(`mailbox:Mailbox#server`) != $settings.get(`mailbox:Settings#server`) or $mailbox.get(`mailbox:Mailbox#port`) != $settings.get(`mailbox:Settings#port`) or $mailbox.get(`mailbox:Mailbox#encryption`) != $settings.get(`mailbox:Settings#encryption`) or $mailbox.get(`mailbox:Mailbox#login`) != $settings.get(`mailbox:Settings#login`), 'mandatory', 'editable') }"/>
+							<input-control>
+								<impl class="de.haumacher.scriniarius.mail.MailboxPasswordInputControlProvider"/>
+							</input-control>
+						</annotations>
+					</property>
+					<!-- The folders the test of the connection has found. -->
+					<property name="folders"
+						multiple="true"
+						ordered="true"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<property name="folder"
+						mandatory="true"
+						type="tl.core:String"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.mail.FolderCheck"/>
+							</constraints>
+							<options>
+								<options-by-expression function="settings -&gt; concat($settings.get(`mailbox:Settings#folders`), [$settings.get(`mailbox:Settings#folder`)]).filter(name -&gt; $name != null).toSet()"/>
+							</options>
+						</annotations>
+					</property>
+					<!-- Of the type of Mailbox#target, which the application says here as well. -->
+					<reference name="target"
+						kind="forwards"
+						mandatory="true"
+						type="tl.model:TLObject"
+					/>
+				</attributes>
+			</class>
+		</types>
+	</module>
+</model>

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The passwords of the mailboxes (mailbox:Mailbox), each encrypted and bound to its mailbox and the
+	server it is for (de.haumacher.scriniarius.mail.MailboxPasswords).
+
+	The rows are no objects of the model: nothing that shows, searches, exports or changes objects reaches
+	them, nor does TL-Script. The table is not versioned: a replaced password is no part of the
+	history, and its row is removed by the engine within an hour ("cleanup-unversioned-types-interval").
+	Deleting a mailbox deletes its row in the same way.
+-->
+<objectlist
+	xmlns="http://www.top-logic.com/ns/meta/5.8"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<metaobjects>
+		<metaobject
+			object_name="MailboxPassword"
+			super_class="KnowledgeObject"
+			versioned="false"
+		>
+			<annotations>
+				<annotation config:interface="com.top_logic.knowledge.service.xml.annotation.KnowledgeItemFactoryAnnotation">
+					<implementation-factory class="com.top_logic.knowledge.service.db2.StaticKnowledgeObjectFactory"/>
+				</annotation>
+			</annotations>
+			<attributes>
+				<reference
+					att_name="mailbox"
+					branch-global="false"
+					deletion-policy="delete-referer"
+					history-type="current"
+					mandatory="true"
+					monomorphic="true"
+					target-type="GenericObject"
+				/>
+				<mo_attribute
+					att_name="cipherText"
+					att_type="String"
+					db_size="4000"
+					mandatory="true"
+				/>
+			</attributes>
+			<index>
+				<mo_index name="mailbox"
+					unique="true"
+				>
+					<index-parts>
+						<index_part name="mailbox"/>
+					</index-parts>
+				</mo_index>
+			</index>
+		</metaobject>
+	</metaobjects>
+</objectlist>

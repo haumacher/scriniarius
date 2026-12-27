@@ -28,5 +28,5 @@ Netzwerkordner, achten Sie darauf, dass der Ordner dort heißt wie der Bereich: 
 ## Einen Bereich löschen
 
 *Löschen* geht erst, wenn der Bereich keine Dokumente und keine Akten mehr enthält. Verschieben oder löschen Sie diese zuerst. Nach einer
-Rückfrage wird der Bereich mit seinen Korrespondenten, seinen Schlagwörtern und seinen
-[Scan-Zugängen](doc:admin/access-control/scan-accesses) gelöscht.
+Rückfrage wird der Bereich mit seinen Korrespondenten, seinen Schlagwörtern, seinen
+[Scan-Zugängen](doc:admin/access-control/scan-accesses) und seinen [Postfächern](doc:admin/access-control/mailboxes) gelöscht.

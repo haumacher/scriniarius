@@ -118,6 +118,7 @@ changes everything in it; nothing else decides on access. A new installation has
 Administrators create areas in *Administration - Access control - Areas* and name the members. An area
 without members is open to all users. An area can be deleted once it has no documents and no dossiers;
 the accesses of the scanners that store into it are deleted with it.
+The mailboxes whose attachments go to it are deleted here as well; the mails stay with the mail provider.
 
 Whoever has access to several areas chooses the current one at the top of the sidebar. All pages show this
 area, and what is added goes into it; the assistant searches all areas you have access to. A document gets into
@@ -149,6 +150,16 @@ a password or the public key of the scanner. What the scanner stores arrives in 
 is filed there; it can add files, but neither read nor change anything. Once the access is deleted, the scanner
 can store nothing more.
 [doc/debian.md](doc/debian.md#scanners-that-store-over-sftp) describes it.
+
+## Invoices from a mailbox
+
+Scriniarius takes the attachments of e-mails from a folder of a mailbox (IMAP): moving a mail there is enough. The
+administrator sets up the mailbox in *Administration - Access control - Mailboxes*, with its server, login name,
+password, folder and the area the documents go to. Every few minutes the PDF files and pictures attached to the
+mails in the folder arrive in the inbox of that area and are filed. The mails are then moved to the
+subfolder *Processed*, or *Not taken* if they had nothing to take; none is ever deleted. The password is stored
+encrypted and never shown; [doc/debian.md](doc/debian.md#mailboxes) says where its key is. Microsoft 365 and
+Outlook.com, which refuse a sign-in with a password, need a rule that forwards the mails to another mailbox.
 
 ## Working with the documents in a file manager
 
@@ -201,11 +212,14 @@ A Maven build of these modules:
   (`SftpInboxService`): it adds what a device sends to a folder of the file access. It has the model of
   the accesses (`sftp:Access`) and knows nothing of Scriniarius either; the application says what
   an access can have as its target, here an area, and has the page on which administrators manage the accesses.
+- `scriniarius-mail` - collects the attachments of the mails in a folder of a mailbox (`MailboxService`) and adds
+  them to a folder of the file access. It has the model of the mailboxes (`mailbox:Mailbox`) and knows nothing of
+  Scriniarius either; the application says what a mailbox can have as its target and has the page to manage them.
 - `scriniarius-remember` - staying signed in on a device: the choice on the login page, the filter that signs in the
   user of a remembered device (`RememberedDeviceFilter`), and the list of the devices in the settings. It knows nothing
   of Scriniarius either.
 
-The `scriniarius-webdav` modules, `scriniarius-sftp` and `scriniarius-remember` are meant for other TopLogic applications as well and move to a repository
+The `scriniarius-webdav` modules, `scriniarius-sftp`, `scriniarius-mail` and `scriniarius-remember` are meant for other TopLogic applications as well and move to a repository
 of their own later.
 
     mvn install            # in the root: builds all modules

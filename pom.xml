@@ -19,8 +19,8 @@
 		repositories from here; their packaging (tl-app, tl-fragment) builds each of them with the
 		configuration of the TopLogic parent POM.
 
-		The modules scriniarius-webdav, scriniarius-webdav-view, scriniarius-sftp and scriniarius-remember do not
-		depend on Scriniarius.
+		The modules scriniarius-webdav, scriniarius-webdav-view, scriniarius-sftp, scriniarius-mail and
+		scriniarius-remember do not depend on Scriniarius.
 		They are built here until they get a repository of their own.
 	-->
 	<packaging>pom</packaging>
@@ -29,6 +29,7 @@
 		<module>scriniarius-webdav</module>
 		<module>scriniarius-webdav-view</module>
 		<module>scriniarius-sftp</module>
+		<module>scriniarius-mail</module>
 		<module>scriniarius-remember</module>
 		<module>scriniarius</module>
 	</modules>
@@ -39,6 +40,9 @@
 
 		<!-- The SSH server of scriniarius-sftp. -->
 		<sshd.version>2.21.0</sshd.version>
+
+		<!-- The mail server of the tests. -->
+		<greenmail.version>2.1.19</greenmail.version>
 
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 	</properties>
@@ -72,6 +76,11 @@
 			</dependency>
 			<dependency>
 				<groupId>de.haumacher</groupId>
+				<artifactId>scriniarius-mail</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>de.haumacher</groupId>
 				<artifactId>scriniarius-remember</artifactId>
 				<version>${project.version}</version>
 			</dependency>
@@ -81,6 +90,20 @@
 				<groupId>org.apache.sshd</groupId>
 				<artifactId>sshd-sftp</artifactId>
 				<version>${sshd.version}</version>
+			</dependency>
+
+			<!-- A mail server for the tests. It names the mail library under another name than TopLogic. -->
+			<dependency>
+				<groupId>com.icegreen</groupId>
+				<artifactId>greenmail</artifactId>
+				<version>${greenmail.version}</version>
+				<scope>test</scope>
+				<exclusions>
+					<exclusion>
+						<groupId>org.eclipse.angus</groupId>
+						<artifactId>jakarta.mail</artifactId>
+					</exclusion>
+				</exclusions>
 			</dependency>
 		</dependencies>
 	</dependencyManagement>

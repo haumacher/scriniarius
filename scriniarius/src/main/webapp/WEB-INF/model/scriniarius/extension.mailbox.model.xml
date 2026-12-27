@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- The attachments of the mails in a mailbox go to an area. -->
+<model xmlns="http://www.top-logic.com/ns/dynamic-types/6.0">
+	<module name="mailbox">
+		<class name="Mailbox">
+			<attributes>
+				<reference name="target"
+					type="scriniarius:Area"
+				/>
+			</attributes>
+		</class>
+		<class name="Settings">
+			<attributes>
+				<reference name="target"
+					type="scriniarius:Area"
+				/>
+			</attributes>
+		</class>
+	</module>
+</model>

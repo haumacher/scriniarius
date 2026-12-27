@@ -12,7 +12,7 @@
 
 	Every user works with the scanners, and sees the accounts and the person contacts, to name the
 	persons a document concerns. The remembered area is the user's own. Nothing is granted
-	on an SFTP access, so that administrators only see and change it. A passkey is seen by the user
+	on an SFTP access and on a mailbox, so that administrators only see and change them. A passkey is seen by the user
 	it belongs to only, and by administrators.
 -->
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"

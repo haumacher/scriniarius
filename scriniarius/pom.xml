@@ -75,6 +75,11 @@
 			<groupId>de.haumacher</groupId>
 			<artifactId>scriniarius-sftp</artifactId>
 		</dependency>
+		<!-- Collects the attachments of the mails in folders of mailboxes. -->
+		<dependency>
+			<groupId>de.haumacher</groupId>
+			<artifactId>scriniarius-mail</artifactId>
+		</dependency>
 		<!-- "Stay signed in on this device" on the login page. -->
 		<dependency>
 			<groupId>de.haumacher</groupId>
@@ -111,6 +116,12 @@
 			<groupId>com.top-logic</groupId>
 			<artifactId>tl-ai-core</artifactId>
 			<type>test-jar</type>
+			<scope>test</scope>
+		</dependency>
+		<!-- The mail server the tests of the mailboxes collect from. -->
+		<dependency>
+			<groupId>com.icegreen</groupId>
+			<artifactId>greenmail</artifactId>
 			<scope>test</scope>
 		</dependency>
 	</dependencies>
