@@ -37,6 +37,13 @@ distribution's Tomcat 10 at `http://<host>:8080/scriniarius/view/`. The settings
 [doc/debian.md](doc/debian.md) describes installing, configuring, upgrading, the reverse proxy and
 how to build the package.
 
+## Forgotten passwords and signing in with an e-mail code
+
+*Forgot password?* on the login page sends a code to the e-mail address of the account, with which the user sets a new
+password. *Sign in with e-mail code* signs the user in with such a code and leaves the password as it is; it takes the
+user name or the e-mail address. Both ask for the second factor, if the account has one. They are there as soon as the application can send mail, see
+[doc/debian.md](doc/debian.md#mail-forgotten-passwords-and-e-mail-codes).
+
 ## Signing in with a passkey
 
 With a passkey you sign in with the fingerprint, face or PIN of your device, with a password manager or with a

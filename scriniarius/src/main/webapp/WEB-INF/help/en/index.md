@@ -34,6 +34,7 @@ A document that stays in the inbox needs you: see [Filing](doc:filing).
 | scan with the phone | [Connecting ScanMe](doc:scanme) |
 | see the documents as files on your computer | [File manager](doc:file-manager) |
 | ask questions about your documents | [Albert](doc:albert) |
+| sign in with a code by e-mail, or replace a forgotten password | [Password forgotten](doc:forgot-password) |
 | sign in without a password | [Signing in with a passkey](doc:passkey) |
 | not sign in every time | [Staying signed in](doc:stay-signed-in) |
 
