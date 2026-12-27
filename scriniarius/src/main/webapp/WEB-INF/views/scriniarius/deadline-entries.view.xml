@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The documents of the area with a date ahead on a phone, for deadlines.view.xml: computes them only there, since
+	in a wide window the table does.
+-->
+<view>
+	<channels>
+		<channel name="area"/>
+		<channel name="selection"/>
+		<channel name="list"
+			init="'dates'"
+		/>
+		<derived-channel name="documents"
+			expr="scriniariusDatesAhead($area, today())"
+			inputs="area"
+			observed-types="scriniarius:Document"
+		/>
+	</channels>
+	<view-ref view="scriniarius/document-entries.view.xml">
+		<bind
+			channel="documents"
+			to="documents"
+		/>
+		<bind
+			channel="list"
+			to="list"
+		/>
+		<bind
+			channel="selection"
+			to="selection"
+		/>
+	</view-ref>
+</view>

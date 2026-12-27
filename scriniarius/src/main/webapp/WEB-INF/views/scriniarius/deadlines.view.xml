@@ -2,7 +2,8 @@
 
 <!--
 	The documents of the area with a date ahead - a payment due, a notice period ending, a validity expiring,
-	a retention period ending - the nearest first, beside the selected one.
+	a retention period ending - the nearest first, beside the selected one. On a phone, they are a list of
+	entries (deadline-entries.view.xml).
 -->
 <view help="dates">
 	<channels>
@@ -36,27 +37,43 @@
 						<en>Dates ahead</en>
 						<de>Anstehende Termine</de>
 					</title>
-					<table
-						filter-bar="true"
-						inputs="area"
-						observed-types="scriniarius:Document"
-						selection="document"
-						types="scriniarius:Document"
-					>
-						<columns>
-							<column attribute="nextDate"
-								sort="ASC"
-							/>
-							<column attribute="name"/>
-							<column attribute="correspondent"/>
-							<column attribute="amount"/>
-							<column attribute="dueDate"/>
-							<column attribute="cancellationDate"/>
-							<column attribute="expiryDate"/>
-							<column attribute="keepUntil"/>
-						</columns>
-						<rows>scriniariusDatesAhead($area, today())</rows>
-					</table>
+					<display-switch>
+						<regular>
+							<table
+								filter-bar="true"
+								inputs="area"
+								observed-types="scriniarius:Document"
+								selection="document"
+								types="scriniarius:Document"
+							>
+								<columns>
+									<column attribute="nextDate"
+										sort="ASC"
+									/>
+									<column attribute="name"/>
+									<column attribute="correspondent"/>
+									<column attribute="amount"/>
+									<column attribute="dueDate"/>
+									<column attribute="cancellationDate"/>
+									<column attribute="expiryDate"/>
+									<column attribute="keepUntil"/>
+								</columns>
+								<rows>scriniariusDatesAhead($area, today())</rows>
+							</table>
+						</regular>
+						<compact>
+							<view-ref view="scriniarius/deadline-entries.view.xml">
+								<bind
+									channel="area"
+									to="area"
+								/>
+								<bind
+									channel="selection"
+									to="document"
+								/>
+							</view-ref>
+						</compact>
+					</display-switch>
 				</panel>
 			</selector>
 			<detail>
