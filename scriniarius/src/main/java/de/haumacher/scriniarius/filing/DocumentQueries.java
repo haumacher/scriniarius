@@ -71,6 +71,8 @@ public class DocumentQueries extends TLScriptFunctions {
 
 	private static final String FILING_STATE = "filingState";
 
+	private static final String TEXT_STATE = "textState";
+
 	private static final String NUMBERS_READ = "numbersRead";
 
 	private static final String FINGERPRINT = "fingerprint";
@@ -245,9 +247,16 @@ public class DocumentQueries extends TLScriptFunctions {
 
 	/** The documents of all areas in the given state, also those the current user may not see. */
 	static List<TLObject> inState(String name) {
-		TLObject state = state(name);
-		return present(sources(FILING_STATE, state), FILING_STATE,
-			document -> state.equals(document.tValueByName(FILING_STATE)));
+		return withState(FILING_STATE, state(name));
+	}
+
+	/** The documents of all areas whose text has the given state, also those the current user may not see. */
+	static List<TLObject> inTextState(String name) {
+		return withState(TEXT_STATE, textState(name));
+	}
+
+	private static List<TLObject> withState(String reference, TLObject state) {
+		return present(sources(reference, state), reference, document -> state.equals(document.tValueByName(reference)));
 	}
 
 	/**
@@ -274,6 +283,11 @@ public class DocumentQueries extends TLScriptFunctions {
 	/** The filing state with the given name. */
 	static TLObject state(String name) {
 		return (TLObject) TLModelUtil.resolveQualifiedName("scriniarius:FilingState#" + name);
+	}
+
+	/** The state of the text of a document with the given name. */
+	static TLObject textState(String name) {
+		return (TLObject) TLModelUtil.resolveQualifiedName("scriniarius:TextState#" + name);
 	}
 
 	/** Those of the given documents that the current user may see. */

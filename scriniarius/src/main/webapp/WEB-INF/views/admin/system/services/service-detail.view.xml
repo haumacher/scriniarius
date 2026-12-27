@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	Overlay of the page of one service in the administration (tl-layout-view): the page of the service
+	"Text of the files" (TextService) says why the server cannot recognize text in scans, e.g. since the
+	data of a configured language is not installed.
+-->
+<view xmlns:config="http://www.top-logic.com/ns/config/6.0">
+	<channels>
+		<derived-channel name="textRecognitionProblem"
+			expr="if(serviceInstanceOf($module, 'de.haumacher.scriniarius.filing.TextService'), scriniariusTextRecognitionProblem(), null)"
+			inputs="module, services"
+		/>
+	</channels>
+	<panel config:ref="detail">
+		<visible-if id="text-recognition-problem"
+			config:position="after"
+			config:reference="job-status"
+			expr="$textRecognitionProblem != null"
+			input="textRecognitionProblem"
+		>
+			<text
+				input="textRecognitionProblem"
+				tone="error"
+			/>
+		</visible-if>
+	</panel>
+</view>

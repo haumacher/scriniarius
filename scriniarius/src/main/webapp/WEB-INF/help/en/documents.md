@@ -21,6 +21,16 @@ Type a few words, for example `heating oil 2025`. The hits appear while you type
 
 A document you have just added or changed is found a few seconds later.
 
+### What is found of a new document
+
+- **A PDF file with text,** such as a bill sent by e-mail, is found by every word in it at once, also before it is read
+  and also if no language model answers.
+- **A scan or a photo** is a picture. It is found by its text once the language model has read it. If that does not answer, or reading
+  the document has failed, Scriniarius recognizes the text itself, if your administrator has set it up. This takes a few seconds a
+  page and is less exact: a word may be missing or misspelled.
+
+This text is only for the search. The title, the date, the amount and the dossier come from the language model or from you.
+
 ## Looking at a document and correcting it
 
 Select a document. You see what is known about it and the *Preview* of its file. This is the same on all pages with

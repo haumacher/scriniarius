@@ -15,7 +15,8 @@ many wait. If there is no such line, everything is read. You need not keep Scrin
 
 - *Halt* lets no further document begin, for all users. The one being read is finished. *Resume* goes on with those waiting.
 - **If the language model does not answer,** a message in the same place says so. The documents wait. Scriniarius tries again by
-  itself from time to time, *Resume* tries it at once. If this lasts, tell your administrator.
+  itself from time to time, *Resume* tries it at once. If this lasts, tell your administrator. Until then you
+  [find the documents by their text](doc:documents#what-is-found-of-a-new-document).
 - **If you are an administrator,** you also see the reason there. *Set up language model* leads to the page *Secrets* of the
   administration, where you enter the key. Then press *Resume* in the inbox.
 
@@ -101,7 +102,8 @@ A document you have put into a dossier yourself stays there, also if it is a dup
 
 The document and its file are kept; only the description is missing. The reason is written above the document.
 Choose *Read again* in the menu *More* to have it read once more. If that fails as well, enter the title, the dossier and
-the dates yourself with *Edit*.
+the dates yourself with *Edit*. The search [finds the document by its text](doc:documents#what-is-found-of-a-new-document) in any case, if
+the text is in the file or can be recognized.
 
 ## Filing again
 

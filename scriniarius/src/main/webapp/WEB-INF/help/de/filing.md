@@ -56,6 +56,7 @@ warten. Steht dort nichts, ist alles gelesen. Sie brauchen Scriniarius dafür ni
   den wartenden weiter.
 - **Antwortet das Sprachmodell nicht,** steht das an derselben Stelle. Die Dokumente warten. Scriniarius versucht es von Zeit zu
   Zeit von selbst wieder, mit *Fortsetzen* versuchen Sie es sofort. Dauert es länger, sagen Sie Ihrem Administrator Bescheid.
+  Bis dahin [finden Sie die Dokumente über ihren Text](doc:documents#was-von-einem-neuen-dokument-gefunden-wird).
 - **Sind Sie Administrator,** steht dort auch der Grund. *Sprachmodell einrichten* führt zur Seite *Geheimnisse* der
   Administration, wo Sie den Schlüssel eintragen. Drücken Sie danach im Eingang *Fortsetzen*.
 
@@ -107,7 +108,8 @@ Ein Dokument, das Sie selbst in eine Akte gelegt haben, bleibt dort, auch wenn e
 
 Das Dokument und seine Datei sind da, nur die Beschreibung fehlt. Der Grund steht über dem Dokument. Wählen Sie im Menü
 *Mehr* den Befehl *Erneut lesen*, damit es noch einmal gelesen wird. Schlägt auch das fehl, tragen Sie Titel, Akte und
-Termine mit *Bearbeiten* selbst ein.
+Termine mit *Bearbeiten* selbst ein. Die Suche [findet das Dokument über seinen Text](doc:documents#was-von-einem-neuen-dokument-gefunden-wird)
+trotzdem, wenn er in der Datei steht oder sich erkennen lässt.
 
 ## Erneut ablegen
 

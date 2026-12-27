@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The text of the files, by which every document is found, also without a language model (TextService).
+
+	The text a PDF contains is taken from the file as soon as it is added or replaced
+	(Document#fileText), all of it, while a language model may get the first pages only. It is there for the
+	search: title, date, amount, numbers and dossiers come from what the model has read (Document#fullText).
+
+	A scan contains no text. While no model reads it, since none is set up, it does not answer or the
+	reading has failed, Tesseract recognizes the text on the server (Document#recognizedText), page by page
+	where a page contains none. Once the model has read the document, this text is removed. A person
+	who halts the reading does not start the recognition.
+
+	What is to be done stands at the document (Document#textState), which a change of the file sets.
+
+	The data of the languages has to be installed, in Debian the packages tesseract-ocr-script-latn,
+	tesseract-ocr-script-grek and so on. If a configured one is missing, the log and the page of this service in
+	the administration say so, and nothing is recognized: a text recognized with the wrong letters would
+	stay in the archive.
+-->
+<application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<services>
+		<config service-class="com.top_logic.basic.module.ModuleSystem">
+			<instance>
+				<modules>
+					<module key="de.haumacher.scriniarius.filing.TextService$Module" value="true"/>
+				</modules>
+			</instance>
+		</config>
+
+		<config service-class="de.haumacher.scriniarius.filing.TextService">
+			<instance class="de.haumacher.scriniarius.filing.TextService"
+				languages="%SCRINIARIUS_TEXT_RECOGNITION_LANGUAGES%"
+			/>
+		</config>
+	</services>
+</application>

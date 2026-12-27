@@ -18,7 +18,8 @@ a contract.
   in it, and an XRechnung gets a PDF file you can read.
 - **Put pages right.** Turn, move or delete the pages of a document, or make several documents of one.
 - **Find things again.** The search looks at what a document says, not only at its title: by words and,
-  with the language model for the search installed, by meaning.
+  with the language model for the search installed, by meaning. A PDF file with text is found before a language model has
+  read it, or without one.
 - **Ask the assistant.** The button in the corner of every page opens it. It knows what you have open:
   select a contract and ask when you can cancel it.
 - **Not file a paper twice.** What looks like a duplicate waits in the inbox until you delete it or say that it
@@ -76,6 +77,12 @@ The navigation leads to the tasks: the inbox with everything that is in no dossi
 search, the dates. *Search* finds the documents of the current area by their content and shows the best 200
 hits, the best first. The text can be a few words or, in double quotes, a phrase.
 
+The text a PDF file contains is taken from it within seconds, all its pages, whatever the state of the language model and of
+the reading. A scan contains none: it is found once the language model has read it. While that does not answer or is not set
+up, or if the reading of the document has failed, Tesseract on the server recognizes the text instead, which is removed again when the
+language model has read the document. Without Tesseract, scans are found after the reading only; see
+[doc/debian.md](doc/debian.md#text-recognition). This text is for the search: titles, dates, amounts and dossiers do not come from it.
+
 ## The assistant
 
 The button at the bottom right opens the assistant Albert over any page, and closes it again. It is told which
@@ -95,7 +102,7 @@ New documents wait as *Pending* and are read one at a time, the one waiting long
 has Scriniarius open. A line above the inbox says which one is being read and how many wait. *Halt* there lets no further
 document begin and finishes the one being read; it holds for everyone, also after a restart, until somebody chooses *Resume*.
 If the language model does not answer, a message says so and the documents wait. The reading tries again by itself, at growing
-intervals; *Resume* tries at once. Administrators also see the reason and get to the page with the keys by *Set up language model*.
+intervals; *Resume* tries at once. Office files are turned into PDF files meanwhile. Administrators also see the reason and get to the page with the keys by *Set up language model*.
 
 ## Office and text files
 
