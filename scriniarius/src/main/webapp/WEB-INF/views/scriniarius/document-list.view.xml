@@ -311,23 +311,32 @@ entries: scriniariusDistinctNames($dossier.recursion(d -> $d.get(`scriniarius:Do
 			<regular>
 				<table
 					filter-bar="true"
-					fixed-columns="1"
-					inputs="rows"
+					fixed-columns="2"
+					inputs="rows, list"
 					observed-types="scriniarius:Document"
 					selection="selection"
 					types="scriniarius:Document"
 				>
 					<columns>
-						<column attribute="name"/>
-						<column attribute="documentDate"/>
-						<column attribute="kind"/>
-						<column attribute="correspondent"/>
-						<column attribute="dossiers"/>
-						<column attribute="amount"/>
-						<column attribute="filingState"/>
-						<column attribute="added"
-							sort="DESC"
+						<!-- Documents without a date come last. -->
+						<column attribute="documentDate"
+							sort="ASC"
+							width="110"
 						/>
+						<column attribute="name"
+							width="320"
+						/>
+						<column attribute="kind"/>
+						<column attribute="correspondent"
+							width="200"
+						/>
+						<column attribute="amount"/>
+						<!-- What is in the inbox is in no dossier. -->
+						<column attribute="dossiers"
+							exists-if="$list != 'inbox'"
+						/>
+						<column attribute="filingState"/>
+						<column attribute="added"/>
 					</columns>
 					<rows>$rows</rows>
 					<!-- Dropped on a dossier of dossiers.view.xml. -->

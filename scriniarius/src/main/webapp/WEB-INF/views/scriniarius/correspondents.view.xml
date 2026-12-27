@@ -71,6 +71,7 @@
 						<columns>
 							<column attribute="name"
 								sort="ASC"
+								width="260"
 							/>
 							<column attribute="address"/>
 						</columns>
