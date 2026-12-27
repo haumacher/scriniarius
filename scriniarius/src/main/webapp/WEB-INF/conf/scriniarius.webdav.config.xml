@@ -38,7 +38,8 @@
 	  and its tags unnoticed. The command "Move to another area" of the document does it. A new
 	  name is the name of the dossier, or the title of the document (scriniariusTitleOf).
 	- "copy": a document copied into a dossier is no second document: it gets that dossier as a
-	  further one.
+	  further one. Into a dossier it is in already it is not copied: the copy would be the document
+	  itself, and whoever deletes or changes that copy would hit the document.
 	- "delete": a document deleted in one of several dossiers only leaves that dossier; in its last
 	  dossier or in the inbox it is deleted. A dossier is deleted only when it is empty.
 
@@ -141,6 +142,7 @@
 				<copy><![CDATA[node -> target -> {
   if(!$node.instanceOf(`scriniarius:Document`) || !$target.instanceOf(`scriniarius:Dossier`), throw(#('Only a document can be copied, and only into a dossier: it is then found in both dossiers.'@en, 'Kopieren lässt sich nur ein Dokument, und nur in eine Akte: Es liegt dann in beiden Akten.'@de)));
   if($node.get(`scriniarius:Document#area`) != $target.get(`scriniarius:Dossier#area`), throw(#('A document cannot be copied to another area. The application has the command "Move to another area" for it.'@en, 'Ein Dokument lässt sich nicht in einen anderen Bereich kopieren. In der Anwendung gibt es dafür den Befehl „In anderen Bereich verschieben“.'@de)));
+  if($node.get(`scriniarius:Document#dossiers`).containsElement($target), throw(#('The document is already in this dossier.'@en, 'Das Dokument liegt schon in dieser Akte.'@de)));
   $node.set(`scriniarius:Document#dossiers`, concat($node.get(`scriniarius:Document#dossiers`), [$target]).toSet());
 }]]></copy>
 				<delete><![CDATA[node -> folder -> if($node.instanceOf(`scriniarius:Dossier`), {

@@ -34,7 +34,7 @@ Dazu brauchen Sie ein Token zum Ändern.
 | Eine Datei in eine Akte legen | Sie wird ein Dokument dieser Akte. Sie wird gelesen, bleibt aber, wo Sie sie hingelegt haben. |
 | Ein Dokument in eine andere Akte verschieben | Es wechselt die Akte. |
 | Ein Dokument in *Eingang* verschieben | Es verlässt seine Akten und wird neu abgelegt. |
-| Ein Dokument in eine Akte kopieren | Es liegt danach in beiden Akten. Es bleibt ein Dokument, es werden nicht zwei. |
+| Ein Dokument in eine Akte kopieren | Es liegt danach in beiden Akten. Es bleibt ein Dokument, es werden nicht zwei. Innerhalb derselben Akte geht das nicht, denn das Archiv hat jedes Dokument nur einmal. |
 | Ein Dokument umbenennen | Sein Titel ändert sich. |
 | Einen Ordner anlegen oder umbenennen | Sie legen eine Akte an oder benennen sie um. |
 | Ein Dokument löschen | Liegt es noch in anderen Akten, verlässt es nur diese. In seiner letzten Akte oder in *Eingang* **wird es endgültig gelöscht**. |
