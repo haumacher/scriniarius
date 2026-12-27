@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	Dialog of the login page that asks for the user name or the e-mail address a code to sign in with is
+	sent to. The code is then entered in verification-code.view.xml (tl-layout-view-selfservice).
+-->
+<view>
+	<channels>
+		<!-- Transient ForgotPassword of the engine: its only attribute takes the entry. -->
+		<channel name="model"/>
+	</channels>
+	<window
+		resizable="false"
+		width="400px"
+	>
+		<title>
+			<en>Sign in with e-mail code</en>
+			<de>Mit E-Mail-Code anmelden</de>
+		</title>
+		<form
+			initial-edit-mode="true"
+			input="model"
+			label-position="top"
+			mode-switch="false"
+			with-inset="true"
+		>
+			<text>
+				<label>
+					<en>We send a code to the e-mail address of your account. You sign in with it instead of your password.</en>
+					<de>Wir senden einen Code an die E-Mail-Adresse Ihres Kontos. Damit melden Sie sich statt mit dem Passwort an.</de>
+				</label>
+			</text>
+			<field attribute="username">
+				<label>
+					<en>User name or e-mail address</en>
+					<de>Benutzername oder E-Mail-Adresse</de>
+				</label>
+			</field>
+			<commands>
+				<generic-command placement="BUTTON_BAR">
+					<label>
+						<en>Send code</en>
+						<de>Code senden</de>
+					</label>
+					<store-form-state>
+						<with-result>
+							<request-login-code/>
+						</with-result>
+					</store-form-state>
+				</generic-command>
+			</commands>
+		</form>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand">
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

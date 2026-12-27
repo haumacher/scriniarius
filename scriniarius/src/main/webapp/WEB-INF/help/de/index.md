@@ -35,6 +35,7 @@ Bleibt ein Dokument im Eingang liegen, braucht es Sie: siehe [Ablage](doc:filing
 | mit dem Handy scannen | [ScanMe verbinden](doc:scanme) |
 | die Dokumente als Dateien auf Ihrem Rechner sehen | [Dateimanager](doc:file-manager) |
 | Fragen zu Ihren Dokumenten stellen | [Albert](doc:albert) |
+| sich mit einem Code per E-Mail anmelden oder ein vergessenes Passwort ersetzen | [Passwort vergessen](doc:forgot-password) |
 | sich ohne Passwort anmelden | [Mit einem Passkey anmelden](doc:passkey) |
 | sich nicht jedes Mal anmelden | [Angemeldet bleiben](doc:stay-signed-in) |
 

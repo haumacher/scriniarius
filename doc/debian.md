@@ -81,6 +81,22 @@ contain: download it in *Administration › System › Services*, service *Searc
 `/var/lib/scriniarius/var/models`. For a server without access to the internet, the log names the directory
 the files belong into.
 
+### Mail, forgotten passwords and e-mail codes
+
+Without a mail server Scriniarius sends no mail, and the login page has neither *Forgot password?* nor *Sign in with e-mail
+code*. To switch all of it on:
+
+1. In `/etc/scriniarius/context.xml`, uncomment the block of the entries `smtp_active` to `mail_sender` and set the
+   values of your mail provider.
+2. Set the password of the mail account as the secret `smtp_pass` in *Administration › System › Secrets*.
+3. Give every account an e-mail address, in the form of the person in *Administration › Access control › People*.
+   Without one, no code is sent, and the user is not told: the login page does not reveal which accounts exist. Do not
+   forget `root`.
+
+Both send a code of six digits, valid for five minutes. With *Forgot password?* the user sets a new password, with
+*Sign in with e-mail code* the user is signed in. An account with a second factor has to confirm this as well. Whoever
+reads the mailbox of an account without a second factor can therefore take over the account. If a mail cannot be sent, `scriniarius.log` has the reason.
+
 ### Logging
 
 The app writes into `/var/log/scriniarius`, its own directory, and nothing to the console, so its lines
