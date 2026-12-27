@@ -47,6 +47,16 @@ them; only you and the administrators see them. Your password keeps working.
 Passkeys need HTTPS and the public address of the application, see
 [doc/debian.md](doc/debian.md#passkeys).
 
+## Staying signed in
+
+*Stay signed in on this device* on the login page keeps a private phone or computer signed in: the application then
+opens without the login, and without the second factor. It ends when you log out on that device (your other devices
+stay signed in), after 90 days without use, and on all devices when you change your password. *Settings - Security -
+Remembered devices* lists your devices; remove one there that you have lost.
+
+The browser keeps a random key in a cookie that scripts cannot read, the database only a hash of it. The number of
+days is the property `unused-days` of `RememberConfig`.
+
 ## Finding documents
 
 The navigation leads to the tasks: the inbox with everything that is in no dossier yet, the dossiers, the
@@ -175,8 +185,11 @@ A Maven build of these modules:
   (`SftpInboxService`): it adds what a device sends to a folder of the file access. It has the model of
   the accesses (`sftp:Access`) and knows nothing of Scriniarius either; the application says what
   an access can have as its target, here an area, and has the page on which administrators manage the accesses.
+- `scriniarius-remember` - staying signed in on a device: the choice on the login page, the filter that signs in the
+  user of a remembered device (`RememberedDeviceFilter`), and the list of the devices in the settings. It knows nothing
+  of Scriniarius either.
 
-The `scriniarius-webdav` modules and `scriniarius-sftp` are meant for other TopLogic applications as well and move to a repository
+The `scriniarius-webdav` modules, `scriniarius-sftp` and `scriniarius-remember` are meant for other TopLogic applications as well and move to a repository
 of their own later.
 
     mvn install            # in the root: builds all modules

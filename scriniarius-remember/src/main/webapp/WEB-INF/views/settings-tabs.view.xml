@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	Overlay adding the remembered devices of the account to the security tab of the settings dialog of
+	tl-layout-view: a section of its own, below the ways to sign in.
+-->
+<view xmlns:config="http://www.top-logic.com/ns/config/6.0">
+	<stack config:ref="security-sections">
+		<stack id="remembered-devices-section"
+			align="stretch"
+			config:position="after"
+			config:reference="two-factor-section"
+			direction="column"
+			gap="compact"
+		>
+			<text variant="heading-sm">
+				<label>
+					<en>Remembered devices</en>
+					<de>Gemerkte Geräte</de>
+				</label>
+			</text>
+			<text>
+				<label>
+					<en>On these devices you stay signed in until you log out there. Remove a device you have lost or no longer use. A new password removes all of them.</en>
+					<de>Auf diesen Geräten bleiben Sie angemeldet, bis Sie sich dort abmelden. Entfernen Sie ein Gerät, das Sie verloren haben oder nicht mehr benutzen. Ein neues Passwort entfernt alle.</de>
+				</label>
+			</text>
+			<object-list
+				element-channel="device"
+				gap="compact"
+				inputs="account"
+				observed-types="remember:Device, tl.accounts:Person"
+			>
+				<items><![CDATA[$account.get(`tl.accounts:Person#rememberedDevices`).filter(d -> $d.rememberIsValid()).sort((d -> $d.get(`remember:Device#lastUsed`)).comparator().desc())]]></items>
+				<item>
+					<view-ref view="remembered-device-item.view.xml">
+						<bind
+							channel="device"
+							to="device"
+						/>
+					</view-ref>
+				</item>
+				<empty-text>
+					<en>No remembered devices.</en>
+					<de>Keine gemerkten Geräte.</de>
+				</empty-text>
+			</object-list>
+		</stack>
+	</stack>
+</view>

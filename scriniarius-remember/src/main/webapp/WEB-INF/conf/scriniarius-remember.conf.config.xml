@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<services>
+		<config service-class="com.top_logic.basic.util.ResourcesModule">
+			<instance>
+				<bundles>
+					<bundle name="model.remember.messages"/>
+				</bundles>
+			</instance>
+		</config>
+
+		<config service-class="com.top_logic.util.model.ModelService">
+			<instance class="com.top_logic.element.model.DynamicModelService">
+				<declarations>
+					<declaration file="/WEB-INF/model/remember.model.xml"/>
+					<declaration file="/WEB-INF/model/scriniarius-remember/extension.tl.accounts.model.xml"/>
+				</declarations>
+			</instance>
+		</config>
+
+		<config service-class="com.top_logic.knowledge.service.migration.MigrationService">
+			<instance>
+				<modules>
+					<module name="scriniarius-remember"/>
+				</modules>
+			</instance>
+		</config>
+
+		<!--
+			A device is seen and removed by the user it signs in, and by administrators, who bypass the
+			check. Nobody is granted to create or change one: whoever could, would sign in with a secret of
+			his own. The login does it without access checks.
+		-->
+		<config service-class="com.top_logic.base.services.InitialRolesManager">
+			<instance>
+				<roles>
+					<role name="remember.DeviceOwner">
+						<description>
+							<en>Sees and removes a remembered device. The user a device signs in holds this role on the device, nobody holds it globally.</en>
+							<de>Sieht und entfernt ein gemerktes Gerät. Der Benutzer, den ein Gerät anmeldet, hat diese Rolle auf dem Gerät, niemand hat sie global.</de>
+						</description>
+					</role>
+				</roles>
+			</instance>
+		</config>
+
+		<config service-class="com.top_logic.model.security.SecurityConfigurationService">
+			<instance>
+				<security-config>
+					<class name="remember:Device">
+						<grant
+							inherit="true"
+							operation="Read"
+							roles="remember.DeviceOwner"
+						/>
+						<grant
+							inherit="true"
+							operation="Delete"
+							roles="remember.DeviceOwner"
+						/>
+					</class>
+				</security-config>
+			</instance>
+		</config>
+
+		<config service-class="com.top_logic.tool.boundsec.manager.AccessManager">
+			<instance>
+				<role-rules>
+					<rules>
+						<rule id="remember.OwnerOfDevice"
+							inherit="true"
+							meta-element="remember:Device"
+							role="remember.DeviceOwner"
+						>
+							<path>
+								<step
+									attribute="tl.accounts:Person#rememberedDevices"
+									inverse="true"
+								/>
+							</path>
+						</rule>
+					</rules>
+				</role-rules>
+			</instance>
+		</config>
+	</services>
+
+	<configs>
+		<!-- "Stay signed in on this device" on the login form; it counts for every way of signing in there. -->
+		<config config:interface="com.top_logic.layout.view.login.LoginCommandsConfig">
+			<commands>
+				<remember-device id="remember-device"/>
+			</commands>
+		</config>
+
+		<!-- The last step: a device is remembered only when everything the login asks for is proven. -->
+		<config config:interface="com.top_logic.layout.view.login.LoginStepsConfig">
+			<steps>
+				<remember-device-step name="remember-device"
+					config:position="after"
+					config:reference="second-factor"
+				/>
+			</steps>
+		</config>
+
+		<config config:interface="de.haumacher.scriniarius.remember.RememberConfig"
+			unused-days="90"
+		/>
+	</configs>
+</application>
