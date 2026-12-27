@@ -21,7 +21,8 @@ wenn Sie möchten, auch ordnen.
    - **Android (RSAF):** Beenden Sie die App nach jeder Änderung an der Verbindung mit „Stopp erzwingen“, sonst gilt die alte weiter.
 4. Melden Sie sich mit dem angezeigten Anmeldenamen und dem Token als Passwort an.
 
-Sie sehen einen Ordner für jeden [Bereich](doc:areas), auf den Sie Zugriff haben, und darin die Ordner *Akten* und *Eingang*.
+Sie sehen die Ordner *Akten* und *Eingang*. Haben Sie auf mehrere [Bereiche](doc:areas) Zugriff, sehen Sie einen Ordner für jeden Bereich
+und darin diese beiden Ordner.
 
 ## Was geschieht, wenn Sie etwas ändern
 

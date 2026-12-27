@@ -20,7 +20,8 @@ wish, sort them.
    - **Android (RSAF):** force-stop the app after every change to the connection, or it keeps using the old one.
 4. Sign in with the *Login name* shown and the token as password.
 
-You see a folder for each [area](doc:areas) you have access to, and in it the folders *Dossiers* and *Inbox*.
+You see the folders *Dossiers* and *Inbox*. If you have access to several [areas](doc:areas), you see a folder for each area, and these two
+folders in it.
 
 ## What happens when you change something
 

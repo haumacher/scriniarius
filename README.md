@@ -140,11 +140,12 @@ can store nothing more.
 
 *Dossiers - More - Open in the file manager* tells the address, the login name and an access token
 to enter in the file manager of a computer (Windows: "Map network drive", macOS: "Connect to
-Server", Linux: "Other locations"). The file manager then shows a folder for each area you have access to,
-and in it the dossiers as folders and the documents as files. With a token for reading it changes nothing;
+Server", Linux: "Other locations"). The file manager then shows the folders **Dossiers** and **Inbox**,
+with the dossiers as folders and the documents as files; with access to several areas, it shows a folder for each
+area with these two in it. With a token for reading it changes nothing;
 with a token for changing it works on the archive:
 
-- A PDF or image put into the folder **Inbox** of an area becomes a document that is read and filed. Once
+- A PDF or image put into the folder **Inbox** becomes a document that is read and filed. Once
   filed, it is found in its dossier; what could not be filed or may be a duplicate stays in the inbox.
 - A file put into the folder of a **dossier** becomes a document of that dossier. It is read and
   described, but stays where it was put.
