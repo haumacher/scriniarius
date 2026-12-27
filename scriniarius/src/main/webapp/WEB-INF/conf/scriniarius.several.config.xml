@@ -470,8 +470,8 @@
 							<de>Dokumente löschen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Deletes documents with their files, in all dossiers. It cannot be undone. Those it is not possible for are left out. The answer tells <code>number</code>, how many were deleted, and <code>skipped</code> and <code>message</code> as <code>scriniariusDeleteEffect</code>.</p>]]></en>
-							<de><![CDATA[<p>Löscht Dokumente samt Dateien, aus allen Akten. Es lässt sich nicht rückgängig machen. Dokumente, für die es nicht möglich ist, bleiben unberührt. Die Antwort nennt mit <code>number</code>, wie viele gelöscht wurden, dazu <code>skipped</code> und <code>message</code> wie <code>scriniariusDeleteEffect</code>.</p>]]></de>
+							<en><![CDATA[<p>Deletes documents with their files, in all dossiers. They can be restored under "Deleted documents". Those it is not possible for are left out. The answer tells <code>number</code>, how many were deleted, and <code>skipped</code> and <code>message</code> as <code>scriniariusDeleteEffect</code>.</p>]]></en>
+							<de><![CDATA[<p>Löscht Dokumente samt Dateien, aus allen Akten. Sie lassen sich unter „Gelöschte Dokumente“ wiederherstellen. Dokumente, für die es nicht möglich ist, bleiben unberührt. Die Antwort nennt mit <code>number</code>, wie viele gelöscht wurden, dazu <code>skipped</code> und <code>message</code> wie <code>scriniariusDeleteEffect</code>.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="documents"

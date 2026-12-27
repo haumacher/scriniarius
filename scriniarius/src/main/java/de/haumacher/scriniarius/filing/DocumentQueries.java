@@ -75,6 +75,8 @@ public class DocumentQueries extends TLScriptFunctions {
 
 	private static final String NUMBERS_READ = "numbersRead";
 
+	private static final String ADDED_BEFORE = "addedBefore";
+
 	private static final String FINGERPRINT = "fingerprint";
 
 	/** The dates "nextDate" of a document is taken from. */
@@ -142,7 +144,9 @@ public class DocumentQueries extends TLScriptFunctions {
 		long before = HistoryUtils.getRevisionAt(since.getTime() - 1).getCommitNumber();
 		Expression added = gt(attribute(documentTable().getName(), BasicTypes.REV_CREATE_ATTRIBUTE_NAME),
 			literal(Long.valueOf(before)));
-		return documents(area, usesSecurity, filter(allDocuments(), added), List.of(), document -> true);
+		// A restored document was created when it was restored, but added before.
+		return documents(area, usesSecurity, filter(allDocuments(), added), List.of(ADDED_BEFORE),
+			document -> !(document.tValueByName(ADDED_BEFORE) instanceof Date time) || !time.before(since));
 	}
 
 	/**

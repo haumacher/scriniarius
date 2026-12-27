@@ -106,6 +106,10 @@
 							<container/>
 						</access-parent>
 					</class>
+					<!-- Who sees and restores deleted documents is checked by the functions that read the entries (DeletedDocuments). -->
+					<class name="scriniarius:DeletedDocument"
+						internal="true"
+					/>
 					<class name="Contacts:PersonContact">
 						<grant
 							inherit="true"

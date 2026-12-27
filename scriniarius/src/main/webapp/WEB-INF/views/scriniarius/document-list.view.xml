@@ -251,6 +251,28 @@
 			</generic-command>
 			<generic-command
 				clique="more"
+				image="css:bi bi-recycle"
+				inputs="area"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Deleted documents</en>
+					<de>Gelöschte Dokumente</de>
+				</label>
+				<tooltip>
+					<en>See the deleted documents of the area and restore them</en>
+					<de>Die gelöschten Dokumente des Bereichs ansehen und wiederherstellen</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$area != null"/>
+				</executability>
+				<open-dialog
+					bind-input-to="model"
+					dialog-view="scriniarius/deleted-documents.view.xml"
+				/>
+			</generic-command>
+			<generic-command
+				clique="more"
 				image="css:bi bi-pencil"
 				inputs="dossier"
 				placement="TOOLBAR"
@@ -307,6 +329,7 @@ entries: scriniariusDistinctNames($dossier.recursion(d -> $d.get(`scriniarius:Do
 					<visible-if expr="$dossier != null"/>
 					<disabled-if expr="if($dossier.get(`scriniarius:Dossier#children`).isEmpty(), null, #('The dossier has sub-dossiers.'@en, 'Die Akte hat Unterakten.'@de))"/>
 				</executability>
+				<confirm expr="scriniariusDeleteQuestion($dossier)"/>
 				<delete-object/>
 				<write-channel
 					clear="true"

@@ -147,7 +147,7 @@
 						/>
 					</then>
 				</if>
-				<confirm expr="{ effect = scriniariusDeleteEffect($documents); #('Documents that are deleted: {0}\nThey are deleted with their files, in all dossiers. This cannot be undone.'@en, 'Dokumente, die gelöscht werden: {0}\nSie werden samt Dateien gelöscht, aus allen Akten. Das lässt sich nicht rückgängig machen.'@de).fill($effect['number']).localize() + if($effect['message'] == null, '', '\n' + $effect['message']); }"/>
+				<confirm expr="{ effect = scriniariusDeleteEffect($documents); #('Documents that are deleted: {0}\nThey are deleted with their files, in all dossiers. You find them under &quot;Deleted documents&quot; then.'@en, 'Dokumente, die gelöscht werden: {0}\nSie werden samt Dateien gelöscht, aus allen Akten. Sie finden sie dann unter „Gelöschte Dokumente“.'@de).fill($effect['number']).localize() + if($effect['message'] == null, '', '\n' + $effect['message']); }"/>
 				<with-transaction>
 					<commitMessage>
 						<en>Deleted documents.</en>
@@ -155,7 +155,7 @@
 					</commitMessage>
 					<execute-script function="scriniariusDeleteAll($documents)"/>
 					<with-result as="result">
-						<notify expr="scriniariusDone(#('Documents deleted: {0}'@en, 'Gelöschte Dokumente: {0}'@de).fill($result['number']), $result)"/>
+						<notify expr="scriniariusDone(#('Documents deleted: {0}, to be found under &quot;Deleted documents&quot;'@en, 'Dokumente gelöscht: {0}, zu finden unter „Gelöschte Dokumente“'@de).fill($result['number']), $result)"/>
 					</with-result>
 				</with-transaction>
 			</generic-command>

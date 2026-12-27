@@ -27,6 +27,8 @@ a contract.
 - **Keep matters together.** Dossiers such as "Contracts / Electricity" or "Taxes / 2026" collect what
   belongs together. A document can be in several of them.
 - **Handle many at once.** Select several documents to assign them to a dossier, to tag, move, export or delete them.
+- **Get a deleted document back.** Whoever has access to the area sees its deleted documents and restores them with
+  their files, dossiers and tags.
 - **Not miss a date.** Payments due, notice periods and expiring documents are listed in one place.
 - **Keep things apart.** The archive consists of areas, one for the family and one for the company, say.
   An area is open to everyone or to its members only.
@@ -150,6 +152,14 @@ paper once more. It is described, but gets no dossier: it stays in the inbox as 
 filed, and never taken for a duplicate again, not even in another area. A document you have put into a
 dossier yourself stays there.
 
+## Deleted documents
+
+*Deleted documents* in the menu *More* above the documents lists what was deleted in the area, by whom and when, wherever it was
+deleted: in the application, in a file manager, by the assistant or over MCP. *Restore* brings a document back, together with what
+was deleted in the same step. This is refused if the area has the same file again, or if that step changed something else as well.
+Dossiers, correspondents and tags are not restored on their own. The contents of deleted documents stay in the database, so deleting
+frees no space. Documents deleted before the update to this version are not listed.
+
 ## Areas
 
 Every document, dossier, correspondent and tag belongs to one area, and nothing refers from one area
@@ -221,7 +231,7 @@ with a token for changing it works on the archive:
 - Renaming a document changes its title, renaming a folder the name of the dossier. A new folder
   is a new dossier.
 - Deleting a document that lies in several dossiers takes it out of that dossier only; in its
-  last dossier it is deleted for good. A dossier can be deleted once it is empty.
+  last dossier it is deleted, and can be restored in the application. A dossier can be deleted once it is empty.
 
 The same holds in the application: a document scanned or uploaded while a dossier is selected
 stays in that dossier and gets no further one from the filing.

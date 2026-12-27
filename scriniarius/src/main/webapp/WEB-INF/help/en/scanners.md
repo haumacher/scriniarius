@@ -38,4 +38,5 @@ menu *More* above the documents, on the pages *Inbox* and *Dossiers*.
 A scanner may get another address, or you buy a new one. Select it in the list and press *Change device*, then choose the
 scanner as before. The other settings stay, as far as the new device knows them.
 
-To remove a scanner, select it and choose *Delete* in the menu *More*. This happens at once, without a question.
+To remove a scanner, select it and choose *Delete* in the menu *More*. You are asked first and see how
+many users have chosen it: they have to choose another one.

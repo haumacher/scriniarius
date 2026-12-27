@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	Deleted documents can be restored: each deletion stores an entry, and a restored document keeps the time it was
+	added. Documents deleted before have no entry.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Deleted_documents"
+		module="scriniarius"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_27736_Upgrade_layout"
+			module="tl-monitoring"
+		/>
+		<dependency name="Ticket_30712_delete_reindexing"
+			module="tl-layout-view"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-auth-pac4j"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-core"
+		/>
+		<dependency name="Mailboxes"
+			module="scriniarius-mail"
+		/>
+		<dependency name="Access_of_scanner"
+			module="scriniarius-sftp"
+		/>
+		<dependency name="Remembered_devices"
+			module="scriniarius-remember"
+		/>
+		<dependency name="Ticket_30367_remove_agent_access_tokens"
+			module="tl-layout-view-agent"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-a2a"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-mcp-server"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-views"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-passkey"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-selfservice"
+		/>
+		<dependency name="Text_of_files"
+			module="scriniarius"
+		/>
+	</dependencies>
+	<processors>
+		<create-class name="scriniarius:DeletedDocument"
+			abstract="false"
+			final="false"
+			without-primary-generalization="true"
+		>
+			<annotations>
+				<main-properties properties="name,documentDate,deletedBy,deletedAt"/>
+			</annotations>
+		</create-class>
+		<add-class-generalizations name="scriniarius:DeletedDocument">
+			<generalizations>
+				<generalization type="tl.model:TLObject"/>
+			</generalizations>
+		</add-class-generalizations>
+		<create-reference name="scriniarius:DeletedDocument#area"
+			deletion-policy="delete-referer"
+			mandatory="true"
+			type="scriniarius:Area"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-reference>
+		<create-property name="scriniarius:DeletedDocument#name"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:DeletedDocument#documentDate"
+			type="tl.core:Date"
+		/>
+		<create-property name="scriniarius:DeletedDocument#deletedBy"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:DeletedDocument#deletedAt"
+			mandatory="true"
+			type="tl.core:DateTime"
+		/>
+		<create-property name="scriniarius:DeletedDocument#together"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:DeletedDocument#entry"
+			type="tl.core:String"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Document#addedBefore"
+			type="tl.core:DateTime"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+	</processors>
+</migration>

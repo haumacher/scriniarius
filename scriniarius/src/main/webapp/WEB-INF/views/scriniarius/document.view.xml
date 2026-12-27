@@ -400,6 +400,7 @@
 								clear="true"
 								name="document"
 							/>
+							<notify expr="#('Deleted. You find it under &quot;Deleted documents&quot;.'@en, 'Gelöscht. Sie finden es unter „Gelöschte Dokumente“.'@de)"/>
 						</generic-command>
 					</commands>
 					<job-status input="scanning"/>

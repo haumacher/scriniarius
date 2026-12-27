@@ -25,6 +25,6 @@ the folder there is called like the area: after renaming, the scanner needs the 
 
 ## Deleting an area
 
-*Delete* is possible once the area has no documents and no dossiers. Move or delete them first. After a confirmation, the
-area is deleted together with its correspondents, its tags, its [scan accesses](doc:admin/access-control/scan-accesses) and its
-[mailboxes](doc:admin/access-control/mailboxes).
+*Delete* is possible once the area has no documents and no dossiers. Move or delete them first. You are asked before and
+see the numbers. The area is deleted together with its correspondents, its tags, its [scan accesses](doc:admin/access-control/scan-accesses) and its
+[mailboxes](doc:admin/access-control/mailboxes). Its [deleted documents](doc:documents#restoring) cannot be restored any more.

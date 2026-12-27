@@ -1,5 +1,5 @@
 ---
-description: The page Search - finding documents by what they say, correcting their data, downloading the file, editing its pages and deleting a document, and doing the same with several documents at once.
+description: The page Search - finding documents by what they say, correcting their data, downloading the file, editing its pages, deleting a document and restoring it, and doing the same with several documents at once.
 order: 30
 ---
 
@@ -94,6 +94,7 @@ The number of the selected documents and the commands for them are beside the li
 - *Tags* adds [tags](doc:tags) to all of them, or removes tags. Their other tags stay.
 - *Export as ZIP* gives you one file with the files of all of them.
 - *Move to another area* and *Delete documents* are in the menu *More*. Before deleting, you are asked and see the number.
+  You can [restore](#restoring) them, all at once.
 
 **Only what the list shows is handled.** If a filter hides a selected document, it stays as it is and is not counted.
 
@@ -107,5 +108,23 @@ On a phone, you select one document at a time.
 Both commands are in the menu *More* of the document.
 
 - *Move to another area* takes it to another [area](doc:areas). The command is there if you have access to several areas.
-- *Delete document* deletes the document and its file, in all dossiers. This happens **at once, without a question**,
-  and cannot be undone. To take a document out of one dossier only, remove that dossier with *Edit*.
+- *Delete document* deletes the document and its file, in all dossiers. This happens **at once, without a question**, but you can
+  [restore](#restoring) it. To take a document out of one dossier only, remove that dossier with *Edit*.
+
+## Restoring
+
+Choose *Deleted documents* in the menu *More* above the documents, on the page *Inbox*, *Dossiers*, *Search* or *Dates*. You see the deleted
+documents of the area, the last one first, and who deleted them and when. It does not matter where a document was deleted: here, in
+the [file manager](doc:file-manager) or by [Albert](doc:albert). Everybody who has access to the area sees them.
+
+Select a document and press *Restore*. It comes back with its file, its dossiers, its correspondent and its tags.
+
+- **What was deleted in one step comes back in one step.** The list says so, for example *With 11 others*.
+- A dossier, a correspondent or a tag that has been deleted meanwhile is missing. A document without any dossier is in the inbox.
+- A document that was waiting to be read when it was deleted waits again.
+- If somebody has added the same file again meanwhile, you see the title of that document and cannot restore the old one.
+- If something else was changed in the same step, for example by a script, the document cannot be restored here. Whoever did it can
+  undo the whole step in the user menu, *My latest changes*.
+
+Documents deleted before this list existed are not in it. **Deleting does not free any space:** the contents of deleted documents
+stay stored. If an area is deleted, its deleted documents cannot be restored any more.

@@ -40,5 +40,5 @@ change one of the documents or dossiers concerned.
 
 ## Deleting
 
-Select the correspondent and press *Delete*. It is deleted **at once, without a question**. Its documents are kept, but
-have no correspondent any more.
+Select the correspondent and press *Delete*. You are asked first and see how many documents and how many
+dossiers lose it. The documents are kept, but have no correspondent any more. The correspondent cannot be restored.

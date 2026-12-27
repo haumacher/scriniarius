@@ -92,9 +92,10 @@ mit den Dateien aller Dokumente der Akte, auch derer aus den Unterakten.
 
 ## Eine Akte löschen
 
-Wählen Sie im Menü *Mehr* über den Dokumenten *Akte löschen*. Die Akte wird **sofort und ohne Rückfrage** gelöscht. Ihre Dokumente
-bleiben erhalten: Liegt eines in keiner anderen Akte, ist es wieder im Eingang. Eine Akte mit Unterakten lässt sich nicht löschen;
-löschen oder verschieben Sie zuerst die Unterakten.
+Wählen Sie im Menü *Mehr* über den Dokumenten *Akte löschen*. Sie werden vorher gefragt und sehen, wie viele
+Dokumente die Akte verlassen und wie viele davon in den Eingang kommen. Die Dokumente bleiben erhalten: Liegt eines in keiner anderen Akte, ist es wieder im Eingang. Eine Akte mit Unterakten lässt sich nicht löschen;
+löschen oder verschieben Sie zuerst die Unterakten. Die Akte selbst lässt sich nicht wiederherstellen, anders als ein
+[Dokument](doc:documents#wiederherstellen).
 
 ## Im Dateimanager
 

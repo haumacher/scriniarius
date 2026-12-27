@@ -577,6 +577,20 @@ public class TestWebDavServlet extends BasicTestCase {
 		assertCopyRefused(tax + "/Bill.pdf", house + "/Bill%203.pdf");
 		assertEquals(204, send(_writeToken, "DELETE", tax + "/Bill.pdf", Map.of(), "")._status);
 		assertBill(content, "House");
+		assertEquals(List.of("Read by the model"), deleted());
+
+		// From the last one, it is deleted and can be restored.
+		assertEquals(204, send(_writeToken, "DELETE", document, Map.of(), "")._status);
+		HistoryUtils.updateSessionRevision();
+		assertEquals(List.of("Bill", "Read by the model"), deleted());
+		FilingFixture.change(_anna, "scriniariusRestore(scriniariusDeletedDocuments(scriniariusAreas().firstElement(), 10)[0])");
+		HistoryUtils.updateSessionRevision();
+		assertBill(content, "House");
+	}
+
+	private static Object deleted() {
+		return FilingFixture.eval(FilingFixture.root(),
+			"scriniariusDeletedDocuments(scriniariusAreas().firstElement(), 10).map(d -> $d.get(`scriniarius:DeletedDocument#name`))");
 	}
 
 	private void assertCopyRefused(String document, String copy) throws Exception {

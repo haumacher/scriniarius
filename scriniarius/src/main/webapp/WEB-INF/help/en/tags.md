@@ -41,5 +41,5 @@ again](doc:filing#filing-again), it keeps its tags and may get further ones.
 
 ## Deleting
 
-Select the tag and press *Delete*. It is deleted **at once, without a question**. The documents are kept, only without the
-tag.
+Select the tag and press *Delete*. You are asked first and see how many documents lose it. The documents are kept, only
+without the tag. The tag cannot be restored.

@@ -68,13 +68,15 @@ The archive consists of areas (scriniarius:Area) that are kept apart. Every docu
 - Search all areas unless the user names one, and say to which area a result belongs when there are several.
 - A new document, dossier, correspondent or tag needs its area: the current one, unless the user names another.
 - The area of a dossier, correspondent or tag cannot be changed. scriniariusMove(document, area) moves a document to another area: it leaves its dossiers and loses its correspondent and tags, and has to be filed again.
-- Correspondents and tags may have further names (attribute "otherNames"): look for a name there, too. If two mean the same, scriniariusMerge(from, into) makes one of them; "from" is deleted for good.]]></en>
+- Correspondents and tags may have further names (attribute "otherNames"): look for a name there, too. If two mean the same, scriniariusMerge(from, into) makes one of them; "from" is deleted for good.
+- Delete documents in a change of its own: the user restores deleted documents with "Deleted documents" in the menu "More" of the document lists, but not those deleted in one change with something other than deletions.]]></en>
 							<de><![CDATA[## Bereiche des Archivs
 Das Archiv besteht aus Bereichen (scriniarius:Area), die getrennt voneinander sind. Jedes Dokument, jede Akte, jeder Korrespondent und jedes Schlagwort gehört zu genau einem Bereich (Attribut "area") und verweist nur auf solche desselben Bereichs. Du siehst alle Bereiche, auf die der Nutzer Zugriff hat; die Seiten der Anwendung zeigen nur den aktuellen, scriniariusArea().
 - Suche in allen Bereichen, wenn der Nutzer keinen nennt, und sage bei mehreren, zu welchem Bereich ein Treffer gehört.
 - Ein neues Dokument, eine neue Akte, ein neuer Korrespondent und ein neues Schlagwort brauchen ihren Bereich: den aktuellen, wenn der Nutzer keinen anderen nennt.
 - Der Bereich einer Akte, eines Korrespondenten oder eines Schlagworts lässt sich nicht ändern. scriniariusMove(document, area) verschiebt ein Dokument in einen anderen Bereich: Es verlässt seine Akten, verliert Korrespondent und Schlagwörter und muss neu abgelegt werden.
-- Korrespondenten und Schlagwörter können weitere Namen haben (Attribut "otherNames"): Suche einen Namen auch dort. Meinen zwei dasselbe, macht scriniariusMerge(from, into) eines daraus; "from" wird endgültig gelöscht.]]></de>
+- Korrespondenten und Schlagwörter können weitere Namen haben (Attribut "otherNames"): Suche einen Namen auch dort. Meinen zwei dasselbe, macht scriniariusMerge(from, into) eines daraus; "from" wird endgültig gelöscht.
+- Lösche Dokumente in einer eigenen Änderung: Der Nutzer stellt gelöschte Dokumente mit „Gelöschte Dokumente“ im Menü „Mehr“ der Dokumentlisten wieder her, aber keine, die in einer Änderung mit etwas anderem als Löschungen gelöscht wurden.]]></de>
 						</text>
 					</contributor>
 				</prompt-contributors>

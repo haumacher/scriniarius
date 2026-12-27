@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	Deleting and restoring.
+
+	Deleting documents asks nothing, since they can be restored: DeletionKeeper stores an entry with each deletion,
+	and the functions scriniariusDeletedDocuments, scriniariusRestoreEffect and scriniariusRestore list and restore them
+	(de.haumacher.scriniarius.deleted). Dossiers, correspondents, tags, areas and scanners cannot be restored on their
+	own. Deleting one of them asks first, with the question made here.
+-->
+<application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<services>
+		<config service-class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
+			<instance class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
+				<scripts>
+					<configured-script name="scriniariusDeleteQuestion">
+						<label>
+							<en>Question before something is deleted</en>
+							<de>Frage, bevor etwas gelöscht wird</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>What the user is asked before a dossier, a correspondent, a tag, an area or a scanner is deleted: the question and what else changes, with numbers. What the current user may not see is not counted. Nothing is changed.</p>]]></en>
+							<de><![CDATA[<p>Was der Nutzer gefragt wird, bevor eine Akte, ein Korrespondent, ein Schlagwort, ein Bereich oder ein Scanner gelöscht wird: die Frage und was sich sonst ändert, mit Anzahlen. Was der aktuelle Nutzer nicht sehen darf, wird nicht mitgezählt. Geändert wird nichts.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="object"
+								mandatory="true"
+							>
+								<description>
+									<en>What is to be deleted.</en>
+									<de>Was gelöscht werden soll.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  question = text -> $text.fill(label($object)).localize();
+  effect = text -> number -> if($number == 0, null, $text.fill($number).localize());
+  lines = switch {
+    $object.instanceOf(`scriniarius:Dossier`): {
+      documents = $object.get(`scriniarius:Dossier#documents`);
+      [
+        $question(#('Delete the dossier "{0}"?'@en, 'Akte „{0}“ löschen?'@de)),
+        $effect(#('Documents that leave it: {0}'@en, 'Dokumente, die sie verlassen: {0}'@de), $documents.size()),
+        $effect(#('Of these, in no other dossier and then in the inbox: {0}'@en, 'Davon in keiner anderen Akte und dann im Eingang: {0}'@de),
+          $documents.filter(d -> $d.get(`scriniarius:Document#dossiers`).size() == 1).size())
+      ];
+    };
+    $object.instanceOf(`scriniarius:Correspondent`): {
+      documents = $object.get(`scriniarius:Correspondent#documents`);
+      dossiers = $object.referers(`scriniarius:Mark#correspondent`).map(m -> $m.container()).toSet();
+      [
+        $question(#('Delete the correspondent "{0}"?'@en, 'Korrespondent „{0}“ löschen?'@de)),
+        $effect(#('Documents that lose it: {0}'@en, 'Dokumente, die ihn verlieren: {0}'@de), $documents.size()),
+        $effect(#('Dossiers whose marks lose it: {0}'@en, 'Akten, deren Kennzeichen ihn verlieren: {0}'@de), $dossiers.size())
+      ];
+    };
+    $object.instanceOf(`scriniarius:Tag`): [
+      $question(#('Delete the tag "{0}"?'@en, 'Schlagwort „{0}“ löschen?'@de)),
+      $effect(#('Documents that lose it: {0}'@en, 'Dokumente, die es verlieren: {0}'@de), $object.get(`scriniarius:Tag#documents`).size())
+    ];
+    $object.instanceOf(`scriniarius:Area`): {
+      /* The exact number does not matter beyond 100. */
+      deleted = scriniariusDeletedDocuments($object, 101).size();
+      [
+        $question(#('Delete the area "{0}"? What belongs to it is deleted as well.'@en, 'Bereich „{0}“ löschen? Was zu ihm gehört, wird mit gelöscht.'@de)),
+        $effect(#('Correspondents: {0}'@en, 'Korrespondenten: {0}'@de), $object.get(`scriniarius:Area#correspondents`).size()),
+        $effect(#('Tags: {0}'@en, 'Schlagwörter: {0}'@de), $object.get(`scriniarius:Area#tags`).size()),
+        $effect(#('Scan accesses: {0}'@en, 'Scan-Zugänge: {0}'@de), $object.referers(`sftp:Access#target`).size()),
+        $effect(#('Mailboxes: {0}'@en, 'Postfächer: {0}'@de), $object.referers(`mailbox:Mailbox#target`).size()),
+        $effect(#('Deleted documents that cannot be restored any more: {0}'@en, 'Gelöschte Dokumente, die sich nicht mehr wiederherstellen lassen: {0}'@de),
+          if($deleted > 100, "> 100", $deleted))
+      ];
+    };
+    default: [
+      $question(#('Delete the scanner "{0}"?'@en, 'Scanner „{0}“ löschen?'@de)),
+      $effect(#('Users who have chosen it and have to choose another one: {0}'@en, 'Nutzer, die ihn gewählt haben und einen anderen wählen müssen: {0}'@de),
+        $object.referers(`scan:ScannerPreference#scanner`).size())
+    ];
+  };
+  $lines.filter(line -> $line != null).join("\n");
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusDeletedLine">
+						<label>
+							<en>Second line of a deleted document in a list</en>
+							<de>Zweite Zeile eines gelöschten Dokuments in einer Liste</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The date of the document, when it was deleted, by whom, and what comes back with it, where a list shows a deleted document in two lines, as on a phone. What is missing is left out.</p>]]></en>
+							<de><![CDATA[<p>Das Datum des Dokuments, wann es gelöscht wurde, von wem, und was mit ihm zurückkommt, wo eine Liste ein gelöschtes Dokument in zwei Zeilen zeigt, wie auf einem Telefon. Was fehlt, wird weggelassen.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:DeletedDocument"
+							>
+								<description>
+									<en>The deleted document.</en>
+									<de>Das gelöschte Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  /* The label of a time is its day only. */
+  time = $document.get(`scriniarius:DeletedDocument#deletedAt`);
+  date = $document.get(`scriniarius:DeletedDocument#documentDate`);
+  [
+    if($date == null, null, label($date)),
+    #('deleted {0} {1}'@en, 'gelöscht {0} {1}'@de).fill(label($time), dateFormat("HH:mm").format($time)).localize(),
+    $document.get(`scriniarius:DeletedDocument#deletedBy`),
+    $document.get(`scriniarius:DeletedDocument#together`)
+  ].filter(value -> $value != null).join(" · ");
+}]]></implementation>
+					</configured-script>
+				</scripts>
+			</instance>
+		</config>
+	</services>
+</application>
