@@ -14,7 +14,6 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.text.SimpleDateFormat;
 import java.util.Base64;
 import java.util.Date;
 import java.util.HashMap;
@@ -424,16 +423,59 @@ public class TestWebDavServlet extends BasicTestCase {
 		assertDownloadName("2026-11-27 Größe.pdf", "Größe.pdf", "2026-11-27", "x.pdf");
 		assertDownloadName("2026-11-27 No extension", "No extension", "2026-11-27", "scan");
 
-		String today = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
-		assertDownloadName(today + " Undated.pdf", "Undated", null, "x.pdf");
+		assertDownloadName("Undated.pdf", "Undated", null, "x.pdf");
 
 		HistoryUtils.updateSessionRevision();
 		FilingFixture.change(_anna, "scriniariusFileNamePatternSet('{kind} - {title} ({date})')");
 		try {
 			assertDownloadName("Bill 1 (2026-11-27).pdf", "Bill 1", "2026-11-27", "x.pdf");
+			assertDownloadName("Bill 1.pdf", "Bill 1", null, "x.pdf");
+			HistoryUtils.updateSessionRevision();
+			FilingFixture.change(_anna, "scriniariusFileNamePatternSet('{title}, {date}')");
+			assertDownloadName("Bill 1, 2026-11-27.pdf", "Bill 1", "2026-11-27", "x.pdf");
+			assertDownloadName("Bill 1.pdf", "Bill 1", null, "x.pdf");
 		} finally {
 			FilingFixture.change(_anna, "scriniariusFileNamePatternSet(null)");
 		}
+	}
+
+	/** A file keeps the name it was stored under until the reading finds a date, and a new name is the title as a whole. */
+	public void testNameWithoutDate() throws Exception {
+		String folder = BASE + "/Archiv/dossiers/House";
+		for (String date : new String[] { null, "2026-11-27" }) {
+			FilingFixture.clearArchive();
+			FilingFixture.dossiers(List.of("House"));
+			ScriptedProvider.install((request, turn) -> Reply.text(request.tools().isEmpty()
+				? "{\"title\": \"Manual\", \"kind\": \"other\", \"text\": \"Some text\""
+					+ (date == null ? "" : ", \"documentDate\": \"" + date + "\"") + "}"
+				: "{\"dossiers\": [], \"tags\": [], \"persons\": []}"));
+			FilingFixture.stopReading();
+			try {
+				HistoryUtils.updateSessionRevision();
+				assertEquals(201, send(_writeToken, "PUT", folder + "/Manual.pdf", Map.of(), pdf("Manual"))._status);
+				// Otherwise the name it was stored under works for a while, whatever the file is called.
+				ModuleUtil.INSTANCE.restart(WebDavService.Module.INSTANCE);
+				assertListed(folder, "Manual.pdf");
+			} finally {
+				FilingFixture.startReading();
+			}
+			FilingFixture.awaitRead();
+			String name = date == null ? "Manual.pdf" : date + "%20Manual.pdf";
+			assertListed(folder, name);
+
+			assertEquals(201, send(_writeToken, "MOVE", folder + "/" + name,
+				Map.of("Destination", "http://localhost" + folder + "/2025%20Guide.pdf"), "")._status);
+			ModuleUtil.INSTANCE.restart(WebDavService.Module.INSTANCE);
+			assertEquals(1, documents("$d.get(`scriniarius:Document#name`) == '2025 Guide'").size());
+			assertListed(folder, date == null ? "2025%20Guide.pdf" : date + "%202025%20Guide.pdf");
+		}
+	}
+
+	private void assertListed(String folder, String name) throws Exception {
+		HistoryUtils.updateSessionRevision();
+		String list = send(_readToken, "PROPFIND", folder, Map.of("Depth", "1"), "")._body.toString();
+		assertTrue(list, list.contains(folder + "/" + name + "<"));
+		assertEquals(200, send(_readToken, "HEAD", folder + "/" + name, Map.of(), "")._status);
 	}
 
 	private void assertDownloadName(String expected, String title, String date, String fileName) throws Exception {

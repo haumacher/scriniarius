@@ -55,10 +55,13 @@ Zunächst heißt eine Datei so: `2026-11-27 Stromrechnung.pdf`. Mit dem Datum vo
 
 | Platzhalter | Wird zu |
 |---|---|
-| `{date}` | Datum des Dokuments, oder der Tag, an dem es hinzugefügt wurde, wenn es keines hat |
+| `{date}` | Datum des Dokuments |
 | `{title}` | Titel |
 | `{correspondent}` | Absender |
 | `{kind}` | Art, etwa „Rechnung“ |
+
+Was ein Dokument nicht hat, entfällt: Ohne Datum heißt die Datei `Stromrechnung.pdf`. Auch eine neue Datei hat kein Datum, bis sie
+gelesen ist. Speichern Sie eine Datei unter einem Namen, der schon im Ordner steht, ersetzt sie die vorhandene.
 
 *Beispiel* zeigt sofort, was herauskommt. Das Muster gilt nur für Sie; andere Benutzer behalten ihres. Auch eine Datei, die Sie
 beim [Dokument](doc:documents) mit *Herunterladen* holen, heißt so.

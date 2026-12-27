@@ -7,7 +7,7 @@
 	the files of a folder by time.
 
 	Placeholders of a pattern:
-	- {date}: the date of the document, or the day it was added if it has none, as 2026-11-27.
+	- {date}: the date of the document, as 2026-11-27.
 	- {title}: the title of the document.
 	- {correspondent}: the name of its correspondent.
 	- {kind}: its kind, e.g. "Invoice".
@@ -117,8 +117,8 @@
 							<de>Dateiname eines Dokuments</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>How the file of a document is called for the current user, without extension: the pattern of the user (<code>scriniariusFileNamePattern</code>) filled with the title, the correspondent and the kind of the document and with its date. A document without a date of its own takes the day it was added.</p>]]></en>
-							<de><![CDATA[<p>Wie die Datei eines Dokuments für den aktuellen Nutzer heißt, ohne Endung: das Muster des Nutzers (<code>scriniariusFileNamePattern</code>), gefüllt mit Titel, Korrespondent und Art des Dokuments und mit seinem Datum. Ein Dokument ohne eigenes Datum nimmt den Tag, an dem es erfasst wurde.</p>]]></de>
+							<en><![CDATA[<p>How the file of a document is called for the current user, without extension: the pattern of the user (<code>scriniariusFileNamePattern</code>) filled with the title, the correspondent and the kind of the document and with its date. If the document has no date of its own, the name has none either.</p>]]></en>
+							<de><![CDATA[<p>Wie die Datei eines Dokuments für den aktuellen Nutzer heißt, ohne Endung: das Muster des Nutzers (<code>scriniariusFileNamePattern</code>), gefüllt mit Titel, Korrespondent und Art des Dokuments und mit seinem Datum. Hat das Dokument kein eigenes Datum, steht auch keines im Namen.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -135,12 +135,11 @@
 							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
-  own = $document.get(`scriniarius:Document#documentDate`);
   correspondent = $document.get(`scriniarius:Document#correspondent`);
   kind = $document.get(`scriniarius:Document#kind`);
   scriniariusFileNameOf(
     if($pattern == null, scriniariusFileNamePattern(), $pattern),
-    if($own == null, $document.get(`scriniarius:Document#added`), $own),
+    $document.get(`scriniarius:Document#documentDate`),
     $document.get(`scriniarius:Document#name`),
     if($correspondent == null, null, $correspondent.get(`scriniarius:Correspondent#name`)),
     if($kind == null, null, label($kind)));
@@ -186,8 +185,8 @@
 							<de>Titel aus einem Dateinamen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The title a document gets when its file is renamed to the given name: the part of the name that stands where the pattern of the current user has the title. What the pattern puts around the title - the date, the correspondent - is not taken into the title, provided the new name still carries it. A name that does not follow the pattern is the title as a whole.</p>]]></en>
-							<de><![CDATA[<p>Der Titel, den ein Dokument bekommt, wenn seine Datei auf den gegebenen Namen umbenannt wird: der Teil des Namens, der dort steht, wo das Muster des aktuellen Nutzers den Titel hat. Was das Muster um den Titel stellt – das Datum, den Korrespondenten –, kommt nicht in den Titel, sofern der neue Name es noch trägt. Ein Name, der dem Muster nicht folgt, ist als Ganzes der Titel.</p>]]></de>
+							<en><![CDATA[<p>The title a document gets when its file is renamed to the given name: the part of the name that stands where the pattern of the current user has the title. What the pattern puts around the title - the date of the document, the correspondent - is not taken into the title, provided the new name still carries it. A name that does not follow the pattern is the title as a whole.</p>]]></en>
+							<de><![CDATA[<p>Der Titel, den ein Dokument bekommt, wenn seine Datei auf den gegebenen Namen umbenannt wird: der Teil des Namens, der dort steht, wo das Muster des aktuellen Nutzers den Titel hat. Was das Muster um den Titel stellt – das Datum des Dokuments, den Korrespondenten –, kommt nicht in den Titel, sofern der neue Name es noch trägt. Ein Name, der dem Muster nicht folgt, ist als Ganzes der Titel.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -207,12 +206,11 @@
 						<implementation><![CDATA[{
   // The name of the document with a mark as title tells what stands before and after the title.
   mark = "⁂⁂⁂";
-  own = $document.get(`scriniarius:Document#documentDate`);
   correspondent = $document.get(`scriniarius:Document#correspondent`);
   kind = $document.get(`scriniarius:Document#kind`);
   sample = scriniariusFileNameOf(
     scriniariusFileNamePattern(),
-    if($own == null, $document.get(`scriniarius:Document#added`), $own),
+    $document.get(`scriniarius:Document#documentDate`),
     $mark,
     if($correspondent == null, null, $correspondent.get(`scriniarius:Correspondent#name`)),
     if($kind == null, null, label($kind)));

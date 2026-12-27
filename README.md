@@ -222,9 +222,10 @@ desktop does not support appending to a file over WebDAV. Save it to a folder of
 copy it from there in the file manager.
 
 *File names* in the same menu says how the files are called, with a pattern of placeholders. The
-default `{date} {title}` puts the date of the document in front, or the day it was added if it has
-none, so that the files of a folder stand in the order of time: `2026-11-27 Electricity bill.pdf`.
-Further placeholders are `{correspondent}` and `{kind}`. The command *Download* of a document gives the
+default `{date} {title}` puts the date of the document in front, so that the files of a folder stand
+in the order of time: `2026-11-27 Electricity bill.pdf`. Further placeholders are `{correspondent}` and
+`{kind}`. What a document does not have is left out: a manual without a date is called
+`Operating manual.pdf`. The command *Download* of a document gives the
 file the same name.
 
 ## Layout of the repository

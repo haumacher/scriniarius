@@ -136,11 +136,11 @@ public class TestInboxFolder extends BasicTestCase {
 			eval(_anna, "all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#file`).label())"));
 		assertEquals(List.of(Base64.getEncoder().encodeToString(content)),
 			eval(_anna, "all(`scriniarius:Document`).map(d -> base64Encode($d.get(`scriniarius:Document#file`)))"));
-		assertNull("A file manager storing a file of the same name does not overwrite the document.",
-			TLContextManager.inPersonContext(_anna,
-				() -> WebDavService.getInstance().resolve(List.of(HOME, "inbox", "Rechnung für Müller 2026.pdf"))));
 		await("The document is filed.", () -> List.of("Read by the model").equals(
 			eval(_anna, "all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#name`))")));
+		assertNull("A file manager storing a file of the same name does not overwrite the document that was read.",
+			TLContextManager.inPersonContext(_anna,
+				() -> WebDavService.getInstance().resolve(List.of(HOME, "inbox", "Rechnung für Müller 2026.pdf"))));
 		assertLogged(0, "");
 	}
 
