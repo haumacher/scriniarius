@@ -29,6 +29,7 @@ bin/build-deb.sh
 - `-Dtest=Class#method` ignores the method for a test with a `suite()` method (all that use `FilingFixture`): the whole class runs.
 - Without `-Dtest`, surefire runs only `test.TestAll` of the engine. It collects the classes named `Test...` or `...Test` and adds conformance checks of the project (I18N constants, migration scripts, file names, normalized configuration). There is no separate lint.
 - Without `-Dtl.port`, the application takes port 8080 and stops a TopLogic application already running there.
+- For work in the browser, start the application with the skill `tl-app`: it sets a known login on a new database and keeps the port in `scriniarius/tmp/app-port.txt`. If 35579 is taken, leave that instance alone and write another free port there first.
 - `scriniarius/tmp` holds the database and files of the development application, `scriniarius/target/test-app-data` those of a test run. Test runs in the same checkout share the latter, so do not run them in parallel.
 - `mvn install` fills missing entries of `messages_de.properties` by machine translation (needs a DeepL key); `-Dtl.javadoc.skipTranslate=true` switches that off.
 
@@ -56,7 +57,8 @@ bin/build-deb.sh
 - **The help** (`help/en` and `help/de`) has a page per page of the application; change it with the behavior. `TestScriniariusHelp` checks the pages and links.
 - **A change of the model may need a migration** in `kbase/migration/<module>`. Read the README there first: migrations must be idempotent, and startup actions run on the newest model.
 - **A configuration variable of the application** has to appear in `packaging/debian/context.xml`; `bin/build-deb.sh` fails otherwise.
-- **Engine defects** are recorded in `ENGINE-TICKETS.md` with their effect here and what to do after the fix. Go through the open rows after an engine update.
+- **Engine defects** are recorded in `ENGINE-TICKETS.md` with their effect here and what to do after the fix. Go through the open rows after an engine update. No workarounds in the code, not even small ones: use the engine as it is and leave the effect visible. Stale build output is removed with `mvn clean`, not avoided by building elsewhere.
 - The project's own identity is `de.haumacher`, copyright Bernhard Haumacher, AGPL-3.0; nothing of the engine's (`com.top_logic`, `tl-*`) for own artifacts.
 - Local configuration (a language model, for example) goes to `scriniarius/local-conf`, see its README. The running application's service editor writes there, too, not to `autoconf`.
-- Changes reach `main` by pull request. Commit titles name the area and the new behavior in a sentence (`WebDAV: who has access to one area only sees its folders at the top.`); the body says what was wrong and how it works now.
+- Changes reach `main` by pull request. Merge your own without asking once the full build with tests is green. Commit titles name the area and the new behavior in a sentence (`WebDAV: who has access to one area only sees its folders at the top.`); the body says what was wrong and how it works now.
+- Testing file access with an Android phone: the app RSAF keeps using the old address and password of an edited share until it is force-stopped. Do that first on a 401, before looking at the server. "Stay awake while charging" (`adb shell svc power stayon usb`) stays on after a test.
