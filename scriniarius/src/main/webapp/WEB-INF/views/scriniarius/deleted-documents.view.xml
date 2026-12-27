@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog with the deleted documents of the area in the "model" channel, the last one first, from which one is
+	restored. What was deleted together with it comes back as well, which the list says at each entry. The rows are
+	copies (scriniariusDeletedDocuments), and only as many as shown are read.
+-->
+<view>
+	<channels>
+		<channel name="model"/>
+		<channel name="selection"/>
+		<channel name="limit"
+			init="100"
+		/>
+		<!-- One more than shown, to know whether there are more. A deletion and a restoring change the documents. -->
+		<derived-channel name="found"
+			expr="if($model == null, [], scriniariusDeletedDocuments($model, $limit + 1))"
+			inputs="model, limit"
+			observed-types="scriniarius:Document"
+		/>
+		<derived-channel name="effect"
+			expr="if($selection == null, null, scriniariusRestoreEffect($selection))"
+			inputs="selection"
+			observed-types="scriniarius:Document"
+		/>
+		<derived-channel name="refusal"
+			expr="$effect[&quot;refusal&quot;]"
+			inputs="effect"
+		/>
+		<derived-channel name="message"
+			expr="if($effect == null, null, if($effect[&quot;refusal&quot;] != null, $effect[&quot;refusal&quot;], $effect[&quot;message&quot;]))"
+			inputs="effect"
+		/>
+	</channels>
+	<window
+		height="560px"
+		width="920px"
+	>
+		<title>
+			<en>Deleted documents</en>
+			<de>Gelöschte Dokumente</de>
+		</title>
+		<stack>
+			<panel fill="true">
+				<display-switch>
+					<regular>
+						<table
+							inputs="found, limit"
+							selection="selection"
+							types="scriniarius:DeletedDocument"
+						>
+							<columns>
+								<column attribute="name"
+									width="270"
+								/>
+								<column attribute="documentDate"
+									width="110"
+								/>
+								<column attribute="deletedBy"
+									width="140"
+								/>
+								<column attribute="deletedAt"
+									width="180"
+								/>
+								<column attribute="together"
+									width="160"
+								/>
+							</columns>
+							<rows>$found.subList(0, min($limit, $found.size()))</rows>
+						</table>
+					</regular>
+					<compact>
+						<!-- No data-list, whose entries are stored objects only: these are copies. -->
+						<inset inset-size="compact">
+							<object-list
+								element-channel="document"
+								gap="compact"
+								inputs="found, limit"
+								items="$found.subList(0, min($limit, $found.size()))"
+								selection="selection"
+							>
+								<item>
+									<inset inset-size="compact">
+										<stack gap="compact">
+											<text
+												input="document"
+												value="$document.get(`scriniarius:DeletedDocument#name`)"
+											/>
+											<text
+												input="document"
+												tone="helper"
+												value="scriniariusDeletedLine($document)"
+											/>
+										</stack>
+									</inset>
+								</item>
+								<empty-text>
+									<en>No deleted documents.</en>
+									<de>Keine gelöschten Dokumente.</de>
+								</empty-text>
+							</object-list>
+						</inset>
+					</compact>
+				</display-switch>
+			</panel>
+			<visible-if
+				expr="$message != null"
+				input="message"
+			>
+				<inset inset-size="compact">
+					<text input="message"/>
+				</inset>
+			</visible-if>
+		</stack>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-chevron-down"
+					inputs="found, limit"
+				>
+					<label>
+						<en>Show more</en>
+						<de>Mehr anzeigen</de>
+					</label>
+					<executability>
+						<visible-if expr="$found.size() > $limit"/>
+					</executability>
+					<execute-script function="$limit + 100">
+						<with-result>
+							<write-channel name="limit"/>
+						</with-result>
+					</execute-script>
+				</action>
+			</button>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Close</en>
+						<de>Schließen</de>
+					</label>
+				</action>
+			</button>
+			<button appearance="primary">
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-arrow-counterclockwise"
+					inputs="selection, refusal"
+				>
+					<label>
+						<en>Restore</en>
+						<de>Wiederherstellen</de>
+					</label>
+					<executability>
+						<disabled-if expr="if($selection == null, #('Select a document.'@en, 'Wählen Sie ein Dokument aus.'@de), $refusal)"/>
+					</executability>
+					<with-transaction>
+						<commitMessage>
+							<en>Restored deleted documents.</en>
+							<de>Gelöschte Dokumente wiederhergestellt.</de>
+						</commitMessage>
+						<execute-script function="scriniariusRestore($selection)"/>
+						<with-result as="result">
+							<write-channel
+								clear="true"
+								name="selection"
+							/>
+							<notify expr="#('Documents restored: {0}'@en, 'Wiederhergestellte Dokumente: {0}'@de).fill($result['number'])"/>
+						</with-result>
+					</with-transaction>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

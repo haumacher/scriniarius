@@ -37,6 +37,30 @@
 						<en>Dates ahead</en>
 						<de>Anstehende Termine</de>
 					</title>
+					<commands>
+						<generic-command
+							clique="more"
+							image="css:bi bi-recycle"
+							inputs="area"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Deleted documents</en>
+								<de>Gelöschte Dokumente</de>
+							</label>
+							<tooltip>
+								<en>See the deleted documents of the area and restore them</en>
+								<de>Die gelöschten Dokumente des Bereichs ansehen und wiederherstellen</de>
+							</tooltip>
+							<executability>
+								<visible-if expr="$area != null"/>
+							</executability>
+							<open-dialog
+								bind-input-to="model"
+								dialog-view="scriniarius/deleted-documents.view.xml"
+							/>
+						</generic-command>
+					</commands>
 					<display-switch>
 						<regular>
 							<table

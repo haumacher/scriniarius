@@ -87,6 +87,7 @@
 							<executability>
 								<null-input-disabled/>
 							</executability>
+							<confirm expr="scriniariusDeleteQuestion($selected)"/>
 							<delete-object/>
 							<write-channel
 								clear="true"

@@ -41,7 +41,7 @@
 	  further one. Into a dossier it is in already it is not copied: the copy would be the document
 	  itself, and whoever deletes or changes that copy would hit the document.
 	- "delete": a document deleted in one of several dossiers only leaves that dossier; in its last
-	  dossier or in the inbox it is deleted. A dossier is deleted only when it is empty.
+	  dossier or in the inbox it is deleted, and can be restored in the application. A dossier is deleted only when it is empty.
 
 	A new document is pending: the reading of the application (scriniarius.reading.config.xml) finds it
 	by that after the file manager got its answer.

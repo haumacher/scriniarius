@@ -87,9 +87,9 @@ the files of all documents of the dossier, those of the sub-dossiers included.
 
 ## Deleting a dossier
 
-Choose *Delete dossier* in the menu *More* above the documents. The dossier is deleted **at once, without a question**. Its
-documents are kept: one that is in no other dossier is in the inbox again. A dossier with sub-dossiers cannot be
-deleted; delete or move those first.
+Choose *Delete dossier* in the menu *More* above the documents. You are asked first and see how many
+documents leave the dossier and how many of them go to the inbox. The documents are kept: one that is in no other dossier is in the inbox again. A dossier with sub-dossiers cannot be
+deleted; delete or move those first. The dossier itself cannot be restored, unlike a [document](doc:documents#restoring).
 
 ## In the file manager
 

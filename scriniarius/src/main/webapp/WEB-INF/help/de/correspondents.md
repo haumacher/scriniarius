@@ -41,5 +41,6 @@ eines der betroffenen Dokumente oder eine der Akten nicht ändern, können Sie n
 
 ## Löschen
 
-Wählen Sie den Korrespondenten aus und drücken Sie *Löschen*. Er wird **sofort und ohne Rückfrage** gelöscht. Seine Dokumente bleiben
-erhalten, haben aber keinen Korrespondenten mehr.
+Wählen Sie den Korrespondenten aus und drücken Sie *Löschen*. Sie werden vorher gefragt und sehen, wie viele Dokumente
+und wie viele Akten ihn verlieren. Die Dokumente bleiben erhalten, haben aber keinen Korrespondenten mehr. Der Korrespondent lässt
+sich nicht wiederherstellen.

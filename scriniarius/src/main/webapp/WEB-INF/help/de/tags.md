@@ -44,5 +44,5 @@ Dokument [erneut ablegen](doc:filing#erneut-ablegen), behält es seine Schlagwö
 
 ## Löschen
 
-Wählen Sie das Schlagwort aus und drücken Sie *Löschen*. Es wird **sofort und ohne Rückfrage** gelöscht. Die Dokumente bleiben
-erhalten, nur ohne das Schlagwort.
+Wählen Sie das Schlagwort aus und drücken Sie *Löschen*. Sie werden vorher gefragt und sehen, wie viele Dokumente es
+verlieren. Die Dokumente bleiben erhalten, nur ohne das Schlagwort. Das Schlagwort lässt sich nicht wiederherstellen.

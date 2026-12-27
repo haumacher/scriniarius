@@ -547,14 +547,15 @@
 					<fulltext-relevant value="true"/>
 					<lifecycle-handlers>
 						<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+						<handler class="de.haumacher.scriniarius.deleted.DeletionKeeper"/>
 						<!-- The change handler of the filing state sees no new document. -->
 						<script>
 							<created><![CDATA[document -> if($document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`,
   $document.set(`scriniarius:Document#queuedAt`, now()))]]></created>
 						</script>
-						<!-- Nor does the one of the file. -->
+						<!-- Nor does the one of the file. A restored document comes back with the text of its file. -->
 						<script>
-							<created><![CDATA[document -> scriniariusFileChanged($document)]]></created>
+							<created><![CDATA[document -> if($document.get(`scriniarius:Document#addedBefore`) == null, scriniariusFileChanged($document))]]></created>
 						</script>
 					</lifecycle-handlers>
 					<main-properties properties="name,documentDate,kind,correspondent,dossiers"/>
@@ -973,9 +974,74 @@
 						<annotations>
 							<storage-algorithm>
 								<query>
-									<expr><![CDATA[d -> $d.createRevision().get(`tl.core:Revision#date`)]]></expr>
+									<expr><![CDATA[d -> {
+  before = $d.get(`scriniarius:Document#addedBefore`);
+  if($before != null, $before, $d.createRevision().get(`tl.core:Revision#date`));
+}]]></expr>
 								</query>
 							</storage-algorithm>
+						</annotations>
+					</property>
+					<!-- When it was added, of a document that was deleted and restored: the database created it then. -->
+					<property name="addedBefore"
+						type="tl.core:DateTime"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+				</attributes>
+			</class>
+
+			<!--
+				A document that was deleted: one entry for each, stored by DeletionKeeper in the change that deletes the
+				document, whoever deletes it. The revision that created the entry is that change, which restoring the
+				document reverts (de.haumacher.scriniarius.deleted.Restoring); nothing else refers to it.
+
+				Nobody is granted anything on it (scriniarius.security.config.xml), and it is in no search index. The
+				application reads it with scriniariusDeletedDocuments, which hands out copies.
+			-->
+			<class name="DeletedDocument">
+				<annotations>
+					<main-properties properties="name,documentDate,deletedBy,deletedAt"/>
+				</annotations>
+				<attributes>
+					<!-- Goes with its area. -->
+					<reference name="area"
+						deletion-policy="delete-referer"
+						kind="forwards"
+						mandatory="true"
+						type="Area"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+					<property name="name"
+						type="tl.core:String"
+					/>
+					<property name="documentDate"
+						type="tl.core:Date"
+					/>
+					<!-- The name of the user, since the account may be deleted later. -->
+					<property name="deletedBy"
+						type="tl.core:String"
+					/>
+					<property name="deletedAt"
+						mandatory="true"
+						type="tl.core:DateTime"
+					/>
+					<!-- Only at the copies: what comes back with it, e.g. "with 11 others". -->
+					<property name="together"
+						type="tl.core:String"
+					/>
+					<!-- Only at the copies: the identifier of the entry. -->
+					<property name="entry"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="hidden"/>
 						</annotations>
 					</property>
 				</attributes>

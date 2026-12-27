@@ -1,5 +1,5 @@
 ---
-description: Die Seite Suche - Dokumente nach ihrem Inhalt finden, ihre Angaben berichtigen, die Datei herunterladen, ihre Seiten bearbeiten und ein Dokument löschen, und dasselbe mit mehreren Dokumenten auf einmal tun.
+description: Die Seite Suche - Dokumente nach ihrem Inhalt finden, ihre Angaben berichtigen, die Datei herunterladen, ihre Seiten bearbeiten, ein Dokument löschen und wiederherstellen, und dasselbe mit mehreren Dokumenten auf einmal tun.
 order: 30
 ---
 
@@ -98,7 +98,7 @@ Die Anzahl der gewählten Dokumente und die Befehle dafür stehen neben der List
 - *Schlagwörter* gibt allen [Schlagwörter](doc:tags) oder nimmt sie ihnen. Ihre übrigen Schlagwörter bleiben.
 - *Als ZIP exportieren* gibt Ihnen eine Datei mit den Dateien aller gewählten Dokumente.
 - *In anderen Bereich verschieben* und *Dokumente löschen* stehen im Menü *Mehr*. Vor dem Löschen werden Sie gefragt und sehen die
-  Anzahl.
+  Anzahl. Sie können sie [wiederherstellen](#wiederherstellen), alle auf einmal.
 
 **Bearbeitet wird nur, was die Liste zeigt.** Blendet ein Filter ein gewähltes Dokument aus, bleibt es, wie es ist, und wird nicht
 mitgezählt.
@@ -114,5 +114,27 @@ Beide Befehle stehen im Menü *Mehr* des Dokuments.
 
 - *In anderen Bereich verschieben* bringt es in einen anderen [Bereich](doc:areas). Den Befehl gibt es, wenn Sie auf mehrere
   Bereiche Zugriff haben.
-- *Dokument löschen* löscht das Dokument samt Datei, aus allen Akten. Das geschieht **sofort und ohne Rückfrage** und lässt sich
-  nicht rückgängig machen. Soll ein Dokument nur aus einer Akte heraus, entfernen Sie diese Akte mit *Bearbeiten*.
+- *Dokument löschen* löscht das Dokument samt Datei, aus allen Akten. Das geschieht **sofort und ohne Rückfrage**, aber Sie
+  können es [wiederherstellen](#wiederherstellen). Soll ein Dokument nur aus einer Akte heraus, entfernen Sie diese Akte mit
+  *Bearbeiten*.
+
+## Wiederherstellen
+
+Wählen Sie im Menü *Mehr* über den Dokumenten *Gelöschte Dokumente*, auf der Seite *Eingang*, *Akten*, *Suche* oder *Termine*. Sie sehen die gelöschten
+Dokumente des Bereichs, das letzte zuerst, und wer sie wann gelöscht hat. Wo ein Dokument gelöscht wurde, ist gleich: hier, im
+[Dateimanager](doc:file-manager) oder durch [Albert](doc:albert). Alle, die Zugriff auf den Bereich haben, sehen sie.
+
+Wählen Sie ein Dokument aus und drücken Sie *Wiederherstellen*. Es kommt mit seiner Datei, seinen Akten, seinem Korrespondenten und
+seinen Schlagwörtern zurück.
+
+- **Was in einem Schritt gelöscht wurde, kommt in einem Schritt zurück.** Die Liste sagt das, etwa *Mit 11 weiteren*.
+- Eine Akte, ein Korrespondent oder ein Schlagwort, das inzwischen gelöscht wurde, fehlt. Ein Dokument ganz ohne Akte ist im Eingang.
+- Ein Dokument, das beim Löschen noch auf das Lesen gewartet hat, wartet wieder.
+- Hat jemand dieselbe Datei inzwischen wieder hinzugefügt, sehen Sie den Titel jenes Dokuments und können das alte nicht
+  wiederherstellen.
+- Wurde im selben Schritt noch etwas anderes geändert, etwa durch ein Skript, lässt sich das Dokument hier nicht wiederherstellen.
+  Wer das getan hat, kann den ganzen Schritt im Benutzermenü unter *Meine letzten Änderungen* zurücknehmen.
+
+Dokumente, die gelöscht wurden, bevor es diese Liste gab, stehen nicht darin. **Löschen schafft keinen Platz:** Der Inhalt
+gelöschter Dokumente bleibt gespeichert. Wird ein Bereich gelöscht, lassen sich seine gelöschten Dokumente nicht mehr
+wiederherstellen.

@@ -38,4 +38,5 @@ Gibt es nur einen Scanner, nimmt *Scannen* diesen. Gibt es mehrere, wählt jeder
 Ein Scanner kann eine andere Adresse bekommen, oder Sie kaufen einen neuen. Wählen Sie ihn in der Liste aus, drücken Sie *Gerät
 ändern* und wählen Sie den Scanner wie beim Einrichten. Die übrigen Einstellungen bleiben, soweit das neue Gerät sie kennt.
 
-Um einen Scanner zu entfernen, wählen Sie ihn aus und im Menü *Mehr* den Befehl *Löschen*. Das geschieht sofort und ohne Rückfrage.
+Um einen Scanner zu entfernen, wählen Sie ihn aus und im Menü *Mehr* den Befehl *Löschen*. Sie werden vorher
+gefragt und sehen, wie viele Nutzer ihn gewählt haben: Diese müssen einen anderen wählen.
