@@ -17,6 +17,7 @@ wish, sort them.
    - **Windows:** in the Explorer, "Map network drive"
    - **macOS:** in the Finder, "Connect to Server"
    - **Linux:** in the file manager, "Other locations", with the second address
+   - **Android (RSAF):** force-stop the app after every change to the connection, or it keeps using the old one.
 4. Sign in with the *Login name* shown and the token as password.
 
 You see a folder for each [area](doc:areas) you have access to, and in it the folders *Dossiers* and *Inbox*.

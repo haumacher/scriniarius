@@ -18,6 +18,7 @@ wenn Sie möchten, auch ordnen.
    - **Windows:** im Explorer „Netzlaufwerk verbinden“
    - **macOS:** im Finder „Mit Server verbinden“
    - **Linux:** im Dateimanager „Andere Orte“, mit der zweiten Adresse
+   - **Android (RSAF):** Beenden Sie die App nach jeder Änderung an der Verbindung mit „Stopp erzwingen“, sonst gilt die alte weiter.
 4. Melden Sie sich mit dem angezeigten Anmeldenamen und dem Token als Passwort an.
 
 Sie sehen einen Ordner für jeden [Bereich](doc:areas), auf den Sie Zugriff haben, und darin die Ordner *Akten* und *Eingang*.

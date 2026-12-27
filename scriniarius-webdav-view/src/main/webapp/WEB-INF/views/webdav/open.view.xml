@@ -173,6 +173,21 @@
 				</action>
 			</button>
 			<button>
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-copy"
+					inputs="token"
+				>
+					<label>
+						<en>Copy token</en>
+						<de>Token kopieren</de>
+					</label>
+					<executability>
+						<visible-if expr="$token != null"/>
+					</executability>
+					<copy-to-clipboard expr="$token"/>
+				</action>
+			</button>
+			<button>
 				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
 					image="css:bi bi-check-lg"
 				>
