@@ -8,7 +8,7 @@
 	document itself. Each added document is pending, which has it read and filed in the background
 	(scriniarius.reading.config.xml). While the "dossier" channel holds a dossier, a document added is put into that dossier
 	and stays there: the filing describes it, but adds no dossier. The commands of that dossier are
-	offered: editing it, exporting the listed documents as ZIP file, deleting it. All listed
+	offered: editing it, exporting its documents and those of its sub-dossiers as ZIP file, deleting it. All listed
 	documents can be compared with the marks of the dossiers again, without reading them.
 -->
 <view>
@@ -231,7 +231,7 @@
 			<generic-command
 				clique="more"
 				image="css:bi bi-file-earmark-zip"
-				inputs="dossier, rows"
+				inputs="dossier"
 				placement="TOOLBAR"
 			>
 				<label>
@@ -243,7 +243,10 @@
 				</executability>
 				<execute-script><function><![CDATA[zipArchive(
 name: $dossier.get(`scriniarius:Dossier#name`) + ".zip",
-entries: scriniariusDistinctNames($rows
+entries: scriniariusDistinctNames($dossier.recursion(d -> $d.get(`scriniarius:Dossier#children`))
+	.map(d -> $d.get(`scriniarius:Dossier#documents`))
+	.flatten()
+	.toSet()
 	.map(d -> $d.get(`scriniarius:Document#file`))
 	.filter(f -> $f != null)))]]></function>
 					<with-result>

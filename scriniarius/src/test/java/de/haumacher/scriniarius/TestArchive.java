@@ -9,6 +9,7 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -62,37 +63,65 @@ public class TestArchive extends BasicTestCase {
 		assertEquals(List.of("scan=a", "scan (2)=b", ".pdf=c", ".pdf (2)=d"), export("scan", "scan", ".pdf", ".pdf"));
 	}
 
-	/** A dossier without files gives an empty archive. */
-	public void testNoFiles() throws Exception {
-		assertEquals(List.of(), export());
+	/** The archive holds the documents of the dossier and of those below it, each once; one without a file is left out. */
+	public void testSubDossiers() throws Exception {
+		Object dossier = FilingFixture.change(_user, """
+			area -> files -> {
+				top = new(`scriniarius:Dossier`)..set(`scriniarius:Dossier#area`, $area)..set(`scriniarius:Dossier#name`, "Taxes");
+				sub = new(`scriniarius:Dossier`)..set(`scriniarius:Dossier#area`, $area)..set(`scriniarius:Dossier#name`, "2026")..set(`scriniarius:Dossier#parent`, $top);
+				add = name -> file -> dossiers -> new(`scriniarius:Document`)
+					..set(`scriniarius:Document#area`, $area)
+					..set(`scriniarius:Document#name`, $name)
+					..set(`scriniarius:Document#file`, $file)
+					..set(`scriniarius:Document#dossiers`, $dossiers);
+				$add("a", $files[0], [$top]);
+				$add("b", $files[1], [$sub]);
+				$add("c", $files[2], [$top, $sub]);
+				$add("d", $files[3], []);
+				$add("e", null, [$top]);
+				$top;
+			}""", FilingFixture.area(), files("top.pdf", "sub.pdf", "both.pdf", "other.pdf"));
+
+		List<String> entries = entries("Taxes.zip", FilingFixture.eval(_user, "dossier -> " + script(), dossier));
+		assertEquals(3, entries.size());
+		assertEquals(Set.of("top.pdf=a", "sub.pdf=b", "both.pdf=c"), Set.copyOf(entries));
 	}
 
-	/** Exports documents with files of the given names, whose contents are "a", "b", and so on. */
-	private List<String> export(String... names) throws Exception {
+	/** A dossier without files gives an empty archive. */
+	public void testNoFiles() throws Exception {
+		Object dossier = FilingFixture.eval(_user, "new(`scriniarius:Dossier`, transient: true)..set(`scriniarius:Dossier#name`, \"Taxes\")");
+		assertEquals(List.of(), entries("Taxes.zip", FilingFixture.eval(_user, "dossier -> " + script(), dossier)));
+	}
+
+	/** Files of the given names, whose contents are "a", "b", and so on. */
+	private static List<Object> files(String... names) {
 		List<Object> files = new ArrayList<>();
 		for (String name : names) {
 			byte[] content = { (byte) ('a' + files.size()) };
 			files.add(BinaryDataFactory.createBinaryData(content, "application/pdf", name));
 		}
-		Object dossier = FilingFixture.eval(_user, "new(`scriniarius:Dossier`, transient: true)..set(`scriniarius:Dossier#name`, \"Taxes\")");
-		Object rows = FilingFixture.eval(_user, """
-			files -> $files.map(f -> new(`scriniarius:Document`, transient: true)..set(`scriniarius:Document#file`, $f))
-				.concat(new(`scriniarius:Document`, transient: true))
-			""", files);
+		return files;
+	}
 
-		BinaryDataSource archive =
-			(BinaryDataSource) FilingFixture.eval(_user, "dossier -> rows -> " + script(), dossier, rows);
-		assertEquals("Taxes.zip", archive.getName());
+	/** The entries of an archive of files with the given names, in this order. */
+	private List<String> export(String... names) throws Exception {
+		return entries("Names.zip", FilingFixture.eval(_user,
+			"files -> zipArchive(name: \"Names.zip\", entries: scriniariusDistinctNames($files))", files(names)));
+	}
+
+	private static List<String> entries(String name, Object result) throws Exception {
+		BinaryDataSource archive = (BinaryDataSource) result;
+		assertEquals(name, archive.getName());
 
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		archive.deliverTo(out);
-		List<String> result = new ArrayList<>();
+		List<String> entries = new ArrayList<>();
 		try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(out.toByteArray()))) {
 			for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
-				result.add(entry.getName() + "=" + new String(zip.readAllBytes(), StandardCharsets.UTF_8));
+				entries.add(entry.getName() + "=" + new String(zip.readAllBytes(), StandardCharsets.UTF_8));
 			}
 		}
-		return result;
+		return entries;
 	}
 
 	private static String script() throws Exception {

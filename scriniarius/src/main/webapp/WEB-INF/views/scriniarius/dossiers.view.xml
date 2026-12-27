@@ -2,8 +2,9 @@
 
 <!--
 	The inbox and the dossiers of the area as a tree and, beside it, the documents of the selected dossier,
-	those of its sub-dossiers included, or those of the inbox. A selected document opens over the list. A
-	document of the list is dropped on a dossier to assign it, or on the inbox to take it out of its dossiers.
+	without those of its sub-dossiers, or those of the inbox. A selected document opens in place of the list,
+	with a way back above it. A document of the list is dropped on a dossier to assign it, or on the inbox to take it out of its dossiers.
+	A dossier of the tree is dropped on another one to become part of it, or between the top ones.
 -->
 <view help="dossiers">
 	<channels>
@@ -19,10 +20,13 @@
 			init="if($selected != null and $selected.instanceOf(`scriniarius:Dossier`), $selected, null)"
 			inputs="selected"
 		/>
+		<!-- Another dossier shows its list. -->
 		<channel name="document"
 			init="null"
-			inputs="area"
+			inputs="area, selected"
 		/>
+		<!-- The document opened in place of the list; empty for the list. -->
+		<channel name="path"/>
 		<!-- Whether the tree shows the closed dossiers, too. Remembered for the user. -->
 		<channel name="showClosed"
 			init="false"
@@ -41,7 +45,7 @@
 			inputs="selected"
 			observed-types="scriniarius:Document,scriniarius:Dossier"
 		>
-			<expr><![CDATA[if($selected == null, [], if($selected.instanceOf(`scriniarius:Area`), scriniariusInbox($selected), recursion($selected, d -> $d.get(`scriniarius:Dossier#children`)).map(d -> $d.get(`scriniarius:Dossier#documents`)).flatten().toSet()))]]></expr>
+			<expr><![CDATA[if($selected == null, [], if($selected.instanceOf(`scriniarius:Area`), scriniariusInbox($selected), $selected.get(`scriniarius:Dossier#documents`)))]]></expr>
 		</derived-channel>
 	</channels>
 	<stack>
@@ -172,6 +176,51 @@ $draft;
 							icon="if($value.instanceOf(`scriniarius:Area`), 'css:bi bi-inbox', null)"
 							label="if($value.instanceOf(`scriniarius:Area`), #('Inbox ({0})'@en, 'Eingang ({0})'@de).fill(scriniariusInbox($value).size()), null)"
 						/>
+						<drag kind="dossier">
+							<node-executability>
+								<disabled-if expr="$node.instanceOf(`scriniarius:Area`)"/>
+							</node-executability>
+						</drag>
+						<!--
+							Between the top dossiers or beside the tree, a dossier becomes a top one. Every other place is
+							refused here, so that the next drop takes the whole node below. If that refuses, too, the reason
+							of this one is shown: both give the same.
+						-->
+						<drop
+							accept="dossier"
+							as="dossiers"
+							target="ordered"
+						>
+							<refuse-if><![CDATA[if($parent == `scriniarius:Dossier` && $dossiers.filter(d -> $d.get(`scriniarius:Dossier#parent`) == null).isEmpty(), null,
+	if($parent.instanceOf(`scriniarius:Area`), #('The inbox holds documents only.'@en, 'Im Eingang liegen nur Dokumente.'@de),
+	#('The dossier is there already, or that place is within the dossier itself.'@en, 'Die Akte liegt schon dort, oder die Stelle gehört zu ihr selbst.'@de)))]]></refuse-if>
+							<with-transaction>
+								<commitMessage>
+									<en>Moved a dossier.</en>
+									<de>Akte verschoben.</de>
+								</commitMessage>
+								<execute-script function="$dossiers.foreach(d -> $d.set(`scriniarius:Dossier#parent`, null))"/>
+							</with-transaction>
+						</drop>
+						<drop
+							accept="dossier"
+							as="dossiers"
+							target="node"
+							target-as="place"
+						>
+							<refuse-if><![CDATA[if(!$place.instanceOf(`scriniarius:Area`)
+	&& !$dossiers.containsSome($place.recursion(d -> $d.get(`scriniarius:Dossier#parent`)))
+	&& $dossiers.filter(d -> $d.get(`scriniarius:Dossier#parent`) == $place).isEmpty(), null,
+	if($place.instanceOf(`scriniarius:Area`), #('The inbox holds documents only.'@en, 'Im Eingang liegen nur Dokumente.'@de),
+	#('The dossier is there already, or that place is within the dossier itself.'@en, 'Die Akte liegt schon dort, oder die Stelle gehört zu ihr selbst.'@de)))]]></refuse-if>
+							<with-transaction>
+								<commitMessage>
+									<en>Moved a dossier.</en>
+									<de>Akte verschoben.</de>
+								</commitMessage>
+								<execute-script function="$dossiers.foreach(d -> $d.set(`scriniarius:Dossier#parent`, $place))"/>
+							</with-transaction>
+						</drop>
 						<drop
 							accept="document"
 							as="documents"
@@ -251,13 +300,29 @@ $draft;
 				</panel>
 			</selector>
 			<detail>
-				<adaptive-detail
-					detail-display="drawer"
-					drawer-size="980"
-					selection="document"
-				>
-					<selector>
-						<view-ref view="scriniarius/document-list.view.xml">
+				<stack>
+					<visible-if
+						expr="!$path.isEmpty()"
+						input="path"
+					>
+						<inset inset-size="compact">
+							<tile-breadcrumb path="path">
+								<home-label>
+									<en>Documents</en>
+									<de>Dokumente</de>
+								</home-label>
+							</tile-breadcrumb>
+						</inset>
+					</visible-if>
+					<!--
+						The list, and in its place the selected document. The document is bound, not only handed over
+						as the parameter, so that opening the original of a duplicate selects that one here.
+					-->
+					<tile-stack
+						initial="scriniarius/document-list.view.xml"
+						path="path"
+					>
+						<bindings>
 							<bind
 								channel="area"
 								to="area"
@@ -274,17 +339,24 @@ $draft;
 								channel="dossier"
 								to="dossier"
 							/>
-						</view-ref>
-					</selector>
-					<detail>
-						<view-ref view="scriniarius/document.view.xml">
 							<bind
 								channel="document"
 								to="document"
 							/>
-						</view-ref>
-					</detail>
-				</adaptive-detail>
+						</bindings>
+						<frame
+							follow="document as shown"
+							id="document"
+							view="scriniarius/document.view.xml"
+						>
+							<param name="shown"/>
+							<label class="com.top_logic.layout.view.tiles.ScriptedTileLabel"
+								expr="$shown.get(`scriniarius:Document#name`)"
+								inputs="shown"
+							/>
+						</frame>
+					</tile-stack>
+				</stack>
 			</detail>
 		</adaptive-detail>
 	</stack>
