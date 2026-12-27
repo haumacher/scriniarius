@@ -27,8 +27,8 @@
 			<stack gap="default">
 				<text>
 					<label>
-						<en>How the files of your documents are called in the file manager. Placeholders: {date} - the date of the document, or the day it was added if it has none, {title}, {correspondent}, {kind}. A date in front keeps the files of a folder in the order of time.</en>
-						<de>Wie die Dateien Ihrer Dokumente im Dateimanager heißen. Platzhalter: {date} - das Datum des Dokuments, oder der Tag der Erfassung, wenn es keines hat, {title}, {correspondent}, {kind}. Ein Datum vorn hält die Dateien eines Ordners in zeitlicher Reihenfolge.</de>
+						<en>How the files of your documents are called in the file manager. Placeholders: {date} - the date of the document, {title}, {correspondent}, {kind}. What a document does not have is left out. A date in front keeps the files of a folder in the order of time.</en>
+						<de>Wie die Dateien Ihrer Dokumente im Dateimanager heißen. Platzhalter: {date} - das Datum des Dokuments, {title}, {correspondent}, {kind}. Was ein Dokument nicht hat, entfällt. Ein Datum vorn hält die Dateien eines Ordners in zeitlicher Reihenfolge.</de>
 					</label>
 				</text>
 				<value-input
