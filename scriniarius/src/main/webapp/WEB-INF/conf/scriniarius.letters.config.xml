@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	How the assistant of the application writes a letter for the user, e.g. a cancellation.
+
+	A letter is a document of the chat (the tool createDocument), which the user edits beside the chat
+	and downloads as a PDF. Every user may do this by the tool group "workspace", see
+	scriniarius.security.config.xml. What a letter needs says the skill write-letter, which Albert
+	loads when he is asked for one. On request, its script puts the letter into the archive, as a new
+	document in the dossiers of the contract; TestLetters runs this script.
+
+	The skill is added to those Albert has from the engine. It is not among the skills of the MCP
+	endpoint (scriniarius.mcp.config.xml): the documents of a chat do not exist there.
+-->
+<application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<services>
+		<config service-class="com.top_logic.ai.core.agent.TopLogicAgentDefinitions">
+			<instance>
+				<skills>
+					<skill name="write-letter"
+						description="Load before you write a letter for the user, e.g. a cancellation of a contract, and before you put a letter from the chat into the archive. Covers what the letter takes from the open document, its layout, what to tell the user, and the script that files it with the contract."
+					>
+						<content><![CDATA[# Writing a letter
+
+Write the letter with createDocument as markdown. The user can edit it beside the chat and download it as a PDF. You send nothing, and say so.
+
+- Recipient, address, contract and customer number come from the open document: its correspondent (name, address), numbers and fullText. Write in the language of that document, unless the user asks for another one.
+- If you do not know the postal address of the user, ask for it with askUser before you write, and offer to remember it.
+- Never invent anything. What else is missing, e.g. the address of the recipient, you leave out of the letter and name in your answer.
+- Write only what the user asked for, and add nothing, e.g. about a direct debit.
+- Layout: sender, recipient, date, subject in bold, salutation, text, closing, name of the user, each a paragraph of its own. End every line of an address but the last with a backslash, otherwise the lines run together.
+
+## Cancellation
+
+- The letter names the contract and its numbers, the date the contract ends according to the document, otherwise the next possible date, and asks for a confirmation.
+- Your last answer tells the user to check the notice period and the required form in the contract, whatever else was asked in between.
+- Give no legal advice, and do not say that the cancellation is in time or valid, neither to the user nor in the letter: no "within the notice period", in German no „fristgerecht“ and no „fristgemäß“.
+
+## Into the archive
+
+Only when the user asks for it: run this script once with changeData, without a dry run, with the ids of the letter and of the contract. The PDF is then read like every new document.
+
+```
+{
+  letter = "id of the letter".objectResolveKey();
+  contract = "id of the contract".objectResolveKey();
+  document = scriniariusAddFile($contract.get(`scriniarius:Document#area`), null, $letter.get(`tl.ai.execution:GeneratedDocument#title`) + ".pdf", aiDocumentExport($letter, "pdf"), true);
+  $document.set(`scriniarius:Document#dossiers`, concat($document.get(`scriniarius:Document#dossiers`), $contract.get(`scriniarius:Document#dossiers`)).toSet());
+}
+```]]></content>
+						<tools>
+							<tool name="script-exec.changeData"/>
+						</tools>
+					</skill>
+				</skills>
+				<agents>
+					<agent name="TL_SingleAgent">
+						<skills>
+							<skill name="write-letter"/>
+						</skills>
+					</agent>
+				</agents>
+			</instance>
+		</config>
+	</services>
+</application>

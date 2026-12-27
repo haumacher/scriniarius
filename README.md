@@ -79,6 +79,10 @@ the current area while nothing is selected. Select another document, and the nex
 The conversation goes on when you change the page or close the assistant; former ones are in the list beside
 it. The open object is only a hint: Albert sees everything you have access to, and nothing else.
 
+Albert also writes a letter from the data of a document, for example a cancellation of a contract. The letter appears beside
+the chat, where you edit it and download it as a PDF; nobody else sees it, and Albert does not send it. On request, and once
+you agree, Albert puts it into the archive, into the dossiers of the contract.
+
 ## Reading the documents
 
 New documents wait as *Pending* and are read one at a time, the one waiting longest first, whether or not somebody
