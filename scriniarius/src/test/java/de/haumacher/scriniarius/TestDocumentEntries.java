@@ -35,11 +35,26 @@ public class TestDocumentEntries extends BasicTestCase {
 		_area = FilingFixture.area();
 	}
 
-	/** The inbox and the dossiers show the last added first, whatever the order given. */
-	public void testNewestFirst() {
-		documents("Middle", "Early", "Late");
+	/** The inbox and the dossiers show the oldest document first, whatever the order given or that of adding them. */
+	public void testOldestFirst() {
+		documents("Middle", "Late", "Early");
+		dated("Middle", "2025-06-30");
+		dated("Late", "2026-01-02");
+		dated("Early", "2019-12-31");
 		for (String list : List.of("inbox", "dossier")) {
-			assertEquals(List.of("Late", "Early", "Middle"), entries(list, 10, "Early", "Late", "Middle"));
+			assertEquals(List.of("Early", "Middle", "Late"), entries(list, 10, "Late", "Early", "Middle"));
+		}
+	}
+
+	/** Documents without a date come last, and are the first the limit leaves out; those of the same date keep their order. */
+	public void testWithoutDate() {
+		documents("None", "B", "A", "Early", "Nothing");
+		dated("B", "2026-03-01");
+		dated("A", "2026-03-01");
+		dated("Early", "2026-02-28");
+		for (String list : List.of("inbox", "dossier")) {
+			assertEquals(List.of("Early", "B", "A", "None", "Nothing"), entries(list, 10, "None", "B", "Early", "Nothing", "A"));
+			assertEquals(List.of("Early", "A", "B"), entries(list, 3, "None", "A", "B", "Nothing", "Early"));
 		}
 	}
 
@@ -64,6 +79,9 @@ public class TestDocumentEntries extends BasicTestCase {
 	/** The limit leaves out the end of the ordered documents, not of the given ones. */
 	public void testLimit() {
 		documents("A", "B", "C");
+		dated("A", "2026-03-03");
+		dated("B", "2026-03-02");
+		dated("C", "2026-03-01");
 
 		assertEquals(List.of("C", "B"), entries("inbox", 2, "A", "B", "C"));
 		assertEquals(List.of("C", "B", "A"), entries("inbox", 3, "A", "B", "C"));
@@ -98,13 +116,16 @@ public class TestDocumentEntries extends BasicTestCase {
 		dueIn("Past", -1);
 		dueIn("Far", 300);
 		dueIn("Near", 2);
+		dated("Past", "2026-01-03");
+		dated("Far", "2026-01-02");
+		dated("Near", "2026-01-01");
 
 		String titles = ".map(d -> $d.get(`scriniarius:Document#name`))";
 		assertEquals(List.of("Near", "Far"), new ArrayList<>((List<?>) FilingFixture.eval(_user,
 			"area -> scriniariusEntries(scriniariusDatesAhead($area, today()), \"dates\", 200)" + titles, _area)));
 		assertEquals(List.of("Near"), new ArrayList<>((List<?>) FilingFixture.eval(_user,
 			"area -> scriniariusEntries(scriniariusDatesAhead($area, today()), \"dates\", 1)" + titles, _area)));
-		assertEquals(List.of("Undated", "Near", "Far", "Past"), new ArrayList<>((List<?>) FilingFixture.eval(_user,
+		assertEquals(List.of("Near", "Far", "Past", "Undated"), new ArrayList<>((List<?>) FilingFixture.eval(_user,
 			"area -> scriniariusEntries(scriniariusInbox($area), \"inbox\", 200)" + titles, _area)));
 	}
 
@@ -173,6 +194,12 @@ public class TestDocumentEntries extends BasicTestCase {
 				  ..set(`scriniarius:Document#name`, $title)""", _area, title);
 			FilingFixture.pause();
 		}
+	}
+
+	private void dated(String title, String date) {
+		FilingFixture.change(_user, """
+			title -> date -> all(`scriniarius:Document`).filter(d -> $d.get(`scriniarius:Document#name`) == $title).singleElement()
+			  .set(`scriniarius:Document#documentDate`, dateFormat("yyyy-MM-dd").parse($date))""", title, date);
 	}
 
 	private void dueIn(String title, int days) {

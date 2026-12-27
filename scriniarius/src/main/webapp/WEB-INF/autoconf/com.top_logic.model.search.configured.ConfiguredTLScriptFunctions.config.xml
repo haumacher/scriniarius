@@ -1752,8 +1752,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 							<de>Dokumente als Einträge einer Liste</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The first documents of a list of entries, in the order in which the table of the same page shows them: for <code>"dates"</code> by the next date, the nearest first, for <code>"search"</code> as given, else the last added first.</p>]]></en>
-							<de><![CDATA[<p>Die ersten Dokumente einer Liste von Einträgen, in der Reihenfolge, in der die Tabelle derselben Seite sie zeigt: bei <code>"dates"</code> nach dem nächsten Termin, der früheste zuerst, bei <code>"search"</code> wie übergeben, sonst das zuletzt hinzugefügte zuerst.</p>]]></de>
+							<en><![CDATA[<p>The first documents of a list of entries, in the order in which the table of the same page shows them: for <code>"dates"</code> by the next date, the nearest first, for <code>"search"</code> as given, else by the date of the document, the oldest first and those without a date last.</p>]]></en>
+							<de><![CDATA[<p>Die ersten Dokumente einer Liste von Einträgen, in der Reihenfolge, in der die Tabelle derselben Seite sie zeigt: bei <code>"dates"</code> nach dem nächsten Termin, der früheste zuerst, bei <code>"search"</code> wie übergeben, sonst nach dem Datum des Dokuments, das älteste zuerst und die ohne Datum zuletzt.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="documents"
@@ -1787,7 +1787,9 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
   sorted = switch($list) {
     "dates": $documents.sort((d -> $d.get(`scriniarius:Document#nextDate`)).comparator());
     "search": $documents;
-    default: $documents.sort((d -> $d.get(`scriniarius:Document#added`)).comparator().desc());
+    default: concat(
+      $documents.filter(d -> $d.get(`scriniarius:Document#documentDate`) != null).sort((d -> $d.get(`scriniarius:Document#documentDate`)).comparator()),
+      $documents.filter(d -> $d.get(`scriniarius:Document#documentDate`) == null));
   };
   if($sorted.size() > $limit, $sorted.subList(0, $limit), $sorted);
 }]]></implementation>

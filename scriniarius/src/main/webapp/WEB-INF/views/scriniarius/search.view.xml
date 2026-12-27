@@ -84,19 +84,25 @@
 					<display-switch>
 						<regular>
 							<table
-								fixed-columns="1"
+								fixed-columns="2"
 								inputs="hits"
 								observed-types="scriniarius:Document"
 								selection="document"
 								types="scriniarius:Document"
 							>
 								<columns>
-									<column attribute="name"/>
-									<column attribute="documentDate"/>
+									<column attribute="documentDate"
+										width="110"
+									/>
+									<column attribute="name"
+										width="320"
+									/>
 									<column attribute="kind"/>
-									<column attribute="correspondent"/>
-									<column attribute="dossiers"/>
+									<column attribute="correspondent"
+										width="200"
+									/>
 									<column attribute="amount"/>
+									<column attribute="dossiers"/>
 									<column attribute="filingState"/>
 									<column attribute="added"/>
 								</columns>

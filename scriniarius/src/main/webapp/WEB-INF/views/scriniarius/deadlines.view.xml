@@ -50,8 +50,12 @@
 									<column attribute="nextDate"
 										sort="ASC"
 									/>
-									<column attribute="name"/>
-									<column attribute="correspondent"/>
+									<column attribute="name"
+										width="320"
+									/>
+									<column attribute="correspondent"
+										width="200"
+									/>
 									<column attribute="amount"/>
 									<column attribute="dueDate"/>
 									<column attribute="cancellationDate"/>

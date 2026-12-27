@@ -8,7 +8,7 @@ order: 40
 A dossier collects what belongs together: a contract, a tax year, a house. Dossiers can contain
 sub-dossiers, such as "Contracts" with "Electricity" and "Internet".
 
-Select a dossier, and you see the documents that are directly in it. What you scan or upload now goes
+Select a dossier, and you see the documents that are directly in it, the oldest first; those without a date come last. What you scan or upload now goes
 [straight into this dossier](doc:adding#straight-into-a-dossier).
 
 If the dossier has sub-dossiers, press *With sub-dossiers* above the documents to see theirs as well, however deep they are.
