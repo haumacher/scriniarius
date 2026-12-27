@@ -3,7 +3,7 @@
 <!--
 	The document in the "document" channel: its describing attributes in a form beside the preview
 	of its file - a picture in the image element, a PDF file in the PDF viewer - with the commands
-	acting on it: downloading the file, scanning a further page, deciding that it is no duplicate, having it read and filed
+	acting on it: downloading the file and the office file it was made of, scanning a further page, deciding that it is no duplicate, having it read and filed
 	again, turning, moving, deleting and splitting its pages, moving it to another area, deleting it.
 
 	The form begins with what tells documents apart, what they cost and when something is due. A field
@@ -32,10 +32,23 @@
 		<derived-channel name="file"
 			expr="$document.get(`scriniarius:Document#file`)"
 			inputs="document"
+			observed-types="scriniarius:Document"
+		/>
+		<derived-channel name="original"
+			expr="$document.get(`scriniarius:Document#original`)"
+			inputs="document"
+			observed-types="scriniarius:Document"
+		/>
+		<!-- What the preview says of an office or text file without a PDF file. -->
+		<derived-channel name="noPreview"
+			expr="if($document == null, null, if(scriniariusIsQueued($document), #('The preview is there once the file was turned into a PDF file.'@en, 'Die Vorschau erscheint, sobald die Datei in eine PDF-Datei umgewandelt ist.'@de), #('There is no preview, since the file could not be turned into a PDF file.'@en, 'Es gibt keine Vorschau, weil sich die Datei nicht in eine PDF-Datei umwandeln ließ.'@de)))"
+			inputs="document"
+			observed-types="scriniarius:Document"
 		/>
 		<derived-channel name="contentType"
-			expr="if($document == null || $document.get(`scriniarius:Document#file`) == null, null, binaryContentType($document.get(`scriniarius:Document#file`)))"
+			expr="if($document == null, null, if($document.get(`scriniarius:Document#file`) != null, binaryContentType($document.get(`scriniarius:Document#file`)), if($document.get(`scriniarius:Document#original`) != null, 'none', null)))"
 			inputs="document"
+			observed-types="scriniarius:Document"
 		/>
 	</channels>
 	<split-panel
@@ -224,6 +237,29 @@
 							<execute-script function="$document.get(`scriniarius:Document#file`)">
 								<with-result>
 									<download file-name="scriniariusDownloadName($document)"/>
+								</with-result>
+							</execute-script>
+						</generic-command>
+						<generic-command
+							clique="more"
+							image="css:bi bi-file-earmark-arrow-down"
+							inputs="document"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Download original file</en>
+								<de>Originaldatei herunterladen</de>
+							</label>
+							<tooltip>
+								<en>The office or text file the PDF file was made of, unchanged</en>
+								<de>Die Office- oder Textdatei, aus der die PDF-Datei gemacht wurde, unverändert</de>
+							</tooltip>
+							<executability>
+								<visible-if expr="$document != null and $document.get(`scriniarius:Document#original`) != null"/>
+							</executability>
+							<execute-script function="$document.get(`scriniarius:Document#original`)">
+								<with-result>
+									<download file-name="scriniariusOriginalName($document)"/>
 								</with-result>
 							</execute-script>
 						</generic-command>
@@ -437,6 +473,7 @@
 							<field attribute="paperLocation"/>
 							<field attribute="notes"/>
 							<field attribute="file"/>
+							<field attribute="original"/>
 							<field attribute="filingState"/>
 							<field attribute="filingMessage"/>
 							<field attribute="owner"/>
@@ -471,6 +508,23 @@
 						</case>
 						<case test="$contentType != null &amp;&amp; $contentType.stringStartsWith('application/pdf')">
 							<pdf input="file"/>
+						</case>
+						<case test="$contentType == 'none'">
+							<inset>
+								<text input="noPreview"/>
+								<fields>
+									<value-input
+										readonly="true"
+										type="tl.core:Binary"
+										value="original"
+									>
+										<label>
+											<en>Original file</en>
+											<de>Originaldatei</de>
+										</label>
+									</value-input>
+								</fields>
+							</inset>
 						</case>
 						<case test="$contentType != null">
 							<inset>

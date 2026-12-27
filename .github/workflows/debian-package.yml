@@ -51,6 +51,13 @@ jobs:
             exit 1
           fi
 
+      # The tests that turn office files into PDF files, and that nothing such a file links to is loaded,
+      # are skipped without it.
+      - name: Install LibreOffice
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui
+
       # The runner's Maven (3.9, the project needs 3.8.9 or newer). The resource bundles are
       # committed: no machine translation (it needs a DeepL key) in CI.
       - name: Build and test the app

@@ -155,7 +155,7 @@
 				</if>
 			</generic-command>
 			<upload-command
-				accept="image/*,.pdf"
+				accept="image/*,.pdf,.docx,.xlsx,.pptx,.odt,.ods,.odp,.txt"
 				image="css:bi bi-upload"
 				inputs="area, dossier"
 				multiple="true"
@@ -276,7 +276,7 @@ entries: scriniariusDistinctNames($dossier.recursion(d -> $d.get(`scriniarius:Do
 	.map(d -> $d.get(`scriniarius:Dossier#documents`))
 	.flatten()
 	.toSet()
-	.map(d -> $d.get(`scriniarius:Document#file`))
+	.map(d -> scriniariusShownFile($d))
 	.filter(f -> $f != null)))]]></function>
 					<with-result>
 						<download/>

@@ -87,8 +87,8 @@
 										<de>Dokument hinzufügen</de>
 									</label>
 									<description>
-										<en>Adds a file, a PDF or an image, to the archive as a new document. The application then reads the document in the background, gives it a title and files it; with a dossier given, it stays in that one. Answers "document": the document; "created": false if the area already had exactly this file, "document" is then the one it has, and nothing is read again.</en>
-										<de>Fügt dem Archiv eine Datei, ein PDF oder ein Bild, als neues Dokument hinzu. Die Anwendung liest das Dokument danach im Hintergrund, gibt ihm einen Titel und legt es ab; ist eine Akte angegeben, bleibt es in dieser. Antwortet mit "document": das Dokument; "created": falsch, wenn der Bereich genau diese Datei schon hatte, "document" ist dann das vorhandene, und nichts wird neu gelesen.</de>
+										<en>Adds a file, a PDF, an image, an office file (.docx, .xlsx, .pptx, .odt, .ods, .odp) or a text file (.txt), to the archive as a new document. The application then reads the document in the background, gives it a title and files it; with a dossier given, it stays in that one. Answers "document": the document; "created": false if the area already had exactly this file, "document" is then the one it has, and nothing is read again.</en>
+										<de>Fügt dem Archiv eine Datei, ein PDF, ein Bild, eine Office-Datei (.docx, .xlsx, .pptx, .odt, .ods, .odp) oder eine Textdatei (.txt), als neues Dokument hinzu. Die Anwendung liest das Dokument danach im Hintergrund, gibt ihm einen Titel und legt es ab; ist eine Akte angegeben, bleibt es in dieser. Antwortet mit "document": das Dokument; "created": falsch, wenn der Bereich genau diese Datei schon hatte, "document" ist dann das vorhandene, und nichts wird neu gelesen.</de>
 									</description>
 									<parameters>
 										<property name="file"

@@ -220,7 +220,7 @@
 						<implementation><![CDATA[{
   if($document.get(`scriniarius:Document#area`) == $area,
     throw(#('The document already is in the area "{0}".'@en, 'Das Dokument liegt schon im Bereich „{0}“.'@de).fill($area)));
-  file = $document.get(`scriniarius:Document#file`);
+  file = scriniariusAddedFile($document);
   existing = if($file == null, null, scriniariusExisting($area, $file));
   if($existing != null,
     throw(#('The area "{0}" already has this file: "{1}".'@en, 'Der Bereich „{0}“ hat diese Datei schon: „{1}“.'@de).fill($area, $existing)));
@@ -293,8 +293,60 @@
 						<implementation><![CDATA[{
   content = base64Encode($file);
   scriniariusWithFingerprint($area, scriniariusFingerprint($file))
-    .filter(d -> base64Encode($d.get(`scriniarius:Document#file`)) == $content)
+    .filter(d -> base64Encode(scriniariusAddedFile($d)) == $content)
     .firstElement();
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusAddedFile">
+						<label>
+							<en>File as it was added</en>
+							<de>Datei, wie sie hinzugefügt wurde</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The file by which a document is recognized when the same file is added again: the original of an office or text file, else the file of the document.</p>]]></en>
+							<de><![CDATA[<p>Die Datei, an der ein Dokument erkannt wird, wenn dieselbe Datei noch einmal hinzugefügt wird: das Original einer Office- oder Textdatei, sonst die Datei des Dokuments.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  original = $document.get(`scriniarius:Document#original`);
+  if($original != null, $original, $document.get(`scriniarius:Document#file`));
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusShownFile">
+						<label>
+							<en>File shown of a document</en>
+							<de>Gezeigte Datei eines Dokuments</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The file a file manager and an export show of a document: the file of the document or, as long as there is no PDF file of an office or text file, its original.</p>]]></en>
+							<de><![CDATA[<p>Die Datei, die ein Dateimanager und ein Export von einem Dokument zeigen: die Datei des Dokuments oder, solange es zu einer Office- oder Textdatei keine PDF-Datei gibt, deren Original.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  file = $document.get(`scriniarius:Document#file`);
+  if($file != null, $file, $document.get(`scriniarius:Document#original`));
 }]]></implementation>
 					</configured-script>
 
@@ -348,8 +400,8 @@
 							<de>Typ einer Datei prüfen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Refuses a file the archive does not take: anything but a PDF or an image. The declared content type counts, not the content. Every way of adding or replacing the file of a document uses this one rule.</p>]]></en>
-							<de><![CDATA[<p>Weist eine Datei zurück, die das Archiv nicht nimmt: alles außer einem PDF oder einem Bild. Es zählt der angegebene Inhaltstyp, nicht der Inhalt. Jeder Weg, die Datei eines Dokuments hinzuzufügen oder zu ersetzen, nutzt diese eine Regel.</p>]]></de>
+							<en><![CDATA[<p>Refuses a file the archive does not take: anything but a PDF, an image, an office or a text file. For a PDF and an image the declared content type counts, for an office or text file its name and its content (<code>scriniariusIsOfficeFile</code>). Such a file is refused, too, if the server has no LibreOffice to make a PDF file of it. Every way of adding or replacing the file of a document uses this one rule.</p>]]></en>
+							<de><![CDATA[<p>Weist eine Datei zurück, die das Archiv nicht nimmt: alles außer einem PDF, einem Bild, einer Office- oder einer Textdatei. Bei einem PDF und einem Bild zählt der angegebene Inhaltstyp, bei einer Office- oder Textdatei zählen Name und Inhalt (<code>scriniariusIsOfficeFile</code>). Eine solche Datei wird auch dann zurückgewiesen, wenn auf dem Server LibreOffice fehlt, das eine PDF-Datei daraus macht. Jeder Weg, die Datei eines Dokuments hinzuzufügen oder zu ersetzen, nutzt diese eine Regel.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="file"
@@ -364,7 +416,11 @@
 						</parameters>
 						<implementation><![CDATA[{
   type = binaryContentType($file);
-  if($type != "application/pdf" && $type.split("/", false, -1)[0] != "image", throw(#('The archive takes PDF files and images only.'@en, 'Das Archiv nimmt nur PDF-Dateien und Bilder.'@de)));
+  if(scriniariusIsOfficeFile($file), {
+    if(!scriniariusOfficeAvailable(), throw(#('LibreOffice is missing on the server. Without it, the archive takes PDF files and images only.'@en, 'Auf dem Server fehlt LibreOffice. Ohne LibreOffice nimmt das Archiv nur PDF-Dateien und Bilder.'@de)));
+  }, {
+    if($type != "application/pdf" && $type.split("/", false, -1)[0] != "image", throw(#('The archive takes only PDF files, images, files of Word, Excel and PowerPoint (.docx, .xlsx, .pptx), of OpenDocument (.odt, .ods, .odp), and text files (.txt).'@en, 'Das Archiv nimmt nur PDF-Dateien, Bilder, Dateien von Word, Excel und PowerPoint (.docx, .xlsx, .pptx), von OpenDocument (.odt, .ods, .odp) und Textdateien (.txt).'@de)));
+  });
 }]]></implementation>
 					</configured-script>
 
@@ -374,8 +430,8 @@
 							<de>Datei als Dokument hinzufügen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Creates a pending document with the given file, a PDF or an image, and answers it. The language model reads it in the background after the transaction. If the area already has exactly this file, nothing is created: the answer is the document it has, which gets the given dossier as a further one.</p>]]></en>
-							<de><![CDATA[<p>Legt ein ausstehendes Dokument mit der gegebenen Datei an, einem PDF oder einem Bild, und liefert es. Das Sprachmodell liest es nach der Transaktion im Hintergrund. Hat der Bereich genau diese Datei schon, wird nichts angelegt: Die Antwort ist das vorhandene Dokument, das die gegebene Akte als weitere bekommt.</p>]]></de>
+							<en><![CDATA[<p>Creates a pending document with the given file, a PDF, an image, an office or a text file, and answers it. The language model reads it in the background after the transaction; before that, a PDF file is made of an office or text file, which is kept as the original of the document. If the area already has exactly this file, nothing is created: the answer is the document it has, which gets the given dossier as a further one.</p>]]></en>
+							<de><![CDATA[<p>Legt ein ausstehendes Dokument mit der gegebenen Datei an, einem PDF, einem Bild, einer Office- oder einer Textdatei, und liefert es. Das Sprachmodell liest es nach der Transaktion im Hintergrund; vorher wird aus einer Office- oder Textdatei eine PDF-Datei gemacht, und sie selbst bleibt als Original des Dokuments erhalten. Hat der Bereich genau diese Datei schon, wird nichts angelegt: Die Antwort ist das vorhandene Dokument, das die gegebene Akte als weitere bekommt.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="area"
@@ -434,12 +490,61 @@
     $doc.set(`scriniarius:Document#area`, $area);
     if(!$byUser, $doc.set(`scriniarius:Document#owner`, null));
     $doc.set(`scriniarius:Document#name`, regex("\\.[A-Za-z0-9]{1,8}$").regexReplace($name, ""));
-    $doc.set(`scriniarius:Document#file`, $file);
+    if(scriniariusIsOfficeFile($file),
+      $doc.set(`scriniarius:Document#original`, scriniariusOfficeFile($file)),
+      $doc.set(`scriniarius:Document#file`, $file));
     $doc.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint($file));
     $doc.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
     if($dossier != null, $doc.set(`scriniarius:Document#dossiers`, [$dossier]));
     $doc;
   });
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusReplaceFile">
+						<label>
+							<en>Replace the file of a document</en>
+							<de>Datei eines Dokuments ersetzen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Gives a document another file. An office or text file becomes its original, and the document waits to have a PDF file made of it and to be read. A PDF file or an image becomes its file, and a former original is removed; it is read only if the document had no file yet. The file has to be of a type the archive takes (<code>scriniariusCheckFile</code>).</p>]]></en>
+							<de><![CDATA[<p>Gibt einem Dokument eine andere Datei. Eine Office- oder Textdatei wird sein Original, und das Dokument wartet darauf, dass eine PDF-Datei daraus gemacht und es gelesen wird. Eine PDF-Datei oder ein Bild wird seine Datei, und ein bisheriges Original wird entfernt; gelesen wird sie nur, wenn das Dokument noch keine Datei hatte. Die Datei muss von einem Typ sein, den das Archiv nimmt (<code>scriniariusCheckFile</code>).</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+							<parameter name="file"
+								mandatory="true"
+								type="tl.core:Binary"
+							>
+								<description>
+									<en>The new file.</en>
+									<de>Die neue Datei.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  scriniariusCheckFile($file);
+  $document.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint($file));
+  if(scriniariusIsOfficeFile($file), {
+    $document.set(`scriniarius:Document#original`, scriniariusOfficeFile($file));
+    $document.set(`scriniarius:Document#file`, null);
+    scriniariusReadAgain($document);
+  }, {
+    /* Without a file, it still waits for the PDF file of the former original, or there was none to be had. */
+    unread = $document.get(`scriniarius:Document#file`) == null;
+    $document.set(`scriniarius:Document#file`, $file);
+    $document.set(`scriniarius:Document#original`, null);
+    if($unread, scriniariusReadAgain($document));
+  });
+  $document;
 }]]></implementation>
 					</configured-script>
 
@@ -488,7 +593,8 @@
   if(!scriniariusPagesSummary($arrangement)["changed"], [$document], {
     files = scriniariusPagesArrange($file, $arrangement);
     $document.set(`scriniarius:Document#file`, $files[0]);
-    $document.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint($files[0]));
+    /* A document made of an office file is recognized by its original, which stays as it is. */
+    $document.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint(scriniariusAddedFile($document)));
     if($files.size() > 1, scriniariusReadAgain($document));
     concat([$document], count(1, $files.size()).map(i -> {
       part = new(`scriniarius:Document`);
@@ -537,7 +643,7 @@
 						<implementation><![CDATA[{
   file = scriniariusPagesAppend($document.get(`scriniarius:Document#file`), $pictures);
   $document.set(`scriniarius:Document#file`, $file);
-  $document.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint($file));
+  $document.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint(scriniariusAddedFile($document)));
   scriniariusReadAgain($document);
 }]]></implementation>
 					</configured-script>

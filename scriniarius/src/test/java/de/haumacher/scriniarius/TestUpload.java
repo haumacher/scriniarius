@@ -7,6 +7,8 @@ import java.io.IOException;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -18,6 +20,7 @@ import test.com.top_logic.basic.BasicTestCase;
 
 import com.top_logic.base.services.simpleajax.HTMLFragment;
 import com.top_logic.basic.config.DefaultInstantiationContext;
+import com.top_logic.basic.io.FileUtilities;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.basic.thread.ThreadContext;
@@ -42,6 +45,8 @@ import com.top_logic.layout.view.command.ViewUploadCommandModel;
 import com.top_logic.model.TLObject;
 import com.top_logic.util.TLContextManager;
 
+import de.haumacher.scriniarius.office.OfficeSamples;
+
 /**
  * The command <i>Upload</i> above the list of documents, run as its view configures it.
  */
@@ -51,7 +56,7 @@ public class TestUpload extends BasicTestCase {
 
 	private static final String WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
-	private static final String REFUSED = "The archive takes PDF files and images only.";
+	private static final String REFUSED = FilingFixture.REFUSED;
 
 	private static final String TITLE = "$d.get(`scriniarius:Document#name`)";
 
@@ -88,6 +93,24 @@ public class TestUpload extends BasicTestCase {
 		assertEquals("The last one is shown.", "Photo 1.2", ((TLObject) _selection.get()).tValueByName("name"));
 	}
 
+	/** Office and text files are accepted by the file dialog and kept as they are, whatever the browser says of them. */
+	public void testOfficeFiles() throws Exception {
+		Path directory = Files.createTempDirectory("test-upload-office");
+		OfficeSamples.configure(OfficeSamples.program(directory, FilingFixture.pdf("Converted")).toString(), 60_000);
+		try {
+			String accepted = command().getAccept();
+			for (String extension : OfficeSamples.EXTENSIONS) {
+				assertTrue(extension, List.of(accepted.split(",")).contains("." + extension));
+				upload(null, BinaryDataFactory.createBinaryData(OfficeSamples.file(extension, "Zebra"), "", extension + "." + extension));
+			}
+			assertEquals(List.of(), _errors);
+			assertEquals(OfficeSamples.EXTENSIONS.stream().sorted().toList(), documents(TITLE));
+		} finally {
+			OfficeSamples.configureDefault();
+			FileUtilities.deleteR(directory.toFile());
+		}
+	}
+
 	/** In the selected dossier the document stays. */
 	public void testUploadToDossier() throws Exception {
 		upload(dossier("Letters"), file("letter.pdf", PDF, "One"));
@@ -96,7 +119,7 @@ public class TestUpload extends BasicTestCase {
 		assertEquals(List.of("Letters"), documents(DOSSIERS));
 	}
 
-	/** What passes the file dialog with "All files" is refused, and does not keep the others out. */
+	/** What only looks like a Word file is refused, and does not keep the others out. */
 	public void testOtherTypes() throws Exception {
 		upload(null, file("a.pdf", PDF, "One"), file("note.docx", WORD, "Two"), file("c.pdf", PDF, "Three"));
 
@@ -114,7 +137,8 @@ public class TestUpload extends BasicTestCase {
 		_language = Locale.GERMAN;
 		upload(null, file("note.docx", WORD, "One"));
 
-		assertError("note.docx", "Das Archiv nimmt nur PDF-Dateien und Bilder.");
+		assertError("note.docx", "Das Archiv nimmt nur PDF-Dateien, Bilder, Dateien von Word, Excel und PowerPoint (.docx, .xlsx, .pptx), "
+			+ "von OpenDocument (.odt, .ods, .odp) und Textdateien (.txt).");
 	}
 
 	/** A file the area has is reported with its document, which does not get the selected dossier. */

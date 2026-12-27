@@ -162,6 +162,24 @@ tells the reason: the page is not opened over HTTPS, or it is opened at another 
 Without `tl_host`, the tooltip says that passkeys are not set up for this installation, and the log has an
 `ERROR` of `PasskeyService` at every start. Signing in with the password works in any case.
 
+## Office files
+
+Files of Word, Excel and PowerPoint, of OpenDocument and text files are turned into PDF files by LibreOffice. The package
+recommends `libreoffice-writer-nogui`, `libreoffice-calc-nogui` and `libreoffice-impress-nogui`, which `apt` installs
+with it unless told otherwise. On a Debian 13 with Tomcat and Java, these are a download of about 205 MB and 780 MB on the
+disk, or 115 MB and 395 MB with `--no-install-recommends`. Without them, such files are refused when they are added, with a
+message that says so; everything else works. After installing them later, nothing has to be restarted.
+
+- One file is converted at a time, before it is read, by a process of the user `tomcat` that ends with the conversion. It
+  works in a directory of its own in the temporary directory of Tomcat, which is deleted afterwards.
+- A file may take three minutes and its PDF file may have 200 MB. After that the document has failed, with the
+  reason. The settings are the properties of `OfficeConfig`.
+- If LibreOffice fails with every file, the documents wait. The inbox shows the reason, and it is tried again from time to time.
+- The files come from others. LibreOffice gets a cleaned copy without macros, embedded files and links to other
+  files or to the network, none of the environment of Tomcat, and limits for time, memory and the size of files.
+- A document looks like the original only if its fonts are there. For those of Word, `fonts-crosextra-carlito`
+  (Calibri) and `fonts-crosextra-caladea` (Cambria) have letters of the same width.
+
 ## Scanning
 
 Scanning calls the program `scanimage` of SANE. The package recommends `sane-utils` and
@@ -200,7 +218,7 @@ as well.
 
 - The directory is checked every 5 seconds. A file is taken when it has not changed for 30 seconds,
   and deleted once it is stored. The deletion does not wait for the filing.
-- A file that is neither a PDF nor an image, or is larger than 100 MB, is moved to the folder
+- A file of a type the archive does not take, or larger than 100 MB, is moved to the folder
   `rejected` in the folder of the area. The log has the reason. The extension of the name tells what
   a file is, so the scanner has to store with one, e.g. `.pdf`.
 - After any other failure the file stays and is tried again. The log has the failure once.
@@ -273,7 +291,7 @@ is read and filed there:
   only what was sent in the same connection. Nothing can be read, changed or deleted.
 - A file becomes a document when the scanner closes it, before the scanner is told that it is
   stored. If the connection breaks before that, nothing is stored.
-- The scanner is told of a failure for a file that is neither a PDF nor an image, or is larger than
+- The scanner is told of a failure for a file of a type the archive does not take, or larger than
   100 MB, and for every other file that could not be stored. The log has the reason.
 - A name for the time of the transfer, renamed afterwards, is no problem; an empty file is ignored; a file
   the area already has is not added again.
@@ -617,6 +635,12 @@ stand-in for the language model:
 - **Restoring** from a copy of `var` alone in a container with another host name, with the commands above, with and
   without `var/tl-search`: login as `root`, all 48 documents identical to the originals, the language model
   still set, the waiting documents are read, the search index is built anew, the backup runs there.
+
+On 2026-12-27 with a package of the version 1.7.0-SNAPSHOT, in a container with Debian 13, systemd and LibreOffice 26.8:
+
+- **Office files**: installed with the recommended packages. A Word file put into the inbox folder was converted by the
+  Tomcat of the package under its restrictions (`ProtectSystem=strict`, `NoNewPrivileges`, `PrivateTmp`), with nothing left in the
+  temporary directory.
 
 Not verified: a backup started by the clock at 1:30, the backup and the restore of a large archive, scanning with a real scanner under Tomcat's systemd restrictions, the inbox folder
 with the package, the Samba share and a scanner that stores into it, the SFTP port with the package and

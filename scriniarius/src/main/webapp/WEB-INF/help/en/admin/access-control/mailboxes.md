@@ -30,9 +30,9 @@ the mails in question to a mailbox with another provider, and set up that one he
 
 ## What happens to the mails
 
-Every few minutes Scriniarius looks into the folder; *Check now* does so at once. PDF files and pictures attached to a mail become
-documents, also those of a mail attached to another one. Pictures that belong to the text, such as the logo in a signature,
-are left out. A file the area already has is not added a second time.
+Every few minutes Scriniarius looks into the folder; *Check now* does so at once. The files attached to a mail become
+documents, also those of a mail attached to another one. The same files are accepted as when you
+[upload](doc:adding#uploading) them. Pictures that belong to the text, such as the logo in a signature, are left out. A file the area already has is not added a second time.
 
 The mail is then moved to a subfolder, which Scriniarius creates:
 

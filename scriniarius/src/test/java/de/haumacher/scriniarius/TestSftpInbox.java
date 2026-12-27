@@ -80,6 +80,7 @@ import com.top_logic.util.Resources;
 import com.top_logic.util.TLContextManager;
 import com.top_logic.util.error.TopLogicException;
 
+import de.haumacher.scriniarius.office.OfficeSamples;
 import de.haumacher.scriniarius.sftp.AccessKeyCheck;
 import de.haumacher.scriniarius.sftp.AccessNameCheck;
 import de.haumacher.scriniarius.sftp.SftpInboxService;
@@ -342,9 +343,9 @@ public class TestSftpInbox extends BasicTestCase {
 		start();
 		String password = createWithPassword(HALL);
 		try (ClientSession session = signIn(HALL, password); SftpClient sftp = sftp(session)) {
-			CloseableHandle text = sftp.open("/notes.txt", OpenMode.Write, OpenMode.Create);
+			CloseableHandle text = sftp.open("/notes.csv", OpenMode.Write, OpenMode.Create);
 			sftp.write(text, 0, "Some text".getBytes(StandardCharsets.UTF_8));
-			assertFailure(SftpConstants.SSH_FX_FAILURE, "The archive takes PDF files and images only.", text::close);
+			assertFailure(SftpConstants.SSH_FX_FAILURE, FilingFixture.REFUSED, text::close);
 
 			CloseableHandle large = sftp.open("/large.pdf", OpenMode.Write, OpenMode.Create);
 			byte[] block = new byte[30_000];
@@ -511,6 +512,30 @@ public class TestSftpInbox extends BasicTestCase {
 			assertEquals("An empty file creates nothing.", 2, documents());
 		}
 		assertEquals(Set.of(), incoming());
+	}
+
+	/** Office and text files are taken as well, also under a temporary name; a lock file is not. */
+	public void testOfficeFiles() throws Exception {
+		Path directory = Files.createTempDirectory("test-sftp-office");
+		OfficeSamples.configure(OfficeSamples.program(directory, FilingFixture.pdf("Converted")).toString(), 60_000);
+		try {
+			start();
+			String password = createWithPassword(HALL);
+			byte[] letter = OfficeSamples.file("docx", "Zebra");
+			try (ClientSession session = signIn(HALL, password); SftpClient sftp = sftp(session)) {
+				put(sftp, "/letter.docx.part", letter);
+				sftp.rename("/letter.docx.part", "/letter.docx");
+				put(sftp, "/notes.txt", "Größe".getBytes(StandardCharsets.UTF_8));
+				assertFailure(SftpConstants.SSH_FX_FAILURE, FilingFixture.REFUSED, () -> put(sftp, "/~$letter.docx", new byte[160]));
+			}
+			assertEquals(List.of("letter.docx", "notes.txt"), eval(_anna,
+				"all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#original`).label()).toList().sort()"));
+			// With this program.
+			FilingFixture.awaitRead();
+		} finally {
+			OfficeSamples.configureDefault();
+			FileUtilities.deleteR(directory.toFile());
+		}
 	}
 
 	/** A device sees what it sent and nothing else, and gets nothing but SFTP. */

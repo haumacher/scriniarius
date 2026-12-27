@@ -31,9 +31,9 @@ betreffenden E-Mails an ein Postfach bei einem anderen Anbieter weiterleitet, un
 
 ## Was mit den E-Mails geschieht
 
-Alle paar Minuten sieht Scriniarius in dem Ordner nach; *Jetzt abrufen* tut es sofort. PDF-Dateien und Bilder, die an einer E-Mail hängen,
-werden Dokumente, auch die einer E-Mail, die an einer anderen hängt. Bilder, die zum Text gehören, etwa das Logo in einer Signatur,
-bleiben weg. Eine Datei, die der Bereich schon hat, wird kein zweites Mal aufgenommen.
+Alle paar Minuten sieht Scriniarius in dem Ordner nach; *Jetzt abrufen* tut es sofort. Die Dateien, die an einer E-Mail
+hängen, werden Dokumente, auch die einer E-Mail, die an einer anderen hängt. Angenommen werden dieselben Dateien wie beim
+[Hochladen](doc:adding#hochladen). Bilder, die zum Text gehören, etwa das Logo in einer Signatur, bleiben weg. Eine Datei, die der Bereich schon hat, wird kein zweites Mal aufgenommen.
 
 Danach kommt die E-Mail in einen Unterordner, den Scriniarius anlegt:
 

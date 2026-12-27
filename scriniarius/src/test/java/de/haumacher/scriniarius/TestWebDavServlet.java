@@ -12,6 +12,8 @@ import java.lang.reflect.Proxy;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.text.SimpleDateFormat;
 import java.util.Base64;
 import java.util.Date;
@@ -35,6 +37,7 @@ import com.top_logic.ai.core.provider.ScriptedProvider;
 import com.top_logic.basic.Logger.LogEntry;
 import com.top_logic.basic.config.ApplicationConfig;
 import com.top_logic.basic.config.ConfigurationItem;
+import com.top_logic.basic.io.FileUtilities;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.logging.Level;
 import com.top_logic.basic.module.ModuleUtil;
@@ -49,6 +52,7 @@ import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.model.search.expr.config.ExprFormat;
 import com.top_logic.util.TLContextManager;
 
+import de.haumacher.scriniarius.office.OfficeSamples;
 import de.haumacher.scriniarius.webdav.WebDavService;
 import de.haumacher.scriniarius.webdav.WebDavServlet;
 
@@ -115,12 +119,12 @@ public class TestWebDavServlet extends BasicTestCase {
 
 	/** What the script refuses is logged with the reason the client gets. */
 	public void testRefusedByScript() throws Exception {
-		String uri = INBOX + "/My%20notes%0A.txt";
+		String uri = INBOX + "/My%20notes%0A.csv";
 		Answer answer = send(_writeToken, "PUT", uri, Map.of(), "Text");
 
 		assertEquals(403, answer._status);
-		assertEquals("The archive takes PDF files and images only.", answer._body.toString());
-		assertLogged("PUT " + uri + ": The archive takes PDF files and images only.");
+		assertEquals(FilingFixture.REFUSED, answer._body.toString());
+		assertLogged("PUT " + uri + ": " + FilingFixture.REFUSED);
 	}
 
 	/** A reason with a name the client sent does not break the line. */
@@ -341,12 +345,42 @@ public class TestWebDavServlet extends BasicTestCase {
 			_log.clear();
 			Answer answer = send(_writeToken, "PUT", uri, Map.of("Content-Type", type), "Other content");
 			assertEquals(403, answer._status);
-			assertEquals("The archive takes PDF files and images only.", answer._body.toString());
+			assertEquals(FilingFixture.REFUSED, answer._body.toString());
 			assertLogged("PUT " + uri + ": " + answer._body);
 			assertEquals(pdf("Second"), stored());
 			assertEquals("The fingerprint is the one of the file.", 1, documents(OWN_FINGERPRINT).size());
 		}
 		assertEquals(1, documents("true").size());
+	}
+
+	/** An office file is stored and saved again under its name, though the document has a PDF file by then. */
+	public void testOfficeFile() throws Exception {
+		Path directory = Files.createTempDirectory("test-webdav-office");
+		OfficeSamples.configure(OfficeSamples.program(directory, FilingFixture.pdf("Converted")).toString(), 60_000);
+		try {
+			String uri = INBOX + "/letter.docx";
+			assertEquals(201, send(_writeToken, "PUT", uri, Map.of(), "")._status);
+			assertEquals(201, send(_writeToken, "PUT", uri, Map.of(), docx("First"))._status);
+			FilingFixture.awaitRead();
+			assertEquals(pdf("Converted"), stored());
+
+			OfficeSamples.program(directory, FilingFixture.pdf("Again"));
+			assertEquals(204, send(_writeToken, "PUT", uri, Map.of(), docx("Second"))._status);
+			FilingFixture.awaitRead();
+			assertEquals(pdf("Again"), stored());
+			assertEquals(1, documents("true").size());
+
+			// The lock file of Word, which only looks stored.
+			assertEquals(201, send(_writeToken, "PUT", INBOX + "/~$letter.docx", Map.of(), "Anna")._status);
+			assertEquals(1, documents("true").size());
+		} finally {
+			OfficeSamples.configureDefault();
+			FileUtilities.deleteR(directory.toFile());
+		}
+	}
+
+	private static String docx(String text) throws Exception {
+		return new String(OfficeSamples.file("docx", text), StandardCharsets.ISO_8859_1);
 	}
 
 	private static final String OWN_FINGERPRINT =

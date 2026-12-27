@@ -36,8 +36,10 @@ public class ReadingFunctions extends TLScriptFunctions {
 	 * The answer is a dictionary: <code>reading</code> tells whether a document is being read,
 	 * <code>document</code> is that document, or nothing if the user may not see it,
 	 * <code>waiting</code> is the number of documents waiting that the user may see,
-	 * <code>halted</code> tells whether a person has halted the reading, and <code>problem</code> is
-	 * the reason why the language model does not answer, if it does not.
+	 * <code>halted</code> tells whether a person has halted the reading, <code>problem</code> is
+	 * the reason why the language model does not answer, if it does not, and
+	 * <code>conversionProblem</code> the reason why office files cannot be turned into PDF files, if
+	 * some wait for that.
 	 * </p>
 	 */
 	@Label("State of the reading")
@@ -52,6 +54,7 @@ public class ReadingFunctions extends TLScriptFunctions {
 		TLObject archive = ReadingService.archive();
 		result.put("halted", Boolean.valueOf(Boolean.TRUE.equals(archive.tValueByName(ReadingService.HALTED))));
 		result.put("problem", archive.tValueByName(ReadingService.PROBLEM));
+		result.put("conversionProblem", archive.tValueByName(ReadingService.CONVERSION_PROBLEM));
 		return result;
 	}
 

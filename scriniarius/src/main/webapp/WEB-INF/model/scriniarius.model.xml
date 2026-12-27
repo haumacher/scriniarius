@@ -25,6 +25,14 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</property>
+					<!-- Why the server cannot turn office files into PDF files. Those documents wait meanwhile, the others are read. -->
+					<property name="conversionProblem"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
 					<!-- Why the language model does not answer; empty while it does. The reading waits meanwhile. -->
 					<property name="readingProblem"
 						type="tl.core:String"
@@ -509,11 +517,39 @@
 						mandatory="true"
 						type="tl.core:String"
 					/>
+					<!-- A PDF or an image. Whoever stores an office or text file here gives the document an original. -->
 					<property name="file"
 						type="tl.core:Binary"
 					>
 						<annotations>
-							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+							<change-handlers>
+								<handler without-security="true">
+									<changed><![CDATA[document -> attribute -> before -> now -> if($now != null && scriniariusIsOfficeFile($now), scriniariusReplaceFile($document, $now))]]></changed>
+								</handler>
+							</change-handlers>
+							<!-- Made of the original, if there is one: only that can be replaced in the form. -->
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> if($editMode and $document.get(`scriniarius:Document#original`) != null, if($document.get($attribute) == null, 'hidden', 'read-only'), scriniariusFieldMode($document, $attribute, $editMode))"/>
+							<fulltext-relevant value="false"/>
+						</annotations>
+					</property>
+					<!--
+						The office or text file as it was added, unchanged; empty for all others. The reading makes the PDF in
+						"file" of it, which is missing until then, and for good if that fails. The file is
+						recognized by it when it is added again (scriniariusAddedFile).
+					-->
+					<property name="original"
+						type="tl.core:Binary"
+					>
+						<annotations>
+							<change-handlers>
+								<handler without-security="true">
+									<changed><![CDATA[document -> attribute -> before -> now -> if($now != null, scriniariusReplaceFile($document, $now), {
+  file = $document.get(`scriniarius:Document#file`);
+  $document.set(`scriniarius:Document#fingerprint`, if($file == null, null, scriniariusFingerprint($file)));
+})]]></changed>
+								</handler>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, false)"/>
 							<fulltext-relevant value="false"/>
 						</annotations>
 					</property>
@@ -689,7 +725,7 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</property>
-					<!-- Short mark of the uploaded file, by which an upload of the same file is found. -->
+					<!-- Short mark of the uploaded file, of the original if there is one, by which an upload of the same file is found. -->
 					<property name="fingerprint"
 						type="tl.core:String"
 					>

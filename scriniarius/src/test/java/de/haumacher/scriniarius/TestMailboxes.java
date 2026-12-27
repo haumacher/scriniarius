@@ -90,6 +90,7 @@ import com.top_logic.util.error.TopLogicException;
 import de.haumacher.scriniarius.mail.ImapProxy;
 import de.haumacher.scriniarius.mail.MailboxAccess;
 import de.haumacher.scriniarius.mail.MailboxService;
+import de.haumacher.scriniarius.office.OfficeSamples;
 import de.haumacher.scriniarius.webdav.WebDavService;
 
 /**
@@ -298,6 +299,29 @@ public class TestMailboxes extends BasicTestCase {
 		assertNull(problem(mailbox));
 		assertEquals(1, documents());
 		assertTrue("Not only at the next regular look: " + duration, duration < 3_000);
+	}
+
+	/** An office file is taken as when it is uploaded: it is the original, and the area knows it by that. */
+	public void testOfficeFiles() throws Exception {
+		if (!OfficeSamples.libreOffice("TestMailboxes.testOfficeFiles")) {
+			return;
+		}
+		byte[] letter = OfficeSamples.file("docx", "Zebra");
+		append(FOLDER, mail("Letter", file("application/octet-stream", letter, "Angebot für Müller.docx"),
+			file("text/plain", OfficeSamples.bytes("Some notes"), "notes.txt")));
+		append(FOLDER, mail("Again", file("application/pdf", letter, "copy.docx")));
+		append(FOLDER, mail("Others", file("application/zip", OfficeSamples.zipOf("a.txt", "x"), "a.zip"),
+			file("application/octet-stream", OfficeSamples.zipOf("a.txt", "x"), "no letter.docx")));
+		TLObject mailbox = create("Bills", _port, FOLDER, _home);
+		awaitChecked(mailbox);
+		FilingFixture.awaitRead();
+
+		assertNull(problem(mailbox));
+		assertEquals(List.of("Letter", "Again"), subjects(PROCESSED));
+		assertEquals(List.of("Others"), subjects(NOT_TAKEN));
+		String names = "all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#%s`).label())";
+		assertEquals(Set.of("Angebot für Müller.docx", "notes.txt"), new TreeSet<>((List<?>) eval(_anna, names.formatted("original"))));
+		assertEquals(Set.of("Angebot für Müller.pdf", "notes.pdf"), new TreeSet<>((List<?>) eval(_anna, names.formatted("file"))));
 	}
 
 	/** A mail moved back is processed again: a file that is filed meanwhile stays single, one that was deleted comes back. */

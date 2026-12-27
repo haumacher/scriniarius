@@ -84,6 +84,10 @@ final class FilingFixture {
 	/** The name of the group every user of the archive belongs to, see the role rules. */
 	private static final String USERS = "user";
 
+	/** What is said of a file of a type the archive does not take. */
+	static final String REFUSED = "The archive takes only PDF files, images, files of Word, Excel and PowerPoint "
+		+ "(.docx, .xlsx, .pptx), of OpenDocument (.odt, .ods, .odp), and text files (.txt).";
+
 	/** The name of the area that is there without a test creating one. */
 	static final String AREA = "Archiv";
 

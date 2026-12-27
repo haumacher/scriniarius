@@ -10,7 +10,7 @@ title, notes who sent it, the amount and the dates that matter, and puts it into
 
 ## The first steps
 
-1. Open the page *Inbox* and press *Upload*. Choose a PDF file or a picture. If a scanner is set up,
+1. Open the page *Inbox* and press *Upload*. Choose a PDF file, a picture or a Word file. If a scanner is set up,
    press *Scan* instead.
 2. Wait a moment. The document is in the list at once, with the filing *Pending*, and is read when its turn comes.
 3. Once it is filed, it leaves the inbox. Open the page *Dossiers* to see where it went. If no dossier

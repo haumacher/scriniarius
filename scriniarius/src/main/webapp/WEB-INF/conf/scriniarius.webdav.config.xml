@@ -15,21 +15,22 @@
 	  working, whether the user gets access to a second area or loses it.
 	- "children" of "dossiers": the top dossiers; of "inbox": the documents in no dossier.
 	- "children" of a dossier: its sub-dossiers, then its documents. A document without a file is
-	  left out, since it would look like an empty folder.
+	  left out, since it would look like an empty folder. An office or text file is shown itself until there is
+	  a PDF file of it, and for good if none could be made (scriniariusShownFile).
 	- "node-name": the name of a dossier; for a document the name the user's pattern gives it
 	  (scriniarius.filenames.config.xml), by default "2026-11-27 Title". The module adds the extension.
-	- "content": the file of a document.
+	- "content": the file of a document, see "children".
 
 	Changing:
 
-	- "create-file": a PDF or image put into a dossier becomes a document of that dossier; the
+	- "create-file": a PDF, image, office or text file put into a dossier becomes a document of that dossier; the
 	  language model describes it and leaves it there. A file put into the inbox becomes a document
 	  the language model files, after which it is found in its dossier; a possible duplicate stays in
 	  the inbox. A file the area already
 	  has creates nothing: the document it is gets the dossier as a further one. "Added by" stays
 	  empty for a file that no user has put there.
-	- "write-file": new content replaces the file of a document. It has to be a PDF or image as well
-	  (scriniariusCheckFile).
+	- "write-file": new content replaces the file of a document. It has to be of a type the archive takes as
+	  well. The original of an office or text file is replaced or removed with it (scriniariusReplaceFile).
 	- "create-folder": a dossier, in a dossier or as a top one.
 	- "move": a document goes from the one dossier to the other, keeping its further dossiers; into
 	  the inbox it leaves all its dossiers and is filed anew. A dossier gets another parent. Nothing
@@ -73,7 +74,7 @@
 				<children><![CDATA[node -> {
   byName = list -> $list.sort((d -> $d.get(`scriniarius:Dossier#name`)).comparator());
   files = documents -> $documents
-    .filter(d -> $d.get(`scriniarius:Document#file`) != null)
+    .filter(d -> scriniariusShownFile($d) != null)
     .sort((d -> scriniariusFileName($d)).comparator());
   if($node.instanceOf(`scriniarius:Dossier`),
     concat($byName($node.get(`scriniarius:Dossier#children`)), $files($node.get(`scriniarius:Dossier#documents`))),
@@ -85,7 +86,7 @@
     }));
 }]]></children>
 				<node-name><![CDATA[node -> if($node.instanceOf(`scriniarius:Dossier`), $node.get(`scriniarius:Dossier#name`), scriniariusFileName($node))]]></node-name>
-				<content><![CDATA[node -> if($node.instanceOf(`scriniarius:Document`), $node.get(`scriniarius:Document#file`), null)]]></content>
+				<content><![CDATA[node -> if($node.instanceOf(`scriniarius:Document`), scriniariusShownFile($node), null)]]></content>
 				<create-file><![CDATA[folder -> name -> content -> byUser -> {
   dossier = if($folder.instanceOf(`scriniarius:Dossier`), $folder, null);
   inbox = if($folder == null || $dossier != null, false, $folder["id"] == "inbox");
@@ -95,9 +96,7 @@
 }]]></create-file>
 				<write-file><![CDATA[node -> content -> {
   if(!$node.instanceOf(`scriniarius:Document`), throw(#('Only the file of a document can be replaced.'@en, 'Nur die Datei eines Dokuments lässt sich ersetzen.'@de)));
-  scriniariusCheckFile($content);
-  $node.set(`scriniarius:Document#file`, $content);
-  $node.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint($content));
+  scriniariusReplaceFile($node, $content);
 }]]></write-file>
 				<create-folder><![CDATA[folder -> name -> {
   parent = if($folder.instanceOf(`scriniarius:Dossier`), $folder, null);

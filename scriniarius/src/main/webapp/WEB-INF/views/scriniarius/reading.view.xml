@@ -2,7 +2,8 @@
 
 <!--
 	One line about the reading of the documents (scriniarius.reading.config.xml): which one is being read and how
-	many wait, or that a person has halted it, or that the language model does not answer. Nothing is
+	many wait, or that a person has halted it, or that the language model does not answer; and that office files
+	wait, since the server cannot turn them into PDF files. Nothing is
 	shown while there is nothing to read. A document the user may not see is not named, and is not
 	among those waiting.
 
@@ -137,6 +138,29 @@
 						<de>Lesen der Dokumente angehalten.</de>
 					</commitMessage>
 					<execute-script function="`scriniarius#ROOT`.set(`scriniarius:Archive#readingHalted`, true)"/>
+				</with-transaction>
+			</generic-command>
+		</alert>
+		<!-- The other documents are read meanwhile. -->
+		<alert
+			inputs="status"
+			message-expr="$status['conversionProblem']"
+			observed-types="scriniarius:Document, scriniarius:Archive"
+			severity="warning"
+			title-expr="#('Office and text files wait, since they cannot be turned into PDF files at the moment. This is tried again by itself.'@en, 'Office- und Textdateien warten, weil sie sich gerade nicht in PDF-Dateien umwandeln lassen. Das wird von selbst erneut versucht.'@de)"
+			visible-if="!$status['halted'] and $status['conversionProblem'] != null"
+		>
+			<generic-command image="css:bi bi-play-fill">
+				<label>
+					<en>Try now</en>
+					<de>Jetzt versuchen</de>
+				</label>
+				<with-transaction>
+					<commitMessage>
+						<en>Resumed the conversion of office files.</en>
+						<de>Umwandeln der Office-Dateien fortgesetzt.</de>
+					</commitMessage>
+					<execute-script function="`scriniarius#ROOT`.set(`scriniarius:Archive#conversionProblem`, null)"/>
 				</with-transaction>
 			</generic-command>
 		</alert>

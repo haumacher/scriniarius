@@ -32,6 +32,14 @@ you keep the *Paper original*.
 To get the file onto your computer, for example to send it by e-mail, press *Download*. It gets the same name as in the
 [file manager](doc:file-manager#the-names-of-the-files).
 
+## The original file
+
+If a document was made of an office or text file, such as a Word file, the preview and *Download* show the PDF file that was made of it. The
+file as you added it is kept unchanged: choose *Download original file* in the menu *More* of the document.
+
+To replace it, press *Edit* and choose another file under *More* in the field *Original file*. A new PDF file is made of it, and the
+document is read again. *Edit pages* changes the PDF file only.
+
 ## The numbers of a document
 
 *Numbers* lists the numbers the sender uses in the document, with what they are called there: of the customer, a contract, a

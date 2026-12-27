@@ -1,5 +1,5 @@
 ---
-description: Dokumente scannen und hochladen, einen Stapel als ein Dokument oder jedes Blatt einzeln, eine Seite nachreichen und direkt in eine Akte hinzufügen.
+description: Dokumente scannen und hochladen, Word-, Excel- und Textdateien, einen Stapel als ein Dokument oder jedes Blatt einzeln, eine Seite nachreichen und direkt in eine Akte hinzufügen.
 order: 10
 ---
 
@@ -10,9 +10,26 @@ Dokumente fügen Sie auf den Seiten *Eingang* und *Akten* hinzu. Jedes neue Doku
 
 ## Hochladen
 
-Drücken Sie *Hochladen* und wählen Sie eine oder mehrere Dateien: PDF-Dateien und Bilder. Aus jeder Datei wird ein Dokument.
+Drücken Sie *Hochladen* und wählen Sie eine oder mehrere Dateien. Aus jeder Datei wird ein Dokument. Diese Dateien werden
+angenommen:
+
+- PDF-Dateien und Bilder
+- Dateien von Word, Excel und PowerPoint: `.docx`, `.xlsx`, `.pptx`
+- Dateien von LibreOffice: `.odt`, `.ods`, `.odp`
+- Textdateien: `.txt`
 
 Eine Datei, die es schon gibt, wird kein zweites Mal aufgenommen. Eine Meldung nennt das Dokument, zu dem sie gehört.
+
+### Office- und Textdateien
+
+Aus einer Office- oder Textdatei wird vor dem Lesen eine PDF-Datei gemacht. Diese sehen Sie in der *Vorschau*, und die Suche
+findet sie wie jedes andere Dokument. Das Original bleibt unverändert erhalten, siehe
+[Die Originaldatei](doc:documents#die-originaldatei).
+
+- Makros werden nicht ausgeführt, und Bilder und Tabellen, die in der Datei nur verknüpft sind, fehlen in der PDF-Datei.
+- Lässt sich keine PDF-Datei machen, steht der Grund am Dokument. Eine Datei mit Passwort zum Beispiel speichern Sie ohne
+  Passwort und fügen sie erneut hinzu.
+- Sagt eine Meldung, dass auf dem Server LibreOffice fehlt, fragen Sie Ihren Administrator.
 
 ## Scannen
 
