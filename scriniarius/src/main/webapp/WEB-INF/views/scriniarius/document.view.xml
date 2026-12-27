@@ -5,6 +5,10 @@
 	of its file - a picture in the image element, a PDF file in the PDF viewer - with the commands
 	acting on it: scanning a further page, deciding that it is no duplicate, having it read and filed
 	again, moving it to another area, deleting it.
+
+	The form begins with what tells documents apart, what they cost and when something is due. A field
+	without a value is shown while editing only, except those whose gap says that something is missing
+	(scriniariusFieldMode in the model).
 -->
 <view>
 	<channels>
@@ -336,30 +340,21 @@
 						with-inset="true"
 					>
 						<field attribute="name"/>
-						<field attribute="documentDate"/>
 						<field attribute="kind"/>
 						<field attribute="correspondent"/>
-						<field attribute="numbers"/>
+						<field attribute="documentDate"/>
+						<field attribute="amount"/>
+						<field attribute="currency"/>
+						<field attribute="dueDate"/>
+						<field attribute="cancellationDate"/>
+						<field attribute="expiryDate"/>
+						<field attribute="keepUntil"/>
 						<field attribute="dossiers"/>
-						<field attribute="persons"/>
 						<field attribute="tags"/>
 						<field attribute="summary"/>
+						<field attribute="numbers"/>
+						<field attribute="persons"/>
 						<field attribute="duplicateOf"/>
-						<group
-							border="subtle"
-							collapsible="true"
-						>
-							<label>
-								<en>Amount and dates</en>
-								<de>Betrag und Termine</de>
-							</label>
-							<field attribute="amount"/>
-							<field attribute="currency"/>
-							<field attribute="dueDate"/>
-							<field attribute="cancellationDate"/>
-							<field attribute="expiryDate"/>
-							<field attribute="keepUntil"/>
-						</group>
 						<group
 							border="subtle"
 							collapsed="true"
