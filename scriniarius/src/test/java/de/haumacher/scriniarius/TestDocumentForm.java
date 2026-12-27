@@ -47,7 +47,7 @@ public class TestDocumentForm extends BasicTestCase {
 		TLObject document = document("");
 
 		assertEquals(ALWAYS, without(shown(document, false), FILLED));
-		assertEquals(without(fields(), List.of("duplicateOf", "original")), shown(document, true));
+		assertEquals(without(fields(), List.of("duplicateOf", "original", "invoiceNote")), shown(document, true));
 	}
 
 	/** Each value brings its field, in the order of the form. */
@@ -66,7 +66,7 @@ public class TestDocumentForm extends BasicTestCase {
 
 		assertEquals(List.of("name", "kind", "correspondent", "documentDate", "amount", "currency", "dueDate", "dossiers",
 			"tags", "summary", "numbers", "duplicateOf"), without(shown(document, false), FILLED, List.of("owner")));
-		assertEquals(without(fields(), List.of("original")), shown(document, true));
+		assertEquals(without(fields(), List.of("original", "invoiceNote")), shown(document, true));
 	}
 
 	/** Of a document made of an office file, only the original can be replaced; the PDF file is made of it. */

@@ -15,7 +15,7 @@
 	  working, whether the user gets access to a second area or loses it.
 	- "children" of "dossiers": the top dossiers; of "inbox": the documents in no dossier.
 	- "children" of a dossier: its sub-dossiers, then its documents. A document without a file is
-	  left out, since it would look like an empty folder. An office or text file is shown itself until there is
+	  left out, since it would look like an empty folder. An office or text file or an XRechnung is shown itself until there is
 	  a PDF file of it, and for good if none could be made (scriniariusShownFile).
 	- "node-name": the name of a dossier; for a document the name the user's pattern gives it
 	  (scriniarius.filenames.config.xml), by default "2026-11-27 Title". The module adds the extension.
@@ -23,14 +23,14 @@
 
 	Changing:
 
-	- "create-file": a PDF, image, office or text file put into a dossier becomes a document of that dossier; the
+	- "create-file": a PDF, image, office or text file or an XRechnung put into a dossier becomes a document of that dossier; the
 	  language model describes it and leaves it there. A file put into the inbox becomes a document
 	  the language model files, after which it is found in its dossier; a possible duplicate stays in
 	  the inbox. A file the area already
 	  has creates nothing: the document it is gets the dossier as a further one. "Added by" stays
 	  empty for a file that no user has put there.
 	- "write-file": new content replaces the file of a document. It has to be of a type the archive takes as
-	  well. The original of an office or text file is replaced or removed with it (scriniariusReplaceFile).
+	  well. An original is replaced or removed with it (scriniariusReplaceFile).
 	- "create-folder": a dossier, in a dossier or as a top one.
 	- "move": a document goes from the one dossier to the other, keeping its further dossiers; into
 	  the inbox it leaves all its dossiers and is filed anew. A dossier gets another parent. Nothing

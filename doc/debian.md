@@ -168,7 +168,7 @@ Files of Word, Excel and PowerPoint, of OpenDocument and text files are turned i
 recommends `libreoffice-writer-nogui`, `libreoffice-calc-nogui` and `libreoffice-impress-nogui`, which `apt` installs
 with it unless told otherwise. On a Debian 13 with Tomcat and Java, these are a download of about 205 MB and 780 MB on the
 disk, or 115 MB and 395 MB with `--no-install-recommends`. Without them, such files are refused when they are added, with a
-message that says so; everything else works. After installing them later, nothing has to be restarted.
+message that says so; everything else works, also electronic invoices in XML (XRechnung), whose PDF files the application makes itself. After installing them later, nothing has to be restarted.
 
 - One file is converted at a time, before it is read, by a process of the user `tomcat` that ends with the conversion. It
   works in a directory of its own in the temporary directory of Tomcat, which is deleted afterwards.

@@ -34,7 +34,7 @@ To get the file onto your computer, for example to send it by e-mail, press *Dow
 
 ## The original file
 
-If a document was made of an office or text file, such as a Word file, the preview and *Download* show the PDF file that was made of it. The
+If a document was made of an office or text file, such as a Word file, or of an electronic invoice in XML, the preview and *Download* show the PDF file that was made of it. The
 file as you added it is kept unchanged: choose *Download original file* in the menu *More* of the document.
 
 To replace it, press *Edit* and choose another file under *More* in the field *Original file*. A new PDF file is made of it, and the

@@ -52,6 +52,7 @@ import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.model.search.expr.config.ExprFormat;
 import com.top_logic.util.TLContextManager;
 
+import de.haumacher.scriniarius.invoice.InvoiceSamples;
 import de.haumacher.scriniarius.office.OfficeSamples;
 import de.haumacher.scriniarius.webdav.WebDavService;
 import de.haumacher.scriniarius.webdav.WebDavServlet;
@@ -377,6 +378,22 @@ public class TestWebDavServlet extends BasicTestCase {
 			OfficeSamples.configureDefault();
 			FileUtilities.deleteR(directory.toFile());
 		}
+	}
+
+	/** An XRechnung is stored and saved again under its name; another XML file does not take its place. */
+	public void testElectronicInvoice() throws Exception {
+		String uri = INBOX + "/bill.xml";
+		String invoice = new String(InvoiceSamples.content(InvoiceSamples.UBL), StandardCharsets.ISO_8859_1);
+		assertEquals(201, send(_writeToken, "PUT", uri, Map.of(), "")._status);
+		assertEquals(201, send(_writeToken, "PUT", uri, Map.of(), invoice)._status);
+		FilingFixture.awaitRead();
+		assertTrue(stored().startsWith("%PDF"));
+
+		assertEquals(204, send(_writeToken, "PUT", uri, Map.of(), invoice.replace("123456XX", "123457XX"))._status);
+		FilingFixture.awaitRead();
+		assertEquals(403, send(_writeToken, "PUT", uri, Map.of(), "<note/>")._status);
+		assertEquals(1, documents("$d.get(`scriniarius:Document#original`).label() == 'bill.xml'").size());
+		assertTrue(stored().startsWith("%PDF"));
 	}
 
 	private static String docx(String text) throws Exception {

@@ -45,6 +45,7 @@ import com.top_logic.layout.view.command.ViewUploadCommandModel;
 import com.top_logic.model.TLObject;
 import com.top_logic.util.TLContextManager;
 
+import de.haumacher.scriniarius.invoice.InvoiceSamples;
 import de.haumacher.scriniarius.office.OfficeSamples;
 
 /**
@@ -111,6 +112,16 @@ public class TestUpload extends BasicTestCase {
 		}
 	}
 
+	/** An XRechnung is accepted by the file dialog, whatever the browser says of it. */
+	public void testElectronicInvoice() throws Exception {
+		assertTrue(List.of(command().getAccept().split(",")).contains(".xml"));
+		upload(null, file("bill.xml", "text/xml", InvoiceSamples.text(InvoiceSamples.UBL)),
+			file("other.xml", "text/xml", "<note/>"));
+
+		assertError("other.xml", REFUSED);
+		assertEquals(List.of("bill"), documents(TITLE));
+	}
+
 	/** In the selected dossier the document stays. */
 	public void testUploadToDossier() throws Exception {
 		upload(dossier("Letters"), file("letter.pdf", PDF, "One"));
@@ -138,7 +149,7 @@ public class TestUpload extends BasicTestCase {
 		upload(null, file("note.docx", WORD, "One"));
 
 		assertError("note.docx", "Das Archiv nimmt nur PDF-Dateien, Bilder, Dateien von Word, Excel und PowerPoint (.docx, .xlsx, .pptx), "
-			+ "von OpenDocument (.odt, .ods, .odp) und Textdateien (.txt).");
+			+ "von OpenDocument (.odt, .ods, .odp), Textdateien (.txt) und elektronische Rechnungen (XRechnung, .xml).");
 	}
 
 	/** A file the area has is reported with its document, which does not get the selected dossier. */

@@ -3,7 +3,7 @@
 <!--
 	The document in the "document" channel: its describing attributes in a form beside the preview
 	of its file - a picture in the image element, a PDF file in the PDF viewer - with the commands
-	acting on it: downloading the file and the office file it was made of, scanning a further page, deciding that it is no duplicate, having it read and filed
+	acting on it: downloading the file and the original it was made of, scanning a further page, deciding that it is no duplicate, having it read and filed
 	again, turning, moving, deleting and splitting its pages, moving it to another area, deleting it.
 
 	The form begins with what tells documents apart, what they cost and when something is due. A field
@@ -39,7 +39,7 @@
 			inputs="document"
 			observed-types="scriniarius:Document"
 		/>
-		<!-- What the preview says of an office or text file without a PDF file. -->
+		<!-- What the preview says of an original without a PDF file. -->
 		<derived-channel name="noPreview"
 			expr="if($document == null, null, if(scriniariusIsQueued($document), #('The preview is there once the file was turned into a PDF file.'@en, 'Die Vorschau erscheint, sobald die Datei in eine PDF-Datei umgewandelt ist.'@de), #('There is no preview, since the file could not be turned into a PDF file.'@en, 'Es gibt keine Vorschau, weil sich die Datei nicht in eine PDF-Datei umwandeln ließ.'@de)))"
 			inputs="document"
@@ -251,8 +251,8 @@
 								<de>Originaldatei herunterladen</de>
 							</label>
 							<tooltip>
-								<en>The office or text file the PDF file was made of, unchanged</en>
-								<de>Die Office- oder Textdatei, aus der die PDF-Datei gemacht wurde, unverändert</de>
+								<en>The office or text file or the electronic invoice the PDF file was made of, unchanged</en>
+								<de>Die Office- oder Textdatei oder die elektronische Rechnung, aus der die PDF-Datei gemacht wurde, unverändert</de>
 							</tooltip>
 							<executability>
 								<visible-if expr="$document != null and $document.get(`scriniarius:Document#original`) != null"/>
@@ -452,6 +452,7 @@
 						<field attribute="amount"/>
 						<field attribute="currency"/>
 						<field attribute="dueDate"/>
+						<field attribute="invoiceNote"/>
 						<field attribute="cancellationDate"/>
 						<field attribute="expiryDate"/>
 						<field attribute="keepUntil"/>

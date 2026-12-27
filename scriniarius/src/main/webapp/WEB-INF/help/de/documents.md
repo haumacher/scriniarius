@@ -35,7 +35,7 @@ im [Dateimanager](doc:file-manager#wie-die-dateien-heißen).
 
 ## Die Originaldatei
 
-Ist ein Dokument aus einer Office- oder Textdatei entstanden, etwa aus einer Word-Datei, zeigen die Vorschau und *Herunterladen* die
+Ist ein Dokument aus einer Office- oder Textdatei entstanden, etwa aus einer Word-Datei, oder aus einer elektronischen Rechnung in XML, zeigen die Vorschau und *Herunterladen* die
 PDF-Datei, die daraus gemacht wurde. Die Datei, wie Sie sie hinzugefügt haben, bleibt unverändert erhalten: Wählen Sie
 *Originaldatei herunterladen* im Menü *Mehr* des Dokuments.
 

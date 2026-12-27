@@ -304,8 +304,8 @@
 							<de>Datei, wie sie hinzugefügt wurde</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The file by which a document is recognized when the same file is added again: the original of an office or text file, else the file of the document.</p>]]></en>
-							<de><![CDATA[<p>Die Datei, an der ein Dokument erkannt wird, wenn dieselbe Datei noch einmal hinzugefügt wird: das Original einer Office- oder Textdatei, sonst die Datei des Dokuments.</p>]]></de>
+							<en><![CDATA[<p>The file by which a document is recognized when the same file is added again: the original of an office or text file or of an electronic invoice in XML, else the file of the document.</p>]]></en>
+							<de><![CDATA[<p>Die Datei, an der ein Dokument erkannt wird, wenn dieselbe Datei noch einmal hinzugefügt wird: das Original einer Office- oder Textdatei oder einer elektronischen Rechnung in XML, sonst die Datei des Dokuments.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -330,8 +330,8 @@
 							<de>Gezeigte Datei eines Dokuments</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The file a file manager and an export show of a document: the file of the document or, as long as there is no PDF file of an office or text file, its original.</p>]]></en>
-							<de><![CDATA[<p>Die Datei, die ein Dateimanager und ein Export von einem Dokument zeigen: die Datei des Dokuments oder, solange es zu einer Office- oder Textdatei keine PDF-Datei gibt, deren Original.</p>]]></de>
+							<en><![CDATA[<p>The file a file manager and an export show of a document: the file of the document or, as long as there is no PDF file of its original, that.</p>]]></en>
+							<de><![CDATA[<p>Die Datei, die ein Dateimanager und ein Export von einem Dokument zeigen: die Datei des Dokuments oder, solange es zu seinem Original keine PDF-Datei gibt, dieses.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -400,8 +400,8 @@
 							<de>Typ einer Datei prüfen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Refuses a file the archive does not take: anything but a PDF, an image, an office or a text file. For a PDF and an image the declared content type counts, for an office or text file its name and its content (<code>scriniariusIsOfficeFile</code>). Such a file is refused, too, if the server has no LibreOffice to make a PDF file of it. Every way of adding or replacing the file of a document uses this one rule.</p>]]></en>
-							<de><![CDATA[<p>Weist eine Datei zurück, die das Archiv nicht nimmt: alles außer einem PDF, einem Bild, einer Office- oder einer Textdatei. Bei einem PDF und einem Bild zählt der angegebene Inhaltstyp, bei einer Office- oder Textdatei zählen Name und Inhalt (<code>scriniariusIsOfficeFile</code>). Eine solche Datei wird auch dann zurückgewiesen, wenn auf dem Server LibreOffice fehlt, das eine PDF-Datei daraus macht. Jeder Weg, die Datei eines Dokuments hinzuzufügen oder zu ersetzen, nutzt diese eine Regel.</p>]]></de>
+							<en><![CDATA[<p>Refuses a file the archive does not take: anything but a PDF, an image, an office or a text file, or an electronic invoice in XML (XRechnung). For a PDF and an image the declared content type counts, for an office or text file its name and its content (<code>scriniariusIsOfficeFile</code>), for an electronic invoice its content alone (<code>invoiceIsXml</code>). An office or text file is refused, too, if the server has no LibreOffice to make a PDF file of it. Every way of adding or replacing the file of a document uses this one rule.</p>]]></en>
+							<de><![CDATA[<p>Weist eine Datei zurück, die das Archiv nicht nimmt: alles außer einem PDF, einem Bild, einer Office- oder einer Textdatei oder einer elektronischen Rechnung in XML (XRechnung). Bei einem PDF und einem Bild zählt der angegebene Inhaltstyp, bei einer Office- oder Textdatei zählen Name und Inhalt (<code>scriniariusIsOfficeFile</code>), bei einer elektronischen Rechnung nur der Inhalt (<code>invoiceIsXml</code>). Eine Office- oder Textdatei wird auch dann zurückgewiesen, wenn auf dem Server LibreOffice fehlt, das eine PDF-Datei daraus macht. Jeder Weg, die Datei eines Dokuments hinzuzufügen oder zu ersetzen, nutzt diese eine Regel.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="file"
@@ -416,12 +416,95 @@
 						</parameters>
 						<implementation><![CDATA[{
   type = binaryContentType($file);
-  if(scriniariusIsOfficeFile($file), {
-    if(!scriniariusOfficeAvailable(), throw(#('LibreOffice is missing on the server. Without it, the archive takes PDF files and images only.'@en, 'Auf dem Server fehlt LibreOffice. Ohne LibreOffice nimmt das Archiv nur PDF-Dateien und Bilder.'@de)));
+  if(invoiceIsXml($file), null, if(scriniariusIsOfficeFile($file), {
+    if(!scriniariusOfficeAvailable(), throw(#('LibreOffice is missing on the server. Without it, the archive takes PDF files, images and electronic invoices (XRechnung, .xml) only.'@en, 'Auf dem Server fehlt LibreOffice. Ohne LibreOffice nimmt das Archiv nur PDF-Dateien, Bilder und elektronische Rechnungen (XRechnung, .xml).'@de)));
   }, {
-    if($type != "application/pdf" && $type.split("/", false, -1)[0] != "image", throw(#('The archive takes only PDF files, images, files of Word, Excel and PowerPoint (.docx, .xlsx, .pptx), of OpenDocument (.odt, .ods, .odp), and text files (.txt).'@en, 'Das Archiv nimmt nur PDF-Dateien, Bilder, Dateien von Word, Excel und PowerPoint (.docx, .xlsx, .pptx), von OpenDocument (.odt, .ods, .odp) und Textdateien (.txt).'@de)));
-  });
+    if($type != "application/pdf" && $type.split("/", false, -1)[0] != "image", throw(#('The archive takes only PDF files, images, files of Word, Excel and PowerPoint (.docx, .xlsx, .pptx), of OpenDocument (.odt, .ods, .odp), text files (.txt), and electronic invoices (XRechnung, .xml).'@en, 'Das Archiv nimmt nur PDF-Dateien, Bilder, Dateien von Word, Excel und PowerPoint (.docx, .xlsx, .pptx), von OpenDocument (.odt, .ods, .odp), Textdateien (.txt) und elektronische Rechnungen (XRechnung, .xml).'@de)));
+  }));
 }]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusNeedsPdf">
+						<label>
+							<en>Whether a PDF file is to be made of a file</en>
+							<de>Ob aus einer Datei eine PDF-Datei zu machen ist</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Whether a file becomes the original of a document, of which a PDF file is made before it is read: an office or text file (<code>scriniariusIsOfficeFile</code>) or an electronic invoice in XML (<code>invoiceIsXml</code>).</p>]]></en>
+							<de><![CDATA[<p>Ob eine Datei das Original eines Dokuments wird, aus dem vor dem Lesen eine PDF-Datei gemacht wird: eine Office- oder Textdatei (<code>scriniariusIsOfficeFile</code>) oder eine elektronische Rechnung in XML (<code>invoiceIsXml</code>).</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="file"
+								mandatory="true"
+								type="tl.core:Binary"
+							>
+								<description>
+									<en>The file.</en>
+									<de>Die Datei.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[invoiceIsXml($file) || scriniariusIsOfficeFile($file)]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusOriginalFile">
+						<label>
+							<en>Original to be kept</en>
+							<de>Aufzubewahrendes Original</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>A file <code>scriniariusNeedsPdf</code> accepts as it is kept as the original of a document: with its content unchanged, the content type it really has, and the extension of that type.</p>]]></en>
+							<de><![CDATA[<p>Eine Datei, die <code>scriniariusNeedsPdf</code> annimmt, so wie sie als Original eines Dokuments aufbewahrt wird: mit unverändertem Inhalt, dem Inhaltstyp, den sie wirklich hat, und der Endung dieses Typs.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="file"
+								mandatory="true"
+								type="tl.core:Binary"
+							>
+								<description>
+									<en>The file.</en>
+									<de>Die Datei.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[if(invoiceIsXml($file), invoiceOriginal($file), scriniariusOfficeFile($file))]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusInvoicePdf">
+						<label>
+							<en>Readable PDF file of an electronic invoice</en>
+							<de>Lesbare PDF-Datei einer elektronischen Rechnung</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Makes the PDF file of an electronic invoice in XML, in the language of the user. The result is a dictionary with the <code>file</code>, or with the <code>error</code>, why there is none. Nothing the invoice refers to is loaded.</p>]]></en>
+							<de><![CDATA[<p>Macht die PDF-Datei einer elektronischen Rechnung in XML, in der Sprache des Nutzers. Das Ergebnis ist ein Wörterbuch mit der Datei als <code>file</code> oder mit dem Grund, warum es keine gibt, als <code>error</code>. Nichts, worauf die Rechnung verweist, wird geladen.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="original"
+								mandatory="true"
+								type="tl.core:Binary"
+							>
+								<description>
+									<en>The original, a file invoiceIsXml accepts.</en>
+									<de>Das Original, eine Datei, die invoiceIsXml annimmt.</de>
+								</description>
+							</parameter>
+							<parameter name="name"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The name of the PDF file.</en>
+									<de>Der Name der PDF-Datei.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[try({
+  "file": pdfFile(
+    html: invoicePage($original),
+    name: $name,
+    pageSize: "A4",
+    offline: true)
+}, message -> { "error": toString($message) })]]></implementation>
 					</configured-script>
 
 					<configured-script name="scriniariusAddFile">
@@ -430,8 +513,8 @@
 							<de>Datei als Dokument hinzufügen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Creates a pending document with the given file, a PDF, an image, an office or a text file, and answers it. The language model reads it in the background after the transaction; before that, a PDF file is made of an office or text file, which is kept as the original of the document. If the area already has exactly this file, nothing is created: the answer is the document it has, which gets the given dossier as a further one.</p>]]></en>
-							<de><![CDATA[<p>Legt ein ausstehendes Dokument mit der gegebenen Datei an, einem PDF, einem Bild, einer Office- oder einer Textdatei, und liefert es. Das Sprachmodell liest es nach der Transaktion im Hintergrund; vorher wird aus einer Office- oder Textdatei eine PDF-Datei gemacht, und sie selbst bleibt als Original des Dokuments erhalten. Hat der Bereich genau diese Datei schon, wird nichts angelegt: Die Antwort ist das vorhandene Dokument, das die gegebene Akte als weitere bekommt.</p>]]></de>
+							<en><![CDATA[<p>Creates a pending document with the given file, a PDF, an image, an office or a text file or an electronic invoice in XML, and answers it. The language model reads it in the background after the transaction; before that, a PDF file is made of an office or text file or an electronic invoice, which is kept as the original of the document. If the area already has exactly this file, nothing is created: the answer is the document it has, which gets the given dossier as a further one.</p>]]></en>
+							<de><![CDATA[<p>Legt ein ausstehendes Dokument mit der gegebenen Datei an, einem PDF, einem Bild, einer Office- oder einer Textdatei oder einer elektronischen Rechnung in XML, und liefert es. Das Sprachmodell liest es nach der Transaktion im Hintergrund; vorher wird aus einer Office- oder Textdatei oder einer elektronischen Rechnung eine PDF-Datei gemacht, und sie selbst bleibt als Original des Dokuments erhalten. Hat der Bereich genau diese Datei schon, wird nichts angelegt: Die Antwort ist das vorhandene Dokument, das die gegebene Akte als weitere bekommt.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="area"
@@ -490,8 +573,8 @@
     $doc.set(`scriniarius:Document#area`, $area);
     if(!$byUser, $doc.set(`scriniarius:Document#owner`, null));
     $doc.set(`scriniarius:Document#name`, regex("\\.[A-Za-z0-9]{1,8}$").regexReplace($name, ""));
-    if(scriniariusIsOfficeFile($file),
-      $doc.set(`scriniarius:Document#original`, scriniariusOfficeFile($file)),
+    if(scriniariusNeedsPdf($file),
+      $doc.set(`scriniarius:Document#original`, scriniariusOriginalFile($file)),
       $doc.set(`scriniarius:Document#file`, $file));
     $doc.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint($file));
     $doc.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
@@ -507,8 +590,8 @@
 							<de>Datei eines Dokuments ersetzen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Gives a document another file. An office or text file becomes its original, and the document waits to have a PDF file made of it and to be read. A PDF file or an image becomes its file, and a former original is removed; it is read only if the document had no file yet. The file has to be of a type the archive takes (<code>scriniariusCheckFile</code>).</p>]]></en>
-							<de><![CDATA[<p>Gibt einem Dokument eine andere Datei. Eine Office- oder Textdatei wird sein Original, und das Dokument wartet darauf, dass eine PDF-Datei daraus gemacht und es gelesen wird. Eine PDF-Datei oder ein Bild wird seine Datei, und ein bisheriges Original wird entfernt; gelesen wird sie nur, wenn das Dokument noch keine Datei hatte. Die Datei muss von einem Typ sein, den das Archiv nimmt (<code>scriniariusCheckFile</code>).</p>]]></de>
+							<en><![CDATA[<p>Gives a document another file. An office or text file or an electronic invoice in XML becomes its original, and the document waits to have a PDF file made of it and to be read. A PDF file or an image becomes its file, and a former original is removed; it is read only if the document had no file yet. The file has to be of a type the archive takes (<code>scriniariusCheckFile</code>).</p>]]></en>
+							<de><![CDATA[<p>Gibt einem Dokument eine andere Datei. Eine Office- oder Textdatei oder eine elektronische Rechnung in XML wird sein Original, und das Dokument wartet darauf, dass eine PDF-Datei daraus gemacht und es gelesen wird. Eine PDF-Datei oder ein Bild wird seine Datei, und ein bisheriges Original wird entfernt; gelesen wird sie nur, wenn das Dokument noch keine Datei hatte. Die Datei muss von einem Typ sein, den das Archiv nimmt (<code>scriniariusCheckFile</code>).</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -533,8 +616,8 @@
 						<implementation><![CDATA[{
   scriniariusCheckFile($file);
   $document.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint($file));
-  if(scriniariusIsOfficeFile($file), {
-    $document.set(`scriniarius:Document#original`, scriniariusOfficeFile($file));
+  if(scriniariusNeedsPdf($file), {
+    $document.set(`scriniarius:Document#original`, scriniariusOriginalFile($file));
     $document.set(`scriniarius:Document#file`, null);
     scriniariusReadAgain($document);
   }, {
@@ -544,6 +627,7 @@
     $document.set(`scriniarius:Document#original`, null);
     if($unread, scriniariusReadAgain($document));
   });
+  scriniariusCheckInvoiceData($document);
   $document;
 }]]></implementation>
 					</configured-script>
@@ -593,7 +677,7 @@
   if(!scriniariusPagesSummary($arrangement)["changed"], [$document], {
     files = scriniariusPagesArrange($file, $arrangement);
     $document.set(`scriniarius:Document#file`, $files[0]);
-    /* A document made of an office file is recognized by its original, which stays as it is. */
+    /* A document made of another file is recognized by its original, which stays as it is. */
     $document.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint(scriniariusAddedFile($document)));
     if($files.size() > 1, scriniariusReadAgain($document));
     concat([$document], count(1, $files.size()).map(i -> {
@@ -654,8 +738,8 @@
 							<de>Dokument beschreiben</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The first step of the filing: lets the language model read the file of a document, without any list of the archive. The result is a dictionary describing the document: its title, date, kind, sender (who it comes from, as written on it) and the address of the sender, amount, currency, numbers, dates, a summary and its text. Nothing is stored; <code>scriniariusAssign</code> decides from this description where the document belongs.</p>]]></en>
-							<de><![CDATA[<p>Der erste Schritt der Ablage: Lässt das Sprachmodell die Datei eines Dokuments lesen, ohne eine Liste aus dem Archiv. Das Ergebnis ist ein Wörterbuch, das das Dokument beschreibt: Titel, Datum, Art, Absender (von wem es kommt, so wie es auf dem Dokument steht) und dessen Anschrift, Betrag, Währung, Nummern, Termine, eine Zusammenfassung und den Text. Gespeichert wird nichts; <code>scriniariusAssign</code> entscheidet anhand dieser Beschreibung, wohin das Dokument gehört.</p>]]></de>
+							<en><![CDATA[<p>The first step of the filing: lets the language model read the file of a document, without any list of the archive. The result is a dictionary describing the document: its title, date, kind, sender (who it comes from, as written on it) and the address of the sender, amount, currency, numbers, dates, a summary and its text. <code>unread</code> are the dates that could not be read, each with its <code>name</code> and a <code>text</code>. Nothing is stored; <code>scriniariusAssign</code> decides from this description where the document belongs.</p>]]></en>
+							<de><![CDATA[<p>Der erste Schritt der Ablage: Lässt das Sprachmodell die Datei eines Dokuments lesen, ohne eine Liste aus dem Archiv. Das Ergebnis ist ein Wörterbuch, das das Dokument beschreibt: Titel, Datum, Art, Absender (von wem es kommt, so wie es auf dem Dokument steht) und dessen Anschrift, Betrag, Währung, Nummern, Termine, eine Zusammenfassung und den Text. <code>unread</code> sind die Datumsangaben, die sich nicht lesen ließen, jede mit ihrem <code>name</code> und einem <code>text</code>. Gespeichert wird nichts; <code>scriniariusAssign</code> entscheidet anhand dieser Beschreibung, wohin das Dokument gehört.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -769,7 +853,7 @@
     { "name": "expiryDate", "label": #('Expires'@en, 'Läuft ab'@de) },
     { "name": "keepUntil", "label": #('Keep until'@en, 'Aufbewahren bis'@de) }
   ].filter(entry -> $stated($entry["name"]) != null && $date($entry["name"]) == null)
-    .map(entry -> toString($entry["label"]) + ": " + $stated($entry["name"]));
+    .map(entry -> { "name": $entry["name"], "text": toString($entry["label"]) + ": " + $stated($entry["name"]) });
   {
     "title": $described["title"],
     "documentDate": $date("documentDate"),
@@ -785,7 +869,7 @@
     "keepUntil": $date("keepUntil"),
     "summary": $stated("summary"),
     "text": $text,
-    "hint": if($unread.isEmpty(), null, $unread.join(", "))
+    "unread": $unread
   };
 }]]></implementation>
 					</configured-script>
@@ -1328,14 +1412,268 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 }]]></implementation>
 					</configured-script>
 
+					<configured-script name="scriniariusInvoiceValues">
+						<label>
+							<en>Values of a document from its invoice data</en>
+							<de>Werte eines Dokuments aus seinen Rechnungsdaten</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>What the data of an electronic invoice says about its document, in the words of <code>scriniariusDescribe</code>: <code>sender</code>, <code>senderAddress</code>, <code>documentDate</code>, <code>amount</code>, <code>currency</code>, <code>dueDate</code>, and as <code>numbers</code> those of the invoice and of the customer. <code>references</code> are the numbers of what the invoice refers to. The data is in the original of the document, an electronic invoice in XML, or in its PDF file (ZUGFeRD, Factur-X). What it does not state is <code>null</code>. The result is nothing, if there is no data, or if it is damaged.</p><p>The amount is what is still to be paid, or the total with taxes if nothing is, since the invoice is paid already. That of a credit note is positive as well, as the data states it.</p>]]></en>
+							<de><![CDATA[<p>Was die Daten einer elektronischen Rechnung über ihr Dokument sagen, in den Worten von <code>scriniariusDescribe</code>: <code>sender</code>, <code>senderAddress</code>, <code>documentDate</code>, <code>amount</code>, <code>currency</code>, <code>dueDate</code> und als <code>numbers</code> die der Rechnung und des Kunden. <code>references</code> sind die Nummern dessen, worauf sich die Rechnung bezieht. Die Daten stehen im Original des Dokuments, einer elektronischen Rechnung in XML, oder in seiner PDF-Datei (ZUGFeRD, Factur-X). Was sie nicht nennen, ist <code>null</code>. Das Ergebnis ist nichts, wenn es keine Daten gibt oder sie beschädigt sind.</p><p>Der Betrag ist der noch zu zahlende oder, wenn nichts mehr zu zahlen ist, weil die Rechnung schon bezahlt ist, der Gesamtbetrag mit Steuern. Auch der einer Gutschrift ist positiv, so wie ihn die Daten nennen.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  file = scriniariusAddedFile($document);
+  invoice = if($file == null, null, try(invoiceRead($file), message -> null));
+  if($invoice == null, null, {
+    /* Nobody has names and numbers this long: what is longer is none, and could not be stored. */
+    short = text -> if($text == null, null, {
+      line = regex("\\s+").regexReplace($text, " ").trim();
+      if($line == "" || $line.length() > 200, null, $line);
+    });
+    issuer = if($invoice["selfBilled"], $invoice["buyer"], $invoice["seller"]);
+    address = if($issuer == null, null, $issuer["address"]);
+    /* A country alone, as some profiles have it, is no address. It is named if the letter goes abroad. */
+    buyer = $invoice["buyer"];
+    home = if($buyer == null || $buyer["address"] == null, null, $buyer["address"]["country"]);
+    town = if($address == null, null, $short([$address["postcode"], $address["city"]].filter(part -> $part != null).join(" ")));
+    totals = $invoice["totals"];
+    due = $totals["due"];
+    gross = $totals["gross"];
+    currency = $short($invoice["currency"]);
+    customer = if($invoice["selfBilled"] || $buyer == null, null, $short($buyer["number"]));
+    number = $short($invoice["number"]);
+    {
+      "sender": if($issuer == null, null, if($short($issuer["name"]) != null, $short($issuer["name"]), $short($issuer["tradingName"]))),
+      "senderAddress": if($town == null, null,
+        concat($address["lines"].map(line -> $short($line)), [$town,
+          if($home == null || $address["country"] == $home, null, invoiceCountry($address["country"]))])
+          .filter(line -> $line != null).join("\n")),
+      "documentDate": $invoice["issueDate"],
+      "amount": if($due == null || $due == 0 && $gross != null, $gross, $due),
+      "currency": if($currency == null || regex("^[A-Z]{3}$").regexSearch($currency).isEmpty(), null, $currency),
+      "dueDate": $invoice["payment"]["dueDate"],
+      "numbers": [
+        if($number == null, null, { "kind": if($invoice["creditNote"], "creditNote", "invoice"), "number": $number }),
+        if($customer == null, null, { "kind": "customer", "number": $customer })
+      ].filter(entry -> $entry != null),
+      "references": $invoice["references"].map(entry -> $short($entry["number"])).filter(text -> $text != null)
+    };
+  });
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusInvoiceNumberLabel">
+						<label>
+							<en>Name of a number of an electronic invoice</en>
+							<de>Name einer Nummer einer elektronischen Rechnung</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>What a number in the result of <code>scriniariusInvoiceValues</code> is called.</p>]]></en>
+							<de><![CDATA[<p>Wie eine Nummer im Ergebnis von <code>scriniariusInvoiceValues</code> heißt.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="kind"
+								mandatory="true"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The kind of number: invoice, creditNote or customer.</en>
+									<de>Die Art der Nummer: invoice, creditNote oder customer.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[if($kind == "customer", #('Customer number'@en, 'Kundennummer'@de),
+  if($kind == "creditNote", #('Credit note number'@en, 'Gutschriftsnummer'@de), #('Invoice number'@en, 'Rechnungsnummer'@de)))]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusWithInvoice">
+						<label>
+							<en>Description with the values of the invoice data</en>
+							<de>Beschreibung mit den Werten der Rechnungsdaten</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The description of a document (<code>scriniariusDescribe</code>) with the values the data of its electronic invoice states (<code>scriniariusInvoiceValues</code>) in the place of those the language model has read. What the data does not state stays as the model has read it, and so do its other numbers. A different number the model has read as the number of the invoice or of the customer is left out.</p>]]></en>
+							<de><![CDATA[<p>Die Beschreibung eines Dokuments (<code>scriniariusDescribe</code>) mit den Werten, die die Daten seiner elektronischen Rechnung nennen (<code>scriniariusInvoiceValues</code>), anstelle derer, die das Sprachmodell gelesen hat. Was die Daten nicht nennen, bleibt, wie das Modell es gelesen hat, ebenso dessen übrige Nummern. Eine abweichende Nummer, die das Modell als Nummer der Rechnung oder des Kunden gelesen hat, entfällt.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="description"
+								mandatory="true"
+							>
+								<description>
+									<en>The result of scriniariusDescribe.</en>
+									<de>Das Ergebnis von scriniariusDescribe.</de>
+								</description>
+							</parameter>
+							<parameter name="invoice"
+							>
+								<description>
+									<en>The result of scriniariusInvoiceValues. Without it, the description is the answer.</en>
+									<de>Das Ergebnis von scriniariusInvoiceValues. Ohne es ist die Beschreibung die Antwort.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[if($invoice == null, $description, {
+  value = name -> if($invoice[$name] != null, $invoice[$name], $description[$name]);
+
+  same = a -> b -> scriniariusHasNumber($a, $b) && scriniariusHasNumber($b, $a);
+  exact = $invoice["numbers"];
+  read = if($description["numbers"] == null, [], $description["numbers"]);
+  /* What the model may call the number of the invoice or of the customer. */
+  called = {
+    "invoice": regex("(?i)^((rechnungs?|invoice|re?)[-. ]*(nr|no|nummer|number)\\b|(rechnung|invoice)$)"),
+    "creditNote": regex("(?i)^((gutschrifts?|credit ?note|rechnungskorrektur|beleg)[-. ]*(nr|no|nummer|number)\\b|(gutschrift|credit ?note)$)"),
+    "customer": regex("(?i)^((kunden?|customer|client|kd)[-. ]*(nr|no|nummer|number)\\b|(kunde|customer)$)")
+  };
+  misread = entry -> $entry["label"] != null && !$exact.filter(own -> !$called[$own["kind"]].regexSearch($entry["label"]).isEmpty()).isEmpty()
+    && $invoice["references"].filter(number -> $same($number, $entry["number"])).isEmpty();
+  numbers = concat(
+    $exact.map(own -> {
+      stated = $read.filter(entry -> $same($entry["number"], $own["number"])).firstElement();
+      {
+        "label": if($stated != null && scriniariusStated($stated["label"]) != null, $stated["label"], toString(scriniariusInvoiceNumberLabel($own["kind"]))),
+        "number": $own["number"]
+      };
+    }),
+    $read.filter(entry -> $exact.filter(own -> $same($entry["number"], $own["number"])).isEmpty() && !$misread($entry)));
+
+  {
+    "title": $description["title"],
+    "documentDate": $value("documentDate"),
+    "kind": $description["kind"],
+    "sender": $value("sender"),
+    "senderAddress": $value("senderAddress"),
+    "amount": $value("amount"),
+    "currency": $value("currency"),
+    "numbers": $numbers,
+    "dueDate": $value("dueDate"),
+    "cancellationDate": $description["cancellationDate"],
+    "expiryDate": $description["expiryDate"],
+    "keepUntil": $description["keepUntil"],
+    "summary": $description["summary"],
+    "text": $description["text"],
+    "unread": $description["unread"].filter(entry -> $invoice[$entry["name"]] == null)
+  };
+})]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusInvoiceData">
+						<label>
+							<en>Invoice data to be remembered</en>
+							<de>Zu merkende Rechnungsdaten</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The result of <code>scriniariusInvoiceValues</code> as the text that is stored in <code>Document#invoiceData</code>, to tell later which values of the document come from the data (<code>scriniariusInvoiceNote</code>).</p>]]></en>
+							<de><![CDATA[<p>Das Ergebnis von <code>scriniariusInvoiceValues</code> als der Text, der in <code>Document#invoiceData</code> gespeichert wird, um später zu sagen, welche Werte des Dokuments aus den Daten stammen (<code>scriniariusInvoiceNote</code>).</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  invoice = scriniariusInvoiceValues($document);
+  if($invoice == null, null, toJson({
+    "sender": $invoice["sender"],
+    "documentDate": $invoice["documentDate"],
+    "amount": $invoice["amount"],
+    "currency": $invoice["currency"],
+    "dueDate": $invoice["dueDate"],
+    "numbers": $invoice["numbers"]
+  }));
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusCheckInvoiceData">
+						<label>
+							<en>Check the invoice data after a change of the file</en>
+							<de>Rechnungsdaten nach einer Änderung der Datei prüfen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Forgets the remembered data of the invoice (<code>Document#invoiceData</code>) if the file the document has now does not say the same: no value of the document was taken from it before it is read. Turning the pages leaves the data as it is.</p>]]></en>
+							<de><![CDATA[<p>Vergisst die gemerkten Daten der Rechnung (<code>Document#invoiceData</code>), wenn die Datei, die das Dokument nun hat, nicht dasselbe sagt: Bevor sie gelesen ist, stammt kein Wert des Dokuments aus ihr. Das Drehen von Seiten lässt die Daten, wie sie sind.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  stored = $document.get(`scriniarius:Document#invoiceData`);
+  if($stored != null && scriniariusInvoiceData($document) != $stored, $document.set(`scriniarius:Document#invoiceData`, null));
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusInvoiceNote">
+						<label>
+							<en>What a document has from its invoice data</en>
+							<de>Was ein Dokument aus seinen Rechnungsdaten hat</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Says in a sentence which values of a document come from the data of its electronic invoice. A value a person has changed since is not among them. Nothing, if there is none. The value of <code>Document#invoiceNote</code>.</p>]]></en>
+							<de><![CDATA[<p>Sagt in einem Satz, welche Werte eines Dokuments aus den Daten seiner elektronischen Rechnung stammen. Ein Wert, den eine Person seither geändert hat, ist nicht darunter. Nichts, wenn es keinen gibt. Der Wert von <code>Document#invoiceNote</code>.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  stored = $document.get(`scriniarius:Document#invoiceData`);
+  if($stored == null, null, {
+    invoice = parseJson($stored);
+    day = date -> if($date == null, null, dateFormat("yyyy-MM-dd").format($date));
+    numbers = $document.get(`scriniarius:Document#numbers`).map(n -> $n.get(`scriniarius:DocumentNumber#number`)).toSet();
+    values = concat([
+      { "label": #('Date'@en, 'Datum'@de), "exact": $invoice["documentDate"], "is": $day($document.get(`scriniarius:Document#documentDate`)) },
+      { "label": #('Amount'@en, 'Betrag'@de), "exact": $invoice["amount"], "is": $document.get(`scriniarius:Document#amount`) },
+      { "label": #('Currency'@en, 'Währung'@de), "exact": $invoice["currency"], "is": $document.get(`scriniarius:Document#currency`) },
+      { "label": #('Due'@en, 'Fällig'@de), "exact": $invoice["dueDate"], "is": $day($document.get(`scriniarius:Document#dueDate`)) }
+    ].filter(entry -> $entry["exact"] != null && $entry["exact"] == $entry["is"]).map(entry -> $entry["label"]),
+      $invoice["numbers"].filter(entry -> $numbers.containsElement($entry["number"])).map(entry -> scriniariusInvoiceNumberLabel($entry["kind"])));
+    if($values.isEmpty(), null, toString(if($invoice["sender"] == null,
+      #('Taken from the data of the invoice: {0}.'@en, 'Aus den Daten der Rechnung übernommen: {0}.'@de).fill($values.map(label -> toString($label)).join(", ")),
+      #('Taken from the data of the invoice by {1}: {0}.'@en, 'Aus den Daten der Rechnung von {1} übernommen: {0}.'@de).fill($values.map(label -> toString($label)).join(", "), $invoice["sender"]))));
+  });
+}]]></implementation>
+					</configured-script>
+
 					<configured-script name="scriniariusRead">
 						<label>
 							<en>Read a document</en>
 							<de>Dokument lesen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Lets the language model read a document in two steps: <code>scriniariusDescribe</code> reads its file, <code>scriniariusAssign</code> decides from that description on correspondent, tags and persons. The result is a dictionary describing the document: its title, date, kind, correspondent, persons, tags, amount, dates, a summary and its text. Nothing is stored; <code>scriniariusFile</code> stores the result. If a step fails, the result has the entry <code>error</code> with the message instead. Either result names the area the document was in when the reading began, so that <code>scriniariusFile</code> drops it if the document was moved in the meantime.</p>]]></en>
-							<de><![CDATA[<p>Lässt das Sprachmodell ein Dokument in zwei Schritten lesen: <code>scriniariusDescribe</code> liest seine Datei, <code>scriniariusAssign</code> entscheidet anhand dieser Beschreibung über Korrespondent, Schlagwörter und Personen. Das Ergebnis ist ein Wörterbuch, das das Dokument beschreibt: Titel, Datum, Art, Korrespondent, Personen, Schlagwörter, Betrag, Termine, eine Zusammenfassung und den Text. Gespeichert wird nichts; <code>scriniariusFile</code> speichert das Ergebnis. Schlägt ein Schritt fehl, hat das Ergebnis stattdessen den Eintrag <code>error</code> mit der Meldung. Jedes Ergebnis nennt den Bereich, in dem das Dokument zu Beginn der Lesung lag, sodass <code>scriniariusFile</code> es verwirft, wenn das Dokument inzwischen verschoben wurde.</p>]]></de>
+							<en><![CDATA[<p>Lets the language model read a document in two steps: <code>scriniariusDescribe</code> reads its file, <code>scriniariusAssign</code> decides from that description on correspondent, tags and persons. If the document has the data of an electronic invoice, its values replace those of the description in between (<code>scriniariusWithInvoice</code>), and <code>invoice</code> says so. The result is a dictionary describing the document: its title, date, kind, correspondent, persons, tags, amount, dates, a summary and its text. Nothing is stored; <code>scriniariusFile</code> stores the result. If a step fails, the result has the entry <code>error</code> with the message instead. Either result names the area the document was in when the reading began, so that <code>scriniariusFile</code> drops it if the document was moved in the meantime.</p>]]></en>
+							<de><![CDATA[<p>Lässt das Sprachmodell ein Dokument in zwei Schritten lesen: <code>scriniariusDescribe</code> liest seine Datei, <code>scriniariusAssign</code> entscheidet anhand dieser Beschreibung über Korrespondent, Schlagwörter und Personen. Hat das Dokument die Daten einer elektronischen Rechnung, ersetzen deren Werte dazwischen die der Beschreibung (<code>scriniariusWithInvoice</code>), und <code>invoice</code> sagt das. Das Ergebnis ist ein Wörterbuch, das das Dokument beschreibt: Titel, Datum, Art, Korrespondent, Personen, Schlagwörter, Betrag, Termine, eine Zusammenfassung und den Text. Gespeichert wird nichts; <code>scriniariusFile</code> speichert das Ergebnis. Schlägt ein Schritt fehl, hat das Ergebnis stattdessen den Eintrag <code>error</code> mit der Meldung. Jedes Ergebnis nennt den Bereich, in dem das Dokument zu Beginn der Lesung lag, sodass <code>scriniariusFile</code> es verwirft, wenn das Dokument inzwischen verschoben wurde.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -1351,14 +1689,17 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 						<implementation><![CDATA[{
   area = $document.get(`scriniarius:Document#area`);
   try({
-    description = scriniariusDescribe($document);
+    invoice = scriniariusInvoiceValues($document);
+    description = scriniariusWithInvoice(scriniariusDescribe($document), $invoice);
+    unread = $description["unread"].map(entry -> $entry["text"]);
     assignment = scriniariusAssign($area, $description);
     {
       "area": $area,
       "title": $description["title"],
       "documentDate": $description["documentDate"],
       "kind": $description["kind"],
-      "correspondent": $assignment["correspondent"],
+      /* The data names the sender, even if the language model sees none. */
+      "correspondent": if($assignment["correspondent"] == null && $invoice != null, $invoice["sender"], $assignment["correspondent"]),
       "correspondentAddress": $description["senderAddress"],
       "persons": $assignment["persons"],
       "tags": $assignment["tags"],
@@ -1371,7 +1712,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
       "keepUntil": $description["keepUntil"],
       "summary": $description["summary"],
       "text": $description["text"],
-      "hint": $description["hint"]
+      "invoice": $invoice != null,
+      "hint": if($unread.isEmpty(), null, $unread.join(", "))
     };
   }, message -> { "area": $area, "error": toString($message), "tooLarge": scriniariusIsTooLarge($message) });
 }]]></implementation>
@@ -1972,11 +2314,14 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
   area = $document.get(`scriniarius:Document#area`);
   day = date -> if($date == null, null, dateFormat("yyyy-MM-dd").format($date));
   kind = $document.get(`scriniarius:Document#kind`);
+  /* A document moved to another area has lost its correspondent, but the data of an electronic invoice names the sender. */
+  invoice = $document.get(`scriniarius:Document#invoiceData`);
+  correspondent = $document.get(`scriniarius:Document#correspondent`);
   description = {
     "title": $document.get(`scriniarius:Document#name`),
     "documentDate": $day($document.get(`scriniarius:Document#documentDate`)),
     "kind": if($kind == null, "other", $kind.get(`tl.model:TLClassifier#name`)),
-    "sender": label($document.get(`scriniarius:Document#correspondent`)),
+    "sender": if($correspondent == null && $invoice != null, parseJson($invoice)["sender"], label($correspondent)),
     "amount": $document.get(`scriniarius:Document#amount`),
     "currency": $document.get(`scriniarius:Document#currency`),
     "numbers": $document.get(`scriniarius:Document#numbers`)
@@ -1993,7 +2338,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
     assignment = scriniariusAssign($area, $description);
     {
       "area": $area,
-      "correspondent": $assignment["correspondent"],
+      /* The data names the sender, even if the language model sees none. */
+      "correspondent": if($assignment["correspondent"] == null && $invoice != null, $description["sender"], $assignment["correspondent"]),
       "persons": $assignment["persons"],
       "tags": $assignment["tags"],
       "title": $description["title"],
@@ -2086,6 +2432,9 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
   /* A reading from the stored text has no such entry: the numbers stay, also those a person has corrected.
      A document without any number is read, too; the empty list equals null. */
   if($reading.keySet().containsElement("numbers"), scriniariusStoreNumbers($document, $reading["numbers"]));
+  /* From the file the document has now, which a person may have replaced meanwhile. */
+  if($reading.keySet().containsElement("invoice"),
+    $document.set(`scriniarius:Document#invoiceData`, if($reading["invoice"] == true, scriniariusInvoiceData($document), null)));
   scriniariusPlace($document);
   $document.set(`scriniarius:Document#filingMessage`, $reading["hint"]);
   $document;

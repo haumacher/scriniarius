@@ -34,6 +34,19 @@ seines Eintrags im Eingang:
 Ein Sprachmodell kann sich irren. Sehen Sie nach, was wichtig ist, vor allem Beträge und Termine, und berichtigen Sie es mit
 *Bearbeiten*.
 
+### Werte einer elektronischen Rechnung
+
+Eine [elektronische Rechnung](doc:adding#elektronische-rechnungen) enthält ihre Werte als Daten, sie müssen also nicht von den Seiten
+abgelesen werden. Datum, Betrag, Währung, Fälligkeit, Absender, Rechnungsnummer und Kundennummer kommen von dort. Was die Daten nicht
+nennen, und alles andere, etwa Titel, Zusammenfassung und Schlagwörter, kommt vom Sprachmodell.
+
+- Das Feld *Elektronische Rechnung* am Dokument nennt die Werte, die aus den Daten stammen. Ein Wert, den Sie ändern, wird dort nicht
+  mehr genannt.
+- Der Betrag ist der, der noch zu zahlen ist. Ist die Rechnung schon bezahlt, ist es der Gesamtbetrag mit Steuern.
+- Der Betrag einer Gutschrift ist nicht negativ. Dass Sie Geld bekommen, sagt das Dokument, nicht der Betrag.
+- Um die Werte einer Rechnung, die Sie früher hinzugefügt haben, aus ihren Daten zu übernehmen, wählen Sie
+  [*Erneut lesen*](doc:filing#erneut-lesen).
+
 ## Was gerade gelesen wird
 
 Gelesen wird immer nur ein Dokument, das am längsten wartende zuerst. Über dem *Eingang* steht, welches es ist und wie viele

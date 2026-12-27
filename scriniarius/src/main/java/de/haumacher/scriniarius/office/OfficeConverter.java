@@ -193,7 +193,8 @@ public class OfficeConverter {
 		return name.replaceAll("\\p{Cntrl}", "?");
 	}
 
-	private static String pdfName(String name) {
+	/** The name of the PDF file made of a file with the given name. */
+	public static String pdfName(String name) {
 		int dot = name.lastIndexOf('.');
 		return (dot > 0 ? name.substring(0, dot) : name) + ".pdf";
 	}

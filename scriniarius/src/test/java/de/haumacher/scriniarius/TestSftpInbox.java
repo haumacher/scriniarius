@@ -80,6 +80,7 @@ import com.top_logic.util.Resources;
 import com.top_logic.util.TLContextManager;
 import com.top_logic.util.error.TopLogicException;
 
+import de.haumacher.scriniarius.invoice.InvoiceSamples;
 import de.haumacher.scriniarius.office.OfficeSamples;
 import de.haumacher.scriniarius.sftp.AccessKeyCheck;
 import de.haumacher.scriniarius.sftp.AccessNameCheck;
@@ -526,9 +527,10 @@ public class TestSftpInbox extends BasicTestCase {
 				put(sftp, "/letter.docx.part", letter);
 				sftp.rename("/letter.docx.part", "/letter.docx");
 				put(sftp, "/notes.txt", "Größe".getBytes(StandardCharsets.UTF_8));
+				put(sftp, "/bill.xml", InvoiceSamples.content(InvoiceSamples.UBL));
 				assertFailure(SftpConstants.SSH_FX_FAILURE, FilingFixture.REFUSED, () -> put(sftp, "/~$letter.docx", new byte[160]));
 			}
-			assertEquals(List.of("letter.docx", "notes.txt"), eval(_anna,
+			assertEquals(List.of("bill.xml", "letter.docx", "notes.txt"), eval(_anna,
 				"all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#original`).label()).toList().sort()"));
 			// With this program.
 			FilingFixture.awaitRead();

@@ -43,6 +43,17 @@ inbox:
 
 A language model can be wrong. Look over what matters, amounts and dates above all, and correct it with *Edit*.
 
+### Values of an electronic invoice
+
+An [electronic invoice](doc:adding#electronic-invoices) contains its values as data, so they need not be read from the pages. Date,
+amount, currency, due date, sender, invoice number and customer number come from there. What the data does not say, and
+everything else, such as title, summary and tags, comes from the language model.
+
+- The field *Electronic invoice* of the document names the values that come from the data. A value you change is no longer named there.
+- The amount is what is still to be paid. If the invoice is paid already, it is the total with taxes.
+- The amount of a credit note is not negative. That you get the money is said by the document, not by the amount.
+- To take the values of an invoice you added earlier from its data, choose [*Read again*](doc:filing#reading-again).
+
 ## No dossier was found
 
 If more documents of this kind will come, create a dossier for them: select the document and press *New dossier*.
