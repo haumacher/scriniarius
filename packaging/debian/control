@@ -4,7 +4,7 @@ Architecture: all
 Section: web
 Priority: optional
 Depends: tomcat10 (>= 10.1), java21-runtime-headless
-Recommends: sane-utils, sane-airscan
+Recommends: sane-utils, sane-airscan, libreoffice-writer-nogui, libreoffice-calc-nogui, libreoffice-impress-nogui
 Maintainer: Bernhard Haumacher <haui@haumacher.de>
 Homepage: https://github.com/haumacher/scriniarius
 Installed-Size: @SIZE@
@@ -17,4 +17,5 @@ Description: document management system with automatic filing
  keeps its H2 database, documents and secrets in /var/lib/scriniarius. Settings
  are in /etc/scriniarius/context.xml, the log (with the generated initial
  password of root) in /var/log/scriniarius. Scanning with a network or USB
- scanner uses the recommended SANE packages.
+ scanner uses the recommended SANE packages; office files are turned into PDF
+ files by the recommended LibreOffice packages.

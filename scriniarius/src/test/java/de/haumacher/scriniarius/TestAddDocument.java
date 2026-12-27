@@ -126,7 +126,7 @@ public class TestAddDocument extends BasicTestCase {
 		assertEquals(List.of(), documents("$d"));
 	}
 
-	/** Only a PDF or an image becomes a document. */
+	/** A PDF file named like a text is none of the files that become documents. */
 	public void testOtherType() throws Exception {
 		String answer = add(Map.of("file", file("notes.txt", "Seven")));
 

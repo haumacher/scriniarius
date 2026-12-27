@@ -1,5 +1,5 @@
 ---
-description: Scanning and uploading documents, a stack as one document or each sheet as its own, adding a page, and adding into a dossier.
+description: Scanning and uploading documents, Word, Excel and text files, a stack as one document or each sheet as its own, adding a page, and adding into a dossier.
 order: 10
 ---
 
@@ -10,9 +10,24 @@ You add documents on the pages *Inbox* and *Dossiers*. Each new document is read
 
 ## Uploading
 
-Press *Upload* and choose one or more files: PDF files and pictures. Each file becomes a document.
+Press *Upload* and choose one or more files. Each file becomes a document. These files are accepted:
+
+- PDF files and pictures
+- files of Word, Excel and PowerPoint: `.docx`, `.xlsx`, `.pptx`
+- files of LibreOffice: `.odt`, `.ods`, `.odp`
+- text files: `.txt`
 
 A file that is already there is not added a second time. A message names the document that has it.
+
+### Office and text files
+
+A PDF file is made of an office or text file before it is read. You see that in the *Preview*, and the search finds it like
+any other document. The original is kept unchanged, see [The original file](doc:documents#the-original-file).
+
+- Macros are not run, and pictures and tables that are only linked in the file are missing in the PDF file.
+- If no PDF file can be made, the document says why. A file with a password, for example, has to be saved without it and added
+  again.
+- If a message says that LibreOffice is missing on the server, ask your administrator.
 
 ## Scanning
 

@@ -218,15 +218,20 @@ public class TestReading extends BasicTestCase {
 	}
 
 	private static BinaryData threePages() throws IOException {
+		return BinaryDataFactory.createBinaryData(pages(3), "application/pdf", "scan.pdf");
+	}
+
+	/** A PDF file with the given number of pages. */
+	static byte[] pages(int count) throws IOException {
 		ByteArrayOutputStream result = new ByteArrayOutputStream();
 		try (PDDocument all = new PDDocument();
 				PDDocument one = Loader.loadPDF(FilingFixture.pdf("A letter"))) {
-			for (int n = 0; n < 3; n++) {
+			for (int n = 0; n < count; n++) {
 				all.importPage(one.getPage(0));
 			}
 			all.save(result);
 		}
-		return BinaryDataFactory.createBinaryData(result.toByteArray(), "application/pdf", "scan.pdf");
+		return result.toByteArray();
 	}
 
 	/** What a document was read for before it changed is dropped: it is read once more. */
@@ -238,7 +243,7 @@ public class TestReading extends BasicTestCase {
 		block.awaitReached();
 		change("""
 			doc -> {
-			  $doc.set(`scriniarius:Document#file`, binary(name: "scan.txt", data: "Two pages", contentType: "text/plain", encoding: "utf-8"));
+			  $doc.set(`scriniarius:Document#file`, binary(name: "scan.log", data: "Two pages", contentType: "text/plain", encoding: "utf-8"));
 			  scriniariusReadAgain($doc);
 			}""", document);
 		block.release();

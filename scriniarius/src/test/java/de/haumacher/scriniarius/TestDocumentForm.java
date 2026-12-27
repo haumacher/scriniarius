@@ -16,7 +16,6 @@ import com.top_logic.layout.view.ViewLoader;
 import com.top_logic.layout.view.element.FieldElement;
 import com.top_logic.layout.view.element.FormElement;
 import com.top_logic.model.TLObject;
-import com.top_logic.model.TLStructuredTypePart;
 import com.top_logic.model.annotate.DynamicVisibility;
 import com.top_logic.model.form.definition.FormVisibility;
 import com.top_logic.util.TLContextManager;
@@ -43,12 +42,12 @@ public class TestDocumentForm extends BasicTestCase {
 		FilingFixture.clearArchive();
 	}
 
-	/** Without values, only the fields whose gap matters are shown; while editing, all but the original of a duplicate. */
+	/** Without values, only the fields whose gap matters are shown; while editing, all but the original of a duplicate and an original file. */
 	public void testEmptyDocument() throws Exception {
 		TLObject document = document("");
 
 		assertEquals(ALWAYS, without(shown(document, false), FILLED));
-		assertEquals(without(fields(), List.of("duplicateOf")), shown(document, true));
+		assertEquals(without(fields(), List.of("duplicateOf", "original")), shown(document, true));
 	}
 
 	/** Each value brings its field, in the order of the form. */
@@ -67,7 +66,28 @@ public class TestDocumentForm extends BasicTestCase {
 
 		assertEquals(List.of("name", "kind", "correspondent", "documentDate", "amount", "currency", "dueDate", "dossiers",
 			"tags", "summary", "numbers", "duplicateOf"), without(shown(document, false), FILLED, List.of("owner")));
-		assertEquals(fields(), shown(document, true));
+		assertEquals(without(fields(), List.of("original")), shown(document, true));
+	}
+
+	/** Of a document made of an office file, only the original can be replaced; the PDF file is made of it. */
+	public void testOriginal() throws Exception {
+		String original = "$d.set(`scriniarius:Document#original`, binary(name: 'a.txt', data: 'A', contentType: 'text/plain', encoding: 'utf-8'));";
+		TLObject waiting = document(original);
+		assertTrue(shown(waiting, false).contains("original"));
+		assertFalse(shown(waiting, false).contains("file"));
+		assertTrue(shown(waiting, true).contains("original"));
+		assertFalse(shown(waiting, true).contains("file"));
+
+		TLObject converted = document(original
+			+ "$d.set(`scriniarius:Document#file`, binary(name: 'a.pdf', data: 'A', contentType: 'application/pdf', encoding: 'utf-8'));");
+		assertTrue(shown(converted, false).containsAll(List.of("file", "original")));
+		assertEquals(FormVisibility.READ_ONLY, mode(converted, "file", true));
+		assertEquals(FormVisibility.DEFAULT, mode(converted, "original", true));
+	}
+
+	private FormVisibility mode(TLObject document, String field, boolean editing) {
+		return TLContextManager.inPersonContext(_user,
+			() -> DynamicVisibility.mode(document, document.tType().getPartOrFail(field), editing));
 	}
 
 	/** A currency says nothing without an amount; an amount of zero is one. */
@@ -97,9 +117,7 @@ public class TestDocumentForm extends BasicTestCase {
 	private List<String> shown(TLObject document, boolean editing) throws Exception {
 		List<String> result = new ArrayList<>();
 		for (String field : fields()) {
-			TLStructuredTypePart attribute = document.tType().getPartOrFail(field);
-			FormVisibility mode =
-				TLContextManager.inPersonContext(_user, () -> DynamicVisibility.mode(document, attribute, editing));
+			FormVisibility mode = mode(document, field, editing);
 			if (mode != FormVisibility.HIDDEN) {
 				assertTrue(field + ": " + mode, mode == FormVisibility.DEFAULT);
 				result.add(field);

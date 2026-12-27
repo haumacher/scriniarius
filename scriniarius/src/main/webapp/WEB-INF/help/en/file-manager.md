@@ -29,7 +29,7 @@ You need a token for changing.
 
 | What you do | What happens |
 |---|---|
-| Put a PDF file or a picture into *Inbox* | It is read and [filed](doc:filing). It then disappears from the folder and is found in its dossier. |
+| Put a [file](doc:adding#uploading), such as a PDF file, a picture or a Word file, into *Inbox* | It is read and [filed](doc:filing). It then disappears from the folder and is found in its dossier. |
 | Put a file into a dossier | It becomes a document of this dossier. It is read, but stays where you put it. |
 | Move a document to another dossier | It changes the dossier. |
 | Move a document to *Inbox* | It leaves its dossiers and is filed anew. |
@@ -38,6 +38,10 @@ You need a token for changing.
 | Create or rename a folder | You create or rename a dossier. |
 | Delete a document | If it is in other dossiers too, it only leaves this one. In its last dossier or in *Inbox* **it is deleted for good**. |
 | Delete a folder | Works only with an empty dossier. |
+
+Of a Word file and other [office and text files](doc:adding#office-and-text-files), you see the PDF file that was made of it. Until
+that is there, and if none could be made, you see the original. If you save such a file again under its old name, the new file
+replaces the original, and the document is read again. A PDF file in its place removes the original.
 
 Nothing can be moved to another area here. Use *Move to another area* at the [document](doc:areas#moving-a-document) instead.
 

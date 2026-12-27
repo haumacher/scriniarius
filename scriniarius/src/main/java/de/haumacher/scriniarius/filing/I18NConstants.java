@@ -18,6 +18,12 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey TX_READING;
 
 	/**
+	 * @en Turned the file of the document into a PDF file.
+	 * @de Datei des Dokuments in eine PDF-Datei umgewandelt.
+	 */
+	public static ResKey TX_CONVERTED;
+
+	/**
 	 * @en Filed document.
 	 * @de Dokument abgelegt.
 	 */
@@ -30,8 +36,8 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey TX_NUMBERS;
 
 	/**
-	 * @en Whether the language model answers has changed.
-	 * @de Ob das Sprachmodell antwortet, hat sich geändert.
+	 * @en What the documents wait for has changed.
+	 * @de Worauf die Dokumente warten, hat sich geändert.
 	 */
 	public static ResKey TX_PROBLEM;
 

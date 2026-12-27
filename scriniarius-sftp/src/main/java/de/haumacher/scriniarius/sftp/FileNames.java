@@ -28,19 +28,19 @@ final class FileNames {
 	}
 
 	/**
-	 * The given name, with the extension that fits to the content if the name has none that tells a
-	 * type.
+	 * The given name without the extension of a temporary name, with the extension that fits to the
+	 * content if the name has none that tells a type.
 	 */
 	static String withExtension(String name, byte[] content) {
 		if (hasKnownType(name)) {
 			return name;
 		}
-		String extension = extension(content);
-		if (extension == null) {
-			return name;
-		}
 		String result = TEMPORARY.matcher(name).replaceFirst("");
-		return hasKnownType(result) ? result : result + extension;
+		if (hasKnownType(result)) {
+			return result;
+		}
+		String extension = extension(content);
+		return extension == null ? name : result + extension;
 	}
 
 	private static boolean hasKnownType(String name) {

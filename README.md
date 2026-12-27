@@ -12,6 +12,8 @@ a contract.
 
 - **Scan and upload.** One page, a whole stack from a document feeder as one document, or a pile of
   separate papers in one go.
+- **Keep office files, too.** Files of Word, Excel, PowerPoint and LibreOffice and text files are read and found like
+  scans, and the original stays as it is.
 - **Put pages right.** Turn, move or delete the pages of a document, or make several documents of one.
 - **Find things again.** The search looks at what a document says, not only at its title: by words and,
   with the language model for the search installed, by meaning.
@@ -91,12 +93,24 @@ document begin and finishes the one being read; it holds for everyone, also afte
 If the language model does not answer, a message says so and the documents wait. The reading tries again by itself, at growing
 intervals; *Resume* tries at once. Administrators also see the reason and get to the page with the keys by *Set up language model*.
 
+## Office and text files
+
+Besides PDF files and images, a document can be a file of Word, Excel or PowerPoint (`.docx`, `.xlsx`, `.pptx`), of
+OpenDocument (`.odt`, `.ods`, `.odp`) or a text file (`.txt`), however it gets into the archive. Before it is read, LibreOffice on the
+server makes a PDF file of it. This is what the preview, the search, *Download* and the file manager use; the
+original stays unchanged at the document, *More - Download original file*. If no PDF file can be made, because of a password for example,
+the document is marked as failed with the reason and keeps its original.
+
+These files come from others. LibreOffice gets a cleaned copy: macros are not run, and nothing the file links to
+is loaded, neither from the server nor from the network. Without LibreOffice on the server, these files are refused; see
+[doc/debian.md](doc/debian.md#office-files). Older formats (`.doc`, `.xls`, `.ppt`) and files with macros (`.docm`) are not taken.
+
 ## Connecting another assistant
 
 An assistant such as Claude Code can work with the archive over MCP, with your rights. In your
 settings, choose *Connected applications - Connect an assistant* and what it may do: *Read only*, or *Read and change*.
 Then the command that connects Claude Code is shown, this one time. The access is in the same list, where you revoke it.
-With *Read and change*, the assistant can also add documents: tell it which PDF files or images of your computer
+With *Read and change*, the assistant can also add documents: tell it which files of your computer
 belong into the archive. It sends each file to an address that is valid once (`prepare_upload`) and has a document made of it
 (`add_document`), which is read and filed like one you have uploaded yourself, or stays in the dossier you name. The
 content of the file does not pass through the assistant's language model.
@@ -155,7 +169,7 @@ can store nothing more.
 
 Scriniarius takes the attachments of e-mails from a folder of a mailbox (IMAP): moving a mail there is enough. The
 administrator sets up the mailbox in *Administration - Access control - Mailboxes*, with its server, login name,
-password, folder and the area the documents go to. Every few minutes the PDF files and pictures attached to the
+password, folder and the area the documents go to. Every few minutes the files attached to the
 mails in the folder arrive in the inbox of that area and are filed. The mails are then moved to the
 subfolder *Processed*, or *Not taken* if they had nothing to take; none is ever deleted. The password is stored
 encrypted and never shown; [doc/debian.md](doc/debian.md#mailboxes) says where its key is. Microsoft 365 and
@@ -170,7 +184,7 @@ with the dossiers as folders and the documents as files; with access to several 
 area with these two in it. With a token for reading it changes nothing;
 with a token for changing it works on the archive:
 
-- A PDF or image put into the folder **Inbox** becomes a document that is read and filed. Once
+- A file put into the folder **Inbox** becomes a document that is read and filed. Once
   filed, it is found in its dossier; what could not be filed or may be a duplicate stays in the inbox.
 - A file put into the folder of a **dossier** becomes a document of that dossier. It is read and
   described, but stays where it was put.

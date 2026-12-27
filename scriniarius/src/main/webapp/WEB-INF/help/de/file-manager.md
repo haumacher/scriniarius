@@ -30,7 +30,7 @@ Dazu brauchen Sie ein Token zum Ändern.
 
 | Was Sie tun | Was geschieht |
 |---|---|
-| Eine PDF-Datei oder ein Bild in *Eingang* legen | Sie wird gelesen und [abgelegt](doc:filing). Danach verschwindet sie aus dem Ordner und liegt in ihrer Akte. |
+| Eine [Datei](doc:adding#hochladen), etwa eine PDF-Datei, ein Bild oder eine Word-Datei, in *Eingang* legen | Sie wird gelesen und [abgelegt](doc:filing). Danach verschwindet sie aus dem Ordner und liegt in ihrer Akte. |
 | Eine Datei in eine Akte legen | Sie wird ein Dokument dieser Akte. Sie wird gelesen, bleibt aber, wo Sie sie hingelegt haben. |
 | Ein Dokument in eine andere Akte verschieben | Es wechselt die Akte. |
 | Ein Dokument in *Eingang* verschieben | Es verlässt seine Akten und wird neu abgelegt. |
@@ -39,6 +39,11 @@ Dazu brauchen Sie ein Token zum Ändern.
 | Einen Ordner anlegen oder umbenennen | Sie legen eine Akte an oder benennen sie um. |
 | Ein Dokument löschen | Liegt es noch in anderen Akten, verlässt es nur diese. In seiner letzten Akte oder in *Eingang* **wird es endgültig gelöscht**. |
 | Einen Ordner löschen | Das geht nur bei einer leeren Akte. |
+
+Von einer Word-Datei und anderen [Office- und Textdateien](doc:adding#office--und-textdateien) sehen Sie die PDF-Datei, die daraus
+gemacht wurde. Bis es sie gibt, und wenn sich keine machen ließ, sehen Sie das Original. Speichern Sie eine solche Datei erneut unter
+ihrem alten Namen, ersetzt die neue Datei das Original, und das Dokument wird neu gelesen. Eine PDF-Datei an ihrer Stelle entfernt
+das Original.
 
 In einen anderen Bereich lässt sich hier nichts verschieben. Nehmen Sie dafür *In anderen Bereich verschieben* am
 [Dokument](doc:areas#ein-dokument-verschieben).

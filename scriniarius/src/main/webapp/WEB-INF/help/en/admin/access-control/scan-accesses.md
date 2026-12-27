@@ -26,7 +26,7 @@ server, download it under *Public keys of the server*. *Last used* shows whether
 
 ## What the scanner can do
 
-It can add PDF files and pictures, nothing else. It can neither read, change nor delete documents. Only those who have access to
+It can add [files](doc:adding#uploading), nothing else. It can neither read, change nor delete documents. Only those who have access to
 the area see the scans.
 
 ## Deleting an access

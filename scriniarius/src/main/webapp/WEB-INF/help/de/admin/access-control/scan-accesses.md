@@ -27,7 +27,7 @@ Servers, laden Sie ihn unter *Öffentliche Schlüssel des Servers* herunter. *Zu
 
 ## Was der Scanner darf
 
-Er kann PDF-Dateien und Bilder hinzufügen, sonst nichts. Dokumente lesen, ändern oder löschen kann er nicht. Die Scans sieht nur, wer
+Er kann [Dateien](doc:adding#hochladen) hinzufügen, sonst nichts. Dokumente lesen, ändern oder löschen kann er nicht. Die Scans sieht nur, wer
 Zugriff auf den Bereich hat.
 
 ## Einen Zugang löschen

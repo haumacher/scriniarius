@@ -8,6 +8,12 @@
 	longest is read first and has the state "reading" meanwhile. The inbox shows what is being read and
 	how many documents wait, and has the commands to halt and to resume the reading.
 
+	An office or text file waits as the original of its document (Document#original). Before the document is
+	read, the service has LibreOffice make a PDF file of it, which becomes the file of the document. A file no PDF
+	file can be made of has failed, with the reason. If the server is to blame, e.g. since LibreOffice
+	is missing, these documents wait, while the others are read. The settings are
+	those of OfficeConfig below.
+
 	- "read" lets the language model read the file, or only assign the stored text, if the document was
 	  moved to another area (Document#readStoredText).
 	- "store" files the document.
@@ -19,6 +25,14 @@
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"
 >
+	<configs>
+		<config config:interface="de.haumacher.scriniarius.office.OfficeConfig"
+			max-result-size="209715200"
+			program="soffice"
+			time-limit="3min"
+		/>
+	</configs>
+
 	<services>
 		<config service-class="com.top_logic.basic.module.ModuleSystem">
 			<instance>

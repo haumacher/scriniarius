@@ -11,7 +11,7 @@ passende Akte.
 
 ## Die ersten Schritte
 
-1. Öffnen Sie die Seite *Eingang* und drücken Sie *Hochladen*. Wählen Sie eine PDF-Datei oder ein Bild. Ist schon ein
+1. Öffnen Sie die Seite *Eingang* und drücken Sie *Hochladen*. Wählen Sie eine PDF-Datei, ein Bild oder eine Word-Datei. Ist schon ein
    Scanner eingerichtet, drücken Sie stattdessen *Scannen*.
 2. Warten Sie einen Moment. Das Dokument steht sofort in der Liste, mit der Ablage *Ausstehend*, und wird gelesen, sobald es an der Reihe ist.
 3. Ist es abgelegt, verschwindet es aus dem Eingang. Auf der Seite *Akten* sehen Sie, wo es gelandet ist. Gab es noch keine

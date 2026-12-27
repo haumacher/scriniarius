@@ -33,6 +33,15 @@ Ort, an dem Sie das *Papieroriginal* aufbewahren.
 Brauchen Sie die Datei auf Ihrem Rechner, etwa um sie per E-Mail zu verschicken, drücken Sie *Herunterladen*. Sie heißt dann wie
 im [Dateimanager](doc:file-manager#wie-die-dateien-heißen).
 
+## Die Originaldatei
+
+Ist ein Dokument aus einer Office- oder Textdatei entstanden, etwa aus einer Word-Datei, zeigen die Vorschau und *Herunterladen* die
+PDF-Datei, die daraus gemacht wurde. Die Datei, wie Sie sie hinzugefügt haben, bleibt unverändert erhalten: Wählen Sie
+*Originaldatei herunterladen* im Menü *Mehr* des Dokuments.
+
+Um sie zu ersetzen, drücken Sie *Bearbeiten* und wählen unter *Weiteres* im Feld *Originaldatei* eine andere Datei. Daraus wird eine
+neue PDF-Datei gemacht, und das Dokument wird neu gelesen. *Seiten bearbeiten* ändert nur die PDF-Datei.
+
 ## Die Nummern eines Dokuments
 
 Unter *Nummern* stehen die Nummern, die der Absender im Dokument verwendet, mit ihrer Bezeichnung: die des Kunden, eines

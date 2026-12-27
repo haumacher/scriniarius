@@ -51,6 +51,7 @@ import com.top_logic.util.Resources;
 import com.top_logic.util.TLContextManager;
 import com.top_logic.util.error.TopLogicException;
 
+import de.haumacher.scriniarius.office.OfficeSamples;
 import de.haumacher.scriniarius.webdav.InboxFolderService;
 import de.haumacher.scriniarius.webdav.WebDavService;
 import de.haumacher.scriniarius.webdav.WebDavService.Refusal;
@@ -192,25 +193,25 @@ public class TestInboxFolder extends BasicTestCase {
 	}
 
 	/**
-	 * What is neither a PDF nor an image and what is too large is moved to the refused files, with a
+	 * What is of a type the archive does not take and what is too large is moved to the refused files, with a
 	 * number where the name is taken.
 	 */
 	public void testRefusedFiles() throws Exception {
 		start();
 		awaitExists(folder(HOME));
-		put(folder(HOME).resolve("notes.txt"), "First".getBytes(StandardCharsets.UTF_8));
+		put(folder(HOME).resolve("notes.csv"), "First".getBytes(StandardCharsets.UTF_8));
 		put(folder(HOME).resolve("large.pdf"), new byte[(int) MAX_FILE_SIZE + 1]);
-		awaitExists(rejected(HOME).resolve("notes.txt"));
+		awaitExists(rejected(HOME).resolve("notes.csv"));
 		awaitExists(rejected(HOME).resolve("large.pdf"));
 
-		put(folder(HOME).resolve("notes.txt"), "Second".getBytes(StandardCharsets.UTF_8));
-		awaitExists(rejected(HOME).resolve("notes (2).txt"));
+		put(folder(HOME).resolve("notes.csv"), "Second".getBytes(StandardCharsets.UTF_8));
+		awaitExists(rejected(HOME).resolve("notes (2).csv"));
 
-		assertEquals("First", Files.readString(rejected(HOME).resolve("notes.txt")));
-		assertEquals("Second", Files.readString(rejected(HOME).resolve("notes (2).txt")));
+		assertEquals("First", Files.readString(rejected(HOME).resolve("notes.csv")));
+		assertEquals("Second", Files.readString(rejected(HOME).resolve("notes (2).csv")));
 		assertEquals(Set.of("rejected"), names(folder(HOME)));
 		assertEquals(0, documents());
-		assertLogged(2, "The archive takes PDF files and images only.");
+		assertLogged(2, FilingFixture.REFUSED);
 		assertLogged(1, MAX_FILE_SIZE + " are allowed");
 		assertLogged(3, "was refused");
 	}
@@ -234,9 +235,9 @@ public class TestInboxFolder extends BasicTestCase {
 		Path second = folder(HOME).resolve("second.pdf");
 		try {
 			put(second, content);
-			put(folder(WORK).resolve("other.txt"), "Refused".getBytes(StandardCharsets.UTF_8));
+			put(folder(WORK).resolve("other.csv"), "Refused".getBytes(StandardCharsets.UTF_8));
 			await("The failure is logged.", () -> logged("second.pdf") > 0);
-			awaitExists(rejected(WORK).resolve("other.txt"));
+			awaitExists(rejected(WORK).resolve("other.csv"));
 			Thread.sleep(5 * CHECK_INTERVAL);
 			assertTrue("The file stays.", Files.exists(second));
 			assertFalse(Files.exists(rejected(HOME)));
@@ -288,9 +289,9 @@ public class TestInboxFolder extends BasicTestCase {
 			WebDavService service = WebDavService.getInstance();
 			WebDavService.Node inbox = service.resolve(List.of(HOME, "inbox"));
 			try {
-				service.createFile(inbox, "notes.txt",
-					BinaryDataFactory.createBinaryData("Text".getBytes(StandardCharsets.UTF_8), "text/plain", "notes.txt"));
-				fail("The script takes no text.");
+				service.createFile(inbox, "notes.csv",
+					BinaryDataFactory.createBinaryData("Text".getBytes(StandardCharsets.UTF_8), "text/plain", "notes.csv"));
+				fail("The script takes no table.");
 			} catch (Refusal ex) {
 				assertTrue(ex.isDecision());
 				assertEquals(403, ex.getStatus());
@@ -471,7 +472,7 @@ public class TestInboxFolder extends BasicTestCase {
 		Files.createSymbolicLink(folder(HOME).resolve("link.pdf"), outside.resolve("secret.pdf"));
 		Files.createSymbolicLink(rejected(HOME), outside);
 		Files.createSymbolicLink(folder(WORK), outside);
-		put(folder(HOME).resolve("notes.txt"), "Refused".getBytes(StandardCharsets.UTF_8));
+		put(folder(HOME).resolve("notes.csv"), "Refused".getBytes(StandardCharsets.UTF_8));
 		Path marker = folder(HOME).resolve("real.pdf");
 		put(marker, FilingFixture.pdf("Real"));
 
@@ -481,7 +482,7 @@ public class TestInboxFolder extends BasicTestCase {
 		await("The refused file cannot be moved.", () -> logged("could not be moved") > 0);
 		Thread.sleep(3 * CHECK_INTERVAL);
 		assertEquals(1, documents());
-		assertEquals(Set.of("link.pdf", "rejected", "notes.txt"), names(folder(HOME)));
+		assertEquals(Set.of("link.pdf", "rejected", "notes.csv"), names(folder(HOME)));
 		assertEquals(Set.of("secret.pdf"), names(outside));
 		assertLogged(1, "could not be moved");
 		assertLogged(1, "Checking the folder '" + folder(WORK) + "' failed.");
@@ -608,6 +609,26 @@ public class TestInboxFolder extends BasicTestCase {
 			assertEquals(2, documents());
 		} finally {
 			setLanguageOfRoot(before);
+		}
+	}
+
+	/** Office and text files are taken as well; the lock file beside an open one stays where it is. */
+	public void testOfficeFiles() throws Exception {
+		OfficeSamples.configure(OfficeSamples.program(_root, FilingFixture.pdf("Converted")).toString(), 60_000);
+		try {
+			start();
+			awaitExists(folder(WORK));
+			put(folder(WORK).resolve("~$letter.docx"), new byte[160]);
+			put(folder(WORK).resolve("letter.docx"), OfficeSamples.file("docx", "Zebra"));
+			put(folder(WORK).resolve("notes.txt"), "Größe".getBytes(StandardCharsets.UTF_8));
+			awaitGone(folder(WORK).resolve("letter.docx"));
+			awaitGone(folder(WORK).resolve("notes.txt"));
+			assertEquals(2, documents());
+			assertEquals(Set.of("~$letter.docx"), names(folder(WORK)));
+			// With this program.
+			FilingFixture.awaitRead();
+		} finally {
+			OfficeSamples.configureDefault();
 		}
 	}
 
