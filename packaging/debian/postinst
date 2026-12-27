@@ -19,6 +19,11 @@ set -e
 DATA_DIR=/var/lib/scriniarius
 SECRETS=$DATA_DIR/secrets
 DB=$DATA_DIR/h2.mv.db
+BACKUPS=$DATA_DIR/var/backup
+# Where the versions up to 1.6 put the backups of the upgrades.
+OLD_BACKUPS=$DATA_DIR/backup
+# How many backups of the upgrades stay, as in preinst.
+KEEP=5
 LOG_DIR=/var/log/scriniarius
 JAVA_NEEDED=21
 CONTEXT_FILE=/etc/scriniarius/context.xml
@@ -33,6 +38,51 @@ write_db_password() {
 	)
 	chown tomcat:tomcat "$SECRETS/.h2_passwd.new"
 	mv "$SECRETS/.h2_passwd.new" "$SECRETS/h2_passwd"
+}
+
+# Moves one backup to $BACKUPS, which may be on another file system: the old file is deleted only when
+# the new one is complete.
+move_backup() {
+	target=$BACKUPS/$(basename "$1")
+	if [ -e "$target" ]; then
+		# Moved before, but not deleted. A different one with the same name stays where it is.
+		cmp -s "$1" "$target" && rm -f "$1"
+		return
+	fi
+	if cp -p "$1" "$target.part" && sync "$target.part" && mv "$target.part" "$target"; then
+		rm -f "$1"
+	else
+		rm -f "$target.part"
+		return 1
+	fi
+}
+
+# Moves the backups of the upgrades from their former directory, and removes it if nothing else is in it.
+# A failure does not matter for the installation: they stay where they are until the next attempt.
+move_old_backups() {
+	if [ ! -d "$OLD_BACKUPS" ] || [ "$(readlink -f "$OLD_BACKUPS")" = "$(readlink -f "$BACKUPS")" ]; then
+		return 0
+	fi
+	# Unfinished ones, left by an upgrade that was cut off.
+	rm -f "$OLD_BACKUPS"/h2-*.mv.db.gz.part
+	if { [ -d "$DATA_DIR/var" ] || install -d -o tomcat -g tomcat -m 0750 "$DATA_DIR/var"; } \
+			&& install -d -o tomcat -g tomcat -m 0750 "$BACKUPS"; then
+		for old in "$OLD_BACKUPS"/h2-*.mv.db.gz; do
+			if [ -e "$old" ]; then
+				move_backup "$old" || true
+			fi
+		done
+		ls -1t "$BACKUPS"/h2-*.mv.db.gz 2>/dev/null | tail -n +$((KEEP + 1)) | while read -r old; do
+			rm -f "$old"
+		done
+	fi
+	if ls "$OLD_BACKUPS"/h2-*.mv.db.gz >/dev/null 2>&1; then
+		echo "Scriniarius: the backups in $OLD_BACKUPS could not all be moved to $BACKUPS" >&2
+		echo "Scriniarius: (disk full, or $DATA_DIR/var a link to a directory that is missing?). They stay" >&2
+		echo "Scriniarius: there. The next upgrade or dpkg-reconfigure scriniarius tries it again." >&2
+	else
+		rmdir "$OLD_BACKUPS" 2>/dev/null || true
+	fi
 }
 
 # The process id of the running Tomcat of the service, empty if it does not run under systemd.
@@ -86,6 +136,7 @@ if [ "$1" = "configure" ]; then
 	# What an administrator saves in the UI: the services and configuration variables changed there
 	# (tl_autoconf_dir of context.xml). The engine loads it after WEB-INF/autoconf of the war.
 	install -d -o tomcat -g tomcat -m 0750 "$DATA_DIR/autoconf"
+	move_old_backups
 	# As Tomcat's own logs: readable by the group adm, the rolled files keep the group.
 	install -d -o tomcat -g adm -m 2750 "$LOG_DIR"
 

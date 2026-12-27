@@ -33,7 +33,7 @@ fi
 # The configuration of the war: the deploy aspect debian and nothing of a development start (the
 # H2 of ./tmp, the developer's secrets folder, the debug switches, the dump of missing resources).
 META=$(unzip -p "$WAR" WEB-INF/conf/metaConf.txt | tr -d '\r')
-for name in db-h2.xml; do
+for name in db-h2.xml scriniarius.backup.xml; do
 	if ! echo "$META" | grep -qx "$name"; then
 		echo "$WAR: WEB-INF/conf/metaConf.txt does not list $name (deploy aspect debian): mvn install -Pdebian" >&2
 		exit 1

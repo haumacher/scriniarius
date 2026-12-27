@@ -80,6 +80,11 @@
 			<groupId>de.haumacher</groupId>
 			<artifactId>scriniarius-remember</artifactId>
 		</dependency>
+		<!-- Writes the archives of the backup. -->
+		<dependency>
+			<groupId>org.apache.commons</groupId>
+			<artifactId>commons-compress</artifactId>
+		</dependency>
 
 		<!-- Tests -->
 		<dependency>

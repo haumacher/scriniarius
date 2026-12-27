@@ -27,10 +27,12 @@ case "$1" in
 		fi
 		# The logs go with the package (Debian's convention for purge).
 		rm -rf /var/log/scriniarius
-		# The database, its backups, the documents and what was set in the UI stay: they are the user's.
+		# The database, the documents, the backups in var/backup and what was set in the UI stay: they are
+		# the user's. The nightly backups contain the secrets deleted above.
 		if [ -d /var/lib/scriniarius ]; then
 			echo "Scriniarius: the data in /var/lib/scriniarius are kept (the password of the database in" >&2
-			echo "Scriniarius: secrets/h2_passwd there); delete them by hand if no longer needed." >&2
+			echo "Scriniarius: secrets/h2_passwd there, the backups with all secrets in var/backup); delete" >&2
+			echo "Scriniarius: them by hand if no longer needed." >&2
 		fi
 		;;
 esac
