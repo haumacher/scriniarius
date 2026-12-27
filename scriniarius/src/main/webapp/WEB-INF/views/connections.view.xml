@@ -1,12 +1,19 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	Overlay contributing the command "Connect ScanMe" to the connected applications of the settings
-	(tl-layout-view), beside "New token": it shows the code that connects the app ScanMe on a phone or
+	Overlay contributing the commands "Connect ScanMe" and "Connect an assistant" to the connected
+	applications of the settings (tl-layout-view), beside "New token".
+
+	"Connect ScanMe" shows the code that connects the app ScanMe on a phone or
 	another computer to the inbox of an area in the file access (scriniarius.webdav.config.xml), where it
 	sends its scans as to any WebDAV folder. A user with access to several areas is asked for one first.
 	The folder is named by the identifier of the area, so that the app keeps finding it when the area
-	is renamed. The access token made for it appears in the list, where it is revoked.
+	is renamed.
+
+	"Connect an assistant" asks what an assistant such as Claude Code may do, and shows the command that
+	connects it (scriniarius/connect-assistant.view.xml).
+
+	The access token made for either appears in the list, where it is revoked.
 -->
 <view xmlns:config="http://www.top-logic.com/ns/config/6.0">
 	<panel config:ref="connections">
@@ -44,6 +51,26 @@
 						</execute-script>
 					</else>
 				</if>
+			</generic-command>
+			<generic-command name="connect-assistant"
+				config:operation="add"
+				config:position="after"
+				config:reference="connect-scanme"
+				image="css:bi bi-robot"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Connect an assistant</en>
+					<de>Assistenten verbinden</de>
+				</label>
+				<tooltip>
+					<en>Let an assistant such as Claude Code work with your documents</en>
+					<de>Einen Assistenten wie Claude Code mit Ihren Dokumenten arbeiten lassen</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="mcpEndpointUrl() != null"/>
+				</executability>
+				<open-dialog dialog-view="scriniarius/connect-assistant.view.xml"/>
 			</generic-command>
 		</commands>
 	</panel>

@@ -52,7 +52,7 @@ public class TestChatDock extends BasicTestCase {
 		"admin/admin", "connections",
 		"scan/choose-scanner", "scan/create-scanner", "scan/create-sftp-access", "scan/find-scanner",
 		"scan/sftp-accesses", "scan/sftp-access-password",
-		"scriniarius/areas", "scriniarius/connect-scanme", "scriniarius/create-area",
+		"scriniarius/areas", "scriniarius/connect-assistant", "scriniarius/connect-scanme", "scriniarius/create-area",
 		"scriniarius/create-correspondent", "scriniarius/create-dossier", "scriniarius/create-tag",
 		"scriniarius/document", "scriniarius/document-list", "scriniarius/dossier", "scriniarius/file-names",
 		"scriniarius/move-document", "scriniarius/no-area");

@@ -2,14 +2,16 @@
 
 <!--
 	The MCP endpoint /mcp, through which an assistant like Claude Code reads and organizes the
-	archive with the rights of a user. A user creates a personal access token for the client
-	(Settings - Connected applications - New token in the user menu, which also shows the command
-	connecting Claude Code):
+	archive with the rights of a user. A user connects the client with
+	Settings - Connected applications - Connect an assistant in the user menu: "Read only" or "Read and
+	change" creates a personal access token with the permissions for it, and shows the command
+	connecting Claude Code (views/scriniarius/connect-assistant.view.xml):
 
 	    claude mcp add -t http scriniarius http://<host>/scriniarius/mcp -H "Authorization: Bearer <token>"
 
 	change_data needs the permissions "Execute TL-Script" and "Change data" of the token,
-	prepare_upload and add_document need "Change data".
+	prepare_upload and add_document need "Change data". "New token" beside it lets the user choose
+	the permissions one by one.
 
 	A file is not passed to a tool: the client sends it to a one-time address below /mcp-upload/, which
 	prepare_upload answers, and passes its id to add_document.

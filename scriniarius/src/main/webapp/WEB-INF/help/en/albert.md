@@ -32,3 +32,15 @@ Albert sees what you have access to, in all your areas, and nothing else. What y
 
 Albert can also change something for you, for example "Put these three invoices into the dossier Taxes / 2026". It shows you what
 it is about to do and waits for your consent, as long as the switch *Auto-approve* below the text is off.
+
+## Using another assistant
+
+An assistant on your computer, such as Claude Code, can work with your documents too:
+
+1. Open the menu with your name at the top right, then *Settings*, and there *Connected applications*.
+2. Press *Connect an assistant* and choose what it may do. With *Read only*, it answers questions. With *Read and change*, it can
+   also add and file documents.
+3. Press *Connect*, copy the command shown and run it on your computer. It is shown only this one time.
+
+The command contains an access token, which works like a password: do not pass it on. To disconnect the assistant, select its entry
+in the same list and press *Revoke*.
