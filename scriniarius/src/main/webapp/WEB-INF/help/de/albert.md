@@ -33,3 +33,16 @@ Albert sieht, worauf Sie Zugriff haben, in allen Ihren Bereichen, und sonst nich
 
 Albert kann auch etwas für Sie ändern, zum Beispiel: „Lege diese drei Rechnungen in die Akte Steuern / 2026.“ Er zeigt Ihnen, was er
 tun will, und wartet auf Ihre Zustimmung, solange der Schalter *Automatisch freigeben* unter dem Text ausgeschaltet ist.
+
+## Einen anderen Assistenten verwenden
+
+Auch ein Assistent auf Ihrem Rechner, etwa Claude Code, kann mit Ihren Dokumenten arbeiten:
+
+1. Öffnen Sie oben rechts das Menü mit Ihrem Namen, dann *Einstellungen* und dort *Verbundene Anwendungen*.
+2. Drücken Sie *Assistenten verbinden* und wählen Sie, was er darf. Mit *Nur lesen* beantwortet er Fragen. Mit *Lesen und ändern*
+   kann er auch Dokumente hinzufügen und ablegen.
+3. Drücken Sie *Verbinden*, kopieren Sie den angezeigten Befehl und führen Sie ihn auf Ihrem Rechner aus. Er wird nur dieses eine
+   Mal angezeigt.
+
+Der Befehl enthält ein Zugriffstoken, das wie ein Passwort wirkt: Geben Sie es nicht weiter. Um den Assistenten zu trennen, wählen
+Sie seinen Eintrag in derselben Liste aus und drücken Sie *Widerrufen*.

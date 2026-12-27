@@ -87,9 +87,10 @@ If the language model does not answer, the line says why, and the reading goes o
 
 ## Connecting another assistant
 
-An assistant such as Claude Code can work with the archive over MCP, with your rights. Create an access token in your
-settings, *Connected applications - New token*; the dialog shows the command that connects Claude Code. With the
-permission to change data, the assistant can also add documents: tell it which PDF files or images of your computer
+An assistant such as Claude Code can work with the archive over MCP, with your rights. In your
+settings, choose *Connected applications - Connect an assistant* and what it may do: *Read only*, or *Read and change*.
+Then the command that connects Claude Code is shown, this one time. The access is in the same list, where you revoke it.
+With *Read and change*, the assistant can also add documents: tell it which PDF files or images of your computer
 belong into the archive. It sends each file to an address that is valid once (`prepare_upload`) and has a document made of it
 (`add_document`), which is read and filed like one you have uploaded yourself, or stays in the dossier you name. The
 content of the file does not pass through the assistant's language model.
