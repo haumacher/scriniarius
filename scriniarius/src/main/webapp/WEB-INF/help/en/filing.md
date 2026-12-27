@@ -27,7 +27,8 @@ A language model reads each new document. From what is written there it takes
 
 If there is no fitting correspondent or tag yet, a new one is created. Then the document goes into every
 [dossier](doc:dossiers) with a [mark](doc:dossiers#marks) that fits, such as the number of a meter or a contract. Dossiers
-are never created by themselves. The column *Filing* says how far the document is:
+are never created by themselves. The column *Filing* says how far the document is, on a phone the right side of its entry in the
+inbox:
 
 | Filing | What it means |
 |---|---|

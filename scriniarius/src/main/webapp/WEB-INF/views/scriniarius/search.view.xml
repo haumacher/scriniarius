@@ -3,7 +3,7 @@
 <!--
 	The search in the documents of the area: a search field and the best 200 hits, the best first, beside the
 	selected one. No column has a sort, so that the hits keep their order, and the table has no filter bar, so
-	that there is one search field.
+	that there is one search field. On a phone, the hits are a list of entries (document-entries.view.xml).
 -->
 <view help="documents">
 	<channels>
@@ -14,6 +14,10 @@
 			inputs="area"
 		/>
 		<channel name="text"/>
+		<!-- What document-entries.view.xml lists. -->
+		<channel name="list"
+			init="'search'"
+		/>
 		<!-- One more than shown, to know whether there are more. -->
 		<derived-channel name="hits"
 			expr="scriniariusSearch($area, $text, 201)"
@@ -77,25 +81,45 @@
 							</visible-if>
 						</stack>
 					</inset>
-					<table
-						fixed-columns="1"
-						inputs="hits"
-						observed-types="scriniarius:Document"
-						selection="document"
-						types="scriniarius:Document"
-					>
-						<columns>
-							<column attribute="name"/>
-							<column attribute="documentDate"/>
-							<column attribute="kind"/>
-							<column attribute="correspondent"/>
-							<column attribute="dossiers"/>
-							<column attribute="amount"/>
-							<column attribute="filingState"/>
-							<column attribute="added"/>
-						</columns>
-						<rows>if($hits.size() > 200, $hits.subList(0, 200), $hits)</rows>
-					</table>
+					<display-switch>
+						<regular>
+							<table
+								fixed-columns="1"
+								inputs="hits"
+								observed-types="scriniarius:Document"
+								selection="document"
+								types="scriniarius:Document"
+							>
+								<columns>
+									<column attribute="name"/>
+									<column attribute="documentDate"/>
+									<column attribute="kind"/>
+									<column attribute="correspondent"/>
+									<column attribute="dossiers"/>
+									<column attribute="amount"/>
+									<column attribute="filingState"/>
+									<column attribute="added"/>
+								</columns>
+								<rows>if($hits.size() > 200, $hits.subList(0, 200), $hits)</rows>
+							</table>
+						</regular>
+						<compact>
+							<view-ref view="scriniarius/document-entries.view.xml">
+								<bind
+									channel="documents"
+									to="hits"
+								/>
+								<bind
+									channel="list"
+									to="list"
+								/>
+								<bind
+									channel="selection"
+									to="document"
+								/>
+							</view-ref>
+						</compact>
+					</display-switch>
 				</panel>
 			</selector>
 			<detail>

@@ -16,7 +16,8 @@ Type a few words, for example `heating oil 2025`. The hits appear while you type
 - For words exactly in this order, put them in double quotes: `"notice of cancellation"`.
 - If your administrator has set it up, the search also finds documents that say the same in other words.
 - At most 200 hits are shown. If there are more, a line says so: add another word.
-- The filter in the head of a column narrows the hits down, for example to invoices.
+- The filter in the head of a column narrows the hits down, for example to invoices. On a phone, the hits are a list without
+  columns; the field *Search* above it narrows them down to those with a word in the title, the correspondent or the date.
 
 A document you have just added or changed is found a few seconds later.
 

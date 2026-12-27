@@ -16,7 +16,9 @@ Tippen Sie ein paar Wörter ein, zum Beispiel `Heizöl 2025`. Die Treffer ersche
 - Suchen Sie Wörter in genau dieser Reihenfolge, setzen Sie sie in gerade Anführungszeichen: `"Kündigung des Vertrags"`.
 - Hat Ihr Administrator es eingerichtet, findet die Suche auch Dokumente, die dasselbe mit anderen Worten sagen.
 - Es werden höchstens 200 Treffer angezeigt. Gibt es mehr, steht es darüber: Geben Sie dann ein weiteres Wort ein.
-- Mit dem Filter im Kopf einer Spalte grenzen Sie die Treffer ein, etwa auf Rechnungen.
+- Mit dem Filter im Kopf einer Spalte grenzen Sie die Treffer ein, etwa auf Rechnungen. Auf dem Handy sind die Treffer eine
+  Liste ohne Spalten; mit dem Feld *Suche* darüber grenzen Sie sie auf die mit einem Wort im Titel, im Korrespondenten oder im
+  Datum ein.
 
 Ein Dokument, das Sie gerade erst hinzugefügt oder geändert haben, wird nach ein paar Sekunden gefunden.
 
