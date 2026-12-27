@@ -23,6 +23,6 @@ The [filing](doc:filing) takes them from what is written in the document. It doe
 period, *Cancel by* stays empty.
 
 Look at the dates of an important contract once yourself. To correct a date or enter a missing one, select the
-document, press *Edit* and look under *Amount and dates*.
+document, press *Edit* and enter it below the amount. A date without a value is only shown while you edit.
 
 The application does not remind you of a date. Have a look at this page now and then.

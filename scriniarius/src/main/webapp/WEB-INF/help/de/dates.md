@@ -23,6 +23,6 @@ Die [Ablage](doc:filing) entnimmt sie dem, was im Dokument steht. Sie rät nicht
 *Kündigen bis* leer.
 
 Sehen Sie bei wichtigen Verträgen einmal selbst nach. Um einen Termin zu berichtigen oder nachzutragen, wählen Sie das Dokument aus,
-drücken Sie *Bearbeiten* und sehen Sie unter *Betrag und Termine* nach.
+drücken Sie *Bearbeiten* und tragen Sie ihn unter dem Betrag ein. Ein Termin ohne Wert wird nur beim Bearbeiten angezeigt.
 
 Die Anwendung erinnert Sie nicht an einen Termin. Sehen Sie ab und zu auf dieser Seite vorbei.

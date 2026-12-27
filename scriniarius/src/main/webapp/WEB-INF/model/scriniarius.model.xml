@@ -523,6 +523,7 @@
 						type="tl.core:Binary"
 					>
 						<annotations>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
 							<fulltext-relevant value="false"/>
 						</annotations>
 					</property>
@@ -569,6 +570,7 @@
 						type="DocumentNumber"
 					>
 						<annotations>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
 							<fulltext-relevant value="false"/>
 						</annotations>
 					</reference>
@@ -611,7 +613,11 @@
 						kind="forwards"
 						multiple="true"
 						type="Contacts:PersonContact"
-					/>
+					>
+						<annotations>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</reference>
 					<reference name="tags"
 						inverse-reference="documents"
 						kind="forwards"
@@ -622,6 +628,7 @@
 							<constraints>
 								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
 							</constraints>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
 							<options>
 								<options-by-expression function="self -> all(`scriniarius:Tag`).filter(x -> $x.get(`scriniarius:Tag#area`) == $self.get(`scriniarius:Document#area`)).sort((x -> $x.get(`scriniarius:Tag#name`)).comparator())"/>
 							</options>
@@ -629,22 +636,46 @@
 					</reference>
 					<property name="amount"
 						type="tl.core:Double"
-					/>
+					>
+						<annotations>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
 					<property name="currency"
 						type="tl.core:String"
-					/>
+					>
+						<annotations>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> if($document.get(`scriniarius:Document#amount`) == null and !$editMode, 'hidden', scriniariusFieldMode($document, $attribute, $editMode))"/>
+						</annotations>
+					</property>
 					<property name="dueDate"
 						type="tl.core:Date"
-					/>
+					>
+						<annotations>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
 					<property name="expiryDate"
 						type="tl.core:Date"
-					/>
+					>
+						<annotations>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
 					<property name="cancellationDate"
 						type="tl.core:Date"
-					/>
+					>
+						<annotations>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
 					<property name="keepUntil"
 						type="tl.core:Date"
-					/>
+					>
+						<annotations>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
 					<!-- The dossiers the filing put the document into, which the next filing replaces. -->
 					<reference name="filedDossiers"
 						kind="forwards"
@@ -668,6 +699,7 @@
 							<constraints>
 								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
 							</constraints>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, false)"/>
 							<fulltext-relevant value="false"/>
 						</annotations>
 					</reference>
@@ -712,16 +744,32 @@
 					<!-- Where the paper original is kept. -->
 					<property name="paperLocation"
 						type="tl.core:String"
-					/>
+					>
+						<annotations>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
 					<property name="summary"
 						type="tl.core:Text"
-					/>
+					>
+						<annotations>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
 					<property name="notes"
 						type="tl.core:Text"
-					/>
+					>
+						<annotations>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
 					<property name="fullText"
 						type="tl.core:Text"
-					/>
+					>
+						<annotations>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
 					<reference name="filingState"
 						kind="forwards"
 						type="FilingState"
@@ -743,6 +791,7 @@
 						type="tl.core:String"
 					>
 						<annotations>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
 							<fulltext-relevant value="false"/>
 							<visibility value="read-only"/>
 						</annotations>
@@ -771,6 +820,7 @@
 						type="tl.accounts:Person"
 					>
 						<annotations>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
 							<fulltext-relevant value="false"/>
 							<default-value>
 								<default-by-expression value="context -> currentUser()"/>
