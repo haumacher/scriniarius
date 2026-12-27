@@ -25,6 +25,7 @@ a contract.
   is none.
 - **Keep matters together.** Dossiers such as "Contracts / Electricity" or "Taxes / 2026" collect what
   belongs together. A document can be in several of them.
+- **Handle many at once.** Select several documents to assign them to a dossier, to tag, move, export or delete them.
 - **Not miss a date.** Payments due, notice periods and expiring documents are listed in one place.
 - **Keep things apart.** The archive consists of areas, one for the family and one for the company, say.
   An area is open to everyone or to its members only.
@@ -80,6 +81,7 @@ hits, the best first. The text can be a few words or, in double quotes, a phrase
 The button at the bottom right opens the assistant Albert over any page, and closes it again. It is told which
 object is open there: the selected document, else the selected dossier, correspondent, tag or scanner, and
 the current area while nothing is selected. Select another document, and the next question is about that one.
+Several selected documents are not told.
 The conversation goes on when you change the page or close the assistant; former ones are in the list beside
 it. The open object is only a hint: Albert sees everything you have access to, and nothing else.
 
@@ -154,7 +156,7 @@ The mailboxes whose attachments go to it are deleted here as well; the mails sta
 
 Whoever has access to several areas chooses the current one at the top of the sidebar. All pages show this
 area, and what is added goes into it; the assistant searches all areas you have access to. A document gets into
-another area with *Move to another area* in its menu: it leaves its dossiers and loses its correspondent and its
+another area with *Move to another area* in its menu, or in the one for several selected documents: it leaves its dossiers and loses its correspondent and its
 tags, which belong to the former area, and is filed again in the new one. An area that has the
 file already does not take it a second time.
 

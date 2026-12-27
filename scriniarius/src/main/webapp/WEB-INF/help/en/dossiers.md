@@ -15,7 +15,11 @@ If the dossier has sub-dossiers, press *With sub-dossiers* above the documents t
 A document in several of them is listed once. Closed sub-dossiers are left out unless you see them in the tree. Select another
 dossier, and *With sub-dossiers* is off again. Scanning, uploading and *File all again* always apply to the selected dossier alone.
 
-Click a document, and it opens in place of the list. *Documents* above it takes you back to the list.
+A double-click on a document opens it in place of the list. So does the arrow at the end of its row, or *Enter* for the selected
+one. On a phone, tap it. *Documents* above it takes you back to the list, where it is still selected.
+
+A single click only selects a document. The commands above the list are for the selected ones, see
+[Several documents at once](doc:documents#several-documents-at-once).
 
 ## Creating a dossier
 
@@ -59,7 +63,7 @@ in the sub-dossiers and in the inbox.
 ## A document in several dossiers
 
 The invoice for a new roof belongs to the house and to the tax year. So a document can be in several dossiers. It is
-still one document: a correction shows everywhere. Select the document, press *Edit* and choose the *Dossiers*.
+still one document: a correction shows everywhere. Open the document, press *Edit* and choose the *Dossiers*.
 
 *Assign to a dossier* at the document is quicker, see
 [Assigning to a dossier you have](doc:filing#assigning-to-a-dossier-you-have).
@@ -73,6 +77,8 @@ dossier yet. With the mouse, drag a document out of the list
   now; clear *Take it out there* if it is to be in both. Dossiers you are not looking at keep it in any case.
 - **onto the inbox:** it leaves all its dossiers. If it still fits a mark of a dossier, it goes back there the next time the inbox
   is filed again; change the mark then.
+
+If you drag one of several selected documents, all selected ones that the list shows go along. The dossier learns no mark then.
 
 ## Handing a dossier over
 

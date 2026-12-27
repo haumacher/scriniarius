@@ -81,6 +81,8 @@ Gibt es die Akte schon, drücken Sie am Dokument *Akte zuordnen* und wählen die
   mit. Ohne Haken wird nur dieses eine Dokument zugeordnet.
 - **Liegt das Dokument schon in einer Akte,** bleibt es auch dort. Soll es umziehen, setzen Sie den Haken bei *Dort herausnehmen*.
 
+Um mehrere Dokumente zuzuordnen, wählen Sie alle aus, siehe [Mehrere Dokumente auf einmal](doc:documents#mehrere-dokumente-auf-einmal).
+
 Ein Dokument, das Sie selbst zugeordnet haben, bleibt in allen seinen Akten, auch wenn Sie später *Erneut ablegen* wählen.
 
 ## Ein Datum war nicht lesbar

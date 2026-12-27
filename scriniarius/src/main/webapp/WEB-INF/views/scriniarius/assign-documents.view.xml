@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog putting the documents in the "documents" channel into the dossier in the "dossier" channel. They stay
+	in their other dossiers, too, or leave those of the "from" channel - a dossier with what is below it - or, without
+	one, all others. The dossier learns no marks here, see assign-document.view.xml for one document.
+
+	The page binds what is selected and displayed, so the numbers follow it while the dialog is open. The command
+	asks the same rule again.
+-->
+<view>
+	<channels>
+		<channel name="documents"/>
+		<channel name="dossier"/>
+		<channel name="from"/>
+		<channel name="leave"
+			init="false"
+		/>
+		<!-- The dossiers the documents can leave. -->
+		<derived-channel name="former"
+			inputs="documents, from, dossier"
+			observed-types="scriniarius:Document"
+		>
+			<expr><![CDATA[{
+	below = if($from == null, null, $from.recursion(d -> $d.get(`scriniarius:Dossier#children`)).toSet());
+	$documents.flatMap(d -> $d.get(`scriniarius:Document#dossiers`)).toSet()
+		.filter(d -> $d != $dossier && ($below == null || $below.containsElement($d)));
+}]]></expr>
+		</derived-channel>
+		<derived-channel name="effect"
+			expr="if($dossier == null, null, scriniariusAssignEffect($documents, $dossier, if($leave == true, $former, [])))"
+			inputs="documents, dossier, former, leave"
+			observed-types="scriniarius:Document"
+		/>
+		<derived-channel name="skipped"
+			expr="$effect['message']"
+			inputs="effect"
+		/>
+		<derived-channel name="number"
+			expr="if($effect == null, null, #('Documents that are assigned: {0}'@en, 'Dokumente, die zugeordnet werden: {0}'@de).fill($effect['number']))"
+			inputs="effect"
+		/>
+	</channels>
+	<window width="560px">
+		<title>
+			<en>Assign the documents to a dossier</en>
+			<de>Dokumente einer Akte zuordnen</de>
+		</title>
+		<inset>
+			<stack gap="default">
+				<value-input
+					mandatory="true"
+					type="scriniarius:Dossier"
+					value="dossier"
+				>
+					<label>
+						<en>Dossier</en>
+						<de>Akte</de>
+					</label>
+					<inputs>
+						<input channel="documents"/>
+					</inputs>
+					<options>$documents.firstElement().get(`scriniarius:Document#area`).get(`scriniarius:Area#dossiers`).sort((d -> $d.get(`scriniarius:Dossier#path`)).comparator())</options>
+				</value-input>
+				<visible-if
+					expr="!$former.isEmpty()"
+					input="former"
+				>
+					<value-input
+						type="tl.core:Boolean"
+						value="leave"
+					>
+						<label>
+							<en>Take them out of their dossiers up to now</en>
+							<de>Aus den bisherigen Akten herausnehmen</de>
+						</label>
+					</value-input>
+				</visible-if>
+				<visible-if
+					expr="$number != null"
+					input="number"
+				>
+					<text input="number"/>
+				</visible-if>
+				<visible-if
+					expr="$skipped != null"
+					input="skipped"
+				>
+					<text input="skipped"/>
+				</visible-if>
+			</stack>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button appearance="primary">
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-check-lg"
+					inputs="documents, dossier, former, leave, effect"
+				>
+					<label>
+						<en>Assign</en>
+						<de>Zuordnen</de>
+					</label>
+					<executability>
+						<disabled-if expr="if($dossier == null, #('Choose a dossier.'@en, 'Wählen Sie eine Akte.'@de), if($effect['number'] == 0, #('This is not possible for any of the documents.'@en, 'Das ist für keines der Dokumente möglich.'@de), null))"/>
+					</executability>
+					<with-transaction>
+						<commitMessage>
+							<en>Assigned documents to a dossier.</en>
+							<de>Dokumente einer Akte zugeordnet.</de>
+						</commitMessage>
+						<execute-script function="scriniariusAssignAll($documents, $dossier, if($leave == true, $former, []))"/>
+						<with-result as="result">
+							<close-dialog/>
+							<notify expr="scriniariusDone(#('Documents assigned: {0}'@en, 'Zugeordnete Dokumente: {0}'@de).fill($result['number']), $result)"/>
+						</with-result>
+					</with-transaction>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

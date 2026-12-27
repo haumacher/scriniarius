@@ -17,7 +17,11 @@ liegen. Ein Dokument, das in mehreren davon liegt, steht nur einmal da. Geschlos
 Baum anzeigen. Wählen Sie eine andere Akte aus, ist *Mit Unterakten* wieder ausgeschaltet. Scannen, Hochladen und *Alle erneut
 ablegen* gelten immer nur für die ausgewählte Akte.
 
-Klicken Sie auf ein Dokument, dann öffnet es sich anstelle der Liste. *Dokumente* darüber bringt Sie zur Liste zurück.
+Ein Doppelklick auf ein Dokument öffnet es anstelle der Liste. Das tun auch der Pfeil am Ende der Zeile und beim gewählten Dokument die
+*Eingabetaste*. Auf dem Handy tippen Sie es an. *Dokumente* darüber bringt Sie zur Liste zurück, dort ist es noch gewählt.
+
+Ein einfacher Klick wählt ein Dokument nur aus. Die Befehle über der Liste gelten für die gewählten, siehe
+[Mehrere Dokumente auf einmal](doc:documents#mehrere-dokumente-auf-einmal).
 
 ## Eine Akte anlegen
 
@@ -61,7 +65,7 @@ ablegen*, dort, in den Unterakten und im Eingang.
 ## Ein Dokument in mehreren Akten
 
 Die Rechnung für das neue Dach gehört zum Haus und zum Steuerjahr. Deshalb kann ein Dokument in mehreren Akten liegen. Es bleibt
-dabei ein Dokument: Eine Berichtigung sehen Sie überall. Wählen Sie das Dokument aus, drücken Sie *Bearbeiten* und wählen Sie die
+dabei ein Dokument: Eine Berichtigung sehen Sie überall. Öffnen Sie das Dokument, drücken Sie *Bearbeiten* und wählen Sie die
 *Akten*.
 
 Schneller geht es mit *Akte zuordnen* am Dokument, siehe
@@ -77,6 +81,9 @@ Akte liegt. Mit der Maus ziehen Sie ein Dokument aus der Liste
   nicht ansehen, behalten es in jedem Fall.
 - **auf den Eingang:** Es verlässt alle seine Akten. Passt es weiterhin zum Kennzeichen einer Akte, kommt es beim nächsten erneuten
   Ablegen des Eingangs wieder dorthin; ändern Sie dann das Kennzeichen.
+
+Ziehen Sie eines von mehreren gewählten Dokumenten, kommen alle gewählten mit, die die Liste zeigt. Ein Kennzeichen lernt die Akte
+dann nicht.
 
 ## Eine Akte weitergeben
 

@@ -1,16 +1,33 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	The inbox of the area, beside the selected document: the documents in no dossier, that is what is being
-	filed, what the filing could not place, and what it takes for a duplicate.
+	The inbox of the area, beside the selected document or the commands for several selected ones: the documents in
+	no dossier, that is what is being filed, what the filing could not place, and what it takes for a duplicate.
 -->
 <view help="filing">
 	<channels>
 		<!-- The area shown. Another one starts the page over. -->
 		<channel name="area"/>
-		<channel name="document"
+		<!-- One document or a set of several. -->
+		<channel name="selection"
 			init="null"
 			inputs="area"
+		/>
+		<channel name="displayed"/>
+		<!-- The one selected document. Several are no document, see "chosen". -->
+		<derived-channel name="document"
+			expr="if($selection.size() == 1, $selection.singleElement(), null)"
+			inputs="selection"
+			reverse="$value"
+		/>
+		<derived-channel name="several"
+			expr="$selection.size() > 1"
+			inputs="selection"
+		/>
+		<!-- What the commands for several documents work on. -->
+		<derived-channel name="chosen"
+			expr="scriniariusChosen($selection, $displayed)"
+			inputs="selection, displayed"
 		/>
 		<channel name="noDossier"/>
 		<channel name="list"
@@ -29,7 +46,7 @@
 			inputs="document, area"
 		/>
 		<view-ref view="scriniarius/reading.view.xml"/>
-		<adaptive-detail selection="document">
+		<adaptive-detail selection="selection">
 			<home-label>
 				<en>Inbox</en>
 				<de>Eingang</de>
@@ -53,7 +70,15 @@
 					/>
 					<bind
 						channel="selection"
-						to="document"
+						to="selection"
+					/>
+					<bind
+						channel="opened"
+						to="selection"
+					/>
+					<bind
+						channel="displayed"
+						to="displayed"
 					/>
 					<bind
 						channel="dossier"
@@ -62,12 +87,24 @@
 				</view-ref>
 			</selector>
 			<detail>
-				<view-ref view="scriniarius/document.view.xml">
-					<bind
-						channel="document"
-						to="document"
-					/>
-				</view-ref>
+				<switch input="several">
+					<case test="$several">
+						<view-ref view="scriniarius/several-documents.view.xml">
+							<bind
+								channel="documents"
+								to="chosen"
+							/>
+						</view-ref>
+					</case>
+					<default>
+						<view-ref view="scriniarius/document.view.xml">
+							<bind
+								channel="document"
+								to="document"
+							/>
+						</view-ref>
+					</default>
+				</switch>
 			</detail>
 		</adaptive-detail>
 	</stack>

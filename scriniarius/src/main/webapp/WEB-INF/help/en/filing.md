@@ -75,6 +75,8 @@ the dossier on the page [*Dossiers*](doc:dossiers#dragging-documents).
   this one document is assigned.
 - **If the document is in a dossier already,** it stays there, too. If it is to move, tick *Take it out there*.
 
+To assign several documents, select them all, see [Several documents at once](doc:documents#several-documents-at-once).
+
 A document you have assigned yourself stays in all its dossiers, also if you choose *File again* later.
 
 ## A date could not be read

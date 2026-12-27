@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog adding tags to the documents in the "documents" channel and removing others.
+
+	The page binds what is selected and displayed, so the numbers follow it while the dialog is open. The command
+	asks the same rule again.
+-->
+<view>
+	<channels>
+		<channel name="documents"/>
+		<channel name="add"/>
+		<channel name="remove"/>
+		<derived-channel name="effect"
+			expr="if($add.isEmpty() and $remove.isEmpty(), null, scriniariusTagEffect($documents, $add, $remove))"
+			inputs="documents, add, remove"
+			observed-types="scriniarius:Document"
+		/>
+		<derived-channel name="skipped"
+			expr="$effect['message']"
+			inputs="effect"
+		/>
+		<derived-channel name="number"
+			expr="if($effect == null, null, #('Documents that change: {0}'@en, 'Dokumente, die sich ändern: {0}'@de).fill($effect['number']))"
+			inputs="effect"
+		/>
+	</channels>
+	<window width="560px">
+		<title>
+			<en>Tags of the documents</en>
+			<de>Schlagwörter der Dokumente</de>
+		</title>
+		<inset>
+			<stack gap="default">
+				<value-input
+					multiple="true"
+					type="scriniarius:Tag"
+					value="add"
+				>
+					<label>
+						<en>Add</en>
+						<de>Hinzufügen</de>
+					</label>
+					<inputs>
+						<input channel="documents"/>
+					</inputs>
+					<options>$documents.firstElement().get(`scriniarius:Document#area`).get(`scriniarius:Area#tags`).sort((t -> $t.get(`scriniarius:Tag#name`)).comparator())</options>
+				</value-input>
+				<!-- Only those that one of the documents has. -->
+				<value-input
+					multiple="true"
+					type="scriniarius:Tag"
+					value="remove"
+				>
+					<label>
+						<en>Remove</en>
+						<de>Entfernen</de>
+					</label>
+					<inputs>
+						<input channel="documents"/>
+					</inputs>
+					<options>$documents.flatMap(d -> $d.get(`scriniarius:Document#tags`)).toSet().toList().sort((t -> $t.get(`scriniarius:Tag#name`)).comparator())</options>
+				</value-input>
+				<visible-if
+					expr="$number != null"
+					input="number"
+				>
+					<text input="number"/>
+				</visible-if>
+				<visible-if
+					expr="$skipped != null"
+					input="skipped"
+				>
+					<text input="skipped"/>
+				</visible-if>
+			</stack>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button appearance="primary">
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-check-lg"
+					inputs="documents, add, remove, effect"
+				>
+					<label>
+						<en>Apply</en>
+						<de>Übernehmen</de>
+					</label>
+					<executability>
+						<disabled-if expr="if($effect == null, #('Choose a tag.'@en, 'Wählen Sie ein Schlagwort.'@de), if($add.containsSome($remove), #('A tag cannot be added and removed at once.'@en, 'Ein Schlagwort kann nicht zugleich hinzukommen und wegfallen.'@de), if($effect['number'] == 0, #('This is not possible for any of the documents.'@en, 'Das ist für keines der Dokumente möglich.'@de), null)))"/>
+					</executability>
+					<with-transaction>
+						<commitMessage>
+							<en>Changed the tags of documents.</en>
+							<de>Schlagwörter von Dokumenten geändert.</de>
+						</commitMessage>
+						<execute-script function="scriniariusTagAll($documents, $add, $remove)"/>
+						<with-result as="result">
+							<close-dialog/>
+							<notify expr="scriniariusDone(#('Documents changed: {0}'@en, 'Geänderte Dokumente: {0}'@de).fill($result['number']), $result)"/>
+						</with-result>
+					</with-transaction>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

@@ -1,0 +1,548 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	What is done with several documents at once: assigning them to a dossier, taking them out of their dossiers,
+	adding and removing tags, moving them to another area, exporting and deleting them.
+
+	For each command there are two functions. "scriniarius...Effect" tells what will happen without changing
+	anything: the documents it is possible for, and the numbers of the others by reason. The function that does it
+	asks the first one again, so what a dialog announces and what happens follow one rule. A document it is not
+	possible for never keeps the others from being handled.
+
+	A document waiting to be read or being read is handled like any other: the reading keeps the dossiers and tags
+	it finds, starts over for a document that was moved, and drops its result for one that was deleted.
+-->
+<application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<services>
+		<config service-class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
+			<instance class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
+				<scripts>
+					<configured-script name="scriniariusChosen">
+						<label>
+							<en>Selected and displayed documents</en>
+							<de>Gewählte und angezeigte Dokumente</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Those of the displayed documents that are selected, in the order displayed. A selected document that a filter hides is not among them.</p>]]></en>
+							<de><![CDATA[<p>Die angezeigten Dokumente, die gewählt sind, in der angezeigten Reihenfolge. Ein gewähltes Dokument, das ein Filter ausblendet, gehört nicht dazu.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="selection">
+								<description>
+									<en>The selected document or documents.</en>
+									<de>Das gewählte Dokument oder die gewählten Dokumente.</de>
+								</description>
+							</parameter>
+							<parameter name="displayed">
+								<description>
+									<en>The documents the table displays.</en>
+									<de>Die Dokumente, die die Tabelle anzeigt.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[$displayed.filter(d -> $selection.containsElement($d))]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusEffect">
+						<label>
+							<en>For which documents something is possible</en>
+							<de>Für welche Dokumente etwas möglich ist</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Divides documents by whether something is possible for them. Nothing is changed. The answer is a dictionary: <code>documents</code>, those it is possible for, <code>number</code>, how many these are, <code>skipped</code>, a list with <code>reason</code> and <code>number</code> of the others, and <code>message</code>, the same as a text, or nothing if there are no others.</p>]]></en>
+							<de><![CDATA[<p>Teilt Dokumente danach auf, ob etwas für sie möglich ist. Geändert wird nichts. Die Antwort ist ein Wörterbuch: <code>documents</code>, die Dokumente, für die es möglich ist, <code>number</code>, ihre Anzahl, <code>skipped</code>, eine Liste mit <code>reason</code> (Grund) und <code>number</code> (Anzahl) der übrigen, und <code>message</code>, dasselbe als Text, oder nichts, wenn es keine übrigen gibt.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="documents"
+								mandatory="true"
+							>
+								<description>
+									<en>The documents.</en>
+									<de>Die Dokumente.</de>
+								</description>
+							</parameter>
+							<parameter name="refusal"
+								mandatory="true"
+							>
+								<description>
+									<en>A function giving the reason why it is not possible for a document, or nothing.</en>
+									<de>Eine Funktion, die den Grund nennt, warum es für ein Dokument nicht möglich ist, oder nichts.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  /* One that was deleted meanwhile is no document any more. */
+  present = $documents.filter(d -> $d.instanceOf(`scriniarius:Document`)).toSet().toList();
+  judged = $present.map(d -> { "document": $d, "reason": $refusal($d) });
+  possible = $judged.filter(x -> $x["reason"] == null).map(x -> $x["document"]);
+  refused = $judged.map(x -> $x["reason"]).filter(reason -> $reason != null);
+  skipped = $refused.toSet().toList().map(reason -> { "reason": $reason, "number": $refused.filter(x -> $x == $reason).size() });
+  {
+    "documents": $possible,
+    "number": $possible.size(),
+    "skipped": $skipped,
+    "message": if($skipped.isEmpty(), null, #('Not possible for {0}:'@en, 'Nicht möglich für {0}:'@de).fill($refused.size()).localize()
+      + $skipped.map(x -> "\n" + toString($x["number"]) + " × " + $x["reason"].localize()).join(""))
+  };
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusDone">
+						<label>
+							<en>Message about what was done with documents</en>
+							<de>Meldung, was mit Dokumenten geschehen ist</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>What the user is told afterwards: the given text and for how many documents it was not possible and why, in one line.</p>]]></en>
+							<de><![CDATA[<p>Was dem Nutzer danach gemeldet wird: der gegebene Text und für wie viele Dokumente es nicht möglich war und warum, in einer Zeile.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="text"
+								mandatory="true"
+							>
+								<description>
+									<en>What was done.</en>
+									<de>Was geschehen ist.</de>
+								</description>
+							</parameter>
+							<parameter name="result"
+								mandatory="true"
+							>
+								<description>
+									<en>The answer of the function that did it.</en>
+									<de>Die Antwort der Funktion, die es getan hat.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[$text.localize() + if($result["message"] == null, "", ". " + $result["message"].split("\n", false, -1).join(" "))]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusAssignEffect">
+						<label>
+							<en>What assigning documents to a dossier does</en>
+							<de>Was das Zuordnen von Dokumenten zu einer Akte bewirkt</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>For which documents <code>scriniariusAssignAll</code> is possible. Nothing is changed. The answer is a dictionary: <code>documents</code>, those it is possible for, <code>number</code>, how many these are, <code>skipped</code>, a list with <code>reason</code> and <code>number</code> of the others, and <code>message</code>, the same as a text, or nothing if there are no others.</p>]]></en>
+							<de><![CDATA[<p>Für welche Dokumente <code>scriniariusAssignAll</code> möglich ist. Geändert wird nichts. Die Antwort ist ein Wörterbuch: <code>documents</code>, die Dokumente, für die es möglich ist, <code>number</code>, ihre Anzahl, <code>skipped</code>, eine Liste mit <code>reason</code> (Grund) und <code>number</code> (Anzahl) der übrigen, und <code>message</code>, dasselbe als Text, oder nichts, wenn es keine übrigen gibt.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="documents"
+								mandatory="true"
+							>
+								<description>
+									<en>The documents.</en>
+									<de>Die Dokumente.</de>
+								</description>
+							</parameter>
+							<parameter name="dossier"
+								mandatory="true"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en>The dossier.</en>
+									<de>Die Akte.</de>
+								</description>
+							</parameter>
+							<parameter name="leaving">
+								<description>
+									<en>The dossiers the documents leave for it. Without them, the documents stay in all their dossiers.</en>
+									<de>Die Akten, die die Dokumente dafür verlassen. Ohne Angabe bleiben sie in allen ihren Akten.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  gone = $leaving.filter(d -> $d != $dossier).toSet();
+  area = $dossier.get(`scriniarius:Dossier#area`);
+  scriniariusEffect($documents, d -> if(!canWriteAttribute($d, `scriniarius:Document#dossiers`), #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de), {
+    present = $d.get(`scriniarius:Document#dossiers`);
+    if($d.get(`scriniarius:Document#area`) != $area, #('The dossier belongs to another area.'@en, 'Die Akte gehört zu einem anderen Bereich.'@de),
+    if($d.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#duplicate`, #('Decide first whether it is a duplicate.'@en, 'Entscheiden Sie zuerst, ob es ein Duplikat ist.'@de),
+    if($present.containsElement($dossier) && !$present.containsSome($gone), #('The document is in this dossier already.'@en, 'Das Dokument liegt schon in dieser Akte.'@de), null)));
+  }));
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusAssignAll">
+						<label>
+							<en>Put documents into a dossier by hand</en>
+							<de>Dokumente von Hand in eine Akte legen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Puts documents into a dossier as a person does (<code>scriniariusAssignTo</code>). The dossier learns no marks. Those it is not possible for are left out. The answer tells <code>number</code>, how many were handled, and <code>skipped</code> and <code>message</code> as <code>scriniariusAssignEffect</code>.</p>]]></en>
+							<de><![CDATA[<p>Legt Dokumente in eine Akte, wie es eine Person tut (<code>scriniariusAssignTo</code>). Die Akte lernt keine Kennzeichen. Dokumente, für die es nicht möglich ist, bleiben unberührt. Die Antwort nennt mit <code>number</code>, wie viele bearbeitet wurden, dazu <code>skipped</code> und <code>message</code> wie <code>scriniariusAssignEffect</code>.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="documents"
+								mandatory="true"
+							>
+								<description>
+									<en>The documents.</en>
+									<de>Die Dokumente.</de>
+								</description>
+							</parameter>
+							<parameter name="dossier"
+								mandatory="true"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en>The dossier.</en>
+									<de>Die Akte.</de>
+								</description>
+							</parameter>
+							<parameter name="leaving">
+								<description>
+									<en>The dossiers the documents leave for it. Without them, the documents stay in all their dossiers.</en>
+									<de>Die Akten, die die Dokumente dafür verlassen. Ohne Angabe bleiben sie in allen ihren Akten.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  gone = $leaving.filter(d -> $d != $dossier);
+  effect = scriniariusAssignEffect($documents, $dossier, $gone);
+  $effect["documents"].foreach(d -> scriniariusAssignTo($d, $dossier, $gone, [], false));
+  $effect;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusTakeOutEffect">
+						<label>
+							<en>What taking documents out of their dossiers does</en>
+							<de>Was das Herausnehmen von Dokumenten aus ihren Akten bewirkt</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>For which documents <code>scriniariusTakeOutAll</code> is possible. Nothing is changed. The answer is a dictionary: <code>documents</code>, those it is possible for, <code>number</code>, how many these are, <code>skipped</code>, a list with <code>reason</code> and <code>number</code> of the others, and <code>message</code>, the same as a text, or nothing if there are no others.</p>]]></en>
+							<de><![CDATA[<p>Für welche Dokumente <code>scriniariusTakeOutAll</code> möglich ist. Geändert wird nichts. Die Antwort ist ein Wörterbuch: <code>documents</code>, die Dokumente, für die es möglich ist, <code>number</code>, ihre Anzahl, <code>skipped</code>, eine Liste mit <code>reason</code> (Grund) und <code>number</code> (Anzahl) der übrigen, und <code>message</code>, dasselbe als Text, oder nichts, wenn es keine übrigen gibt.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="documents"
+								mandatory="true"
+							>
+								<description>
+									<en>The documents.</en>
+									<de>Die Dokumente.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[scriniariusEffect($documents, d ->
+  if(!canWriteAttribute($d, `scriniarius:Document#dossiers`), #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de),
+  if($d.get(`scriniarius:Document#dossiers`).isEmpty(), #('The document is in the inbox already.'@en, 'Das Dokument ist schon im Eingang.'@de), null)))]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusTakeOutAll">
+						<label>
+							<en>Put documents back into the inbox</en>
+							<de>Dokumente zurück in den Eingang legen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Takes documents out of all their dossiers. They are in the inbox then. Those it is not possible for are left out. The answer tells <code>number</code>, how many were handled, and <code>skipped</code> and <code>message</code> as <code>scriniariusTakeOutEffect</code>.</p>]]></en>
+							<de><![CDATA[<p>Nimmt Dokumente aus allen ihren Akten heraus. Danach liegen sie im Eingang. Dokumente, für die es nicht möglich ist, bleiben unberührt. Die Antwort nennt mit <code>number</code>, wie viele bearbeitet wurden, dazu <code>skipped</code> und <code>message</code> wie <code>scriniariusTakeOutEffect</code>.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="documents"
+								mandatory="true"
+							>
+								<description>
+									<en>The documents.</en>
+									<de>Die Dokumente.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  effect = scriniariusTakeOutEffect($documents);
+  $effect["documents"].foreach(d -> {
+    $d.set(`scriniarius:Document#dossiers`, []);
+    $d.set(`scriniarius:Document#filedDossiers`, []);
+  });
+  $effect;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusTagEffect">
+						<label>
+							<en>What adding and removing tags does</en>
+							<de>Was das Hinzufügen und Entfernen von Schlagwörtern bewirkt</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>For which documents <code>scriniariusTagAll</code> is possible. Nothing is changed. The answer is a dictionary: <code>documents</code>, those it is possible for, <code>number</code>, how many these are, <code>skipped</code>, a list with <code>reason</code> and <code>number</code> of the others, and <code>message</code>, the same as a text, or nothing if there are no others.</p>]]></en>
+							<de><![CDATA[<p>Für welche Dokumente <code>scriniariusTagAll</code> möglich ist. Geändert wird nichts. Die Antwort ist ein Wörterbuch: <code>documents</code>, die Dokumente, für die es möglich ist, <code>number</code>, ihre Anzahl, <code>skipped</code>, eine Liste mit <code>reason</code> (Grund) und <code>number</code> (Anzahl) der übrigen, und <code>message</code>, dasselbe als Text, oder nichts, wenn es keine übrigen gibt.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="documents"
+								mandatory="true"
+							>
+								<description>
+									<en>The documents.</en>
+									<de>Die Dokumente.</de>
+								</description>
+							</parameter>
+							<parameter name="add">
+								<description>
+									<en>The tags to add.</en>
+									<de>Die Schlagwörter, die hinzukommen.</de>
+								</description>
+							</parameter>
+							<parameter name="remove">
+								<description>
+									<en>The tags to remove.</en>
+									<de>Die Schlagwörter, die wegfallen.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[scriniariusEffect($documents, d -> if(!canWriteAttribute($d, `scriniarius:Document#tags`), #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de), {
+  present = $d.get(`scriniarius:Document#tags`);
+  if(!$add.filter(t -> $t.get(`scriniarius:Tag#area`) != $d.get(`scriniarius:Document#area`)).isEmpty(), #('A tag belongs to another area.'@en, 'Ein Schlagwort gehört zu einem anderen Bereich.'@de),
+  if($present.containsAll($add) && !$present.containsSome($remove), #('Nothing changes for the document.'@en, 'Am Dokument ändert sich nichts.'@de), null));
+}))]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusTagAll">
+						<label>
+							<en>Add and remove tags of documents</en>
+							<de>Schlagwörter von Dokumenten hinzufügen und entfernen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Adds tags to documents and removes others. All other tags stay. Those it is not possible for are left out. The answer tells <code>number</code>, how many were handled, and <code>skipped</code> and <code>message</code> as <code>scriniariusTagEffect</code>.</p>]]></en>
+							<de><![CDATA[<p>Gibt Dokumenten Schlagwörter und nimmt ihnen andere. Alle übrigen Schlagwörter bleiben. Dokumente, für die es nicht möglich ist, bleiben unberührt. Die Antwort nennt mit <code>number</code>, wie viele bearbeitet wurden, dazu <code>skipped</code> und <code>message</code> wie <code>scriniariusTagEffect</code>.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="documents"
+								mandatory="true"
+							>
+								<description>
+									<en>The documents.</en>
+									<de>Die Dokumente.</de>
+								</description>
+							</parameter>
+							<parameter name="add">
+								<description>
+									<en>The tags to add.</en>
+									<de>Die Schlagwörter, die hinzukommen.</de>
+								</description>
+							</parameter>
+							<parameter name="remove">
+								<description>
+									<en>The tags to remove.</en>
+									<de>Die Schlagwörter, die wegfallen.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  if($add.containsSome($remove), throw(#('A tag cannot be added and removed at once.'@en, 'Ein Schlagwort kann nicht zugleich hinzukommen und wegfallen.'@de)));
+  effect = scriniariusTagEffect($documents, $add, $remove);
+  $effect["documents"].foreach(d -> $d.set(`scriniarius:Document#tags`,
+    concat($d.get(`scriniarius:Document#tags`).filter(t -> !$remove.containsElement($t)), $add).toSet()));
+  $effect;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusMoveEffect">
+						<label>
+							<en>What moving documents to another area does</en>
+							<de>Was das Verschieben von Dokumenten in einen anderen Bereich bewirkt</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>For which documents <code>scriniariusMoveAll</code> is possible. An area takes the same file once only: neither one it has already nor, of several given documents with the same file, more than the first. Nothing is changed. The answer is a dictionary: <code>documents</code>, those it is possible for, <code>number</code>, how many these are, <code>skipped</code>, a list with <code>reason</code> and <code>number</code> of the others, and <code>message</code>, the same as a text, or nothing if there are no others.</p>]]></en>
+							<de><![CDATA[<p>Für welche Dokumente <code>scriniariusMoveAll</code> möglich ist. Ein Bereich nimmt dieselbe Datei nur einmal: weder eine, die er schon hat, noch von mehreren gegebenen Dokumenten mit derselben Datei mehr als das erste. Geändert wird nichts. Die Antwort ist ein Wörterbuch: <code>documents</code>, die Dokumente, für die es möglich ist, <code>number</code>, ihre Anzahl, <code>skipped</code>, eine Liste mit <code>reason</code> (Grund) und <code>number</code> (Anzahl) der übrigen, und <code>message</code>, dasselbe als Text, oder nichts, wenn es keine übrigen gibt.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="documents"
+								mandatory="true"
+							>
+								<description>
+									<en>The documents.</en>
+									<de>Die Dokumente.</de>
+								</description>
+							</parameter>
+							<parameter name="area"
+								mandatory="true"
+								type="scriniarius:Area"
+							>
+								<description>
+									<en>The area to move them to.</en>
+									<de>Der Bereich, in den sie verschoben werden.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  allowed = canWrite($area);
+  basic = d -> if(!$allowed || !canWriteAttribute($d, `scriniarius:Document#area`), #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de),
+    if($d.get(`scriniarius:Document#area`) == $area, #('The document already is in the area "{0}".'@en, 'Das Dokument liegt schon im Bereich „{0}“.'@de).fill($area), null));
+  movable = scriniariusEffect($documents, $basic)["documents"].filter(d -> scriniariusAddedFile($d) != null);
+
+  /* The whole content is compared for files with the same fingerprint only. */
+  content = d -> base64Encode(scriniariusAddedFile($d));
+  byPrint = $movable.groupBy(d -> scriniariusFingerprint(scriniariusAddedFile($d)));
+  there = scriniariusWithFingerprints($area, $byPrint.keySet()).groupBy(d -> $d.get(`scriniarius:Document#fingerprint`));
+  clashes = $byPrint.keySet().toList().flatMap(print -> {
+    same = $byPrint[$print];
+    others = $there[$print];
+    if($others.isEmpty() && $same.size() == 1, [], {
+      known = $others.map(d -> $content($d)).toSet();
+      $same.reduce([$known, []], state -> d -> {
+        file = $content($d);
+        if($known.containsElement($file), [$state[0], concat($state[1], [{ "document": $d, "twice": false }])],
+        if($state[0].containsElement($file), [$state[0], concat($state[1], [{ "document": $d, "twice": true }])],
+          [concat($state[0], [$file]).toSet(), $state[1]]));
+      })[1];
+    });
+  });
+  existing = $clashes.filter(x -> !$x["twice"]).map(x -> $x["document"]).toSet();
+  twice = $clashes.filter(x -> $x["twice"]).map(x -> $x["document"]).toSet();
+  scriniariusEffect($documents, d -> {
+    reason = $basic($d);
+    if($reason != null, $reason,
+    if($existing.containsElement($d), #('The area "{0}" already has this file.'@en, 'Der Bereich „{0}“ hat diese Datei schon.'@de).fill($area),
+    if($twice.containsElement($d), #('Another one of the documents has the same file.'@en, 'Ein anderes der Dokumente hat dieselbe Datei.'@de), null)));
+  });
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusMoveAll">
+						<label>
+							<en>Move documents to another area</en>
+							<de>Dokumente in einen anderen Bereich verschieben</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Moves documents to another area. They leave their dossiers and lose their correspondent, their tags and the document they are a duplicate of, which belong to the former area; everything else stays. They are then in the inbox and are filed again from their stored text in the background. What a person has decided with <i>Not a duplicate</i> stays decided. Those it is not possible for are left out. The answer tells <code>number</code>, how many were handled, and <code>skipped</code> and <code>message</code> as <code>scriniariusMoveEffect</code>.</p>]]></en>
+							<de><![CDATA[<p>Verschiebt Dokumente in einen anderen Bereich. Sie verlassen ihre Akten und verlieren ihren Korrespondenten, ihre Schlagwörter und das Dokument, dessen Duplikat sie sind, denn sie gehören zum bisherigen Bereich; alles andere bleibt. Danach liegen sie im Eingang und werden im Hintergrund anhand des gespeicherten Texts neu abgelegt. Was eine Person mit <i>Kein Duplikat</i> entschieden hat, bleibt entschieden. Dokumente, für die es nicht möglich ist, bleiben unberührt. Die Antwort nennt mit <code>number</code>, wie viele bearbeitet wurden, dazu <code>skipped</code> und <code>message</code> wie <code>scriniariusMoveEffect</code>.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="documents"
+								mandatory="true"
+							>
+								<description>
+									<en>The documents.</en>
+									<de>Die Dokumente.</de>
+								</description>
+							</parameter>
+							<parameter name="area"
+								mandatory="true"
+								type="scriniarius:Area"
+							>
+								<description>
+									<en>The area to move them to.</en>
+									<de>Der Bereich, in den sie verschoben werden.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  effect = scriniariusMoveEffect($documents, $area);
+  $effect["documents"].foreach(d -> {
+    /* A document that was read needs new assignments only. One still to be read stays that. */
+    if(!scriniariusIsQueued($d), $d.set(`scriniarius:Document#readStoredText`, true));
+    /* What belongs to the former area is left behind by the model (AreaKeeper), whoever changes the area. */
+    $d.set(`scriniarius:Document#area`, $area);
+    $d.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
+    $d.set(`scriniarius:Document#filingMessage`, null);
+  });
+  $effect;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusDeleteEffect">
+						<label>
+							<en>What deleting documents does</en>
+							<de>Was das Löschen von Dokumenten bewirkt</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>For which documents <code>scriniariusDeleteAll</code> is possible. Nothing is changed. The answer is a dictionary: <code>documents</code>, those it is possible for, <code>number</code>, how many these are, <code>skipped</code>, a list with <code>reason</code> and <code>number</code> of the others, and <code>message</code>, the same as a text, or nothing if there are no others.</p>]]></en>
+							<de><![CDATA[<p>Für welche Dokumente <code>scriniariusDeleteAll</code> möglich ist. Geändert wird nichts. Die Antwort ist ein Wörterbuch: <code>documents</code>, die Dokumente, für die es möglich ist, <code>number</code>, ihre Anzahl, <code>skipped</code>, eine Liste mit <code>reason</code> (Grund) und <code>number</code> (Anzahl) der übrigen, und <code>message</code>, dasselbe als Text, oder nichts, wenn es keine übrigen gibt.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="documents"
+								mandatory="true"
+							>
+								<description>
+									<en>The documents.</en>
+									<de>Die Dokumente.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[scriniariusEffect($documents, d -> if(canDelete($d), null, #('You may not delete the document.'@en, 'Sie dürfen das Dokument nicht löschen.'@de)))]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusDeleteAll">
+						<label>
+							<en>Delete documents</en>
+							<de>Dokumente löschen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Deletes documents with their files, in all dossiers. It cannot be undone. Those it is not possible for are left out. The answer tells <code>number</code>, how many were deleted, and <code>skipped</code> and <code>message</code> as <code>scriniariusDeleteEffect</code>.</p>]]></en>
+							<de><![CDATA[<p>Löscht Dokumente samt Dateien, aus allen Akten. Es lässt sich nicht rückgängig machen. Dokumente, für die es nicht möglich ist, bleiben unberührt. Die Antwort nennt mit <code>number</code>, wie viele gelöscht wurden, dazu <code>skipped</code> und <code>message</code> wie <code>scriniariusDeleteEffect</code>.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="documents"
+								mandatory="true"
+							>
+								<description>
+									<en>The documents.</en>
+									<de>Die Dokumente.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  effect = scriniariusDeleteEffect($documents);
+  $effect["documents"].delete();
+  { "number": $effect["number"], "skipped": $effect["skipped"], "message": $effect["message"] };
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusExportEffect">
+						<label>
+							<en>What exporting documents does</en>
+							<de>Was das Exportieren von Dokumenten bewirkt</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>For which documents <code>scriniariusExportAll</code> is possible. Nothing is changed. The answer is a dictionary: <code>documents</code>, those it is possible for, <code>number</code>, how many these are, <code>skipped</code>, a list with <code>reason</code> and <code>number</code> of the others, and <code>message</code>, the same as a text, or nothing if there are no others.</p>]]></en>
+							<de><![CDATA[<p>Für welche Dokumente <code>scriniariusExportAll</code> möglich ist. Geändert wird nichts. Die Antwort ist ein Wörterbuch: <code>documents</code>, die Dokumente, für die es möglich ist, <code>number</code>, ihre Anzahl, <code>skipped</code>, eine Liste mit <code>reason</code> (Grund) und <code>number</code> (Anzahl) der übrigen, und <code>message</code>, dasselbe als Text, oder nichts, wenn es keine übrigen gibt.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="documents"
+								mandatory="true"
+							>
+								<description>
+									<en>The documents.</en>
+									<de>Die Dokumente.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[scriniariusEffect($documents, d -> if(scriniariusShownFile($d) != null, null, #('The document has no file.'@en, 'Das Dokument hat keine Datei.'@de)))]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusExportAll">
+						<label>
+							<en>Documents as ZIP file</en>
+							<de>Dokumente als ZIP-Datei</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>A ZIP file with the files of documents (<code>scriniariusShownFile</code>), each under the name it has for the current user in the file manager. Of several with the same name, the further ones are counted. A document without a file is left out.</p>]]></en>
+							<de><![CDATA[<p>Eine ZIP-Datei mit den Dateien von Dokumenten (<code>scriniariusShownFile</code>), jede unter dem Namen, den sie für den aktuellen Nutzer im Dateimanager hat. Haben mehrere denselben Namen, werden die weiteren gezählt. Ein Dokument ohne Datei fehlt darin.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="documents"
+								mandatory="true"
+							>
+								<description>
+									<en>The documents.</en>
+									<de>Die Dokumente.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  pattern = scriniariusFileNamePattern();
+  zipArchive(
+    name: #('Documents'@en, 'Dokumente'@de).localize() + " " + dateFormat("yyyy-MM-dd").format(now()) + ".zip",
+    entries: scriniariusDistinctNames(scriniariusExportEffect($documents)["documents"].map(d -> {
+      file = scriniariusShownFile($d);
+      binary(name: webdavFileName(scriniariusFileName($d, $pattern), $file), data: $file);
+    })));
+}]]></implementation>
+					</configured-script>
+				</scripts>
+			</instance>
+		</config>
+	</services>
+</application>
