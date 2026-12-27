@@ -136,6 +136,7 @@ rm -rf "$STAGE"
 install -d "$STAGE/DEBIAN"
 install -D -m 0644 "$WAR" "$STAGE/usr/share/scriniarius/scriniarius.war"
 install -D -m 0644 "$SRC/nginx-scriniarius.conf" "$STAGE/usr/share/doc/scriniarius/nginx-scriniarius.conf"
+install -D -m 0644 "$SRC/apache-scriniarius.conf" "$STAGE/usr/share/doc/scriniarius/apache-scriniarius.conf"
 install -D -m 0644 "$SRC/copyright" "$STAGE/usr/share/doc/scriniarius/copyright"
 # The changelog of the package names its version; what changed is in the notes of the GitHub release.
 {

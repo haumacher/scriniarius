@@ -138,16 +138,23 @@ opened without one.
 ## Reverse proxy
 
 TLS and a public host name belong to a reverse proxy in front of Tomcat on the same host:
-`/usr/share/doc/scriniarius/nginx-scriniarius.conf` is an example for nginx (`X-Forwarded-*`, no buffering
-for the event stream of the UI, upload size). The context `/etc/scriniarius/context.xml` has Tomcat's
+`/usr/share/doc/scriniarius` has an example for nginx (`nginx-scriniarius.conf`) and one for Apache
+(`apache-scriniarius.conf`), with the `X-Forwarded-*` headers and no buffering for the event stream
+of the UI. The context `/etc/scriniarius/context.xml` has Tomcat's
 `RemoteIpValve`, which takes the client's address, scheme and host from the `X-Forwarded-For`,
 `X-Forwarded-Proto` and `X-Forwarded-Host` headers of a proxy connecting from the loopback interface
 only; from any other address the headers are ignored. A proxy on another host needs its address in
 the valve's `internalProxies`. Set `tl_host` there to the public address.
+The proxy has to send `X-Forwarded-Proto: https`, which Apache does not do by itself: without it, the
+application takes the connection for an unencrypted one, and its cookies lack the attribute `Secure`. The
+browser's developer tools show it at the cookies `JSESSIONID` and `remembered-device`.
+Without TLS, for example on a server in the home network, nothing has to be set: the application works over
+HTTP, and its cookies are sent without `Secure`.
 External agents send files to one-time addresses below `/scriniarius/mcp-upload/`, built from that
-address; the example does not log them, because the address contains its secret (valid for 15 minutes
-and one file). nginx limits the size of an upload: the example allows 512 MB for scans, uploads and
-files sent to `/scriniarius/dav`. Tomcat listens on all interfaces at port 8080 unless its `server.xml`
+address; the examples do not log them, because the address contains its secret (valid for 15 minutes
+and one file). nginx limits the size of an upload: its example allows 512 MB for scans, uploads and
+files sent to `/scriniarius/dav`. Apache does not limit what it passes on, `LimitRequestBody` has no effect
+there. Tomcat listens on all interfaces at port 8080 unless its `server.xml`
 says otherwise; that is Tomcat's configuration, not the package's.
 
 ### Passkeys
@@ -641,6 +648,12 @@ On 2026-12-27 with a package of the version 1.7.0-SNAPSHOT, in a container with 
 - **Office files**: installed with the recommended packages. A Word file put into the inbox folder was converted by the
   Tomcat of the package under its restrictions (`ProtectSystem=strict`, `NoNewPrivileges`, `PrivateTmp`), with nothing left in the
   temporary directory.
+
+On 2026-12-27, in a container with Debian 13:
+
+- **Apache** 2.4.72 of Debian 13 with the shipped example, in front of a stand-in for Tomcat: scheme, host and
+  client in the `X-Forwarded-*` headers, also when a client sends its own; encoded names, the event stream as it
+  is written, an upload of 300 MB, and no address below `/scriniarius/mcp-upload/` in the logs.
 
 Not verified: a backup started by the clock at 1:30, the backup and the restore of a large archive, scanning with a real scanner under Tomcat's systemd restrictions, the inbox folder
 with the package, the Samba share and a scanner that stores into it, the SFTP port with the package and
