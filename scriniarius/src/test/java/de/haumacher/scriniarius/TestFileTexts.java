@@ -5,6 +5,7 @@ package de.haumacher.scriniarius;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -414,6 +415,29 @@ public class TestFileTexts extends BasicTestCase {
 		awaitDone(next);
 		assertNull(recognized(document));
 		assertNotNull(recognized(next));
+	}
+
+	/** A file the archive only stores has no text to wait for, and the services leave it alone. */
+	public void testOtherFiles() throws Exception {
+		FilingFixture.startReading();
+		FilingFixture.startTexts();
+		List<TLObject> documents = List.of(
+			add(BinaryDataFactory.createBinaryData(new byte[] { 3, -39, -94, -102 }, "application/octet-stream", "a.kdbx")),
+			add(BinaryDataFactory.createBinaryData("Zebra".getBytes(StandardCharsets.UTF_8), PDF, "lie.pdf")),
+			add(BinaryDataFactory.createBinaryData("Giraffe".getBytes(StandardCharsets.UTF_8), "image/png", "lie.png")));
+		for (TLObject document : documents) {
+			assertNull(textState(document));
+			assertEquals("unmatched", state(document));
+		}
+		TLObject good = add(pdf("Zebra"));
+		awaitDone(good);
+		awaitState(good, "unmatched");
+
+		assertEquals("Only the good one.", List.of("describe"), _asked);
+		assertFound(good, "Zebra");
+		assertNotFound("Giraffe");
+		assertNull(textProblem());
+		assertEquals(List.of(), _log.getLogEntries().stream().map(LogEntry::getMessage).toList());
 	}
 
 	/** Files that cannot be read do not keep the others from being found, and are not tried for ever. */

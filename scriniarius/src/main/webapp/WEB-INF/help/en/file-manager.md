@@ -31,10 +31,11 @@ You need a token for changing.
 |---|---|
 | Put a [file](doc:adding#uploading), such as a PDF file, a picture or a Word file, into *Inbox* | It is read and [filed](doc:filing). It then disappears from the folder and is found in its dossier. |
 | Put a file into a dossier | It becomes a document of this dossier. It is read, but stays where you put it. |
+| Put a [file that cannot be read](doc:adding#other-files) there | It stays unchanged where you put it, also in *Inbox*. |
 | Move a document to another dossier | It changes the dossier. |
 | Move a document to *Inbox* | It leaves its dossiers and is filed anew. |
 | Copy a document into a dossier | It is then in both dossiers. It is still one document, not two. Within the same dossier this is refused, since the archive holds each document only once. |
-| Rename a document | Its title changes. |
+| Rename a document | Its title changes, and [its date](#renaming) if the new name begins with another one. |
 | Create or rename a folder | You create or rename a dossier. |
 | Delete a document | If it is in other dossiers too, it only leaves this one. In its last dossier or in *Inbox* it is deleted. You can [restore](doc:documents#restoring) it in the application. |
 | Delete a folder | Works only with an empty dossier. |
@@ -57,11 +58,17 @@ To change this, choose *File names* in the menu *More* above the dossiers. In th
 | `{correspondent}` | the sender |
 | `{kind}` | the kind, such as "Invoice" |
 
-What a document does not have is left out: without a date, the file is called `Electricity bill.pdf`. A new file has no date
-either until it has been read. If you save a file under a name that is in the folder already, it replaces the one that is there.
+What a document does not have is left out: without a date, the file is called `Electricity bill.pdf`. A new file has a
+date if [its name begins with one](doc:adding#a-date-in-the-file-name), otherwise once it has been read. If you save a file under a name that is in the folder already, it replaces the one that is there.
 
 *Example* shows the result at once. The pattern applies to you only; other users keep theirs. A file you get with *Download* at a
 [document](doc:documents) is named by it, too.
+
+### Renaming
+
+If your pattern begins with `{date}`, as it does at first, the date in front of the name belongs to the document: if you rename
+`2026-12-24 Site plan.dwg` to `2026-12-25 Site plan.dwg`, the date changes and the title stays. If you leave the date out, only the title
+changes. With any other pattern, renaming changes the title only.
 
 ## Ending the connection
 

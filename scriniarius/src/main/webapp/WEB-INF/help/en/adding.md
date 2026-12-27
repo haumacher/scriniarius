@@ -1,5 +1,5 @@
 ---
-description: Scanning and uploading documents, Word, Excel and text files, electronic invoices, a stack as one document or each sheet as its own, adding a page, and adding into a dossier.
+description: Scanning and uploading documents, Word, Excel and text files, electronic invoices, any other file, the date in the file name, a stack as one document or each sheet as its own, adding a page, and adding into a dossier.
 order: 10
 ---
 
@@ -10,15 +10,37 @@ You add documents on the pages *Inbox* and *Dossiers*. Each new document is read
 
 ## Uploading
 
-Press *Upload* and choose one or more files. Each file becomes a document. These files are accepted:
+Press *Upload* and choose one or more files. Each file becomes a document. These files are read:
 
-- PDF files and pictures
+- PDF files and pictures (JPEG, PNG, GIF, TIFF, WebP, HEIC, BMP)
 - files of Word, Excel and PowerPoint: `.docx`, `.xlsx`, `.pptx`
 - files of LibreOffice: `.odt`, `.ods`, `.odp`
 - text files: `.txt`
 - electronic invoices (XRechnung): `.xml`
 
+You can add [any other file](#other-files), too. Not accepted are empty files and what programs create only for a while: files with the
+ending `.tmp`, `.part` or `.crdownload`, and those whose name begins with a dot or `~`.
+
 A file that is already there is not added a second time. A message names the document that has it.
+
+### Other files
+
+A drawing, a ZIP file, a video, the file of a tax program: what belongs to a matter can go into its dossier. Scriniarius cannot read
+such a file and keeps it unchanged.
+
+- The title is the file name. You enter the date, the correspondent, tags and everything else yourself with *Edit*. The search finds the
+  document by these.
+- In a dossier, it is filed at once. In the inbox, it waits for you: press *Assign to a dossier*.
+- There is no preview. *Download* gives you the file.
+- The language model gets nothing of the file, not even its name.
+
+A file that is not what its name says is kept in the same way, for example a `.pdf` that is no PDF file.
+
+### A date in the file name
+
+If the name of a file begins with a date like `2026-12-24`, that becomes the date of the document, and the rest becomes the title:
+`2026-12-24 Site plan.dwg` becomes *Site plan* of 24 December 2026. This holds for every file. If a document that is read states
+another date, that one counts.
 
 ### Office and text files
 
@@ -28,7 +50,8 @@ any other document. The original is kept unchanged, see [The original file](doc:
 - Macros are not run, and pictures and tables that are only linked in the file are missing in the PDF file.
 - If no PDF file can be made, the document says why. A file with a password, for example, has to be saved without it and added
   again.
-- If a message says that LibreOffice is missing on the server, ask your administrator.
+- If a message in the inbox says that office and text files wait, LibreOffice is missing on the server or does not work at the moment.
+  The files are stored. If this lasts, ask your administrator.
 
 ### Electronic invoices
 
@@ -39,7 +62,7 @@ taken from there, see [Values of an electronic invoice](doc:filing#values-of-an-
 - **An XRechnung** is a file with the ending `.xml`, which nobody can read as it is. A readable PDF file is made of it, with the
   items, the taxes and the payment details. The XML file is kept unchanged, see
   [The original file](doc:documents#the-original-file). It is the invoice, the PDF file is only a view of it.
-- Other XML files are not accepted. If an electronic invoice is damaged, the document says so; ask the sender for it again.
+- [Other](#other-files) XML files are kept, but not read. If an electronic invoice is damaged, the document says so; ask the sender for it again.
 
 ## Scanning
 

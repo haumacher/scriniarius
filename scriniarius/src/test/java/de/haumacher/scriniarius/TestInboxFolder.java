@@ -194,27 +194,23 @@ public class TestInboxFolder extends BasicTestCase {
 	}
 
 	/**
-	 * What is of a type the archive does not take and what is too large is moved to the refused files, with a
-	 * number where the name is taken.
+	 * What is too large is moved to the refused files, with a number where the name is taken.
 	 */
 	public void testRefusedFiles() throws Exception {
 		start();
 		awaitExists(folder(HOME));
-		put(folder(HOME).resolve("notes.csv"), "First".getBytes(StandardCharsets.UTF_8));
-		put(folder(HOME).resolve("large.pdf"), new byte[(int) MAX_FILE_SIZE + 1]);
-		awaitExists(rejected(HOME).resolve("notes.csv"));
-		awaitExists(rejected(HOME).resolve("large.pdf"));
+		put(folder(HOME).resolve("large.zip"), new byte[(int) MAX_FILE_SIZE + 1]);
+		awaitExists(rejected(HOME).resolve("large.zip"));
 
-		put(folder(HOME).resolve("notes.csv"), "Second".getBytes(StandardCharsets.UTF_8));
-		awaitExists(rejected(HOME).resolve("notes (2).csv"));
+		put(folder(HOME).resolve("large.zip"), new byte[(int) MAX_FILE_SIZE + 2]);
+		awaitExists(rejected(HOME).resolve("large (2).zip"));
 
-		assertEquals("First", Files.readString(rejected(HOME).resolve("notes.csv")));
-		assertEquals("Second", Files.readString(rejected(HOME).resolve("notes (2).csv")));
+		assertEquals(MAX_FILE_SIZE + 1, Files.size(rejected(HOME).resolve("large.zip")));
+		assertEquals(MAX_FILE_SIZE + 2, Files.size(rejected(HOME).resolve("large (2).zip")));
 		assertEquals(Set.of("rejected"), names(folder(HOME)));
 		assertEquals(0, documents());
-		assertLogged(2, FilingFixture.REFUSED);
-		assertLogged(1, MAX_FILE_SIZE + " are allowed");
-		assertLogged(3, "was refused");
+		assertLogged(2, MAX_FILE_SIZE + " are allowed");
+		assertLogged(2, "was refused");
 	}
 
 	/**
@@ -236,7 +232,7 @@ public class TestInboxFolder extends BasicTestCase {
 		Path second = folder(HOME).resolve("second.pdf");
 		try {
 			put(second, content);
-			put(folder(WORK).resolve("other.csv"), "Refused".getBytes(StandardCharsets.UTF_8));
+			put(folder(WORK).resolve("other.csv"), new byte[(int) MAX_FILE_SIZE + 1]);
 			await("The failure is logged.", () -> logged("second.pdf") > 0);
 			awaitExists(rejected(WORK).resolve("other.csv"));
 			Thread.sleep(5 * CHECK_INTERVAL);
@@ -290,9 +286,9 @@ public class TestInboxFolder extends BasicTestCase {
 			WebDavService service = WebDavService.getInstance();
 			WebDavService.Node inbox = service.resolve(List.of(HOME, "inbox"));
 			try {
-				service.createFile(inbox, "notes.csv",
-					BinaryDataFactory.createBinaryData("Text".getBytes(StandardCharsets.UTF_8), "text/plain", "notes.csv"));
-				fail("The script takes no table.");
+				service.createFile(inbox, "notes.tmp",
+					BinaryDataFactory.createBinaryData("Text".getBytes(StandardCharsets.UTF_8), "text/plain", "notes.tmp"));
+				fail("The script takes no temporary file.");
 			} catch (Refusal ex) {
 				assertTrue(ex.isDecision());
 				assertEquals(403, ex.getStatus());
@@ -473,7 +469,7 @@ public class TestInboxFolder extends BasicTestCase {
 		Files.createSymbolicLink(folder(HOME).resolve("link.pdf"), outside.resolve("secret.pdf"));
 		Files.createSymbolicLink(rejected(HOME), outside);
 		Files.createSymbolicLink(folder(WORK), outside);
-		put(folder(HOME).resolve("notes.csv"), "Refused".getBytes(StandardCharsets.UTF_8));
+		put(folder(HOME).resolve("large.zip"), new byte[(int) MAX_FILE_SIZE + 1]);
 		Path marker = folder(HOME).resolve("real.pdf");
 		put(marker, FilingFixture.pdf("Real"));
 
@@ -483,7 +479,7 @@ public class TestInboxFolder extends BasicTestCase {
 		await("The refused file cannot be moved.", () -> logged("could not be moved") > 0);
 		Thread.sleep(3 * CHECK_INTERVAL);
 		assertEquals(1, documents());
-		assertEquals(Set.of("link.pdf", "rejected", "notes.csv"), names(folder(HOME)));
+		assertEquals(Set.of("link.pdf", "rejected", "large.zip"), names(folder(HOME)));
 		assertEquals(Set.of("secret.pdf"), names(outside));
 		assertLogged(1, "could not be moved");
 		assertLogged(1, "Checking the folder '" + folder(WORK) + "' failed.");
@@ -586,8 +582,8 @@ public class TestInboxFolder extends BasicTestCase {
 
 	/**
 	 * The extension tells what a file is, in upper case as well, as for a file sent over WebDAV
-	 * without a type. A file without one is refused but kept. The language, in which the inbox has
-	 * another name, does not matter.
+	 * without a type. A file without one is what its content says. The language, in which the inbox
+	 * has another name, does not matter.
 	 */
 	public void testExtensionTellsTheType() throws Exception {
 		Locale before = FilingFixture.root().getLanguage();
@@ -603,14 +599,39 @@ public class TestInboxFolder extends BasicTestCase {
 			assertEquals(2, documents());
 			assertFalse(Files.exists(rejected(WORK)));
 
-			put(folder(WORK).resolve("SCAN0003"), FilingFixture.pdf("First"));
-			awaitExists(rejected(WORK).resolve("SCAN0003"));
-			put(folder(WORK).resolve("SCAN0003"), FilingFixture.pdf("Second"));
-			awaitExists(rejected(WORK).resolve("SCAN0003 (2)"));
-			assertEquals(2, documents());
+			put(folder(WORK).resolve("SCAN0003"), FilingFixture.pdf("No extension"));
+			awaitGone(folder(WORK).resolve("SCAN0003"));
+			put(folder(WORK).resolve("NOTES"), "No extension".getBytes(StandardCharsets.UTF_8));
+			awaitGone(folder(WORK).resolve("NOTES"));
+			assertEquals(4, documents());
+			assertFalse(Files.exists(rejected(WORK)));
+			assertEquals(List.of("NOTES", "SCAN0001.PDF", "SCAN0002.png", "SCAN0003.pdf"),
+				eval(_ben, "all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#file`).label()).toList().sort()"));
 		} finally {
 			setLanguageOfRoot(before);
 		}
+	}
+
+	/**
+	 * Any file is taken unchanged, with the date its name begins with; the language model is not asked. What a
+	 * program has not finished stays where it is.
+	 */
+	public void testAnyFile() throws Exception {
+		int requests = ScriptedProvider.requests().size();
+		start();
+		awaitExists(folder(WORK));
+		byte[] content = { 3, -39, -94, -102, 0, 13, 10 };
+		put(folder(WORK).resolve("download.zip.crdownload"), content);
+		put(folder(WORK).resolve("2026-12-24_xmastree.dwg"), content);
+		awaitGone(folder(WORK).resolve("2026-12-24_xmastree.dwg"));
+
+		assertEquals(List.of("xmastree; 2026-12-24; " + Base64.getEncoder().encodeToString(content)),
+			eval(_ben, "all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#name`) + '; '"
+				+ " + dateFormat('yyyy-MM-dd').format($d.get(`scriniarius:Document#documentDate`)) + '; '"
+				+ " + base64Encode($d.get(`scriniarius:Document#file`)))"));
+		assertEquals(Set.of("download.zip.crdownload"), names(folder(WORK)));
+		FilingFixture.awaitRead();
+		assertEquals(requests, ScriptedProvider.requests().size());
 	}
 
 	/** Office and text files are taken as well; the lock file beside an open one stays where it is. */

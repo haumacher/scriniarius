@@ -8,6 +8,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
@@ -196,15 +197,26 @@ public class TestOfficeFiles extends BasicTestCase {
 		assertTrue(message(document), message(document).contains("länger als 1 Sekunden"));
 	}
 
-	/** Without LibreOffice, these files are refused, and all others are taken. */
+	/** Without LibreOffice, these files are taken as well and wait for it, with the reason. */
 	public void testNoLibreOffice() throws Exception {
 		OfficeSamples.configure("/not/there/soffice", LIMIT);
+		List<TLObject> documents = new ArrayList<>();
 		for (String extension : OfficeSamples.EXTENSIONS) {
-			assertRefused("LibreOffice is missing on the server", OfficeSamples.sent(OfficeSamples.file(extension, "Zebra"), "a." + extension));
+			documents.add(add(OfficeSamples.sent(OfficeSamples.file(extension, "Zebra"), "a." + extension)));
 		}
-		assertRefused("The archive takes only PDF files, images", OfficeSamples.sent(OfficeSamples.bytes("a;b"), "a.csv"));
-		add(BinaryDataFactory.createBinaryData(FilingFixture.pdf("PDF"), PDF, "a.pdf"));
-		assertEquals(1, count());
+		FilingFixture.startReading();
+		await("The problem is known.", () -> problem() != null);
+		assertTrue(problem(), problem().contains("LibreOffice"));
+		for (TLObject document : documents) {
+			assertEquals(Boolean.TRUE, eval("d -> scriniariusIsQueued($d)", document));
+			assertNull(file(document));
+		}
+
+		program(OfficeSamples.program(_directory, FilingFixture.pdf("Converted")));
+		for (TLObject document : documents) {
+			awaitState(document, "unmatched");
+			assertNotNull(file(document));
+		}
 	}
 
 	/** If LibreOffice gets lost, the office files wait and keep their place, and the others are read. */
@@ -244,15 +256,24 @@ public class TestOfficeFiles extends BasicTestCase {
 		awaitState(second, "unmatched");
 	}
 
-	/** What is no office file is refused with the types that are taken, a ZIP file with an office name as well. */
+	/** What is no office file is never converted, a ZIP file with an office name as well; the lock files are refused. */
 	public void testOtherTypes() throws Exception {
-		String reason = FilingFixture.REFUSED;
-		assertRefused(reason, OfficeSamples.sent(OfficeSamples.zipOf("a.txt", "A"), "a.docx"));
-		assertRefused(reason, OfficeSamples.sent(OfficeSamples.zipOf("a.txt", "A"), "a.zip"));
-		assertRefused(reason, OfficeSamples.sent(OfficeSamples.bytes("a;b"), "a.csv"));
-		assertRefused(reason, OfficeSamples.sent(OfficeSamples.file("docx", "Zebra"), "~$letter.docx"));
-		assertRefused(reason, OfficeSamples.sent(OfficeSamples.file("odt", "Zebra"), ".~lock.letter.odt#"));
-		assertEquals(0, count());
+		OfficeSamples.configure("/not/there/soffice", LIMIT);
+		FilingFixture.startReading();
+		for (BinaryData file : List.of(
+			OfficeSamples.sent(OfficeSamples.zipOf("a.txt", "A"), "a.docx"),
+			OfficeSamples.sent(OfficeSamples.zipOf("b.txt", "B"), "a.zip"),
+			OfficeSamples.sent(OfficeSamples.bytes("a;b"), "a.csv"))) {
+			TLObject document = add(file);
+			assertEquals("unmatched", state(document));
+			assertNull(original(document));
+		}
+		assertNull(problem());
+
+		for (String name : List.of("~$letter.docx", ".~lock.letter.odt#")) {
+			assertRefused(FilingFixture.refused(name), OfficeSamples.sent(OfficeSamples.file("docx", "Zebra"), name));
+		}
+		assertEquals(3, count());
 	}
 
 	/** Through the file manager: an office file is replaced by another one, by a PDF file, and that by an office file. */

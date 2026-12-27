@@ -8,6 +8,9 @@
 	longest is read first and has the state "reading" meanwhile. The inbox shows what is being read and
 	how many documents wait, and has the commands to halt and to resume the reading.
 
+	A file the application cannot read (scriniariusIsReadable) never waits: the model files such a document as
+	soon as it becomes pending. "read" and "store" do so with one that a former version has left waiting.
+
 	An electronic invoice in XML (XRechnung) waits in the same way. Its PDF file is made by "convert", without
 	LibreOffice, so that these invoices are read whether or not the server has that.
 
@@ -48,13 +51,14 @@
 
 		<config service-class="de.haumacher.scriniarius.filing.ReadingService">
 			<instance class="de.haumacher.scriniarius.filing.ReadingService">
-				<read><![CDATA[document -> if($document.get(`scriniarius:Document#readStoredText`) == true,
-  scriniariusReadStored($document), scriniariusRead($document))]]></read>
+				<read><![CDATA[document -> if(!scriniariusCanRead($document), { "notReadable": true },
+  if($document.get(`scriniarius:Document#readStoredText`) == true,
+    scriniariusReadStored($document), scriniariusRead($document)))]]></read>
 				<convert><![CDATA[original -> name -> scriniariusInvoicePdf($original, $name)]]></convert>
-				<store><![CDATA[document -> reading -> {
+				<store><![CDATA[document -> reading -> if($reading["notReadable"] == true, scriniariusStoreUnread($document), {
   $document.set(`scriniarius:Document#readStoredText`, null);
   scriniariusFile($document, $reading);
-}]]></store>
+})]]></store>
 				<check><![CDATA[try({
   aiChat(["Answer with OK."], maxTokens: scriniariusMaxOutputTokens());
   null;

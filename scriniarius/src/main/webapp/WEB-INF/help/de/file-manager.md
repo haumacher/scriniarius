@@ -32,10 +32,11 @@ Dazu brauchen Sie ein Token zum Ändern.
 |---|---|
 | Eine [Datei](doc:adding#hochladen), etwa eine PDF-Datei, ein Bild oder eine Word-Datei, in *Eingang* legen | Sie wird gelesen und [abgelegt](doc:filing). Danach verschwindet sie aus dem Ordner und liegt in ihrer Akte. |
 | Eine Datei in eine Akte legen | Sie wird ein Dokument dieser Akte. Sie wird gelesen, bleibt aber, wo Sie sie hingelegt haben. |
+| Eine [Datei, die sich nicht lesen lässt](doc:adding#andere-dateien), hineinlegen | Sie bleibt unverändert, wo Sie sie hingelegt haben, auch in *Eingang*. |
 | Ein Dokument in eine andere Akte verschieben | Es wechselt die Akte. |
 | Ein Dokument in *Eingang* verschieben | Es verlässt seine Akten und wird neu abgelegt. |
 | Ein Dokument in eine Akte kopieren | Es liegt danach in beiden Akten. Es bleibt ein Dokument, es werden nicht zwei. Innerhalb derselben Akte geht das nicht, denn das Archiv hat jedes Dokument nur einmal. |
-| Ein Dokument umbenennen | Sein Titel ändert sich. |
+| Ein Dokument umbenennen | Sein Titel ändert sich, und [sein Datum](#umbenennen), wenn der neue Name mit einem anderen beginnt. |
 | Einen Ordner anlegen oder umbenennen | Sie legen eine Akte an oder benennen sie um. |
 | Ein Dokument löschen | Liegt es noch in anderen Akten, verlässt es nur diese. In seiner letzten Akte oder in *Eingang* wird es gelöscht. In der Anwendung können Sie es [wiederherstellen](doc:documents#wiederherstellen). |
 | Einen Ordner löschen | Das geht nur bei einer leeren Akte. |
@@ -60,11 +61,17 @@ Zunächst heißt eine Datei so: `2026-11-27 Stromrechnung.pdf`. Mit dem Datum vo
 | `{correspondent}` | Absender |
 | `{kind}` | Art, etwa „Rechnung“ |
 
-Was ein Dokument nicht hat, entfällt: Ohne Datum heißt die Datei `Stromrechnung.pdf`. Auch eine neue Datei hat kein Datum, bis sie
-gelesen ist. Speichern Sie eine Datei unter einem Namen, der schon im Ordner steht, ersetzt sie die vorhandene.
+Was ein Dokument nicht hat, entfällt: Ohne Datum heißt die Datei `Stromrechnung.pdf`. Eine neue Datei hat ein Datum, wenn [ihr Name damit
+beginnt](doc:adding#ein-datum-im-dateinamen), sonst erst, wenn sie gelesen ist. Speichern Sie eine Datei unter einem Namen, der schon im Ordner steht, ersetzt sie die vorhandene.
 
 *Beispiel* zeigt sofort, was herauskommt. Das Muster gilt nur für Sie; andere Benutzer behalten ihres. Auch eine Datei, die Sie
 beim [Dokument](doc:documents) mit *Herunterladen* holen, heißt so.
+
+### Umbenennen
+
+Beginnt Ihr Muster mit `{date}`, wie anfangs, gehört das Datum vorn im Namen zum Dokument: Benennen Sie `2026-12-24 Lageplan.dwg` in
+`2026-12-25 Lageplan.dwg` um, ändert sich das Datum, und der Titel bleibt. Lassen Sie das Datum weg, ändert sich nur der Titel. Bei jedem
+anderen Muster ändert Umbenennen nur den Titel.
 
 ## Die Verbindung beenden
 

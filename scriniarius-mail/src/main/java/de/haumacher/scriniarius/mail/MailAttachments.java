@@ -347,7 +347,7 @@ final class MailAttachments {
 		result = result.replaceAll("[:*?\"<>|]", "_").replaceAll("^[.\\s]+", "").strip();
 		if (result.length() > MAX_NAME_LENGTH) {
 			int dot = result.lastIndexOf('.');
-			String extension = dot > 0 && result.length() - dot <= 9 ? result.substring(dot) : "";
+			String extension = dot > 0 && result.length() - dot <= 17 ? result.substring(dot) : "";
 			int end = MAX_NAME_LENGTH - extension.length();
 			if (Character.isHighSurrogate(result.charAt(end - 1))) {
 				end--;

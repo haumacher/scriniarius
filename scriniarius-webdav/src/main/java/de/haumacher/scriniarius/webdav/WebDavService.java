@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import jakarta.servlet.http.HttpServletResponse;
@@ -117,6 +118,9 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	 */
 	private static final Set<String> PROBES = Set.of("desktop.ini", "thumbs.db", "folder.jpg", "folder.gif",
 		"autorun.inf");
+
+	/** The extension of a file name: up to 16 letters and digits after the last dot, which is not the first character. */
+	private static final Pattern EXTENSION = Pattern.compile("(?<=.)\\.[A-Za-z0-9]{1,16}$");
 
 	/** Names that stand for devices on Windows, with every extension. */
 	private static final Pattern RESERVED =
@@ -903,18 +907,19 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		return clean;
 	}
 
+	/** The extension with its dot, empty if there is none: what follows the last dot of a name can be text, too. */
 	private static String extension(String name) {
 		if (name == null) {
 			return "";
 		}
-		int dot = name.lastIndexOf('.');
-		return dot <= 0 || name.length() - dot > 8 ? "" : name.substring(dot);
+		Matcher matcher = EXTENSION.matcher(name);
+		return matcher.find() ? matcher.group() : "";
 	}
 
 	/** The given name with a suffix in parentheses, for a file in front of its extension. */
 	static String withSuffix(String name, String suffix, boolean file) {
-		int dot = file ? name.lastIndexOf('.') : -1;
-		return dot <= 0 ? name + " (" + suffix + ")" : name.substring(0, dot) + " (" + suffix + ")" + name.substring(dot);
+		String extension = file ? extension(name) : "";
+		return name.substring(0, name.length() - extension.length()) + " (" + suffix + ")" + extension;
 	}
 
 	// The scripts are compiled when they are first needed: the model they name must be loaded.

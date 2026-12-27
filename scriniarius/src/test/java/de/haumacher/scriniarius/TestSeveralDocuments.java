@@ -253,7 +253,7 @@ public class TestSeveralDocuments extends BasicTestCase {
 	}
 
 	private static Object pdf(String content) {
-		return BinaryDataFactory.createBinaryData(content.getBytes(StandardCharsets.UTF_8), "application/pdf", "file.pdf");
+		return BinaryDataFactory.createBinaryData(("%PDF-1.4\n" + content).getBytes(StandardCharsets.UTF_8), "application/pdf", "file.pdf");
 	}
 
 	/** All documents of all areas, by name. */

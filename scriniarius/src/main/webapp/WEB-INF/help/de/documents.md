@@ -30,6 +30,9 @@ Ein Dokument, das Sie gerade erst hinzugefügt oder geändert haben, wird nach e
   nicht oder ist das Lesen des Dokuments fehlgeschlagen, erkennt Scriniarius den Text selbst, wenn Ihr Administrator es
   eingerichtet hat. Das dauert ein paar Sekunden je Seite und ist ungenauer: Ein Wort kann fehlen oder falsch geschrieben sein.
 
+- **[Jede andere Datei](doc:adding#andere-dateien)** wird über ihren Titel gefunden und über das, was Sie eintragen, nicht über ihren
+  Inhalt.
+
 Dieser Text dient nur der Suche. Titel, Datum, Betrag und Akte kommen vom Sprachmodell oder von Ihnen.
 
 ## Ein Dokument ansehen und berichtigen
@@ -42,6 +45,13 @@ Ort, an dem Sie das *Papieroriginal* aufbewahren.
 
 Brauchen Sie die Datei auf Ihrem Rechner, etwa um sie per E-Mail zu verschicken, drücken Sie *Herunterladen*. Sie heißt dann wie
 im [Dateimanager](doc:file-manager#wie-die-dateien-heißen).
+
+Kann Scriniarius die Datei [nicht lesen](doc:adding#andere-dateien), gibt es keine Vorschau, nur *Herunterladen*. *Erneut lesen*, *Seiten
+bearbeiten* und *Seite hinzufügen* gehen dann nicht.
+
+Um die Datei zu ersetzen, drücken Sie *Bearbeiten* und wählen unter *Weiteres* im Feld *Datei* eine andere. Titel, Akten und alles, was Sie eingetragen
+haben, bleiben. Lässt sich die neue Datei nicht lesen, entfallen die Zusammenfassung und der Text der alten. Ließ sich nur die alte nicht
+lesen, wird die neue gelesen wie ein neues Dokument.
 
 ## Die Originaldatei
 

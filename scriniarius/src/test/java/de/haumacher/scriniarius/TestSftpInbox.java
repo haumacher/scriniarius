@@ -344,9 +344,9 @@ public class TestSftpInbox extends BasicTestCase {
 		start();
 		String password = createWithPassword(HALL);
 		try (ClientSession session = signIn(HALL, password); SftpClient sftp = sftp(session)) {
-			CloseableHandle text = sftp.open("/notes.csv", OpenMode.Write, OpenMode.Create);
+			CloseableHandle text = sftp.open("/~notes.csv", OpenMode.Write, OpenMode.Create);
 			sftp.write(text, 0, "Some text".getBytes(StandardCharsets.UTF_8));
-			assertFailure(SftpConstants.SSH_FX_FAILURE, FilingFixture.REFUSED, text::close);
+			assertFailure(SftpConstants.SSH_FX_FAILURE, FilingFixture.refused("~notes.csv"), text::close);
 
 			CloseableHandle large = sftp.open("/large.pdf", OpenMode.Write, OpenMode.Create);
 			byte[] block = new byte[30_000];
@@ -515,6 +515,27 @@ public class TestSftpInbox extends BasicTestCase {
 		assertEquals(Set.of(), incoming());
 	}
 
+	/** Any file is taken unchanged, also under a temporary name; raw photos keep their name. */
+	public void testAnyFile() throws Exception {
+		start();
+		String password = createWithPassword(HALL);
+		byte[] content = { 3, -39, -94, -102, 0, 13, 10 };
+		int requests = ScriptedProvider.requests().size();
+		try (ClientSession session = signIn(HALL, password); SftpClient sftp = sftp(session)) {
+			put(sftp, "/2026-12-24 passwords.kdbx.part", content);
+			sftp.rename("/2026-12-24 passwords.kdbx.part", "/2026-12-24 passwords.kdbx");
+			put(sftp, "/IMG_1.nef", new byte[] { 'I', 'I', '*', 0, 8 });
+			put(sftp, "/README", "Read me".getBytes(StandardCharsets.UTF_8));
+			assertFailure(SftpConstants.SSH_FX_FAILURE, FilingFixture.refused("unknown.tmp"), () -> put(sftp, "/unknown.tmp", content));
+		}
+		assertEquals(List.of("IMG_1 IMG_1.nef", "README README", "passwords 2026-12-24 passwords.kdbx"), eval(_anna,
+			"all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#name`) + ' ' + $d.get(`scriniarius:Document#file`).label()).toList().sort()"));
+		assertEquals(List.of(3.0), eval(_anna, "[all(`scriniarius:Document`)"
+			+ ".filter(d -> $d.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#unmatched`).size()]"));
+		FilingFixture.awaitRead();
+		assertEquals(requests, ScriptedProvider.requests().size());
+	}
+
 	/** Office and text files are taken as well, also under a temporary name; a lock file is not. */
 	public void testOfficeFiles() throws Exception {
 		Path directory = Files.createTempDirectory("test-sftp-office");
@@ -528,7 +549,7 @@ public class TestSftpInbox extends BasicTestCase {
 				sftp.rename("/letter.docx.part", "/letter.docx");
 				put(sftp, "/notes.txt", "Größe".getBytes(StandardCharsets.UTF_8));
 				put(sftp, "/bill.xml", InvoiceSamples.content(InvoiceSamples.UBL));
-				assertFailure(SftpConstants.SSH_FX_FAILURE, FilingFixture.REFUSED, () -> put(sftp, "/~$letter.docx", new byte[160]));
+				assertFailure(SftpConstants.SSH_FX_FAILURE, FilingFixture.refused("~$letter.docx"), () -> put(sftp, "/~$letter.docx", new byte[160]));
 			}
 			assertEquals(List.of("bill.xml", "letter.docx", "notes.txt"), eval(_anna,
 				"all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#original`).label()).toList().sort()"));

@@ -29,6 +29,8 @@ A document you have just added or changed is found a few seconds later.
   the document has failed, Scriniarius recognizes the text itself, if your administrator has set it up. This takes a few seconds a
   page and is less exact: a word may be missing or misspelled.
 
+- **[Any other file](doc:adding#other-files)** is found by its title and by what you enter, not by its contents.
+
 This text is only for the search. The title, the date, the amount and the dossier come from the language model or from you.
 
 ## Looking at a document and correcting it
@@ -41,6 +43,13 @@ you keep the *Paper original*.
 
 To get the file onto your computer, for example to send it by e-mail, press *Download*. It gets the same name as in the
 [file manager](doc:file-manager#the-names-of-the-files).
+
+If Scriniarius [cannot read](doc:adding#other-files) the file, there is no preview, only *Download*. *Read again*, *Edit pages* and *Add
+page* are not possible then.
+
+To replace the file, press *Edit* and choose another one under *More* in the field *File*. The title, the dossiers and everything you have entered
+stay. If the new file cannot be read, the summary and the text of the old one are removed. If only the old one could not be read, the new
+one is read like a new document.
 
 ## The original file
 

@@ -536,6 +536,11 @@ public class WebDavServlet extends HttpServlet {
 		}
 
 		BinaryData content = node.getContent();
+		// A file can come from anybody, but its address is that of the application.
+		resp.setHeader("X-Content-Type-Options", "nosniff");
+		if (!isPdf(content.getContentType())) {
+			resp.setHeader("Content-Security-Policy", "sandbox");
+		}
 		String etag = etag(node);
 		Date modified = node.getModified();
 		if (etag != null) {
@@ -584,6 +589,11 @@ public class WebDavServlet extends HttpServlet {
 				left -= read;
 			}
 		}
+	}
+
+	/** Whether the browser shows a PDF, which it may refuse to do in a sandbox. */
+	private static boolean isPdf(String contentType) {
+		return contentType != null && contentType.split(";", 2)[0].strip().equalsIgnoreCase("application/pdf");
 	}
 
 	/**

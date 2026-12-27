@@ -65,7 +65,7 @@ public class StoreMailboxAction implements ViewAction {
 	static TLObject store(TLObject settings) {
 		MailFunctions.checkAdministrator();
 		MailboxRequest request = MailboxSettings.request(settings);
-		if (request.name() == null || request.folder() == null || request.target() == null) {
+		if (request.name() == null || request.folder() == null || request.target() == null || request.kinds().isEmpty()) {
 			throw new TopLogicException(I18NConstants.ERROR_INCOMPLETE);
 		}
 		TLObject result = Mailboxes.store(request);

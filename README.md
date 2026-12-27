@@ -14,6 +14,7 @@ a contract.
   separate papers in one go.
 - **Keep office files, too.** Files of Word, Excel, PowerPoint and LibreOffice and text files are read and found like
   scans, and the original stays as it is.
+- **Keep any other file.** A drawing, a ZIP file or a video is stored unchanged and goes into the dossier it belongs to.
 - **Take electronic invoices at their word.** The values of a ZUGFeRD or Factur-X PDF and of an XRechnung come from the data
   in it, and an XRechnung gets a PDF file you can read.
 - **Put pages right.** Turn, move or delete the pages of a document, or make several documents of one.
@@ -115,8 +116,24 @@ original stays unchanged at the document, *More - Download original file*. If no
 the document is marked as failed with the reason and keeps its original.
 
 These files come from others. LibreOffice gets a cleaned copy: macros are not run, and nothing the file links to
-is loaded, neither from the server nor from the network. Without LibreOffice on the server, these files are refused; see
-[doc/debian.md](doc/debian.md#office-files). Older formats (`.doc`, `.xls`, `.ppt`) and files with macros (`.docm`) are not taken.
+is loaded, neither from the server nor from the network. Without LibreOffice on the server, these files are taken and wait until
+it is there; see [doc/debian.md](doc/debian.md#office-files). Older formats (`.doc`, `.xls`, `.ppt`) and files with macros (`.docm`) are
+[stored without being read](#other-files).
+
+## Other files
+
+The archive takes any file, however it gets there. PDF files, images (JPEG, PNG, GIF, TIFF, WebP, HEIC, BMP), the office and text files above
+and electronic invoices are read. Everything else is stored as it is: it is never sent to the language model, not even its name, and never
+waits. In a dossier it is *Filed*, in the inbox it says *No dossier found*. Its title is the file name; the rest is entered by hand. The
+content has to be what the file claims to be: a `.pdf` that is none is stored like any other file.
+
+Refused are only empty files and what programs leave behind: `.tmp`, `.part`, `.crdownload`, and names that begin with `.` or `~`.
+
+If the name of an added file begins with a date (`2026-12-24 Site plan.dwg`), that is the date of the document, and the rest is its title.
+A date the reading finds in the document wins; if it finds none, the date the document has stays.
+
+The file access delivers such files with headers that keep scripts in them from running as the user. For mailboxes, an administrator chooses
+which kinds of files are taken (*Files taken*).
 
 ## Electronic invoices
 
@@ -127,7 +144,7 @@ model. Data that is damaged does not keep the PDF file from being read like any 
 
 An XRechnung in XML, an invoice or credit note in the format UBL or CII, can be added in every way a PDF file can. The content decides,
 not the name of the file. The application makes a readable PDF file of it, in the language of the user, and keeps the XML unchanged as the
-original; it needs no LibreOffice for that. Other XML files are refused. The XML is read without document types, entities and
+original; it needs no LibreOffice for that. Other XML files are stored without being read. The XML is read without document types, entities and
 anything from outside, and within limits. Whether an invoice is formally valid is not checked.
 
 The amount is the one still to be paid, or the total with taxes if the invoice is paid already. That of a credit note is positive, as it

@@ -242,14 +242,15 @@ public class TestReading extends BasicTestCase {
 		FilingFixture.startReading();
 		block.awaitReached();
 		change("""
-			doc -> {
-			  $doc.set(`scriniarius:Document#file`, binary(name: "scan.log", data: "Two pages", contentType: "text/plain", encoding: "utf-8"));
+			doc -> file -> {
+			  $doc.set(`scriniarius:Document#file`, $file);
 			  scriniariusReadAgain($doc);
-			}""", document);
+			}""", document, BinaryDataFactory.createBinaryData(FilingFixture.pdf("Two pages"), "application/pdf", "scan.pdf"));
 		block.release();
 		awaitState(document, "unmatched");
 
-		assertEquals(List.of("describe Scan", "assign", "describe Two pages", "assign"), _asked);
+		// The request brings the new file as a PDF, which does not show its text here.
+		assertEquals(List.of("describe Scan", "assign", "describe", "assign"), _asked);
 	}
 
 	/** What a reading names was merged into another one meanwhile: the document gets the one that stays. */

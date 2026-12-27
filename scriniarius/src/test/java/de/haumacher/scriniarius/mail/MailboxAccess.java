@@ -30,7 +30,7 @@ public final class MailboxAccess {
 
 	private static MailboxRequest withPassword(MailboxRequest request) {
 		return new MailboxRequest(request.mailbox(), request.name(), request.server(), request.effectivePassword(),
-			request.folder(), request.target());
+			request.folder(), request.target(), request.kinds());
 	}
 
 }

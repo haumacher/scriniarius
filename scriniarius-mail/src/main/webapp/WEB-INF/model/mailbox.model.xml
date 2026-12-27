@@ -16,6 +16,14 @@
 				<classifier name="None"/>
 			</enum>
 
+			<!-- What an attachment is, by its content (FileKind). -->
+			<enum name="FileKind">
+				<classifier name="PDF"/>
+				<classifier name="Picture"/>
+				<classifier name="Office"/>
+				<classifier name="Other"/>
+			</enum>
+
 			<!--
 				One folder of a mailbox and where the attachments of its mails go. Another folder of the same
 				mailbox is another object. The password is no attribute, so that nothing that shows,
@@ -105,6 +113,16 @@
 						kind="forwards"
 						mandatory="true"
 						type="tl.model:TLObject"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</reference>
+					<!-- Which attachments are taken. Empty in a mailbox of an earlier version, which takes all but "Other". -->
+					<reference name="fileKinds"
+						kind="forwards"
+						multiple="true"
+						type="FileKind"
 					>
 						<annotations>
 							<visibility value="read-only"/>
@@ -254,6 +272,18 @@
 						mandatory="true"
 						type="tl.model:TLObject"
 					/>
+					<reference name="fileKinds"
+						kind="forwards"
+						mandatory="true"
+						multiple="true"
+						type="FileKind"
+					>
+						<annotations>
+							<default-value>
+								<default-by-expression value="context -> [`mailbox:FileKind#PDF`, `mailbox:FileKind#Picture`, `mailbox:FileKind#Office`].toSet()"/>
+							</default-value>
+						</annotations>
+					</reference>
 				</attributes>
 			</class>
 		</types>

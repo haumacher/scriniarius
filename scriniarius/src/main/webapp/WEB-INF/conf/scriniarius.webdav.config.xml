@@ -23,27 +23,27 @@
 
 	Changing:
 
-	- "create-file": a PDF, image, office or text file or an XRechnung put into a dossier becomes a document of that dossier; the
+	- "create-file": a file put into a dossier becomes a document of that dossier; the
 	  language model describes it and leaves it there. A file put into the inbox becomes a document
 	  the language model files, after which it is found in its dossier; a possible duplicate stays in
-	  the inbox. A file the area already
+	  the inbox. A file the application cannot read (scriniariusIsReadable) is stored as it is and
+	  stays where it was put. A date at the beginning of the name becomes the date of the document. A file the area already
 	  has creates nothing: the document it is gets the dossier as a further one. "Added by" stays
 	  empty for a file that no user has put there.
-	- "write-file": new content replaces the file of a document. It has to be of a type the archive takes as
-	  well. An original is replaced or removed with it (scriniariusReplaceFile).
+	- "write-file": new content replaces the file of a document, also of another type. An original is replaced or removed with it (scriniariusReplaceFile).
 	- "create-folder": a dossier, in a dossier or as a top one.
 	- "move": a document goes from the one dossier to the other, keeping its further dossiers; into
 	  the inbox it leaves all its dossiers and is filed anew. A dossier gets another parent. Nothing
 	  moves to another area this way, nor is it copied there: a document would lose its correspondent
 	  and its tags unnoticed. The command "Move to another area" of the document does it. A new
-	  name is the name of the dossier, or the title of the document (scriniariusTitleOf).
+	  name is the name of the dossier, or the title of the document, and its date if the name begins with one (scriniariusRename).
 	- "copy": a document copied into a dossier is no second document: it gets that dossier as a
 	  further one. Into a dossier it is in already it is not copied: the copy would be the document
 	  itself, and whoever deletes or changes that copy would hit the document.
 	- "delete": a document deleted in one of several dossiers only leaves that dossier; in its last
 	  dossier or in the inbox it is deleted, and can be restored in the application. A dossier is deleted only when it is empty.
 
-	A new document is pending: the reading of the application (scriniarius.reading.config.xml) finds it
+	A new document that can be read is pending: the reading of the application (scriniarius.reading.config.xml) finds it
 	by that after the file manager got its answer.
 
 	The scripts run with the rights of the user: an area with members is a folder of these only,
@@ -125,7 +125,7 @@
     if($name != null, $node.set(`scriniarius:Dossier#name`, $name));
     null;
   }, if($node.instanceOf(`scriniarius:Document`), {
-    if($name != null, $node.set(`scriniarius:Document#name`, scriniariusTitleOf($node, $name)));
+    if($name != null, scriniariusRename($node, $name));
     if(!$moved, null, if($to != null, {
       others = $node.get(`scriniarius:Document#dossiers`).filter(d -> $d != $from);
       $node.set(`scriniarius:Document#dossiers`, concat($others, [$to]).toSet());

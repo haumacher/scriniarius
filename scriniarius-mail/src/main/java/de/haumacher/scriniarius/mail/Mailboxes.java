@@ -4,8 +4,12 @@
 package de.haumacher.scriniarius.mail;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import com.top_logic.basic.IdentifierUtil;
@@ -52,6 +56,10 @@ final class Mailboxes {
 
 	static final String TARGET = "target";
 
+	private static final String FILE_KINDS = "fileKinds";
+
+	private static final String FILE_KIND_TYPE = "mailbox:FileKind";
+
 	private static final String PROCESSED_FOLDER = "processedFolder";
 
 	private static final String NOT_TAKEN_FOLDER = "notTakenFolder";
@@ -68,7 +76,7 @@ final class Mailboxes {
 	 * What a check needs to know of a mailbox.
 	 */
 	record Data(TLObject mailbox, String id, String name, MailServer server, String folder, String processedFolder,
-			String notTakenFolder, TLObject target) {
+			String notTakenFolder, TLObject target, Set<FileKind> kinds) {
 		// Only data.
 	}
 
@@ -100,8 +108,10 @@ final class Mailboxes {
 	}
 
 	static Data data(TLObject mailbox) {
+		Set<FileKind> kinds = kinds(mailbox);
 		return new Data(mailbox, id(mailbox), text(mailbox, NAME), server(mailbox), text(mailbox, FOLDER),
-			text(mailbox, PROCESSED_FOLDER), text(mailbox, NOT_TAKEN_FOLDER), (TLObject) mailbox.tValueByName(TARGET));
+			text(mailbox, PROCESSED_FOLDER), text(mailbox, NOT_TAKEN_FOLDER), (TLObject) mailbox.tValueByName(TARGET),
+			kinds.isEmpty() ? FileKind.DEFAULT : kinds);
 	}
 
 	/** The server of a mailbox, or of the settings for one; <code>null</code> if something is missing. */
@@ -115,6 +125,23 @@ final class Mailboxes {
 		}
 		return new MailServer(server.strip().toLowerCase(Locale.ROOT), ((Number) port).intValue(),
 			Encryption.valueOf(encryption.getName()), login.strip());
+	}
+
+	/** The attachments to take of a mailbox, or of the settings for one; empty if nothing is said. */
+	static Set<FileKind> kinds(TLObject object) {
+		Set<FileKind> result = EnumSet.noneOf(FileKind.class);
+		if (object.tValueByName(FILE_KINDS) instanceof Collection<?> kinds) {
+			for (Object kind : kinds) {
+				result.add(FileKind.valueOf(((TLClassifier) kind).getName()));
+			}
+		}
+		return result;
+	}
+
+	/** The values of the model for the given kinds, in the order of the model. */
+	static List<TLClassifier> classifiers(Set<FileKind> kinds) {
+		return kinds.stream().sorted().map(kind -> (TLClassifier) TLModelUtil.findPart(FILE_KIND_TYPE + "#" + kind.name()))
+			.toList();
 	}
 
 	private static Object single(Object value) {
@@ -175,6 +202,7 @@ final class Mailboxes {
 				mailbox.tUpdateByName(LOGIN, server.login());
 				mailbox.tUpdateByName(FOLDER, request.folder());
 				mailbox.tUpdateByName(TARGET, request.target());
+				mailbox.tUpdateByName(FILE_KINDS, new HashSet<>(classifiers(request.kinds())));
 				if (!keepPassword) {
 					MailboxPasswords.write(mailbox, server, request.password(), keySecret);
 				}
@@ -255,7 +283,7 @@ final class Mailboxes {
 		}
 		Data own = self != null ? withFolder(data(self), folder)
 			: new Data(null, null, null, server, folder, folderName(I18NConstants.FOLDER_PROCESSED),
-				folderName(I18NConstants.FOLDER_NOT_TAKEN), null);
+				folderName(I18NConstants.FOLDER_NOT_TAKEN), null, FileKind.DEFAULT);
 		for (TLObject mailbox : all()) {
 			if (mailbox == self) {
 				continue;
@@ -280,7 +308,7 @@ final class Mailboxes {
 
 	private static Data withFolder(Data data, String folder) {
 		return new Data(data.mailbox(), data.id(), data.name(), data.server(), folder, data.processedFolder(),
-			data.notTakenFolder(), data.target());
+			data.notTakenFolder(), data.target(), data.kinds());
 	}
 
 	/** Whether the folder is one the given mailbox puts its mails into. */

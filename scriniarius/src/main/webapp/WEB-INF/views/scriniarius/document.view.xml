@@ -45,8 +45,9 @@
 			inputs="document"
 			observed-types="scriniarius:Document"
 		/>
+		<!-- A file the application cannot read is only offered for download. -->
 		<derived-channel name="contentType"
-			expr="if($document == null, null, if($document.get(`scriniarius:Document#file`) != null, binaryContentType($document.get(`scriniarius:Document#file`)), if($document.get(`scriniarius:Document#original`) != null, 'none', null)))"
+			expr="if($document == null, null, if($document.get(`scriniarius:Document#file`) != null, if(scriniariusCanRead($document), binaryContentType($document.get(`scriniarius:Document#file`)), 'other'), if($document.get(`scriniarius:Document#original`) != null, 'none', null)))"
 			inputs="document"
 			observed-types="scriniarius:Document"
 		/>
@@ -128,7 +129,7 @@
 								/>
 							</access>
 							<executability>
-								<visible-if expr="$document != null and $document.get(`scriniarius:Document#file`) != null"/>
+								<visible-if expr="$document != null and $document.get(`scriniarius:Document#file`) != null and scriniariusCanRead($document)"/>
 								<disabled-if expr="if($scanner == null, #('No scanner is chosen.'@en, 'Es ist kein Scanner gewählt.'@de), if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null))"/>
 							</executability>
 							<!-- Before the sheet goes through the scanner. -->
@@ -201,7 +202,7 @@
 								<de>Dieses Dokument auch in eine vorhandene Akte legen und die Akte ähnliche künftig selbst erkennen lassen</de>
 							</tooltip>
 							<executability>
-								<visible-if expr="$document != null and $document.get(`scriniarius:Document#fullText`) != null"/>
+								<visible-if expr="$document != null and ($document.get(`scriniarius:Document#fullText`) != null or !scriniariusCanRead($document))"/>
 								<disabled-if expr="if(scriniariusIsQueued($document), #('The document is still to be read, and is filed then.'@en, 'Das Dokument wird noch gelesen und dann abgelegt.'@de), if($document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#duplicate`, #('Decide first whether it is a duplicate.'@en, 'Entscheiden Sie zuerst, ob es ein Duplikat ist.'@de), if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)))"/>
 							</executability>
 							<open-dialog
@@ -214,12 +215,17 @@
 									to="markSearch"
 								/>
 							</open-dialog>
-							<start-job
-								cancelable="true"
-								job="markSearch"
-							>
-								<function>scriniariusFoundMarks($document, scriniariusKnownNumbers($document))</function>
-							</start-job>
+							<!-- What was not read has no numbers to look for. -->
+							<if test="$document.get(`scriniarius:Document#fullText`) != null">
+								<then>
+									<start-job
+										cancelable="true"
+										job="markSearch"
+									>
+										<function>scriniariusFoundMarks($document, scriniariusKnownNumbers($document))</function>
+									</start-job>
+								</then>
+							</if>
 						</generic-command>
 						<!-- The name is the one the file has in the file manager. -->
 						<generic-command
@@ -279,7 +285,7 @@
 							</tooltip>
 							<executability>
 								<null-input-disabled/>
-								<disabled-if expr="if($document.get(`scriniarius:Document#fullText`) == null, #('The document was not read yet.'@en, 'Das Dokument wurde noch nicht gelesen.'@de), if(scriniariusIsQueued($document), #('The document is still to be read, and is filed then.'@en, 'Das Dokument wird noch gelesen und dann abgelegt.'@de), null))"/>
+								<disabled-if expr="if($document.get(`scriniarius:Document#fullText`) == null and scriniariusCanRead($document), #('The document was not read yet.'@en, 'Das Dokument wurde noch nicht gelesen.'@de), if(scriniariusIsQueued($document), #('The document is still to be read, and is filed then.'@en, 'Das Dokument wird noch gelesen und dann abgelegt.'@de), null))"/>
 							</executability>
 							<with-transaction>
 								<commitMessage>
@@ -301,6 +307,7 @@
 							</label>
 							<executability>
 								<null-input-disabled/>
+								<disabled-if expr="if(scriniariusCanRead($document), null, #('The application cannot read files of this type.'@en, 'Dateien dieses Typs kann die Anwendung nicht lesen.'@de))"/>
 							</executability>
 							<with-transaction>
 								<commitMessage>
@@ -331,7 +338,7 @@
 								/>
 							</access>
 							<executability>
-								<visible-if expr="$document != null and $document.get(`scriniarius:Document#file`) != null"/>
+								<visible-if expr="$document != null and $document.get(`scriniarius:Document#file`) != null and scriniariusCanRead($document)"/>
 								<disabled-if expr="if(scriniariusIsQueued($document), #('The document is still to be read, and is filed then.'@en, 'Das Dokument wird noch gelesen und dann abgelegt.'@de), if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null))"/>
 							</executability>
 							<!-- Fails with the reason, if the pages cannot be changed. -->

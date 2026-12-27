@@ -128,11 +128,26 @@ public class TestAddDocument extends BasicTestCase {
 		assertEquals(List.of(), documents("$d"));
 	}
 
-	/** A PDF file named like a text is none of the files that become documents. */
+	/** A file the application cannot read is stored without asking the language model. */
 	public void testOtherType() throws Exception {
-		String answer = add(Map.of("file", file("notes.txt", "Seven")));
+		int requests = ScriptedProvider.requests().size();
+		String answer = add(Map.of("file", file("2026-12-24 passwords.kdbx", new byte[] { 3, -39, -94, -102 })));
 
-		assertTrue(answer, answer.contains("PDF"));
+		assertTrue(answer, answer.replace(" ", "").contains("\"created\":true"));
+		assertEquals(List.of("passwords; 2026-12-24; 2026-12-24 passwords.kdbx"), documents("$d.get(`scriniarius:Document#name`) + '; ' "
+			+ "+ dateFormat('yyyy-MM-dd').format($d.get(`scriniarius:Document#documentDate`)) + '; ' + "
+			+ "$d.get(`scriniarius:Document#file`).label()"));
+		assertEquals(List.of(Boolean.TRUE),
+			documents("$d.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#unmatched`"));
+		FilingFixture.awaitRead();
+		assertEquals(requests, ScriptedProvider.requests().size());
+	}
+
+	/** What a program has left behind is refused. */
+	public void testTemporaryFile() throws Exception {
+		String answer = add(Map.of("file", file("notes.txt.part", "Seven")));
+
+		assertTrue(answer, answer.contains("temporary file") || answer.contains("temporäre Datei"));
 		assertEquals(List.of(), documents("$d"));
 	}
 

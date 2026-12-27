@@ -3,18 +3,25 @@
  */
 package de.haumacher.scriniarius.filing;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import com.top_logic.basic.config.annotation.Label;
 import com.top_logic.basic.config.annotation.Mandatory;
+import com.top_logic.basic.io.binary.BinaryData;
+import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.basic.io.binary.BinaryDataSource;
 import com.top_logic.basic.io.binary.BinaryDataSourceProxy;
 import com.top_logic.model.search.expr.config.operations.ScriptPrefix;
+import com.top_logic.model.search.expr.config.operations.SideEffectFree;
 import com.top_logic.model.search.expr.config.operations.TLScriptFunctions;
 
 /**
@@ -22,6 +29,68 @@ import com.top_logic.model.search.expr.config.operations.TLScriptFunctions;
  */
 @ScriptPrefix("scriniarius")
 public class FileFunctions extends TLScriptFunctions {
+
+	/** The extension of a file name, as the file access (WebDAV) sees it. */
+	private static final Pattern EXTENSION = Pattern.compile("(?<=.)\\.[A-Za-z0-9]{1,16}$");
+
+	/**
+	 * Whether the application can read a file: a PDF file, an image in one of the formats JPEG, PNG, GIF,
+	 * TIFF, WebP, HEIC and BMP, an office or text file (<code>scriniariusIsOfficeFile</code>), or an
+	 * electronic invoice in XML (<code>invoiceIsXml</code>).
+	 *
+	 * <p>
+	 * The content has to be what the file claims to be. This function alone decides what is given to the
+	 * language model. Any other file is stored as it is.
+	 * </p>
+	 *
+	 * @param file
+	 *        The file.
+	 */
+	@Label("Whether a file can be read")
+	@SideEffectFree
+	public static boolean isReadable(@Mandatory BinaryData file) {
+		return ReadableFiles.isReadable(file);
+	}
+
+	/**
+	 * A file as it becomes the file of a document: a PDF file or an image that states no type or another one
+	 * gets the content type it really has, and the extension of that type if its name has none. Its content
+	 * stays, and every other file stays as it is.
+	 *
+	 * @param file
+	 *        The file.
+	 */
+	@Label("File with the content type it has")
+	@SideEffectFree
+	public static BinaryData storedFile(@Mandatory BinaryData file) throws IOException {
+		String type = ReadableFiles.displayType(file);
+		if (type == null) {
+			return file;
+		}
+		String name = file.getName();
+		boolean named = name == null || EXTENSION.matcher(name).find();
+		if (named && ReadableFiles.isStated(file, type)) {
+			return file;
+		}
+		try (InputStream in = file.getStream()) {
+			return BinaryDataFactory.createBinaryData(in.readAllBytes(), type,
+				named ? name : name + ReadableFiles.extension(type));
+		}
+	}
+
+	/**
+	 * Whether a file has no content.
+	 *
+	 * @param file
+	 *        The file.
+	 */
+	@Label("Whether a file is empty")
+	@SideEffectFree
+	public static boolean isEmptyFile(@Mandatory BinaryData file) throws IOException {
+		try (InputStream in = file.getStream()) {
+			return in.read() < 0;
+		}
+	}
 
 	/**
 	 * The given files with names that differ, to be put into one folder or archive.
@@ -66,8 +135,8 @@ public class FileFunctions extends TLScriptFunctions {
 	}
 
 	private static String counted(String name, int number) {
-		int dot = name.lastIndexOf('.');
-		int end = dot <= 0 ? name.length() : dot;
+		Matcher extension = EXTENSION.matcher(name);
+		int end = extension.find() ? extension.start() : name.length();
 		return name.substring(0, end) + " (" + number + ")" + name.substring(end);
 	}
 

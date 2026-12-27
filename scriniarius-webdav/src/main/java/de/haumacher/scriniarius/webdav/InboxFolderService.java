@@ -68,8 +68,8 @@ import de.haumacher.scriniarius.webdav.WebDavService.Refusal;
  * <p>
  * The directory is checked at regular intervals. A file is taken once it has not changed for some
  * time, since nothing tells when it is written completely. Symbolic links, empty files, hidden
- * files, files of the desktop and files ending in <code>.part</code> or <code>.tmp</code> are left
- * alone.
+ * files, files of the desktop and files ending in <code>.part</code>, <code>.tmp</code> or
+ * <code>.crdownload</code> are left alone.
  * </p>
  */
 @ServiceDependencies({
@@ -497,7 +497,8 @@ public class InboxFolderService extends ConfiguredManagedClass<InboxFolderServic
 
 	private static boolean isIgnored(String name) {
 		String lowerCase = name.toLowerCase(Locale.ROOT);
-		return WebDavService.isProbe(name) || lowerCase.endsWith(".part") || lowerCase.endsWith(".tmp");
+		return WebDavService.isProbe(name) || lowerCase.endsWith(".part") || lowerCase.endsWith(".tmp")
+			|| lowerCase.endsWith(".crdownload");
 	}
 
 	// ---------------------------------------------------------------------------------------------
