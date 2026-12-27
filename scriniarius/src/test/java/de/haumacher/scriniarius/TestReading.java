@@ -3,6 +3,8 @@
  */
 package de.haumacher.scriniarius;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -13,6 +15,9 @@ import java.util.function.BooleanSupplier;
 
 import junit.framework.Test;
 
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+
 import test.com.top_logic.basic.BasicTestCase;
 
 import com.top_logic.ai.core.provider.ProviderException;
@@ -21,6 +26,8 @@ import com.top_logic.ai.core.provider.ScriptedModel.Reply;
 import com.top_logic.ai.core.provider.ScriptedProvider;
 import com.top_logic.basic.config.ApplicationConfig;
 import com.top_logic.basic.Logger.LogEntry;
+import com.top_logic.basic.io.binary.BinaryData;
+import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.basic.logging.Level;
 import com.top_logic.basic.tools.CollectingLogListener;
 import com.top_logic.knowledge.service.HistoryUtils;
@@ -176,6 +183,48 @@ public class TestReading extends BasicTestCase {
 		FilingFixture.startReading();
 		awaitState(document, "unmatched");
 		assertEquals("Read by the model", name(document));
+	}
+
+	/**
+	 * The parts of a split document are read, each for itself, and stay in the dossier a person has chosen,
+	 * though they look alike.
+	 */
+	public void testSplitIsRead() throws Exception {
+		FilingFixture.dossiers(_area, List.of("Letters"));
+		ScriptedProvider.install((request, turn) -> Reply.text(request.tools().isEmpty()
+			? "{\"title\": \"Read by the model\", \"kind\": \"invoice\", \"numbers\": [], \"documentDate\": \"2026-05-04\", \"amount\": 12.5, \"text\": \"Some text\"}"
+			: ASSIGNMENT));
+		TLObject document = document("Scan", "unmatched");
+		change("""
+			doc -> pdf -> {
+			  $doc.set(`scriniarius:Document#file`, $pdf);
+			  $doc.set(`scriniarius:Document#dossiers`, all(`scriniarius:Dossier`));
+			  $doc.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#filed`);
+			}""", document, threePages());
+
+		change("""
+			doc -> scriniariusPagesSave($doc, $doc.get(`scriniarius:Document#file`),
+			  scriniariusPagesChange(scriniariusPagesChange(scriniariusPagesOriginal(3), 2, "split"), 3, "split"))""", document);
+		FilingFixture.startReading();
+		FilingFixture.awaitRead();
+
+		assertEquals(List.of("Read by the model: filed, Letters", "Read by the model: filed, Letters", "Read by the model: filed, Letters"),
+			eval("""
+				all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#name`) + ": "
+				  + $d.get(`scriniarius:Document#filingState`).get(`tl.model:TLClassifier#name`) + ", "
+				  + $d.get(`scriniarius:Document#dossiers`).map(x -> $x.get(`scriniarius:Dossier#name`)).join(", "))"""));
+	}
+
+	private static BinaryData threePages() throws IOException {
+		ByteArrayOutputStream result = new ByteArrayOutputStream();
+		try (PDDocument all = new PDDocument();
+				PDDocument one = Loader.loadPDF(FilingFixture.pdf("A letter"))) {
+			for (int n = 0; n < 3; n++) {
+				all.importPage(one.getPage(0));
+			}
+			all.save(result);
+		}
+		return BinaryDataFactory.createBinaryData(result.toByteArray(), "application/pdf", "scan.pdf");
 	}
 
 	/** What a document was read for before it changed is dropped: it is read once more. */

@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	A page in the dialog edit-pages.view.xml: its picture, its place and the buttons that change the
+	arrangement. The page on the "page" channel is its number in the original file, which stays the same
+	while pages are moved.
+-->
+<view>
+	<channels>
+		<channel name="page"/>
+		<channel name="pages"/>
+		<channel name="arrangement"/>
+		<channel name="summary"/>
+		<derived-channel name="state"
+			expr="scriniariusPagesPage($arrangement, $page)"
+			inputs="arrangement, page"
+		/>
+		<derived-channel name="rotation"
+			expr="$state[&quot;rotation&quot;]"
+			inputs="state"
+		/>
+		<!-- A picture is loaded again only when its page is turned. -->
+		<derived-channel name="picture"
+			expr="scriniariusPagesTurnedPicture($pages[&quot;pictures&quot;][$page - 1], $rotation)"
+			inputs="pages, page, rotation"
+		/>
+		<derived-channel name="place"
+			expr="if($summary[&quot;documents&quot;] == 1, #('Page {0}'@en, 'Seite {0}'@de).fill($state[&quot;number&quot;]), #('Document {0}, page {1}'@en, 'Dokument {0}, Seite {1}'@de).fill($state[&quot;document&quot;], $state[&quot;number&quot;]))"
+			inputs="summary, state"
+		/>
+	</channels>
+	<panel
+		appearance="card"
+		with-inset="true"
+	>
+		<stack
+			gap="compact"
+			max-width="14rem"
+		>
+			<image
+				aspect-ratio="1/1"
+				fit="contain"
+				input="picture"
+				lazy="true"
+			>
+				<alt>
+					<en>Picture of the page</en>
+					<de>Bild der Seite</de>
+				</alt>
+			</image>
+			<stack
+				direction="row"
+				justify="center"
+			>
+				<text input="place"/>
+			</stack>
+			<stack
+				direction="row"
+				gap="compact"
+				justify="center"
+				wrap="true"
+			>
+				<button
+					appearance="ghost"
+					size="small"
+				>
+					<action class="com.top_logic.layout.view.command.GenericViewCommand"
+						display="icon-only"
+						image="css:bi bi-arrow-left"
+						inputs="page, arrangement, state"
+					>
+						<label>
+							<en>Move earlier</en>
+							<de>Nach vorn</de>
+						</label>
+						<executability>
+							<disabled-if expr="if($state[&quot;canMoveEarlier&quot;], null, #('This page cannot move further: it is the first one, or the only one of its document.'@en, 'Diese Seite lässt sich nicht weiter verschieben: Sie ist die erste oder die einzige ihres Dokuments.'@de))"/>
+						</executability>
+						<execute-script function="scriniariusPagesChange($arrangement, $page, &quot;earlier&quot;)">
+							<with-result>
+								<write-channel name="arrangement"/>
+							</with-result>
+						</execute-script>
+					</action>
+				</button>
+				<button
+					appearance="ghost"
+					size="small"
+				>
+					<action class="com.top_logic.layout.view.command.GenericViewCommand"
+						display="icon-only"
+						image="css:bi bi-arrow-right"
+						inputs="page, arrangement, state"
+					>
+						<label>
+							<en>Move later</en>
+							<de>Nach hinten</de>
+						</label>
+						<executability>
+							<disabled-if expr="if($state[&quot;canMoveLater&quot;], null, #('This page cannot move further: it is the last one, or the only one of its document.'@en, 'Diese Seite lässt sich nicht weiter verschieben: Sie ist die letzte oder die einzige ihres Dokuments.'@de))"/>
+						</executability>
+						<execute-script function="scriniariusPagesChange($arrangement, $page, &quot;later&quot;)">
+							<with-result>
+								<write-channel name="arrangement"/>
+							</with-result>
+						</execute-script>
+					</action>
+				</button>
+				<button
+					appearance="ghost"
+					size="small"
+				>
+					<action class="com.top_logic.layout.view.command.GenericViewCommand"
+						display="icon-only"
+						image="css:bi bi-arrow-clockwise"
+						inputs="page, arrangement, state"
+					>
+						<label>
+							<en>Rotate</en>
+							<de>Drehen</de>
+						</label>
+						<execute-script function="scriniariusPagesChange($arrangement, $page, &quot;turn&quot;)">
+							<with-result>
+								<write-channel name="arrangement"/>
+							</with-result>
+						</execute-script>
+					</action>
+				</button>
+				<button
+					appearance="ghost"
+					size="small"
+				>
+					<action class="com.top_logic.layout.view.command.GenericViewCommand"
+						active-expr="$state[&quot;split&quot;]"
+						display="icon-only"
+						image="css:bi bi-scissors"
+						inputs="page, arrangement, state"
+					>
+						<label>
+							<en>New document from here</en>
+							<de>Neues Dokument ab hier</de>
+						</label>
+						<access>
+							<create type="scriniarius:Document"/>
+						</access>
+						<executability>
+							<disabled-if expr="if($state[&quot;canSplit&quot;], null, #('The first document begins with this page.'@en, 'Mit dieser Seite beginnt das erste Dokument.'@de))"/>
+						</executability>
+						<execute-script function="scriniariusPagesChange($arrangement, $page, &quot;split&quot;)">
+							<with-result>
+								<write-channel name="arrangement"/>
+							</with-result>
+						</execute-script>
+					</action>
+				</button>
+				<button
+					appearance="ghost"
+					size="small"
+				>
+					<action class="com.top_logic.layout.view.command.GenericViewCommand"
+						display="icon-only"
+						image="css:bi bi-trash"
+						inputs="page, arrangement, state"
+					>
+						<label>
+							<en>Delete</en>
+							<de>Löschen</de>
+						</label>
+						<executability>
+							<disabled-if expr="if($state[&quot;canDelete&quot;], null, #('At least one page has to stay in each document.'@en, 'In jedem Dokument muss mindestens eine Seite bleiben.'@de))"/>
+						</executability>
+						<execute-script function="scriniariusPagesChange($arrangement, $page, &quot;delete&quot;)">
+							<with-result>
+								<write-channel name="arrangement"/>
+							</with-result>
+						</execute-script>
+					</action>
+				</button>
+			</stack>
+		</stack>
+	</panel>
+</view>

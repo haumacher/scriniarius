@@ -4,7 +4,7 @@
 	The document in the "document" channel: its describing attributes in a form beside the preview
 	of its file - a picture in the image element, a PDF file in the PDF viewer - with the commands
 	acting on it: downloading the file, scanning a further page, deciding that it is no duplicate, having it read and filed
-	again, moving it to another area, deleting it.
+	again, turning, moving, deleting and splitting its pages, moving it to another area, deleting it.
 
 	The form begins with what tells documents apart, what they cost and when something is due. A field
 	without a value is shown while editing only, except those whose gap says that something is missing
@@ -19,6 +19,8 @@
 		<channel name="scanning"/>
 		<!-- The marks the document offers for a dossier, shown by found-marks.view.xml. -->
 		<channel name="markSearch"/>
+		<!-- The file and the pictures of its pages, shown by edit-pages.view.xml. -->
+		<channel name="pages"/>
 		<derived-channel name="scanner"
 			expr="scanPreferred()"
 			observed-types="scan:ScannerProfile, scan:ScannerPreference"
@@ -99,17 +101,25 @@
 						</generic-command>
 						<generic-command key="F8"
 							image="css:bi bi-file-earmark-plus"
-							inputs="document, scanner"
+							inputs="document, scanner, editing"
 							placement="TOOLBAR"
 						>
 							<label>
 								<en>Add page</en>
 								<de>Seite hinzufügen</de>
 							</label>
+							<access>
+								<operation name="Write"
+									object="$document"
+									type="scriniarius:Document"
+								/>
+							</access>
 							<executability>
-								<visible-if expr="$document != null and !$document.get(`scriniarius:Document#pages`).isEmpty()"/>
-								<disabled-if expr="if($scanner == null, #('No scanner is chosen.'@en, 'Es ist kein Scanner gewählt.'@de), null)"/>
+								<visible-if expr="$document != null and $document.get(`scriniarius:Document#file`) != null"/>
+								<disabled-if expr="if($scanner == null, #('No scanner is chosen.'@en, 'Es ist kein Scanner gewählt.'@de), if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null))"/>
 							</executability>
+							<!-- Before the sheet goes through the scanner. -->
+							<execute-script function="scriniariusPagesCheck($document.get(`scriniarius:Document#file`))"/>
 							<start-job job="scanning">
 								<function>scanWith($scanner)</function>
 								<with-result as="scanned">
@@ -122,13 +132,7 @@
 											<en>Scanned a further page.</en>
 											<de>Weitere Seite gescannt.</de>
 										</commitMessage>
-										<execute-script><function><![CDATA[{
-				$document.set(`scriniarius:Document#pages`, concat($document.get(`scriniarius:Document#pages`), $scanned.map(image -> new(`scriniarius:Page`)..set(`scriniarius:Page#image`, $image))));
-				$document.set(`scriniarius:Document#file`, scanPdf(
-					$document.get(`scriniarius:Document#pages`).map(p -> $p.get(`scriniarius:Page#image`)),
-					label($document.get(`scriniarius:Document#file`))));
-				scriniariusReadAgain($document);
-			}]]></function></execute-script>
+										<execute-script function="scriniariusPagesAdd($document, $scanned)"/>
 									</with-transaction>
 								</with-result>
 							</start-job>
@@ -269,6 +273,53 @@
 								</commitMessage>
 								<execute-script function="scriniariusReadAgain($document)"/>
 							</with-transaction>
+						</generic-command>
+						<generic-command
+							clique="more"
+							image="css:bi bi-files"
+							inputs="document, editing"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Edit pages</en>
+								<de>Seiten bearbeiten</de>
+							</label>
+							<tooltip>
+								<en>Turn, move or delete pages, or make several documents of them</en>
+								<de>Seiten drehen, verschieben oder löschen oder mehrere Dokumente daraus machen</de>
+							</tooltip>
+							<access>
+								<operation name="Write"
+									object="$document"
+									type="scriniarius:Document"
+								/>
+							</access>
+							<executability>
+								<visible-if expr="$document != null and $document.get(`scriniarius:Document#file`) != null"/>
+								<disabled-if expr="if(scriniariusIsQueued($document), #('The document is still to be read, and is filed then.'@en, 'Das Dokument wird noch gelesen und dann abgelegt.'@de), if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null))"/>
+							</executability>
+							<!-- Fails with the reason, if the pages cannot be changed. -->
+							<execute-script><function><![CDATA[{
+	file = $document.get(`scriniarius:Document#file`);
+	{"file": $file, "pictures": scriniariusPagesPictures($file)};
+}]]></function>
+								<with-result>
+									<write-channel name="pages"/>
+									<open-dialog
+										close-on-backdrop="false"
+										dialog-view="scriniarius/edit-pages.view.xml"
+									>
+										<bind
+											channel="document"
+											to="document"
+										/>
+										<bind
+											channel="pages"
+											to="pages"
+										/>
+									</open-dialog>
+								</with-result>
+							</execute-script>
 						</generic-command>
 						<generic-command
 							clique="more"

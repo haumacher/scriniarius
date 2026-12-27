@@ -54,7 +54,8 @@ public class TestChatDock extends BasicTestCase {
 		"scan/sftp-accesses", "scan/sftp-access-password",
 		"scriniarius/areas", "scriniarius/connect-assistant", "scriniarius/connect-scanme", "scriniarius/create-area",
 		"scriniarius/create-correspondent", "scriniarius/create-dossier", "scriniarius/create-tag",
-		"scriniarius/document", "scriniarius/document-list", "scriniarius/dossier", "scriniarius/file-names",
+		"scriniarius/document", "scriniarius/document-list", "scriniarius/dossier", "scriniarius/edit-pages",
+		"scriniarius/edited-page", "scriniarius/file-names",
 		"scriniarius/move-document", "scriniarius/no-area");
 
 	/** The assistant is shown in the one dock of the shell only, and told what the page has open. */
