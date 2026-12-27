@@ -87,6 +87,7 @@ import com.top_logic.util.Resources;
 import com.top_logic.util.TLContextManager;
 import com.top_logic.util.error.TopLogicException;
 
+import de.haumacher.scriniarius.invoice.InvoiceSamples;
 import de.haumacher.scriniarius.mail.ImapProxy;
 import de.haumacher.scriniarius.mail.MailboxAccess;
 import de.haumacher.scriniarius.mail.MailboxService;
@@ -322,6 +323,21 @@ public class TestMailboxes extends BasicTestCase {
 		String names = "all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#%s`).label())";
 		assertEquals(Set.of("Angebot für Müller.docx", "notes.txt"), new TreeSet<>((List<?>) eval(_anna, names.formatted("original"))));
 		assertEquals(Set.of("Angebot für Müller.pdf", "notes.pdf"), new TreeSet<>((List<?>) eval(_anna, names.formatted("file"))));
+	}
+
+	/** An XRechnung attached to a mail becomes a document, another XML file does not. */
+	public void testElectronicInvoice() throws Exception {
+		append(FOLDER, mail("Bill", file("text/xml", InvoiceSamples.content(InvoiceSamples.UBL), "bill.xml")));
+		append(FOLDER, mail("Other", file("text/xml", "<note/>".getBytes(StandardCharsets.UTF_8), "note.xml")));
+		TLObject mailbox = create("Bills", _port, FOLDER, _home);
+		awaitChecked(mailbox);
+		FilingFixture.awaitRead();
+
+		assertNull(problem(mailbox));
+		assertEquals(List.of("Bill"), subjects(PROCESSED));
+		assertEquals(List.of("Other"), subjects(NOT_TAKEN));
+		assertEquals(List.of("bill.xml"), eval(_anna,
+			"all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#original`).label()).toList()"));
 	}
 
 	/** A mail moved back is processed again: a file that is filed meanwhile stays single, one that was deleted comes back. */

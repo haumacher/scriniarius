@@ -155,7 +155,7 @@
 				</if>
 			</generic-command>
 			<upload-command
-				accept="image/*,.pdf,.docx,.xlsx,.pptx,.odt,.ods,.odp,.txt"
+				accept="image/*,.pdf,.docx,.xlsx,.pptx,.odt,.ods,.odp,.txt,.xml"
 				image="css:bi bi-upload"
 				inputs="area, dossier"
 				multiple="true"

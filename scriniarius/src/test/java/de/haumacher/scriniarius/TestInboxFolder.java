@@ -51,6 +51,7 @@ import com.top_logic.util.Resources;
 import com.top_logic.util.TLContextManager;
 import com.top_logic.util.error.TopLogicException;
 
+import de.haumacher.scriniarius.invoice.InvoiceSamples;
 import de.haumacher.scriniarius.office.OfficeSamples;
 import de.haumacher.scriniarius.webdav.InboxFolderService;
 import de.haumacher.scriniarius.webdav.WebDavService;
@@ -623,7 +624,9 @@ public class TestInboxFolder extends BasicTestCase {
 			put(folder(WORK).resolve("notes.txt"), "Größe".getBytes(StandardCharsets.UTF_8));
 			awaitGone(folder(WORK).resolve("letter.docx"));
 			awaitGone(folder(WORK).resolve("notes.txt"));
-			assertEquals(2, documents());
+			put(folder(WORK).resolve("bill.xml"), InvoiceSamples.content(InvoiceSamples.UBL));
+			awaitGone(folder(WORK).resolve("bill.xml"));
+			assertEquals(3, documents());
 			assertEquals(Set.of("~$letter.docx"), names(folder(WORK)));
 			// With this program.
 			FilingFixture.awaitRead();

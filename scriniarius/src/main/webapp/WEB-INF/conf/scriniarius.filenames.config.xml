@@ -169,8 +169,8 @@
 							<de>Dateiname eines heruntergeladenen Originals</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The name under which the current user downloads the original of a document made of an office or text file: <code>scriniariusFileName</code> with the extension of the original.</p>]]></en>
-							<de><![CDATA[<p>Der Name, unter dem der aktuelle Nutzer das Original eines Dokuments herunterlädt, das aus einer Office- oder Textdatei gemacht wurde: <code>scriniariusFileName</code> mit der Endung des Originals.</p>]]></de>
+							<en><![CDATA[<p>The name under which the current user downloads the original of a document made of an office or text file or an electronic invoice in XML: <code>scriniariusFileName</code> with the extension of the original.</p>]]></en>
+							<de><![CDATA[<p>Der Name, unter dem der aktuelle Nutzer das Original eines Dokuments herunterlädt, das aus einer Office- oder Textdatei oder einer elektronischen Rechnung in XML gemacht wurde: <code>scriniariusFileName</code> mit der Endung des Originals.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"

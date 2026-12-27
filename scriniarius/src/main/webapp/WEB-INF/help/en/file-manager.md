@@ -39,7 +39,7 @@ You need a token for changing.
 | Delete a document | If it is in other dossiers too, it only leaves this one. In its last dossier or in *Inbox* **it is deleted for good**. |
 | Delete a folder | Works only with an empty dossier. |
 
-Of a Word file and other [office and text files](doc:adding#office-and-text-files), you see the PDF file that was made of it. Until
+Of a Word file, other [office and text files](doc:adding#office-and-text-files) and an [XRechnung](doc:adding#electronic-invoices), you see the PDF file that was made of it. Until
 that is there, and if none could be made, you see the original. If you save such a file again under its old name, the new file
 replaces the original, and the document is read again. A PDF file in its place removes the original.
 

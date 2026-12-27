@@ -86,7 +86,8 @@ final class FilingFixture {
 
 	/** What is said of a file of a type the archive does not take. */
 	static final String REFUSED = "The archive takes only PDF files, images, files of Word, Excel and PowerPoint "
-		+ "(.docx, .xlsx, .pptx), of OpenDocument (.odt, .ods, .odp), and text files (.txt).";
+		+ "(.docx, .xlsx, .pptx), of OpenDocument (.odt, .ods, .odp), text files (.txt), "
+		+ "and electronic invoices (XRechnung, .xml).";
 
 	/** The name of the area that is there without a test creating one. */
 	static final String AREA = "Archiv";

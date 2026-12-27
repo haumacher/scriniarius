@@ -1,5 +1,5 @@
 ---
-description: Dokumente scannen und hochladen, Word-, Excel- und Textdateien, einen Stapel als ein Dokument oder jedes Blatt einzeln, eine Seite nachreichen und direkt in eine Akte hinzufügen.
+description: Dokumente scannen und hochladen, Word-, Excel- und Textdateien, elektronische Rechnungen, einen Stapel als ein Dokument oder jedes Blatt einzeln, eine Seite nachreichen und direkt in eine Akte hinzufügen.
 order: 10
 ---
 
@@ -17,6 +17,7 @@ angenommen:
 - Dateien von Word, Excel und PowerPoint: `.docx`, `.xlsx`, `.pptx`
 - Dateien von LibreOffice: `.odt`, `.ods`, `.odp`
 - Textdateien: `.txt`
+- elektronische Rechnungen (XRechnung): `.xml`
 
 Eine Datei, die es schon gibt, wird kein zweites Mal aufgenommen. Eine Meldung nennt das Dokument, zu dem sie gehört.
 
@@ -30,6 +31,19 @@ findet sie wie jedes andere Dokument. Das Original bleibt unverändert erhalten,
 - Lässt sich keine PDF-Datei machen, steht der Grund am Dokument. Eine Datei mit Passwort zum Beispiel speichern Sie ohne
   Passwort und fügen sie erneut hinzu.
 - Sagt eine Meldung, dass auf dem Server LibreOffice fehlt, fragen Sie Ihren Administrator.
+
+### Elektronische Rechnungen
+
+Eine elektronische Rechnung bringt ihre Werte als Daten mit. Datum, Betrag, Fälligkeit, Absender, Rechnungsnummer und Kundennummer
+werden von dort übernommen, siehe
+[Werte einer elektronischen Rechnung](doc:filing#werte-einer-elektronischen-rechnung).
+
+- **ZUGFeRD und Factur-X** sind PDF-Dateien, in denen die Daten stecken. Fügen Sie sie hinzu wie jede andere PDF-Datei.
+- **Eine XRechnung** ist eine Datei mit der Endung `.xml`, die so niemand lesen kann. Aus ihr wird eine lesbare PDF-Datei gemacht,
+  mit den Positionen, den Steuern und den Angaben zur Zahlung. Die XML-Datei bleibt unverändert erhalten, siehe
+  [Die Originaldatei](doc:documents#die-originaldatei). Sie ist die Rechnung, die PDF-Datei ist nur eine Ansicht davon.
+- Andere XML-Dateien werden nicht angenommen. Ist eine elektronische Rechnung beschädigt, steht das am Dokument; bitten Sie dann den
+  Absender, sie noch einmal zu schicken.
 
 ## Scannen
 

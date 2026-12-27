@@ -1,5 +1,5 @@
 ---
-description: Scanning and uploading documents, Word, Excel and text files, a stack as one document or each sheet as its own, adding a page, and adding into a dossier.
+description: Scanning and uploading documents, Word, Excel and text files, electronic invoices, a stack as one document or each sheet as its own, adding a page, and adding into a dossier.
 order: 10
 ---
 
@@ -16,6 +16,7 @@ Press *Upload* and choose one or more files. Each file becomes a document. These
 - files of Word, Excel and PowerPoint: `.docx`, `.xlsx`, `.pptx`
 - files of LibreOffice: `.odt`, `.ods`, `.odp`
 - text files: `.txt`
+- electronic invoices (XRechnung): `.xml`
 
 A file that is already there is not added a second time. A message names the document that has it.
 
@@ -28,6 +29,17 @@ any other document. The original is kept unchanged, see [The original file](doc:
 - If no PDF file can be made, the document says why. A file with a password, for example, has to be saved without it and added
   again.
 - If a message says that LibreOffice is missing on the server, ask your administrator.
+
+### Electronic invoices
+
+An electronic invoice brings its values along as data. Date, amount, due date, sender, invoice number and customer number are
+taken from there, see [Values of an electronic invoice](doc:filing#values-of-an-electronic-invoice).
+
+- **ZUGFeRD and Factur-X** are PDF files that contain the data. Add them like any other PDF file.
+- **An XRechnung** is a file with the ending `.xml`, which nobody can read as it is. A readable PDF file is made of it, with the
+  items, the taxes and the payment details. The XML file is kept unchanged, see
+  [The original file](doc:documents#the-original-file). It is the invoice, the PDF file is only a view of it.
+- Other XML files are not accepted. If an electronic invoice is damaged, the document says so; ask the sender for it again.
 
 ## Scanning
 

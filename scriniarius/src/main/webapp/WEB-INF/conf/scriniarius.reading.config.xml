@@ -8,6 +8,9 @@
 	longest is read first and has the state "reading" meanwhile. The inbox shows what is being read and
 	how many documents wait, and has the commands to halt and to resume the reading.
 
+	An electronic invoice in XML (XRechnung) waits in the same way. Its PDF file is made by "convert", without
+	LibreOffice, so that these invoices are read whether or not the server has that.
+
 	An office or text file waits as the original of its document (Document#original). Before the document is
 	read, the service has LibreOffice make a PDF file of it, which becomes the file of the document. A file no PDF
 	file can be made of has failed, with the reason. If the server is to blame, e.g. since LibreOffice
@@ -16,6 +19,7 @@
 
 	- "read" lets the language model read the file, or only assign the stored text, if the document was
 	  moved to another area (Document#readStoredText).
+	- "convert" makes the readable PDF file of an electronic invoice.
 	- "store" files the document.
 	- "check" is a tiny question asked after a failure: if it is not answered either, the documents wait,
 	  and it is asked again from time to time.
@@ -46,6 +50,7 @@
 			<instance class="de.haumacher.scriniarius.filing.ReadingService">
 				<read><![CDATA[document -> if($document.get(`scriniarius:Document#readStoredText`) == true,
   scriniariusReadStored($document), scriniariusRead($document))]]></read>
+				<convert><![CDATA[original -> name -> scriniariusInvoicePdf($original, $name)]]></convert>
 				<store><![CDATA[document -> reading -> {
   $document.set(`scriniarius:Document#readStoredText`, null);
   scriniariusFile($document, $reading);

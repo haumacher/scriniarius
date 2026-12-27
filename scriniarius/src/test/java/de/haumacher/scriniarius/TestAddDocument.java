@@ -25,6 +25,8 @@ import com.top_logic.model.TLObject;
 import com.top_logic.util.TLContextManager;
 
 
+import de.haumacher.scriniarius.invoice.InvoiceSamples;
+
 /**
  * The tool {@code addDocument}, with which a client of the MCP endpoint adds a file it has uploaded.
  */
@@ -134,6 +136,16 @@ public class TestAddDocument extends BasicTestCase {
 		assertEquals(List.of(), documents("$d"));
 	}
 
+	/** An XRechnung becomes a document with a PDF file. */
+	public void testElectronicInvoice() throws Exception {
+		String answer = add(Map.of("file", file("bill.xml", InvoiceSamples.content(InvoiceSamples.UBL))));
+
+		assertTrue(answer, answer.replace(" ", "").contains("\"created\":true"));
+		FilingFixture.awaitRead();
+		assertEquals(List.of("application/pdf"), documents("binaryContentType($d.get(`scriniarius:Document#file`))"));
+		assertEquals(List.of("application/xml"), documents("binaryContentType($d.get(`scriniarius:Document#original`))"));
+	}
+
 	/** What is rolled back is not read, as after the dry run of a change; once committed, it is. */
 	public void testNotReadAfterRollback() throws Exception {
 		add(Map.of("file", file("letter.pdf", "Eight")));
@@ -165,10 +177,14 @@ public class TestAddDocument extends BasicTestCase {
 
 	/** The id of a file the user has uploaded. */
 	private String file(String name, String text) {
+		return file(name, FilingFixture.pdf(text));
+	}
+
+	private String file(String name, byte[] content) {
 		return TLContextManager.inPersonContext(_user, () -> {
 			try (Transaction tx = PersistencyLayer.getKnowledgeBase().beginTransaction()) {
 				AgentFile file = AgentFile.create(_user, name,
-					BinaryDataFactory.createBinaryData(FilingFixture.pdf(text),
+					BinaryDataFactory.createBinaryData(content,
 						name.endsWith(".pdf") ? "application/pdf" : "text/plain", name),
 					new Date(System.currentTimeMillis() + 3_600_000));
 				tx.commit();

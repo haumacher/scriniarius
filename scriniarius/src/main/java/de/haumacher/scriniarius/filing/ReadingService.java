@@ -48,6 +48,7 @@ import com.top_logic.util.Resources;
 import com.top_logic.util.TLContextManager;
 import com.top_logic.util.model.ModelService;
 
+import de.haumacher.scriniarius.invoice.Invoices;
 import de.haumacher.scriniarius.office.OfficeConverter;
 import de.haumacher.scriniarius.office.OfficeFailure;
 
@@ -68,7 +69,7 @@ import de.haumacher.scriniarius.office.OfficeFailure;
  * </p>
  *
  * <p>
- * An office file is turned into a PDF file before it is read: the
+ * An office file or an electronic invoice in XML is turned into a PDF file before it is read: the
  * original is there from the beginning, the PDF file follows in a transaction of its own. If the
  * document has another original by then, the PDF file is dropped. If the server cannot convert files
  * at all, no document fails either: the office files wait and are tried from time to time, while the
@@ -156,6 +157,16 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		@Name("read")
 		@Mandatory
 		Expr getRead();
+
+		/**
+		 * Makes the PDF file of an electronic invoice in XML: a TL-Script function
+		 * <code>original -&gt; name -&gt; ...</code>, run outside a transaction, with the name for the
+		 * PDF file. Its result is a dictionary with the <code>file</code> or, if there is none, the message
+		 * as <code>error</code>. Office files are converted by LibreOffice instead.
+		 */
+		@Name("convert")
+		@Mandatory
+		Expr getConvert();
 
 		/**
 		 * Stores the result of <i>Read</i> and gives the document its next state: a TL-Script
@@ -305,6 +316,8 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 
 	private QueryExecutor _read;
 
+	private QueryExecutor _convert;
+
 	private QueryExecutor _store;
 
 	private QueryExecutor _check;
@@ -429,7 +442,7 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		long idle = IDLE_TIME;
 		long conversionPause = _conversion.pause();
 		if (_conversion.reason() != null) {
-			List<TLObject> readable = waiting.stream().filter(document -> !isUnconverted(document)).toList();
+			List<TLObject> readable = waiting.stream().filter(document -> !needsOffice(document)).toList();
 			if (readable.size() == waiting.size()) {
 				// Nobody waits for it any more.
 				_conversion.store(null);
@@ -495,6 +508,28 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		if (original == null) {
 			return true;
 		}
+		return Invoices.XML_TYPE.equals(original.getContentType()) ? convertInvoice(account, document, original)
+			: convertOffice(account, document, original);
+	}
+
+	private boolean convertInvoice(Person account, TLObject document, BinaryData original) {
+		Object result = inContext(account, () -> convertScript().execute(original, OfficeConverter.pdfName(original.getName())));
+		if (_stopped) {
+			return false;
+		}
+		Map<?, ?> made = (Map<?, ?>) result;
+		if (made.get("file") instanceof BinaryData pdf) {
+			return inContext(account, () -> storeConversion(document, original, () -> document.tUpdateByName(FILE, pdf)))
+				.booleanValue();
+		}
+		inContext(account, () -> storeConversion(document, original, () -> {
+			setState(document, FAILED);
+			document.tUpdateByName(FILING_MESSAGE, String.valueOf(made.get("error")));
+		}));
+		return false;
+	}
+
+	private boolean convertOffice(Person account, TLObject document, BinaryData original) {
 		Locale language = inContext(account, () -> Resources.getInstance().getLocale());
 		BinaryData pdf;
 		try {
@@ -648,9 +683,15 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		return document.tValid() && document.tValueByName(FILING_STATE) == DocumentQueries.state(READING);
 	}
 
-	/** Whether there is an office file, but no PDF file made of it yet. */
+	/** Whether there is an original, but no PDF file made of it yet. */
 	private static boolean isUnconverted(TLObject document) {
 		return document.tValueByName(FILE) == null && document.tValueByName(ORIGINAL) != null;
+	}
+
+	/** Whether the document can only be read once LibreOffice has converted its original. */
+	private static boolean needsOffice(TLObject document) {
+		return isUnconverted(document)
+			&& !Invoices.XML_TYPE.equals(((BinaryData) document.tValueByName(ORIGINAL)).getContentType());
 	}
 
 	private static void setState(TLObject document, String state) {
@@ -690,6 +731,10 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 
 	private QueryExecutor readScript() {
 		return _read != null ? _read : (_read = QueryExecutor.compile(getConfig().getRead()));
+	}
+
+	private QueryExecutor convertScript() {
+		return _convert != null ? _convert : (_convert = QueryExecutor.compile(getConfig().getConvert()));
 	}
 
 	private QueryExecutor storeScript() {

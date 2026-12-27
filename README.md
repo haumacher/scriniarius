@@ -14,6 +14,8 @@ a contract.
   separate papers in one go.
 - **Keep office files, too.** Files of Word, Excel, PowerPoint and LibreOffice and text files are read and found like
   scans, and the original stays as it is.
+- **Take electronic invoices at their word.** The values of a ZUGFeRD or Factur-X PDF and of an XRechnung come from the data
+  in it, and an XRechnung gets a PDF file you can read.
 - **Put pages right.** Turn, move or delete the pages of a document, or make several documents of one.
 - **Find things again.** The search looks at what a document says, not only at its title: by words and,
   with the language model for the search installed, by meaning.
@@ -104,6 +106,22 @@ the document is marked as failed with the reason and keeps its original.
 These files come from others. LibreOffice gets a cleaned copy: macros are not run, and nothing the file links to
 is loaded, neither from the server nor from the network. Without LibreOffice on the server, these files are refused; see
 [doc/debian.md](doc/debian.md#office-files). Older formats (`.doc`, `.xls`, `.ppt`) and files with macros (`.docm`) are not taken.
+
+## Electronic invoices
+
+A PDF file of ZUGFeRD or Factur-X, in any version and profile, contains the invoice as data (`factur-x.xml`, `ZUGFeRD-invoice.xml` or
+`xrechnung.xml`). Date, amount, currency, due date, the sender with the address, and the numbers of the invoice and of the customer are
+taken from there. What the data does not say, and title, kind, tags, persons, summary and text, come from the language
+model. Data that is damaged does not keep the PDF file from being read like any other.
+
+An XRechnung in XML, an invoice or credit note in the format UBL or CII, can be added in every way a PDF file can. The content decides,
+not the name of the file. The application makes a readable PDF file of it, in the language of the user, and keeps the XML unchanged as the
+original; it needs no LibreOffice for that. Other XML files are refused. The XML is read without document types, entities and
+anything from outside, and within limits. Whether an invoice is formally valid is not checked.
+
+The amount is the one still to be paid, or the total with taxes if the invoice is paid already. That of a credit note is positive, as it
+is stated. The field *Electronic invoice* of the document names the values that come from the data and have not been changed since. Invoices
+that were added before take their values from the data with *Read again*.
 
 ## Connecting another assistant
 
