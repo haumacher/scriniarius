@@ -69,7 +69,9 @@
 						types="scriniarius:Tag"
 					>
 						<columns>
-							<column attribute="name"/>
+							<column attribute="name"
+								sort="ASC"
+							/>
 						</columns>
 						<rows>$area.get(`scriniarius:Area#tags`)</rows>
 					</table>

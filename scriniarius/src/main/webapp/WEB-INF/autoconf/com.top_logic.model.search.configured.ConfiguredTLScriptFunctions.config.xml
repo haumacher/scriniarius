@@ -298,6 +298,50 @@
 }]]></implementation>
 					</configured-script>
 
+					<configured-script name="scriniariusFieldMode">
+						<label>
+							<en>Mode of a field that may be empty</en>
+							<de>Modus eines Felds, das leer sein kann</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>How a form shows an attribute that takes no room while it is empty: "hidden" if the object has no value for it and is only viewed, else nothing, which stands for the normal display. The mode selector of the attributes of a document.</p>]]></en>
+							<de><![CDATA[<p>Wie ein Formular ein Attribut zeigt, das leer keinen Platz einnehmen soll: „hidden“, wenn das Objekt keinen Wert dafür hat und nur betrachtet wird, sonst nichts, was für die normale Anzeige steht. Damit bestimmen die Attribute eines Dokuments ihre Sichtbarkeit.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="object"
+								mandatory="true"
+								type="tl.model:TLObject"
+							>
+								<description>
+									<en>The object shown.</en>
+									<de>Das angezeigte Objekt.</de>
+								</description>
+							</parameter>
+							<parameter name="attribute"
+								mandatory="true"
+								type="tl.model:TLStructuredTypePart"
+							>
+								<description>
+									<en>The attribute.</en>
+									<de>Das Attribut.</de>
+								</description>
+							</parameter>
+							<parameter name="editMode"
+								mandatory="true"
+								type="tl.core:Boolean"
+							>
+								<description>
+									<en>Whether the object is being edited.</en>
+									<de>Ob das Objekt bearbeitet wird.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  value = $object.get($attribute);
+  if(!$editMode && ($value == null || $value == "" || $value == []), "hidden", null);
+}]]></implementation>
+					</configured-script>
+
 					<configured-script name="scriniariusCheckFile">
 						<label>
 							<en>Check the type of a file</en>

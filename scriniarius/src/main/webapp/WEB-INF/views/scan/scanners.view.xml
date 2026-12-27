@@ -101,7 +101,9 @@
 						types="scan:ScannerProfile"
 					>
 						<columns>
-							<column attribute="name"/>
+							<column attribute="name"
+								sort="ASC"
+							/>
 							<column attribute="device"/>
 							<column attribute="resolution"/>
 							<column attribute="mode"/>

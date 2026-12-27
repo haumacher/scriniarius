@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog connecting an assistant such as Claude Code to the MCP endpoint (scriniarius.mcp.config.xml).
+	The user says what the assistant may do instead of choosing permissions. "Connect" creates the access
+	token with the permissions for it and shows the token once, with the address of the endpoint and
+	the command that connects Claude Code, in the dialog of the engine (access-token-created.view.xml).
+
+	Changing data takes two permissions: with "Change data" alone, an assistant can add documents, but the tool
+	change_data is refused, since it executes TL-Script.
+-->
+<view help="albert">
+	<channels>
+		<channel name="access"
+			init="'read'"
+		/>
+	</channels>
+	<window
+		resizable="false"
+		width="520px"
+	>
+		<title>
+			<en>Connect an assistant</en>
+			<de>Assistenten verbinden</de>
+		</title>
+		<inset>
+			<stack gap="default">
+				<text>
+					<label>
+						<en>An assistant such as Claude Code works with your documents on your behalf: it sees what you have access to, and nothing else.</en>
+						<de>Ein Assistent wie Claude Code arbeitet in Ihrem Namen mit Ihren Dokumenten: Er sieht, worauf Sie Zugriff haben, und sonst nichts.</de>
+					</label>
+				</text>
+				<value-input
+					label-position="above-value"
+					mandatory="true"
+					options="['read', 'change']"
+					type="tl.core:String"
+					value="access"
+				>
+					<label>
+						<en>What it may do</en>
+						<de>Was er darf</de>
+					</label>
+					<input-control class="com.top_logic.layout.view.form.SelectControlProvider"
+						display="radio"
+						option-labels="key -> if($key == 'change', #('Read and change: it can also add documents, edit what is noted about them and file them.'@en, 'Lesen und ändern: Er kann auch Dokumente hinzufügen, ihre Angaben bearbeiten und sie ablegen.'@de), #('Read only: it finds documents and answers questions about them, and changes nothing.'@en, 'Nur lesen: Er findet Dokumente und beantwortet Fragen dazu, ändert aber nichts.'@de))"
+						orientation="vertical"
+					/>
+				</value-input>
+			</stack>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button>
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-check-lg"
+					inputs="access"
+				>
+					<label>
+						<en>Connect</en>
+						<de>Verbinden</de>
+					</label>
+					<executability>
+						<null-input-disabled/>
+					</executability>
+					<with-transaction>
+						<commitMessage>
+							<en>Connected an assistant.</en>
+							<de>Assistenten verbunden.</de>
+						</commitMessage>
+						<execute-script>
+							<function><![CDATA[{
+	reading = ["agent-endpoints:model.read", "agent-endpoints:data.read"];
+	change = $access == "change";
+	name = if($change, #('Assistant, read and change ({0})'@en, 'Assistent, lesen und ändern ({0})'@de), #('Assistant, read only ({0})'@en, 'Assistent, nur lesen ({0})'@de))
+		.fill(dateFormat(#('MMM d, yyyy'@en, 'dd.MM.yyyy'@de).localize()).format(now())).localize();
+	token = accessTokenCreate($name, null, if($change, concat($reading, ["agent-endpoints:data.write", "agent-endpoints:script"]), $reading));
+	new(`tl.accounts:AccessTokenRequest`, transient: true)
+		..set(`tl.accounts:AccessTokenRequest#name`, $name)
+		..set(`tl.accounts:AccessTokenRequest#token`, $token);
+}]]></function>
+						</execute-script>
+						<with-result>
+							<close-dialog/>
+							<open-dialog
+								bind-input-to="model"
+								dialog-view="access-token-created.view.xml"
+							/>
+						</with-result>
+					</with-transaction>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>
