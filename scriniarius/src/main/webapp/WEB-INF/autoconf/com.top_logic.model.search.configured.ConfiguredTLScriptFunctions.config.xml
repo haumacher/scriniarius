@@ -443,6 +443,105 @@
 }]]></implementation>
 					</configured-script>
 
+					<configured-script name="scriniariusPagesSave">
+						<label>
+							<en>Store arranged pages</en>
+							<de>Angeordnete Seiten speichern</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Gives a document its pages in the order and rotation of an arrangement (<code>scriniariusPagesOriginal</code>, <code>scriniariusPagesChange</code>), without having it read again. If the arrangement consists of several documents, the document keeps the first one, and each further one becomes a new document in the same area and the same dossiers; then all of them are read. Answers the documents. An arrangement without a change stores nothing.</p>]]></en>
+							<de><![CDATA[<p>Gibt einem Dokument seine Seiten in der Reihenfolge und Drehung einer Anordnung (<code>scriniariusPagesOriginal</code>, <code>scriniariusPagesChange</code>), ohne es erneut lesen zu lassen. Besteht die Anordnung aus mehreren Dokumenten, behält das Dokument das erste, und aus jedem weiteren wird ein neues Dokument im selben Bereich und in denselben Akten; dann werden alle gelesen. Liefert die Dokumente. Eine Anordnung ohne Änderung speichert nichts.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+							<parameter name="file"
+								mandatory="true"
+								type="tl.core:Binary"
+							>
+								<description>
+									<en>The file of the document the arrangement was made for. If the document has another one meanwhile, nothing is stored.</en>
+									<de>Die Datei des Dokuments, für die die Anordnung gemacht wurde. Hat das Dokument inzwischen eine andere, wird nichts gespeichert.</de>
+								</description>
+							</parameter>
+							<parameter name="arrangement"
+								mandatory="true"
+							>
+								<description>
+									<en>The arrangement of the pages.</en>
+									<de>Die Anordnung der Seiten.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  if(scriniariusIsQueued($document),
+    throw(#('The document is being read. Edit its pages afterwards.'@en, 'Das Dokument wird gerade gelesen. Bearbeiten Sie seine Seiten danach.'@de)));
+  if($document.get(`scriniarius:Document#file`) != $file,
+    throw(#('The file of the document was changed meanwhile. Open the pages again to edit them.'@en, 'Die Datei des Dokuments wurde inzwischen geändert. Öffnen Sie die Seiten erneut, um sie zu bearbeiten.'@de)));
+  if(!scriniariusPagesSummary($arrangement)["changed"], [$document], {
+    files = scriniariusPagesArrange($file, $arrangement);
+    $document.set(`scriniarius:Document#file`, $files[0]);
+    $document.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint($files[0]));
+    if($files.size() > 1, scriniariusReadAgain($document));
+    concat([$document], count(1, $files.size()).map(i -> {
+      part = new(`scriniarius:Document`);
+      $part.set(`scriniarius:Document#area`, $document.get(`scriniarius:Document#area`));
+      $part.set(`scriniarius:Document#name`, $document.get(`scriniarius:Document#name`) + " (" + toString($i + 1) + ")");
+      $part.set(`scriniarius:Document#file`, $files[$i]);
+      $part.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint($files[$i]));
+      $part.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
+      $part.set(`scriniarius:Document#dossiers`, $document.get(`scriniarius:Document#dossiers`));
+      $part;
+    }));
+  });
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusPagesAdd">
+						<label>
+							<en>Add pages to a document</en>
+							<de>Seiten zu einem Dokument hinzufügen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Appends pictures to the file of a document as further pages and has the document read again. A document whose file is a picture gets a PDF.</p>]]></en>
+							<de><![CDATA[<p>Hängt Bilder als weitere Seiten an die Datei eines Dokuments an und lässt das Dokument erneut lesen. Ein Dokument, dessen Datei ein Bild ist, bekommt ein PDF.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+							<parameter name="pictures"
+								mandatory="true"
+								multiple="true"
+								type="tl.core:Binary"
+							>
+								<description>
+									<en>The pictures, e.g. scanned pages.</en>
+									<de>Die Bilder, z. B. gescannte Seiten.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  file = scriniariusPagesAppend($document.get(`scriniarius:Document#file`), $pictures);
+  $document.set(`scriniarius:Document#file`, $file);
+  $document.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint($file));
+  scriniariusReadAgain($document);
+}]]></implementation>
+					</configured-script>
+
 					<configured-script name="scriniariusDescribe">
 						<label>
 							<en>Describe a document</en>

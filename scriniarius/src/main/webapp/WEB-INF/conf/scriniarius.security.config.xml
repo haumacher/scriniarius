@@ -106,11 +106,6 @@
 							<container/>
 						</access-parent>
 					</class>
-					<class name="scriniarius:Page">
-						<access-parent>
-							<container/>
-						</access-parent>
-					</class>
 					<class name="Contacts:PersonContact">
 						<grant
 							inherit="true"

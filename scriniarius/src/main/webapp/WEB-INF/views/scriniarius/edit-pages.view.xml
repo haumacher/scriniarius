@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog arranging the pages of the document in the "document" channel: turning, moving and deleting
+	them, and letting new documents begin with some of them. The opener gives on the "pages" channel the
+	file and the pictures of its pages.
+
+	Everything happens to the arrangement in the channel of that name, a value of the functions
+	scriniariusPages...; the file is not touched before "Save".
+-->
+<view>
+	<channels>
+		<channel name="document"
+			type="scriniarius:Document"
+		/>
+		<channel name="pages"/>
+		<channel name="arrangement"
+			init="scriniariusPagesOriginal($pages[&quot;pictures&quot;].size())"
+			inputs="pages"
+		/>
+		<derived-channel name="summary"
+			expr="scriniariusPagesSummary($arrangement)"
+			inputs="arrangement"
+		/>
+	</channels>
+	<window width="960px">
+		<title>
+			<en>Edit pages</en>
+			<de>Seiten bearbeiten</de>
+		</title>
+		<inset>
+			<object-list
+				element-channel="page"
+				gap="default"
+				inputs="summary"
+				items="$summary[&quot;pages&quot;]"
+				layout="grid"
+				max-columns="4"
+				min-column-width="9.5rem"
+			>
+				<item>
+					<view-ref view="scriniarius/edited-page.view.xml">
+						<bind
+							channel="page"
+							to="page"
+						/>
+						<bind
+							channel="pages"
+							to="pages"
+						/>
+						<bind
+							channel="arrangement"
+							to="arrangement"
+						/>
+						<bind
+							channel="summary"
+							to="summary"
+						/>
+					</view-ref>
+				</item>
+			</object-list>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button appearance="primary">
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-check-lg"
+					inputs="document, pages, arrangement, summary"
+				>
+					<label>
+						<en>Save</en>
+						<de>Speichern</de>
+					</label>
+					<if test="$summary[&quot;changed&quot;]">
+						<then>
+							<confirm><expr><![CDATA[switch($summary["deleted"]) {
+	0: null;
+	1: #('Delete the page for good? The file as it was before is not kept.'@en, 'Die Seite endgültig löschen? Die Datei, wie sie vorher war, wird nicht aufgehoben.'@de);
+	default: #('Delete {0} pages for good? The file as it was before is not kept.'@en, '{0} Seiten endgültig löschen? Die Datei, wie sie vorher war, wird nicht aufgehoben.'@de).fill($summary["deleted"]);
+}]]></expr></confirm>
+							<with-transaction>
+								<commitMessage>
+									<en>Edited the pages of a document.</en>
+									<de>Seiten eines Dokuments bearbeitet.</de>
+								</commitMessage>
+								<execute-script function="scriniariusPagesSave($document, $pages[&quot;file&quot;], $arrangement)"/>
+								<with-result as="documents">
+									<close-dialog/>
+									<notify expr="if($documents.size() == 1, null, #('The document was split into {0}. They are read now.'@en, 'Das Dokument wurde in {0} geteilt. Sie werden jetzt gelesen.'@de).fill($documents.size()))"/>
+								</with-result>
+							</with-transaction>
+						</then>
+						<else>
+							<close-dialog/>
+						</else>
+					</if>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

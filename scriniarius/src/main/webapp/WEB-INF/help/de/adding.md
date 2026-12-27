@@ -30,9 +30,12 @@ scannen*. Jedes Blatt wird ein eigenes Dokument. Den Befehl gibt es nur, wenn Ih
 
 ## Eine Seite nachreichen
 
-Fehlt in einem gescannten Dokument eine Seite? Legen Sie sie in den Scanner, wählen Sie das Dokument aus und drücken Sie *Seite
-hinzufügen*. Die Seite kommt ans Ende, und das Dokument wird neu gelesen. Den Befehl gibt es bei Dokumenten, die hier
-gescannt wurden, nicht bei hochgeladenen Dateien.
+Fehlt in einem Dokument eine Seite? Legen Sie sie in den Scanner, wählen Sie das Dokument aus und drücken Sie *Seite
+hinzufügen*. Die Seite kommt ans Ende, und das Dokument wird neu gelesen. Ob das Dokument gescannt oder hochgeladen wurde,
+spielt keine Rolle; aus einem Bild wird dabei eine PDF-Datei.
+
+Sind die Seiten vertauscht oder stehen sie auf dem Kopf, oder sind mehrere Schreiben in einem Dokument gelandet, hilft
+[Seiten bearbeiten](doc:documents#seiten-bearbeiten).
 
 ## Direkt in eine Akte
 
