@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
-<!-- The dialog creating the scanner drafted in the "model" channel, which find-scanner.view.xml gave its device; the created one is written to "selection". -->
+<!-- The dialog creating the scanner drafted in the "model" channel, with the device chosen in find-scanner.view.xml or as a copy of another scanner (scanners.view.xml); the created one is written to "selection". -->
 <view>
 	<channels>
 		<channel name="model"/>

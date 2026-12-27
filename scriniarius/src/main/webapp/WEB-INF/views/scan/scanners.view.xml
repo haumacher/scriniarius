@@ -12,6 +12,8 @@
 		<channel name="selected"/>
 		<!-- The search for scanners shown by the dialog find-scanner.view.xml. -->
 		<channel name="search"/>
+		<!-- Whether the form of the selected scanner is being edited. -->
+		<channel name="editing"/>
 	</channels>
 	<stack>
 		<!-- What Albert is told the user has open. -->
@@ -109,6 +111,7 @@
 							<column attribute="resolution"/>
 							<column attribute="mode"/>
 							<column attribute="source"/>
+							<column attribute="paperSize"/>
 						</columns>
 						<rows>all(`scan:ScannerProfile`)</rows>
 					</table>
@@ -168,8 +171,45 @@
 								</then>
 							</if>
 						</generic-command>
+						<!-- The dialog would ask about unsaved changes only after the copy was made, without them. -->
+						<generic-command
+							image="css:bi bi-copy"
+							inputs="selected, editing"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Duplicate</en>
+								<de>Duplizieren</de>
+							</label>
+							<tooltip>
+								<en>Create another scanner with the same device and the same settings, to change some of them</en>
+								<de>Einen weiteren Scanner mit demselben Gerät und denselben Einstellungen anlegen, um einige davon zu ändern</de>
+							</tooltip>
+							<access>
+								<create type="scan:ScannerProfile"/>
+							</access>
+							<executability>
+								<null-input-disabled/>
+								<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+							</executability>
+							<execute-script function="scanDuplicate($selected)">
+								<with-result>
+									<open-dialog
+										bind-input-to="model"
+										close-on-backdrop="false"
+										dialog-view="scan/create-scanner.view.xml"
+									>
+										<bind
+											channel="selection"
+											to="selected"
+										/>
+									</open-dialog>
+								</with-result>
+							</execute-script>
+						</generic-command>
 					</commands>
 					<form
+						editMode="editing"
 						input="selected"
 						label-position="side"
 						max-columns="1"

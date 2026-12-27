@@ -1,5 +1,5 @@
 ---
-description: Die Seite Scanner - einen Scanner finden und einrichten, Ihren auswählen und das Gerät ändern.
+description: Die Seite Scanner - einen Scanner finden und einrichten und duplizieren, Ihren auswählen und das Gerät ändern.
 order: 90
 ---
 
@@ -28,6 +28,13 @@ Die wichtigsten Einstellungen:
 - *Leere Seiten auslassen* lässt leere Rückseiten aus dem Einzug weg.
 - *Auflösung (dpi)*: 300 passt für Briefe.
 
+## Andere Einstellungen für denselben Scanner
+
+Scannen Sie Briefe aus dem Einzug, Fotos aber von der Glasplatte und mit höherer Auflösung? Wählen Sie den Scanner aus und
+drücken Sie *Duplizieren*. Die Kopie hat dasselbe Gerät und dieselben Einstellungen. Geben Sie ihr einen Namen, der sagt, wofür
+sie da ist, etwa „Flur, Fotos“, ändern Sie, was anders sein soll, und drücken Sie *Anlegen*. Der Scanner muss dafür nicht
+eingeschaltet sein.
+
 ## Ihren Scanner auswählen
 
 Gibt es nur einen Scanner, nimmt *Scannen* diesen. Gibt es mehrere, wählt jeder Benutzer seinen eigenen: mit *Scanner wählen* im Menü
@@ -37,6 +44,8 @@ Gibt es nur einen Scanner, nimmt *Scannen* diesen. Gibt es mehrere, wählt jeder
 
 Ein Scanner kann eine andere Adresse bekommen, oder Sie kaufen einen neuen. Wählen Sie ihn in der Liste aus, drücken Sie *Gerät
 ändern* und wählen Sie den Scanner wie beim Einrichten. Die übrigen Einstellungen bleiben, soweit das neue Gerät sie kennt.
+
+Haben Sie den Scanner dupliziert, ändern Sie das Gerät auch bei jeder Kopie.
 
 Um einen Scanner zu entfernen, wählen Sie ihn aus und im Menü *Mehr* den Befehl *Löschen*. Sie werden vorher
 gefragt und sehen, wie viele Nutzer ihn gewählt haben: Diese müssen einen anderen wählen.

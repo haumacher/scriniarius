@@ -189,6 +189,30 @@
 }]]></implementation>
 					</configured-script>
 
+					<configured-script name="scanDuplicate">
+						<label>
+							<en>Duplicate a scanner</en>
+							<de>Einen Scanner duplizieren</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>A draft with the device and all settings of a scanner, named as its copy in the language of the user. It is not stored.</p>]]></en>
+							<de><![CDATA[<p>Ein Entwurf mit dem Gerät und allen Einstellungen eines Scanners, in der Sprache des Benutzers als seine Kopie benannt. Er wird nicht gespeichert.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="scanner"
+								mandatory="true"
+								type="scan:ScannerProfile"
+							>
+								<description>
+									<en>The scanner.</en>
+									<de>Der Scanner.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[$scanner.copy(transient: true)
+  ..set(`scan:ScannerProfile#name`, #('{0} (copy)'@en, '{0} (Kopie)'@de).fill($scanner.get(`scan:ScannerProfile#name`)).localize())]]></implementation>
+					</configured-script>
+
 					<configured-script name="scanOfferedSources">
 						<label>
 							<en>Paper sources to choose from</en>

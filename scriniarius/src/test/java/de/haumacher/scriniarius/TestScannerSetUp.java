@@ -3,8 +3,10 @@
  */
 package de.haumacher.scriniarius;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 import junit.framework.Test;
 
@@ -12,6 +14,8 @@ import test.com.top_logic.basic.BasicTestCase;
 
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.model.TLObject;
+import com.top_logic.util.TLContext;
+import com.top_logic.util.TLContextManager;
 
 /**
  * Test for the TL-Script functions giving a scanner its device and offering its settings, called by
@@ -89,6 +93,48 @@ public class TestScannerSetUp extends BasicTestCase {
 		assertEquals(true, FilingFixture.eval(_user,
 			"s -> $s.get(`scan:ScannerProfile#mode`) == null and $s.get(`scan:ScannerProfile#resolution`) == null",
 			scanner));
+	}
+
+	/** The draft of a copy has the device and all settings; stored, the two are independent. */
+	public void testDuplicate() {
+		TLObject scanner = scanner("scan:PaperSource#Feeder", "scan:ScanMode#Gray", "200");
+		FilingFixture.change(_user, "s -> options -> $s..set(`scan:ScannerProfile#deviceOptions`, $options)"
+			+ "..set(`scan:ScannerProfile#device`, \"airscan:e0:Brother\")", scanner, FEEDER);
+		Object settings = FilingFixture.eval(_user, SETTINGS, scanner);
+		Object offered = FilingFixture.eval(_user, OFFERED, scanner);
+		assertEquals(Arrays.asList("Hall", "airscan:e0:Brother", "Feeder", "Gray", "200", "A5", false, "-y 100"),
+			settings);
+
+		int before = scanners();
+		assertEquals("Hall (Kopie)", nameOfCopy(Locale.GERMAN, scanner));
+		assertEquals("Hall (copy)", nameOfCopy(Locale.ENGLISH, scanner));
+		TLObject draft = (TLObject) FilingFixture.eval(_user, "s -> scanDuplicate($s)", scanner);
+		assertTrue(draft.tTransient());
+		assertEquals(before, scanners());
+		assertEquals(offered, FilingFixture.eval(_user, OFFERED, draft));
+
+		TLObject copy = (TLObject) FilingFixture.change(_user, "d -> $d.copy(transient: false)", draft);
+		assertEquals(before + 1, scanners());
+		List<Object> expected = new ArrayList<>((List<?>) settings);
+		expected.set(0, draft.tValueByName("name"));
+		assertEquals(expected, FilingFixture.eval(_user, SETTINGS, copy));
+		assertEquals(offered, FilingFixture.eval(_user, OFFERED, copy));
+
+		FilingFixture.change(_user, "s -> options -> { $s.set(`scan:ScannerProfile#paperSize`, `scan:PaperSize#A4`); "
+			+ "$s.scanChangeDevice(\"usb:1\", $options); }", copy, FLATBED);
+		assertEquals(settings, FilingFixture.eval(_user, SETTINGS, scanner));
+		assertEquals(offered, FilingFixture.eval(_user, OFFERED, scanner));
+	}
+
+	private Object nameOfCopy(Locale language, TLObject scanner) {
+		return TLContextManager.inPersonContext(_user, () -> {
+			TLContext.getContext().setCurrentLocale(language);
+			return FilingFixture.evalHere("s -> scanDuplicate($s).get(`scan:ScannerProfile#name`)", scanner);
+		});
+	}
+
+	private int scanners() {
+		return ((Number) FilingFixture.eval(_user, "all(`scan:ScannerProfile`).size()")).intValue();
 	}
 
 	/** A scanner set up without the search offers everything, and any scanner the value it has. */

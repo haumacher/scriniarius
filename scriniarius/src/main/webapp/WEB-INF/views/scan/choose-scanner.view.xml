@@ -20,6 +20,7 @@
 				<column attribute="resolution"/>
 				<column attribute="mode"/>
 				<column attribute="source"/>
+				<column attribute="paperSize"/>
 			</columns>
 			<rows>all(`scan:ScannerProfile`)</rows>
 		</table>
