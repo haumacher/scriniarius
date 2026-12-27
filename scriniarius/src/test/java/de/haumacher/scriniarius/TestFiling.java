@@ -174,6 +174,23 @@ public class TestFiling extends BasicTestCase {
 		assertEquals("Garten is another word than Gartencenter.", List.of(), resembling("Garten Ulmer"));
 	}
 
+	/** A further name counts as the name does; the model is told both, and the further names it copies are dropped. */
+	public void testCorrespondentByFurtherName() {
+		FilingFixture.correspondents(List.of("Blue Telecom", "Example Phone"));
+		FilingFixture.change(FilingFixture.root(), """
+			all(`scriniarius:Correspondent`).filter(c -> label($c) == "Blue Telecom")
+			  .foreach(c -> $c.set(`scriniarius:Correspondent#otherNames`, ["Zebra Phone"]))""");
+
+		assertEquals(List.of("Blue Telecom (also known as: Zebra Phone)", "Example Phone"), resembling("Zebra Phone"));
+
+		ScriptedProvider.install((request, turn) -> Reply.text(
+			"{\"correspondent\": \"Blue Telecom (also known as: Zebra Phone)\", \"tags\": [\"a (b)\"], \"persons\": []}"));
+		Map<?, ?> assignment = (Map<?, ?>) FilingFixture.run(_filer,
+			"area -> scriniariusAssign($area, { \"sender\": \"Zebra Phone\", \"title\": \"Letter\" })", FilingFixture.area());
+		assertEquals("Blue Telecom", assignment.get("correspondent"));
+		assertEquals(List.of("a (b)"), assignment.get("tags"));
+	}
+
 	/** The correspondents the assign step names to the model for a document of the given sender. */
 	private List<String> resembling(String sender) {
 		ScriptedProvider.install((request, turn) -> answer(request));

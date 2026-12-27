@@ -1,5 +1,5 @@
 ---
-description: The page Tags - what tags are for, creating a tag, renaming and deleting it.
+description: The page Tags - what tags are for, creating a tag, renaming it, merging two into one and deleting one.
 order: 80
 ---
 
@@ -14,6 +14,25 @@ The [filing](doc:filing) gives a new document the tags that fit, and creates a n
 press *New tag*, enter a *Name* and press *Create*.
 
 To rename a tag, select it, press *Edit*, then *Save*. All documents with this tag show the new name.
+
+## Further names
+
+*Also known as* holds further names of the same tag, such as "Invoice" for "Invoices". If the filing would give a document such
+a name, it gets this tag, and no new one is created. Upper and lower case make no difference. To enter one, press *Edit*, then
+the plus sign below the names. A further name belongs to one tag only. If it is taken, a message says by which one.
+
+## Merging two into one
+
+If two tags mean the same, make one of them:
+
+1. Select the one you do **not** want to keep, and press *Merge into ...*.
+2. Choose *The one that stays*. You see how many documents are concerned.
+3. Press *Merge*. **This cannot be undone.**
+
+All documents of the other tag get the one that stays, and the other one is deleted. Its name is kept under *Also known as*.
+
+*Merge into ...* is not there while you edit, or if the area has no other tag. You cannot merge if you may not change one of
+the documents concerned.
 
 ## Tagging a document
 

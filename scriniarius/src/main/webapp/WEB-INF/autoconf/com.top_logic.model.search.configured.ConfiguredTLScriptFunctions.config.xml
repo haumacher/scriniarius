@@ -790,14 +790,221 @@
 }]]></implementation>
 					</configured-script>
 
+					<configured-script name="scriniariusNames">
+						<label>
+							<en>Names of a correspondent or tag</en>
+							<de>Namen eines Korrespondenten oder Schlagworts</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>All names by which a correspondent or a tag is known: its name first, then its further names.</p>]]></en>
+							<de><![CDATA[<p>Alle Namen, unter denen ein Korrespondent oder ein Schlagwort bekannt ist: zuerst sein Name, dann seine weiteren Namen.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="object"
+								mandatory="true"
+							>
+								<description>
+									<en>The correspondent or the tag.</en>
+									<de>Der Korrespondent oder das Schlagwort.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[if($object.instanceOf(`scriniarius:Tag`),
+  concat([$object.get(`scriniarius:Tag#name`)], $object.get(`scriniarius:Tag#otherNames`)),
+  concat([$object.get(`scriniarius:Correspondent#name`)], $object.get(`scriniarius:Correspondent#otherNames`)))]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusNamed">
+						<label>
+							<en>Correspondent or tag with a name</en>
+							<de>Korrespondent oder Schlagwort mit einem Namen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The one of the given correspondents or tags that has the given name, or else the one that has it as a further name; nothing if there is none. White space around a name and its case do not matter.</p>]]></en>
+							<de><![CDATA[<p>Derjenige der gegebenen Korrespondenten oder dasjenige der gegebenen Schlagwörter mit dem gegebenen Namen, sonst mit diesem als weiterem Namen; nichts, wenn es keinen gibt. Leerzeichen am Rand und Groß- und Kleinschreibung spielen keine Rolle.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="objects"
+								mandatory="true"
+							>
+								<description>
+									<en>Correspondents or tags.</en>
+									<de>Korrespondenten oder Schlagwörter.</de>
+								</description>
+							</parameter>
+							<parameter name="name"
+								mandatory="true"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The name to look for.</en>
+									<de>Der gesuchte Name.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  same = other -> $other.trim().toLowerCase() == $name.trim().toLowerCase();
+  concat(
+    $objects.filter(x -> $same(scriniariusNames($x).firstElement())),
+    $objects.filter(x -> !scriniariusNames($x).filter($same).isEmpty())
+  ).firstElement();
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusNameEntry">
+						<label>
+							<en>Entry of a correspondent or tag for the language model</en>
+							<de>Eintrag eines Korrespondenten oder Schlagworts für das Sprachmodell</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>How the filing lists a correspondent or a tag to the language model: its name, and its further names in parentheses, as in <code>Example Phone Ltd. (also known as: Example Phone; Phone Shop)</code>.</p>]]></en>
+							<de><![CDATA[<p>Wie die Ablage einen Korrespondenten oder ein Schlagwort dem Sprachmodell nennt: sein Name und in Klammern seine weiteren Namen, wie in <code>Telefon Muster GmbH (also known as: Telefon Muster; Muster Mobil)</code>.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="object"
+								mandatory="true"
+							>
+								<description>
+									<en>The correspondent or the tag.</en>
+									<de>Der Korrespondent oder das Schlagwort.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  names = scriniariusNames($object);
+  $names[0] + if($names.size() == 1, "", " (also known as: " + $names.subList(1).join("; ") + ")");
+}]]></implementation>
+					</configured-script>
+
+					<!--
+						Looks at all documents and dossiers, also those the user may not see: the answer does not
+						count them, but says that the user cannot merge.
+					-->
+					<privileged-script name="scriniariusMergeEffect"
+						command-group="Write"
+						security-object="$from"
+					>
+						<label>
+							<en>What merging a correspondent or tag changes</en>
+							<de>Was das Zusammenführen eines Korrespondenten oder Schlagworts ändert</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>What happens when a correspondent or a tag is merged into another one, as a dictionary: <code>documents</code> and <code>dossiers</code>, the numbers of those that change, and <code>refusal</code>, the reason why the current user cannot merge it, or nothing. Nothing is changed.</p>]]></en>
+							<de><![CDATA[<p>Was geschieht, wenn ein Korrespondent oder ein Schlagwort mit einem anderen zusammengeführt wird, als Wörterbuch: <code>documents</code> und <code>dossiers</code>, die Anzahlen derer, die sich ändern, und <code>refusal</code>, der Grund, warum der aktuelle Nutzer es nicht zusammenführen kann, oder nichts. Geändert wird nichts.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="from"
+								mandatory="true"
+							>
+								<description>
+									<en>The correspondent or the tag to be given up.</en>
+									<de>Der Korrespondent oder das Schlagwort, das aufgegeben wird.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  isTag = $from.instanceOf(`scriniarius:Tag`);
+  part = if($isTag, `scriniarius:Document#tags`, `scriniarius:Document#correspondent`);
+  documents = $from.referers($part);
+  marks = if($isTag, [], $from.referers(`scriniarius:Mark#correspondent`));
+  dossiers = $marks.map(m -> $m.container()).toSet();
+  allowed = canDelete($from)
+    && $documents.filter(d -> !canWriteAttribute($d, $part)).isEmpty()
+    && $dossiers.filter(d -> !canWriteAttribute($d, `scriniarius:Dossier#marks`)).isEmpty()
+    && $marks.filter(m -> !canWriteAttribute($m, `scriniarius:Mark#correspondent`) || !canDelete($m)).isEmpty();
+  if($allowed,
+    { "documents": $documents.size(), "dossiers": $dossiers.size(), "refusal": null },
+    { "refusal": #('"{0}" belongs to documents or dossiers that you may not change. Only somebody who may change all of them can merge it.'@en, '„{0}“ gehört zu Dokumenten oder Akten, die Sie nicht ändern dürfen. Zusammenführen kann nur, wer alle ändern darf.'@de).fill(scriniariusNames($from).firstElement()) });
+}]]></implementation>
+						<on-denied><![CDATA[{ "refusal": #('You may not change this.'@en, 'Sie dürfen das nicht ändern.'@de) }]]></on-denied>
+					</privileged-script>
+
+					<configured-script name="scriniariusMerge">
+						<label>
+							<en>Merge two correspondents or tags</en>
+							<de>Zwei Korrespondenten oder Schlagwörter zusammenführen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Makes one correspondent of two, or one tag of two, in the same area. The documents and the marks of dossiers move to the one that stays, and the other one is deleted. If a dossier then has two marks with the same number and correspondent, one remains. The one that stays gets the address of the other if it has none, and the notes of the other after its own. The name and the further names of the one given up become further names of the one that stays; a name that a third one has as well is left to that one. Whoever may not change all the documents and dossiers cannot merge (<code>scriniariusMergeEffect</code>). It cannot be undone.</p>]]></en>
+							<de><![CDATA[<p>Macht aus zwei Korrespondenten oder zwei Schlagwörtern desselben Bereichs eines. Die Dokumente und die Kennzeichen von Akten gehen auf das über, was bleibt, das andere wird gelöscht. Hat eine Akte danach zwei Kennzeichen mit derselben Nummer und demselben Korrespondenten, bleibt eines. Der bleibende Korrespondent bekommt die Adresse des anderen, wenn er keine hat, und dessen Notizen hinter seinen eigenen. Der Name und die weiteren Namen des aufgegebenen werden weitere Namen des bleibenden; ein Name, den auch ein dritter trägt, bleibt diesem. Wer nicht alle Dokumente und Akten ändern darf, kann nicht zusammenführen (<code>scriniariusMergeEffect</code>). Es lässt sich nicht rückgängig machen.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="from"
+								mandatory="true"
+							>
+								<description>
+									<en>The one that is given up.</en>
+									<de>Der Eintrag, der aufgegeben wird.</de>
+								</description>
+							</parameter>
+							<parameter name="into"
+								mandatory="true"
+							>
+								<description>
+									<en>The one that stays.</en>
+									<de>Der Eintrag, der bleibt.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  isTag = $from.instanceOf(`scriniarius:Tag`);
+  type = if($isTag, `scriniarius:Tag`, `scriniarius:Correspondent`);
+  area = if($isTag, `scriniarius:Tag#area`, `scriniarius:Correspondent#area`);
+  if(!$from.instanceOf($type) || !$into.instanceOf($type) || $from == $into,
+    throw(#('Choose two different correspondents or two different tags.'@en, 'Wählen Sie zwei verschiedene Korrespondenten oder zwei verschiedene Schlagwörter.'@de)));
+  refusal = scriniariusMergeEffect($from)["refusal"];
+  if($refusal != null, throw($refusal));
+  if(!canWrite($into), throw(#('You may not change this.'@en, 'Sie dürfen das nicht ändern.'@de)));
+  if($from.get($area) != $into.get($area),
+    throw(#('"{0}" belongs to another area.'@en, '„{0}“ gehört zu einem anderen Bereich.'@de).fill(scriniariusNames($into).firstElement())));
+
+  /* A name that a third one has stays with that one. */
+  taken = all($type).filter(x -> $x.get($area) == $from.get($area) && $x != $from && $x != $into);
+  names = scriniariusNames($from).filter(name -> scriniariusNamed($taken, $name) == null);
+
+  if($isTag, {
+    $from.referers(`scriniarius:Document#tags`).foreach(d ->
+      $d.set(`scriniarius:Document#tags`, concat($d.get(`scriniarius:Document#tags`).filter(t -> $t != $from), [$into]).toSet()));
+    $into.set(`scriniarius:Tag#otherNames`, concat($into.get(`scriniarius:Tag#otherNames`), $names));
+  }, {
+    $from.referers(`scriniarius:Document#correspondent`).foreach(d -> $d.set(`scriniarius:Document#correspondent`, $into));
+
+    marks = $from.referers(`scriniarius:Mark#correspondent`);
+    dossiers = $marks.map(m -> $m.container()).toSet();
+    $marks.foreach(m -> $m.set(`scriniarius:Mark#correspondent`, $into));
+    /* Spaces and hyphens in a number do not matter, as when the filing looks for it. */
+    sameNumber = a -> b -> if($a == null || $b == null, $a == $b, scriniariusHasNumber($a, $b) && scriniariusHasNumber($b, $a));
+    $dossiers.foreach(dossier -> $dossier.get(`scriniarius:Dossier#marks`)
+      .filter(m -> $m.get(`scriniarius:Mark#correspondent`) == $into)
+      .reduce([], kept -> m -> {
+        first = $kept.filter(k -> $sameNumber($k.get(`scriniarius:Mark#number`), $m.get(`scriniarius:Mark#number`))).firstElement();
+        if($first == null, concat($kept, [$m]), {
+          if($first.get(`scriniarius:Mark#label`) == null, $first.set(`scriniarius:Mark#label`, $m.get(`scriniarius:Mark#label`)));
+          $m.delete();
+          $kept;
+        });
+      }));
+
+    /* An address that is there stays. */
+    if(scriniariusStated($into.get(`scriniarius:Correspondent#address`)) == null,
+      $into.set(`scriniarius:Correspondent#address`, $from.get(`scriniarius:Correspondent#address`)));
+    notes = [$into, $from].map(c -> $c.get(`scriniarius:Correspondent#notes`)).filter(text -> $text != null && !$text.trim().isEmpty());
+    $into.set(`scriniarius:Correspondent#notes`, if($notes.isEmpty(), null, $notes.join("\n\n")));
+    $into.set(`scriniarius:Correspondent#otherNames`, concat($into.get(`scriniarius:Correspondent#otherNames`), $names));
+  });
+  $from.delete();
+  $into;
+}]]></implementation>
+					</configured-script>
+
 					<configured-script name="scriniariusFilingContext">
 						<label>
 							<en>What the filing knows of an area</en>
 							<de>Was die Ablage von einem Bereich kennt</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The tags and correspondents of an area as the text <code>scriniariusAssign</code> gives to the language model, within the given number of characters. The tags get at most 10 % of the budget, the correspondents the rest; each list is complete, or the most recently used entries that fit.</p><p>A tag or correspondent was used last when one of its documents was added. Only the documents added in the last twelve months count: entries not used in that time come last, by name, as those without documents do. Each list is written sorted by name and says whether it is complete: <code>Tags (complete):</code> or <code>Correspondents (excerpt, 40 of 310):</code>. Only what the current user may see is listed, and nothing says that there are other areas.</p>]]></en>
-							<de><![CDATA[<p>Die Schlagwörter und Korrespondenten eines Bereichs als der Text, den <code>scriniariusAssign</code> dem Sprachmodell mitgibt, innerhalb der gegebenen Anzahl von Zeichen. Die Schlagwörter bekommen höchstens 10 % des Budgets, die Korrespondenten den Rest; jede Liste ist vollständig oder enthält die zuletzt benutzten Einträge, die hineinpassen.</p><p>Ein Schlagwort oder ein Korrespondent wurde zuletzt benutzt, als eines seiner Dokumente hinzukam. Nur die in den letzten zwölf Monaten hinzugekommenen Dokumente zählen: Einträge, die in dieser Zeit nicht benutzt wurden, stehen am Ende, nach Namen, wie die ohne Dokumente. Jede Liste ist nach Namen sortiert und sagt, ob sie vollständig ist: <code>Tags (complete):</code> oder <code>Correspondents (excerpt, 40 of 310):</code>. Aufgeführt wird nur, was der aktuelle Nutzer sehen darf, und nichts sagt, dass es andere Bereiche gibt.</p>]]></de>
+							<en><![CDATA[<p>The tags and correspondents of an area as the text <code>scriniariusAssign</code> gives to the language model, within the given number of characters. The tags get at most 10 % of the budget, the correspondents the rest; each list is complete, or the most recently used entries that fit.</p><p>A tag or correspondent was used last when one of its documents was added. Only the documents added in the last twelve months count: entries not used in that time come last, by name, as those without documents do. Each list is written sorted by name, with the further names of an entry in parentheses, and says whether it is complete: <code>Tags (complete):</code> or <code>Correspondents (excerpt, 40 of 310):</code>. Only what the current user may see is listed, and nothing says that there are other areas.</p>]]></en>
+							<de><![CDATA[<p>Die Schlagwörter und Korrespondenten eines Bereichs als der Text, den <code>scriniariusAssign</code> dem Sprachmodell mitgibt, innerhalb der gegebenen Anzahl von Zeichen. Die Schlagwörter bekommen höchstens 10 % des Budgets, die Korrespondenten den Rest; jede Liste ist vollständig oder enthält die zuletzt benutzten Einträge, die hineinpassen.</p><p>Ein Schlagwort oder ein Korrespondent wurde zuletzt benutzt, als eines seiner Dokumente hinzukam. Nur die in den letzten zwölf Monaten hinzugekommenen Dokumente zählen: Einträge, die in dieser Zeit nicht benutzt wurden, stehen am Ende, nach Namen, wie die ohne Dokumente. Jede Liste ist nach Namen sortiert, mit den weiteren Namen eines Eintrags in Klammern, und sagt, ob sie vollständig ist: <code>Tags (complete):</code> oder <code>Correspondents (excerpt, 40 of 310):</code>. Aufgeführt wird nur, was der aktuelle Nutzer sehen darf, und nichts sagt, dass es andere Bereiche gibt.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="area"
@@ -862,10 +1069,9 @@
     });
   };
 
-  tagName = t -> $t.get(`scriniarius:Tag#name`);
-  correspondentName = c -> $c.get(`scriniarius:Correspondent#name`);
-  tagText = $names("Tags", $lastUse, $tagName, $tags, floor($budget * 0.1));
-  correspondentText = $names("Correspondents", $lastUse, $correspondentName, $correspondents,
+  entry = x -> scriniariusNameEntry($x);
+  tagText = $names("Tags", $lastUse, $entry, $tags, floor($budget * 0.1));
+  correspondentText = $names("Correspondents", $lastUse, $entry, $correspondents,
     $budget - $tagText.length() - 2);
   [$tagText, $correspondentText].join("\n\n");
 }]]></implementation>
@@ -990,8 +1196,8 @@
 							<de>Beschriebenes Dokument zuordnen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The second step of the filing: lets the language model decide from the description of a document, not from its file, which correspondent, which tags and which persons it has. The dossiers are not asked for: their marks decide (<code>scriniariusMatching</code>). The model gets what <code>scriniariusFilingContext</code> lists of the area of the document within the number of characters of the configuration variable <code>SCRINIARIUS_FILING_CONTEXT_CHARS</code> (<code>scriniariusFilingBudget</code>), the persons a document can concern, and the known correspondents whose name resembles the sender. What the lists do not show, it looks up with the tool <code>findNames</code>, which answers from the same area. The result is a dictionary with <code>correspondent</code>, <code>tags</code> and <code>persons</code>. A second, short request without tools brings the decision into this form. Nothing is stored.</p>]]></en>
-							<de><![CDATA[<p>Der zweite Schritt der Ablage: Lässt das Sprachmodell anhand der Beschreibung eines Dokuments, nicht anhand seiner Datei, entscheiden, welchen Korrespondenten, welche Schlagwörter und welche Personen es hat. Nach den Akten wird nicht gefragt: Über sie entscheiden ihre Kennzeichen (<code>scriniariusMatching</code>). Das Modell bekommt, was <code>scriniariusFilingContext</code> vom Bereich des Dokuments innerhalb der Zeichenzahl der Konfigurationsvariablen <code>SCRINIARIUS_FILING_CONTEXT_CHARS</code> (<code>scriniariusFilingBudget</code>) aufführt, die Personen, die ein Dokument betreffen kann, und die bekannten Korrespondenten, deren Name dem Absender ähnelt. Was die Listen nicht zeigen, schlägt es mit dem Werkzeug <code>findNames</code> nach, das aus demselben Bereich antwortet. Das Ergebnis ist ein Wörterbuch mit <code>correspondent</code>, <code>tags</code> und <code>persons</code>. Eine zweite, kurze Anfrage ohne Werkzeuge bringt die Entscheidung in diese Form. Gespeichert wird nichts.</p>]]></de>
+							<en><![CDATA[<p>The second step of the filing: lets the language model decide from the description of a document, not from its file, which correspondent, which tags and which persons it has. The dossiers are not asked for: their marks decide (<code>scriniariusMatching</code>). The model gets what <code>scriniariusFilingContext</code> lists of the area of the document within the number of characters of the configuration variable <code>SCRINIARIUS_FILING_CONTEXT_CHARS</code> (<code>scriniariusFilingBudget</code>), the persons a document can concern, and the known correspondents one of whose names resembles the sender. What the lists do not show, it looks up with the tool <code>findNames</code>, which answers from the same area. The result is a dictionary with <code>correspondent</code>, <code>tags</code> and <code>persons</code>. A second, short request without tools brings the decision into this form. Nothing is stored.</p>]]></en>
+							<de><![CDATA[<p>Der zweite Schritt der Ablage: Lässt das Sprachmodell anhand der Beschreibung eines Dokuments, nicht anhand seiner Datei, entscheiden, welchen Korrespondenten, welche Schlagwörter und welche Personen es hat. Nach den Akten wird nicht gefragt: Über sie entscheiden ihre Kennzeichen (<code>scriniariusMatching</code>). Das Modell bekommt, was <code>scriniariusFilingContext</code> vom Bereich des Dokuments innerhalb der Zeichenzahl der Konfigurationsvariablen <code>SCRINIARIUS_FILING_CONTEXT_CHARS</code> (<code>scriniariusFilingBudget</code>) aufführt, die Personen, die ein Dokument betreffen kann, und die bekannten Korrespondenten, von denen ein Name dem Absender ähnelt. Was die Listen nicht zeigen, schlägt es mit dem Werkzeug <code>findNames</code> nach, das aus demselben Bereich antwortet. Das Ergebnis ist ein Wörterbuch mit <code>correspondent</code>, <code>tags</code> und <code>persons</code>. Eine zweite, kurze Anfrage ohne Werkzeuge bringt die Entscheidung in diese Form. Gespeichert wird nichts.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="area"
@@ -1034,14 +1240,15 @@
     .filter(word -> $word.length() >= 3 && !$fillers.containsElement($word));
   senderWords = $words($sender);
   name = c -> $c.get(`scriniarius:Correspondent#name`);
+  resemblance = known -> 3 * $words($known).filter(word -> $senderWords.containsElement($word)).size()
+    + 2 * $words($known).filter(word -> !$senderWords.containsElement($word)
+      && !$senderWords.filter(other -> scriniariusSameWord($word, $other)).isEmpty()).size()
+    + if($known.trim().toLowerCase() == $sender.trim().toLowerCase(), 100, 0);
   candidates = all(`scriniarius:Correspondent`)
     .filter(c -> $c.get(`scriniarius:Correspondent#area`) == $area)
     .map(c -> {
       "correspondent": $c,
-      "shared": 3 * $words($name($c)).filter(word -> $senderWords.containsElement($word)).size()
-        + 2 * $words($name($c)).filter(word -> !$senderWords.containsElement($word)
-          && !$senderWords.filter(other -> scriniariusSameWord($word, $other)).isEmpty()).size()
-        + if($name($c).trim().toLowerCase() == $sender.trim().toLowerCase(), 100, 0)
+      "shared": scriniariusNames($c).map($resemblance).max()
     })
     .filter(entry -> $entry["shared"] > 0)
     .sort((entry -> $name($entry["correspondent"])).comparator())
@@ -1049,7 +1256,7 @@
   resembling = $first($candidates, 5);
   known = if($resembling.isEmpty(), "No known correspondent has a name that resembles the sender.",
     "Known correspondents whose name resembles the sender:\n"
-    + $resembling.map(entry -> "- " + $name($entry["correspondent"])).join("\n"));
+    + $resembling.map(entry -> "- " + scriniariusNameEntry($entry["correspondent"])).join("\n"));
 
   content = $text($description["text"]);
   document = "The document to file:\n"
@@ -1068,6 +1275,7 @@
 - persons: the persons the document concerns, only those listed under "Persons", by their names as listed.
 - tags: known tags that fit; a new tag only if it is clearly useful.
 - A list without entries is empty. Do not guess.
+- An entry "Example Ltd. (also known as: Example)" names one correspondent or tag with its further names. It is the known one for each of these names; answer with the name before the parenthesis only.
 
 What is known follows. A list marked "complete" names everything there is. A list marked "excerpt" names only what was used most recently: there is more. The message names the known correspondents that resemble the sender.
 
@@ -1109,9 +1317,12 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
     },
     maxTokens: scriniariusMaxOutputTokens());
   assignment = parseJson($answer);
+  /* A model may copy the whole entry of scriniariusNameEntry. */
+  nameOnly = text -> regex(" \\(also known as: .*\\)$").regexReplace($text, "");
+  correspondent = scriniariusStated($assignment["correspondent"]);
   {
-    "correspondent": scriniariusStated($assignment["correspondent"]),
-    "tags": $assignment["tags"],
+    "correspondent": if($correspondent == null, null, $nameOnly($correspondent)),
+    "tags": $assignment["tags"].map($nameOnly),
     "persons": $assignment["persons"]
   };
 }]]></implementation>
@@ -1808,8 +2019,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 							<de>Dokument ablegen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Stores what <code>scriniariusRead</code> found in a document: its describing attributes, its correspondent, its tags, its dossiers and the earlier document it is a duplicate of. A document a person put into a dossier keeps that dossier and gets no further one. Any other document that is a duplicate gets no dossier and stays in the inbox as a possible duplicate, until a person deletes it or decides that it is none; a document that was decided to be none is never taken for one again. A correspondent, a tag or a dossier that does not exist yet is created in the area of the document. A reading made before the document was moved to another area is not stored, whether it failed or not, since it is about the former area. A reading with the entry <code>error</code> marks the filing of the document as failed with that message.</p>]]></en>
-							<de><![CDATA[<p>Speichert, was <code>scriniariusRead</code> in einem Dokument gefunden hat: seine beschreibenden Attribute, seinen Korrespondenten, seine Schlagwörter, seine Akten und das frühere Dokument, dessen Duplikat es ist. Ein Dokument, das eine Person in eine Akte gelegt hat, behält diese Akte und bekommt keine weitere. Jedes andere Dokument, das ein Duplikat ist, bekommt keine Akte und bleibt als vermutetes Duplikat im Eingang, bis eine Person es löscht oder entscheidet, dass es keines ist; ein Dokument, für das so entschieden wurde, gilt nie wieder als Duplikat. Ein Korrespondent, ein Schlagwort oder eine Akte, die es noch nicht gibt, wird im Bereich des Dokuments angelegt. Eine Lesung aus der Zeit, bevor das Dokument in einen anderen Bereich verschoben wurde, wird nicht gespeichert, ob sie gelang oder nicht, denn sie gilt dem bisherigen Bereich. Eine Lesung mit dem Eintrag <code>error</code> markiert die Ablage des Dokuments mit dieser Meldung als fehlgeschlagen.</p>]]></de>
+							<en><![CDATA[<p>Stores what <code>scriniariusRead</code> found in a document: its describing attributes, its correspondent, its tags, its dossiers and the earlier document it is a duplicate of. A document a person put into a dossier keeps that dossier and gets no further one. Any other document that is a duplicate gets no dossier and stays in the inbox as a possible duplicate, until a person deletes it or decides that it is none; a document that was decided to be none is never taken for one again. A correspondent or a tag is known by its name and by its further names; one that does not exist yet is created in the area of the document. A reading made before the document was moved to another area is not stored, whether it failed or not, since it is about the former area. A reading with the entry <code>error</code> marks the filing of the document as failed with that message.</p>]]></en>
+							<de><![CDATA[<p>Speichert, was <code>scriniariusRead</code> in einem Dokument gefunden hat: seine beschreibenden Attribute, seinen Korrespondenten, seine Schlagwörter, seine Akten und das frühere Dokument, dessen Duplikat es ist. Ein Dokument, das eine Person in eine Akte gelegt hat, behält diese Akte und bekommt keine weitere. Jedes andere Dokument, das ein Duplikat ist, bekommt keine Akte und bleibt als vermutetes Duplikat im Eingang, bis eine Person es löscht oder entscheidet, dass es keines ist; ein Dokument, für das so entschieden wurde, gilt nie wieder als Duplikat. Ein Korrespondent oder ein Schlagwort ist unter seinem Namen und seinen weiteren Namen bekannt; was es noch nicht gibt, wird im Bereich des Dokuments angelegt. Eine Lesung aus der Zeit, bevor das Dokument in einen anderen Bereich verschoben wurde, wird nicht gespeichert, ob sie gelang oder nicht, denn sie gilt dem bisherigen Bereich. Eine Lesung mit dem Eintrag <code>error</code> markiert die Ablage des Dokuments mit dieser Meldung als fehlgeschlagen.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -1841,7 +2052,7 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 
   correspondentName = $reading["correspondent"];
   correspondent = if($correspondentName == null || $correspondentName == "", null, {
-    known = all(`scriniarius:Correspondent`).filter(c -> $c.get(`scriniarius:Correspondent#area`) == $area && $same($c.get(`scriniarius:Correspondent#name`), $correspondentName)).firstElement();
+    known = scriniariusNamed(all(`scriniarius:Correspondent`).filter(c -> $c.get(`scriniarius:Correspondent#area`) == $area), $correspondentName);
     if($known == null, new(`scriniarius:Correspondent`)..set(`scriniarius:Correspondent#area`, $area)..set(`scriniarius:Correspondent#name`, $correspondentName), $known);
   });
 
@@ -1852,7 +2063,7 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 
   knownTags = all(`scriniarius:Tag`).filter(t -> $t.get(`scriniarius:Tag#area`) == $area);
   tags = $reading["tags"].map(name -> {
-    known = $knownTags.filter(t -> $same($t.get(`scriniarius:Tag#name`), $name)).firstElement();
+    known = scriniariusNamed($knownTags, $name);
     if($known == null, new(`scriniarius:Tag`)..set(`scriniarius:Tag#area`, $area)..set(`scriniarius:Tag#name`, $name), $known);
   });
 

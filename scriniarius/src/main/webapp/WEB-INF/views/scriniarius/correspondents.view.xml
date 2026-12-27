@@ -8,6 +8,13 @@
 			init="null"
 			inputs="area"
 		/>
+		<channel name="editing"/>
+		<!-- Whether the area has another one to merge the selected one into. -->
+		<derived-channel name="mergeable"
+			expr="$selected != null and $area.get(`scriniarius:Area#correspondents`).size() &gt; 1"
+			inputs="selected, area"
+			observed-types="scriniarius:Correspondent"
+		/>
 	</channels>
 	<stack>
 		<!-- What Albert is told the user has open. -->
@@ -73,6 +80,9 @@
 								sort="ASC"
 								width="260"
 							/>
+							<column attribute="otherNames"
+								hide-when-compact="true"
+							/>
 							<column attribute="address"/>
 						</columns>
 						<rows>$area.get(`scriniarius:Area#correspondents`)</rows>
@@ -86,6 +96,34 @@
 						<de>Korrespondent</de>
 					</title>
 					<commands>
+						<generic-command
+							image="css:bi bi-sign-merge-right"
+							inputs="selected, mergeable, editing"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Merge into ...</en>
+								<de>Zusammenführen mit ...</de>
+							</label>
+							<tooltip>
+								<en>Make one correspondent of two that mean the same</en>
+								<de>Aus zwei Korrespondenten, die denselben meinen, einen machen</de>
+							</tooltip>
+							<executability>
+								<visible-if expr="$mergeable == true and $editing != true"/>
+							</executability>
+							<open-dialog
+								bind-input-to="model"
+								close-on-backdrop="false"
+								dialog-view="scriniarius/merge.view.xml"
+								value="selected"
+							>
+								<bind
+									channel="selection"
+									to="selected"
+								/>
+							</open-dialog>
+						</generic-command>
 						<generic-command
 							image="css:bi bi-trash"
 							inputs="selected"
@@ -106,12 +144,14 @@
 						</generic-command>
 					</commands>
 					<form
+						editMode="editing"
 						input="selected"
 						label-position="side"
 						max-columns="1"
 						with-inset="true"
 					>
 						<field attribute="name"/>
+						<field attribute="otherNames"/>
 						<field attribute="address"/>
 						<field attribute="notes"/>
 					</form>

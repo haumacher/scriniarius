@@ -6,6 +6,7 @@ package de.haumacher.scriniarius.area;
 import com.top_logic.basic.i18n.I18NConstantsBase;
 import com.top_logic.basic.util.ResKey;
 import com.top_logic.basic.util.ResKey1;
+import com.top_logic.basic.util.ResKey2;
 
 /**
  * Messages about the areas of the archive.
@@ -41,6 +42,18 @@ public class I18NConstants extends I18NConstantsBase {
 	 * @de Es gibt schon einen Bereich dieses Namens.
 	 */
 	public static ResKey ERROR_NAME_TAKEN;
+
+	/**
+	 * @en "{0}" is already a further name of "{1}".
+	 * @de „{0}“ ist schon ein weiterer Name von „{1}“.
+	 */
+	public static ResKey2 ERROR_IS_OTHER_NAME__NAME_OWNER;
+
+	/**
+	 * @en "{0}" has an entry of its own. Merge the two if they mean the same.
+	 * @de „{0}“ hat einen eigenen Eintrag. Führen Sie die beiden zusammen, wenn sie dasselbe meinen.
+	 */
+	public static ResKey1 ERROR_IS_NAME__NAME;
 
 	/**
 	 * @en This belongs to the filing of a document: it answers from the area of the document that is being filed, and none is.
