@@ -320,6 +320,28 @@ public class TestWebDavServlet extends BasicTestCase {
 		assertLogged();
 	}
 
+	/** The single area is not listed, its folders are; the address with the area answers as before. */
+	public void testSingleAreaIsNotListed() throws Exception {
+		String top = send(_readToken, "PROPFIND", BASE + "/", Map.of("Depth", "1"), "")._body.toString();
+		assertEquals(top, 3, top.split("<D:href>", -1).length - 1);
+		assertFalse(top, top.contains("Archiv"));
+		String page = send(_readToken, "GET", BASE + "/", Map.of(), "")._body.toString();
+		assertFalse(page, page.contains("Archiv"));
+		assertEquals(207, send(_readToken, "PROPFIND", BASE + "/Archiv", Map.of("Depth", "1"), "")._status);
+
+		assertEquals(201, send(_writeToken, "PUT", BASE + "/inbox/scan.pdf", Map.of(),
+			new String(FilingFixture.pdf("Top"), StandardCharsets.ISO_8859_1))._status);
+		assertEquals(1, documents("true").size());
+
+		FilingFixture.area("Company");
+		HistoryUtils.updateSessionRevision();
+		String several = send(_readToken, "PROPFIND", BASE + "/", Map.of("Depth", "1"), "")._body.toString();
+		assertEquals(several, 3, several.split("<D:href>", -1).length - 1);
+		assertTrue(several, several.contains("Archiv") && several.contains("Company"));
+		assertEquals(404, send(_readToken, "PROPFIND", BASE + "/inbox", Map.of("Depth", "0"), "")._status);
+		assertLogged();
+	}
+
 	/** Another area is no target for a document here: the refusal is logged, the document stays. */
 	public void testMoveToAnotherArea() throws Exception {
 		FilingFixture.area("Company");

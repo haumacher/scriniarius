@@ -159,7 +159,8 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		 * the entry <code>"children"</code>, {@link #getChildren()} is asked for them. Such a
 		 * folder may have an <code>"id"</code>: it is found under that as well as under its name,
 		 * so that an address with the id keeps working where the name is in the language of the
-		 * user. Without the expression, the top folder is empty.
+		 * user. With the entry <code>"hidden": true</code>, the folder is found under its address,
+		 * but not shown in the folder it is in. Without the expression, the top folder is empty.
 		 */
 		@Name(ROOTS)
 		Expr getRoots();
@@ -468,7 +469,7 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 			if (!node.isFolder() || isProbe(name)) {
 				return null;
 			}
-			List<Node> children = children(node);
+			List<Node> children = allChildren(node);
 			Node found = null;
 			for (Node child : children) {
 				if (child.getName().equals(name)) {
@@ -539,9 +540,18 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	}
 
 	/**
-	 * The nodes in the given folder, in the order the scripts give them.
+	 * The nodes a file manager shows in the given folder, in the order the scripts give them.
 	 */
 	public List<Node> children(Node folder) {
+		return allChildren(folder).stream().filter(node -> !isHidden(node)).toList();
+	}
+
+	private static boolean isHidden(Node node) {
+		return node.getModel() instanceof Map<?, ?> dictionary && Boolean.TRUE.equals(dictionary.get("hidden"));
+	}
+
+	/** The nodes in the given folder, with those found under their address only. */
+	private List<Node> allChildren(Node folder) {
 		Object model = folder.getModel();
 		Object value;
 		if (model == null) {

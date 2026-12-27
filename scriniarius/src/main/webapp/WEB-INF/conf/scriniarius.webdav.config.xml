@@ -3,15 +3,17 @@
 <!--
 	What a file manager sees and may change at the endpoint /dav (module scriniarius-webdav): a folder
 	for each area the user may access, with the dossiers as folders with their sub-dossiers and
-	documents, and an inbox. A user learns the address in "Dossiers - Open in the file manager".
+	documents, and an inbox. Who has access to one area only sees its two folders at the top. A user learns the address in "Dossiers - Open in the file manager".
 
 	Reading:
 
 	- "roots": the areas. An area is a folder that is no object, since its "id" is a second name of the
 	  folder: it is the identifier of the area and stays when the area is renamed. The link of "Connect
-	  ScanMe" and the folders on the server use it.
-	- "children" of an area: two folders told apart by their "id", "dossiers" with the top dossiers, and
-	  "inbox" with the documents in no dossier. Their names are in the language of the user.
+	  ScanMe" and the folders on the server use it. An area brings its "children" along: two folders
+	  told apart by their "id", "dossiers" and "inbox". Their names are in the language of the user.
+	  A single area is "hidden" and its two folders stand beside it: an address with the area keeps
+	  working, whether the user gets access to a second area or loses it.
+	- "children" of "dossiers": the top dossiers; of "inbox": the documents in no dossier.
 	- "children" of a dossier: its sub-dossiers, then its documents. A document without a file is
 	  left out, since it would look like an empty folder.
 	- "node-name": the name of a dossier; for a document the name the user's pattern gives it
@@ -51,11 +53,22 @@
 	<services>
 		<config service-class="de.haumacher.scriniarius.webdav.WebDavService">
 			<instance>
-				<roots><![CDATA[scriniariusAreas().map(area -> {
-  "id": objectId($area),
-  "name": $area.get(`scriniarius:Area#name`),
-  "area": $area
-})]]></roots>
+				<roots><![CDATA[{
+  folders = area -> [
+    { "id": "dossiers", "name": #('Dossiers'@en, 'Akten'@de).localize(), "area": $area },
+    { "id": "inbox", "name": #('Inbox'@en, 'Eingang'@de).localize(), "area": $area }
+  ];
+  areas = scriniariusAreas();
+  single = $areas.size() == 1;
+  nodes = $areas.map(area -> {
+    "id": objectId($area),
+    "name": $area.get(`scriniarius:Area#name`),
+    "area": $area,
+    "hidden": $single,
+    "children": $folders($area)
+  });
+  if($single, concat($folders($areas.firstElement()), $nodes), $nodes);
+}]]></roots>
 				<children><![CDATA[node -> {
   byName = list -> $list.sort((d -> $d.get(`scriniarius:Dossier#name`)).comparator());
   files = documents -> $documents
@@ -67,12 +80,7 @@
       area = $node["area"];
       if($node["id"] == "dossiers",
         $byName($area.get(`scriniarius:Area#dossiers`).filter(d -> $d.get(`scriniarius:Dossier#parent`) == null)),
-        if($node["id"] == "inbox",
-          $files(scriniariusInbox($area)),
-          [
-            { "id": "dossiers", "name": #('Dossiers'@en, 'Akten'@de).localize(), "area": $area },
-            { "id": "inbox", "name": #('Inbox'@en, 'Eingang'@de).localize(), "area": $area }
-          ]));
+        $files(scriniariusInbox($area)));
     }));
 }]]></children>
 				<node-name><![CDATA[node -> if($node.instanceOf(`scriniarius:Dossier`), $node.get(`scriniarius:Dossier#name`), scriniariusFileName($node))]]></node-name>

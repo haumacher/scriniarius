@@ -375,6 +375,45 @@ public class TestAreas extends BasicTestCase {
 		});
 	}
 
+	/**
+	 * Who has access to one area only sees its folders at the top. The addresses with the area, which
+	 * connected apps and file managers have, stay valid.
+	 */
+	public void testFoldersOfASingleArea() {
+		change(FilingFixture.root(), "area -> person -> $area.set(`scriniarius:Area#members`, [$person])", _shared, _ben);
+		String id = (String) eval(_anna, "area -> objectId($area)", _annas);
+		TLObject document = upload(_anna, _annas, "Single");
+		change(_anna, "doc -> $doc.set(`scriniarius:Document#name`, 'Single')", document);
+		as(_anna, dav -> {
+			assertEquals(2, dav.children(dav.root()).size());
+			assertEquals(List.of("Dossier Home of Anna"), names(dav, dav.folder("dossiers")));
+			for (String area : List.of(id, "Home of Anna")) {
+				assertEquals(names(dav, dav.root()), names(dav, dav.folder(area)));
+				assertEquals(names(dav, dav.folder("dossiers")), names(dav, dav.folder(area + "/dossiers")));
+				assertEquals(names(dav, dav.folder("inbox")), names(dav, dav.folder(area + "/inbox")));
+			}
+			assertNull(dav.resolve(List.of("Archiv")));
+
+			Node file = dav.children(dav.folder("inbox")).get(0);
+			dav.move(file, dav.folder("inbox"), dav.folder(id + "/dossiers/Dossier Home of Anna"), file.getName());
+			dav.createFolder(dav.folder("dossiers"), "Made at the top");
+			assertRefused("among the dossiers", () -> dav.createFolder(dav.root(), "Beside the dossiers"));
+		});
+		assertEquals(List.of("Dossier Home of Anna"), eval(_anna, PATHS, document));
+		assertEquals(List.of(_annas), eval(_anna,
+			"all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#name`) == 'Made at the top').map(d -> $d.get(`scriniarius:Dossier#area`))"));
+		as(_ben, dav -> assertEquals(List.of("Archiv", "Work of Ben"), names(dav, dav.root())));
+
+		// The name of the area is that of one of its folders.
+		String name = (String) eval(_anna, "#('Inbox'@en, 'Eingang'@de).localize()");
+		change(FilingFixture.root(), "area -> name -> $area.set(`scriniarius:Area#name`, $name)", _annas, name);
+		as(_anna, dav -> {
+			assertTrue(names(dav, dav.root()).contains(name));
+			assertEquals(List.of(), names(dav, dav.folder(name)));
+			assertEquals(2, dav.children(dav.folder(id)).size());
+		});
+	}
+
 	/** Nothing goes to another area in the file manager; the refusal names the command that does it. */
 	public void testNothingCrossesAreasInTheFileManager() {
 		TLObject document = upload(_anna, _shared, "Crossing");
