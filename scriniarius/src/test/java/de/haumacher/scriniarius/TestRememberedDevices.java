@@ -24,6 +24,8 @@ import junit.framework.Test;
 import test.com.top_logic.basic.BasicTestCase;
 
 import com.top_logic.base.accesscontrol.SessionService;
+import com.top_logic.base.context.TLSessionContext;
+import com.top_logic.base.context.TLSubSessionContext;
 import com.top_logic.basic.thread.ThreadContext;
 import com.top_logic.basic.thread.ThreadContextManager;
 import com.top_logic.knowledge.service.HistoryUtils;
@@ -31,7 +33,9 @@ import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.service.Transaction;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.knowledge.wrap.person.PersonManager;
+import com.top_logic.layout.react.window.WindowName;
 import com.top_logic.layout.view.ViewLoader;
+import com.top_logic.layout.view.ViewServlet;
 import com.top_logic.model.TLObject;
 
 import de.haumacher.scriniarius.remember.RememberDeviceStep;
@@ -92,6 +96,75 @@ public class TestRememberedDevices extends BasicTestCase {
 		assertNull(phone.open());
 		phone._cookies.put(COOKIE, key);
 		assertEquals(_anna, phone.open());
+	}
+
+	/**
+	 * A tab that shows the login page while the user signs in on another one is signed in when it is
+	 * reloaded: the login counts for the tab it happens in only.
+	 */
+	public void testOtherTabWithLoginPage() throws Exception {
+		Browser desktop = new Browser(DESKTOP);
+		String first = WindowName.create();
+		String second = WindowName.create();
+		assertAnonymous(desktop.openTab(first));
+		assertAnonymous(desktop.openTab(second));
+
+		desktop.loginInTab(first, _anna, true);
+		assertEquals(_anna, desktop.openTab(first));
+		assertEquals(_anna, desktop.openTab(second));
+		assertEquals("A new tab.", _anna, desktop.openTab(WindowName.create()));
+		assertEquals(1, devices(_anna).size());
+	}
+
+	/** Only a remembered device signs in the other tab. */
+	public void testOtherTabNotRemembered() throws Exception {
+		Browser desktop = new Browser(DESKTOP);
+		String first = WindowName.create();
+		String second = WindowName.create();
+		desktop.openTab(first);
+		desktop.openTab(second);
+
+		desktop.loginInTab(first, _anna, false);
+		assertAnonymous(desktop.openTab(second));
+	}
+
+	/** A tab in which somebody else has signed in stays theirs. */
+	public void testOtherTabOfAnotherUser() throws Exception {
+		Browser desktop = new Browser(DESKTOP);
+		String first = WindowName.create();
+		String second = WindowName.create();
+		desktop.openTab(first);
+		desktop.openTab(second);
+
+		desktop.loginInTab(first, _ben, false);
+		desktop.loginInTab(second, _anna, true);
+		assertEquals(_ben, desktop.openTab(first));
+		assertEquals(_anna, desktop.openTab(second));
+	}
+
+	/** An invalid device and a locked account do not sign in the other tab either. */
+	public void testOtherTabRefused() throws Exception {
+		Browser desktop = new Browser(DESKTOP);
+		String first = WindowName.create();
+		String second = WindowName.create();
+		desktop.openTab(first);
+		desktop.openTab(second);
+		desktop.loginInTab(first, _anna, true);
+
+		change(() -> _anna.setLocked(true));
+		try {
+			assertAnonymous(desktop.openTab(second));
+		} finally {
+			change(() -> _anna.setLocked(false));
+		}
+
+		Thread.sleep(5);
+		newPassword();
+		assertAnonymous(desktop.openTab(second));
+	}
+
+	private static void assertAnonymous(Person user) {
+		assertTrue("Signed in: " + user, PersonManager.getManager().isAnonymous(user));
 	}
 
 	/** Without the choice, nothing is remembered. */
@@ -327,6 +400,9 @@ public class TestRememberedDevices extends BasicTestCase {
 
 		private String _sessionId;
 
+		/** The tab the current request loads, <code>null</code> if it names none. */
+		private String _window;
+
 		private final Map<String, List<String>> _headers = new HashMap<>();
 
 		Browser(String userAgent) {
@@ -340,6 +416,49 @@ public class TestRememberedDevices extends BasicTestCase {
 					anonymous((HttpServletRequest) request, (HttpServletResponse) response);
 				}
 			});
+		}
+
+		/** Loads the page of a tab, as the view UI serves it, and tells who the user of the tab is then. */
+		Person openTab(String window) throws Exception {
+			Person[] user = new Person[1];
+			_window = window;
+			try {
+				request((request, response) -> {
+					if (SessionService.getInstance().getSession((HttpServletRequest) request) == null) {
+						anonymous((HttpServletRequest) request, (HttpServletResponse) response);
+					}
+					user[0] = ThreadContext.inSystemContext(Browser.class, () -> tab(window).getPerson());
+				});
+			} finally {
+				_window = null;
+			}
+			return user[0];
+		}
+
+		/** What the last step of the login does, and the login, which counts for the given tab only. */
+		void loginInTab(String window, Person account, boolean remember) throws Exception {
+			inThread(() -> {
+				RememberDeviceStep.update(request(), response(), account, remember);
+				ThreadContext.inSystemContext(Browser.class, () -> {
+					ThreadContextManager.getInteraction().installSubSessionContext(tab(window));
+					return SessionService.getInstance().loginUserInWindow(request(), response(), account);
+				});
+			});
+			HistoryUtils.updateSessionRevision();
+		}
+
+		/** The context of a tab, which is created with the user of the session and kept from then on. */
+		private TLSubSessionContext tab(String window) {
+			TLSessionContext session = SessionService.getInstance().getSession(_session);
+			TLSubSessionContext result = session.getSubSession(window);
+			if (result == null) {
+				result = (TLSubSessionContext) ThreadContextManager.getManager().newSubSessionContext();
+				result.setSessionContext(session);
+				result = session.setIfAbsent(window, result);
+				result.setPerson(session.getOriginalUser());
+				HistoryUtils.moveToCurrentRevision(result);
+			}
+			return result;
 		}
 
 		/** The page after the command "Logout", as the view UI serves it. */
@@ -431,7 +550,8 @@ public class TestRememberedDevices extends BasicTestCase {
 					yield _session;
 				}
 				case "changeSessionId" -> _sessionId = "session-" + ++_ids;
-				case "getAttribute", "setAttribute", "removeAttribute", "getParameter" -> null;
+				case "getAttribute", "setAttribute", "removeAttribute" -> null;
+				case "getParameter" -> ViewServlet.WINDOW_PARAM.equals(args[0]) ? _window : null;
 				default -> throw new UnsupportedOperationException(called.toString());
 			});
 		}
