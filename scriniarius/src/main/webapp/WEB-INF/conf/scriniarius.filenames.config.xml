@@ -202,6 +202,14 @@
 									<de>Der neue Dateiname ohne Endung.</de>
 								</description>
 							</parameter>
+							<parameter name="undated"
+								type="tl.core:Boolean"
+							>
+								<description>
+									<en>Whether the name is given without the date the pattern has.</en>
+									<de>Ob der Name ohne das Datum übergeben wird, das im Muster steht.</de>
+								</description>
+							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
   // The name of the document with a mark as title tells what stands before and after the title.
@@ -210,7 +218,7 @@
   kind = $document.get(`scriniarius:Document#kind`);
   sample = scriniariusFileNameOf(
     scriniariusFileNamePattern(),
-    $document.get(`scriniarius:Document#documentDate`),
+    if($undated == true, null, $document.get(`scriniarius:Document#documentDate`)),
     $mark,
     if($correspondent == null, null, $correspondent.get(`scriniarius:Correspondent#name`)),
     if($kind == null, null, label($kind)));
@@ -225,6 +233,36 @@
         $name.trim()));
   });
 }]]></implementation>
+					</configured-script>
+					<configured-script name="scriniariusRename">
+						<label>
+							<en>Rename a document by a file name</en>
+							<de>Dokument nach einem Dateinamen umbenennen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Gives a document the title its file is renamed to (<code>scriniariusTitleOf</code>). If the pattern of the current user begins with <code>{date}</code>, the date at the beginning of the name (<code>scriniariusDateInName</code>) becomes the date of the document; a name without a date leaves it as it is.</p>]]></en>
+							<de><![CDATA[<p>Gibt einem Dokument den Titel, auf den seine Datei umbenannt wird (<code>scriniariusTitleOf</code>). Beginnt das Muster des aktuellen Nutzers mit <code>{date}</code>, wird das Datum am Anfang des Namens (<code>scriniariusDateInName</code>) das Datum des Dokuments; ein Name ohne Datum lässt es, wie es ist.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							/>
+							<parameter name="name"
+								mandatory="true"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The new file name without extension.</en>
+									<de>Der neue Dateiname ohne Endung.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[if(scriniariusFileNamePattern().trim().stringStartsWith("{date}"), {
+  named = scriniariusDateInName($name);
+  $document.set(`scriniarius:Document#name`, scriniariusTitleOf($document, $named["title"], true));
+  if($named["date"] != null, $document.set(`scriniarius:Document#documentDate`, $named["date"]));
+}, $document.set(`scriniarius:Document#name`, scriniariusTitleOf($document, $name)))]]></implementation>
 					</configured-script>
 				</scripts>
 			</instance>

@@ -56,7 +56,7 @@ final class MailboxSettings {
 		Password password = (Password) settings.tValueByName(PASSWORD);
 		return new MailboxRequest(mailbox(settings), (String) settings.tValueByName(Mailboxes.NAME), server,
 			password == null ? null : password.decrypt(), (String) settings.tValueByName(Mailboxes.FOLDER),
-			(TLObject) settings.tValueByName(Mailboxes.TARGET));
+			(TLObject) settings.tValueByName(Mailboxes.TARGET), Mailboxes.kinds(settings));
 	}
 
 	/** The object with the input of the form an action runs in. */

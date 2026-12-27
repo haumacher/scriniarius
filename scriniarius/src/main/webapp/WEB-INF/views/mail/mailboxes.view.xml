@@ -16,6 +16,12 @@
 			expr="if($selected == null, null, mailboxLastChecked($selected))"
 			inputs="selected, checks"
 		/>
+		<!-- A mailbox of an earlier version says nothing, which means the default of the dialog. -->
+		<derived-channel name="fileKinds"
+			expr="if($selected == null, null, mailboxFileKinds($selected))"
+			inputs="selected"
+			observed-types="mailbox:Mailbox"
+		/>
 		<derived-channel name="checked"
 			expr="$selected != null and mailboxIsChecked($selected)"
 			inputs="selected, checks"
@@ -136,6 +142,7 @@
 	..set(`mailbox:Settings#port`, $mailbox.get(`mailbox:Mailbox#port`))
 	..set(`mailbox:Settings#login`, $mailbox.get(`mailbox:Mailbox#login`))
 	..set(`mailbox:Settings#folder`, $mailbox.get(`mailbox:Mailbox#folder`))
+	..set(`mailbox:Settings#fileKinds`, mailboxFileKinds($mailbox))
 	..set(`mailbox:Settings#target`, $mailbox.get(`mailbox:Mailbox#target`))]]></function>
 							<with-result>
 								<open-dialog
@@ -217,6 +224,22 @@
 					<field attribute="encryption"/>
 					<field attribute="login"/>
 					<field attribute="folder"/>
+					<visible-if
+						expr="$selected != null"
+						input="selected"
+					>
+						<value-input
+							multiple="true"
+							readonly="true"
+							type="mailbox:FileKind"
+							value="fileKinds"
+						>
+							<label>
+								<en>Files taken</en>
+								<de>Übernommene Dateien</de>
+							</label>
+						</value-input>
+					</visible-if>
 					<field attribute="processedFolder"/>
 					<field attribute="notTakenFolder"/>
 				</form>

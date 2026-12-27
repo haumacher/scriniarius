@@ -80,8 +80,8 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey ERROR_NO_MAILBOX;
 
 	/**
-	 * @en Enter the name, the folder and where the attachments go.
-	 * @de Geben Sie den Namen, den Ordner und das Ziel der Anhänge an.
+	 * @en Enter the name, the folder, where the attachments go, and which files are taken.
+	 * @de Geben Sie den Namen, den Ordner, das Ziel der Anhänge und die übernommenen Dateien an.
 	 */
 	public static ResKey ERROR_INCOMPLETE;
 

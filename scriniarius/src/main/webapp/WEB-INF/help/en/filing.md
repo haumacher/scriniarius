@@ -37,10 +37,13 @@ inbox:
 |---|---|
 | *Pending* | The document waits to be read. |
 | *Being read* | The document is being read now. |
-| *Filed* | The document has been read and is in a dossier. |
-| *No dossier found* | The document has been read, but no dossier has a mark that fits. |
+| *Filed* | The document is in a dossier. |
+| *No dossier found* | No dossier has a mark that fits. |
 | *Possible duplicate* | The document looks like one you already have. You decide. |
 | *Failed* | The document could not be read. |
+
+[A file that cannot be read](doc:adding#other-files) never waits: in a dossier it is *Filed*, in the inbox it says *No dossier found* until you
+assign it.
 
 A language model can be wrong. Look over what matters, amounts and dates above all, and correct it with *Edit*.
 
@@ -115,8 +118,11 @@ have corrected changes.
 Dossiers chosen by the filing are chosen anew: a document that fits none any more goes to the inbox. If you have put the
 document into a dossier yourself, it stays there and gets no other.
 
+This also works with a [file that cannot be read](doc:adding#other-files): enter the correspondent, and it goes into the dossier that asks for
+that one only.
+
 ## Reading again
 
 *Read again* in the menu *More* of a document has its file read from scratch and then files it. Title, date, kind,
-correspondent, summary, amount and dates are written anew, **also where you have corrected them**. *Notes* and *Paper
-original* stay.
+correspondent, summary, amount and dates are written anew, **also where you have corrected them**. Only if no date is found,
+the one that is there stays. *Notes* and *Paper original* stay.

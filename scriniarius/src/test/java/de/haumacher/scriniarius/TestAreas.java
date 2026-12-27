@@ -14,6 +14,8 @@ import test.com.top_logic.basic.BasicTestCase;
 import com.top_logic.ai.core.provider.ScriptedModel.Reply;
 import com.top_logic.ai.core.provider.ScriptedProvider;
 import com.top_logic.basic.exception.I18NFailure;
+import com.top_logic.basic.io.binary.BinaryData;
+import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.knowledge.service.HistoryUtils;
 import com.top_logic.knowledge.service.KnowledgeBase;
 import com.top_logic.knowledge.service.PersistencyLayer;
@@ -496,8 +498,7 @@ public class TestAreas extends BasicTestCase {
 
 	private static TLObject upload(Person user, TLObject area, String content) {
 		return (TLObject) change(user, """
-			area -> content -> {
-			  file = binary(name: "scan.pdf", data: $content, contentType: "text/plain", encoding: "utf-8");
+			area -> file -> {
 			  document = new(`scriniarius:Document`);
 			  $document.set(`scriniarius:Document#area`, $area);
 			  $document.set(`scriniarius:Document#name`, "Scan");
@@ -505,13 +506,16 @@ public class TestAreas extends BasicTestCase {
 			  $document.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint($file));
 			  $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
 			  $document;
-			}""", area, content);
+			}""", area, pdf("scan.pdf", content));
 	}
 
 	private static Object existing(Person user, TLObject area, String content) {
 		return eval(user, """
-			area -> content -> scriniariusExisting($area,
-			  binary(name: "other.pdf", data: $content, contentType: "text/plain", encoding: "utf-8"))""", area, content);
+			area -> file -> scriniariusExisting($area, $file)""", area, pdf("other.pdf", content));
+	}
+
+	private static BinaryData pdf(String name, String content) {
+		return BinaryDataFactory.createBinaryData(FilingFixture.pdf(content), "application/pdf", name);
 	}
 
 	/** The top dossier, or the one object of another type the set-up has created in the area. */

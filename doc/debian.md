@@ -174,8 +174,8 @@ Without `tl_host`, the tooltip says that passkeys are not set up for this instal
 Files of Word, Excel and PowerPoint, of OpenDocument and text files are turned into PDF files by LibreOffice. The package
 recommends `libreoffice-writer-nogui`, `libreoffice-calc-nogui` and `libreoffice-impress-nogui`, which `apt` installs
 with it unless told otherwise. On a Debian 13 with Tomcat and Java, these are a download of about 205 MB and 780 MB on the
-disk, or 115 MB and 395 MB with `--no-install-recommends`. Without them, such files are refused when they are added, with a
-message that says so; everything else works, also electronic invoices in XML (XRechnung), whose PDF files the application makes itself. After installing them later, nothing has to be restarted.
+disk, or 115 MB and 395 MB with `--no-install-recommends`. Without them, such files are stored when they are added and wait, with a
+message in the inbox that says so; everything else works, also electronic invoices in XML (XRechnung), whose PDF files the application makes itself. After installing them later, nothing has to be restarted, and the waiting files are converted.
 
 - One file is converted at a time, before it is read, by a process of the user `tomcat` that ends with the conversion. It
   works in a directory of its own in the temporary directory of Tomcat, which is deleted afterwards.
@@ -253,12 +253,12 @@ as well.
 
 - The directory is checked every 5 seconds. A file is taken when it has not changed for 30 seconds,
   and deleted once it is stored. The deletion does not wait for the filing.
-- A file of a type the archive does not take, or larger than 100 MB, is moved to the folder
-  `rejected` in the folder of the area. The log has the reason. The extension of the name tells what
-  a file is, so the scanner has to store with one, e.g. `.pdf`.
+- A file larger than 100 MB is moved to the folder `rejected` in the folder of the area. The log has
+  the reason. A file of any type is taken; one the application cannot read is only stored. The
+  extension of the name has to fit to the content, so the scanner has to store a PDF file as `.pdf`.
 - After any other failure the file stays and is tried again. The log has the failure once.
-- Subfolders, symbolic links, empty and hidden files and files ending in `.part` or `.tmp` are left
-  alone.
+- Subfolders, symbolic links, empty and hidden files and files ending in `.part`, `.tmp` or `.crdownload` are
+  left alone.
 - A folder that is not named like an area is left alone with all files in it, e.g. after its area was renamed or
   deleted. The log names it once. This is also what becomes of the folders of the users that a version
   before the areas has made: move the files in them to the folder of an area, and change the shares. Before
@@ -326,8 +326,8 @@ is read and filed there:
   only what was sent in the same connection. Nothing can be read, changed or deleted.
 - A file becomes a document when the scanner closes it, before the scanner is told that it is
   stored. If the connection breaks before that, nothing is stored.
-- The scanner is told of a failure for a file of a type the archive does not take, or larger than
-  100 MB, and for every other file that could not be stored. The log has the reason.
+- The scanner is told of a failure for a file larger than 100 MB, and for every other file that could
+  not be stored. The log has the reason.
 - A name for the time of the transfer, renamed afterwards, is no problem; an empty file is ignored; a file
   the area already has is not added again.
 - After three wrong attempts to sign in, the connection is closed. The log names the login name and

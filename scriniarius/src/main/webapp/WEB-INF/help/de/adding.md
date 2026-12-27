@@ -1,5 +1,5 @@
 ---
-description: Dokumente scannen und hochladen, Word-, Excel- und Textdateien, elektronische Rechnungen, einen Stapel als ein Dokument oder jedes Blatt einzeln, eine Seite nachreichen und direkt in eine Akte hinzufügen.
+description: Dokumente scannen und hochladen, Word-, Excel- und Textdateien, elektronische Rechnungen, jede andere Datei, das Datum im Dateinamen, einen Stapel als ein Dokument oder jedes Blatt einzeln, eine Seite nachreichen und direkt in eine Akte hinzufügen.
 order: 10
 ---
 
@@ -11,15 +11,38 @@ Dokumente fügen Sie auf den Seiten *Eingang* und *Akten* hinzu. Jedes neue Doku
 ## Hochladen
 
 Drücken Sie *Hochladen* und wählen Sie eine oder mehrere Dateien. Aus jeder Datei wird ein Dokument. Diese Dateien werden
-angenommen:
+gelesen:
 
-- PDF-Dateien und Bilder
+- PDF-Dateien und Bilder (JPEG, PNG, GIF, TIFF, WebP, HEIC, BMP)
 - Dateien von Word, Excel und PowerPoint: `.docx`, `.xlsx`, `.pptx`
 - Dateien von LibreOffice: `.odt`, `.ods`, `.odp`
 - Textdateien: `.txt`
 - elektronische Rechnungen (XRechnung): `.xml`
 
+Auch [jede andere Datei](#andere-dateien) können Sie hinzufügen. Nicht angenommen werden leere Dateien und was Programme nur
+vorübergehend anlegen: Dateien mit der Endung `.tmp`, `.part` oder `.crdownload` und solche, deren Name mit einem Punkt oder `~`
+beginnt.
+
 Eine Datei, die es schon gibt, wird kein zweites Mal aufgenommen. Eine Meldung nennt das Dokument, zu dem sie gehört.
+
+### Andere Dateien
+
+Eine Zeichnung, eine ZIP-Datei, ein Video, die Datei eines Steuerprogramms: Was zu einer Sache gehört, kann in ihre Akte. Scriniarius
+kann eine solche Datei nicht lesen und bewahrt sie unverändert auf.
+
+- Der Titel ist der Dateiname. Datum, Korrespondent, Schlagwörter und alles andere tragen Sie mit *Bearbeiten* selbst ein. Die Suche
+  findet das Dokument darüber.
+- In einer Akte ist es gleich abgelegt. Im Eingang wartet es auf Sie: Drücken Sie *Akte zuordnen*.
+- Es gibt keine Vorschau. Mit *Herunterladen* bekommen Sie die Datei.
+- Das Sprachmodell bekommt von der Datei nichts, auch nicht ihren Namen.
+
+Auch eine Datei, die nicht das ist, was ihr Name sagt, wird so aufbewahrt, etwa eine `.pdf`, die keine PDF-Datei ist.
+
+### Ein Datum im Dateinamen
+
+Beginnt der Name einer Datei mit einem Datum wie `2026-12-24`, wird es das Datum des Dokuments, und der Rest wird der Titel: Aus
+`2026-12-24 Lageplan.dwg` wird *Lageplan* vom 24.12.2026. Das gilt für jede Datei. Steht in einem Dokument, das gelesen wird, ein
+anderes Datum, gilt dieses.
 
 ### Office- und Textdateien
 
@@ -30,7 +53,8 @@ findet sie wie jedes andere Dokument. Das Original bleibt unverändert erhalten,
 - Makros werden nicht ausgeführt, und Bilder und Tabellen, die in der Datei nur verknüpft sind, fehlen in der PDF-Datei.
 - Lässt sich keine PDF-Datei machen, steht der Grund am Dokument. Eine Datei mit Passwort zum Beispiel speichern Sie ohne
   Passwort und fügen sie erneut hinzu.
-- Sagt eine Meldung, dass auf dem Server LibreOffice fehlt, fragen Sie Ihren Administrator.
+- Sagt eine Meldung im Eingang, dass Office- und Textdateien warten, fehlt auf dem Server LibreOffice oder es arbeitet gerade nicht.
+  Die Dateien sind gespeichert. Dauert es länger, fragen Sie Ihren Administrator.
 
 ### Elektronische Rechnungen
 
@@ -42,7 +66,7 @@ werden von dort übernommen, siehe
 - **Eine XRechnung** ist eine Datei mit der Endung `.xml`, die so niemand lesen kann. Aus ihr wird eine lesbare PDF-Datei gemacht,
   mit den Positionen, den Steuern und den Angaben zur Zahlung. Die XML-Datei bleibt unverändert erhalten, siehe
   [Die Originaldatei](doc:documents#die-originaldatei). Sie ist die Rechnung, die PDF-Datei ist nur eine Ansicht davon.
-- Andere XML-Dateien werden nicht angenommen. Ist eine elektronische Rechnung beschädigt, steht das am Dokument; bitten Sie dann den
+- [Andere](#andere-dateien) XML-Dateien werden aufbewahrt, aber nicht gelesen. Ist eine elektronische Rechnung beschädigt, steht das am Dokument; bitten Sie dann den
   Absender, sie noch einmal zu schicken.
 
 ## Scannen

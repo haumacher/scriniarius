@@ -4,9 +4,11 @@
 package de.haumacher.scriniarius.mail;
 
 import java.util.Date;
+import java.util.List;
 
 import com.top_logic.basic.config.annotation.Label;
 import com.top_logic.basic.thread.ThreadContext;
+import com.top_logic.model.TLClassifier;
 import com.top_logic.model.TLObject;
 import com.top_logic.model.search.expr.config.operations.ScriptPrefix;
 import com.top_logic.model.search.expr.config.operations.SideEffectFree;
@@ -75,6 +77,25 @@ public class MailFunctions extends TLScriptFunctions {
 	public static boolean isChecked(TLObject mailbox) {
 		checkMailbox(mailbox);
 		return MailboxService.getInstance().isChecked(mailbox);
+	}
+
+	/**
+	 * Which attachments a mailbox takes. A mailbox of an earlier version that says nothing takes PDF files,
+	 * pictures, office and text files. Only an administrator may ask.
+	 *
+	 * <p>
+	 * Example: <code>mailboxFileKinds($mailbox)</code>
+	 * </p>
+	 *
+	 * @param mailbox
+	 *        The mailbox.
+	 * @return The values of <code>mailbox:FileKind</code>.
+	 */
+	@Label("Files a mailbox takes")
+	@SideEffectFree
+	public static List<TLClassifier> fileKinds(TLObject mailbox) {
+		checkMailbox(mailbox);
+		return Mailboxes.classifiers(Mailboxes.data(mailbox).kinds());
 	}
 
 	/**

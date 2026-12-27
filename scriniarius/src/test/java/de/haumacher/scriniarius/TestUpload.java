@@ -57,9 +57,9 @@ public class TestUpload extends BasicTestCase {
 
 	private static final String WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
-	private static final String REFUSED = FilingFixture.REFUSED;
-
 	private static final String TITLE = "$d.get(`scriniarius:Document#name`)";
+
+	private static final String STATE = "$d.get(`scriniarius:Document#filingState`).get(`tl.model:TLClassifier#name`)";
 
 	private static final String DOSSIERS =
 		"$d.get(`scriniarius:Document#dossiers`).map(x -> $x.get(`scriniarius:Dossier#name`)).join(\", \")";
@@ -83,7 +83,7 @@ public class TestUpload extends BasicTestCase {
 
 	/** A PDF and an image become pending documents of the user, called like the file without its extension. */
 	public void testUpload() throws Exception {
-		upload(null, file("invoice.pdf", PDF, "One"), file("Photo 1.2.JPG", "image/jpeg", "Two"));
+		upload(null, file("invoice.pdf", PDF, "One"), photo("Photo 1.2.JPG"));
 
 		assertEquals(List.of(), _errors);
 		assertEquals(List.of("Photo 1.2", "invoice"), documents(TITLE));
@@ -94,14 +94,13 @@ public class TestUpload extends BasicTestCase {
 		assertEquals("The last one is shown.", "Photo 1.2", ((TLObject) _selection.get()).tValueByName("name"));
 	}
 
-	/** Office and text files are accepted by the file dialog and kept as they are, whatever the browser says of them. */
+	/** The file dialog offers every file; office and text files are kept as they are, whatever the browser says of them. */
 	public void testOfficeFiles() throws Exception {
 		Path directory = Files.createTempDirectory("test-upload-office");
 		OfficeSamples.configure(OfficeSamples.program(directory, FilingFixture.pdf("Converted")).toString(), 60_000);
 		try {
-			String accepted = command().getAccept();
+			assertEquals("*", command().getAccept());
 			for (String extension : OfficeSamples.EXTENSIONS) {
-				assertTrue(extension, List.of(accepted.split(",")).contains("." + extension));
 				upload(null, BinaryDataFactory.createBinaryData(OfficeSamples.file(extension, "Zebra"), "", extension + "." + extension));
 			}
 			assertEquals(List.of(), _errors);
@@ -112,14 +111,14 @@ public class TestUpload extends BasicTestCase {
 		}
 	}
 
-	/** An XRechnung is accepted by the file dialog, whatever the browser says of it. */
+	/** An XRechnung is read, any other XML file is stored as it is. */
 	public void testElectronicInvoice() throws Exception {
-		assertTrue(List.of(command().getAccept().split(",")).contains(".xml"));
 		upload(null, file("bill.xml", "text/xml", InvoiceSamples.text(InvoiceSamples.UBL)),
 			file("other.xml", "text/xml", "<note/>"));
 
-		assertError("other.xml", REFUSED);
-		assertEquals(List.of("bill"), documents(TITLE));
+		assertEquals(List.of(), _errors);
+		assertEquals(List.of("bill", "other"), documents(TITLE));
+		assertEquals(List.of("pending", "unmatched"), documents(STATE));
 	}
 
 	/** In the selected dossier the document stays. */
@@ -130,26 +129,52 @@ public class TestUpload extends BasicTestCase {
 		assertEquals(List.of("Letters"), documents(DOSSIERS));
 	}
 
-	/** What only looks like a Word file is refused, and does not keep the others out. */
+	/** What only looks like a Word file is stored without being read. */
 	public void testOtherTypes() throws Exception {
 		upload(null, file("a.pdf", PDF, "One"), file("note.docx", WORD, "Two"), file("c.pdf", PDF, "Three"));
 
-		assertError("note.docx", REFUSED);
-		assertEquals(List.of("a", "c"), documents(TITLE));
+		assertEquals(List.of(), _errors);
+		assertEquals(List.of("a", "c", "note"), documents(TITLE));
+		assertEquals(List.of("pending", "pending", "unmatched"), documents(STATE));
+	}
 
-		_errors.clear();
-		upload(null, file("xrechnung.xml", "application/xml", "Four"));
-		assertError("xrechnung.xml", REFUSED);
+	/** Any file is stored as it is, with the title and the date its name has; the selected dossier files it. */
+	public void testAnyFile() throws Exception {
+		upload(null, file("2026-12-24 passwords.kdbx", "", "Secret"), file("page.html", "text/html", "<script>1</script>"));
+		upload(dossier("House"), file("2026-12-24_xmastree.dwg", "image/vnd.dwg", "AC1032"));
+
+		assertEquals(List.of(), _errors);
+		assertEquals(List.of("page", "passwords", "xmastree"), documents(TITLE));
+		assertEquals(List.of("unmatched", "unmatched", "filed"), documents(STATE));
+		assertEquals(List.of("", "", "House"), documents(DOSSIERS));
+		assertEquals(List.of("page.html", "2026-12-24 passwords.kdbx", "2026-12-24 xmastree.dwg"),
+			documents("scriniariusDownloadName($d)"));
+	}
+
+	/** What a program has left behind and an empty file are refused, and do not keep the others out. */
+	public void testRefusedFiles() throws Exception {
+		for (String name : List.of(".hidden", "~$note.docx", "a.tmp", "B.PART", "c.pdf.crdownload")) {
+			upload(null, file("a.pdf", PDF, "One"), file(name, "", "Two"), file("c.pdf", PDF, "Three"));
+			String error = _errors.stream().filter(e -> !e.contains("already has this file")).findFirst().orElseThrow();
+			assertTrue(error, error.contains("is a temporary file of a program. The archive does not take such files."));
+			assertTrue(error, error.contains(name));
+			assertEquals(List.of("a", "c"), documents(TITLE));
+			_errors.clear();
+		}
+		upload(null, file("empty.kdbx", "", ""));
+		assertError("empty.kdbx", "The file is empty.");
 		assertEquals(List.of("a", "c"), documents(TITLE));
 	}
 
 	/** The refusal in German. */
-	public void testOtherTypeInGerman() throws Exception {
+	public void testRefusedInGerman() throws Exception {
 		_language = Locale.GERMAN;
-		upload(null, file("note.docx", WORD, "One"));
+		upload(null, file("note.tmp", "text/plain", "One"));
+		assertError("note.tmp", "ist eine temporäre Datei eines Programms. Solche Dateien nimmt das Archiv nicht.");
 
-		assertError("note.docx", "Das Archiv nimmt nur PDF-Dateien, Bilder, Dateien von Word, Excel und PowerPoint (.docx, .xlsx, .pptx), "
-			+ "von OpenDocument (.odt, .ods, .odp), Textdateien (.txt) und elektronische Rechnungen (XRechnung, .xml).");
+		_errors.clear();
+		upload(null, file("empty.pdf", PDF, ""));
+		assertError("empty.pdf", "Die Datei ist leer.");
 	}
 
 	/** A file the area has is reported with its document, which does not get the selected dossier. */
@@ -217,8 +242,14 @@ public class TestUpload extends BasicTestCase {
 		return result;
 	}
 
+	/** The content of a PDF file begins as one does. */
 	private static BinaryData file(String name, String type, String content) {
-		return BinaryDataFactory.createBinaryData(content.getBytes(StandardCharsets.UTF_8), type, name);
+		String start = PDF.equals(type) && !content.isEmpty() ? "%PDF-1.4\n" : "";
+		return BinaryDataFactory.createBinaryData((start + content).getBytes(StandardCharsets.UTF_8), type, name);
+	}
+
+	private static BinaryData photo(String name) {
+		return BinaryDataFactory.createBinaryData(new byte[] { (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0 }, "image/jpeg", name);
 	}
 
 	private static TLObject dossier(String name) {

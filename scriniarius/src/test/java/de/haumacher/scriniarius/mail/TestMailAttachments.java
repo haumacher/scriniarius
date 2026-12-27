@@ -150,7 +150,8 @@ public class TestMailAttachments extends BasicTestCase {
 		assertEquals("application/pdf", type("bill", "\n\n%PDF-1.4"));
 		assertEquals("image/jpeg", type("bill.pdf", "\u00FF\u00D8\u00FF\u00E0"));
 		assertEquals("application/octet-stream", type("bill.pdf", "MZ program"));
-		assertEquals("application/octet-stream", type("drawing.svg", "<svg onload='x'/>"));
+		assertEquals("What is no picture of the archive keeps the type of its name.", "image/svg+xml", type("drawing.svg", "<svg onload='x'/>"));
+		assertEquals(FileKind.Other, FileTypes.kind("drawing.svg", "image/svg+xml", "<svg onload='x'/>".getBytes(StandardCharsets.UTF_8)));
 		assertFalse(type("bill.zip", "PK\3\4").startsWith("image/"));
 
 		assertEquals("bill.pdf", FileTypes.withExtension("bill", "application/pdf"));

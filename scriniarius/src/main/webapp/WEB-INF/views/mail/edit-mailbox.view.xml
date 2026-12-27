@@ -80,6 +80,7 @@
 				</case>
 			</switch>
 			<field attribute="folder"/>
+			<field attribute="fileKinds"/>
 			<commands>
 				<generic-command
 					image="css:bi bi-plug"

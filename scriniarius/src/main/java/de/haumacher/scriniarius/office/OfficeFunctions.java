@@ -13,8 +13,6 @@ import com.top_logic.model.search.expr.config.operations.ScriptPrefix;
 import com.top_logic.model.search.expr.config.operations.SideEffectFree;
 import com.top_logic.model.search.expr.config.operations.TLScriptFunctions;
 
-import de.haumacher.scriniarius.program.ProgramDirectory;
-
 /**
  * TL-Script functions for the office and text files that become documents by being turned into PDF
  * files.
@@ -67,14 +65,6 @@ public class OfficeFunctions extends TLScriptFunctions {
 	private static boolean hasExtension(String name, String extension) {
 		String end = "." + extension;
 		return name.regionMatches(true, name.length() - end.length(), end, 0, end.length());
-	}
-
-	/**
-	 * Whether the server has LibreOffice, which turns the office files into PDF files.
-	 */
-	@Label("Whether office files can be converted")
-	public static boolean officeAvailable() {
-		return ProgramDirectory.program(OfficeConfig.getInstance().getProgram()) != null;
 	}
 
 }

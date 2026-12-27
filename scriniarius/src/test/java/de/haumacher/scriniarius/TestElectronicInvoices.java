@@ -220,15 +220,17 @@ public class TestElectronicInvoices extends BasicTestCase {
 		awaitState(damaged, "failed");
 	}
 
-	/** Other XML files are refused with the types that are taken; without LibreOffice, these are fewer. */
+	/** Other XML files are stored as they are and not read. */
 	public void testOtherXml() throws Exception {
 		for (String text : List.of("<note/>", "<Invoice/>", "<html xmlns=\"http://www.w3.org/1999/xhtml\"/>",
 			InvoiceSamples.text(InvoiceSamples.ZUGFERD_1))) {
-			assertRefused(FilingFixture.REFUSED, InvoiceSamples.sent(text, "xrechnung.xml"));
+			TLObject document = add(InvoiceSamples.sent(text, "xrechnung.xml"));
+			assertEquals("unmatched", state(document));
+			assertNull(original(document));
+			assertEquals(text, new String(bytes(file(document)), StandardCharsets.UTF_8));
 		}
-		assertRefused("PDF files, images and electronic invoices (XRechnung, .xml) only",
-			OfficeSamples.sent(OfficeSamples.file("docx", "Zebra"), "a.docx"));
-		assertEquals(0, count());
+		assertEquals(4, count());
+		assertEquals("The model was not asked.", 0, ScriptedProvider.requests().size());
 	}
 
 	/** While office files wait for LibreOffice, electronic invoices are read, and the others go on waiting. */

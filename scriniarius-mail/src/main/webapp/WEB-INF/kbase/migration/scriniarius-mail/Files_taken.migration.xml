@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	Each mailbox says which files it takes. The mailboxes that are there have no such value, which means
+	what they took before: PDF files, pictures, office and text files.
+
+	The dependencies on tl-security-auth-pac4j and what it brings along are left out for the reason given in
+	Mailboxes.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Files_taken"
+		module="scriniarius-mail"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="Mailboxes"
+			module="scriniarius-mail"
+		/>
+	</dependencies>
+	<processors>
+		<create-enumeration name="mailbox:FileKind"/>
+		<create-classifier name="mailbox:FileKind#PDF"/>
+		<create-classifier name="mailbox:FileKind#Picture"/>
+		<create-classifier name="mailbox:FileKind#Office"/>
+		<create-classifier name="mailbox:FileKind#Other"/>
+		<create-reference name="mailbox:Mailbox#fileKinds"
+			multiple="true"
+			type="mailbox:FileKind"
+		>
+			<annotations>
+				<visibility value="read-only"/>
+			</annotations>
+		</create-reference>
+		<reorder-part name="mailbox:Mailbox#fileKinds"
+			before="processedFolder"
+		/>
+		<create-reference name="mailbox:Settings#fileKinds"
+			mandatory="true"
+			multiple="true"
+			type="mailbox:FileKind"
+		>
+			<annotations>
+				<default-value>
+					<default-by-expression value="context -> [`mailbox:FileKind#PDF`, `mailbox:FileKind#Picture`, `mailbox:FileKind#Office`].toSet()"/>
+				</default-value>
+			</annotations>
+		</create-reference>
+	</processors>
+</migration>

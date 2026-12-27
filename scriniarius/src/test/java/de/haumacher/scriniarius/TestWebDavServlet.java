@@ -24,6 +24,8 @@ import java.util.function.Consumer;
 
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletInputStream;
+import jakarta.servlet.ServletOutputStream;
+import jakarta.servlet.WriteListener;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -119,12 +121,12 @@ public class TestWebDavServlet extends BasicTestCase {
 
 	/** What the script refuses is logged with the reason the client gets. */
 	public void testRefusedByScript() throws Exception {
-		String uri = INBOX + "/My%20notes%0A.csv";
+		String uri = INBOX + "/My%20notes%0A.tmp";
 		Answer answer = send(_writeToken, "PUT", uri, Map.of(), "Text");
 
 		assertEquals(403, answer._status);
-		assertEquals(FilingFixture.REFUSED, answer._body.toString());
-		assertLogged("PUT " + uri + ": " + FilingFixture.REFUSED);
+		assertEquals(FilingFixture.refused("My notes\n.tmp"), answer._body.toString());
+		assertLogged("PUT " + uri + ": " + FilingFixture.refused("My notes .tmp"));
 	}
 
 	/** A reason with a name the client sent does not break the line. */
@@ -328,7 +330,7 @@ public class TestWebDavServlet extends BasicTestCase {
 		assertLogged();
 	}
 
-	/** New content for a document follows the rule for a new one: what is refused leaves the document as it was. */
+	/** New content for a document may be of any type: what cannot be read is stored as it is, and the title stays. */
 	public void testReplacedFile() throws Exception {
 		String uri = INBOX + "/scan.pdf";
 		assertEquals(201, send(_writeToken, "PUT", uri, Map.of(), pdf("First"))._status);
@@ -340,17 +342,23 @@ public class TestWebDavServlet extends BasicTestCase {
 		assertEquals(1, documents(OWN_FINGERPRINT).size());
 		assertLogged();
 
+		int requests = ScriptedProvider.requests().size();
 		for (String type : List.of("application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 			"application/xml")) {
-			_log.clear();
-			Answer answer = send(_writeToken, "PUT", uri, Map.of("Content-Type", type), "Other content");
-			assertEquals(403, answer._status);
-			assertEquals(FilingFixture.REFUSED, answer._body.toString());
-			assertLogged("PUT " + uri + ": " + answer._body);
-			assertEquals(pdf("Second"), stored());
+			assertEquals(204, send(_writeToken, "PUT", uri, Map.of("Content-Type", type), "Content of " + type)._status);
+			FilingFixture.awaitRead();
+			assertEquals("Content of " + type, stored());
 			assertEquals("The fingerprint is the one of the file.", 1, documents(OWN_FINGERPRINT).size());
+			assertEquals(1, documents("$d.get(`scriniarius:Document#name`) == 'Read by the model'"
+				+ " && $d.get(`scriniarius:Document#fullText`) == null").size());
 		}
+		assertEquals("The model was not asked.", requests, ScriptedProvider.requests().size());
 		assertEquals(1, documents("true").size());
+		assertLogged();
+
+		assertEquals(204, send(_writeToken, "PUT", uri, Map.of(), pdf("Third"))._status);
+		FilingFixture.awaitRead();
+		assertEquals("It is read like a new one.", 1, documents("$d.get(`scriniarius:Document#fullText`) != null").size());
 	}
 
 	/** An office file is stored and saved again under its name, though the document has a PDF file by then. */
@@ -379,7 +387,7 @@ public class TestWebDavServlet extends BasicTestCase {
 		}
 	}
 
-	/** An XRechnung is stored and saved again under its name; another XML file does not take its place. */
+	/** An XRechnung is stored and saved again under its name; another XML file takes its place and is not read. */
 	public void testElectronicInvoice() throws Exception {
 		String uri = INBOX + "/bill.xml";
 		String invoice = new String(InvoiceSamples.content(InvoiceSamples.UBL), StandardCharsets.ISO_8859_1);
@@ -390,9 +398,13 @@ public class TestWebDavServlet extends BasicTestCase {
 
 		assertEquals(204, send(_writeToken, "PUT", uri, Map.of(), invoice.replace("123456XX", "123457XX"))._status);
 		FilingFixture.awaitRead();
-		assertEquals(403, send(_writeToken, "PUT", uri, Map.of(), "<note/>")._status);
 		assertEquals(1, documents("$d.get(`scriniarius:Document#original`).label() == 'bill.xml'").size());
 		assertTrue(stored().startsWith("%PDF"));
+
+		assertEquals(204, send(_writeToken, "PUT", uri, Map.of(), "<note/>")._status);
+		FilingFixture.awaitRead();
+		assertEquals(1, documents("$d.get(`scriniarius:Document#original`) == null").size());
+		assertEquals("<note/>", stored());
 	}
 
 	private static String docx(String text) throws Exception {
@@ -469,6 +481,85 @@ public class TestWebDavServlet extends BasicTestCase {
 			assertEquals(1, documents("$d.get(`scriniarius:Document#name`) == '2025 Guide'").size());
 			assertListed(folder, date == null ? "2025%20Guide.pdf" : date + "%202025%20Guide.pdf");
 		}
+	}
+
+	/**
+	 * If the pattern of the user begins with the date, the date of the new name is the one of the document; a name
+	 * without a date changes the title only. With another pattern, the date in a name belongs to the title.
+	 */
+	public void testRenameWithDate() throws Exception {
+		assertRenamed("2026-12-24 xmastree.dwg", "2026-12-25 xmastree.dwg", "xmastree; 2026-12-25");
+		assertRenamed("2026-12-24 xmastree.dwg", "2026-12-25_New tree.dwg", "New tree; 2026-12-25");
+		assertRenamed("2026-12-24 xmastree.dwg", "tree.dwg", "tree; 2026-12-24");
+		assertRenamed("2026-12-24 xmastree.dwg", "2026-13-45 tree.dwg", "2026-13-45 tree; 2026-12-24");
+		assertRenamed("2026-12-24 xmastree.dwg", "2026-12-25.dwg", "2026-12-25; 2026-12-24");
+		assertRenamed("xmastree.dwg", "2026-12-25 xmastree.dwg", "xmastree; 2026-12-25");
+		assertRenamed("xmastree.dwg", "tree.dwg", "tree; none");
+
+		FilingFixture.change(_anna, "scriniariusFileNamePatternSet('{title}')");
+		try {
+			assertRenamed("2026-12-24 xmastree.dwg", "xmastree.dwg", "2026-12-25 xmastree.dwg", "2026-12-25 xmastree; 2026-12-24");
+			assertRenamed("xmastree.dwg", "2026-12-25 tree.dwg", "2026-12-25 tree; none");
+		} finally {
+			FilingFixture.change(_anna, "scriniariusFileNamePatternSet(null)");
+		}
+	}
+
+	private void assertRenamed(String added, String renamed, String expected) throws Exception {
+		assertRenamed(added, added, renamed, expected);
+	}
+
+	private void assertRenamed(String added, String shown, String renamed, String expected) throws Exception {
+		HistoryUtils.updateSessionRevision();
+		FilingFixture.clearArchive();
+		assertEquals(201, send(_writeToken, "PUT", INBOX + "/" + encoded(added), Map.of(), "AC1032")._status);
+		// Otherwise the name it was stored under works for a while, whatever the file is called.
+		ModuleUtil.INSTANCE.restart(WebDavService.Module.INSTANCE);
+		assertListed(INBOX, encoded(shown));
+		assertEquals(201, send(_writeToken, "MOVE", INBOX + "/" + encoded(shown),
+			Map.of("Destination", "http://localhost" + INBOX + "/" + encoded(renamed)), "")._status);
+		HistoryUtils.updateSessionRevision();
+		assertEquals(expected, FilingFixture.eval(_anna, "all(`scriniarius:Document`)"
+			+ ".map(d -> $d.get(`scriniarius:Document#name`) + '; ' + if($d.get(`scriniarius:Document#documentDate`) == null, 'none', "
+			+ "dateFormat('yyyy-MM-dd').format($d.get(`scriniarius:Document#documentDate`)))).toList().singleElement()"));
+	}
+
+	private static String encoded(String name) {
+		return URLEncoder.encode(name, StandardCharsets.UTF_8).replace("+", "%20");
+	}
+
+	/** Nothing in a delivered file runs as the user; a PDF is shown by the browser. */
+	public void testSecurityHeaders() throws Exception {
+		String page = "<html><script>alert(1)</script></html>";
+		assertEquals(201, send(_writeToken, "PUT", INBOX + "/page.html", Map.of(), page)._status);
+		assertEquals(201, send(_writeToken, "PUT", INBOX + "/lie.pdf", Map.of("Content-Type", "application/pdf"), page)._status);
+		FilingFixture.stopReading();
+		try {
+			assertEquals(201, send(_writeToken, "PUT", INBOX + "/scan.pdf", Map.of(), pdf("Scan"))._status);
+
+			assertHeaders(200, "GET", "page.html", Map.of(), "sandbox");
+			assertHeaders(200, "HEAD", "page.html", Map.of(), "sandbox");
+			assertHeaders(206, "GET", "page.html", Map.of("Range", "bytes=6-13"), "sandbox");
+			assertHeaders(416, "GET", "page.html", Map.of("Range", "bytes=9999-"), "sandbox");
+			String tag = send(_readToken, "HEAD", INBOX + "/page.html", Map.of(), "")._headers.get("ETag");
+			assertHeaders(304, "GET", "page.html", Map.of("If-None-Match", tag), "sandbox");
+			assertHeaders(200, "GET", "scan.pdf", Map.of(), null);
+			assertHeaders(200, "HEAD", "scan.pdf", Map.of(), null);
+			assertHeaders(206, "GET", "scan.pdf", Map.of("Range", "bytes=0-9"), null);
+			assertEquals("application/pdf", send(_readToken, "GET", INBOX + "/scan.pdf", Map.of(), "")._headers.get("Content-Type"));
+
+			String lie = send(_readToken, "HEAD", INBOX + "/lie.pdf", Map.of(), "")._headers.get("Content-Type");
+			assertHeaders(200, "GET", "lie.pdf", Map.of(), "application/pdf".equals(lie) ? null : "sandbox");
+		} finally {
+			FilingFixture.startReading();
+		}
+	}
+
+	private void assertHeaders(int status, String method, String file, Map<String, String> headers, String policy) throws Exception {
+		Answer answer = send(_readToken, method, INBOX + "/" + file, headers, "");
+		assertEquals(method + " " + file + " " + headers, status, answer._status);
+		assertEquals("nosniff", answer._headers.get("X-Content-Type-Options"));
+		assertEquals(file, policy, answer._headers.get("Content-Security-Policy"));
 	}
 
 	private void assertListed(String folder, String name) throws Exception {
@@ -767,6 +858,8 @@ public class TestWebDavServlet extends BasicTestCase {
 
 		final StringWriter _body = new StringWriter();
 
+		final Map<String, String> _headers = new HashMap<>();
+
 		HttpServletResponse response() {
 			PrintWriter writer = new PrintWriter(_body, true);
 			return stub(HttpServletResponse.class, (proxy, called, args) -> {
@@ -783,13 +876,37 @@ public class TestWebDavServlet extends BasicTestCase {
 					case "isCommitted" -> {
 						return Boolean.FALSE;
 					}
-					case "setHeader", "addHeader", "setDateHeader", "setContentType", "setCharacterEncoding" -> {
+					case "setHeader", "addHeader" -> _headers.put((String) args[0], (String) args[1]);
+					case "setContentType" -> _headers.put("Content-Type", (String) args[0]);
+					case "getOutputStream" -> {
+						return output();
+					}
+					case "setDateHeader", "setCharacterEncoding" -> {
 						// Not looked at.
 					}
 					default -> throw new UnsupportedOperationException(called.toString());
 				}
 				return null;
 			});
+		}
+
+		private ServletOutputStream output() {
+			return new ServletOutputStream() {
+				@Override
+				public void write(int b) {
+					_body.write(b & 0xFF);
+				}
+
+				@Override
+				public boolean isReady() {
+					return true;
+				}
+
+				@Override
+				public void setWriteListener(WriteListener listener) {
+					throw new UnsupportedOperationException();
+				}
+			};
 		}
 	}
 

@@ -551,11 +551,15 @@
 						<!-- The change handler of the filing state sees no new document. -->
 						<script>
 							<created><![CDATA[document -> if($document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`,
-  $document.set(`scriniarius:Document#queuedAt`, now()))]]></created>
+  if(scriniariusCanRead($document), $document.set(`scriniarius:Document#queuedAt`, now()), scriniariusStoreUnread($document)))]]></created>
 						</script>
 						<!-- Nor does the one of the file. A restored document comes back with the text of its file. -->
 						<script>
-							<created><![CDATA[document -> if($document.get(`scriniarius:Document#addedBefore`) == null, scriniariusFileChanged($document))]]></created>
+							<created><![CDATA[document -> if($document.get(`scriniarius:Document#addedBefore`) == null, {
+  file = $document.get(`scriniarius:Document#file`);
+  if($file != null, scriniariusCheckFile($file));
+  scriniariusFileChanged($document);
+})]]></created>
 						</script>
 					</lifecycle-handlers>
 					<main-properties properties="name,documentDate,kind,correspondent,dossiers"/>
@@ -581,7 +585,7 @@
 						mandatory="true"
 						type="tl.core:String"
 					/>
-					<!-- A PDF or an image. Whoever stores an office or text file or an XRechnung here gives the document an original. -->
+					<!-- Any file (scriniariusIsReadable). Whoever stores an office or text file or an XRechnung here gives the document an original. -->
 					<property name="file"
 						type="tl.core:Binary"
 					>
@@ -589,7 +593,7 @@
 							<change-handlers>
 								<handler without-security="true">
 									<changed><![CDATA[document -> attribute -> before -> now -> {
-  if($now != null && scriniariusNeedsPdf($now), scriniariusReplaceFile($document, $now));
+  if($now != null && scriniariusNeedsPdf($now), scriniariusReplaceFile($document, $now), scriniariusFileReplaced($document, $before));
   scriniariusCheckInvoiceData($document);
   scriniariusFileChanged($document);
 }]]></changed>
@@ -680,8 +684,10 @@
 								<handler without-security="true">
 									<changed><![CDATA[document -> attribute -> before -> now -> {
   state = $document.get(`scriniarius:Document#filingState`);
-  if($state == `scriniarius:FilingState#unmatched` && !$now.isEmpty(), $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#filed`));
-  if($state == `scriniarius:FilingState#filed` && $now.isEmpty(), $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#unmatched`));
+  /* Not what the transaction left behind: another handler may have filed the document since. */
+  present = $document.get($attribute);
+  if($state == `scriniarius:FilingState#unmatched` && !$present.isEmpty(), $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#filed`));
+  if($state == `scriniarius:FilingState#filed` && $present.isEmpty(), $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#unmatched`));
 }]]></changed>
 								</handler>
 							</change-handlers>
@@ -915,12 +921,15 @@
 						type="FilingState"
 					>
 						<annotations>
-							<!-- Whoever has the document read, it is queued by the time of that. One whose reading was broken off keeps its place. -->
+							<!--
+								Whoever has the document read, it is queued by the time of that. One whose reading was broken off
+								keeps its place. A file that cannot be read never waits.
+							-->
 							<change-handlers>
 								<handler without-security="true">
-									<changed><![CDATA[document -> attribute -> before -> now -> if($now == `scriniarius:FilingState#pending`
-  && $before != `scriniarius:FilingState#reading`,
-  $document.set(`scriniarius:Document#queuedAt`, now()))]]></changed>
+									<changed><![CDATA[document -> attribute -> before -> now -> if($now == `scriniarius:FilingState#pending`,
+  if(!scriniariusCanRead($document), scriniariusStoreUnread($document),
+    if($before != `scriniarius:FilingState#reading`, $document.set(`scriniarius:Document#queuedAt`, now()))))]]></changed>
 								</handler>
 							</change-handlers>
 							<fulltext-relevant value="false"/>

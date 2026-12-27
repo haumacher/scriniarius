@@ -52,7 +52,7 @@ public class MailboxRequestAction implements ViewAction {
 		}
 		MailboxRequest entered = MailboxSettings.request(settings);
 		return new MailboxRequest(entered.mailbox(), entered.name(), entered.server(), entered.effectivePassword(),
-			entered.folder(), entered.target());
+			entered.folder(), entered.target(), entered.kinds());
 	}
 
 }

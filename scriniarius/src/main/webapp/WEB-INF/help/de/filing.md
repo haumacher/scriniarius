@@ -26,10 +26,13 @@ seines Eintrags im Eingang:
 |---|---|
 | *Ausstehend* | Das Dokument wartet darauf, gelesen zu werden. |
 | *Wird gelesen* | Das Dokument wird gerade gelesen. |
-| *Abgelegt* | Das Dokument ist gelesen und liegt in einer Akte. |
-| *Keine Akte gefunden* | Das Dokument ist gelesen, aber keine Akte hat ein passendes Kennzeichen. |
+| *Abgelegt* | Das Dokument liegt in einer Akte. |
+| *Keine Akte gefunden* | Keine Akte hat ein passendes Kennzeichen. |
 | *Vermutetes Duplikat* | Das Dokument sieht aus wie eines, das Sie schon haben. Sie entscheiden. |
 | *Fehlgeschlagen* | Das Dokument konnte nicht gelesen werden. |
+
+[Eine Datei, die sich nicht lesen lässt,](doc:adding#andere-dateien) wartet nie: In einer Akte ist sie *Abgelegt*, im Eingang steht *Keine Akte
+gefunden*, bis Sie sie zuordnen.
 
 Ein Sprachmodell kann sich irren. Sehen Sie nach, was wichtig ist, vor allem Beträge und Termine, und berichtigen Sie es mit
 *Bearbeiten*.
@@ -121,8 +124,11 @@ Eingangs oder der ausgewählten Akte, ohne die ihrer Unterakten. Gelesen werden 
 Akten, die die Ablage ausgesucht hat, sucht sie neu aus: Ein Dokument, das zu keiner mehr passt, kommt in den Eingang. Haben Sie das
 Dokument selbst in eine Akte gelegt, bleibt es dort und bekommt keine andere.
 
+Das geht auch mit einer [Datei, die sich nicht lesen lässt](doc:adding#andere-dateien): Tragen Sie den Korrespondenten ein, und sie kommt in die
+Akte, die nur nach diesem fragt.
+
 ## Erneut lesen
 
 Mit *Erneut lesen* im Menü *Mehr* eines Dokuments wird seine Datei ganz neu gelesen und das Dokument danach abgelegt. Titel, Datum,
-Art, Korrespondent, Zusammenfassung, Betrag und Termine werden neu eingetragen, **auch dort, wo Sie sie berichtigt haben**.
-*Notizen* und *Papieroriginal* bleiben.
+Art, Korrespondent, Zusammenfassung, Betrag und Termine werden neu eingetragen, **auch dort, wo Sie sie berichtigt haben**. Nur wenn sich
+kein Datum findet, bleibt das vorhandene. *Notizen* und *Papieroriginal* bleiben.

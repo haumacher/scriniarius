@@ -17,7 +17,8 @@ takes the attachments of the mail, and they arrive in the inbox of an [area](doc
    can revoke it there at any time, without changing your own password.
 5. Press *Test connection*. If the sign-in works, *Folder* offers the folders of the mailbox. Choose yours. You can also choose the
    inbox itself; then every mail that arrives is handed over.
-6. Press *Save*.
+6. Under *Files taken*, choose [which attachments](#files-taken) become documents.
+7. Press *Save*.
 
 For a further folder of the same mailbox, such as one for the company with an area of its own, create a further entry with the same
 login name. The same folder cannot be chosen twice.
@@ -31,19 +32,34 @@ the mails in question to a mailbox with another provider, and set up that one he
 ## What happens to the mails
 
 Every few minutes Scriniarius looks into the folder; *Check now* does so at once. The files attached to a mail become
-documents, also those of a mail attached to another one. The same files are accepted as when you
-[upload](doc:adding#uploading) them. Pictures that belong to the text, such as the logo in a signature, are left out. A file the area already has is not added a second time.
+documents, also those of a mail attached to another one. Only files of the
+[chosen kinds](#files-taken) are taken. Pictures that belong to the text, such as the logo in a signature, are always left out. A file the area already has is not added a second time.
 
 The mail is then moved to a subfolder, which Scriniarius creates:
 
 - *Processed*: at least one attachment was taken or was already there.
 - *Not taken*: there was no attachment that could be taken. Look at these mails yourself; the invoice may be in the text of the mail,
-  behind a link or in a ZIP file.
+  behind a link, or the attachment is of a kind that is not chosen.
 
 No mail is ever deleted. To have a mail processed again, move it back. Mails in other folders are not touched. The subfolders have
 their names in the language you use when you create the entry.
 
 It does not matter who has sent the mail. Only those who have access to the area see the documents.
+
+## Files taken
+
+For each mailbox you choose which attachments are taken, at least one kind:
+
+- *PDF files*
+- *Pictures*: JPEG, PNG, GIF, TIFF, WebP, HEIC and BMP
+- *Office and text files*, also electronic invoices (XRechnung)
+- *Other files*: everything else, such as appointments (`.ics`), ZIP files and drawings. They are
+  [kept, but not read](doc:adding#other-files).
+
+At first, the first three are chosen. *Other files* are worth it for a folder you move mails to by hand. If every mail that arrives is
+handed over, a lot will come along that nobody needs.
+
+To change this, press *Edit*. It holds for the mails processed afterwards.
 
 ## When something goes wrong
 

@@ -6,7 +6,8 @@
 	it - or, without one, all others. The dossier can learn marks of the document: every document of the
 	inbox with one of them follows.
 
-	The opener starts the reading of the numbers on the "search" channel, right after opening the dialog.
+	The opener starts the reading of the numbers on the "search" channel, right after opening the dialog. For a
+	document without a text there is none.
 -->
 <view>
 	<channels>
@@ -85,30 +86,38 @@
 						</value-input>
 					</fields>
 				</visible-if>
-				<text>
-					<label>
-						<en>Should the dossier know such documents by itself in future? Then choose what it knows them by. One of the chosen marks is enough.</en>
-						<de>Soll die Akte solche Dokumente künftig von selbst erkennen? Dann wählen Sie, woran. Eines der gewählten Kennzeichen genügt.</de>
-					</label>
-				</text>
-				<view-ref view="scriniarius/found-marks.view.xml">
-					<bind
-						channel="document"
-						to="model"
-					/>
-					<bind
-						channel="search"
-						to="search"
-					/>
-					<bind
-						channel="chosen"
-						to="chosen"
-					/>
-					<bind
-						channel="sameSender"
-						to="sameSender"
-					/>
-				</view-ref>
+				<!-- A document without a text offers no marks. -->
+				<visible-if
+					expr="$model != null and $model.get(`scriniarius:Document#fullText`) != null"
+					input="model"
+				>
+					<stack gap="default">
+						<text>
+							<label>
+								<en>Should the dossier know such documents by itself in future? Then choose what it knows them by. One of the chosen marks is enough.</en>
+								<de>Soll die Akte solche Dokumente künftig von selbst erkennen? Dann wählen Sie, woran. Eines der gewählten Kennzeichen genügt.</de>
+							</label>
+						</text>
+						<view-ref view="scriniarius/found-marks.view.xml">
+							<bind
+								channel="document"
+								to="model"
+							/>
+							<bind
+								channel="search"
+								to="search"
+							/>
+							<bind
+								channel="chosen"
+								to="chosen"
+							/>
+							<bind
+								channel="sameSender"
+								to="sameSender"
+							/>
+						</view-ref>
+					</stack>
+				</visible-if>
 			</stack>
 		</inset>
 		<actions>

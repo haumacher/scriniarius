@@ -314,9 +314,13 @@ final class MailboxCheck {
 		}
 	}
 
+	/** @return Whether the file is taken: the mailbox takes this kind, and the application this file. */
 	private boolean store(String sentName, byte[] content) throws NotStored {
 		String name = sentName == null ? Resources.getSystemInstance().getString(I18NConstants.UNNAMED) : sentName;
 		String contentType = FileTypes.contentType(name, content);
+		if (!_mailbox.kinds().contains(FileTypes.kind(name, contentType, content))) {
+			return false;
+		}
 		try {
 			return _service.store(this, BinaryDataFactory.createBinaryData(content, contentType,
 				FileTypes.withExtension(name, contentType)));

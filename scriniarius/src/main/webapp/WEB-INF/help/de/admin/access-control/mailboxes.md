@@ -18,7 +18,8 @@ gelesen und abgelegt.
    Scriniarius an: Sie können es dort jederzeit widerrufen, ohne Ihr eigenes Passwort zu ändern.
 5. Drücken Sie *Verbindung testen*. Gelingt die Anmeldung, bietet *Ordner* die Ordner des Postfachs an. Wählen Sie Ihren aus. Sie können
    auch den Posteingang selbst wählen; dann wird jede eingehende E-Mail übernommen.
-6. Drücken Sie *Speichern*.
+6. Wählen Sie unter *Übernommene Dateien*, [welche Anhänge](#übernommene-dateien) Dokumente werden.
+7. Drücken Sie *Speichern*.
 
 Für einen weiteren Ordner desselben Postfachs, etwa einen für die Firma mit eigenem Bereich, legen Sie einen weiteren Eintrag mit demselben
 Anmeldenamen an. Denselben Ordner können Sie nicht zweimal wählen.
@@ -32,19 +33,34 @@ betreffenden E-Mails an ein Postfach bei einem anderen Anbieter weiterleitet, un
 ## Was mit den E-Mails geschieht
 
 Alle paar Minuten sieht Scriniarius in dem Ordner nach; *Jetzt abrufen* tut es sofort. Die Dateien, die an einer E-Mail
-hängen, werden Dokumente, auch die einer E-Mail, die an einer anderen hängt. Angenommen werden dieselben Dateien wie beim
-[Hochladen](doc:adding#hochladen). Bilder, die zum Text gehören, etwa das Logo in einer Signatur, bleiben weg. Eine Datei, die der Bereich schon hat, wird kein zweites Mal aufgenommen.
+hängen, werden Dokumente, auch die einer E-Mail, die an einer anderen hängt. Übernommen werden nur Dateien der
+[gewählten Arten](#übernommene-dateien). Bilder, die zum Text gehören, etwa das Logo in einer Signatur, bleiben immer weg. Eine Datei, die der Bereich schon hat, wird kein zweites Mal aufgenommen.
 
 Danach kommt die E-Mail in einen Unterordner, den Scriniarius anlegt:
 
 - *Verarbeitet*: Mindestens ein Anhang wurde übernommen oder war schon da.
 - *Nicht übernommen*: Es gab keinen Anhang, der sich übernehmen ließ. Sehen Sie sich diese E-Mails selbst an; vielleicht steht die
-  Rechnung im Text der E-Mail, hinter einem Link oder in einer ZIP-Datei.
+  Rechnung im Text der E-Mail, hinter einem Link, oder der Anhang ist von einer Art, die nicht gewählt ist.
 
 Gelöscht wird keine E-Mail. Soll eine E-Mail noch einmal verarbeitet werden, verschieben Sie sie zurück. E-Mails in anderen Ordnern bleiben
 unberührt. Die Unterordner heißen in der Sprache, die Sie beim Anlegen des Eintrags benutzen.
 
 Wer die E-Mail geschickt hat, spielt keine Rolle. Die Dokumente sieht nur, wer Zugriff auf den Bereich hat.
+
+## Übernommene Dateien
+
+Für jedes Postfach wählen Sie, welche Anhänge übernommen werden, mindestens eine Art:
+
+- *PDF-Dateien*
+- *Bilder*: JPEG, PNG, GIF, TIFF, WebP, HEIC und BMP
+- *Office- und Textdateien*, auch elektronische Rechnungen (XRechnung)
+- *Andere Dateien*: alles Übrige, etwa Termine (`.ics`), ZIP-Dateien und Zeichnungen. Sie werden
+  [aufbewahrt, aber nicht gelesen](doc:adding#andere-dateien).
+
+Anfangs sind die ersten drei gewählt. *Andere Dateien* lohnen sich für einen Ordner, in den Sie E-Mails von Hand verschieben. Wird jede
+eingehende E-Mail übernommen, kommt damit auch vieles an, was niemand braucht.
+
+Um das zu ändern, drücken Sie *Bearbeiten*. Es gilt für die E-Mails, die danach verarbeitet werden.
 
 ## Wenn etwas nicht klappt
 

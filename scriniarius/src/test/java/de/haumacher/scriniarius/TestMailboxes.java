@@ -18,6 +18,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -26,6 +27,7 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import javax.net.ssl.KeyManagerFactory;
@@ -312,7 +314,7 @@ public class TestMailboxes extends BasicTestCase {
 			file("text/plain", OfficeSamples.bytes("Some notes"), "notes.txt")));
 		append(FOLDER, mail("Again", file("application/pdf", letter, "copy.docx")));
 		append(FOLDER, mail("Others", file("application/zip", OfficeSamples.zipOf("a.txt", "x"), "a.zip"),
-			file("application/octet-stream", OfficeSamples.zipOf("a.txt", "x"), "no letter.docx")));
+			file("application/octet-stream", OfficeSamples.zipOf("a.txt", "x"), "no letter")));
 		TLObject mailbox = create("Bills", _port, FOLDER, _home);
 		awaitChecked(mailbox);
 		FilingFixture.awaitRead();
@@ -338,6 +340,75 @@ public class TestMailboxes extends BasicTestCase {
 		assertEquals(List.of("Other"), subjects(NOT_TAKEN));
 		assertEquals(List.of("bill.xml"), eval(_anna,
 			"all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#original`).label()).toList()"));
+	}
+
+	/**
+	 * Only attachments of the chosen kinds are taken, by default all but other files. A mail without any goes to the
+	 * ones not taken, and the pictures of the text never become documents.
+	 */
+	public void testFileKinds() throws Exception {
+		byte[] appointment = "BEGIN:VCALENDAR".getBytes(StandardCharsets.US_ASCII);
+		Object byDefault = kinds("PDF", "Picture", "Office");
+		assertEquals("The dialog suggests it.", byDefault, new HashSet<>((Collection<?>) settings("Bills", _port, FOLDER, _home).tValueByName("fileKinds")));
+		append(FOLDER, mail("Appointment", file("text/calendar", appointment, "2026-12-24 party.ics")));
+		append(FOLDER, mail("Both", file("text/calendar", appointment, "other.ics"), pdf("Bill", "2026-12-24 Bill.pdf")));
+		TLObject mailbox = create("Bills", _port, FOLDER, _home);
+		awaitChecked(mailbox);
+
+		assertNull(problem(mailbox));
+		assertEquals(byDefault, kinds(mailbox));
+		assertEquals(List.of("Appointment"), subjects(NOT_TAKEN));
+		assertEquals(List.of("Both"), subjects(PROCESSED));
+		assertEquals(List.of("2026-12-24 Bill.pdf"), eval(_anna, FILES));
+		FilingFixture.awaitRead();
+		String dates = "all(`scriniarius:Document`).map(d -> dateFormat('yyyy-MM-dd').format($d.get(`scriniarius:Document#documentDate`)))";
+		assertEquals(List.of("2026-12-24"), eval(_anna, dates));
+		change(FilingFixture.root(), "all(`scriniarius:Document`).delete()");
+
+		// A mailbox of an earlier version says nothing.
+		change(FilingFixture.root(), "all(`mailbox:Mailbox`).foreach(m -> $m.set(`mailbox:Mailbox#fileKinds`, []))");
+		assertEquals(byDefault, kinds(mailbox));
+		move("Appointment", NOT_TAKEN, FOLDER);
+		check(mailbox);
+		assertEquals(List.of("Appointment"), subjects(NOT_TAKEN));
+		assertEquals(0, documents());
+
+		Object before = lastChecked(mailbox);
+		take(mailbox, "Other");
+		awaitChecked(mailbox, before);
+		assertEquals(kinds("Other"), kinds(mailbox));
+		move("Appointment", NOT_TAKEN, FOLDER);
+		append(FOLDER, mail("Pictures", html("<img src=\"cid:logo\">"), logo("logo"), file("image/png", PNG, "photo.png")));
+		append(FOLDER, mail("Only a bill", pdf("Bill", "bill.pdf")));
+		append(FOLDER, mail("No picture", file("image/png", "<svg/>".getBytes(StandardCharsets.US_ASCII), "lie.png")));
+		check(mailbox);
+		assertEquals(Set.of("2026-12-24 party.ics", "lie.png"), new TreeSet<>((List<?>) eval(_anna, FILES)));
+		assertEquals(List.of("Pictures", "Only a bill"), subjects(NOT_TAKEN));
+		assertEquals("They are not read.", List.of("unmatched", "unmatched"), eval(_anna,
+			"all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#filingState`).get(`tl.model:TLClassifier#name`))"));
+
+		TLObject nothing = edit(mailbox);
+		set(nothing, "fileKinds", Set.of());
+		assertRefused("Enter the name, the folder, where the attachments go, and which files are taken.", () -> store(nothing));
+		assertEquals(kinds("Other"), kinds(mailbox));
+	}
+
+	private static final String FILES = "all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#file`).label())";
+
+	/** The files taken can change while a check waits for the server: the next one starts at once and follows them. */
+	public void testFileKindsChangeWhileChecking() throws Exception {
+		append(FOLDER, mail("Appointment", file("text/calendar", "BEGIN:VCALENDAR".getBytes(StandardCharsets.US_ASCII), "party.ics")));
+		ImapProxy proxy = proxy().silent(true);
+		TLObject mailbox = create("Bills", proxy.getPort(), FOLDER, _home);
+		await("It waits for the server.", () -> Boolean.TRUE.equals(eval("m -> mailboxIsChecked($m)", mailbox)));
+		take(mailbox, "PDF", "Other");
+		assertEquals(0, documents());
+
+		changeServer(mailbox, "127.0.0.1", _port);
+		assertNull(problem(mailbox));
+		assertEquals(kinds("PDF", "Other"), kinds(mailbox));
+		assertEquals(List.of("party.ics"), eval(_anna, FILES));
+		assertEquals(List.of("Appointment"), subjects(PROCESSED));
 	}
 
 	/** A mail moved back is processed again: a file that is filed meanwhile stays single, one that was deleted comes back. */
@@ -794,7 +865,23 @@ public class TestMailboxes extends BasicTestCase {
 		for (String attribute : List.of("name", "server", "encryption", "port", "login", "folder", "target")) {
 			set(result, attribute, mailbox.tValueByName(attribute));
 		}
+		set(result, "fileKinds", kinds(mailbox));
 		return result;
+	}
+
+	/** What the page shows as the files a mailbox takes. */
+	private static Set<?> kinds(TLObject mailbox) {
+		return new HashSet<>((Collection<?>) eval("m -> mailboxFileKinds($m)", mailbox));
+	}
+
+	private static Object kinds(String... names) {
+		return Stream.of(names).map(name -> eval("x -> `mailbox:FileKind#" + name + "`", (Object) null)).collect(Collectors.toSet());
+	}
+
+	private static void take(TLObject mailbox, String... kinds) {
+		TLObject settings = edit(mailbox);
+		set(settings, "fileKinds", kinds(kinds));
+		store(settings);
 	}
 
 	private static Object encryption(String name) {

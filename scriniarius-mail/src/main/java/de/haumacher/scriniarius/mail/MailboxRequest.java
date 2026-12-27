@@ -3,6 +3,8 @@
  */
 package de.haumacher.scriniarius.mail;
 
+import java.util.Set;
+
 import com.top_logic.basic.util.ResKey;
 import com.top_logic.model.TLObject;
 import com.top_logic.util.error.TopLogicException;
@@ -22,8 +24,11 @@ import com.top_logic.util.error.TopLogicException;
  *        The full name of the folder, <code>null</code> as long as none is chosen.
  * @param target
  *        What the attachments go to, <code>null</code> as long as nothing is chosen.
+ * @param kinds
+ *        The attachments to take, empty as long as none are chosen.
  */
-record MailboxRequest(TLObject mailbox, String name, MailServer server, String password, String folder, TLObject target) {
+record MailboxRequest(TLObject mailbox, String name, MailServer server, String password, String folder, TLObject target,
+		Set<FileKind> kinds) {
 
 	/** Without the password. */
 	@Override

@@ -5,7 +5,7 @@
 	writing the selected ones into the "selection" channel and what the table shows into "displayed", with the
 	commands adding documents to the area in the "area" channel: scanning the page on the scanner or the stack in its feeder as a new document, scanning each sheet of the stack as a
 	document of its own, and uploading files. What acts on the selected document is offered at the
-	document itself. Each added document is pending, which has it read and filed in the background
+	document itself. Each added document the application can read is pending, which has it read and filed in the background
 	(scriniarius.reading.config.xml). While the "dossier" channel holds a dossier, a document added is put into that dossier
 	and stays there: the filing describes it, but adds no dossier. The commands of that dossier are
 	offered: editing it, exporting its documents and those of its sub-dossiers as ZIP file, deleting it. Its documents,
@@ -166,7 +166,6 @@
 				</if>
 			</generic-command>
 			<upload-command
-				accept="image/*,.pdf,.docx,.xlsx,.pptx,.odt,.ods,.odp,.txt,.xml"
 				image="css:bi bi-upload"
 				inputs="area, dossier"
 				multiple="true"
