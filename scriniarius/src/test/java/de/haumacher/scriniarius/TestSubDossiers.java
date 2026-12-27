@@ -138,6 +138,51 @@ public class TestSubDossiers extends BasicTestCase {
 		assertEquals(List.of("both", "home"), rows());
 	}
 
+	/** The address names the selected dossier, and nothing for the inbox or without a selection. */
+	public void testAddress() throws Exception {
+		assertNull(channel("dossierId").get());
+		select("Garden");
+		TLObject garden = (TLObject) channel("selected").get();
+		String id = (String) FilingFixture.eval(_user, "d -> objectId($d)", garden);
+		assertEquals(id, channel("dossierId").get());
+		set("selected", FilingFixture.area());
+		assertNull(channel("dossierId").get());
+
+		set("dossierId", id);
+		assertEquals(garden, channel("selected").get());
+		assertEquals(List.of("two"), rows());
+		// Also a closed one, whether the tree shows it or not.
+		TLObject sold = (TLObject) FilingFixture.eval(_user,
+			"all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#name`) == 'Sold').singleElement()");
+		set("dossierId", FilingFixture.eval(_user, "d -> objectId($d)", sold));
+		assertEquals(sold, channel("selected").get());
+		assertEquals(List.of("sold"), rows());
+	}
+
+	/** An address that names no dossier of the area shown selects nothing. */
+	public void testUnusableAddress() throws Exception {
+		TLObject closed = FilingFixture.area("Closed", FilingFixture.account("sub-dossiers-test-other"));
+		TLObject company = FilingFixture.area("Company");
+		FilingFixture.dossiers(closed, List.of("Secret"));
+		FilingFixture.dossiers(company, List.of("Staff"));
+		HistoryUtils.updateSessionRevision();
+		for (String id : List.of("unknown", "4711", idOf("Secret"), idOf("Staff"))) {
+			select("Garden");
+			set("dossierId", id);
+			assertNull(id, channel("selected").get());
+			assertNull(id, channel("dossierId").get());
+		}
+
+		set("area", company);
+		set("dossierId", idOf("Staff"));
+		assertEquals("Staff", ((TLObject) channel("selected").get()).tValueByName("name"));
+	}
+
+	private static String idOf(String dossier) {
+		return (String) FilingFixture.eval(FilingFixture.root(),
+			"name -> objectId(all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#name`) == $name).singleElement())", dossier);
+	}
+
 	/** Opening a document and going back leaves the switch as it is. */
 	public void testOpenDocument() throws Exception {
 		select("Home");
