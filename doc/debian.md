@@ -69,11 +69,13 @@ which then cannot change it. Services and the variables without an entry are set
 
 ### Language models
 
-Filing needs a language model. The key of a provider the engine knows (Anthropic, OpenAI, Mistral, xAI)
-is set as a secret in *Administration › System › Secrets*; any other provider, such as a server of
-your own, is added in *Administration › System › Services*, service *LLM provider*. Without a provider a
-document is stored and marked as failed, and can be filed later. Scanned documents need a model that reads
-images; with another one, their filing fails with a message that says so.
+Filing needs a language model. The key of a provider the engine knows (Anthropic, OpenAI, Mistral, xAI) is
+set as a secret in *Administration › System › Secrets*; any other provider, such as a server of your own, is
+added in *Administration › System › Services*, service *LLM provider*. Without a key, or with one the
+provider refuses, the documents are stored and wait. The inbox says that the language model does not answer,
+and shows administrators the reason and the button *Set up language model*, which leads to the secrets. Once
+the key is right, the documents are read by themselves, at once with *Resume* in the inbox. Scanned
+documents need a model that reads images; with another one, their filing fails with a message that says so.
 
 The search works on words. The search by meaning needs an embedding model, which the package does not
 contain: download it in *Administration › System › Services*, service *Search index*, with the command
