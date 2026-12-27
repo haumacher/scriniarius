@@ -1,0 +1,62 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Scriniarius is a document management system built on the TopLogic engine (`tl.version` in the root `pom.xml`): scanned or uploaded documents are read by a language model, described, and filed into dossiers. `README.md` describes the behavior from the user's view and the modules, `doc/debian.md` the package, its configuration and releasing.
+
+## Commands
+
+Needs Java 21 and Maven 3.8.9 or newer. Run in the root unless noted.
+
+```bash
+# Build and install all modules. Runs NO tests: the engine's parent POM sets skipTests=true.
+mvn install
+
+# The full build with tests, as CI runs it
+mvn -B -Pdebian -DskipTests=false -Dtl.javadoc.skipTranslate=true install
+
+# One test class; in scriniarius/, with the modules installed (needed again after a version change)
+cd scriniarius && mvn -B -DskipTests=false -Dtest=TestMarkFunctions test
+
+# Start the application, in scriniarius/, with the modules installed; pages below /scriniarius/view/
+cd scriniarius && mvn -Dtl.port=35579
+
+# The Debian package, after a build with -Pdebian
+bin/build-deb.sh
+```
+
+- Check the number of tests run, not only `BUILD SUCCESS`.
+- `-Dtest=Class#method` ignores the method for a test with a `suite()` method (all that use `FilingFixture`): the whole class runs.
+- Without `-Dtest`, surefire runs only `test.TestAll` of the engine. It collects the classes named `Test...` or `...Test` and adds conformance checks of the project (I18N constants, migration scripts, file names, normalized configuration). There is no separate lint.
+- Without `-Dtl.port`, the application takes port 8080 and stops a TopLogic application already running there.
+- `scriniarius/tmp` holds the database and files of the development application, `scriniarius/target/test-app-data` those of a test run. Test runs in the same checkout share the latter, so do not run them in parallel.
+- `mvn install` fills missing entries of `messages_de.properties` by machine translation (needs a DeepL key); `-Dtl.javadoc.skipTranslate=true` switches that off.
+
+## Architecture
+
+**Most of the application is not Java.** Behavior is spread over these places, all but the last below `scriniarius/src/main/webapp/WEB-INF`:
+
+- `model/*.model.xml` - the types (`scriniarius:Document`, `Dossier`, `Area`, ...). No Java wrappers are generated; Java code uses `tValueByName` / `tUpdateByName`.
+- `autoconf/com.top_logic.model.search.configured.ConfiguredTLScriptFunctions.config.xml` - the application logic as TL-Script functions `scriniarius...`, called by views, configuration, Java and the assistant alike. Look here first.
+- `conf/scriniarius.*.config.xml` - one file per concern (filing tools, reading, WebDAV, MCP, search, security). Each begins with a comment that explains its design. A new file must be listed in `conf/metaConf.txt`; files in `autoconf` load by themselves.
+- `views/**/*.view.xml` - the React UI. `app.view.xml` overlays the engine's shell: navigation, choice of the current area, dock of the assistant Albert.
+- `src/main/java/de/haumacher/scriniarius` - what a script cannot do: functions for TL-Script (`*Functions`), services, constraints and lifecycle handlers of the model, database queries (`filing/DocumentQueries`), scanner access.
+
+**Filing pipeline.** The queue is the attribute `Document#filingState`: whatever sets it to `pending` (upload, scan, WebDAV, SFTP, server folder, MCP) queues the document, and there is no other list. `ReadingService` reads one document at a time and only drives the scripts configured in `conf/scriniarius.reading.config.xml`: `scriniariusRead` asks the language model (`scriniariusDescribe`, `scriniariusAssign`) outside a transaction, `scriniariusFile` stores the result. Correspondent and tags are chosen by the model; the dossiers are not: `scriniariusPlace` finds them by comparing the marks of the dossiers with the document. When a reading fails, the `check` script tells a problem of the document from a language model that does not answer; in the latter case documents stay pending.
+
+**Areas** separate the archive. Every document, dossier, correspondent and tag belongs to one area and refers only to objects of the same one; access is decided by the area alone (`conf/scriniarius.security.config.xml`). `AreaKeeper` and `SameAreaCheck` enforce this for every way of changing data. A new query or function has to respect the area.
+
+**The modules `scriniarius-webdav`, `-webdav-view`, `-sftp` and `-remember`** know nothing of Scriniarius and must stay so: they are meant for other TopLogic applications. The application connects them by configuration, e.g. the scripts in `conf/scriniarius.webdav.config.xml` that show areas and dossiers as folders. SFTP adds its files through a folder of the WebDAV module.
+
+**Tests** of the filing use `FilingFixture`: it starts the services, evaluates TL-Script as a given account, and replaces the language model by the engine's scripted provider, so no key is needed. The tests of a module share one database; each starts with `clearArchive()`.
+
+## Conventions
+
+- **Texts exist in English and German.** Java messages are declared in `I18NConstants` with `@en` and `@de` in the Javadoc, from which the build generates `META-INF/messages_en.properties`. `messages_de.properties` is not reliably taken from `@de`: read new entries and correct them there. Texts of the model are in `conf/resources/model.*.messages_*.properties`.
+- **The help** (`help/en` and `help/de`) has a page per page of the application; change it with the behavior. `TestScriniariusHelp` checks the pages and links.
+- **A change of the model may need a migration** in `kbase/migration/<module>`. Read the README there first: migrations must be idempotent, and startup actions run on the newest model.
+- **A configuration variable of the application** has to appear in `packaging/debian/context.xml`; `bin/build-deb.sh` fails otherwise.
+- **Engine defects** are recorded in `ENGINE-TICKETS.md` with their effect here and what to do after the fix. Go through the open rows after an engine update.
+- The project's own identity is `de.haumacher`, copyright Bernhard Haumacher, AGPL-3.0; nothing of the engine's (`com.top_logic`, `tl-*`) for own artifacts.
+- Local configuration (a language model, for example) goes to `scriniarius/local-conf`, see its README. The running application's service editor writes there, too, not to `autoconf`.
+- Changes reach `main` by pull request. Commit titles name the area and the new behavior in a sentence (`WebDAV: who has access to one area only sees its folders at the top.`); the body says what was wrong and how it works now.
