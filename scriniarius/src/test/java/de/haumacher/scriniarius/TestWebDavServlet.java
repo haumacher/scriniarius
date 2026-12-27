@@ -192,8 +192,12 @@ public class TestWebDavServlet extends BasicTestCase {
 		String unknown = AccessTokens.newToken();
 
 		assertSignInRefused(ANNA, "wrong", "The password is not an access token.");
-		assertSignInRefused(ANNA, "", "The password is not an access token.");
-		assertSignInRefused(ANNA, _readToken + " ", "The password is not an access token.");
+		assertSignInRefused(ANNA, "", "The password is empty.");
+		String surrounded = "The password is an access token with white space or invisible characters before or after it.";
+		assertSignInRefused(ANNA, _readToken + " ", surrounded);
+		assertSignInRefused(ANNA, "\u200B" + _readToken + "\n", surrounded);
+		assertSignInRefused(ANNA, _readToken.substring(0, 40), "The password starts like an access token, but is none: "
+			+ "it has 40 characters, a token has 49 and consists of letters and digits after the prefix.");
 		assertSignInRefused(ANNA, unknown, "The access token is unknown.");
 		assertSignInRefused(ANNA, foreign, "The access token has no permission for the file access.");
 		assertSignInRefused("PC\\" + ANNA, _writeToken, "The login name is not the one of the owner of the access token.");

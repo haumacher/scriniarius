@@ -11,6 +11,7 @@ import com.top_logic.basic.util.ResKey;
 import com.top_logic.element.accesstoken.AccessToken;
 import com.top_logic.element.accesstoken.AccessTokenPermissions;
 import com.top_logic.element.accesstoken.AccessTokens;
+import com.top_logic.element.accesstoken.SecretTokens;
 import com.top_logic.service.openapi.server.authentication.AuthenticationFailure;
 import com.top_logic.service.openapi.server.authentication.accesstoken.I18NConstants;
 import com.top_logic.util.Resources;
@@ -33,6 +34,12 @@ final class SignInRefusal {
 	private static final int MAX_NAME_LENGTH = 100;
 
 	private static final Pattern LINE_BREAKING = Pattern.compile("[\\p{Cntrl}\\x{85}\\x{2028}\\x{2029}]+");
+
+	/** What copying a token may add at its ends: white space, control and format characters. */
+	private static final Pattern SURROUNDING_SPACE =
+		Pattern.compile("^[\\s\\p{Z}\\p{Cc}\\p{Cf}]+|[\\s\\p{Z}\\p{Cc}\\p{Cf}]+$");
+
+	private static final int TOKEN_LENGTH = AccessTokens.PREFIX.length() + SecretTokens.SECRET_LENGTH;
 
 	private SignInRefusal() {
 		// No instances.
@@ -66,7 +73,7 @@ final class SignInRefusal {
 	/** The first check of the engine the token does not pass, <code>null</code> if it passes all by now. */
 	private static String tokenReason(String login, String password) {
 		if (!AccessTokens.hasFormat(password)) {
-			return "The password is not an access token.";
+			return formatReason(password);
 		}
 		return ThreadContext.inSystemContext(SignInRefusal.class, () -> {
 			AccessToken token = AccessTokens.find(password);
@@ -85,6 +92,24 @@ final class SignInRefusal {
 			}
 			return null;
 		});
+	}
+
+	/**
+	 * How the password differs from an access token, without any part of it. The length is told only
+	 * of what starts like a token: another password may be the one of the account.
+	 */
+	private static String formatReason(String password) {
+		if (password.isEmpty()) {
+			return "The password is empty.";
+		}
+		if (AccessTokens.hasFormat(SURROUNDING_SPACE.matcher(password).replaceAll(""))) {
+			return "The password is an access token with white space or invisible characters before or after it.";
+		}
+		if (password.startsWith(AccessTokens.PREFIX)) {
+			return "The password starts like an access token, but is none: it has " + password.length()
+				+ " characters, a token has " + TOKEN_LENGTH + " and consists of letters and digits after the prefix.";
+		}
+		return "The password is not an access token.";
 	}
 
 	private static String shortened(String login) {
