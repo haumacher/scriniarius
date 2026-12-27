@@ -88,7 +88,8 @@ you agree, Albert puts it into the archive, into the dossiers of the contract.
 New documents wait as *Pending* and are read one at a time, the one waiting longest first, whether or not somebody
 has Scriniarius open. A line above the inbox says which one is being read and how many wait. *Halt* there lets no further
 document begin and finishes the one being read; it holds for everyone, also after a restart, until somebody chooses *Resume*.
-If the language model does not answer, the line says why, and the reading goes on by itself once it answers again.
+If the language model does not answer, a message says so and the documents wait. The reading tries again by itself, at growing
+intervals; *Resume* tries at once. Administrators also see the reason and get to the page with the keys by *Set up language model*.
 
 ## Connecting another assistant
 

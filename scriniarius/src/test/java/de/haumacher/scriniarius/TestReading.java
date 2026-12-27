@@ -5,6 +5,8 @@ package de.haumacher.scriniarius;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -282,6 +284,40 @@ public class TestReading extends BasicTestCase {
 		assertNull(problem());
 		assertEquals("The first one has kept its place.", List.of("OK", "describe First", "assign", "describe Second", "assign"),
 			_asked.stream().filter(what -> !"down".equals(what)).toList());
+	}
+
+	/** If the key is refused, the documents wait as well, and are read once it is corrected. */
+	public void testKeyRefused() throws Exception {
+		ScriptedProvider.install((request, turn) -> {
+			_asked.add("refused");
+			throw new ProviderException(ProviderException.Kind.AUTHENTICATION, 401, "invalid x-api-key");
+		});
+		TLObject first = document("First", "pending");
+		TLObject second = document("Second", "pending");
+		FilingFixture.startReading();
+		await("The problem is known.", () -> problem() != null);
+		await("It is asked again.", () -> _asked.size() >= 3);
+
+		assertTrue(problem(), problem().contains("invalid x-api-key"));
+		assertEquals("pending", state(first));
+		assertEquals("pending", state(second));
+
+		model(null);
+		resume();
+		awaitState(first, "unmatched");
+		awaitState(second, "unmatched");
+		assertNull(problem());
+		assertEquals("Read by the model", name(first));
+		assertEquals("Read by the model", name(second));
+	}
+
+	/** The technical message about the language model is for administrators, see <code>reading.view.xml</code>. */
+	public void testWhoSeesTheReason() throws Exception {
+		String administrator = "`SecurityStructure#ROOT`.canExecute('Administration')";
+		assertTrue(Files.readString(Path.of("src/main/webapp/WEB-INF/views/scriniarius/reading.view.xml"))
+			.contains("if(" + administrator + ", $status['problem'], "));
+		assertEquals(Boolean.TRUE, FilingFixture.eval(FilingFixture.root(), administrator));
+		assertEquals(Boolean.FALSE, FilingFixture.eval(_anna, administrator));
 	}
 
 	/** A document added later does not overtake one that is read again. */

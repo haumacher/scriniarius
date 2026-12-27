@@ -14,8 +14,10 @@ Only one document is read at a time, the one waiting longest first. A line above
 many wait. If there is no such line, everything is read. You need not keep Scriniarius open for it.
 
 - *Halt* lets no further document begin, for all users. The one being read is finished. *Resume* goes on with those waiting.
-- **If the language model does not answer,** the reason is in the same place. The documents wait, and the reading goes on by
-  itself once it answers again. *Resume* tries it at once. If it takes long, tell your administrator.
+- **If the language model does not answer,** a message in the same place says so. The documents wait. Scriniarius tries again by
+  itself from time to time, *Resume* tries it at once. If this lasts, tell your administrator.
+- **If you are an administrator,** you also see the reason there. *Set up language model* leads to the page *Secrets* of the
+  administration, where you enter the key. Then press *Resume* in the inbox.
 
 ## What happens by itself
 

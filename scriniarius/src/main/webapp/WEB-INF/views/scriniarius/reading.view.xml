@@ -5,6 +5,10 @@
 	many wait, or that a person has halted it, or that the language model does not answer. Nothing is
 	shown while there is nothing to read. A document the user may not see is not named, and is not
 	among those waiting.
+
+	While the language model does not answer, the technical message, which may name an account or a
+	server, is given only to those who may open the administration. They also get the button to the
+	page with the keys, <show-view>, by the same right as that page. All others are told whom to ask.
 -->
 <view>
 	<channels>
@@ -81,12 +85,26 @@
 		</alert>
 		<alert
 			inputs="status, line"
-			message-expr="[$line, $status['problem']].filter(x -> $x != '').join(' · ')"
+			message-expr="[$line, if(`SecurityStructure#ROOT`.canExecute('Administration'), $status['problem'], #('If this lasts, tell your administrator.'@en, 'Wenn das länger dauert, sagen Sie Ihrem Administrator Bescheid.'@de).localize())].filter(x -> $x != '').join(' · ')"
 			observed-types="scriniarius:Document, scriniarius:Archive"
 			severity="warning"
-			title-expr="#('The language model does not answer. The reading goes on by itself once it does.'@en, 'Das Sprachmodell antwortet nicht. Sobald es wieder antwortet, geht das Lesen von selbst weiter.'@de)"
+			title-expr="#('The language model does not answer. The documents wait.'@en, 'Das Sprachmodell antwortet nicht. Die Dokumente warten.'@de)"
 			visible-if="!$status['halted'] and $status['problem'] != null"
 		>
+			<generic-command image="css:bi bi-gear">
+				<label>
+					<en>Set up language model</en>
+					<de>Sprachmodell einrichten</de>
+				</label>
+				<tooltip>
+					<en>Open the page with the keys of the language models</en>
+					<de>Die Seite mit den Schlüsseln der Sprachmodelle öffnen</de>
+				</tooltip>
+				<access>
+					<operation name="Administration"/>
+				</access>
+				<show-view view="admin/system/secrets.view.xml"/>
+			</generic-command>
 			<generic-command image="css:bi bi-play-fill">
 				<label>
 					<en>Resume</en>

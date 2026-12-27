@@ -41,9 +41,10 @@ warten. Steht dort nichts, ist alles gelesen. Sie brauchen Scriniarius dafür ni
 
 - *Anhalten* lässt kein weiteres Dokument beginnen, für alle Nutzer. Das laufende wird zu Ende gelesen. *Fortsetzen* macht mit
   den wartenden weiter.
-- **Antwortet das Sprachmodell nicht,** steht der Grund an derselben Stelle. Die Dokumente warten, und das Lesen geht von
-  selbst weiter, sobald es wieder antwortet. Mit *Fortsetzen* versuchen Sie es sofort. Dauert es länger, sagen Sie Ihrem
-  Administrator Bescheid.
+- **Antwortet das Sprachmodell nicht,** steht das an derselben Stelle. Die Dokumente warten. Scriniarius versucht es von Zeit zu
+  Zeit von selbst wieder, mit *Fortsetzen* versuchen Sie es sofort. Dauert es länger, sagen Sie Ihrem Administrator Bescheid.
+- **Sind Sie Administrator,** steht dort auch der Grund. *Sprachmodell einrichten* führt zur Seite *Geheimnisse* der
+  Administration, wo Sie den Schlüssel eintragen. Drücken Sie danach im Eingang *Fortsetzen*.
 
 ## Es hat sich keine Akte gefunden
 
