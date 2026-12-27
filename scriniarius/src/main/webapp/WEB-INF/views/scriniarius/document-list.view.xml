@@ -139,14 +139,7 @@
 					<execute-script><function><![CDATA[{
 	existing = scriniariusExisting($area, $file);
 	if($existing != null, throw(#('The area "{0}" already has this file: {1}'@en, 'Der Bereich „{0}“ hat diese Datei schon: {1}'@de).fill(label($area), label($existing))));
-	doc = new(`scriniarius:Document`);
-	$doc.set(`scriniarius:Document#area`, $area);
-	$doc.set(`scriniarius:Document#name`, label($file));
-	$doc.set(`scriniarius:Document#file`, $file);
-	$doc.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint($file));
-	$doc.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
-	if($dossier != null, $doc.set(`scriniarius:Document#dossiers`, [$dossier]));
-	$doc;
+	scriniariusAddFile($area, $dossier, label($file), $file, true);
 }]]></function></execute-script>
 					<with-result as="document">
 						<write-channel name="selection"/>

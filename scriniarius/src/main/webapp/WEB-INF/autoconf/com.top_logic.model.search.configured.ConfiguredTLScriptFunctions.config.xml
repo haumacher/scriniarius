@@ -298,6 +298,32 @@
 }]]></implementation>
 					</configured-script>
 
+					<configured-script name="scriniariusCheckFile">
+						<label>
+							<en>Check the type of a file</en>
+							<de>Typ einer Datei prüfen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Refuses a file the archive does not take: anything but a PDF or an image. The declared content type counts, not the content. Every way of adding or replacing the file of a document uses this one rule.</p>]]></en>
+							<de><![CDATA[<p>Weist eine Datei zurück, die das Archiv nicht nimmt: alles außer einem PDF oder einem Bild. Es zählt der angegebene Inhaltstyp, nicht der Inhalt. Jeder Weg, die Datei eines Dokuments hinzuzufügen oder zu ersetzen, nutzt diese eine Regel.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="file"
+								mandatory="true"
+								type="tl.core:Binary"
+							>
+								<description>
+									<en>The file.</en>
+									<de>Die Datei.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  type = binaryContentType($file);
+  if($type != "application/pdf" && $type.split("/", false, -1)[0] != "image", throw(#('The archive takes PDF files and images only.'@en, 'Das Archiv nimmt nur PDF-Dateien und Bilder.'@de)));
+}]]></implementation>
+					</configured-script>
+
 					<configured-script name="scriniariusAddFile">
 						<label>
 							<en>Add a file as a document</en>
@@ -354,8 +380,7 @@
 							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
-  type = binaryContentType($file);
-  if($type != "application/pdf" && $type.split("/", false, -1)[0] != "image", throw(#('The archive takes PDF files and images only.'@en, 'Das Archiv nimmt nur PDF-Dateien und Bilder.'@de)));
+  scriniariusCheckFile($file);
   existing = scriniariusExisting($area, $file);
   if($existing != null, {
     if($dossier != null, $existing.set(`scriniarius:Document#dossiers`, concat($existing.get(`scriniarius:Document#dossiers`), [$dossier]).toSet()));

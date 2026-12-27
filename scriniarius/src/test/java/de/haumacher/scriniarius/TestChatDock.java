@@ -148,7 +148,8 @@ public class TestChatDock extends BasicTestCase {
 		return ViewLoader.loadConfig(path);
 	}
 
-	private static <T> List<T> find(ConfigurationItem root, Class<T> type) {
+	/** The parts of the given type in a configuration, at any depth. */
+	static <T> List<T> find(ConfigurationItem root, Class<T> type) {
 		List<T> result = new ArrayList<>();
 		collect(root, type, result);
 		return result;

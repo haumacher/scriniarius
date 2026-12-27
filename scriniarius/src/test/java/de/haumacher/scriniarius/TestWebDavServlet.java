@@ -4,6 +4,7 @@
 package de.haumacher.scriniarius;
 
 import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.lang.reflect.InvocationHandler;
@@ -32,6 +33,7 @@ import com.top_logic.ai.core.provider.ScriptedProvider;
 import com.top_logic.basic.Logger.LogEntry;
 import com.top_logic.basic.config.ApplicationConfig;
 import com.top_logic.basic.config.ConfigurationItem;
+import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.logging.Level;
 import com.top_logic.basic.module.ModuleUtil;
 import com.top_logic.basic.thread.ThreadContextManager;
@@ -320,6 +322,48 @@ public class TestWebDavServlet extends BasicTestCase {
 		assertLogged();
 	}
 
+	/** New content for a document follows the rule for a new one: what is refused leaves the document as it was. */
+	public void testReplacedFile() throws Exception {
+		String uri = INBOX + "/scan.pdf";
+		assertEquals(201, send(_writeToken, "PUT", uri, Map.of(), pdf("First"))._status);
+		// The reading would change the document meanwhile.
+		FilingFixture.awaitRead();
+
+		assertEquals(204, send(_writeToken, "PUT", uri, Map.of(), pdf("Second"))._status);
+		assertEquals(pdf("Second"), stored());
+		assertEquals(1, documents(OWN_FINGERPRINT).size());
+		assertLogged();
+
+		for (String type : List.of("application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+			"application/xml")) {
+			_log.clear();
+			Answer answer = send(_writeToken, "PUT", uri, Map.of("Content-Type", type), "Other content");
+			assertEquals(403, answer._status);
+			assertEquals("The archive takes PDF files and images only.", answer._body.toString());
+			assertLogged("PUT " + uri + ": " + answer._body);
+			assertEquals(pdf("Second"), stored());
+			assertEquals("The fingerprint is the one of the file.", 1, documents(OWN_FINGERPRINT).size());
+		}
+		assertEquals(1, documents("true").size());
+	}
+
+	private static final String OWN_FINGERPRINT =
+		"$d.get(`scriniarius:Document#fingerprint`) == scriniariusFingerprint($d.get(`scriniarius:Document#file`))";
+
+	private static String pdf(String text) {
+		return new String(FilingFixture.pdf(text), StandardCharsets.ISO_8859_1);
+	}
+
+	/** The content of the file of the only document. */
+	private static String stored() throws Exception {
+		HistoryUtils.updateSessionRevision();
+		BinaryData file = (BinaryData) FilingFixture.eval(FilingFixture.root(),
+			"all(`scriniarius:Document`).singleElement().get(`scriniarius:Document#file`)");
+		try (InputStream in = file.getStream()) {
+			return new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
+		}
+	}
+
 	/** The single area is not listed, its folders are; the address with the area answers as before. */
 	public void testSingleAreaIsNotListed() throws Exception {
 		String top = send(_readToken, "PROPFIND", BASE + "/", Map.of("Depth", "1"), "")._body.toString();
@@ -464,7 +508,8 @@ public class TestWebDavServlet extends BasicTestCase {
 			case "getPathInfo" -> path.isEmpty() ? null : path;
 			case "getHeader" -> headers.get(args[0]);
 			case "getContentLengthLong" -> Long.valueOf(content.length);
-			case "getContentType", "getSession", "getParameter", "getQueryString" -> null;
+			case "getContentType" -> headers.get("Content-Type");
+			case "getSession", "getParameter", "getQueryString" -> null;
 			case "getInputStream" -> stream(content);
 			case "getAttribute" -> attributes.get(args[0]);
 			case "setAttribute" -> attributes.put((String) args[0], args[1]);
