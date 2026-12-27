@@ -129,7 +129,7 @@ echo "deb [signed-by=/usr/share/keyrings/scriniarius-archive-keyring.gpg] $PAGE 
 sudo apt update
 sudo apt install scriniarius</pre>
 <p>An upgrade (<code>sudo apt upgrade</code>) stops the app, not Tomcat, backs up the database to
-<code>/var/lib/scriniarius/backup/</code> and deploys the new version.</p>
+<code>/var/lib/scriniarius/var/backup/</code> and deploys the new version.</p>
 </body>
 </html>
 END

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!-- The paths scriniarius.backup.config.xml needs and the engine has no alias for. -->
+<root>
+	<alias>
+		<!-- Set in /etc/scriniarius/context.xml. The engine reads it before there are aliases. -->
+		<entry name="%AUTOCONF_DIR%" value="${env:tl_autoconf_dir:%STORAGE_PATH%/autoconf}"/>
+	</alias>
+</root>

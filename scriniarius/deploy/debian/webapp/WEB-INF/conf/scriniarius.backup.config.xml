@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The nightly backup of the Debian package (deploy aspect debian, doc/debian.md "Backups"). The
+	application started from the sources has none.
+
+	Whoever copies the directory "var" of the data has everything Scriniarius needs: the files of the
+	larger documents are there anyway, and the task "Backup" puts an archive into var/backup with all that
+	is elsewhere, first of all a consistent copy of the open database. The secrets are part of it, since the
+	database does not open without its password: only the owner may read an archive. Getting "var" off the
+	machine is up to the backup of the host.
+
+	The files of the documents need no copy: each is written once under a name of its own, so those a
+	database refers to are there when they are copied after the archive was written. Only the task
+	"BlobGarbageCollectionTask" of the engine deletes any, those no revision in the database refers to. The
+	files of documents, also of deleted ones, are not among them, since their former revisions are kept. For
+	the others, the grace period has to be longer than the nightly backups are kept.
+
+	The task does not run between two and three o'clock, an hour that is missing or there twice when the
+	clocks change.
+-->
+<application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<services>
+		<config service-class="com.top_logic.util.sched.Scheduler">
+			<instance>
+				<tasks>
+					<task class="de.haumacher.scriniarius.backup.BackupTask"
+						name="Backup"
+						directory="%VAR_PATH%/backup"
+						keep="7"
+					>
+						<schedules>
+							<daily time-of-day="01:30"/>
+						</schedules>
+						<parts>
+							<part name="secrets"
+								path="%SECRETS_DIR%"
+							/>
+							<part name="autoconf"
+								path="%AUTOCONF_DIR%"
+							/>
+							<!-- The keys of the SFTP server, made when it is switched on. -->
+							<part name="sftp"
+								optional="true"
+								path="%STORAGE_PATH%/sftp"
+							/>
+							<part name="context.xml"
+								path="/etc/scriniarius/context.xml"
+							/>
+						</parts>
+					</task>
+					<task name="BlobGarbageCollectionTask"
+						grace-period="30d"
+					/>
+				</tasks>
+			</instance>
+		</config>
+	</services>
+</application>

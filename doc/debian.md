@@ -56,7 +56,7 @@ installs without deploying and says so.
 | `/etc/scriniarius/context.xml` | The settings: Tomcat's context `/scriniarius` with one `<Environment name="tl/...">` entry per setting and the valve of the reverse proxy. A conffile of the package (`root:root`, mode 0644), so it holds no secrets. |
 | `/etc/tomcat10/Catalina/localhost/scriniarius.xml` | A symbolic link to it, created by `postinst`. The link deploys the app. |
 | `/usr/lib/systemd/system/tomcat10.service.d/scriniarius.conf` | Write access to the data and the log from Tomcat's next start (`ReadWritePaths`); nothing else. |
-| `/var/lib/scriniarius` | The data (owner `tomcat`, mode 0750): the database `h2.mv.db`, the files of larger documents (`var/blobs/`; small ones are in the database), the search index (`var/tl-search/`), the backups of the upgrades (`backup/`), the keys of the SFTP server (`sftp/`, if it is switched on). |
+| `/var/lib/scriniarius` | The data (owner `tomcat`, mode 0750): the database `h2.mv.db`, the files of larger documents (`var/blobs/`; small ones are in the database), the search index (`var/tl-search/`), the backups (`var/backup/`, see [Backups](#backups)), the keys of the SFTP server (`sftp/`, if it is switched on). |
 | `/var/lib/scriniarius/secrets` | The secrets, one file per secret named as it (owner `tomcat`, mode 0600, the directory 0700; `tl_secrets_dir`): the generated password of the database `h2_passwd`, and those set on the page *Administration › System › Secrets*, used from the next request on. |
 | `/var/lib/scriniarius/autoconf` | What an administrator saves in the UI: the services changed in the service editor (`*.config.xml`) and the variables of the page *Configuration and environment* (`variables.properties`), owner `tomcat`, mode 0750. Set as `tl_autoconf_dir` in `context.xml`. Loaded after the configuration of the war, so it survives an upgrade and `dpkg-reconfigure`, and stays at a purge. |
 | `/var/log/scriniarius` | The logs of the app (owner `tomcat`, group `adm`, mode 2750 as Tomcat's own logs), see below. |
@@ -281,7 +281,7 @@ is read and filed there:
 
 The keys of the server are made at the first start with a port and kept in `/var/lib/scriniarius/sftp`,
 readable by `tomcat` only. A scanner that knows them refuses a server with other keys, so they stay at
-an upgrade and belong into the backup of the host. A key that cannot be read is not replaced: the log
+an upgrade and are part of the [nightly backup](#backups). A key that cannot be read is not replaced: the log
 names the file, and the server goes on with the others.
 
 An example with a scanner that has a profile for each button, such as the Brother ADS-4300N (**not tried
@@ -332,10 +332,13 @@ the database at its start:
    process holds `/var/lib/scriniarius/h2.mv.db` open (at most 5 minutes) and until Tomcat has
    removed its unpacked copy of the old war.
 2. It copies the database, gzip-compressed, to
-   `/var/lib/scriniarius/backup/h2-<old version>-<YYYYmmdd-HHMMSS>.mv.db.gz` (owner `tomcat`, mode 0640)
-   and keeps the newest five backups.
+   `/var/lib/scriniarius/var/backup/h2-<old version>-<YYYYmmdd-HHMMSS>.mv.db.gz` (owner `tomcat`, mode 0640)
+   and keeps the newest five of these. The nightly [backups](#backups) in the same directory have other
+   names and do not count.
 3. dpkg unpacks the new war; `postinst` creates the link again, and the running Tomcat deploys
-   the new version.
+   the new version. Former versions kept the backups in `/var/lib/scriniarius/backup`: `postinst` moves
+   them to `var/backup` and removes the old directory if it is empty then. A backup that cannot be moved
+   (disk full) stays where it is, a message says so, and the next upgrade tries it again.
 
 Documents that were waiting to be read or being read are read after the start; they need not be finished
 before the upgrade.
@@ -346,9 +349,8 @@ move that file away and run `dpkg-reconfigure scriniarius`.
 If the app does not stop in time, or the backup fails (disk full), the upgrade is aborted with the
 reason and the old version is deployed again (`postrm abort-upgrade` restores the descriptor as
 well). Stopping Tomcat (`systemctl stop tomcat10`) and repeating the upgrade then backs up the closed
-database without waiting. **Only the database is backed up, not the files of
-the documents** in `/var/lib/scriniarius/var/blobs`: include `/var/lib/scriniarius` in the backup of the
-host.
+database without waiting. **This backup has the database only**, to go back to the version before. It does
+not replace the [backup of the host](#backups).
 
 `dpkg-reconfigure scriniarius` stops the app and makes a backup in the same way; it counts among the
 five.
@@ -370,12 +372,98 @@ connected again: its former connection leads to a folder that no longer exists.
 
 ### Going back to a backup
 
+This is for a backup of an upgrade, on the machine it was made on. For a nightly one, see
+[Restoring](#restoring).
+
 Take the app away (`sudo rm /etc/tomcat10/Catalina/localhost/scriniarius.xml`, only the link), wait
 until it is undeployed (`/var/lib/tomcat10/webapps/scriniarius` is gone), restore the file
 (`gunzip -c <backup> > /var/lib/scriniarius/h2.mv.db`, owner `tomcat`), and create the link again with
 `sudo dpkg-reconfigure scriniarius`. Documents added after the backup are then unknown to the
 database. A backup is opened by the version named in its name (`apt install scriniarius=<version>`, as long
 as the repository still holds it) or a newer one.
+
+## Backups
+
+**Copy `/var/lib/scriniarius/var` to another machine every night**, with the backup of the host. It has
+everything that is needed to restore Scriniarius. Without such a copy, nothing protects you against a
+broken disk: the backups Scriniarius makes itself are on the same one.
+
+At 1:30 every night, while it goes on running, Scriniarius writes an archive to
+`/var/lib/scriniarius/var/backup/scriniarius-<version>-<YYYYmmdd-HHMMSS>.tar.gz` and keeps the last seven. It
+contains what is not in `var`:
+
+- `h2.mv.db`, a consistent copy of the database. **Never copy `/var/lib/scriniarius/h2.mv.db` itself** while
+  Scriniarius runs: such a copy may not open.
+- `secrets/`, with the password of the database, without which it does not open,
+- `autoconf/`, what was set in the UI,
+- `sftp/`, the keys of the SFTP server, if there are any,
+- `context.xml`, the settings of `/etc/scriniarius`.
+
+What to observe:
+
+- **Encrypt the backup of the host.** The archives contain the keys of the language models, all passwords and
+  the texts of the documents. On the server, only `tomcat` and `root` can read them.
+- **Start it after the archive is written**, at 3:00 for example. The files of the documents in `var/blobs` are
+  not in the archive. They are never changed, so a copy made later than the archive has all it refers to.
+  Documents added after the archive was written are missing after a restore.
+- `var/tl-search`, the search index, can be left out: Scriniarius builds it anew. `var/models`, the embedding
+  model, can be left out, too, if it can be downloaded again.
+- `var` may be a mount or a symbolic link to another file system. Then let the backup of the host follow it.
+  A link that leads out of `/var/lib/scriniarius` needs write access for Tomcat: name its target in a
+  drop-in of your own (`systemctl edit tomcat10`: `[Service]`, `ReadWritePaths=/path/to/target`) and restart
+  Tomcat.
+- An archive needs room for about twice the size of the database while it is written.
+- The night is skipped if Scriniarius does not run at 1:30.
+- The scheduler cancels a backup after 20 minutes (`max-tasktime` of the service *Scheduler*). Copying a
+  database of 350 MB took half a minute on a desktop computer.
+
+*Administration › System › Scheduler* shows when the task *Backup* ran last, and whether it failed. Its message
+names the archive and its size, or the reason of the failure, and `scriniarius.log` has the same. A failed backup
+leaves no archive and deletes no older one. The task can also be started there by hand.
+
+### Checking a backup
+
+As `root`, on the copy of the host's backup:
+
+```bash
+tar -tzf scriniarius-<version>-<time>.tar.gz   # lists the files; an error means that the archive is damaged
+```
+
+That it can be restored is only certain once you have done it: restore it on another machine or in a container
+as described below, sign in, and open a few documents. Do this once in a while.
+
+### Restoring
+
+On a new machine or on the same one, as `root`, with the copy of `var` in `/path/to/copy`:
+
+1. Install Scriniarius in the version of the archive's name, or a newer one. Then take the app away
+   (`rm /etc/tomcat10/Catalina/localhost/scriniarius.xml`, only the link), and wait until it is undeployed
+   (`/var/lib/tomcat10/webapps/scriniarius` is gone).
+2. Remove the new, empty database and put the copy of `var` and the content of the newest archive in place:
+
+   ```bash
+   cd /var/lib/scriniarius
+   rm -rf h2.mv.db var/tl-search
+   cp -a /path/to/copy/. var/
+   archive=$(ls -t var/backup/scriniarius-*.tar.gz | head -n 1)   # the newest, or another one
+   tar -xzf "$archive" --exclude=context.xml
+   tar -xzOf "$archive" context.xml > /etc/scriniarius/context.xml
+   chown -R tomcat:tomcat /var/lib/scriniarius/. var/.
+   ```
+
+3. Look through `/etc/scriniarius/context.xml` if the machine has another name or address (`tl_host`, the reverse
+   proxy), then start the app with `dpkg-reconfigure scriniarius`.
+
+The accounts, their passwords, the language model and all settings are those of the time of the archive. What
+was being read then is read again. The run that made the archive was not finished in it: the scheduler shows it
+as failed or not at all.
+
+### Files the engine deletes
+
+The engine deletes files in `var/blobs` that no revision of the database refers to, every night. The files of
+documents are not among them, not even those of deleted documents. For the others, the package has set the time a
+file is left alone at least to 30 days (`grace-period` of the task `BlobGarbageCollectionTask`), longer than
+the nightly backups are kept. If you keep more of them, raise it as well.
 
 ## Removing
 
@@ -386,7 +474,8 @@ as the repository still holds it) or a newer one.
 - `sudo apt purge scriniarius` also deletes the settings (`/etc/scriniarius`), the logs
   (`/var/log/scriniarius`) and all secrets but the password of the database.
 - **The data in `/var/lib/scriniarius` are never deleted by the package**: the database with its password
-  (`secrets/h2_passwd`), its backups, the documents and the settings of the UI (`autoconf`). A later
+  (`secrets/h2_passwd`), the backups, the documents and the settings of the UI (`autoconf`). The nightly
+  backups in `var/backup` contain all secrets, also those a purge deletes. A later
   installation uses the database again; the accounts keep their passwords. Delete the directory by hand
   to remove the data.
 
@@ -401,13 +490,14 @@ bin/build-deb.sh                         # target/scriniarius_<version>_all.deb
 
 The profile `debian` of `scriniarius/pom.xml` builds a war of its own: the deploy aspect
 `scriniarius/deploy/debian` selects the H2 connection pool (`db-h2.xml`) instead of the container's JNDI
-data source that the engine adds to every war (`tl.app.metaConfAddons.db`), leaves out the development
+data source that the engine adds to every war (`tl.app.metaConfAddons.db`), adds the nightly backup
+(`scriniarius.backup.config.xml`), leaves out the development
 settings of `deploy/local` (the database in `./tmp`, the developer's secrets folder, the debug
 switches, the dump of missing resources), brings the logging described above, and puts the H2 driver
 into `WEB-INF/lib`.
 
 `bin/build-deb.sh` refuses a war that is not the one of the profile (no H2 driver, another
-`metaConf.txt`, another log directory), a `context.xml` that is not well-formed, lacks a path or a
+`metaConf.txt`, no nightly backup, another log directory), a `context.xml` that is not well-formed, lacks a path or a
 variable of the app's configuration or holds a secret, and a war containing private data (`tmp/`,
 `local-conf/`, `local.conf.xml`, an H2 database file, a PDF outside the engine's own folders). The
 package contains the war, the systemd drop-in, the settings and the files of
@@ -496,7 +586,20 @@ Tomcat kept its process throughout, except where a restart is named.
 - **Repository**: built with a test key, signatures checked, read by `apt` with `signed-by`.
 - **nginx** with the shipped example: login page over HTTPS.
 
-Not verified: scanning with a real scanner under Tomcat's systemd restrictions, the inbox folder
+On 2026-12-27 with a package of the version 1.7.0-SNAPSHOT, in containers with Debian 13, invented documents and a
+stand-in for the language model:
+
+- **Upgrade from 1.6.0** with `var` as a symbolic link to another file system and five backups in the old
+  directory: they are moved, the newest five stay, the old directory is gone. With a dangling link and with a
+  full disk the upgrade is aborted and the old version runs again. A backup too large to be moved stays, with a
+  message, and is moved by a later `dpkg-reconfigure`.
+- **Nightly backup**, started on the page *Scheduler* while documents were being read. The page shows a successful
+  and a failed run with their messages.
+- **Restoring** from a copy of `var` alone in a container with another host name, with the commands above, with and
+  without `var/tl-search`: login as `root`, all 48 documents identical to the originals, the language model
+  still set, the waiting documents are read, the search index is built anew, the backup runs there.
+
+Not verified: a backup started by the clock at 1:30, the backup and the restore of a large archive, scanning with a real scanner under Tomcat's systemd restrictions, the inbox folder
 with the package, the Samba share and a scanner that stores into it, the SFTP port with the package and
 a scanner that stores over it (the SFTP server itself was tried with the client `sftp` of OpenSSH, with
 key and password), and the workflow on GitHub with the real signing key.
