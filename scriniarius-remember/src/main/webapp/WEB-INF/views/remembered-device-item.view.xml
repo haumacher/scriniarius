@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	One remembered device in the security tab of the settings dialog (settings-tabs.view.xml of this
+	module). Removing it asks for no proof of identity: it takes a way to sign in away and gives none.
+-->
+<view>
+	<channels>
+		<channel name="device"
+			type="remember:Device"
+		/>
+		<!-- One text, since a sentence split into several would read with gaps between its words. -->
+		<derived-channel name="usage"
+			expr="#('Remembered {0} · last used {1}'@en, 'Gemerkt {0} · zuletzt benutzt {1}'@de).fill(toString($device.get(`remember:Device#createdAt`)), toString($device.get(`remember:Device#lastUsed`)))"
+			inputs="device"
+			observed-types="remember:Device"
+		/>
+		<derived-channel name="name"
+			expr="$device.get(`remember:Device#name`)"
+			inputs="device"
+		/>
+	</channels>
+	<stack
+		align="center"
+		direction="row"
+		gap="compact"
+		justify="space-between"
+	>
+		<stack gap="compact">
+			<text input="name"/>
+			<text
+				input="usage"
+				tone="secondary"
+				variant="label"
+			/>
+		</stack>
+		<button appearance="ghost">
+			<action class="com.top_logic.layout.view.command.GenericViewCommand"
+				display="icon-only"
+				image="css:bi bi-trash"
+				inputs="device"
+			>
+				<label>
+					<en>Remove</en>
+					<de>Entfernen</de>
+				</label>
+				<confirm expr="#('Remove the device &quot;{0}&quot;? The next time, it asks for the login again.'@en, 'Das Gerät „{0}“ entfernen? Beim nächsten Mal fragt es wieder nach der Anmeldung.'@de).fill($device.get(`remember:Device#name`))"/>
+				<delete-object>
+					<commitMessage>
+						<en>Remembered device removed: {0}</en>
+						<de>Gemerktes Gerät entfernt: {0}</de>
+					</commitMessage>
+				</delete-object>
+			</action>
+		</button>
+	</stack>
+</view>

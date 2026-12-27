@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The devices on which users stay signed in.
+-->
+<model xmlns="http://www.top-logic.com/ns/dynamic-types/6.0">
+	<module name="remember">
+		<annotations>
+			<!-- What a device signs in with is not searched. -->
+			<fulltext-relevant value="false"/>
+		</annotations>
+		<types>
+			<!--
+				A browser that signs in its user without the login page. It is a part of the account
+				(tl.accounts:Person#rememberedDevices): deleting the account deletes its devices.
+
+				Only the login creates a device; nobody else may, see the access rights in
+				scriniarius-remember.conf.config.xml.
+			-->
+			<class name="Device">
+				<annotations>
+					<main-properties properties="name,createdAt,lastUsed"/>
+				</annotations>
+				<attributes>
+					<!-- The browser and the system it runs on, e.g. "Chrome, Android". -->
+					<property name="name"
+						mandatory="true"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+					<!-- Lower-case hex SHA-256 of the secret in the cookie of the browser, which is nowhere stored. -->
+					<property name="secretHash"
+						mandatory="true"
+						type="tl.core:Secret"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<property name="createdAt"
+						mandatory="true"
+						type="tl.core:DateTime"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+					<!-- When the device signed in its user last, at first when it was created. -->
+					<property name="lastUsed"
+						mandatory="true"
+						type="tl.core:DateTime"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</property>
+				</attributes>
+			</class>
+		</types>
+	</module>
+</model>

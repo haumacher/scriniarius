@@ -36,6 +36,7 @@ Bleibt ein Dokument im Eingang liegen, braucht es Sie: siehe [Ablage](doc:filing
 | die Dokumente als Dateien auf Ihrem Rechner sehen | [Dateimanager](doc:file-manager) |
 | Fragen zu Ihren Dokumenten stellen | [Albert](doc:albert) |
 | sich ohne Passwort anmelden | [Mit einem Passkey anmelden](doc:passkey) |
+| sich nicht jedes Mal anmelden | [Angemeldet bleiben](doc:stay-signed-in) |
 
 Das Fragezeichen oben öffnet diese Hilfe auf der Seite zu dem, was Sie gerade sehen. Hat ein Dialog eine eigene Hilfeseite,
 steht das Fragezeichen in seinem Titel.

@@ -35,6 +35,7 @@ A document that stays in the inbox needs you: see [Filing](doc:filing).
 | see the documents as files on your computer | [File manager](doc:file-manager) |
 | ask questions about your documents | [Albert](doc:albert) |
 | sign in without a password | [Signing in with a passkey](doc:passkey) |
+| not sign in every time | [Staying signed in](doc:stay-signed-in) |
 
 The question mark at the top opens this help on the page about what you see. If a dialog has a page of its
 own, the question mark is in the title of the dialog.

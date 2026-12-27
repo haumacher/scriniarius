@@ -75,6 +75,11 @@
 			<groupId>de.haumacher</groupId>
 			<artifactId>scriniarius-sftp</artifactId>
 		</dependency>
+		<!-- "Stay signed in on this device" on the login page. -->
+		<dependency>
+			<groupId>de.haumacher</groupId>
+			<artifactId>scriniarius-remember</artifactId>
+		</dependency>
 
 		<!-- Tests -->
 		<dependency>
