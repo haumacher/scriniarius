@@ -13,6 +13,9 @@
 			inputs="area"
 		/>
 		<channel name="noDossier"/>
+		<channel name="list"
+			init="'inbox'"
+		/>
 		<derived-channel name="rows"
 			expr="scriniariusInbox($area)"
 			inputs="area"
@@ -43,6 +46,10 @@
 					<bind
 						channel="rows"
 						to="rows"
+					/>
+					<bind
+						channel="list"
+						to="list"
 					/>
 					<bind
 						channel="selection"

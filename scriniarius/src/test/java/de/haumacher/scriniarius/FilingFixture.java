@@ -218,9 +218,14 @@ final class FilingFixture {
 	 *        The expression; a function, if arguments are given.
 	 */
 	static Object eval(Person account, String script, Object... arguments) {
+		return TLContextManager.inPersonContext(account, () -> evalHere(script, arguments));
+	}
+
+	/** As {@link #eval(Person, String, Object...)}, as the account and in the language of the current thread. */
+	static Object evalHere(String script, Object... arguments) {
 		QueryExecutor executor = compile(script);
-		return TLContextManager.inPersonContext(account, () -> PersistencyLayer.getKnowledgeBase()
-			.withoutModifications(() -> executor.executeWith(executor.context(), Args.some(arguments))));
+		return PersistencyLayer.getKnowledgeBase()
+			.withoutModifications(() -> executor.executeWith(executor.context(), Args.some(arguments)));
 	}
 
 	/**

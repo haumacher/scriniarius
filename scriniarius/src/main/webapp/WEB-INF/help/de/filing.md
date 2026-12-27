@@ -19,7 +19,8 @@ Ein Sprachmodell liest jedes neue Dokument. Dem, was darin steht, entnimmt es
 
 Gibt es noch keinen passenden Korrespondenten oder kein passendes Schlagwort, wird das Fehlende angelegt. Danach kommt das Dokument
 in jede [Akte](doc:dossiers) mit einem passenden [Kennzeichen](doc:dossiers#kennzeichen), etwa der Nummer eines Zählers oder eines
-Vertrags. Akten entstehen nie von selbst. Wie weit das Dokument ist, sagt die Spalte *Ablage*:
+Vertrags. Akten entstehen nie von selbst. Wie weit das Dokument ist, sagt die Spalte *Ablage*, auf dem Handy die rechte Seite
+seines Eintrags im Eingang:
 
 | Ablage | Was es bedeutet |
 |---|---|

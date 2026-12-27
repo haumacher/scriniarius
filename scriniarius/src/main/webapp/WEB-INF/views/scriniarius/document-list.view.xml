@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	A table of the documents in the "rows" channel, writing the selected one into the "selection"
-	channel, with the commands adding documents to the area in the "area" channel: scanning the page
+	A table of the documents in the "rows" channel, on a phone a list of entries (document-entries.view.xml),
+	writing the selected one into the "selection" channel, with the commands adding documents to the area
+	in the "area" channel: scanning the page
 	on the scanner or the stack in its feeder as a new document, scanning each sheet of the stack as a
 	document of its own, and uploading files. What acts on the selected document is offered at the
 	document itself. Each added document is pending, which has it read and filed in the background
@@ -15,6 +16,8 @@
 	<channels>
 		<channel name="area"/>
 		<channel name="rows"/>
+		<!-- What the page lists: 'inbox' or 'dossier', see document-entries.view.xml. -->
+		<channel name="list"/>
 		<channel name="selection"/>
 		<channel name="dossier"/>
 		<channel name="scanning"/>
@@ -269,29 +272,49 @@ entries: scriniariusDistinctNames($dossier.recursion(d -> $d.get(`scriniarius:Do
 			</generic-command>
 		</commands>
 		<job-status input="scanning"/>
-		<table
-			filter-bar="true"
-			fixed-columns="1"
-			inputs="rows"
-			observed-types="scriniarius:Document"
-			selection="selection"
-			types="scriniarius:Document"
-		>
-			<columns>
-				<column attribute="name"/>
-				<column attribute="documentDate"/>
-				<column attribute="kind"/>
-				<column attribute="correspondent"/>
-				<column attribute="dossiers"/>
-				<column attribute="amount"/>
-				<column attribute="filingState"/>
-				<column attribute="added"
-					sort="DESC"
-				/>
-			</columns>
-			<rows>$rows</rows>
-			<!-- Dropped on a dossier of dossiers.view.xml. -->
-			<drag kind="document"/>
-		</table>
+		<display-switch>
+			<regular>
+				<table
+					filter-bar="true"
+					fixed-columns="1"
+					inputs="rows"
+					observed-types="scriniarius:Document"
+					selection="selection"
+					types="scriniarius:Document"
+				>
+					<columns>
+						<column attribute="name"/>
+						<column attribute="documentDate"/>
+						<column attribute="kind"/>
+						<column attribute="correspondent"/>
+						<column attribute="dossiers"/>
+						<column attribute="amount"/>
+						<column attribute="filingState"/>
+						<column attribute="added"
+							sort="DESC"
+						/>
+					</columns>
+					<rows>$rows</rows>
+					<!-- Dropped on a dossier of dossiers.view.xml. -->
+					<drag kind="document"/>
+				</table>
+			</regular>
+			<compact>
+				<view-ref view="scriniarius/document-entries.view.xml">
+					<bind
+						channel="documents"
+						to="rows"
+					/>
+					<bind
+						channel="list"
+						to="list"
+					/>
+					<bind
+						channel="selection"
+						to="selection"
+					/>
+				</view-ref>
+			</compact>
+		</display-switch>
 	</panel>
 </view>

@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The documents in the "documents" channel on a phone, where a table would have to be scrolled sideways: one
+	entry for each, writing the selected one into the "selection" channel. The page says in the "list" channel
+	what it lists, which decides the order, the date and what stands at the right (scriniariusEntries):
+
+	- "inbox": the last added first, with the filing state at the right.
+	- "dossier": the last added first, with the amount at the right.
+	- "dates": by the next date, which stands in the second line in place of the date of the document.
+	- "search": in the order given. The page itself says when there are more hits.
+
+	The list draws all its entries, so it shows 200 at most.
+-->
+<view>
+	<channels>
+		<channel name="documents"/>
+		<channel name="list"/>
+		<channel name="selection"/>
+		<derived-channel name="more"
+			expr="$list != 'search' and $documents.size() > 200"
+			inputs="documents, list"
+		/>
+	</channels>
+	<stack gap="compact">
+		<visible-if
+			expr="$more"
+			input="more"
+		>
+			<inset inset-size="compact">
+				<text tone="helper">
+					<label>
+						<en>Only the first 200 documents are shown. To find the others, please use the page "Search".</en>
+						<de>Nur die ersten 200 Dokumente werden angezeigt. Die übrigen finden Sie über die Seite „Suche“.</de>
+					</label>
+				</text>
+			</inset>
+		</visible-if>
+		<!-- A list does not ask for the height left, as a table does. In a panel that fills it scrolls its entries, and what stands above stays in view. -->
+		<panel fill="true">
+			<!-- A line of the list sees its document only, no channel: the two lists differ in the date of the second line. -->
+			<switch input="list">
+				<case test="$list == 'dates'">
+					<data-list
+						observed-types="scriniarius:Document"
+						selection="selection"
+					>
+						<inputs>
+							<input channel="documents"/>
+							<input channel="list"/>
+						</inputs>
+						<empty-text>
+							<en>No documents.</en>
+							<de>Keine Dokumente.</de>
+						</empty-text>
+						<rows>documents -> list -> scriniariusEntries($documents, $list, 200)</rows>
+						<lines>
+							<line attribute="name"/>
+							<line value="d -> scriniariusEntryLine($d, $d.get(`scriniarius:Document#nextDate`))"/>
+						</lines>
+						<trailing value="d -> scriniariusAmount($d)"/>
+					</data-list>
+				</case>
+				<default>
+					<data-list
+						observed-types="scriniarius:Document"
+						selection="selection"
+					>
+						<inputs>
+							<input channel="documents"/>
+							<input channel="list"/>
+						</inputs>
+						<empty-text>
+							<en>No documents.</en>
+							<de>Keine Dokumente.</de>
+						</empty-text>
+						<rows>documents -> list -> scriniariusEntries($documents, $list, 200)</rows>
+						<lines>
+							<line attribute="name"/>
+							<line value="d -> scriniariusEntryLine($d, $d.get(`scriniarius:Document#documentDate`))"/>
+						</lines>
+						<trailing element-channel="document">
+							<switch input="list">
+								<case test="$list == 'inbox'">
+									<text
+										input="document"
+										value="$document.get(`scriniarius:Document#filingState`)"
+									/>
+								</case>
+								<default>
+									<text
+										input="document"
+										tone="secondary"
+										value="scriniariusAmount($document)"
+										variant="label"
+									/>
+								</default>
+							</switch>
+						</trailing>
+					</data-list>
+				</default>
+			</switch>
+		</panel>
+	</stack>
+</view>
