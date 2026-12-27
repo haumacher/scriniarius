@@ -69,7 +69,9 @@
 						types="scriniarius:Correspondent"
 					>
 						<columns>
-							<column attribute="name"/>
+							<column attribute="name"
+								sort="ASC"
+							/>
 							<column attribute="address"/>
 						</columns>
 						<rows>$area.get(`scriniarius:Area#correspondents`)</rows>
