@@ -207,7 +207,7 @@ with a token for changing it works on the archive:
 - A file put into the folder of a **dossier** becomes a document of that dossier. It is read and
   described, but stays where it was put.
 - Moving a document moves it to the other dossier; moved into the inbox, it is filed anew.
-  Copying it into a dossier puts the one document into both dossiers.
+  Copying it into a dossier puts the one document into both dossiers; within the same dossier it is refused.
 - Nothing is moved or copied to another area here: for a document, use *Move to another area* in the application.
 - Renaming a document changes its title, renaming a folder the name of the dossier. A new folder
   is a new dossier.

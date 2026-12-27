@@ -33,7 +33,7 @@ You need a token for changing.
 | Put a file into a dossier | It becomes a document of this dossier. It is read, but stays where you put it. |
 | Move a document to another dossier | It changes the dossier. |
 | Move a document to *Inbox* | It leaves its dossiers and is filed anew. |
-| Copy a document into a dossier | It is then in both dossiers. It is still one document, not two. |
+| Copy a document into a dossier | It is then in both dossiers. It is still one document, not two. Within the same dossier this is refused, since the archive holds each document only once. |
 | Rename a document | Its title changes. |
 | Create or rename a folder | You create or rename a dossier. |
 | Delete a document | If it is in other dossiers too, it only leaves this one. In its last dossier or in *Inbox* **it is deleted for good**. |

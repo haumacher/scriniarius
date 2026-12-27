@@ -495,6 +495,69 @@ public class TestWebDavServlet extends BasicTestCase {
 		assertEquals(1, documents("true").size());
 	}
 
+	/** A copy within the dossier is refused: deleting or saving it would hit the document itself. */
+	public void testCopyWithinDossier() throws Exception {
+		FilingFixture.dossiers(List.of("House", "Tax", "Car"));
+		HistoryUtils.updateSessionRevision();
+		String house = BASE + "/Archiv/dossiers/House";
+		String tax = BASE + "/Archiv/dossiers/Tax";
+		String content = pdf("Bill");
+		assertEquals(201, send(_writeToken, "PUT", house + "/Bill.pdf", Map.of(), content)._status);
+		FilingFixture.awaitRead();
+		FilingFixture.change(FilingFixture.root(), """
+			{
+			  area = scriniariusAreas().firstElement();
+			  tag = new(`scriniarius:Tag`)..set(`scriniarius:Tag#area`, $area)..set(`scriniarius:Tag#name`, "paid");
+			  all(`scriniarius:Document`).singleElement()..set(`scriniarius:Document#name`, "Bill")..set(`scriniarius:Document#tags`, [$tag]);
+			}""");
+		HistoryUtils.updateSessionRevision();
+		String document = house + "/" + fileName();
+
+		for (String copy : List.of(house + "/Bill.pdf.bak", house + "/Bill%202.pdf")) {
+			assertCopyRefused(document, copy);
+			assertEquals(404, send(_readToken, "GET", copy, Map.of(), "")._status);
+			assertEquals(404, send(_writeToken, "DELETE", copy, Map.of(), "")._status);
+			assertBill(content, "House");
+		}
+		send(_writeToken, "PUT", house + "/Bill%202.pdf", Map.of(), pdf("Other"));
+		FilingFixture.awaitRead();
+		assertEquals("What is saved under the name of the copy does not reach the document.", 1,
+			documents("$d.get(`scriniarius:Document#name`) == 'Bill' && $d.get(`scriniarius:Document#tags`).size() == 1").size());
+		FilingFixture.change(FilingFixture.root(),
+			"all(`scriniarius:Document`).filter(d -> $d.get(`scriniarius:Document#name`) != 'Bill').foreach(d -> $d.delete())");
+		HistoryUtils.updateSessionRevision();
+		assertBill(content, "House");
+
+		// Into another dossier it is the same document, which only leaves that one when it is deleted there.
+		assertEquals(201, send(_writeToken, "COPY", document, Map.of("Destination", "http://localhost" + tax + "/Bill.pdf"), "")._status);
+		assertBill(content, "House", "Tax");
+		assertCopyRefused(document, tax + "/Bill%203.pdf");
+		assertCopyRefused(tax + "/Bill.pdf", house + "/Bill%203.pdf");
+		assertEquals(204, send(_writeToken, "DELETE", tax + "/Bill.pdf", Map.of(), "")._status);
+		assertBill(content, "House");
+	}
+
+	private void assertCopyRefused(String document, String copy) throws Exception {
+		_log.clear();
+		Answer answer = send(_writeToken, "COPY", document, Map.of("Destination", "http://localhost" + copy), "");
+		assertEquals(403, answer._status);
+		assertEquals("The document is already in this dossier.", answer._body.toString());
+		assertLogged("COPY " + document + ": The document is already in this dossier.");
+	}
+
+	/** How the only document is called in an address. */
+	private String fileName() {
+		return URLEncoder.encode((String) FilingFixture.eval(_anna, "scriniariusDownloadName(all(`scriniarius:Document`).singleElement())"),
+			StandardCharsets.UTF_8).replace("+", "%20");
+	}
+
+	private static void assertBill(String content, String... dossiers) throws Exception {
+		assertEquals(content, stored());
+		assertEquals(List.of(dossiers), FilingFixture.eval(FilingFixture.root(),
+			"all(`scriniarius:Document`).singleElement().get(`scriniarius:Document#dossiers`).map(d -> label($d)).sort()"));
+		assertEquals(1, documents("$d.get(`scriniarius:Document#tags`).size() == 1").size());
+	}
+
 	private void assertForbidden(String method, String uri, Map<String, String> headers) throws Exception {
 		Answer answer = send(_writeToken, method, uri, headers, "");
 		assertEquals(method, 403, answer._status);
