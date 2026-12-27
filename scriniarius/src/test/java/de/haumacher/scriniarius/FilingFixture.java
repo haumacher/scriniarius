@@ -62,6 +62,7 @@ import com.top_logic.util.TLContextManager;
 import com.top_logic.util.model.ModelService;
 
 import de.haumacher.scriniarius.filing.ReadingService;
+import de.haumacher.scriniarius.filing.TextService;
 
 /**
  * What the tests of the filing share: the services they run on, accounts, an
@@ -143,20 +144,38 @@ final class FilingFixture {
 
 	/** As an application starts its services: only then the reading begins. */
 	static void startReading() throws Exception {
-		if (!ReadingService.Module.INSTANCE.isActive()) {
-			ModuleUtil.INSTANCE.startUp(ReadingService.Module.INSTANCE);
+		start(ReadingService.Module.INSTANCE);
+	}
+
+	/** As {@link #startReading()}, for the texts of the files. */
+	static void startTexts() throws Exception {
+		start(TextService.Module.INSTANCE);
+	}
+
+	private static void start(BasicRuntimeModule<?> module) throws Exception {
+		if (!module.isActive()) {
+			ModuleUtil.INSTANCE.startUp(module);
 		}
-		ModuleUtil.INSTANCE.startApplicationServices(List.of(ReadingService.Module.INSTANCE));
+		ModuleUtil.INSTANCE.startApplicationServices(List.of(module));
 		ModuleUtil.INSTANCE.setApplicationServices(null);
 	}
 
 	/** Stops the reading and waits for the end of its thread. */
 	static void stopReading() throws InterruptedException {
-		if (ReadingService.Module.INSTANCE.isActive()) {
-			ModuleUtil.INSTANCE.shutDown(ReadingService.Module.INSTANCE);
+		stop(ReadingService.Module.INSTANCE, ReadingService.THREAD);
+	}
+
+	/** As {@link #stopReading()}, for the texts of the files. */
+	static void stopTexts() throws InterruptedException {
+		stop(TextService.Module.INSTANCE, TextService.TEXT_THREAD, TextService.RECOGNITION_THREAD);
+	}
+
+	private static void stop(BasicRuntimeModule<?> module, String... threads) throws InterruptedException {
+		if (module.isActive()) {
+			ModuleUtil.INSTANCE.shutDown(module);
 		}
 		for (Thread thread : Thread.getAllStackTraces().keySet()) {
-			if (thread.getName().equals(ReadingService.THREAD)) {
+			if (List.of(threads).contains(thread.getName())) {
 				thread.join(20_000);
 				TestCase.assertFalse("The thread has ended.", thread.isAlive());
 			}

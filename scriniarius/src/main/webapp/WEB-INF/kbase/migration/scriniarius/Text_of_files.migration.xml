@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The text of the files, by which a document is found without a language model: what a PDF contains,
+	what was recognized in a scan, and what is still to be done. The documents that are there are caught
+	up in the background.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Text_of_files"
+		module="scriniarius"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_27736_Upgrade_layout"
+			module="tl-monitoring"
+		/>
+		<dependency name="Ticket_30712_delete_reindexing"
+			module="tl-layout-view"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-auth-pac4j"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-core"
+		/>
+		<dependency name="Remembered_devices"
+			module="scriniarius-remember"
+		/>
+		<dependency name="Mailboxes"
+			module="scriniarius-mail"
+		/>
+		<dependency name="Access_of_scanner"
+			module="scriniarius-sftp"
+		/>
+		<dependency name="Ticket_30367_remove_agent_access_tokens"
+			module="tl-layout-view-agent"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-a2a"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-mcp-server"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-views"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-passkey"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-selfservice"
+		/>
+		<dependency name="Electronic_invoices"
+			module="scriniarius"
+		/>
+	</dependencies>
+	<added-dependencies>
+		<module name="scriniarius-mail"/>
+	</added-dependencies>
+	<processors>
+		<create-enumeration name="scriniarius:TextState"/>
+		<create-classifier name="scriniarius:TextState#pending"/>
+		<create-classifier name="scriniarius:TextState#known"/>
+		<create-classifier name="scriniarius:TextState#scan"/>
+		<create-property name="scriniarius:Document#fileText"
+			type="tl.core:Text"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<reorder-part name="scriniarius:Document#fileText"
+			before="filingState"
+		/>
+		<create-property name="scriniarius:Document#recognizedText"
+			type="tl.core:Text"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<reorder-part name="scriniarius:Document#recognizedText"
+			before="filingState"
+		/>
+		<create-reference name="scriniarius:Document#textState"
+			type="scriniarius:TextState"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-reference>
+		<reorder-part name="scriniarius:Document#textState"
+			before="filingState"
+		/>
+	</processors>
+	<startup-actions>
+		<!--
+			Queues every document for the TextService. What a language model has read needs only the text its
+			file contains. A repetition leaves alone what is queued or done.
+		-->
+		<migration-script>
+			<script><![CDATA[all(`scriniarius:Document`)
+  .filter(document -> $document.get(`scriniarius:Document#textState`) == null
+    && $document.get(`scriniarius:Document#fileText`) == null
+    && $document.get(`scriniarius:Document#recognizedText`) == null
+    && $document.get(`scriniarius:Document#file`) != null)
+  .foreach(document -> $document.set(`scriniarius:Document#textState`,
+    if($document.get(`scriniarius:Document#fullText`) == null, `scriniarius:TextState#pending`, `scriniarius:TextState#known`)))]]></script>
+		</migration-script>
+	</startup-actions>
+</migration>

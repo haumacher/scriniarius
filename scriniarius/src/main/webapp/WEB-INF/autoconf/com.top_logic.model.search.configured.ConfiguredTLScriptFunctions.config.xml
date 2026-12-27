@@ -628,6 +628,70 @@
 }]]></implementation>
 					</configured-script>
 
+					<configured-script name="scriniariusFileChanged">
+						<label>
+							<en>Have the text of a changed file taken</en>
+							<de>Text einer geänderten Datei übernehmen lassen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Forgets the text of the former file of a document (<code>Document#fileText</code>, <code>Document#recognizedText</code>) and has the application take that of the file it has now, in the background. What the language model has read stays.</p>]]></en>
+							<de><![CDATA[<p>Vergisst den Text der bisherigen Datei eines Dokuments (<code>Document#fileText</code>, <code>Document#recognizedText</code>) und lässt die Anwendung im Hintergrund den der Datei übernehmen, die es nun hat. Was das Sprachmodell gelesen hat, bleibt.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  $document.set(`scriniarius:Document#fileText`, null);
+  $document.set(`scriniarius:Document#recognizedText`, null);
+  $document.set(`scriniarius:Document#textState`,
+    if($document.get(`scriniarius:Document#file`) == null, null, `scriniarius:TextState#pending`));
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusFileRead">
+						<label>
+							<en>Note that the file of a document was read</en>
+							<de>Vermerken, dass die Datei eines Dokuments gelesen ist</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Removes the recognized text of a document (<code>Document#recognizedText</code>), since the language model has read its file, and lets none be recognized any more. The text the file contains stays. Does nothing, if the document has another file meanwhile.</p>]]></en>
+							<de><![CDATA[<p>Entfernt den erkannten Text eines Dokuments (<code>Document#recognizedText</code>), da das Sprachmodell seine Datei gelesen hat, und lässt keinen mehr erkennen. Der Text, den die Datei enthält, bleibt. Tut nichts, wenn das Dokument inzwischen eine andere Datei hat.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+							<parameter name="file"
+								type="tl.core:Binary"
+							>
+								<description>
+									<en>The file that was read.</en>
+									<de>Die gelesene Datei.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[if($file != null && $document.get(`scriniarius:Document#file`) == $file, {
+  $document.set(`scriniarius:Document#recognizedText`, null);
+  state = $document.get(`scriniarius:Document#textState`);
+  if($state == `scriniarius:TextState#pending`, $document.set(`scriniarius:Document#textState`, `scriniarius:TextState#known`));
+  if($state == `scriniarius:TextState#scan`, $document.set(`scriniarius:Document#textState`, null));
+})]]></implementation>
+					</configured-script>
+
 					<configured-script name="scriniariusPagesSave">
 						<label>
 							<en>Store arranged pages</en>
@@ -1684,6 +1748,7 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 						</parameters>
 						<implementation><![CDATA[{
   area = $document.get(`scriniarius:Document#area`);
+  file = $document.get(`scriniarius:Document#file`);
   try({
     invoice = scriniariusInvoiceValues($document);
     description = scriniariusWithInvoice(scriniariusDescribe($document), $invoice);
@@ -1709,6 +1774,7 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
       "summary": $description["summary"],
       "text": $description["text"],
       "invoice": $invoice != null,
+      "file": $file,
       "hint": if($unread.isEmpty(), null, $unread.join(", "))
     };
   }, message -> { "area": $area, "error": toString($message), "tooLarge": scriniariusIsTooLarge($message) });
@@ -2425,6 +2491,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
   $document.set(`scriniarius:Document#keepUntil`, $day($reading["keepUntil"]));
   $document.set(`scriniarius:Document#summary`, $reading["summary"]);
   $document.set(`scriniarius:Document#fullText`, $reading["text"]);
+  /* A reading from the stored text names no file. */
+  scriniariusFileRead($document, $reading["file"]);
   /* A reading from the stored text has no such entry: the numbers stay, also those a person has corrected.
      A document without any number is read, too; the empty list equals null. */
   if($reading.keySet().containsElement("numbers"), scriniariusStoreNumbers($document, $reading["numbers"]));

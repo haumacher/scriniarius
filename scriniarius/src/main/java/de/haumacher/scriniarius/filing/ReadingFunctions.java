@@ -51,7 +51,7 @@ public class ReadingFunctions extends TLScriptFunctions {
 		result.put("document", DocumentQueries.discoverable(reading).stream().findFirst().orElse(null));
 		result.put("waiting",
 			Integer.valueOf(DocumentQueries.discoverable(DocumentQueries.inState(ReadingService.PENDING)).size()));
-		TLObject archive = ReadingService.archive();
+		TLObject archive = Archive.root();
 		result.put("halted", Boolean.valueOf(Boolean.TRUE.equals(archive.tValueByName(ReadingService.HALTED))));
 		result.put("problem", archive.tValueByName(ReadingService.PROBLEM));
 		result.put("conversionProblem", archive.tValueByName(ReadingService.CONVERSION_PROBLEM));

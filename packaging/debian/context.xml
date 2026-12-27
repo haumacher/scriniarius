@@ -69,6 +69,12 @@
 	<Environment name="tl/tl_scriniarius_ai_max_output_tokens" value="32000" type="java.lang.String" override="false"/>
 	-->
 
+	<!-- The languages and scripts Tesseract recognizes in scans while no language model reads them, joined by "+",
+	     e.g. Latin+Greek (doc/debian.md, "Text recognition"). The value is the default. -->
+	<!--
+	<Environment name="tl/tl_scriniarius_text_recognition_languages" value="Latin" type="java.lang.String" override="false"/>
+	-->
+
 	<!-- The directory whose files become documents, for scanners that store into a network folder: what
 	     is put into its subfolder named like an area goes to the inbox of that area.
 	     Create the directory first (doc/debian.md, "Scanning"). Default: none. -->

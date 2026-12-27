@@ -3,15 +3,10 @@
  */
 package de.haumacher.scriniarius.office;
 
-import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -21,10 +16,11 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import com.top_logic.basic.Logger;
-import com.top_logic.basic.io.FileUtilities;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.basic.util.ResKey;
+
+import de.haumacher.scriniarius.program.ProgramDirectory;
 
 /**
  * Turns office files into PDF files with LibreOffice.
@@ -38,8 +34,7 @@ import com.top_logic.basic.util.ResKey;
  * <li>The program gets a {@link CleanCopy} of the file.</li>
  * <li>Its settings switch off macros, linked content and the network, see
  * {@link #SETTINGS}.</li>
- * <li>It gets none of the environment of the application, which may hold secrets.</li>
- * <li>Its time, its memory and the size of the files it writes are limited.</li>
+ * <li>It runs with the limits of a {@link ProgramDirectory}.</li>
  * </ul>
  */
 public class OfficeConverter {
@@ -47,23 +42,11 @@ public class OfficeConverter {
 	/** What the names of the directories begin with. */
 	static final String DIRECTORY_PREFIX = "scriniarius-office-";
 
-	/** After what time a directory is a leftover of an application that was killed. */
-	private static final long LEFTOVER_MILLIS = TimeUnit.DAYS.toMillis(1);
-
 	/** The memory the program may reserve, in kilobytes. It uses far less, a small file about 250 MB. */
 	private static final long MAX_MEMORY_KB = 6L * 1024 * 1024;
 
 	/** How long LibreOffice may take for a file with a single word. */
 	private static final long PROBE_MILLIS = TimeUnit.SECONDS.toMillis(60);
-
-	/** How much of what the program prints goes to the log. */
-	private static final int MAX_OUTPUT = 2000;
-
-	/**
-	 * Sets the limits, which the program and all it starts inherit, and becomes the program. The size
-	 * of a file is given in blocks of 512 bytes.
-	 */
-	private static final String LIMITED = "ulimit -c 0; ulimit -f \"$1\" && ulimit -v \"$2\" && shift 2 && exec \"$@\"";
 
 	private static final String SCRIPTING = "/org.openoffice.Office.Common/Security/Scripting";
 
@@ -116,27 +99,6 @@ public class OfficeConverter {
 		_timeLimit = timeLimit;
 		_maxResultSize = maxResultSize;
 		_language = language;
-	}
-
-	/**
-	 * Where the program is, <code>null</code> if it is missing.
-	 *
-	 * @param name
-	 *        See {@link OfficeConfig#getProgram()}.
-	 */
-	static Path program(String name) {
-		if (name.indexOf('/') >= 0) {
-			Path program = Path.of(name);
-			return Files.isExecutable(program) ? program : null;
-		}
-		String path = System.getenv("PATH");
-		for (String directory : (path == null ? "/usr/bin" : path).split(File.pathSeparator)) {
-			Path program = Path.of(directory, name);
-			if (Files.isRegularFile(program) && Files.isExecutable(program)) {
-				return program;
-			}
-		}
-		return null;
 	}
 
 	/**
@@ -272,132 +234,46 @@ public class OfficeConverter {
 
 	private byte[] run(OfficeType type, long timeLimit, Input input)
 			throws OfficeFailure, ProgramFailure, IOException, InterruptedException {
-		Path program = program(_program);
+		Path program = ProgramDirectory.program(_program);
 		if (program == null) {
 			throw OfficeFailure.ofServer(I18NConstants.PROBLEM_MISSING, null);
 		}
-		deleteLeftovers();
-		// Readable for the account of the application only.
-		Path directory = Files.createTempDirectory(DIRECTORY_PREFIX);
-		try {
+		try (ProgramDirectory work = new ProgramDirectory(DIRECTORY_PREFIX)) {
+			Path directory = work.path();
 			Path file = input.write(directory);
 			Path settings = Files.createDirectories(directory.resolve("profile/user"));
 			Files.writeString(settings.resolve("registrymodifications.xcu"), settings());
 			Path result = Files.createDirectory(directory.resolve("result"));
-			Files.createDirectory(directory.resolve("tmp"));
 
-			run(command(program, type, directory, result, file), directory, timeLimit);
+			if (work.run(command(program, type, directory, result, file), Map.of("SAL_USE_VCLPLUGIN", "svp"),
+				_maxResultSize, MAX_MEMORY_KB, timeLimit).isEmpty()) {
+				throw new ProgramFailure(I18NConstants.ERROR_TOO_SLOW__SECONDS.fill(Long.valueOf(timeLimit / 1000)),
+					"It took longer than " + timeLimit + " ms. " + work.printed());
+			}
 
 			Path pdf = result.resolve(pdfName(file.getFileName().toString()));
 			if (!Files.isRegularFile(pdf) || Files.size(pdf) == 0) {
-				throw new ProgramFailure(I18NConstants.ERROR_DAMAGED, "There is no result. " + printed(directory));
+				throw new ProgramFailure(I18NConstants.ERROR_DAMAGED, "There is no result. " + work.printed());
 			}
 			if (Files.size(pdf) > _maxResultSize) {
 				throw OfficeFailure.ofFile(I18NConstants.ERROR_TOO_LARGE, null);
 			}
 			byte[] content = Files.readAllBytes(pdf);
 			if (!OfficeType.startsWith(content, OfficeType.PDF_START)) {
-				throw new ProgramFailure(I18NConstants.ERROR_DAMAGED, "The result is no PDF file. " + printed(directory));
+				throw new ProgramFailure(I18NConstants.ERROR_DAMAGED, "The result is no PDF file. " + work.printed());
 			}
 			return content;
-		} finally {
-			FileUtilities.deleteR(directory.toFile());
-			if (Files.exists(directory)) {
-				Logger.error("The directory '" + directory + "' could not be deleted.", OfficeConverter.class);
-			}
 		}
 	}
 
-	private List<String> command(Path program, OfficeType type, Path directory, Path result, Path file) {
-		List<String> command = new ArrayList<>(List.of("/bin/sh", "-c", LIMITED, "sh",
-			// One block more tells that the result is too large.
-			String.valueOf(_maxResultSize / 512 + 1), String.valueOf(MAX_MEMORY_KB)));
-		command.addAll(List.of(program.toString(),
+	private static List<String> command(Path program, OfficeType type, Path directory, Path result, Path file) {
+		return List.of(program.toString(),
 			"-env:UserInstallation=" + directory.resolve("profile").toUri(),
 			"--headless", "--norestore", "--nolockcheck",
 			"--infilter=" + type.filter(),
 			"--convert-to", "pdf",
 			"--outdir", result.toString(),
-			file.toString()));
-		return command;
-	}
-
-	private static void run(List<String> command, Path directory, long timeLimit)
-			throws ProgramFailure, IOException, InterruptedException {
-		ProcessBuilder builder = new ProcessBuilder(command)
-			.directory(directory.toFile())
-			.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")))
-			.redirectErrorStream(true)
-			// A file takes all that is printed, up to the limit.
-			.redirectOutput(output(directory).toFile());
-		Map<String, String> environment = builder.environment();
-		environment.clear();
-		environment.put("PATH", "/usr/local/bin:/usr/bin:/bin");
-		environment.put("HOME", directory.toString());
-		environment.put("TMPDIR", directory.resolve("tmp").toString());
-		environment.put("LANG", "C.UTF-8");
-		environment.put("SAL_USE_VCLPLUGIN", "svp");
-
-		Process process = builder.start();
-		try {
-			if (!process.waitFor(timeLimit, TimeUnit.MILLISECONDS)) {
-				throw new ProgramFailure(I18NConstants.ERROR_TOO_SLOW__SECONDS.fill(Long.valueOf(timeLimit / 1000)),
-					"It took longer than " + timeLimit + " ms. " + printed(directory));
-			}
-		} finally {
-			end(process, directory);
-		}
-	}
-
-	/**
-	 * Ends the program and whatever it has started, also what is no longer its child since the
-	 * process in between is gone: everything the directory is named in the arguments of.
-	 */
-	private static void end(Process process, Path directory) {
-		List<ProcessHandle> started = new ArrayList<>(process.descendants().toList());
-		started.add(process.toHandle());
-		started.forEach(ProcessHandle::destroyForcibly);
-		String name = directory.getFileName().toString();
-		boolean interrupted = false;
-		for (int attempt = 0; attempt < 100; attempt++) {
-			List<ProcessHandle> left = ProcessHandle.allProcesses()
-				.filter(handle -> handle.info().commandLine().filter(line -> line.contains(name)).isPresent()).toList();
-			if (left.isEmpty() && !process.isAlive()) {
-				break;
-			}
-			left.forEach(ProcessHandle::destroyForcibly);
-			try {
-				Thread.sleep(20);
-			} catch (InterruptedException ex) {
-				interrupted = true;
-			}
-		}
-		if (interrupted) {
-			Thread.currentThread().interrupt();
-		}
-	}
-
-	private static Path output(Path directory) {
-		return directory.resolve("output");
-	}
-
-	private static String printed(Path directory) throws IOException {
-		try (InputStream in = Files.newInputStream(output(directory))) {
-			return new String(in.readNBytes(MAX_OUTPUT), StandardCharsets.UTF_8).replaceAll("\\s+", " ").strip();
-		}
-	}
-
-	/** Deletes what an application left that was killed while the program was running. */
-	private static void deleteLeftovers() throws IOException {
-		long before = System.currentTimeMillis() - LEFTOVER_MILLIS;
-		try (DirectoryStream<Path> directories =
-			Files.newDirectoryStream(Path.of(System.getProperty("java.io.tmpdir")), DIRECTORY_PREFIX + "*")) {
-			for (Path directory : directories) {
-				if (Files.isDirectory(directory) && Files.getLastModifiedTime(directory).toMillis() < before) {
-					FileUtilities.deleteR(directory.toFile());
-				}
-			}
-		}
+			file.toString());
 	}
 
 	private String settings() {

@@ -40,7 +40,7 @@ import org.apache.pdfbox.rendering.PageDrawer;
 import org.apache.pdfbox.rendering.PageDrawerParameters;
 
 /**
- * Draws the pages of a PDF small, within bounds of the memory it takes.
+ * Draws the pages of a PDF, within bounds of the memory it takes.
  *
  * <p>
  * The PDF may come from anybody, and a few bytes of it may unpack to gigabytes. PDFBox unpacks a
@@ -63,6 +63,9 @@ final class PageRenderer extends PDFRenderer {
 
 	private long _unpacked;
 
+	/** When to give up a page, by {@link System#nanoTime()}; <code>null</code> for no limit. */
+	private Long _deadline;
+
 	PageRenderer(PDDocument document) {
 		super(document);
 		// A large picture is reduced while it is read.
@@ -72,6 +75,31 @@ final class PageRenderer extends PDFRenderer {
 	/** The page upright as a viewer shows it, its longer side as given. */
 	BufferedImage draw(int index, int side) throws IOException {
 		PDPage page = document.getPage(index);
+		check(page);
+		PDRectangle size = page.getCropBox();
+		return renderImage(index, side / Math.max(size.getWidth(), size.getHeight()), ImageType.RGB);
+	}
+
+	/**
+	 * The page upright in shades of gray.
+	 *
+	 * @param dpi
+	 *        The resolution.
+	 * @param deadline
+	 *        When to give up, by {@link System#nanoTime()}.
+	 */
+	BufferedImage drawGray(int index, float dpi, long deadline) throws IOException {
+		check(document.getPage(index));
+		_deadline = Long.valueOf(deadline);
+		try {
+			return renderImage(index, dpi / 72, ImageType.GRAY);
+		} finally {
+			_deadline = null;
+		}
+	}
+
+	/** Fails if the page exceeds a bound. */
+	void check(PDPage page) throws IOException {
 		try {
 			check(page.getCOSObject());
 		} catch (IOException | RuntimeException ex) {
@@ -79,8 +107,6 @@ final class PageRenderer extends PDFRenderer {
 			_checked.clear();
 			throw ex;
 		}
-		PDRectangle size = page.getCropBox();
-		return renderImage(index, side / Math.max(size.getWidth(), size.getHeight()), ImageType.RGB);
 	}
 
 	/** Unpacks what the page consists of, except for pictures: these are checked when they are drawn. */
@@ -223,6 +249,9 @@ final class PageRenderer extends PDFRenderer {
 
 			@Override
 			protected void processOperator(Operator operator, List<COSBase> operands) throws IOException {
+				if (_deadline != null) {
+					OutOfTime.check(_deadline.longValue());
+				}
 				if (OperatorName.BEGIN_INLINE_IMAGE.equals(operator.getName()) && operator.getImageData() != null) {
 					checkPicture(operator.getImageParameters(), new ByteArrayInputStream(operator.getImageData()));
 				}

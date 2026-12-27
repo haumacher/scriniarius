@@ -189,6 +189,15 @@
 				</classifier>
 			</enum>
 
+			<enum name="TextState">
+				<!-- The text of the file is to be taken. No model has read this file. -->
+				<classifier name="pending"/>
+				<!-- The text of the file is to be taken. The model has read this file: nothing is to be recognized. -->
+				<classifier name="known"/>
+				<!-- The file has pages without text, and no model has read it. -->
+				<classifier name="scan"/>
+			</enum>
+
 			<!--
 				A matter that documents belong to: a contract, a project, a tax year, a building.
 				Dossiers form a tree within an area; one without parent is a top dossier.
@@ -530,8 +539,8 @@
 				A scanned or uploaded paper. A document in no dossier is in the inbox. The filing fills
 				the describing attributes from the content of the file.
 
-				The search leaves out the file, whose text is in fullText, and the dossiers: a search for a
-				dossier finds the dossier, not every document in it.
+				The search leaves out the file, whose text is in fullText, fileText and recognizedText, and the
+				dossiers: a search for a dossier finds the dossier, not every document in it.
 			-->
 			<class name="Document">
 				<annotations>
@@ -542,6 +551,10 @@
 						<script>
 							<created><![CDATA[document -> if($document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`,
   $document.set(`scriniarius:Document#queuedAt`, now()))]]></created>
+						</script>
+						<!-- Nor does the one of the file. -->
+						<script>
+							<created><![CDATA[document -> scriniariusFileChanged($document)]]></created>
 						</script>
 					</lifecycle-handlers>
 					<main-properties properties="name,documentDate,kind,correspondent,dossiers"/>
@@ -577,6 +590,7 @@
 									<changed><![CDATA[document -> attribute -> before -> now -> {
   if($now != null && scriniariusNeedsPdf($now), scriniariusReplaceFile($document, $now));
   scriniariusCheckInvoiceData($document);
+  scriniariusFileChanged($document);
 }]]></changed>
 								</handler>
 							</change-handlers>
@@ -596,7 +610,10 @@
 						<annotations>
 							<change-handlers>
 								<handler without-security="true">
-									<changed><![CDATA[document -> attribute -> before -> now -> if($now != null, scriniariusReplaceFile($document, $now), {
+									<changed><![CDATA[document -> attribute -> before -> now -> if($now != null, {
+  scriniariusReplaceFile($document, $now);
+  scriniariusFileChanged($document);
+}, {
   file = $document.get(`scriniarius:Document#file`);
   $document.set(`scriniarius:Document#fingerprint`, if($file == null, null, scriniariusFingerprint($file)));
   scriniariusCheckInvoiceData($document);
@@ -863,6 +880,35 @@
 							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
 						</annotations>
 					</property>
+					<!--
+						The text a PDF file contains, all of it, and the text a program has recognized on the pages that
+						contain none, while no model has read them. Both are for the search only: every value of the
+						document comes from fullText, what the model has read. The TextService sets them.
+					-->
+					<property name="fileText"
+						type="tl.core:Text"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<property name="recognizedText"
+						type="tl.core:Text"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- What is still to be done for the two, empty if nothing. See scriniariusFileChanged. -->
+					<reference name="textState"
+						kind="forwards"
+						type="TextState"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
 					<reference name="filingState"
 						kind="forwards"
 						type="FilingState"

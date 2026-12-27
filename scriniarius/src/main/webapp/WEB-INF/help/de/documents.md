@@ -22,6 +22,16 @@ Tippen Sie ein paar Wörter ein, zum Beispiel `Heizöl 2025`. Die Treffer ersche
 
 Ein Dokument, das Sie gerade erst hinzugefügt oder geändert haben, wird nach ein paar Sekunden gefunden.
 
+### Was von einem neuen Dokument gefunden wird
+
+- **Eine PDF-Datei mit Text,** etwa eine Rechnung aus einer E-Mail, wird sofort über jedes Wort darin gefunden, auch bevor sie
+  gelesen ist und auch wenn kein Sprachmodell antwortet.
+- **Ein Scan oder ein Foto** ist ein Bild. Es wird über seinen Text gefunden, sobald das Sprachmodell es gelesen hat. Antwortet dieses
+  nicht oder ist das Lesen des Dokuments fehlgeschlagen, erkennt Scriniarius den Text selbst, wenn Ihr Administrator es
+  eingerichtet hat. Das dauert ein paar Sekunden je Seite und ist ungenauer: Ein Wort kann fehlen oder falsch geschrieben sein.
+
+Dieser Text dient nur der Suche. Titel, Datum, Betrag und Akte kommen vom Sprachmodell oder von Ihnen.
+
 ## Ein Dokument ansehen und berichtigen
 
 Wählen Sie ein Dokument aus. Sie sehen, was über das Dokument bekannt ist, und die *Vorschau* seiner Datei. Das ist auf allen

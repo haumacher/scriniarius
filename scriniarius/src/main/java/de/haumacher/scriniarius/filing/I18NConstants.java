@@ -47,6 +47,18 @@ public class I18NConstants extends I18NConstantsBase {
 	 */
 	public static ResKey ERROR_NOT_STORED;
 
+	/**
+	 * @en Took the text of the files.
+	 * @de Text der Dateien übernommen.
+	 */
+	public static ResKey TX_TEXT;
+
+	/**
+	 * @en Recognized the text of a scan.
+	 * @de Text eines Scans erkannt.
+	 */
+	public static ResKey TX_RECOGNIZED;
+
 	static {
 		initConstants(I18NConstants.class);
 	}

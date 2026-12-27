@@ -3,6 +3,8 @@
  */
 package de.haumacher.scriniarius.filing;
 
+import static de.haumacher.scriniarius.filing.Archive.*;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayDeque;
@@ -14,9 +16,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.Semaphore;
-import java.util.concurrent.TimeUnit;
-import java.util.function.Supplier;
 
 import com.top_logic.basic.Logger;
 import com.top_logic.basic.config.InstantiationContext;
@@ -29,23 +28,15 @@ import com.top_logic.basic.config.format.MillisFormat;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.basic.module.ConfiguredManagedClass;
-import com.top_logic.basic.module.ModuleUtil;
 import com.top_logic.basic.module.ServiceDependencies;
 import com.top_logic.basic.module.TypedRuntimeModule;
-import com.top_logic.basic.thread.ThreadContext;
-import com.top_logic.basic.util.ResKey;
-import com.top_logic.knowledge.service.KnowledgeBase;
 import com.top_logic.knowledge.service.PersistencyLayer;
-import com.top_logic.knowledge.service.Transaction;
-import com.top_logic.knowledge.service.UpdateListener;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.knowledge.wrap.person.PersonManager;
 import com.top_logic.model.TLObject;
 import com.top_logic.model.search.expr.config.dom.Expr;
 import com.top_logic.model.search.expr.query.QueryExecutor;
-import com.top_logic.model.util.TLModelUtil;
 import com.top_logic.util.Resources;
-import com.top_logic.util.TLContextManager;
 import com.top_logic.util.model.ModelService;
 
 import de.haumacher.scriniarius.invoice.Invoices;
@@ -71,9 +62,10 @@ import de.haumacher.scriniarius.office.OfficeFailure;
  * <p>
  * An office file or an electronic invoice in XML is turned into a PDF file before it is read: the
  * original is there from the beginning, the PDF file follows in a transaction of its own. If the
- * document has another original by then, the PDF file is dropped. If the server cannot convert files
- * at all, no document fails either: the office files wait and are tried from time to time, while the
- * other documents are read.
+ * document has another original by then, the PDF file is dropped. The files are also converted while
+ * the reading is halted or the language model does not answer: with its PDF file, a document can be
+ * found by its text. If the server cannot convert files at all, no document fails either: the office
+ * files wait and are tried from time to time, while the other documents are read.
  * </p>
  *
  * <p>
@@ -104,7 +96,8 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 	/** Name of the thread that reads. */
 	public static final String THREAD = "document-reading";
 
-	private static final String FAILED = "failed";
+	/** Name of the state of a document whose reading has failed. */
+	static final String FAILED = "failed";
 
 	private static final String FILING_STATE = "filingState";
 
@@ -124,9 +117,6 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 	private static final String FILE = "file";
 
 	private static final String ORIGINAL = "original";
-
-	/** Commits wake the thread; this is only for the case that one was missed. In milliseconds. */
-	private static final long IDLE_TIME = 5 * 60 * 1000L;
 
 	/** How often storing a result is tried: a person may change the document at the same moment. */
 	private static final int STORE_ATTEMPTS = 3;
@@ -228,6 +218,9 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		/** Ask whether the language model answers again. */
 		CHECK,
 
+		/** Only make the PDF file of the document, which cannot be read now. */
+		CONVERT,
+
 		/** Read the document. */
 		READ,
 
@@ -270,7 +263,7 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		}
 
 		Object reason() {
-			return archive().tValueByName(_attribute);
+			return Archive.root().tValueByName(_attribute);
 		}
 
 		/** @param reason <code>null</code> if it is over. */
@@ -287,21 +280,14 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 				if (reason != null) {
 					Logger.warn("Documents wait (" + _attribute + "): " + reason, ReadingService.class);
 				}
-				inTransaction(I18NConstants.TX_PROBLEM, () -> archive().tUpdateByName(_attribute, reason));
+				inTransaction(I18NConstants.TX_PROBLEM, () -> Archive.root().tUpdateByName(_attribute, reason));
 			}
 			return null;
 		}
 	}
 
-	private final Runnable _start = this::start;
-
-	private final Semaphore _wake = new Semaphore(0);
-
-	private final UpdateListener _onCommit = (sender, event) -> _wake.release();
-
-	private Thread _thread;
-
-	private volatile boolean _stopped;
+	private final BackgroundLoop _loop =
+		new BackgroundLoop(THREAD, ReadingService.class, () -> getConfig().getRetryInterval(), this::step);
 
 	// The rest is used by the thread of the service only.
 
@@ -337,79 +323,33 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 	protected void startUp() {
 		super.startUp();
 		// The reading needs services that start after this one.
-		ModuleUtil.INSTANCE.whenRunning(_start);
-	}
-
-	private synchronized void start() {
-		if (_stopped || _thread != null) {
-			return;
-		}
-		kb().addUpdateListener(_onCommit);
-		_thread = new Thread(this::run, THREAD);
-		_thread.setDaemon(true);
-		_thread.start();
+		_loop.startWhenRunning();
 	}
 
 	@Override
 	protected void shutDown() {
-		ModuleUtil.INSTANCE.cancelWhenRunning(_start);
-		synchronized (this) {
-			_stopped = true;
-			if (_thread != null) {
-				kb().removeUpdateListener(_onCommit);
-				// Otherwise the stop would wait for the language model, which may take many minutes.
-				_thread.interrupt();
-			}
-		}
+		_loop.stop();
 		super.shutDown();
 	}
 
-	// ---------------------------------------------------------------------------------------------
-	// The loop
-	// ---------------------------------------------------------------------------------------------
-
-	private void run() {
-		boolean logged = false;
-		while (!_stopped) {
-			long pause;
-			// Whatever is thrown: an exception leaving this method would end the reading for good.
-			try {
-				pause = step();
-				logged = false;
-			} catch (Throwable ex) {
-				if (_stopped) {
-					Logger.info("The stop has cut off the reading of a document.", ReadingService.class);
-					return;
-				}
-				if (!logged) {
-					Logger.error("The reading of the documents failed. It is tried again.", ex, ReadingService.class);
-					logged = true;
-				}
-				pause = Math.max(1, getConfig().getRetryInterval());
-			}
-			if (pause > 0) {
-				try {
-					_wake.tryAcquire(pause, TimeUnit.MILLISECONDS);
-				} catch (InterruptedException ex) {
-					// The loop ends if the service is stopped.
-				}
-			}
-		}
+	private boolean stopped() {
+		return _loop.isStopped();
 	}
 
-	/** @return How long to wait before the next step, in milliseconds, unless something is committed. */
+	/** The step of the {@link BackgroundLoop}. */
 	private long step() {
-		// What is committed from here on may not be seen by the step any more.
-		_wake.drainPermits();
-		Step step = asRoot(this::next);
+		Step step = changing(administrator(), this::next);
 		switch (step.kind()) {
 			case WAIT:
 				return step.time();
 			case CHECK:
 				String problem = check();
-				if (!_stopped) {
+				if (!stopped()) {
 					asRoot(() -> _model.store(problem));
 				}
+				return 0;
+			case CONVERT:
+				convert(step.document());
 				return 0;
 			case READ:
 				read(step.document());
@@ -428,18 +368,15 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 			inTransaction(I18NConstants.TX_READING, () -> cutOff.forEach(document -> setState(document, PENDING)));
 		}
 
-		TLObject archive = archive();
-		if (Boolean.TRUE.equals(archive.tValueByName(HALTED))) {
-			return new Step(Kind.WAIT, null, IDLE_TIME);
-		}
-
+		boolean halted = Boolean.TRUE.equals(Archive.root().tValueByName(HALTED));
 		long modelPause = _model.pause();
-		if (_model.reason() != null) {
-			return modelPause > 0 ? new Step(Kind.WAIT, null, modelPause) : new Step(Kind.CHECK, null, 0);
+		boolean silent = _model.reason() != null;
+		if (!halted && silent && modelPause <= 0) {
+			return new Step(Kind.CHECK, null, 0);
 		}
 
 		List<TLObject> waiting = DocumentQueries.inState(PENDING);
-		long idle = IDLE_TIME;
+		long idle = BackgroundLoop.IDLE_TIME;
 		long conversionPause = _conversion.pause();
 		if (_conversion.reason() != null) {
 			List<TLObject> readable = waiting.stream().filter(document -> !needsOffice(document)).toList();
@@ -450,6 +387,12 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 				waiting = readable;
 				idle = Math.min(idle, conversionPause);
 			}
+		}
+		if (halted || silent) {
+			// Nothing is read, but a document is found by its text as soon as it has a PDF file.
+			List<TLObject> unconverted = waiting.stream().filter(ReadingService::isUnconverted).toList();
+			return unconverted.isEmpty() ? new Step(Kind.WAIT, null, halted ? idle : Math.min(idle, modelPause))
+				: new Step(Kind.CONVERT, Collections.min(unconverted, QUEUE), 0);
 		}
 		if (!waiting.isEmpty()) {
 			TLObject document = Collections.min(waiting, QUEUE);
@@ -464,16 +407,24 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		return document == null ? new Step(Kind.WAIT, null, idle) : new Step(Kind.NUMBERS, document, 0);
 	}
 
+	/** Makes the PDF file of a document that waits, and leaves it waiting. */
+	private void convert(TLObject document) {
+		Person account = asRoot(() -> reader(document));
+		if (account != null) {
+			convert(account, document, PENDING);
+		}
+	}
+
 	private void read(TLObject document) {
 		Person account = asRoot(() -> reader(document));
-		if (account == null || !convert(account, document)) {
+		if (account == null || !convert(account, document, READING)) {
 			return;
 		}
 
 		Object reading = null;
 		for (int attempt = 1; attempt <= 2; attempt++) {
 			reading = inContext(account, () -> readScript().execute(document));
-			if (_stopped) {
+			if (stopped()) {
 				// What comes out of a reading that is cut off is no result.
 				return;
 			}
@@ -482,7 +433,7 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 				break;
 			}
 			String problem = check();
-			if (_stopped) {
+			if (stopped()) {
 				return;
 			}
 			if (problem != null) {
@@ -500,36 +451,38 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 	/**
 	 * Turns the original of the document into a PDF file, if it has none yet.
 	 *
+	 * @param state
+	 *        The state the document has meanwhile. In any other, the result is dropped.
 	 * @return Whether the document can be read.
 	 */
-	private boolean convert(Person account, TLObject document) {
+	private boolean convert(Person account, TLObject document, String state) {
 		BinaryData original =
-			asRoot(() -> isReading(document) && isUnconverted(document) ? (BinaryData) document.tValueByName(ORIGINAL) : null);
+			asRoot(() -> isIn(state, document) && isUnconverted(document) ? (BinaryData) document.tValueByName(ORIGINAL) : null);
 		if (original == null) {
 			return true;
 		}
-		return Invoices.XML_TYPE.equals(original.getContentType()) ? convertInvoice(account, document, original)
-			: convertOffice(account, document, original);
+		return Invoices.XML_TYPE.equals(original.getContentType()) ? convertInvoice(account, document, state, original)
+			: convertOffice(account, document, state, original);
 	}
 
-	private boolean convertInvoice(Person account, TLObject document, BinaryData original) {
+	private boolean convertInvoice(Person account, TLObject document, String state, BinaryData original) {
 		Object result = inContext(account, () -> convertScript().execute(original, OfficeConverter.pdfName(original.getName())));
-		if (_stopped) {
+		if (stopped()) {
 			return false;
 		}
 		Map<?, ?> made = (Map<?, ?>) result;
 		if (made.get("file") instanceof BinaryData pdf) {
-			return inContext(account, () -> storeConversion(document, original, () -> document.tUpdateByName(FILE, pdf)))
+			return changing(account, () -> storeConversion(document, state, original, () -> document.tUpdateByName(FILE, pdf)))
 				.booleanValue();
 		}
-		inContext(account, () -> storeConversion(document, original, () -> {
+		changing(account, () -> storeConversion(document, state, original, () -> {
 			setState(document, FAILED);
 			document.tUpdateByName(FILING_MESSAGE, String.valueOf(made.get("error")));
 		}));
 		return false;
 	}
 
-	private boolean convertOffice(Person account, TLObject document, BinaryData original) {
+	private boolean convertOffice(Person account, TLObject document, String state, BinaryData original) {
 		Locale language = inContext(account, () -> Resources.getInstance().getLocale());
 		BinaryData pdf;
 		try {
@@ -544,25 +497,25 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 			// The service is stopped. The next start makes the document pending again.
 			return false;
 		} catch (OfficeFailure ex) {
-			if (_stopped) {
+			if (stopped()) {
 				return false;
 			}
 			if (ex.isOfServer()) {
 				// The next step makes the document pending again, which keeps its place.
 				asRoot(() -> _conversion.store(Resources.getInstance().getString(ex.getReason())));
 			} else {
-				inContext(account, () -> storeConversion(document, original, () -> {
+				changing(account, () -> storeConversion(document, state, original, () -> {
 					setState(document, FAILED);
 					document.tUpdateByName(FILING_MESSAGE, Resources.getInstance().getString(ex.getReason()));
 				}));
 			}
 			return false;
 		}
-		if (_stopped) {
+		if (stopped()) {
 			return false;
 		}
 		asRoot(() -> _conversion.store(null));
-		return inContext(account, () -> storeConversion(document, original, () -> document.tUpdateByName(FILE, pdf)))
+		return changing(account, () -> storeConversion(document, state, original, () -> document.tUpdateByName(FILE, pdf)))
 			.booleanValue();
 	}
 
@@ -581,8 +534,8 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 	 *
 	 * @return Whether it was stored. If not, the next step makes the document pending again.
 	 */
-	private static Boolean storeConversion(TLObject document, BinaryData original, Runnable change) {
-		if (!isReading(document) || !isUnconverted(document) || !original.equals(document.tValueByName(ORIGINAL))) {
+	private static Boolean storeConversion(TLObject document, String state, BinaryData original, Runnable change) {
+		if (!isIn(state, document) || !isUnconverted(document) || !original.equals(document.tValueByName(ORIGINAL))) {
 			return Boolean.FALSE;
 		}
 		inTransaction(I18NConstants.TX_CONVERTED, change);
@@ -593,7 +546,7 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		for (int attempt = 1;; attempt++) {
 			try {
 				// In a session of its own, which sees what a person changed while the document was read.
-				inContext(account, () -> {
+				changing(account, () -> {
 					if (isReading(document)) {
 						inTransaction(I18NConstants.TX_FILED, () -> storeScript().execute(document, reading));
 					}
@@ -601,7 +554,7 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 				});
 				return;
 			} catch (RuntimeException ex) {
-				if (_stopped) {
+				if (stopped()) {
 					return;
 				}
 				if (attempt == STORE_ATTEMPTS) {
@@ -610,7 +563,7 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 				}
 			}
 		}
-		asRoot(() -> {
+		changing(administrator(), () -> {
 			if (isReading(document)) {
 				inTransaction(I18NConstants.TX_FILED, () -> {
 					setState(document, FAILED);
@@ -629,21 +582,21 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		}
 		try {
 			Object numbers = inContext(account, () -> readNumbersScript().execute(document));
-			if (_stopped) {
+			if (stopped()) {
 				return;
 			}
-			inContext(account, () -> {
+			changing(account, () -> {
 				if (document.tValid()) {
 					inTransaction(I18NConstants.TX_NUMBERS, () -> storeNumbersScript().execute(document, numbers));
 				}
 				return null;
 			});
 		} catch (RuntimeException ex) {
-			if (_stopped) {
+			if (stopped()) {
 				return;
 			}
 			String problem = check();
-			if (_stopped) {
+			if (stopped()) {
 				return;
 			}
 			if (problem == null) {
@@ -673,14 +626,17 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		if (!document.tValid()) {
 			return null;
 		}
-		Person root = root();
 		return document.tValueByName("owner") instanceof Person owner
 			&& inContext(owner, () -> Boolean.valueOf(!DocumentQueries.discoverable(List.of(document)).isEmpty()))
-				.booleanValue() ? owner : root;
+				.booleanValue() ? owner : administrator();
 	}
 
 	private static boolean isReading(TLObject document) {
-		return document.tValid() && document.tValueByName(FILING_STATE) == DocumentQueries.state(READING);
+		return isIn(READING, document);
+	}
+
+	private static boolean isIn(String state, TLObject document) {
+		return document.tValid() && document.tValueByName(FILING_STATE) == DocumentQueries.state(state);
 	}
 
 	/** Whether there is an original, but no PDF file made of it yet. */
@@ -696,35 +652,6 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 
 	private static void setState(TLObject document, String state) {
 		document.tUpdateByName(FILING_STATE, DocumentQueries.state(state));
-	}
-
-	/** What all users share. */
-	static TLObject archive() {
-		return (TLObject) TLModelUtil.resolveQualifiedName("scriniarius#ROOT");
-	}
-
-	private static KnowledgeBase kb() {
-		return PersistencyLayer.getKnowledgeBase();
-	}
-
-	private static void inTransaction(ResKey message, Runnable change) {
-		try (Transaction tx = kb().beginTransaction(message)) {
-			change.run();
-			tx.commit();
-		}
-	}
-
-	private static Person root() {
-		return ThreadContext.inSystemContext(ReadingService.class, () -> PersonManager.getManager().getRoot());
-	}
-
-	private static <T> T asRoot(Supplier<T> action) {
-		return inContext(root(), action);
-	}
-
-	/** Runs the action in a session of its own, which sees everything committed before. */
-	private static <T> T inContext(Person account, Supplier<T> action) {
-		return TLContextManager.inPersonContext(account, action::get);
 	}
 
 	// The scripts are compiled when they are first needed: the model they name must be loaded.

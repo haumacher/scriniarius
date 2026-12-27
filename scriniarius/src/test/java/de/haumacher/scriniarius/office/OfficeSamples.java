@@ -40,6 +40,8 @@ import com.top_logic.basic.io.FileUtilities;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
 
+import de.haumacher.scriniarius.program.ProgramDirectory;
+
 /**
  * Office files made for the tests, and programs that stand for LibreOffice.
  */
@@ -65,7 +67,7 @@ public final class OfficeSamples {
 
 	/** Whether the tests that need LibreOffice itself can run; otherwise says that the test is skipped. */
 	public static boolean libreOffice(String test) {
-		boolean result = OfficeConverter.program("soffice") != null;
+		boolean result = ProgramDirectory.program("soffice") != null;
 		if (!result) {
 			System.out.println("SKIPPED, since LibreOffice is not installed: " + test);
 		}

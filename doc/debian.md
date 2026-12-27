@@ -187,6 +187,34 @@ message that says so; everything else works, also electronic invoices in XML (XR
 - A document looks like the original only if its fonts are there. For those of Word, `fonts-crosextra-carlito`
   (Calibri) and `fonts-crosextra-caladea` (Cambria) have letters of the same width.
 
+## Text recognition
+
+A scan is found by its text once the language model has read it. While that does not answer or is not set up, or if the
+reading of a document has failed, Tesseract recognizes the text on the server, for the search only. The package recommends
+`tesseract-ocr`, `tesseract-ocr-script-latn` (all languages written in Latin letters) and `tesseract-ocr-osd` (which way up a page
+is). Without them, scans are found after the reading; everything else works, also finding PDF files with text.
+After installing them later, nothing has to be restarted: the next attempt is at most a minute away while scans wait.
+
+For another script or language, install its data and name it in `/etc/scriniarius/context.xml`, for Greek beside Latin:
+
+```bash
+sudo apt install tesseract-ocr-script-grek
+```
+
+```xml
+<Environment name="tl/tl_scriniarius_text_recognition_languages" value="Latin+Greek" type="java.lang.String" override="false"/>
+```
+
+- The names are those of the files in `/usr/share/tesseract-ocr/5/tessdata` without `.traineddata`, e.g. `Latin`, `Greek`, `Cyrillic`
+  for scripts and `deu`, `fra` for single languages; `tesseract --list-langs` lists them. Every further one takes more time.
+- If the data of one is missing, no text is recognized: the log has a warning, and the page of the service
+  *Text of the files* in *Administration › System › Services* names it. The scans wait and are caught up once it is there.
+- One page is recognized at a time, by a process of the user `tomcat` with a single thread, which takes about two to four seconds
+  a page. It gets a picture made by the application, a directory of its own that is deleted afterwards, none of the environment of
+  Tomcat, and limits for time and memory. A page that takes longer than a minute is left out, as is what
+  is beyond 500 pages or half an hour of a file.
+- After an upgrade from a version without this, the documents that are there are caught up in the background.
+
 ## Scanning
 
 Scanning calls the program `scanimage` of SANE. The package recommends `sane-utils` and
@@ -654,6 +682,12 @@ On 2026-12-27, in a container with Debian 13:
 - **Apache** 2.4.72 of Debian 13 with the shipped example, in front of a stand-in for Tomcat: scheme, host and
   client in the `X-Forwarded-*` headers, also when a client sends its own; encoded names, the event stream as it
   is written, an upload of 300 MB, and no address below `/scriniarius/mcp-upload/` in the logs.
+
+On 2026-12-27 with a package of the version 1.7.0-SNAPSHOT, in a container with Debian 13, systemd and Tesseract 5.5.0:
+
+- **Text recognition**: installed with the recommended packages of Tesseract, without a language model. Pictures of invented
+  German and French letters, one upside down and two askew, were recognized by the Tomcat of the package under its restrictions
+  and found by the search, with nothing left in the temporary directory.
 
 Not verified: a backup started by the clock at 1:30, the backup and the restore of a large archive, scanning with a real scanner under Tomcat's systemd restrictions, the inbox folder
 with the package, the Samba share and a scanner that stores into it, the SFTP port with the package and
