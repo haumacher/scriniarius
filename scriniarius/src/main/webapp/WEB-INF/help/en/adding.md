@@ -50,3 +50,5 @@ On the page *Inbox*, the filing looks for a dossier with a [mark](doc:dossiers#m
 - With the phone, or a scanner beside another computer: [the app ScanMe](doc:scanme).
 - By copying files on your computer: [the file manager](doc:file-manager).
 - At the press of a button on the scanner: ask your administrator. The scans then arrive in the inbox by themselves.
+- By moving an e-mail into a folder of your mailbox: ask your administrator. The attachments
+  of the mail, such as an invoice, then arrive in the inbox by themselves.

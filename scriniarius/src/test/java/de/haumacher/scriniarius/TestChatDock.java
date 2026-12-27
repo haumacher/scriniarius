@@ -50,6 +50,7 @@ public class TestChatDock extends BasicTestCase {
 	/** What is shown within pages and dialogs or belongs to the administration tells nothing. */
 	private static final List<String> SILENT = List.of(
 		"admin/admin", "connections",
+		"mail/edit-mailbox", "mail/mailboxes",
 		"scan/choose-scanner", "scan/create-scanner", "scan/create-sftp-access", "scan/find-scanner",
 		"scan/sftp-accesses", "scan/sftp-access-password",
 		"scriniarius/areas", "scriniarius/connect-assistant", "scriniarius/connect-scanme", "scriniarius/create-area",

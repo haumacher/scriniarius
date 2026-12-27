@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	Invoices that arrive by e-mail (module scriniarius-mail): an administrator sets up a folder of a mailbox
+	in "Administration - Access control - Mailboxes". The attachments of the mails in this folder go to
+	the inbox of the area chosen there (extension.mailbox.model.xml), as a file put into the folder of the
+	inbox does (scriniarius.webdav.config.xml): the archive says what it takes (scriniariusCheckFile),
+	a file the area already has creates nothing, and the reading finds what is new. No user has
+	added such a document.
+-->
+<application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<services>
+		<config service-class="de.haumacher.scriniarius.mail.MailboxService">
+			<instance>
+				<target-folder><![CDATA[area -> objectId($area) + "/inbox"]]></target-folder>
+			</instance>
+		</config>
+	</services>
+</application>

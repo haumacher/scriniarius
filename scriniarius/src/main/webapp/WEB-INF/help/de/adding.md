@@ -49,3 +49,5 @@ Auf der Seite *Eingang* sucht die Ablage eine Akte mit passendem [Kennzeichen](d
 - Mit dem Handy oder einem Scanner an einem anderen Rechner: [die App ScanMe](doc:scanme).
 - Durch Kopieren von Dateien auf Ihrem Rechner: [der Dateimanager](doc:file-manager).
 - Mit einem Knopfdruck am Scanner: Fragen Sie Ihren Administrator. Die Scans kommen dann von selbst im Eingang an.
+- Durch Verschieben einer E-Mail in einen Ordner Ihres Postfachs: Fragen Sie Ihren Administrator. Die Anhänge der E-Mail, etwa eine
+  Rechnung, kommen dann von selbst im Eingang an.

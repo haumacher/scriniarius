@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The folders of mailboxes whose attachments become documents, for an administrator. The fields are only
+	shown: a change of the server needs the password, so that all changes are made in the dialog
+	(edit-mailbox.view.xml). When a mailbox was last checked is not stored but asked for anew whenever a check
+	begins or ends (channel "checks").
+-->
+<view help="admin/access-control/mailboxes">
+	<channels>
+		<channel name="selected"/>
+		<source-channel name="checks">
+			<source class="de.haumacher.scriniarius.mail.MailboxChecksSource"/>
+		</source-channel>
+		<derived-channel name="lastChecked"
+			expr="if($selected == null, null, mailboxLastChecked($selected))"
+			inputs="selected, checks"
+		/>
+		<derived-channel name="checked"
+			expr="$selected != null and mailboxIsChecked($selected)"
+			inputs="selected, checks"
+		/>
+	</channels>
+	<adaptive-detail selection="selected">
+		<home-label>
+			<en>Mailboxes</en>
+			<de>Postfächer</de>
+		</home-label>
+		<selector
+			min-size="320"
+			size="60"
+		>
+			<panel>
+				<title>
+					<en>Mailboxes</en>
+					<de>Postfächer</de>
+				</title>
+				<commands>
+					<generic-command
+						image="css:bi bi-plus-lg"
+						placement="TOOLBAR"
+					>
+						<label>
+							<en>New mailbox</en>
+							<de>Neues Postfach</de>
+						</label>
+						<tooltip>
+							<en>Set up a folder of a mailbox whose attachments become documents</en>
+							<de>Einen Ordner eines Postfachs einrichten, dessen Anhänge Dokumente werden</de>
+						</tooltip>
+						<execute-script function="new(`mailbox:Settings`, transient: true)">
+							<with-result>
+								<open-dialog
+									bind-input-to="model"
+									close-on-backdrop="false"
+									dialog-view="mail/edit-mailbox.view.xml"
+								>
+									<bind
+										channel="selection"
+										to="selected"
+									/>
+								</open-dialog>
+							</with-result>
+						</execute-script>
+					</generic-command>
+				</commands>
+				<table
+					observed-types="mailbox:Mailbox"
+					selection="selected"
+					types="mailbox:Mailbox"
+				>
+					<columns>
+						<column
+							attribute="name"
+							width="150"
+						/>
+						<column
+							attribute="target"
+							width="115"
+						/>
+						<column
+							attribute="folder"
+							hide-when-compact="true"
+							width="150"
+						/>
+						<column
+							attribute="problem"
+							hide-when-compact="true"
+							width="220"
+						/>
+					</columns>
+					<rows><![CDATA[all(`mailbox:Mailbox`).sort((m -> $m.get(`mailbox:Mailbox#name`)).comparator())]]></rows>
+				</table>
+			</panel>
+		</selector>
+		<detail>
+			<panel>
+				<title>
+					<en>Mailbox</en>
+					<de>Postfach</de>
+				</title>
+				<commands>
+					<generic-command
+						image="css:bi bi-arrow-clockwise"
+						inputs="selected as mailbox, checked"
+						placement="TOOLBAR"
+					>
+						<label>
+							<en>Check now</en>
+							<de>Jetzt abrufen</de>
+						</label>
+						<executability>
+							<null-input-disabled/>
+							<disabled-if expr="if($checked, #('The mailbox is being checked.'@en, 'Das Postfach wird gerade abgerufen.'@de), null)"/>
+						</executability>
+						<execute-script function="mailboxCheck($mailbox)"/>
+					</generic-command>
+					<generic-command
+						image="css:bi bi-pencil"
+						inputs="selected as mailbox"
+						placement="TOOLBAR"
+					>
+						<label>
+							<en>Edit</en>
+							<de>Bearbeiten</de>
+						</label>
+						<executability>
+							<null-input-disabled/>
+						</executability>
+						<execute-script>
+							<function><![CDATA[new(`mailbox:Settings`, transient: true)
+	..set(`mailbox:Settings#mailbox`, $mailbox)
+	..set(`mailbox:Settings#name`, $mailbox.get(`mailbox:Mailbox#name`))
+	..set(`mailbox:Settings#server`, $mailbox.get(`mailbox:Mailbox#server`))
+	..set(`mailbox:Settings#encryption`, $mailbox.get(`mailbox:Mailbox#encryption`))
+	..set(`mailbox:Settings#port`, $mailbox.get(`mailbox:Mailbox#port`))
+	..set(`mailbox:Settings#login`, $mailbox.get(`mailbox:Mailbox#login`))
+	..set(`mailbox:Settings#folder`, $mailbox.get(`mailbox:Mailbox#folder`))
+	..set(`mailbox:Settings#target`, $mailbox.get(`mailbox:Mailbox#target`))]]></function>
+							<with-result>
+								<open-dialog
+									bind-input-to="model"
+									close-on-backdrop="false"
+									dialog-view="mail/edit-mailbox.view.xml"
+								>
+									<bind
+										channel="selection"
+										to="selected"
+									/>
+								</open-dialog>
+							</with-result>
+						</execute-script>
+					</generic-command>
+					<generic-command
+						image="css:bi bi-trash"
+						inputs="selected as mailbox"
+						placement="TOOLBAR"
+					>
+						<label>
+							<en>Delete</en>
+							<de>Löschen</de>
+						</label>
+						<executability>
+							<null-input-disabled/>
+						</executability>
+						<confirm expr="#('Delete the mailbox &quot;{0}&quot; and its password here? Its mails stay at the mail provider and no longer become documents.'@en, 'Das Postfach „{0}“ und sein Passwort hier löschen? Die E-Mails bleiben beim Mail-Anbieter und werden nicht mehr zu Dokumenten.'@de).fill($mailbox.get(`mailbox:Mailbox#name`))"/>
+						<with-transaction>
+							<execute-script function="mailboxDelete($mailbox)"/>
+							<with-result>
+								<write-channel
+									clear="true"
+									name="selected"
+								/>
+							</with-result>
+						</with-transaction>
+					</generic-command>
+				</commands>
+				<form
+					input="selected"
+					label-position="side"
+					max-columns="1"
+					mode-switch="false"
+					with-inset="true"
+				>
+					<field attribute="name"/>
+					<field attribute="target"/>
+					<visible-if
+						expr="$selected != null"
+						input="selected"
+					>
+						<switch input="checked">
+							<case test="$checked">
+								<text>
+									<label>
+										<en>The mailbox is being checked …</en>
+										<de>Das Postfach wird gerade abgerufen …</de>
+									</label>
+								</text>
+							</case>
+							<default>
+								<value-input
+									readonly="true"
+									type="tl.core:DateTime"
+									value="lastChecked"
+								>
+									<label>
+										<en>Last checked</en>
+										<de>Zuletzt abgerufen</de>
+									</label>
+								</value-input>
+							</default>
+						</switch>
+					</visible-if>
+					<field attribute="problem"/>
+					<field attribute="server"/>
+					<field attribute="port"/>
+					<field attribute="encryption"/>
+					<field attribute="login"/>
+					<field attribute="folder"/>
+					<field attribute="processedFolder"/>
+					<field attribute="notTakenFolder"/>
+				</form>
+			</panel>
+		</detail>
+	</adaptive-detail>
+</view>

@@ -8,5 +8,6 @@ scriniarius.filenames.config.xml
 scriniarius.filing.config.xml
 scriniarius.reading.config.xml
 scriniarius.webdav.config.xml
+scriniarius.mail.config.xml
 scriniarius.search.config.xml
 scriniarius.letters.config.xml

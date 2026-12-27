@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog that sets up or changes a mailbox. The "model" channel holds a transient mailbox:Settings.
+	"Test connection" takes what is entered so far, signs in as a job, since a server may take its time, and
+	then offers the folders of the mailbox. "Save" stores the mailbox and has it checked at once.
+
+	The password leaves the browser only to be stored: its input tells nobody more than whether there is
+	one, and the two actions of the module are the only ones that read it. Without a new one, the
+	stored password stays, as long as the server and the login name do.
+-->
+<view>
+	<channels>
+		<channel name="model"/>
+		<channel name="selection"/>
+		<channel name="testing"/>
+		<derived-channel name="tested"
+			expr="if(jobStatus($testing) == 'completed', jobResult($testing)['message'], null)"
+			inputs="testing"
+		/>
+	</channels>
+	<window
+		resizable="false"
+		width="560px"
+	>
+		<title>
+			<en>Mailbox</en>
+			<de>Postfach</de>
+		</title>
+		<form
+			initial-edit-mode="true"
+			input="model"
+			max-columns="1"
+			mode-switch="false"
+			with-inset="true"
+		>
+			<text>
+				<label>
+					<en>The attachments of all mails in the chosen folder become documents of the area. The password opens the whole mailbox: if your mail provider offers app passwords, use one.</en>
+					<de>Die Anhänge aller E-Mails in dem gewählten Ordner werden Dokumente des Bereichs. Das Passwort öffnet das ganze Postfach: Wenn Ihr Mail-Anbieter App-Passwörter anbietet, nehmen Sie eines davon.</de>
+				</label>
+			</text>
+			<field attribute="name"/>
+			<field attribute="target"/>
+			<field attribute="server"/>
+			<field attribute="encryption"/>
+			<field attribute="port"/>
+			<field attribute="login"/>
+			<field attribute="password"/>
+			<switch input="model">
+				<case test="$model != null and $model.get(`mailbox:Settings#mailbox`) != null">
+					<text>
+						<label>
+							<en>Leave the password empty to keep the stored one.</en>
+							<de>Lassen Sie das Passwort leer, um das gespeicherte zu behalten.</de>
+						</label>
+					</text>
+				</case>
+			</switch>
+			<visible-if
+				expr="jobIsRunning($testing) or jobStatus($testing) == 'failed'"
+				input="testing"
+			>
+				<job-status
+					closable="false"
+					input="testing"
+				/>
+			</visible-if>
+			<switch input="testing">
+				<case test="jobStatus($testing) == 'completed'">
+					<text input="tested"/>
+				</case>
+				<case test="$testing == null">
+					<text>
+						<label>
+							<en>"Test connection" signs in and then offers the folders of the mailbox.</en>
+							<de>„Verbindung testen“ meldet sich an und bietet danach die Ordner des Postfachs an.</de>
+						</label>
+					</text>
+				</case>
+			</switch>
+			<field attribute="folder"/>
+			<commands>
+				<generic-command
+					image="css:bi bi-plug"
+					inputs="testing"
+					placement="BUTTON_BAR"
+				>
+					<label>
+						<en>Test connection</en>
+						<de>Verbindung testen</de>
+					</label>
+					<executability>
+						<disabled-if expr="if(jobIsRunning($testing), #('The connection is being tested.'@en, 'Die Verbindung wird gerade getestet.'@de), null)"/>
+					</executability>
+					<action class="de.haumacher.scriniarius.mail.MailboxRequestAction">
+						<with-result as="request">
+							<start-job job="testing">
+								<body class="de.haumacher.scriniarius.mail.MailboxTestJob"/>
+								<with-result>
+									<action class="de.haumacher.scriniarius.mail.OfferFoldersAction"/>
+								</with-result>
+							</start-job>
+						</with-result>
+					</action>
+				</generic-command>
+				<generic-command
+					image="css:bi bi-check-lg"
+					inputs="testing"
+					placement="BUTTON_BAR"
+				>
+					<label>
+						<en>Save</en>
+						<de>Speichern</de>
+					</label>
+					<executability>
+						<disabled-if expr="if(jobIsRunning($testing), #('The connection is being tested.'@en, 'Die Verbindung wird gerade getestet.'@de), null)"/>
+					</executability>
+					<store-form-state>
+						<with-result as="settings">
+							<action class="de.haumacher.scriniarius.mail.StoreMailboxAction">
+								<with-result>
+									<write-channel name="selection"/>
+									<close-dialog/>
+								</with-result>
+							</action>
+						</with-result>
+					</store-form-state>
+				</generic-command>
+			</commands>
+		</form>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>
