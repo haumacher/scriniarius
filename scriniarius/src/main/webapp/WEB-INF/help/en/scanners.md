@@ -1,5 +1,5 @@
 ---
-description: The page Scanners - finding and setting up a scanner, choosing yours, and changing the device.
+description: The page Scanners - finding and setting up a scanner, duplicating it, choosing yours, and changing the device.
 order: 90
 ---
 
@@ -28,6 +28,12 @@ The most important settings:
 - *Skip blank pages* leaves out empty backs from the feeder.
 - *Resolution (dpi)*: 300 is right for letters.
 
+## Other settings for the same scanner
+
+Do you scan letters from the feeder, but photos from the glass and in a higher resolution? Select the scanner and press
+*Duplicate*. The copy has the same device and the same settings. Give it a name that says what it is for, such as "Hallway,
+photos", change what should differ, and press *Create*. The scanner need not be switched on for this.
+
 ## Choosing your scanner
 
 If there is only one scanner, *Scan* uses it. If there are several, each user chooses their own: with *Choose scanner* in the
@@ -37,6 +43,8 @@ menu *More* above the documents, on the pages *Inbox* and *Dossiers*.
 
 A scanner may get another address, or you buy a new one. Select it in the list and press *Change device*, then choose the
 scanner as before. The other settings stay, as far as the new device knows them.
+
+If you have duplicated the scanner, change the device of each copy, too.
 
 To remove a scanner, select it and choose *Delete* in the menu *More*. You are asked first and see how
 many users have chosen it: they have to choose another one.
