@@ -77,7 +77,7 @@ class Restoring {
 	private static final String FINGERPRINT = "fingerprint";
 
 	/** What a user would miss at a document. */
-	private static final List<String> SHOWN = List.of(DOSSIERS, "correspondent", "tags");
+	private static final List<String> SHOWN = List.of(DOSSIERS, "correspondent", "kind", "tags");
 
 	/** The entry of the document, <code>null</code> if there is none any more. */
 	private final TLObject _entry;

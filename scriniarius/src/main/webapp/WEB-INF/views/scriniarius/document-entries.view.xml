@@ -2,7 +2,7 @@
 
 <!--
 	The documents in the "documents" channel on a phone, where a table would have to be scrolled sideways: one
-	entry for each, writing the selected one into the "selection" channel. The page says in the "list" channel
+	entry for each with the icon of its kind, writing the selected one into the "selection" channel. The page says in the "list" channel
 	what it lists, which decides the order, the date and what stands at the right (scriniariusEntries):
 
 	- "inbox": by the date of the document, the oldest first, those without a date last, with the filing state at the right.
@@ -43,7 +43,7 @@
 			<switch input="list">
 				<case test="$list == 'dates'">
 					<data-list
-						observed-types="scriniarius:Document"
+						observed-types="scriniarius:Document, scriniarius:Kind"
 						selection="selection"
 					>
 						<inputs>
@@ -55,6 +55,7 @@
 							<de>Keine Dokumente.</de>
 						</empty-text>
 						<rows>documents -> list -> scriniariusEntries($documents, $list, 200)</rows>
+						<leading image="d -> $d"/>
 						<lines>
 							<line attribute="name"/>
 							<line value="d -> scriniariusEntryLine($d, $d.get(`scriniarius:Document#nextDate`))"/>
@@ -64,7 +65,7 @@
 				</case>
 				<case test="$list == 'added'">
 					<data-list
-						observed-types="scriniarius:Document"
+						observed-types="scriniarius:Document, scriniarius:Kind"
 						selection="selection"
 					>
 						<inputs>
@@ -76,6 +77,7 @@
 							<de>Keine Dokumente.</de>
 						</empty-text>
 						<rows>documents -> list -> scriniariusEntries($documents, $list, 200)</rows>
+						<leading image="d -> $d"/>
 						<lines>
 							<line attribute="name"/>
 							<line value="d -> $d.get(`scriniarius:Document#dossiers`).map(x -> $x.get(`scriniarius:Dossier#name`)).join(', ')"/>
@@ -91,7 +93,7 @@
 				</case>
 				<default>
 					<data-list
-						observed-types="scriniarius:Document"
+						observed-types="scriniarius:Document, scriniarius:Kind"
 						selection="selection"
 					>
 						<inputs>
@@ -103,6 +105,7 @@
 							<de>Keine Dokumente.</de>
 						</empty-text>
 						<rows>documents -> list -> scriniariusEntries($documents, $list, 200)</rows>
+						<leading image="d -> $d"/>
 						<lines>
 							<line attribute="name"/>
 							<line value="d -> scriniariusEntryLine($d, $d.get(`scriniarius:Document#documentDate`))"/>

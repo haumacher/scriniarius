@@ -49,6 +49,7 @@ public class TestDeletedDocuments extends BasicTestCase {
 		FilingFixture.dossiers(List.of("House", "House / Power", "Taxes"));
 		FilingFixture.correspondents(List.of("Example Power Ltd."));
 		FilingFixture.tags(List.of("bill", "home"));
+		FilingFixture.kinds();
 	}
 
 	/** The engine reverts the deletion of a document with everything it has. */
@@ -206,10 +207,10 @@ public class TestDeletedDocuments extends BasicTestCase {
 		change("d -> $d.delete()", document);
 		change("all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#name`) != 'House').delete()");
 		change("{ all(`scriniarius:Correspondent`).delete(); all(`scriniarius:Tag`).filter(t -> $t.get(`scriniarius:Tag#name`) == 'home').delete(); "
-			+ "all(`scriniarius:Document`).delete(); }");
+			+ "all(`scriniarius:Document`).delete(); scriniariusKindNamed('Invoice').delete(); }");
 
 		String effect = effect(FilingFixture.root(), "Electricity bill");
-		for (String name : List.of("ohne das zurück, was es nicht mehr gibt", "Power", "Taxes", "Example Power Ltd.", "home")) {
+		for (String name : List.of("ohne das zurück, was es nicht mehr gibt", "Power", "Taxes", "Example Power Ltd.", "Rechnung", "home")) {
 			assertTrue(effect, effect.contains(name));
 		}
 		assertFalse(effect, effect.contains("bill,"));
@@ -217,6 +218,7 @@ public class TestDeletedDocuments extends BasicTestCase {
 		TLObject restored = (TLObject) documents().get(0);
 		assertEquals("[]", restored.tValueByName("dossiers").toString());
 		assertNull(restored.tValueByName("correspondent"));
+		assertNull(restored.tValueByName("kind"));
 		assertEquals(1, ((Collection<?>) restored.tValueByName("tags")).size());
 		assertEquals("unmatched", state(restored));
 		assertEquals(3, ((Collection<?>) restored.tValueByName("numbers")).size());
@@ -359,6 +361,9 @@ public class TestDeletedDocuments extends BasicTestCase {
 			question("`scriniarius:Correspondent`", "Example Power Ltd."));
 		assertEquals("Schlagwort „home“ löschen?\nDokumente, die es verlieren: 1", question("`scriniarius:Tag`", "home"));
 		assertEquals("Schlagwort „bill“ löschen?", question("`scriniarius:Tag`", "bill"));
+		change("d -> $d.set(`scriniarius:Document#kind`, scriniariusKindNamed('Invoice'))", both);
+		assertEquals("Art „Rechnung“ löschen?\nDokumente, die sie verlieren: 1", eval("scriniariusDeleteQuestion(scriniariusKindNamed('Invoice'))"));
+		assertEquals("Art „Beleg“ löschen?", eval("scriniariusDeleteQuestion(scriniariusKindNamed('Receipt'))"));
 		change("all(`scriniarius:Document`).delete()");
 		assertEquals("Bereich „Archiv“ löschen? Was zu ihm gehört, wird mit gelöscht.\nKorrespondenten: 1\nSchlagwörter: 2\n"
 			+ "Gelöschte Dokumente, die sich nicht mehr wiederherstellen lassen: 2", question("`scriniarius:Area`", "Archiv"));
@@ -464,7 +469,7 @@ public class TestDeletedDocuments extends BasicTestCase {
 			  $document.set(`scriniarius:Document#expiryDate`, $day("2099-06-05"));
 			  $document.set(`scriniarius:Document#cancellationDate`, $day("2099-06-06"));
 			  $document.set(`scriniarius:Document#keepUntil`, $day("2099-06-07"));
-			  $document.set(`scriniarius:Document#kind`, `scriniarius:DocumentKind#invoice`);
+			  $document.set(`scriniarius:Document#kind`, scriniariusKindNamed("Invoice"));
 			  $document.set(`scriniarius:Document#correspondent`, $named(`scriniarius:Correspondent`).firstElement());
 			  $document.set(`scriniarius:Document#recipient`, "Erika Example");
 			  $document.set(`scriniarius:Document#tags`, $named(`scriniarius:Tag`));

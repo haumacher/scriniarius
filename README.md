@@ -112,6 +112,10 @@ document begin and finishes the one being read; it holds for everyone, also afte
 If the language model does not answer, a message says so and the documents wait. The reading tries again by itself, at growing
 intervals; *Resume* tries at once. Office files are turned into PDF files meanwhile. Administrators also see the reason and get to the page with the keys by *Set up language model*.
 
+The language model chooses the kind of a document (invoice, contract, official notice, ...) from a list administrators keep in
+*Administration - Access control - Kinds*, one for all areas: each kind has a name in English, German or both, an icon, and an
+explanation by which it is chosen. If none fits, the document has no kind.
+
 The inbox of an area without documents says how to begin, with buttons for scanning, uploading and connecting a phone, and
 whether a language model is missing. Until the area has a dossier, a note there says how to create the first one. With nothing
 left to file, it says *Everything is filed.*

@@ -136,21 +136,42 @@
 				</attributes>
 			</class>
 
-			<enum name="DocumentKind">
-				<classifier name="invoice"/>
-				<classifier name="receipt"/>
-				<classifier name="contract"/>
-				<classifier name="policy"/>
-				<classifier name="statement"/>
-				<classifier name="payslip"/>
-				<classifier name="tax"/>
-				<classifier name="medical"/>
-				<classifier name="certificate"/>
-				<classifier name="identity"/>
-				<classifier name="manual"/>
-				<classifier name="letter"/>
-				<classifier name="other"/>
-			</enum>
+			<!--
+				What a document is, e.g. an invoice or a contract. One list for all areas, kept by administrators. The
+				language model chooses the kind of a document by the explanations, and never creates one.
+			-->
+			<class name="Kind">
+				<annotations>
+					<!-- The icon chosen for the kind, a sheet without one. -->
+					<dynamic-icon icon-provider="kind -> $kind.get(`scriniarius:Kind#icon`)"/>
+					<instance-presentation icon="css:bi bi-file-earmark"/>
+					<main-properties properties="name,explanation"/>
+				</annotations>
+				<attributes>
+					<property name="name"
+						mandatory="true"
+						type="tl.model.i18n:I18NString"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.kind.KindNameCheck"/>
+							</constraints>
+						</annotations>
+					</property>
+					<!-- What belongs to the kind, for the language model and for people. -->
+					<property name="explanation"
+						type="tl.model.i18n:I18NString"
+					>
+						<annotations>
+							<multi-line/>
+						</annotations>
+					</property>
+					<!-- Shown wherever the kind is, and for its documents. -->
+					<property name="icon"
+						type="tl.core:Icon"
+					/>
+				</attributes>
+			</class>
 
 			<enum name="FilingState">
 				<!-- Waits for the reading. Setting this state is all it takes to have a document read. -->
@@ -563,6 +584,9 @@
 })]]></created>
 						</script>
 					</lifecycle-handlers>
+					<!-- The icon of its kind, a sheet without one. -->
+					<dynamic-icon icon-provider="document -> $document.get(`scriniarius:Document#kind`).get(`scriniarius:Kind#icon`)"/>
+					<instance-presentation icon="css:bi bi-file-earmark"/>
 					<main-properties properties="name,documentDate,kind,correspondent,dossiers"/>
 				</annotations>
 				<attributes>
@@ -633,10 +657,17 @@
 					<property name="documentDate"
 						type="tl.core:Date"
 					/>
+					<!-- Empty if none fits. A kind that is deleted leaves its documents without one. -->
 					<reference name="kind"
 						kind="forwards"
-						type="DocumentKind"
-					/>
+						type="Kind"
+					>
+						<annotations>
+							<options>
+								<options-by-expression function="self -> all(`scriniarius:Kind`).sort((kind -> label($kind)).comparator())"/>
+							</options>
+						</annotations>
+					</reference>
 					<reference name="correspondent"
 						inverse-reference="documents"
 						kind="forwards"

@@ -5,8 +5,8 @@
 
 	Deleting documents asks nothing, since they can be restored: DeletionKeeper stores an entry with each deletion,
 	and the functions scriniariusDeletedDocuments, scriniariusRestoreEffect and scriniariusRestore list and restore them
-	(de.haumacher.scriniarius.deleted). Dossiers, correspondents, tags, areas and scanners cannot be restored on their
-	own. Deleting one of them asks first, with the question made here.
+	(de.haumacher.scriniarius.deleted). Dossiers, correspondents, tags, kinds, areas and scanners cannot be restored on
+	their own. Deleting one of them asks first, with the question made here.
 -->
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"
@@ -21,8 +21,8 @@
 							<de>Frage, bevor etwas gelöscht wird</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>What the user is asked before a dossier, a correspondent, a tag, an area or a scanner is deleted: the question and what else changes, with numbers. What the current user may not see is not counted. Nothing is changed.</p>]]></en>
-							<de><![CDATA[<p>Was der Nutzer gefragt wird, bevor eine Akte, ein Korrespondent, ein Schlagwort, ein Bereich oder ein Scanner gelöscht wird: die Frage und was sich sonst ändert, mit Anzahlen. Was der aktuelle Nutzer nicht sehen darf, wird nicht mitgezählt. Geändert wird nichts.</p>]]></de>
+							<en><![CDATA[<p>What the user is asked before a dossier, a correspondent, a tag, a kind of document, an area or a scanner is deleted: the question and what else changes, with numbers. What the current user may not see is not counted. Nothing is changed.</p>]]></en>
+							<de><![CDATA[<p>Was der Nutzer gefragt wird, bevor eine Akte, ein Korrespondent, ein Schlagwort, eine Dokumentart, ein Bereich oder ein Scanner gelöscht wird: die Frage und was sich sonst ändert, mit Anzahlen. Was der aktuelle Nutzer nicht sehen darf, wird nicht mitgezählt. Geändert wird nichts.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="object"
@@ -59,6 +59,10 @@
     $object.instanceOf(`scriniarius:Tag`): [
       $question(#('Delete the tag "{0}"?'@en, 'Schlagwort „{0}“ löschen?'@de)),
       $effect(#('Documents that lose it: {0}'@en, 'Dokumente, die es verlieren: {0}'@de), $object.get(`scriniarius:Tag#documents`).size())
+    ];
+    $object.instanceOf(`scriniarius:Kind`): [
+      $question(#('Delete the kind "{0}"?'@en, 'Art „{0}“ löschen?'@de)),
+      $effect(#('Documents that lose it: {0}'@en, 'Dokumente, die sie verlieren: {0}'@de), $object.referers(`scriniarius:Document#kind`).size())
     ];
     $object.instanceOf(`scriniarius:Area`): {
       /* The exact number does not matter beyond 100. */

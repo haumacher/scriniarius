@@ -28,6 +28,7 @@ import com.top_logic.ai.core.provider.ScriptedProvider;
 import com.top_logic.ai.core.agent.AgentRuntimeService;
 import com.top_logic.ai.core.security.AiToolAccessService;
 import com.top_logic.basic.BufferingProtocol;
+import com.top_logic.basic.FileManager;
 import com.top_logic.basic.config.ConfigurationException;
 import com.top_logic.basic.config.PolymorphicConfiguration;
 import com.top_logic.basic.config.SimpleInstantiationContext;
@@ -35,6 +36,7 @@ import com.top_logic.basic.io.FileUtilities;
 import com.top_logic.basic.module.BasicRuntimeModule;
 import com.top_logic.basic.module.ModuleUtil;
 import com.top_logic.basic.thread.ThreadContext;
+import com.top_logic.basic.util.ResourcesModule;
 import com.top_logic.element.meta.AssociationStorage;
 import com.top_logic.element.meta.AttributeOperations;
 import com.top_logic.element.meta.kbbased.WrapperMetaAttributeUtil;
@@ -43,6 +45,7 @@ import com.top_logic.knowledge.service.HistoryUtils;
 import com.top_logic.knowledge.service.KnowledgeBase;
 import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.service.Transaction;
+import com.top_logic.knowledge.service.db2.InitialDataSetup;
 import com.top_logic.knowledge.service.migration.MigrationConfig;
 import com.top_logic.knowledge.service.migration.MigrationService;
 import com.top_logic.knowledge.service.migration.MigrationUtil;
@@ -53,6 +56,7 @@ import com.top_logic.knowledge.wrap.person.PersonManager;
 import com.top_logic.layout.provider.LabelProviderService;
 import com.top_logic.model.TLObject;
 import com.top_logic.model.TLStructuredTypePart;
+import com.top_logic.model.instance.importer.XMLInstanceImporter;
 import com.top_logic.model.search.expr.config.ExprFormat;
 import com.top_logic.model.search.expr.query.Args;
 import com.top_logic.model.search.expr.query.QueryExecutor;
@@ -84,6 +88,9 @@ final class FilingFixture {
 
 	/** The name of the group every user of the archive belongs to, see the role rules. */
 	private static final String USERS = "user";
+
+	/** The file with the kinds of documents a new installation starts with. */
+	static final String KINDS = "Kinds_of_documents.objects.xml";
 
 	/** The name of the area that is there without a test creating one. */
 	static final String AREA = "Archiv";
@@ -278,9 +285,13 @@ final class FilingFixture {
 	 *        The expression; a function, if arguments are given.
 	 */
 	static Object run(Person account, String script, Object... arguments) {
+		return TLContextManager.inPersonContext(account, () -> runHere(script, arguments));
+	}
+
+	/** As {@link #run(Person, String, Object...)}, as the account and in the language of the current thread. */
+	static Object runHere(String script, Object... arguments) {
 		QueryExecutor executor = compile(script);
-		return TLContextManager.inPersonContext(account,
-			() -> executor.executeWith(executor.context(), Args.some(arguments)));
+		return executor.executeWith(executor.context(), Args.some(arguments));
 	}
 
 	/**
@@ -309,7 +320,7 @@ final class FilingFixture {
 		}
 	}
 
-	/** Deletes every document, dossier, correspondent, tag and area, and creates the area {@link #AREA}. */
+	/** Deletes every document, dossier, correspondent, tag, kind and area, and creates the area {@link #AREA}. */
 	static void clearArchive() {
 		change(root(), """
 			{
@@ -317,9 +328,32 @@ final class FilingFixture {
 			  all(`scriniarius:Dossier`).delete();
 			  all(`scriniarius:Correspondent`).delete();
 			  all(`scriniarius:Tag`).delete();
+			  all(`scriniarius:Kind`).delete();
 			  all(`scriniarius:Area`).delete();
 			}""");
 		area(AREA);
+	}
+
+	/** Creates the kinds of documents a new installation starts with. */
+	static void kinds() {
+		ThreadContext.inSystemContext(FilingFixture.class, () -> {
+			BufferingProtocol log = new BufferingProtocol();
+			try (Transaction tx = PersistencyLayer.getKnowledgeBase().beginTransaction()) {
+				ModelService model = ModelService.getInstance();
+				XMLInstanceImporter importer = new XMLInstanceImporter(model.getModel(), model.getFactory());
+				importer.setLog(log.asI18NLog(ResourcesModule.getInstance().getLogBundle()));
+				importer.importInstances(XMLInstanceImporter.loadConfig(FileManager.getInstance().getData(InitialDataSetup.DATA_PATH + KINDS)));
+				log.checkErrors();
+				tx.commit();
+			} catch (ConfigurationException ex) {
+				throw new AssertionError("The kinds cannot be read.", ex);
+			}
+		});
+	}
+
+	/** The kind of document with the given name in one of the languages. */
+	static TLObject kind(String name) {
+		return (TLObject) eval(root(), "name -> scriniariusKindNamed($name)", name);
 	}
 
 	/** Creates an area for the given members, open to all without any. */

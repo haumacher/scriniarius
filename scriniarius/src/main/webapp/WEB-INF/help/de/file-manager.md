@@ -62,7 +62,7 @@ Zunächst heißt eine Datei so: `2026-11-27 Stromrechnung.pdf`. Mit dem Datum vo
 | `{date}` | Datum des Dokuments |
 | `{title}` | Titel |
 | `{correspondent}` | Absender |
-| `{kind}` | Art, etwa „Rechnung“ |
+| `{kind}` | [Art](doc:filing#was-von-selbst-geschieht), etwa „Rechnung“, in Ihrer Sprache |
 
 Was ein Dokument nicht hat, entfällt: Ohne Datum heißt die Datei `Stromrechnung.pdf`. Eine neue Datei hat ein Datum, wenn [ihr Name damit
 beginnt](doc:adding#ein-datum-im-dateinamen), sonst erst, wenn sie gelesen ist. Speichern Sie eine Datei unter einem Namen, der schon im Ordner steht, ersetzt sie die vorhandene.
