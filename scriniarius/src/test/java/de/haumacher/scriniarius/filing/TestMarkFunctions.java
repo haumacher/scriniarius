@@ -3,6 +3,9 @@
  */
 package de.haumacher.scriniarius.filing;
 
+import java.util.List;
+import java.util.Set;
+
 import junit.framework.TestCase;
 
 /**
@@ -76,6 +79,27 @@ public class TestMarkFunctions extends TestCase {
 	public void testNoPattern() {
 		assertHasNot("204711", "2.*1");
 		assertHas("No. 20(47)11 and 2047 11", "204711");
+	}
+
+	/** All numbers are looked for at once: each that the text has is found, as it was given, and only once. */
+	public void testSeveralNumbers() {
+		String text = "Customer / meter no. 5550123 / 20 47 11, contract v-77. Total 8150,50 EUR";
+		assertEquals(Set.of("204711", "V 77", "5550123", "555-0123"),
+			MarkFunctions.numbersIn(text, List.of("204711", "V 77", "5550123", "555-0123", "8150", "204712", "", "204711")));
+		assertEquals(Set.of(), MarkFunctions.numbersIn(text, List.of()));
+		assertEquals(Set.of(), MarkFunctions.numbersIn(null, List.of("204711")));
+	}
+
+	/** Two numbers beginning alike, one of them the beginning of the other as it is written. */
+	public void testNumbersBeginningAlike() {
+		assertEquals(Set.of("7 4002", "7 4002 1234567"),
+			MarkFunctions.numbersIn("Account: 7 4002 1234567", List.of("7 4002 1234567", "7 4002", "7 400")));
+	}
+
+	/** A sign like a superscript digit goes on with a number, too. */
+	public void testSuperscript() {
+		assertHasNot("Area 4711\u00b2", "4711");
+		assertHasNot("\u00bd4711", "4711");
 	}
 
 	private static void assertHas(String text, String number) {

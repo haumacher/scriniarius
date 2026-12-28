@@ -15,16 +15,40 @@
 			expr="!$chosen.isEmpty() and $chosen.filter(m -> $m.get(`scriniarius:FoundMark#number`) == null).isEmpty() and $document.get(`scriniarius:Document#correspondent`) != null"
 			inputs="chosen, document"
 		/>
+		<!-- Whether the job asks the language model: only for a text whose numbers are not stored. Else it only counts. -->
+		<derived-channel name="unread"
+			expr="$document.get(`scriniarius:Document#numbersRead`) != true and $document.get(`scriniarius:Document#fullText`) != null"
+			inputs="document"
+		/>
+		<derived-channel name="reading"
+			expr="jobIsRunning($search) and $unread"
+			inputs="search, unread"
+		/>
+		<derived-channel name="counting"
+			expr="jobIsRunning($search) and !$unread"
+			inputs="search, unread"
+		/>
 	</channels>
 	<stack gap="default">
 		<visible-if
-			expr="jobIsRunning($search)"
-			input="search"
+			expr="$reading"
+			input="reading"
 		>
 			<text>
 				<label>
 					<en>The numbers of the document are being read …</en>
 					<de>Die Nummern des Dokuments werden gelesen …</de>
+				</label>
+			</text>
+		</visible-if>
+		<visible-if
+			expr="$counting"
+			input="counting"
+		>
+			<text>
+				<label>
+					<en>Counting the documents with the same numbers …</en>
+					<de>Die Dokumente mit denselben Nummern werden gezählt …</de>
 				</label>
 			</text>
 		</visible-if>

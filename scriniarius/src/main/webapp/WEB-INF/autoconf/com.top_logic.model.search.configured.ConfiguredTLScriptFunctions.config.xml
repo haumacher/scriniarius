@@ -2426,8 +2426,10 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 						</parameters>
 						<implementation><![CDATA[{
   correspondent = $document.get(`scriniarius:Document#correspondent`);
-  texts = if($numbers.isEmpty(), [], $document.get(`scriniarius:Document#area`).get(`scriniarius:Area#documents`)
-    .map(d -> scriniariusNumberText($d)));
+  wanted = $numbers.map(entry -> $entry["number"]);
+  // The numbers each document of the area has. Every text is gone through only once.
+  present = if($numbers.isEmpty(), [], $document.get(`scriniarius:Document#area`).get(`scriniarius:Area#documents`)
+    .map(d -> scriniariusNumbersIn(scriniariusNumberText($d), $wanted)));
   found = label -> value -> number -> count -> {
     mark = new(`scriniarius:FoundMark`, transient: true);
     $mark.set(`scriniarius:FoundMark#label`, $label);
@@ -2438,7 +2440,7 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
   };
   concat(
     $numbers.map(entry -> $found($entry["label"], $entry["number"], $entry["number"],
-      $texts.filter(text -> scriniariusHasNumber($text, $entry["number"])).size())),
+      $present.filter(some -> $some.containsElement($entry["number"])).size())),
     if($correspondent == null, [], [$found(toString(#('Correspondent'@en, 'Korrespondent'@de)), label($correspondent), null,
       $correspondent.get(`scriniarius:Correspondent#documents`).size())]));
 }]]></implementation>
