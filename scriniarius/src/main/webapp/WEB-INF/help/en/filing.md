@@ -6,7 +6,7 @@ order: 20
 # Filing
 
 The page *Inbox* shows the documents that are in no dossier. The number beside *Inbox* in the navigation says how
-many there are. At best it is empty: a document stays here only until it is filed.
+many there are. At best it is empty and says *Everything is filed.*: a document stays here only until it is filed.
 
 ## What is being read
 
@@ -59,6 +59,8 @@ everything else, such as title, summary and tags, comes from the language model.
 - To take the values of an invoice you added earlier from its data, choose [*Read again*](doc:filing#reading-again).
 
 ## No dossier was found
+
+As long as an area has no dossier at all, nothing can be filed by itself. A note above the *Inbox* says so until you create the first one.
 
 If more documents of this kind will come, create a dossier for them: select the document and press *New dossier*.
 

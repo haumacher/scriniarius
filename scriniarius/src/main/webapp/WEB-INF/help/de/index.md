@@ -14,9 +14,10 @@ passende Akte.
 1. Öffnen Sie die Seite *Eingang* und drücken Sie *Hochladen*. Wählen Sie eine PDF-Datei, ein Bild oder eine Word-Datei. Ist schon ein
    Scanner eingerichtet, drücken Sie stattdessen *Scannen*.
 2. Warten Sie einen Moment. Das Dokument steht sofort in der Liste, mit der Ablage *Ausstehend*, und wird gelesen, sobald es an der Reihe ist.
-3. Ist es abgelegt, verschwindet es aus dem Eingang. Auf der Seite *Akten* sehen Sie, wo es gelandet ist. Gab es noch keine
-   passende Akte, dann gibt es jetzt eine.
-4. Wählen Sie das Dokument aus und sehen Sie nach, was festgehalten wurde. Mit *Bearbeiten* berichtigen Sie es.
+3. Wählen Sie das Dokument aus und sehen Sie nach, was festgehalten wurde. Mit *Bearbeiten* berichtigen Sie es.
+4. Drücken Sie *Neue Akte*. Geben Sie der Akte einen Namen und haken Sie an, woran sie ihre Dokumente erkennen soll, etwa an einer
+   Kundennummer. Von da an werden Dokumente wie dieses von selbst dort abgelegt. Ist ein Dokument abgelegt, verschwindet es aus dem
+   Eingang. Auf der Seite *Akten* sehen Sie, wo es gelandet ist.
 
 Bleibt ein Dokument im Eingang liegen, braucht es Sie: siehe [Ablage](doc:filing).
 
