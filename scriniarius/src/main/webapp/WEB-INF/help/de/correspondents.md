@@ -1,5 +1,5 @@
 ---
-description: Die Seite Korrespondenten - von wem Ihre Dokumente kommen, einen Korrespondenten anlegen, seinen Namen berichtigen, zwei zu einem zusammenführen und einen löschen.
+description: Die Seite Korrespondenten - von wem Ihre Dokumente kommen, alle Dokumente eines Korrespondenten ansehen, einen Korrespondenten anlegen, seinen Namen berichtigen, zwei zu einem zusammenführen und einen löschen.
 order: 70
 ---
 
@@ -7,6 +7,17 @@ order: 70
 
 Ein Korrespondent ist der, von dem ein Dokument kommt: eine Versicherung, eine Bank, eine Behörde, ein Geschäft. Eine Akte
 kann ihn als [Kennzeichen](doc:dossiers#kennzeichen) haben: Dann nimmt sie nur Dokumente dieses Korrespondenten.
+
+## Die Dokumente eines Korrespondenten
+
+Wählen Sie einen Korrespondenten aus. Unter Name und Adresse sehen Sie alle seine Dokumente, das älteste zuerst; die ohne Datum stehen
+am Ende. So finden Sie alles, was Sie von Ihrer Versicherung haben, gleich in welcher Akte es liegt.
+
+Ein Doppelklick auf ein Dokument öffnet es, ebenso der Pfeil am Ende der Zeile oder die *Eingabetaste* beim ausgewählten. Auf dem
+Handy tippen Sie es an. Mit *Korrespondent* darüber kommen Sie zur Liste zurück.
+
+Die Akten in der Liste sind Links: Ein Klick bringt Sie zur Akte. In einem Dokument ist der Name des Korrespondenten
+[ein Link](doc:documents#vom-dokument-zu-korrespondent-schlagwörtern-und-akten), der Sie hierher bringt.
 
 ## Anlegen und berichtigen
 

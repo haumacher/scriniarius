@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	Where a link to an object leads. The engine makes a link of every value that is a correspondent, a tag, a dossier or a
+	document and cannot be edited where it stands: in forms, in the cells of tables and in the filter of a column.
+
+	The browser tab first shows the area of the object, since the administration shows objects of all areas.
+
+	A document opens on the page "Dossiers", in the first dossier its form lists, or in the inbox of that page if it is in
+	none, whichever page the link stands on. The channels are written in their order: another selection closes what is
+	open. An empty "opened" shows the form or the list also if a document is open there already.
+-->
+<application xmlns:config="http://www.top-logic.com/ns/config/6.0">
+	<services>
+		<config service-class="com.top_logic.layout.view.navigation.DisplayTargetService">
+			<instance>
+				<targets>
+					<target type="scriniarius:Correspondent">
+						<show view="app.view.xml">
+							<bind channel="area"
+								expr="$object.get(`scriniarius:Correspondent#area`)"
+							/>
+						</show>
+						<show view="scriniarius/correspondents.view.xml">
+							<bind channel="selected"/>
+							<bind channel="opened"
+								expr="null"
+							/>
+						</show>
+					</target>
+					<target type="scriniarius:Tag">
+						<show view="app.view.xml">
+							<bind channel="area"
+								expr="$object.get(`scriniarius:Tag#area`)"
+							/>
+						</show>
+						<show view="scriniarius/tags.view.xml">
+							<bind channel="selected"/>
+							<bind channel="opened"
+								expr="null"
+							/>
+						</show>
+					</target>
+					<target type="scriniarius:Dossier">
+						<show view="app.view.xml">
+							<bind channel="area"
+								expr="$object.get(`scriniarius:Dossier#area`)"
+							/>
+						</show>
+						<show view="scriniarius/dossiers.view.xml">
+							<bind channel="selected"/>
+							<bind channel="opened"
+								expr="null"
+							/>
+						</show>
+					</target>
+					<target type="scriniarius:Document">
+						<show view="app.view.xml">
+							<bind channel="area"
+								expr="$object.get(`scriniarius:Document#area`)"
+							/>
+						</show>
+						<show view="scriniarius/dossiers.view.xml">
+							<bind channel="selected"
+								expr="if($object.get(`scriniarius:Document#dossiers`).isEmpty(), $object.get(`scriniarius:Document#area`), $object.get(`scriniarius:Document#dossiers`).sort((d -> $d.get(`scriniarius:Dossier#name`)).comparator()).firstElement())"
+							/>
+							<bind channel="selection"/>
+							<bind channel="opened"/>
+						</show>
+					</target>
+				</targets>
+			</instance>
+		</config>
+	</services>
+</application>

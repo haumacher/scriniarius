@@ -18,6 +18,7 @@ Write as you would to a person and press Enter:
 
 Albert is told what you have open: the selected document, or else the selected dossier, correspondent, tag or scanner. If
 nothing is selected, it is the [area](doc:areas). If you select another document, your next question is about that one.
+On the pages *Correspondents* and *Tags*, open the document first.
 Several selected documents are not told: name in your question which ones you mean.
 
 The conversation goes on when you change the page or close Albert. Start another one with *New chat*. Earlier ones are under

@@ -53,6 +53,17 @@ Um die Datei zu ersetzen, drücken Sie *Bearbeiten* und wählen unter *Weiteres*
 haben, bleiben. Lässt sich die neue Datei nicht lesen, entfallen die Zusammenfassung und der Text der alten. Ließ sich nur die alte nicht
 lesen, wird die neue gelesen wie ein neues Dokument.
 
+## Vom Dokument zu Korrespondent, Schlagwörtern und Akten
+
+In einem Dokument sind der Korrespondent, die Schlagwörter und die Akten Links. Klicken Sie darauf, sehen Sie den Korrespondenten mit
+allen seinen Dokumenten, alle Dokumente mit dem Schlagwort oder die Akte. *Duplikat von* bringt Sie zu dem anderen Dokument, in seiner
+Akte oder im Eingang.
+
+Auch in den Listen der Dokumente sind diese Namen Links. Um dort ein Dokument auszuwählen, klicken Sie daneben, zum Beispiel auf den
+Titel.
+
+Haben Sie etwas geändert und noch nicht gespeichert, werden Sie vorher gefragt. Mit *Abbrechen* kommen Sie zu Ihren Änderungen zurück.
+
 ## Die Originaldatei
 
 Ist ein Dokument aus einer Office- oder Textdatei entstanden, etwa aus einer Word-Datei, oder aus einer elektronischen Rechnung in XML, zeigen die Vorschau und *Herunterladen* die

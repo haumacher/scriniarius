@@ -41,9 +41,12 @@ the tree. Without an icon, the tree shows a folder.
 
 ## Closing a dossier
 
-When a matter is settled, tick *Closed* with *Edit dossier*. The dossier disappears from the tree with its sub-dossiers; its
-documents stay in it. *Show closed ones* above the dossiers shows it again. The setting is yours alone and stays until you
-change it.
+When a matter is settled, tick *Closed* with *Edit dossier*. Once you select another one, the dossier disappears from
+the tree with its sub-dossiers; its documents stay in it. *Show closed ones* above the dossiers shows it again. This setting is yours
+alone and stays until you change it.
+
+A [link in a document](doc:documents#from-a-document-to-its-correspondent-its-tags-and-its-dossiers) leads to a closed dossier, too. The
+tree shows it as long as it is selected.
 
 ## Marks
 

@@ -1,5 +1,5 @@
 ---
-description: Die Seite Schlagwörter - wozu Schlagwörter da sind, ein Schlagwort anlegen und umbenennen, zwei zu einem zusammenführen und eines löschen.
+description: Die Seite Schlagwörter - wozu Schlagwörter da sind, alle Dokumente mit einem Schlagwort ansehen, ein Schlagwort anlegen und umbenennen, zwei zu einem zusammenführen und eines löschen.
 order: 80
 ---
 
@@ -7,6 +7,17 @@ order: 80
 
 Ein Schlagwort kennzeichnet Dokumente, die etwas gemeinsam haben, gleich in welcher Akte sie liegen: „Garantie“ oder „Absetzbar“.
 Ein Dokument kann mehrere Schlagwörter haben oder keines.
+
+## Die Dokumente mit einem Schlagwort
+
+Wählen Sie ein Schlagwort aus. Unter dem Namen sehen Sie alle Dokumente mit diesem Schlagwort, das älteste zuerst; die ohne Datum
+stehen am Ende.
+
+Ein Doppelklick auf ein Dokument öffnet es, ebenso der Pfeil am Ende der Zeile oder die *Eingabetaste* beim ausgewählten. Auf dem
+Handy tippen Sie es an. Mit *Schlagwort* darüber kommen Sie zur Liste zurück.
+
+Die Korrespondenten und Akten in der Liste sind Links, die Sie dorthin bringen. In einem Dokument sind die Schlagwörter
+[Links](doc:documents#vom-dokument-zu-korrespondent-schlagwörtern-und-akten), die Sie hierher bringen.
 
 ## Anlegen und umbenennen
 

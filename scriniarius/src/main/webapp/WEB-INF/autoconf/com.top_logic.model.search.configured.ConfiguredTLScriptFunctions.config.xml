@@ -2818,8 +2818,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 								type="tl.core:String"
 							>
 								<description>
-									<en>What the page lists: "inbox", "dossier", "dates" or "search".</en>
-									<de>Was die Seite auflistet: "inbox", "dossier", "dates" oder "search".</de>
+									<en>What the page lists: "inbox", "dossier", "correspondent", "tag", "dates" or "search".</en>
+									<de>Was die Seite auflistet: "inbox", "dossier", "correspondent", "tag", "dates" oder "search".</de>
 								</description>
 							</parameter>
 							<parameter name="limit"

@@ -35,13 +35,13 @@ public class TestDocumentEntries extends BasicTestCase {
 		_area = FilingFixture.area();
 	}
 
-	/** The inbox and the dossiers show the oldest document first, whatever the order given or that of adding them. */
+	/** The inbox, the dossiers, the correspondents and the tags show the oldest document first, whatever the order given or that of adding them. */
 	public void testOldestFirst() {
 		documents("Middle", "Late", "Early");
 		dated("Middle", "2025-06-30");
 		dated("Late", "2026-01-02");
 		dated("Early", "2019-12-31");
-		for (String list : List.of("inbox", "dossier")) {
+		for (String list : List.of("inbox", "dossier", "correspondent", "tag")) {
 			assertEquals(List.of("Early", "Middle", "Late"), entries(list, 10, "Late", "Early", "Middle"));
 		}
 	}
@@ -52,7 +52,7 @@ public class TestDocumentEntries extends BasicTestCase {
 		dated("B", "2026-03-01");
 		dated("A", "2026-03-01");
 		dated("Early", "2026-02-28");
-		for (String list : List.of("inbox", "dossier")) {
+		for (String list : List.of("inbox", "dossier", "correspondent", "tag")) {
 			assertEquals(List.of("Early", "B", "A", "None", "Nothing"), entries(list, 10, "None", "B", "Early", "Nothing", "A"));
 			assertEquals(List.of("Early", "A", "B"), entries(list, 3, "None", "A", "B", "Nothing", "Early"));
 		}
@@ -90,21 +90,21 @@ public class TestDocumentEntries extends BasicTestCase {
 
 	/** The views can be loaded: the application does so only in a narrow window. */
 	public void testViews() throws Exception {
-		for (String view : List.of("document-entries", "deadline-entries", "document-list", "search", "deadlines", "inbox", "dossiers")) {
+		for (String view : List.of("document-entries", "deadline-entries", "document-list", "document-table", "search", "deadlines", "inbox", "dossiers", "correspondents", "correspondent", "tags", "tag")) {
 			assertNotNull(ViewLoader.loadConfig(ViewLoader.VIEW_BASE_PATH + "scriniarius/" + view + ".view.xml"));
 		}
 	}
 
 	/** Without documents, there are no entries. */
 	public void testNoDocuments() {
-		for (String list : List.of("inbox", "dossier", "dates", "search")) {
+		for (String list : List.of("inbox", "dossier", "correspondent", "tag", "dates", "search")) {
 			assertEquals(List.of(), entries(list, 200));
 		}
 	}
 
 	/** Before a page has computed its documents, there are no entries either. */
 	public void testNothingComputed() {
-		for (String list : List.of("inbox", "dossier", "dates", "search")) {
+		for (String list : List.of("inbox", "dossier", "correspondent", "tag", "dates", "search")) {
 			assertEquals(List.of(), new ArrayList<>((List<?>) FilingFixture.eval(_user,
 				"list -> scriniariusEntries(null, $list, 200).map(d -> $d)", list)));
 		}

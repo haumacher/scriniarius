@@ -43,9 +43,12 @@ zeigt der Baum einen Ordner.
 
 ## Eine Akte schließen
 
-Ist eine Angelegenheit erledigt, setzen Sie mit *Akte bearbeiten* den Haken bei *Geschlossen*. Die Akte verschwindet mit ihren
-Unterakten aus dem Baum, ihre Dokumente bleiben darin. *Geschlossene anzeigen* über den Akten blendet sie wieder ein. Die
-Einstellung gilt für Sie allein und bleibt bis zum nächsten Umschalten.
+Ist eine Angelegenheit erledigt, setzen Sie mit *Akte bearbeiten* den Haken bei *Geschlossen*. Sobald Sie eine andere
+auswählen, verschwindet die Akte mit ihren Unterakten aus dem Baum, ihre Dokumente bleiben darin. *Geschlossene anzeigen* über den
+Akten blendet sie wieder ein. Die Einstellung gilt für Sie allein und bleibt bis zum nächsten Umschalten.
+
+Ein [Link in einem Dokument](doc:documents#vom-dokument-zu-korrespondent-schlagwörtern-und-akten) führt auch zu einer geschlossenen Akte.
+Der Baum zeigt sie, solange sie ausgewählt ist.
 
 ## Kennzeichen
 

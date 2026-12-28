@@ -51,6 +51,16 @@ To replace the file, press *Edit* and choose another one under *More* in the fie
 stay. If the new file cannot be read, the summary and the text of the old one are removed. If only the old one could not be read, the new
 one is read like a new document.
 
+## From a document to its correspondent, its tags and its dossiers
+
+In a document, the correspondent, the tags and the dossiers are links. Click one, and you see the correspondent with all its
+documents, all documents with the tag, or the dossier. *Duplicate of* takes you to the other document, in its dossier or in the
+inbox.
+
+The names in the lists of documents are links, too. To select a document there, click beside them, for example on its title.
+
+If you have changed something and not saved it yet, you are asked first. *Cancel* takes you back to your changes.
+
 ## The original file
 
 If a document was made of an office or text file, such as a Word file, or of an electronic invoice in XML, the preview and *Download* show the PDF file that was made of it. The

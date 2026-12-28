@@ -18,7 +18,7 @@ Schreiben Sie, wie Sie einen Menschen fragen würden, und drücken Sie die Einga
 
 Albert erfährt, was Sie geöffnet haben: das ausgewählte Dokument, sonst die ausgewählte Akte, den Korrespondenten, das Schlagwort
 oder den Scanner. Ist nichts ausgewählt, ist es der [Bereich](doc:areas). Wählen Sie ein anderes Dokument aus, gilt Ihre nächste
-Frage diesem. Mehrere ausgewählte Dokumente erfährt Albert nicht: Nennen Sie in der Frage, welche Sie meinen.
+Frage diesem. Auf den Seiten *Korrespondenten* und *Schlagwörter* öffnen Sie das Dokument dafür. Mehrere ausgewählte Dokumente erfährt Albert nicht: Nennen Sie in der Frage, welche Sie meinen.
 
 Das Gespräch geht weiter, wenn Sie die Seite wechseln oder Albert schließen. Mit *Neuer Chat* beginnen Sie ein anderes. Frühere
 Gespräche stehen unter *Chats*. Andere Benutzer sehen Ihre Chats nicht.
