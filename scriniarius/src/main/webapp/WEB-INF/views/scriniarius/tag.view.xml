@@ -85,8 +85,6 @@
 			<form
 				editMode="editing"
 				input="selected"
-				label-position="side"
-				max-columns="1"
 				with-inset="true"
 			>
 				<field attribute="name"/>
