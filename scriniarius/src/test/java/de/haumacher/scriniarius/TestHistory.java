@@ -69,6 +69,7 @@ import com.top_logic.util.Resources;
 import com.top_logic.util.sched.I18NConstants;
 import com.top_logic.util.sched.Scheduler;
 import com.top_logic.util.sched.task.Task;
+import com.top_logic.util.sched.task.log.TaskLog;
 import com.top_logic.util.sched.task.result.TaskResult;
 import com.top_logic.util.sched.task.result.TaskResult.ResultType;
 import com.top_logic.util.sched.task.schedule.WeeklySchedule;
@@ -336,7 +337,17 @@ public class TestHistory extends BasicTestCase {
 		Scheduler.getSchedulerInstance().startTask(task());
 		awaitRestart(kb);
 		await("The maintenance window ends.", () -> !MaintenanceWindowManager.isMaintenanceActive());
-		return task().getLog().getCurrentResult() != null ? task().getLog().getCurrentResult() : task().getLog().getLastResult();
+		await("The scheduler has the result.", () -> result() != null);
+		return result();
+	}
+
+	/** Of the last run; <code>null</code> also as long as the restarted scheduler has not attached the log to the task yet. */
+	private static TaskResult result() {
+		TaskLog log = task() == null ? null : task().getLog();
+		if (log == null) {
+			return null;
+		}
+		return log.getCurrentResult() != null ? log.getCurrentResult() : log.getLastResult();
 	}
 
 	private void awaitRestart(KnowledgeBase before) throws Exception {
