@@ -2,7 +2,7 @@
 
 <!--
 	What is done with several documents at once: assigning them to a dossier, taking them out of their dossiers,
-	adding and removing tags, moving them to another area, exporting and deleting them.
+	adding and removing tags, moving them to another area, having them read again, exporting and deleting them.
 
 	For each command there are two functions. "scriniarius...Effect" tells what will happen without changing
 	anything: the documents it is possible for, and the numbers of the others by reason. The function that does it
@@ -439,6 +439,57 @@
     $d.set(`scriniarius:Document#filingMessage`, null);
   });
   $effect;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusReadAgainEffect">
+						<label>
+							<en>What having documents read again does</en>
+							<de>Was das erneute Lesen von Dokumenten bewirkt</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>For which documents <code>scriniariusReadAgainAll</code> is possible. Nothing is changed. The answer is a dictionary: <code>documents</code>, those it is possible for, <code>number</code>, how many these are, <code>skipped</code>, a list with <code>reason</code> and <code>number</code> of the others, and <code>message</code>, the same as a text, or nothing if there are no others.</p>]]></en>
+							<de><![CDATA[<p>Für welche Dokumente <code>scriniariusReadAgainAll</code> möglich ist. Geändert wird nichts. Die Antwort ist ein Wörterbuch: <code>documents</code>, die Dokumente, für die es möglich ist, <code>number</code>, ihre Anzahl, <code>skipped</code>, eine Liste mit <code>reason</code> (Grund) und <code>number</code> (Anzahl) der übrigen, und <code>message</code>, dasselbe als Text, oder nichts, wenn es keine übrigen gibt.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="documents"
+								mandatory="true"
+							>
+								<description>
+									<en>The documents.</en>
+									<de>Die Dokumente.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[scriniariusEffect($documents, d ->
+  if(!canWriteAttribute($d, `scriniarius:Document#filingState`), #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de),
+    if(!scriniariusCanRead($d), #('The application cannot read files of this type.'@en, 'Dateien dieses Typs kann die Anwendung nicht lesen.'@de),
+      if(scriniariusIsQueued($d), #('The document is still to be read.'@en, 'Das Dokument wird noch gelesen.'@de), null))))]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusReadAgainAll">
+						<label>
+							<en>Have documents read again</en>
+							<de>Dokumente erneut lesen lassen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Queues documents to have their files read by the language model and to be filed (<code>scriniariusReadAgain</code>). What is read replaces the title and the data, also what a person has entered. Those it is not possible for are left out. The answer tells <code>number</code>, how many are read, and <code>skipped</code> and <code>message</code> as <code>scriniariusReadAgainEffect</code>.</p>]]></en>
+							<de><![CDATA[<p>Stellt Dokumente an, damit das Sprachmodell ihre Dateien liest und sie abgelegt werden (<code>scriniariusReadAgain</code>). Was gelesen wird, ersetzt den Titel und die Daten, auch die von einer Person eingetragenen. Dokumente, für die es nicht möglich ist, bleiben unberührt. Die Antwort nennt mit <code>number</code>, wie viele gelesen werden, dazu <code>skipped</code> und <code>message</code> wie <code>scriniariusReadAgainEffect</code>.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="documents"
+								mandatory="true"
+							>
+								<description>
+									<en>The documents.</en>
+									<de>Die Dokumente.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  effect = scriniariusReadAgainEffect($documents);
+  $effect["documents"].foreach(d -> scriniariusReadAgain($d));
+  { "number": $effect["number"], "skipped": $effect["skipped"], "message": $effect["message"] };
 }]]></implementation>
 					</configured-script>
 

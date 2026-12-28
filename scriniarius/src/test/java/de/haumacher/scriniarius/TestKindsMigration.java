@@ -140,6 +140,7 @@ public class TestKindsMigration extends BasicTestCase {
 			assertEquals("The file with the kinds is not read again.", "loaded",
 				DBProperties.getProperty(connection, DBProperties.GLOBAL_PROPERTY, LOADED));
 			assertEquals(List.of(), rows(connection, "SELECT NAME " + ENUMERATION));
+			run(connection, migration("Titles_by_pattern").getProcessors());
 			assertEquals("The upgrade of the model finds no difference.", model, model(connection));
 
 			migrate(connection);
@@ -237,9 +238,13 @@ public class TestKindsMigration extends BasicTestCase {
 	}
 
 	private static MigrationConfig migration() {
+		return migration("Kinds_of_documents");
+	}
+
+	static MigrationConfig migration(String name) {
 		BufferingProtocol reading = new BufferingProtocol();
 		MigrationConfig result = MigrationUtil.readMigrations(reading, "scriniarius").stream()
-			.filter(config -> config.getVersion().getName().equals("Kinds_of_documents")).findFirst().orElseThrow();
+			.filter(config -> config.getVersion().getName().equals(name)).findFirst().orElseThrow();
 		reading.checkErrors();
 		return result;
 	}
@@ -248,7 +253,7 @@ public class TestKindsMigration extends BasicTestCase {
 		run(connection, migration().getProcessors());
 	}
 
-	private static List<PolymorphicConfiguration<? extends MigrationProcessor>> processors(String xml) throws Exception {
+	static List<PolymorphicConfiguration<? extends MigrationProcessor>> processors(String xml) throws Exception {
 		BufferingProtocol reading = new BufferingProtocol();
 		ConfigurationDescriptor type = TypedConfiguration.getConfigurationDescriptor(MigrationConfig.class);
 		MigrationConfig result = (MigrationConfig) new ConfigurationReader(new DefaultInstantiationContext(reading),
@@ -258,7 +263,7 @@ public class TestKindsMigration extends BasicTestCase {
 		return result.getProcessors();
 	}
 
-	private static void run(PooledConnection connection, List<PolymorphicConfiguration<? extends MigrationProcessor>> processors) {
+	static void run(PooledConnection connection, List<PolymorphicConfiguration<? extends MigrationProcessor>> processors) {
 		LogProtocol log = new LogProtocol(TestKindsMigration.class);
 		MigrationContext context = new MigrationContext(log, connection);
 		for (PolymorphicConfiguration<? extends MigrationProcessor> config : processors) {
@@ -268,7 +273,7 @@ public class TestKindsMigration extends BasicTestCase {
 	}
 
 	/** What the upgrade of the model compares with: the types concerned, as they were at the last start. */
-	private static List<String> model(PooledConnection connection) throws SQLException {
+	static List<String> model(PooledConnection connection) throws SQLException {
 		String model = DBProperties.getProperty(connection, DBProperties.GLOBAL_PROPERTY, DynamicModelService.APPLICATION_MODEL_PROPERTY);
 		String module = model.substring(model.indexOf("<module name=\"scriniarius\">")).replaceAll(" (abstract|final)=\"false\"", "");
 		Matcher types = Pattern.compile("(?s)<(class|enum) name=\"(Kind|DocumentKind|Document)\">.*?</\\1>")
@@ -279,13 +284,13 @@ public class TestKindsMigration extends BasicTestCase {
 			.sorted().toList();
 	}
 
-	private static void execute(PooledConnection connection, String sql) throws SQLException {
+	static void execute(PooledConnection connection, String sql) throws SQLException {
 		try (Statement statement = connection.createStatement()) {
 			statement.executeUpdate(sql);
 		}
 	}
 
-	private static List<String> rows(PooledConnection connection, String sql) throws SQLException {
+	static List<String> rows(PooledConnection connection, String sql) throws SQLException {
 		List<String> result = new ArrayList<>();
 		try (Statement statement = connection.createStatement(); ResultSet rows = statement.executeQuery(sql)) {
 			while (rows.next()) {

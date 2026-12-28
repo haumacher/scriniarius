@@ -78,6 +78,8 @@ public class TestElectronicInvoices extends BasicTestCase {
 			"currency", "\"USD\"", "dueDate", "\"2001-02-02\"", "summary", "\"Summary\"", "pictureText", "\"Meter 204711\""));
 		_model.put("numbers", "[{\"label\": \"Meter\", \"number\": \"204711\"}]");
 		_model.put("keepUntil", "\"2031-12-31\"");
+		_model.put("periodFrom", "\"2020-10-01\"");
+		_model.put("periodUntil", "\"2020-10-31\"");
 		_model.put("recipient", "\"Model Recipient\"");
 		ScriptedProvider.install((request, turn) -> Reply.text(answer(request)));
 	}
@@ -100,6 +102,7 @@ public class TestElectronicInvoices extends BasicTestCase {
 		assertEquals("Bei Spiel GmbH", correspondent(document, "name"));
 		assertEquals("Ecke 12\n12345 Stadthausen", correspondent(document, "address"));
 		assertEquals("Read by the model", get(document, "name"));
+		assertEquals("10/2020", get(document, "period"));
 		assertEquals("Summary", get(document, "summary"));
 		assertEquals("2031-12-31", day(document, "keepUntil"));
 		assertEquals("Aus den Daten der Rechnung von Bei Spiel GmbH übernommen: "
@@ -461,12 +464,12 @@ public class TestElectronicInvoices extends BasicTestCase {
 		assertValues(document, "2015-04-04", 59.5, "EUR", "2015-04-04");
 	}
 
-	/** What the last request of the second step asks for beside correspondent, tags and persons. */
+	/** What the last request of the second step asks for beside correspondent, subject, tags and persons. */
 	private static String lookedFor() {
 		List<ProviderRequest> requests = ScriptedProvider.requests();
 		Map<?, ?> schema = requests.get(requests.size() - 1).responseFormat().schema();
 		return ((Map<?, ?>) schema.get("properties")).keySet().stream()
-			.filter(name -> !List.of("correspondent", "tags", "persons").contains(name)).toList().toString();
+			.filter(name -> !List.of("correspondent", "subject", "tags", "persons").contains(name)).toList().toString();
 	}
 
 	/** The sender in the data is the correspondent, also if the model decides that there is none. */

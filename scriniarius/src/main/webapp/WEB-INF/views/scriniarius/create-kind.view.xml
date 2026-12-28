@@ -20,6 +20,7 @@
 			<field attribute="name"/>
 			<field attribute="icon"/>
 			<field attribute="explanation"/>
+			<field attribute="titlePattern"/>
 			<commands>
 				<generic-command
 					image="css:bi bi-check-lg"

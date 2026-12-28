@@ -152,7 +152,7 @@ public class TestFiling extends BasicTestCase {
 
 		Map<?, ?> reading = (Map<?, ?>) FilingFixture.run(_filer, "doc -> scriniariusRead($doc)", newDocument());
 
-		assertEquals(Set.of("area", "title", "documentDate", "otherDate", "kind", "correspondent", "correspondentAddress", "recipient", "persons", "tags", "amount",
+		assertEquals(Set.of("area", "title", "documentDate", "period", "otherDate", "kind", "correspondent", "correspondentAddress", "subject", "recipient", "persons", "tags", "amount",
 			"currency", "numbers", "dueDate", "cancellationDate", "expiryDate", "keepUntil", "summary", "text", "invoice", "file", "hint"),
 			reading.keySet());
 		assertEquals("Municipal Utilities Example Town", reading.get("correspondent"));

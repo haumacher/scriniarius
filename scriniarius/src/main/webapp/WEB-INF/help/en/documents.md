@@ -127,7 +127,9 @@ The number of the selected documents and the commands for them are beside the li
   dossiers up to now*. The dossier learns no [marks](doc:dossiers#marks) here; do that with one document.
 - *Tags* adds [tags](doc:tags) to all of them, or removes tags. Their other tags stay.
 - *Export as ZIP* gives you one file with the files of all of them.
-- *Move to another area* and *Delete documents* are in the menu *More*. Before deleting, you are asked and see the number.
+- *Read again* in the menu *More* has their files [read from scratch](doc:filing#reading-again). You are asked before: the titles and data are
+  replaced, also what you have entered yourself. Files the application cannot read and documents that are still to be read are left out.
+- *Move to another area* and *Delete documents* are in the menu *More*, too. Before deleting, you are asked and see the number.
   You can [restore](#restoring) them, all at once.
 
 **Only what the list shows is handled.** If a filter hides a selected document, it stays as it is and is not counted.

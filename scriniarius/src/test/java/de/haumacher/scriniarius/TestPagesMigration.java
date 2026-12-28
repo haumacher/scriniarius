@@ -43,7 +43,7 @@ public class TestPagesMigration extends BasicTestCase {
 	private static final String TYPE = "SELECT COUNT(*) FROM META_ELEMENT WHERE NAME = 'Page'";
 
 	private static final String DOCUMENTS =
-		"SELECT COUNT(*) FROM FLEX_DATA WHERE ATTR = 'name' AND VARCHAR_DATA = 'Stays'";
+		"SELECT COUNT(*) FROM FLEX_DATA WHERE ATTR = 'writtenTitle' AND VARCHAR_DATA = 'Stays'";
 
 	@Override
 	protected void setUp() throws Exception {

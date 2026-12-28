@@ -166,6 +166,10 @@
 							<multi-line/>
 						</annotations>
 					</property>
+					<!-- How the title of its documents is made, see scriniariusComposedTitle. Without one, they have the title of the language model. -->
+					<property name="titlePattern"
+						type="tl.core:String"
+					/>
 					<!-- Shown wherever the kind is, and for its documents. -->
 					<property name="icon"
 						type="tl.core:Icon"
@@ -606,10 +610,57 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</reference>
+					<!-- The title: the one a person has written, otherwise the calculated one. Setting it to null brings the calculated one back. -->
 					<property name="name"
 						mandatory="true"
 						type="tl.core:String"
-					/>
+					>
+						<annotations>
+							<storage-algorithm>
+								<fallback-storage fallback-attribute="calculatedTitle"
+									storage-attribute="writtenTitle"
+								/>
+							</storage-algorithm>
+						</annotations>
+					</property>
+					<!--
+						The title a person has written, or the document was added with. It comes after "name": a document
+						is restored attribute by attribute, and what "name" writes here has to be corrected.
+					-->
+					<property name="writtenTitle"
+						type="tl.core:String"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- The title the language model has given it. -->
+					<property name="readTitle"
+						type="tl.core:String"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- The title by the pattern of the kind, otherwise the one of the language model. -->
+					<property name="calculatedTitle"
+						type="tl.core:String"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<storage-algorithm>
+								<query>
+									<expr><![CDATA[document -> {
+  composed = scriniariusComposedTitle($document);
+  if($composed == null, $document.get(`scriniarius:Document#readTitle`), $composed);
+}]]></expr>
+								</query>
+							</storage-algorithm>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
 					<!-- Any file (scriniariusIsReadable). Whoever stores an office or text file or an XRechnung here gives the document an original. -->
 					<property name="file"
 						type="tl.core:Binary"
@@ -682,6 +733,22 @@
 							</options>
 						</annotations>
 					</reference>
+					<!-- What the document is about in a few words, the same throughout a series, for the title by the pattern of the kind. -->
+					<property name="subject"
+						type="tl.core:String"
+					>
+						<annotations>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
+					<!-- The time the document covers, as scriniariusPeriod writes it. -->
+					<property name="period"
+						type="tl.core:String"
+					>
+						<annotations>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
 					<!-- Whom the document is addressed to, as it is written there: a text, since there need not be a contact. -->
 					<property name="recipient"
 						type="tl.core:String"

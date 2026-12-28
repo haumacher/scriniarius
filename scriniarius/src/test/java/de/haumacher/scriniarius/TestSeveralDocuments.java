@@ -173,6 +173,31 @@ public class TestSeveralDocuments extends BasicTestCase {
 		assertEquals("pending", state("free"));
 	}
 
+	/** Read again are those with a file the application reads that do not wait for it anyway. */
+	public void testReadAgain() {
+		documents("read", "other file", "waiting", "being read");
+		TLObject closed = FilingFixture.area("Closed", FilingFixture.account("several-test-member"));
+		FilingFixture.documents(closed, List.of(Map.of("title", "secret")));
+		for (String name : List.of("read", "waiting", "being read", "secret")) {
+			file(name, name);
+		}
+		change("d -> $d.set(`scriniarius:Document#file`, binary(name: 'a.dwg', data: 'A', contentType: 'image/vnd.dwg', encoding: 'utf-8'))", document("other file"));
+		change("a -> b -> { $a.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`); "
+			+ "$b.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#reading`); }", document("waiting"), document("being read"));
+		for (String name : List.of("read", "other file", "secret")) {
+			change("d -> $d.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#filed`)", document(name));
+		}
+
+		String expected = "1 [1 The application cannot read files of this type., 1 You may not change the document., 2 The document is still to be read.]";
+		assertEquals(expected, told("scriniariusReadAgainEffect($d)", all(), null));
+		assertEquals(expected, done("scriniariusReadAgainAll($d)", all(), null));
+		assertEquals("pending", state("read"));
+		assertEquals("reading", state("being read"));
+		for (String name : List.of("other file", "secret")) {
+			assertEquals("filed", state(name));
+		}
+	}
+
 	/** Deleting leaves nothing but what may not be deleted, and one that is gone already does not matter. */
 	public void testDelete() {
 		documents("a", "b", "c");

@@ -291,7 +291,7 @@ public class TestKinds extends BasicTestCase {
 
 	/** Whether the document is filed with the kind of the given English name, or without any. */
 	private void assertRead(TLObject document, String kind) {
-		assertEquals("Read", document.tValueByName("name"));
+		assertEquals("Read", document.tValueByName("readTitle"));
 		assertNull(document.tValueByName("filingMessage"));
 		assertEquals(kind, document.tValueByName("kind") == null ? null : kind(document, Locale.ENGLISH));
 	}

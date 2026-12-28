@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
-<!-- The kinds of documents an installation starts with. An older one gets the same from the migration Kinds_of_documents. -->
+<!-- The kinds of documents an installation starts with. An older one gets the same from the migrations Kinds_of_documents and Titles_by_pattern. -->
 <objects>
 	<object id="invoice" type="scriniarius:Kind">
 		<attribute name="name" value='#("Rechnung"@de, "Invoice"@en)'/>
 		<attribute name="explanation" value='#("Fordert Geld für eine Lieferung oder Leistung, auch als Jahresabrechnung oder Gutschrift eines Versorgers. Nicht der Bescheid einer Behörde."@de, "Asks for money for goods or a service, also as the annual bill or a credit note of a supplier. Not the notice of an authority."@en)'/>
+		<attribute name="titlePattern" value="{kind} {subject} {period} – {correspondent}"/>
 		<attribute name="icon" value="css:bi bi-receipt"/>
 	</object>
 	<object id="receipt" type="scriniarius:Kind">
@@ -25,21 +26,25 @@
 	<object id="statement" type="scriniarius:Kind">
 		<attribute name="name" value='#("Auszug"@de, "Statement"@en)'/>
 		<attribute name="explanation" value='#("Stand eines Kontos oder Depots zu einem Zeitpunkt. Nicht die Mitteilung zu einer Versicherung."@de, "The state of an account or a portfolio at a point in time. Not the notice on an insurance."@en)'/>
+		<attribute name="titlePattern" value="{kind} {subject} {period} – {correspondent}"/>
 		<attribute name="icon" value="css:bi bi-graph-up"/>
 	</object>
 	<object id="insurance-statement" type="scriniarius:Kind">
 		<attribute name="name" value='#("Standmitteilung"@de, "Insurance statement"@en)'/>
 		<attribute name="explanation" value='#("Mitteilung zum Stand einer Lebens- oder Rentenversicherung oder einer anderen Altersvorsorge, auch über ihre Kosten."@de, "Notice on the state of a life or pension insurance or another pension plan, also on its costs."@en)'/>
+		<attribute name="titlePattern" value="{kind} {subject} {period} – {correspondent}"/>
 		<attribute name="icon" value="css:bi bi-piggy-bank"/>
 	</object>
 	<object id="payslip" type="scriniarius:Kind">
 		<attribute name="name" value='#("Gehaltsabrechnung"@de, "Payslip"@en)'/>
 		<attribute name="explanation" value='#("Abrechnung von Lohn, Gehalt oder Rente für einen Zeitraum."@de, "Statement of wages, salary or pension for a period."@en)'/>
+		<attribute name="titlePattern" value="{kind} {period} – {correspondent}"/>
 		<attribute name="icon" value="css:bi bi-cash-coin"/>
 	</object>
 	<object id="official-notice" type="scriniarius:Kind">
 		<attribute name="name" value='#("Bescheid"@de, "Official notice"@en)'/>
 		<attribute name="explanation" value='#("Entscheidung einer Behörde oder Gemeinde, etwa über Steuern, Gebühren oder einen Antrag, auch wenn sie Geld fordert."@de, "The decision of an authority or municipality, for example on taxes, fees or an application, also if it asks for money."@en)'/>
+		<attribute name="titlePattern" value="{kind} {subject} {period} – {correspondent}"/>
 		<attribute name="icon" value="css:bi bi-bank"/>
 	</object>
 	<object id="tax-document" type="scriniarius:Kind">

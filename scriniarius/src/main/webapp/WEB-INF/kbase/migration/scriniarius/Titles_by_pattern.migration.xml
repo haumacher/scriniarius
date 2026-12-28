@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The title of a document is the one a person has written, otherwise a calculated one. The titles of the documents that
+	are there become written ones, in the history, too, so none changes. The kinds that came with the application get their
+	patterns.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Titles_by_pattern"
+		module="scriniarius"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_27736_Upgrade_layout"
+			module="tl-monitoring"
+		/>
+		<dependency name="Ticket_30712_delete_reindexing"
+			module="tl-layout-view"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-auth-pac4j"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-core"
+		/>
+		<dependency name="Remembered_devices"
+			module="scriniarius-remember"
+		/>
+		<dependency name="Files_taken"
+			module="scriniarius-mail"
+		/>
+		<dependency name="Access_of_scanner"
+			module="scriniarius-sftp"
+		/>
+		<dependency name="Ticket_30367_remove_agent_access_tokens"
+			module="tl-layout-view-agent"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-a2a"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-mcp-server"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-views"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-passkey"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-selfservice"
+		/>
+		<dependency name="Kinds_of_documents"
+			module="scriniarius"
+		/>
+	</dependencies>
+	<processors>
+		<create-property name="scriniarius:Document#writtenTitle"
+			type="tl.core:String"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<reorder-part name="scriniarius:Document#writtenTitle"
+			before="file"
+		/>
+		<create-property name="scriniarius:Document#readTitle"
+			type="tl.core:String"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<reorder-part name="scriniarius:Document#readTitle"
+			before="file"
+		/>
+		<create-property name="scriniarius:Document#calculatedTitle"
+			type="tl.core:String"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<storage-algorithm>
+					<query>
+						<expr><![CDATA[document -> {
+  composed = scriniariusComposedTitle($document);
+  if($composed == null, $document.get(`scriniarius:Document#readTitle`), $composed);
+}]]></expr>
+					</query>
+				</storage-algorithm>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<reorder-part name="scriniarius:Document#calculatedTitle"
+			before="file"
+		/>
+		<!-- Nothing is stored for "name" itself from now on. -->
+		<processor class="de.haumacher.scriniarius.filing.migration.MoveValues"
+			property="scriniarius:Document#name"
+			to="writtenTitle"
+		/>
+		<add-annotations name="scriniarius:Document#name">
+			<annotations>
+				<storage-algorithm>
+					<fallback-storage fallback-attribute="calculatedTitle"
+						storage-attribute="writtenTitle"
+					/>
+				</storage-algorithm>
+			</annotations>
+		</add-annotations>
+		<create-property name="scriniarius:Document#subject"
+			type="tl.core:String"
+		>
+			<annotations>
+				<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+			</annotations>
+		</create-property>
+		<reorder-part name="scriniarius:Document#subject"
+			before="recipient"
+		/>
+		<create-property name="scriniarius:Document#period"
+			type="tl.core:String"
+		>
+			<annotations>
+				<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+			</annotations>
+		</create-property>
+		<reorder-part name="scriniarius:Document#period"
+			before="recipient"
+		/>
+		<create-property name="scriniarius:Kind#titlePattern"
+			type="tl.core:String"
+		/>
+		<reorder-part name="scriniarius:Kind#titlePattern"
+			before="icon"
+		/>
+		<!-- The same as in a new installation (WEB-INF/data). -->
+		<processor class="de.haumacher.scriniarius.kind.migration.TitlePatterns"
+			property="scriniarius:Kind#titlePattern"
+		>
+			<kind name="Invoice"
+				pattern="{kind} {subject} {period} – {correspondent}"
+			/>
+			<kind name="Official notice"
+				pattern="{kind} {subject} {period} – {correspondent}"
+			/>
+			<kind name="Statement"
+				pattern="{kind} {subject} {period} – {correspondent}"
+			/>
+			<kind name="Insurance statement"
+				pattern="{kind} {subject} {period} – {correspondent}"
+			/>
+			<kind name="Payslip"
+				pattern="{kind} {period} – {correspondent}"
+			/>
+		</processor>
+	</processors>
+</migration>

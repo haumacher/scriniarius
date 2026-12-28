@@ -69,7 +69,7 @@ import com.top_logic.model.migration.data.TypePart;
  */
 public class ConstantsToKinds extends AbstractConfiguredInstance<ConstantsToKinds.Config> implements MigrationProcessor {
 
-	private static final String TABLE = "GenericObject";
+	static final String TABLE = "GenericObject";
 
 	private static final Locale LANGUAGE = Locale.ENGLISH;
 
@@ -183,7 +183,7 @@ public class ConstantsToKinds extends AbstractConfiguredInstance<ConstantsToKind
 				BranchIdType kind = creator.createObject(context, connection);
 				insertTexts(util, connection, texts, kind, name, config.getName());
 				insertTexts(util, connection, texts, kind, explanation, config.getExplanation());
-				insertIcon(util, connection, kind, config.getIcon());
+				insertValue(util, connection, kind.getBranch(), kind.getID(), "icon", config.getIcon());
 				id = kind.getID();
 				created++;
 			}
@@ -200,7 +200,7 @@ public class ConstantsToKinds extends AbstractConfiguredInstance<ConstantsToKind
 	}
 
 	/** The objects that are there, by their English names. */
-	private Map<String, TLID> present(Util util, PooledConnection connection, MOClass texts, TypePart name)
+	static Map<String, TLID> present(Util util, PooledConnection connection, MOClass texts, TypePart name)
 			throws SQLException {
 		CompiledStatement select = query(
 			parameters(util.branchParamDef(), parameterDef(DBType.ID, "attribute"), parameterDef(DBType.STRING, "lang")),
@@ -271,14 +271,17 @@ public class ConstantsToKinds extends AbstractConfiguredInstance<ConstantsToKind
 		}
 	}
 
-	private void insertIcon(Util util, PooledConnection connection, BranchIdType kind, String icon) throws SQLException {
+	/** Stores a short text as the value of an attribute the object has none of. */
+	static void insertValue(Util util, PooledConnection connection, long branch, TLID object, String attribute, String value)
+			throws SQLException {
 		CompiledStatement insert = query(
 			parameters(
 				util.branchParamDef(),
 				parameterDef(DBType.STRING, "type"),
 				parameterDef(DBType.ID, "id"),
 				parameterDef(DBType.LONG, "revision"),
-				parameterDef(DBType.STRING, "icon")),
+				parameterDef(DBType.STRING, "attribute"),
+				parameterDef(DBType.STRING, "value")),
 			insert(
 				table(AbstractFlexDataManager.FLEX_DATA_DB_NAME),
 				Util.listWithoutNull(columnNames(
@@ -296,10 +299,10 @@ public class ConstantsToKinds extends AbstractConfiguredInstance<ConstantsToKind
 					parameter(DBType.ID, "id"),
 					parameter(DBType.LONG, "revision"),
 					literalLong(Revision.CURRENT_REV),
-					literalString("icon"),
+					parameter(DBType.STRING, "attribute"),
 					literal(DBType.INT, AbstractFlexDataManager.STRING_TYPE),
-					parameter(DBType.STRING, "icon"))))).toSql(connection.getSQLDialect());
-		insert.executeUpdate(connection, kind.getBranch(), kind.getTable(), kind.getID(), util.getRevCreate(connection), icon);
+					parameter(DBType.STRING, "value"))))).toSql(connection.getSQLDialect());
+		insert.executeUpdate(connection, branch, TABLE, object, util.getRevCreate(connection), attribute, value);
 	}
 
 	private void replaceLinks(MigrationContext context, Log log, PooledConnection connection, Type enumeration,

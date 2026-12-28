@@ -1,5 +1,5 @@
 ---
-description: The page Kinds - the kinds of documents the filing chooses from, their explanations, names and icons, and deleting a kind.
+description: The page Kinds - the kinds of documents the filing chooses from, their explanations, names, icons and title patterns, and deleting a kind.
 order: 22
 ---
 
@@ -16,7 +16,8 @@ A new installation comes with a list of common kinds. Change it as you like.
    missing there, they see the other one.
 2. Choose an *Icon*. It stands for the kind and for its documents. Without one, they show a plain sheet.
 3. Enter an *Explanation*: what belongs to this kind.
-4. Press *Create*.
+4. If the documents of this kind are to be called alike, enter a [*Title pattern*](#the-title-pattern).
+5. Press *Create*.
 
 No two kinds may have the same name, not even in different languages.
 
@@ -30,6 +31,23 @@ none fits, the document has no kind; the language model never creates one.
 
 A change counts for the documents read from then on. A document that is there already keeps its kind until you change it or choose
 *Read again*.
+
+## The title pattern
+
+With a *Title pattern*, the application makes the [titles](doc:filing#the-title) of the documents of this kind. `{kind} {subject} {period} –
+{correspondent}` gives `Invoice Web hosting 08/2026 – Example Hosting Ltd.`
+
+| Placeholder | What it stands for |
+|---|---|
+| `{kind}` | the name of the kind |
+| `{subject}` | the subject of the document |
+| `{period}` | the period it covers |
+| `{correspondent}` | the name of the correspondent |
+
+- What a document does not have is left out together with the separator before it: `Invoice Washing machine – Example Ltd.`
+- If the pattern asks for the subject and a document has none, the language model gives the title, as it does without a pattern.
+- Everything else in the pattern is taken as it is.
+- A change holds at once, for all documents of this kind. A title somebody has written stays.
 
 ## Deleting a kind
 

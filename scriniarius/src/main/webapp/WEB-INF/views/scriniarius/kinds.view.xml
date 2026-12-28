@@ -93,6 +93,7 @@
 					<field attribute="name"/>
 					<field attribute="icon"/>
 					<field attribute="explanation"/>
+					<field attribute="titlePattern"/>
 				</form>
 			</panel>
 		</detail>
