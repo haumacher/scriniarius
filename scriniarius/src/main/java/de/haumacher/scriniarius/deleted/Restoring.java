@@ -65,8 +65,8 @@ class Restoring {
 
 	/** What belongs to the archive of an area. */
 	private static final Set<String> RESTORABLE =
-		Set.of("scriniarius:Document", "scriniarius:DocumentNumber", "scriniarius:Dossier", "scriniarius:Mark",
-			"scriniarius:Correspondent", "scriniarius:Tag");
+		Set.of("scriniarius:Document", "scriniarius:DocumentNumber", "scriniarius:DocumentValue", "scriniarius:Dossier",
+			"scriniarius:Mark", "scriniarius:Correspondent", "scriniarius:Tag");
 
 	private static final String DOSSIERS = "dossiers";
 
@@ -172,7 +172,9 @@ class Restoring {
 				// An area that was deleted meanwhile has taken along what was deleted in it.
 				if (area != null) {
 					areas.add(area);
-					_deletions.add(deletion);
+					if (lostDefinition(object) == null) {
+						_deletions.add(deletion);
+					}
 				}
 			} else if (part instanceof Update update && isConsequence(update)) {
 				_updates.add(update);
@@ -247,6 +249,12 @@ class Restoring {
 					}
 				}
 			}
+			for (TLObject value : objects(document.tValueByName("values"))) {
+				TLObject lost = lostDefinition(value);
+				if (lost != null) {
+					missing.add(label(lost));
+				}
+			}
 		}
 		String names = String.join(", ", missing);
 		if (number == 1) {
@@ -258,6 +266,15 @@ class Restoring {
 		}
 		Resources resources = Resources.getInstance();
 		return ResKey.text(resources.getString(together) + "\n" + resources.getString(I18NConstants.ALL_WITHOUT__NAMES.fill(names)));
+	}
+
+	/** What the value of a document was for, if its kind does not have that any more: deleting it deletes the values, too. */
+	private static TLObject lostDefinition(TLObject object) {
+		if (!isOfType(object, "scriniarius:DocumentValue")) {
+			return null;
+		}
+		TLObject definition = (TLObject) object.tValueByName("definition");
+		return WrapperHistoryUtils.getCurrent(definition) == null ? definition : null;
 	}
 
 	private static boolean isRestorable(TLObject object) {

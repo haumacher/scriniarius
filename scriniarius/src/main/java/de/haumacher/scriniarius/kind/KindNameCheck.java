@@ -34,20 +34,24 @@ public class KindNameCheck implements ConstraintCheck {
 				if (other == kind) {
 					continue;
 				}
-				for (String taken : names(other, attribute).keySet()) {
-					if (names.containsKey(taken)) {
-						return I18NConstants.ERROR_NAME_TAKEN__NAME.fill(names.get(taken));
-					}
+				String taken = taken(names, other, attribute);
+				if (taken != null) {
+					return I18NConstants.ERROR_NAME_TAKEN__NAME.fill(taken);
 				}
 			}
 		}
 		return null;
 	}
 
-	/** The names of a kind in all languages, by what is compared. */
-	private static Map<String, String> names(TLObject kind, TLStructuredTypePart attribute) {
+	/** The one of the given names that the other object has as well, <code>null</code> for none. */
+	static String taken(Map<String, String> names, TLObject other, TLStructuredTypePart attribute) {
+		return names(other, attribute).keySet().stream().filter(names::containsKey).findFirst().map(names::get).orElse(null);
+	}
+
+	/** The names of an object in all languages, by what is compared. */
+	static Map<String, String> names(TLObject object, TLStructuredTypePart attribute) {
 		Map<String, String> result = new HashMap<>();
-		if (kind.tValue(attribute) instanceof LiteralKey name) {
+		if (object.tValue(attribute) instanceof LiteralKey name) {
 			for (String translation : name.getTranslations().values()) {
 				if (!translation.isBlank()) {
 					result.put(translation.trim().toLowerCase(), translation.trim());

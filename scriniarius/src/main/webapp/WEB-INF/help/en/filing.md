@@ -27,8 +27,11 @@ A language model reads each new document. From what is written there it takes
 - the [title](#the-title), the date (the first day of the month if the document states only that), the kind and a short summary,
 - the *Subject*, what the document is about in a few words, and the *Period* it covers,
 - the amount, the [numbers](doc:documents#the-numbers-of-a-document) and the [dates](doc:dates), such as when a payment is due,
+- the [values](doc:documents#the-values-of-a-document) that belong to its kind, such as the balance of a statement,
 - the [correspondent](doc:correspondents), that is who sent it, the [recipient](doc:documents#the-recipient-and-the-persons), the
   persons it concerns and [tags](doc:tags).
+
+The amount is what is to be paid or was paid. A balance, a sum insured or costs already deducted are no amount, but may be among the values.
 
 The kind is one of those the administrators [keep](doc:admin/access-control/kinds), chosen by the explanation of each: an invoice, a
 contract, an official notice. If none fits, the document has no kind. Its icon is that of its kind.
@@ -165,7 +168,7 @@ that one only.
 ## Reading again
 
 *Read again* in the menu *More* of a document has its file read from scratch and then files it. Title, date, kind,
-correspondent, subject, period, recipient, summary, amount and dates are written anew, **also where you have corrected them**. If no kind fits,
+correspondent, subject, period, recipient, summary, amount, dates and values are written anew, **also where you have corrected them**. If no kind fits,
 the document has none afterwards. Only if no date is found, the one that is there stays. *Notes* and *Paper original* stay.
 
 You can also have [several documents](doc:documents#several-documents-at-once) read again at once, for example to give older ones the titles

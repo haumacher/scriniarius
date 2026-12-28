@@ -15,8 +15,12 @@ Ein Sprachmodell liest jedes neue Dokument. Dem, was darin steht, entnimmt es
 - den [Titel](#der-titel), das Datum (nennt das Dokument nur den Monat, dessen ersten Tag), die Art und eine kurze Zusammenfassung,
 - den *Gegenstand*, also worum es geht, in wenigen Worten, und den *Zeitraum*, für den es gilt,
 - den Betrag, die [Nummern](doc:documents#die-nummern-eines-dokuments) und die [Termine](doc:dates), etwa wann eine Zahlung fällig ist,
+- die [Werte](doc:documents#die-werte-eines-dokuments), die zu seiner Art gehören, etwa das Guthaben eines Auszugs,
 - den [Korrespondenten](doc:correspondents), also von wem es kommt, den
   [Empfänger](doc:documents#der-empfänger-und-die-personen), die Personen, die es betrifft, und [Schlagwörter](doc:tags).
+
+Der Betrag ist, was zu zahlen ist oder gezahlt wurde. Ein Guthaben, eine Versicherungssumme oder schon abgezogene Kosten sind keiner,
+können aber unter den Werten stehen.
 
 Die Art ist eine von denen, die die Administratoren [pflegen](doc:admin/access-control/kinds), ausgewählt nach ihrer Erläuterung: eine
 Rechnung, ein Vertrag, ein Bescheid. Passt keine, hat das Dokument keine Art. Sein Symbol ist das seiner Art.
@@ -172,7 +176,7 @@ Akte, die nur nach diesem fragt.
 ## Erneut lesen
 
 Mit *Erneut lesen* im Menü *Mehr* eines Dokuments wird seine Datei ganz neu gelesen und das Dokument danach abgelegt. Titel, Datum,
-Art, Korrespondent, Gegenstand, Zeitraum, Empfänger, Zusammenfassung, Betrag und Termine werden neu eingetragen, **auch dort, wo Sie sie
+Art, Korrespondent, Gegenstand, Zeitraum, Empfänger, Zusammenfassung, Betrag, Termine und Werte werden neu eingetragen, **auch dort, wo Sie sie
 berichtigt haben**.
 Passt keine Art, hat das Dokument danach keine. Nur wenn sich kein Datum findet, bleibt das vorhandene. *Notizen* und *Papieroriginal* bleiben.
 

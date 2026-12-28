@@ -5,14 +5,17 @@ package de.haumacher.scriniarius;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import junit.framework.Test;
 
 import test.com.top_logic.basic.BasicTestCase;
 
+import com.top_logic.basic.config.ConfigurationItem;
 import com.top_logic.knowledge.service.HistoryUtils;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.layout.view.ViewLoader;
+import com.top_logic.layout.view.element.AttributeTableElement;
 import com.top_logic.layout.view.element.FieldElement;
 import com.top_logic.layout.view.element.FormElement;
 import com.top_logic.model.TLObject;
@@ -61,13 +64,15 @@ public class TestDocumentForm extends BasicTestCase {
 			$d.set(`scriniarius:Document#amount`, 12.5);
 			$d.set(`scriniarius:Document#currency`, "EUR");
 			$d.set(`scriniarius:Document#dueDate`, today());
+			$d.set(`scriniarius:Document#values`, [new(`scriniarius:DocumentValue`)..set(`scriniarius:DocumentValue#definition`,
+			  new(`scriniarius:KindValue`)..set(`scriniarius:KindValue#name`, "Balance"@en)..set(`scriniarius:KindValue#type`, `scriniarius:ValueType#money`))]);
 			$d.set(`scriniarius:Document#tags`, [$tag]);
 			$d.set(`scriniarius:Document#summary`, "Summary");
 			$d.set(`scriniarius:Document#numbers`, [new(`scriniarius:DocumentNumber`)..set(`scriniarius:DocumentNumber#number`, "4711")]);
 			$d.set(`scriniarius:Document#duplicateOf`, $original);
 			""");
 
-		assertEquals(List.of("name", "kind", "correspondent", "subject", "period", "recipient", "documentDate", "amount", "currency", "dueDate", "dossiers",
+		assertEquals(List.of("name", "kind", "correspondent", "subject", "period", "recipient", "documentDate", "amount", "currency", "dueDate", "values", "dossiers",
 			"tags", "summary", "numbers", "duplicateOf"), without(shown(document, false), FILLED, List.of("owner")));
 		assertEquals(without(fields(), List.of("original", "invoiceNote")), shown(document, true));
 	}
@@ -133,7 +138,11 @@ public class TestDocumentForm extends BasicTestCase {
 		List<FormElement.Config> forms = TestChatDock.find(
 			ViewLoader.loadConfig(ViewLoader.VIEW_BASE_PATH + "scriniarius/document.view.xml"), FormElement.Config.class);
 		assertEquals(1, forms.size());
-		return TestChatDock.find(forms.get(0), FieldElement.Config.class).stream().map(FieldElement.Config::getAttribute).toList();
+		// The values are a table with a dialog of its own.
+		return TestChatDock.find(forms.get(0), ConfigurationItem.class).stream()
+			.map(element -> element instanceof FieldElement.Config field ? field.getAttribute()
+				: element instanceof AttributeTableElement.Config table ? table.getAttribute() : null)
+			.filter(Objects::nonNull).toList();
 	}
 
 	@SafeVarargs

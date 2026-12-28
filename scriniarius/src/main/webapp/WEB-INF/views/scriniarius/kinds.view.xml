@@ -90,10 +90,28 @@
 					input="selected"
 					with-inset="true"
 				>
+					<!-- Taking a value out of the table deletes it, and with it those of the documents. -->
+					<save-action>
+						<read-form-object>
+							<with-result as="kind">
+								<confirm>
+									<inputs>
+										<input channel="selected"/>
+									</inputs>
+									<expr><![CDATA[$selected.get(`scriniarius:Kind#values`)
+  .filter(value -> !$kind.get(`scriniarius:Kind#values`).containsElement($value) && scriniariusKindUsers($value)["values"] > 0)
+  .map(value -> scriniariusDeleteQuestion($value)).join("\n")]]></expr>
+								</confirm>
+							</with-result>
+						</read-form-object>
+						<store-form-state/>
+						<leave-edit-mode/>
+					</save-action>
 					<field attribute="name"/>
 					<field attribute="icon"/>
 					<field attribute="explanation"/>
 					<field attribute="titlePattern"/>
+					<field attribute="values"/>
 				</form>
 			</panel>
 		</detail>

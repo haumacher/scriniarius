@@ -174,6 +174,137 @@
 					<property name="icon"
 						type="tl.core:Icon"
 					/>
+					<!-- What the language model is to take from its documents besides the values all documents have. -->
+					<reference name="values"
+						composite="true"
+						multiple="true"
+						ordered="true"
+						type="KindValue"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.kind.RemovedValues"/>
+							</change-handlers>
+						</annotations>
+					</reference>
+				</attributes>
+			</class>
+			<class name="KindValue">
+				<annotations>
+					<main-properties properties="name,type,explanation"/>
+				</annotations>
+				<attributes>
+					<property name="name"
+						mandatory="true"
+						type="tl.model.i18n:I18NString"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.kind.ValueNameCheck"/>
+							</constraints>
+						</annotations>
+					</property>
+					<!-- What the value is, for the language model and for people. -->
+					<property name="explanation"
+						type="tl.model.i18n:I18NString"
+					/>
+					<!-- May be changed: what the documents have keeps what was entered or read. -->
+					<reference name="type"
+						mandatory="true"
+						type="ValueType"
+					/>
+				</attributes>
+			</class>
+			<enum name="ValueType">
+				<classifier name="money"/>
+				<classifier name="number"/>
+				<classifier name="percentage"/>
+				<classifier name="date"/>
+				<classifier name="text"/>
+			</enum>
+			<!-- What a document states for a value of its kind. The type of the value decides which attributes are entered. -->
+			<class name="DocumentValue">
+				<annotations>
+					<main-properties properties="definition,value"/>
+				</annotations>
+				<attributes>
+					<!-- With the value of the kind, those of the documents are deleted. -->
+					<reference name="definition"
+						deletion-policy="delete-referer"
+						mandatory="true"
+						type="KindValue"
+					>
+						<annotations>
+							<options>
+								<options-by-expression function="self -> $self.container().get(`scriniarius:Document#kind`).get(`scriniarius:Kind#values`)"/>
+							</options>
+						</annotations>
+					</reference>
+					<!-- As the user sees it, made of what is filled: it stays when the type of the value is changed. -->
+					<property name="value"
+						type="tl.core:String"
+					>
+						<annotations>
+							<storage-algorithm>
+								<query>
+									<expr>value -> scriniariusValueText($value)</expr>
+								</query>
+							</storage-algorithm>
+						</annotations>
+					</property>
+					<property name="number"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<change-handlers>
+								<handler changed="value -> attribute -> before -> now -> scriniariusValueEntered($value, $attribute)"
+									without-security="true"
+								/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="value -> attribute -> editMode -> scriniariusValueFieldMode($value, $attribute, $editMode)"/>
+							<value-listeners>
+								<listener value-changed="value -> attribute -> before -> now -> scriniariusValueEntered($value, $attribute)"/>
+							</value-listeners>
+						</annotations>
+					</property>
+					<!-- The currency as ISO code, a unit such as kWh, or "%". -->
+					<property name="unit"
+						type="tl.core:String"
+					>
+						<annotations>
+							<dynamic-visibility mode-selector="value -> attribute -> editMode -> scriniariusValueFieldMode($value, $attribute, $editMode)"/>
+						</annotations>
+					</property>
+					<property name="date"
+						type="tl.core:Date"
+					>
+						<annotations>
+							<change-handlers>
+								<handler changed="value -> attribute -> before -> now -> scriniariusValueEntered($value, $attribute)"
+									without-security="true"
+								/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="value -> attribute -> editMode -> scriniariusValueFieldMode($value, $attribute, $editMode)"/>
+							<value-listeners>
+								<listener value-changed="value -> attribute -> before -> now -> scriniariusValueEntered($value, $attribute)"/>
+							</value-listeners>
+						</annotations>
+					</property>
+					<property name="text"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler changed="value -> attribute -> before -> now -> scriniariusValueEntered($value, $attribute)"
+									without-security="true"
+								/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="value -> attribute -> editMode -> scriniariusValueFieldMode($value, $attribute, $editMode)"/>
+							<value-listeners>
+								<listener value-changed="value -> attribute -> before -> now -> scriniariusValueEntered($value, $attribute)"/>
+							</value-listeners>
+						</annotations>
+					</property>
 				</attributes>
 			</class>
 
@@ -900,6 +1031,18 @@
 							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
 						</annotations>
 					</property>
+					<!-- What the document states of the values of its kind. They stay if it gets another kind, until it is read again. -->
+					<reference name="values"
+						composite="true"
+						multiple="true"
+						ordered="true"
+						type="DocumentValue"
+					>
+						<annotations>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+							<fulltext-relevant value="false"/>
+						</annotations>
+					</reference>
 					<!-- The dossiers the filing put the document into, which the next filing replaces. -->
 					<reference name="filedDossiers"
 						kind="forwards"

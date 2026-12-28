@@ -17,6 +17,12 @@ public class I18NConstants extends I18NConstantsBase {
 	 */
 	public static ResKey1 ERROR_NAME_TAKEN__NAME;
 
+	/**
+	 * @en This kind already has a value named "{0}". The names of its values have to differ in all languages.
+	 * @de Diese Art hat schon einen Wert mit dem Namen „{0}“. Die Namen ihrer Werte müssen sich in allen Sprachen unterscheiden.
+	 */
+	public static ResKey1 ERROR_VALUE_NAME_TAKEN__NAME;
+
 	static {
 		initConstants(I18NConstants.class);
 	}

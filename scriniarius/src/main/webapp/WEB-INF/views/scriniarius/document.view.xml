@@ -533,6 +533,19 @@
 						<field attribute="cancellationDate"/>
 						<field attribute="expiryDate"/>
 						<field attribute="keepUntil"/>
+						<!-- What a value is made of depends on its type, and is entered in a dialog. -->
+						<attribute-table attribute="values"
+							offer-columns="false"
+						>
+							<columns>
+								<column attribute="definition"/>
+								<column attribute="value"/>
+							</columns>
+							<detail-dialog edit-mode-channel="editing"
+								input-channel="value"
+								layout="scriniarius/document-value.view.xml"
+							/>
+						</attribute-table>
 						<field attribute="dossiers"/>
 						<field attribute="tags"/>
 						<field attribute="summary"/>
