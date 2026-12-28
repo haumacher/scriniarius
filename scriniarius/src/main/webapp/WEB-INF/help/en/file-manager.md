@@ -35,7 +35,7 @@ You need a token for changing.
 | Move a document to another dossier | It changes the dossier. |
 | Move a document to *Inbox* | It leaves its dossiers and is filed anew. |
 | Copy a document into a dossier | It is then in both dossiers. It is still one document, not two. Within the same dossier this is refused, since the archive holds each document only once. |
-| Rename a document | Its title changes, and [its date](#renaming) if the new name begins with another one. |
+| Rename a document | Its title changes, and [its date](#renaming) if the new name begins with another one. A name with another ending, such as `.bak` instead of `.pdf`, [changes nothing](#temporary-files-and-backups). |
 | Create or rename a folder | You create or rename a dossier. |
 | Delete a document | If it is in other dossiers too, it only leaves this one. In its last dossier or in *Inbox* it is deleted. You can [restore](doc:documents#restoring) it in the application. |
 | Delete a folder | Works only with an empty dossier. |
@@ -69,6 +69,40 @@ date if [its name begins with one](doc:adding#a-date-in-the-file-name), otherwis
 If your pattern begins with `{date}`, as it does at first, the date in front of the name belongs to the document: if you rename
 `2026-12-24 Site plan.dwg` to `2026-12-25 Site plan.dwg`, the date changes and the title stays. If you leave the date out, only the title
 changes. With any other pattern, renaming changes the title only.
+
+## Working on a file from several devices
+
+A password database, a spreadsheet or any other file that you change again and again can lie in the archive once, and
+the programs of all your devices open and save it there.
+
+1. Put the file into a dossier.
+2. In the program, open the file by its WebDAV address: the address shown in *Open in the file manager*, followed by the
+   folders and the name of the file. A program that knows no such addresses opens it in the connected folder.
+3. Use a *Token for changing* of its own for each device. If a device gets lost, you revoke only that one.
+
+If two devices change the file at the same time, a program that checks for changes before it saves is told that the file
+was changed meanwhile, and nothing is overwritten. It then usually offers to open the new version or to put both
+together. A tag or a note you enter in the application is no such change. A program that locks the file while it works
+keeps the others from saving it; they can still read it. If the device is gone, its lock ends after ten minutes. A lock
+does not hold in the application: a document can still be changed there.
+
+A program that neither checks nor locks can overwrite what another device has saved. If you are not sure, close the file
+on one device before you change it on the other.
+
+### Temporary files and backups
+
+Many programs save in several steps, with a temporary file or a backup beside the file. The document survives this: it
+gets the new content and keeps its title, its dossiers, tags and notes. This has effects that you may notice:
+
+- A file whose name ends in `.tmp` or begins with `~` or a dot **does not stay**. Only you see it, and it disappears one
+  hour after its last use. It becomes a document once you give it another name.
+- If you give a document a name with another ending, such as `Passwords.bak` instead of `Passwords.kdbx`, this is a
+  backup: only you see it, for one hour. The document itself stays unchanged. In your folder it is missing until you
+  save a file under its old name or give the backup that name again, and after an hour at the latest it is back.
+- If you delete a document while there is such a file of yours in the same folder, it disappears from your folder at
+  once, but is deleted only after one minute. If somebody changes it within this minute, it stays.
+
+There is room for 500 MB of such files for each user.
 
 ## Ending the connection
 

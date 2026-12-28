@@ -19,7 +19,7 @@
 			below, to change something "webdav:write".
 
 			What the folders and files are is the decision of the application: it configures "roots",
-			"children", "node-name" and "content". Without "roots", the top folder is empty. What a
+			"children", "node-name", "content" and "content-version". Without "roots", the top folder is empty. What a
 			file manager may change is its decision as well: "create-file", "write-file",
 			"create-folder", "move", "copy" and "delete". Without these, the endpoint is read-only.
 		-->

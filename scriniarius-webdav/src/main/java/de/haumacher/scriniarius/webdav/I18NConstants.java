@@ -116,6 +116,66 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey ERROR_QR_CODE;
 
 	/**
+	 * @en The file is in use by another program or device. Try again later: if the device is gone, the file is free after ten minutes.
+	 * @de Ein anderes Programm oder Gerät arbeitet gerade mit der Datei. Versuchen Sie es später erneut: Ist das Gerät nicht mehr da, ist die Datei nach zehn Minuten frei.
+	 */
+	public static ResKey ERROR_LOCKED;
+
+	/**
+	 * @en Only a single file can be locked, and only for one program at a time.
+	 * @de Sperren lässt sich nur eine einzelne Datei, und nur für ein Programm zugleich.
+	 */
+	public static ResKey ERROR_LOCK_KIND;
+
+	/**
+	 * @en The file is not as the program expects it: it was changed meanwhile. Open it again before you save.
+	 * @de Die Datei ist nicht so, wie das Programm sie erwartet: Sie wurde inzwischen geändert. Öffnen Sie sie erneut, bevor Sie speichern.
+	 */
+	public static ResKey ERROR_CHANGED_MEANWHILE;
+
+	/**
+	 * @en There is something of this name already.
+	 * @de Unter diesem Namen gibt es schon etwas.
+	 */
+	public static ResKey ERROR_NAME_TAKEN;
+
+	/**
+	 * @en The condition the program sent with its request cannot be read.
+	 * @de Die Bedingung, die das Programm mitgeschickt hat, ist nicht lesbar.
+	 */
+	public static ResKey ERROR_MALFORMED_CONDITION;
+
+	/**
+	 * @en What the program sent with its request cannot be read.
+	 * @de Was das Programm mit seiner Anfrage geschickt hat, ist nicht lesbar.
+	 */
+	public static ResKey ERROR_MALFORMED_BODY;
+
+	/**
+	 * @en The folder is not there.
+	 * @de Den Ordner gibt es nicht.
+	 */
+	public static ResKey ERROR_NO_FOLDER;
+
+	/**
+	 * @en The file arrived incompletely and was not stored.
+	 * @de Die Datei kam unvollständig an und wurde nicht gespeichert.
+	 */
+	public static ResKey ERROR_INCOMPLETE;
+
+	/**
+	 * @en There is no room left for your temporary files. Delete some, or try again in an hour.
+	 * @de Für Ihre temporären Dateien ist kein Platz mehr. Löschen Sie einige, oder versuchen Sie es in einer Stunde erneut.
+	 */
+	public static ResKey ERROR_NO_ROOM;
+
+	/**
+	 * @en Your programs keep too many files open or in progress at the same time. Try again later.
+	 * @de Ihre Programme haben zu viele Dateien gleichzeitig in Arbeit. Versuchen Sie es später erneut.
+	 */
+	public static ResKey ERROR_TOO_MANY;
+
+	/**
 	 * @en File manager ({0})
 	 */
 	public static ResKey1 TOKEN_NAME__DATE;

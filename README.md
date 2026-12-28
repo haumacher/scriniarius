@@ -253,6 +253,12 @@ with a token for changing it works on the archive:
 The same holds in the application: a document scanned or uploaded while a dossier is selected
 stays in that dossier and gets no further one from the filing.
 
+Several devices can work on the same file, such as a password database: a program that saves with a
+condition (`If-Match`) or a lock never overwrites what another device has saved meanwhile. Temporary
+files and backups that programs make while they save (`.tmp`, `~...`, `.bak` beside the file) are
+held outside the archive, for the user only and for an hour; the document gets the new content and
+keeps the rest. Renaming a document to another extension therefore does not change it.
+
 On Linux, Thunderbird cannot save an attachment directly into the mounted folder, because the
 desktop does not support appending to a file over WebDAV. Save it to a folder of the computer and
 copy it from there in the file manager.
