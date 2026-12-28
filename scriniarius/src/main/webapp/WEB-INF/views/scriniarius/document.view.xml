@@ -522,6 +522,7 @@
 						<field attribute="name"/>
 						<field attribute="kind"/>
 						<field attribute="correspondent"/>
+						<field attribute="recipient"/>
 						<field attribute="documentDate"/>
 						<field attribute="amount"/>
 						<field attribute="currency"/>

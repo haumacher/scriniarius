@@ -466,6 +466,7 @@ public class TestDeletedDocuments extends BasicTestCase {
 			  $document.set(`scriniarius:Document#keepUntil`, $day("2099-06-07"));
 			  $document.set(`scriniarius:Document#kind`, `scriniarius:DocumentKind#invoice`);
 			  $document.set(`scriniarius:Document#correspondent`, $named(`scriniarius:Correspondent`).firstElement());
+			  $document.set(`scriniarius:Document#recipient`, "Erika Example");
 			  $document.set(`scriniarius:Document#tags`, $named(`scriniarius:Tag`));
 			  dossiers = $named(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#name`) != "House");
 			  $document.set(`scriniarius:Document#dossiers`, $dossiers);
