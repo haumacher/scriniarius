@@ -1,28 +1,42 @@
 package de.haumacher.scriniarius.webdav;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import jakarta.servlet.http.HttpServletResponse;
 
 import com.top_logic.basic.IdentifierUtil;
+import com.top_logic.basic.Logger;
 import com.top_logic.basic.TLID;
 import com.top_logic.basic.config.InstantiationContext;
 import com.top_logic.basic.config.annotation.Label;
 import com.top_logic.basic.config.annotation.Name;
 import com.top_logic.basic.config.annotation.defaults.LongDefault;
 import com.top_logic.basic.exception.I18NFailure;
+import com.top_logic.basic.io.binary.AbstractBinaryData;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.basic.mime.MimeTypesModule;
@@ -37,17 +51,27 @@ import com.top_logic.knowledge.service.Transaction;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.layout.provider.MetaLabelProvider;
 import com.top_logic.model.TLObject;
+import com.top_logic.model.TLStructuredTypePart;
 import com.top_logic.model.search.expr.ScriptAbort;
 import com.top_logic.model.search.expr.config.dom.Expr;
 import com.top_logic.model.search.expr.query.QueryExecutor;
+import com.top_logic.model.security.ModelAccessRights;
 import com.top_logic.service.openapi.server.authentication.Authenticator;
 import com.top_logic.service.openapi.server.authentication.EndpointAuthentication;
 import com.top_logic.service.openapi.server.authentication.conf.ServerAuthentication;
 import com.top_logic.service.openapi.server.authentication.conf.ServerAuthentications;
+import com.top_logic.tool.boundsec.simple.SimpleBoundCommandGroup;
 import com.top_logic.util.TLContext;
+import com.top_logic.util.TLContextManager;
 import com.top_logic.util.error.TopLogicException;
 import com.top_logic.util.error.TopLogicSecurityException;
 import com.top_logic.util.model.ModelService;
+
+import de.haumacher.scriniarius.webdav.TemporaryFiles.Content;
+import de.haumacher.scriniarius.webdav.TemporaryFiles.Entry;
+import de.haumacher.scriniarius.webdav.TemporaryFiles.Origin;
+import de.haumacher.scriniarius.webdav.TemporaryFiles.Place;
+import de.haumacher.scriniarius.webdav.TemporaryFiles.Vacancy;
 
 /**
  * The tree of folders and files the WebDAV endpoint shows, described by scripts of the
@@ -84,6 +108,15 @@ import com.top_logic.util.model.ModelService;
  * empty file - what some file managers create before they send the content - is remembered for a
  * while without telling the application.
  * </p>
+ *
+ * <p>
+ * Programs save a file in several steps: they store a temporary file, rename or delete the old one,
+ * and move the new one in its place. The application is told only of the last of these, as new content
+ * for the object it has: a file with the name of a temporary one or of a backup is held for the account
+ * that stored it, see <code>TemporaryFiles</code>, and an object renamed to such a name stays as it is.
+ * An object deleted while the account has such files in the folder is deleted a minute later, unless
+ * something is stored under its name. All of this is forgotten with a restart.
+ * </p>
  */
 @ServiceDependencies({
 	ModelService.Module.class,
@@ -108,6 +141,12 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 
 	/** How long an object is found under the name a file manager gave it, in milliseconds. */
 	private static final long ALIAS_TIME = 30 * 60 * 1000L;
+
+	/** How many empty files are remembered for an account. */
+	private static final int MAX_PLACEHOLDERS = 1000;
+
+	/** How long the shutdown waits for a deletion that is running, in seconds. */
+	private static final int SHUTDOWN_SECONDS = 60;
 
 	/** What stands for an empty file the application does not know of. */
 	private static final Object PLACEHOLDER = new Object();
@@ -193,6 +232,16 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		 */
 		@Name(CONTENT)
 		Expr getContent();
+
+		/**
+		 * The version of the content of a file: a TL-Script function <code>node -&gt; ...</code>
+		 * resulting in a text that is another one whenever the content is another one, and stays the
+		 * same as long as the content does. By it, a program that saves a file notices that
+		 * somebody else has saved it meanwhile. Without it, and for a node it results in
+		 * <code>null</code> for, every change of the object counts as a change of the file.
+		 */
+		@Name("content-version")
+		Expr getContentVersion();
 
 		/**
 		 * What becomes of a file put into a folder: a TL-Script function
@@ -311,6 +360,38 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	}
 
 	/**
+	 * What a request names: a name in a folder, and what is there for the current user.
+	 *
+	 * @param folder
+	 *        The folder, <code>null</code> if there is none, and for the top folder itself.
+	 * @param node
+	 *        What is there, <code>null</code> if there is nothing.
+	 * @param vacancy
+	 *        Whether the user has renamed or deleted the file of this name, to put another one in its
+	 *        place; <code>null</code> otherwise.
+	 * @param vacated
+	 *        That file.
+	 * @param lockKey
+	 *        What a lock belongs to.
+	 */
+	record Target(List<String> path, Node folder, Node node, Vacancy vacancy, Node vacated, String lockKey) {
+
+		String name() {
+			return path.isEmpty() ? "" : path.get(path.size() - 1);
+		}
+
+		/** Whether there is something else than an empty file the client has created itself. */
+		boolean isPresent() {
+			return node != null && !node.isPlaceholder();
+		}
+
+		/** The temporary file that is there, <code>null</code> if there is none. */
+		Entry temporary() {
+			return node == null ? null : node.temporary();
+		}
+	}
+
+	/**
 	 * A folder or file of the tree.
 	 */
 	public static final class Node {
@@ -323,11 +404,31 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 
 		private final List<String> _path;
 
-		Node(Object model, String name, BinaryData content, List<String> path) {
+		private final String _key;
+
+		private final Supplier<String> _contentVersion;
+
+		Node(Object model, String name, BinaryData content, List<String> path, String key,
+				Supplier<String> contentVersion) {
 			_model = model;
 			_name = name;
 			_content = content;
 			_path = path;
+			_key = key;
+			_contentVersion = contentVersion;
+		}
+
+		/**
+		 * What tells the node from others, whatever its name is: an object is the same in all folders
+		 * and for all users.
+		 */
+		String getKey() {
+			return _key;
+		}
+
+		/** The temporary file the node is, <code>null</code> if it is something else. */
+		Entry temporary() {
+			return _model instanceof Entry entry ? entry : null;
 		}
 
 		/** The names of the folders above the node and of the node itself; empty for the top folder. */
@@ -335,14 +436,14 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 			return _path;
 		}
 
-		/** Whether the node is an empty file the application does not know of. */
+		/** Whether the node is an empty file that a client has created and the application does not know of. */
 		public boolean isPlaceholder() {
 			return _model == PLACEHOLDER;
 		}
 
 		/** What the scripts get for the node: its object or dictionary, <code>null</code> for the top folder. */
 		Object scriptValue() {
-			return _model == PLACEHOLDER ? null : _model;
+			return _model == PLACEHOLDER || _model instanceof Entry ? null : _model;
 		}
 
 		/** The object or dictionary the node stands for, <code>null</code> for the top folder. */
@@ -372,18 +473,21 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 			if (_model instanceof TLObject object && !object.tTransient()) {
 				return new Date(HistoryUtils.getLastUpdate(object.tHandle()).getDate());
 			}
-			return null;
+			return _model instanceof Entry entry ? new Date(entry.stored()) : null;
 		}
 
 		/**
-		 * A value that changes whenever the object of the node changes, <code>null</code> if there
+		 * A value that changes with the content of a file, see {@link Config#getContentVersion()};
+		 * where that says nothing, whenever the object of the node changes. <code>null</code> if there
 		 * is none.
 		 */
 		public String getVersion() {
+			String version = _contentVersion.get();
 			if (_model instanceof TLObject object && !object.tTransient()) {
-				return IdentifierUtil.toExternalForm(object.tIdLocal()) + '-' + object.tHandle().getLastUpdate();
+				return IdentifierUtil.toExternalForm(object.tIdLocal()) + '-'
+					+ (version == null ? String.valueOf(object.tHandle().getLastUpdate()) : version);
 			}
-			return null;
+			return version;
 		}
 	}
 
@@ -397,13 +501,29 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 
 	private volatile QueryExecutor _content;
 
+	private volatile QueryExecutor _contentVersion;
+
 	private final Map<String, QueryExecutor> _changes = new ConcurrentHashMap<>();
 
-	/** The empty files file managers created, by account and path, with the time of their creation. */
-	private final Map<String, Long> _placeholders = new ConcurrentHashMap<>();
+	/** The empty files file managers created, with the time of their creation. */
+	private final Map<Place, Long> _placeholders = new ConcurrentHashMap<>();
 
-	/** The objects found under a name a file manager gave them, by account and path. */
-	private final Map<String, Alias> _aliases = new ConcurrentHashMap<>();
+	/** The objects found under a name a file manager gave them. */
+	private final Map<Place, Alias> _aliases = new ConcurrentHashMap<>();
+
+	private volatile InstantSource _clock = InstantSource.system();
+
+	private final Locks _locks = new Locks(this::now);
+
+	private TemporaryFiles _files;
+
+	/**
+	 * What keeps two requests from changing the same thing at the same time. Each key shares one of
+	 * them with others, see {@link #hold(Collection)}.
+	 */
+	private final ReentrantLock[] _exclusive = Stream.generate(ReentrantLock::new).limit(64).toArray(ReentrantLock[]::new);
+
+	private ScheduledExecutorService _cleaner;
 
 	/**
 	 * Creates a {@link WebDavService} from configuration.
@@ -416,13 +536,41 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	protected void startUp() {
 		super.startUp();
 		_authenticator = EndpointAuthentication.build(ENDPOINT + "/*", getConfig().getAuthentications(), List.of());
+		_files = new TemporaryFiles(this::now);
+		_cleaner = Executors.newSingleThreadScheduledExecutor(task -> {
+			Thread thread = new Thread(task, "webdav-cleaner");
+			thread.setDaemon(true);
+			return thread;
+		});
+		_cleaner.scheduleWithFixedDelay(this::expire, 1, 1, TimeUnit.SECONDS);
 	}
 
 	@Override
 	protected void shutDown() {
+		// Not interrupted: it may be deleting an object, and an interrupt closes the files an embedded
+		// database has open.
+		_cleaner.shutdown();
+		try {
+			if (!_cleaner.awaitTermination(SHUTDOWN_SECONDS, TimeUnit.SECONDS)) {
+				Logger.warn("The file access is still deleting something.", WebDavService.class);
+			}
+		} catch (InterruptedException ex) {
+			Thread.currentThread().interrupt();
+		}
+		_files.clear();
 		_placeholders.clear();
 		_aliases.clear();
 		super.shutDown();
+	}
+
+	/** The time in milliseconds. */
+	long now() {
+		return _clock.millis();
+	}
+
+	/** Sets where the time comes from, for tests. */
+	void setClock(InstantSource clock) {
+		_clock = clock;
 	}
 
 	/**
@@ -457,7 +605,7 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	 * The top folder.
 	 */
 	public Node root() {
-		return new Node(null, "", null, List.of());
+		return new Node(null, "", null, List.of(), "", () -> null);
 	}
 
 	/**
@@ -470,45 +618,135 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	public Node resolve(List<String> path) {
 		Node node = root();
 		for (String name : path) {
-			if (!node.isFolder() || isProbe(name)) {
+			node = node.isFolder() ? child(node, name) : null;
+			if (node == null) {
 				return null;
 			}
-			List<Node> children = allChildren(node);
-			Node found = null;
-			for (Node child : children) {
-				if (child.getName().equals(name)) {
-					found = child;
-					break;
-				}
-			}
-			if (found == null) {
-				// The name a file manager gave an object that the application calls differently.
-				Alias alias = alias(append(node.getPath(), name));
-				if (alias != null) {
-					for (Node child : children) {
-						if (child.getModel() instanceof TLObject object && alias.object().equals(object.tIdLocal())) {
-							found = new Node(object, name, child.getContent(), append(node.getPath(), name));
-							break;
-						}
-					}
-				}
-			}
-			if (found == null) {
-				// A folder that is no object is found under its "id" as well, which stays the same
-				// where its name is in the language of the user.
-				for (Node child : children) {
-					if (child.getModel() instanceof Map<?, ?> dictionary && name.equals(dictionary.get("id"))) {
-						found = new Node(dictionary, name, null, append(node.getPath(), name));
-						break;
-					}
-				}
-			}
-			if (found == null) {
-				return null;
-			}
-			node = found;
 		}
 		return node;
+	}
+
+	private Node child(Node folder, String name) {
+		if (isDropped(name)) {
+			return null;
+		}
+		Place place = place(folder, name);
+		Entry entry = _files.use(place);
+		if (entry != null) {
+			return temporary(folder, entry);
+		}
+		if (isHiddenName(name)) {
+			// Nothing of the application is called like this.
+			return placeholder(folder, place);
+		}
+
+		List<Vacancy> vacancies = _files.vacancies(place.account(), folder.getKey());
+		boolean vacant = vacancies.stream().anyMatch(vacancy -> vacancy.name().equals(name));
+		List<Node> children = scriptChildren(folder);
+		children.removeIf(child -> isVacated(vacancies, child));
+		if (!vacant) {
+			for (Node child : children) {
+				if (child.getName().equals(name)) {
+					return child;
+				}
+			}
+		}
+		Node placeholder = placeholder(folder, place);
+		if (placeholder != null || vacant) {
+			return placeholder;
+		}
+
+		// The name a file manager gave an object that the application calls differently.
+		Alias alias = alias(place);
+		if (alias != null) {
+			for (Node child : children) {
+				if (child.getModel() instanceof TLObject object && alias.object().equals(object.tIdLocal())) {
+					return node(folder, object, name, child.getContent());
+				}
+			}
+		}
+		// A folder that is no object is found under its "id" as well, which stays the same where its
+		// name is in the language of the user.
+		for (Node child : children) {
+			if (child.getModel() instanceof Map<?, ?> dictionary && name.equals(dictionary.get("id"))) {
+				return node(folder, dictionary, name, null);
+			}
+		}
+		return null;
+	}
+
+	private static boolean isVacated(List<Vacancy> vacancies, Node child) {
+		return vacancies.stream().anyMatch(vacancy -> vacancy.object().equals(child.getKey()));
+	}
+
+	private Node node(Node folder, Object model, String name, BinaryData content) {
+		String key = model instanceof TLObject object && !object.tTransient()
+			? '#' + IdentifierUtil.toExternalForm(object.tIdLocal())
+			: folder.getKey() + '/' + (model instanceof Map<?, ?> dictionary && dictionary.get("id") != null ? dictionary.get("id") : name);
+		return new Node(model, name, content, append(folder.getPath(), name), key, () -> contentVersion(model));
+	}
+
+	private Node placeholder(Node folder, Place place) {
+		Long created = _placeholders.get(place);
+		if (created == null || now() - created.longValue() > PLACEHOLDER_TIME) {
+			return null;
+		}
+		return new Node(PLACEHOLDER, place.name(),
+			BinaryDataFactory.createBinaryData(new byte[0], "application/octet-stream", place.name()),
+			append(folder.getPath(), place.name()), nameKey(place), () -> "empty-" + created);
+	}
+
+	private static Node temporary(Node folder, Entry entry) {
+		String name = entry.place().name();
+		return new Node(entry, name,
+			BinaryDataFactory.createBinaryData(entry.content().file().toFile(), contentType(name), name),
+			append(folder.getPath(), name), temporaryKey(entry.place()), entry::version);
+	}
+
+	/** The key of a name that is not there: the same for all users, except for a temporary file. */
+	private static String nameKey(Place place) {
+		return isTemporary(place.name()) ? temporaryKey(place) : place.folder() + '/' + place.name();
+	}
+
+	private static String temporaryKey(Place place) {
+		return '~' + place.account() + '\n' + place.folder() + '/' + place.name();
+	}
+
+	/** The content type the name of a file tells. */
+	static String contentType(String name) {
+		String type = MimeTypesModule.getInstance().getMimeType(name);
+		return type == null || type.isEmpty() ? "application/octet-stream" : type;
+	}
+
+	/** What a request with the given path is about. */
+	Target target(List<String> path) {
+		if (path.isEmpty()) {
+			return new Target(path, null, root(), null, null, "");
+		}
+		Node folder = resolve(path.subList(0, path.size() - 1));
+		String name = path.get(path.size() - 1);
+		if (folder == null || !folder.isFolder()) {
+			return new Target(path, null, null, null, null, "/" + String.join("/", path));
+		}
+		Place place = place(folder, name);
+		Node node = child(folder, name);
+		if (node == null || node.isPlaceholder()) {
+			List<Vacancy> vacancies = _files.vacancies(place.account(), folder.getKey());
+			if (!vacancies.isEmpty()) {
+				List<Node> children = scriptChildren(folder);
+				for (Vacancy vacancy : vacancies) {
+					Node child = children.stream().filter(other -> other.getKey().equals(vacancy.object())).findFirst().orElse(null);
+					if (child == null) {
+						// The application has deleted it or put it elsewhere.
+						_files.forget(vacancy);
+					} else if (vacancy.name().equals(name) || child.getName().equals(name)) {
+						return new Target(path, folder, node, vacancy, node(folder, child.getModel(), name, child.getContent()),
+							child.getKey());
+					}
+				}
+			}
+		}
+		return new Target(path, folder, node, null, null, node == null ? nameKey(place) : node.getKey());
 	}
 
 	/**
@@ -533,7 +771,21 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	 * desktop.
 	 */
 	public static boolean isProbe(String name) {
-		return name.startsWith(".") || name.startsWith("~") || PROBES.contains(name.toLowerCase(Locale.ROOT));
+		return isHiddenName(name) || isDropped(name);
+	}
+
+	private static boolean isHiddenName(String name) {
+		return name.startsWith(".") || name.startsWith("~");
+	}
+
+	/** Whether a file of the name is one of the desktop, which is taken and dropped. */
+	static boolean isDropped(String name) {
+		return name.startsWith("._") || name.equals(".DS_Store") || PROBES.contains(name.toLowerCase(Locale.ROOT));
+	}
+
+	/** Whether a file of the name is one a program only needs while it saves. */
+	static boolean isTemporary(String name) {
+		return !isDropped(name) && (isHiddenName(name) || name.toLowerCase(Locale.ROOT).endsWith(".tmp"));
 	}
 
 	/**
@@ -554,8 +806,29 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		return node.getModel() instanceof Map<?, ?> dictionary && Boolean.TRUE.equals(dictionary.get("hidden"));
 	}
 
-	/** The nodes in the given folder, with those found under their address only. */
+	/** The nodes in the given folder for the current user, with those found under their address only. */
 	private List<Node> allChildren(Node folder) {
+		List<Node> result = scriptChildren(folder);
+		String account = accountKey();
+		List<Vacancy> vacancies = _files.vacancies(account, folder.getKey());
+		result.removeIf(child -> isVacated(vacancies, child));
+		List<Entry> entries = _files.list(account, folder.getKey());
+		result.removeIf(child -> entries.stream().anyMatch(entry -> entry.place().name().equals(child.getName())));
+		entries.forEach(entry -> result.add(temporary(folder, entry)));
+		for (Place place : _placeholders.keySet()) {
+			if (place.account().equals(account) && place.folder().equals(folder.getKey())
+				&& result.stream().noneMatch(node -> node.getName().equals(place.name()))) {
+				Node placeholder = placeholder(folder, place);
+				if (placeholder != null) {
+					result.add(placeholder);
+				}
+			}
+		}
+		return result;
+	}
+
+	/** The nodes the scripts of the application give for the given folder. */
+	private List<Node> scriptChildren(Node folder) {
 		Object model = folder.getModel();
 		Object value;
 		if (model == null) {
@@ -610,24 +883,7 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 
 		List<Node> result = new ArrayList<>(models.size());
 		for (int n = 0; n < models.size(); n++) {
-			result.add(new Node(models.get(n), names.get(n), contents.get(n), append(folder.getPath(), names.get(n))));
-		}
-
-		// The empty files the current user's file manager created in this folder.
-		String prefix = key(folder.getPath()) + (folder.getPath().isEmpty() ? "" : "/");
-		long now = System.currentTimeMillis();
-		for (Map.Entry<String, Long> entry : _placeholders.entrySet()) {
-			String key = entry.getKey();
-			if (now - entry.getValue().longValue() > PLACEHOLDER_TIME) {
-				_placeholders.remove(key);
-			} else if (key.startsWith(prefix) && key.indexOf('/', prefix.length()) < 0 && key.length() > prefix.length()) {
-				String name = key.substring(prefix.length());
-				if (result.stream().noneMatch(node -> node.getName().equals(name))) {
-					result.add(new Node(PLACEHOLDER, name,
-						BinaryDataFactory.createBinaryData(new byte[0], "application/octet-stream", name),
-						append(folder.getPath(), name)));
-				}
-			}
+			result.add(node(folder, models.get(n), names.get(n), contents.get(n)));
 		}
 		return result;
 	}
@@ -639,28 +895,28 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		return result;
 	}
 
-	/** The given path for the current user, as key of {@link #_placeholders} and {@link #_aliases}. */
-	private static String key(List<String> path) {
+	/** The current user, as part of a {@link Place}. */
+	static String accountKey() {
 		Person account = TLContext.currentUser();
-		String owner = account == null ? "" : IdentifierUtil.toExternalForm(account.tIdLocal());
-		return owner + '\n' + String.join("/", path);
+		return account == null ? "" : IdentifierUtil.toExternalForm(account.tIdLocal());
 	}
 
-	private Alias alias(List<String> path) {
-		String key = key(path);
-		Alias alias = _aliases.get(key);
-		if (alias != null && System.currentTimeMillis() - alias.since() > ALIAS_TIME) {
-			_aliases.remove(key);
+	static Place place(Node folder, String name) {
+		return new Place(accountKey(), folder.getKey(), name);
+	}
+
+	private Alias alias(Place place) {
+		Alias alias = _aliases.get(place);
+		if (alias != null && now() - alias.since() > ALIAS_TIME) {
+			_aliases.remove(place);
 			return null;
 		}
 		return alias;
 	}
 
-	private void remember(List<String> path, Object object) {
+	private void remember(Place place, Object object) {
 		if (object instanceof TLObject node && !node.tTransient()) {
-			long now = System.currentTimeMillis();
-			_aliases.values().removeIf(alias -> now - alias.since() > ALIAS_TIME);
-			_aliases.put(key(path), new Alias(node.tIdLocal(), now));
+			_aliases.put(place, new Alias(node.tIdLocal(), now()));
 		}
 	}
 
@@ -669,17 +925,21 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	// ---------------------------------------------------------------------------------------------
 
 	/**
-	 * Remembers an empty file at the given path, without telling the application.
+	 * Remembers an empty file in a folder, without telling the application.
 	 */
-	public void createPlaceholder(List<String> path) {
-		_placeholders.put(key(path), Long.valueOf(System.currentTimeMillis()));
+	public void createPlaceholder(Node folder, String name) {
+		Place place = place(folder, name);
+		if (_placeholders.keySet().stream().filter(other -> other.account().equals(place.account())).count() >= MAX_PLACEHOLDERS) {
+			throw new Refusal(WebDavServlet.SC_INSUFFICIENT_STORAGE, I18NConstants.ERROR_TOO_MANY);
+		}
+		_placeholders.put(place, Long.valueOf(now()));
 	}
 
 	/**
-	 * Forgets the empty file at the given path, if there is one.
+	 * Forgets the empty file in a folder, if there is one.
 	 */
-	public void removePlaceholder(List<String> path) {
-		_placeholders.remove(key(path));
+	public void removePlaceholder(Node folder, String name) {
+		_placeholders.remove(place(folder, name));
 	}
 
 	/**
@@ -691,12 +951,24 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	 *        The name the file manager gave the file.
 	 * @param content
 	 *        The content of the file.
+	 * @return The new file, or the one that was there with the same content if the application keeps
+	 *         only one.
 	 */
-	public void createFile(Node folder, String name, BinaryData content) {
+	public Node createFile(Node folder, String name, BinaryData content) {
 		Object created = addFile(folder, name, content, true, I18NConstants.TX_CREATE_FILE__NAME.fill(name));
-		List<String> path = append(folder.getPath(), name);
-		removePlaceholder(path);
-		remember(path, created);
+		Node result = node(folder, created, name, content);
+		stored(folder, name, result);
+		return result;
+	}
+
+	/** Has an object found under the name a file was just stored under. */
+	private void stored(Node folder, String name, Node file) {
+		Place place = place(folder, name);
+		_locks.transfer(nameKey(place), file.getKey());
+		_placeholders.remove(place);
+		_files.vacancies(place.account(), folder.getKey()).stream()
+			.filter(vacancy -> vacancy.object().equals(file.getKey())).forEach(_files::forget);
+		remember(place, file.getModel());
 	}
 
 	/**
@@ -742,7 +1014,7 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	public void createFolder(Node folder, String name) {
 		Object created = change("create-folder", getConfig().getCreateFolder(),
 			I18NConstants.TX_CREATE_FOLDER__NAME.fill(name), folder.scriptValue(), name);
-		remember(append(folder.getPath(), name), created);
+		remember(place(folder, name), created);
 	}
 
 	/**
@@ -758,18 +1030,21 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	 *        The name the file manager gives the node in the target folder.
 	 */
 	public void move(Node node, Node source, Node target, String name) {
-		List<String> path = append(target.getPath(), name);
 		if (node.isPlaceholder()) {
-			removePlaceholder(node.getPath());
-			createPlaceholder(path);
+			_locks.release(node.getKey());
+			removePlaceholder(source, node.getName());
+			createPlaceholder(target, name);
 			return;
 		}
+		move(node, source, target, name, false);
+		stored(target, name, node);
+	}
+
+	private void move(Node node, Node source, Node target, String name, boolean tryOnly) {
 		String bare = withoutExtension(name, node.getContent());
 		boolean renamed = !bare.equals(withoutExtension(node.getName(), node.getContent()));
-		change("move", getConfig().getMove(), I18NConstants.TX_MOVE__NAME.fill(node.getName()),
+		run(tryOnly, "move", getConfig().getMove(), I18NConstants.TX_MOVE__NAME.fill(node.getName()),
 			node.scriptValue(), source.scriptValue(), target.scriptValue(), renamed ? bare : null);
-		removePlaceholder(path);
-		remember(path, node.getModel());
 	}
 
 	/**
@@ -778,9 +1053,7 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	public void copy(Node node, Node target, String name) {
 		change("copy", getConfig().getCopy(), I18NConstants.TX_COPY__NAME.fill(node.getName()), node.scriptValue(),
 			target.scriptValue());
-		List<String> path = append(target.getPath(), name);
-		removePlaceholder(path);
-		remember(path, node.getModel());
+		stored(target, name, node);
 	}
 
 	/**
@@ -788,21 +1061,38 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	 */
 	public void delete(Node node, Node folder) {
 		if (node.isPlaceholder()) {
-			removePlaceholder(node.getPath());
+			_locks.release(node.getKey());
+			removePlaceholder(folder, node.getName());
 			return;
 		}
-		change("delete", getConfig().getDelete(), I18NConstants.TX_DELETE__NAME.fill(node.getName()),
+		delete(node, folder, false);
+	}
+
+	private void delete(Node node, Node folder, boolean tryOnly) {
+		run(tryOnly, "delete", getConfig().getDelete(), I18NConstants.TX_DELETE__NAME.fill(node.getName()),
 			node.scriptValue(), folder.scriptValue());
 	}
 
 	private Object change(String name, Expr script, ResKey message, Object... arguments) {
+		return run(false, name, script, message, arguments);
+	}
+
+	/**
+	 * Runs a script in a transaction.
+	 *
+	 * @param tryOnly
+	 *        Whether to take everything back, so that only a refusal is left.
+	 */
+	private Object run(boolean tryOnly, String name, Expr script, ResKey message, Object... arguments) {
 		if (script == null || arguments[0] == null && !"create-file".equals(name) && !"create-folder".equals(name)) {
 			throw new Refusal(HttpServletResponse.SC_FORBIDDEN, I18NConstants.ERROR_NOT_CHANGEABLE);
 		}
 		QueryExecutor executor = _changes.computeIfAbsent(name, any -> QueryExecutor.compile(script));
 		try (Transaction tx = PersistencyLayer.getKnowledgeBase().beginTransaction(message)) {
 			Object result = executor.execute(arguments);
-			tx.commit();
+			if (!tryOnly) {
+				tx.commit();
+			}
 			return result;
 		} catch (TopLogicException ex) {
 			// The evaluation of a script wraps whatever is thrown in it, also when the database or a
@@ -812,6 +1102,237 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 			}
 			// What the script refuses, or what the person may not do.
 			throw new Refusal(HttpServletResponse.SC_FORBIDDEN, ex.getErrorKey(), isDecision(ex), ex);
+		}
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// Files several devices work on
+	// ---------------------------------------------------------------------------------------------
+
+	Locks locks() {
+		return _locks;
+	}
+
+	TemporaryFiles files() {
+		return _files;
+	}
+
+	/** Has the changes of other requests to the things with the given keys wait until it is closed. */
+	Hold hold(Collection<String> keys) {
+		// In the same order for all, so that no two wait for each other.
+		int[] places = keys.stream().mapToInt(key -> Math.floorMod(key.hashCode(), _exclusive.length)).sorted().distinct().toArray();
+		for (int place : places) {
+			_exclusive[place].lock();
+		}
+		return () -> {
+			for (int place : places) {
+				_exclusive[place].unlock();
+			}
+		};
+	}
+
+	/** See {@link WebDavService#hold(Collection)}. */
+	interface Hold extends AutoCloseable {
+		@Override
+		void close();
+	}
+
+	/**
+	 * Whether the current user may change what is there, as far as the access rights tell; the scripts
+	 * can refuse it still.
+	 */
+	static boolean isChangeable(Node file) {
+		return file == null || !(file.getModel() instanceof TLObject object)
+			|| ModelAccessRights.getInstance().isAllowed(object, SimpleBoundCommandGroup.WRITE);
+	}
+
+	/**
+	 * Whether a file of the application that gets the given name in its folder is not meant to be
+	 * renamed, but to be kept while another one takes its place: the new name is that of a temporary
+	 * file, or has not the extension of the file any more.
+	 */
+	static boolean isBackupName(Node file, String newName) {
+		// The client may know the file under the extension of an original the application shows a PDF
+		// file of.
+		String extension = extension(file.getName());
+		return isTemporary(newName) || !extension.isEmpty() && !hasExtension(newName, extension)
+			&& !hasExtension(newName, extension(file.getContent().getName()));
+	}
+
+	/** Whether a temporary file that gets the given name stays one. */
+	static boolean staysTemporary(Entry entry, Node folder, String newName) {
+		Origin origin = entry.origin();
+		return isTemporary(newName) || origin != null && entry.place().folder().equals(folder.getKey())
+			&& !origin.extension().isEmpty() && !hasExtension(newName, origin.extension());
+	}
+
+	private static boolean hasExtension(String name, String extension) {
+		return !extension.isEmpty() && name.length() > extension.length()
+			&& name.toLowerCase(Locale.ROOT).endsWith(extension.toLowerCase(Locale.ROOT));
+	}
+
+	/**
+	 * The file in the given folder of which a client stores the content again under the name of a
+	 * backup, <code>null</code> if there is none: a client that cannot copy on the server copies like
+	 * this. An application that keeps each content only once would take the backup for the file itself.
+	 */
+	Node backedUp(Node folder, String name, BinaryData content) {
+		for (Node child : scriptChildren(folder)) {
+			if (child.getModel() instanceof TLObject object && !child.isFolder() && isBackupName(child, name)
+				&& namesOf(folder, child, object).anyMatch(former -> name.startsWith(withoutExtension(former, child.getContent())))
+				&& AbstractBinaryData.equalsContent(child.getContent(), content)) {
+				return child;
+			}
+		}
+		return null;
+	}
+
+	/** The names under which the current user finds an object in a folder. */
+	private Stream<String> namesOf(Node folder, Node file, TLObject object) {
+		String account = accountKey();
+		return Stream.concat(Stream.of(file.getName()), _aliases.entrySet().stream()
+			.filter(entry -> entry.getKey().account().equals(account) && entry.getKey().folder().equals(folder.getKey())
+				&& entry.getValue().object().equals(object.tIdLocal()))
+			.map(entry -> entry.getKey().name()));
+	}
+
+	/** Holds the content of a file as a temporary one, in place of one that is there. */
+	Node backUp(Node file, Node folder, String name) throws IOException {
+		Place place = place(folder, name);
+		try (InputStream in = file.getContent().getStream();
+				Content content = _files.receive(place.account(), in, Long.MAX_VALUE)) {
+			return hold(folder, name, content, origin(file));
+		}
+	}
+
+	static Origin origin(Node file) {
+		return new Origin(file.getKey(), extension(file.getName()));
+	}
+
+	/** Makes the content a temporary file, in place of one that is there. */
+	Node hold(Node folder, String name, Content content, Origin origin) {
+		Place place = place(folder, name);
+		Node result = temporary(folder, _files.put(place, content, origin));
+		_locks.transfer(nameKey(place), result.getKey());
+		_placeholders.remove(place);
+		return result;
+	}
+
+	/** Gives a temporary file another name, in place of one that is there. */
+	void rename(Entry entry, Node folder, String name) {
+		Place place = place(folder, name);
+		_locks.release(temporaryKey(entry.place()));
+		_files.move(entry, place);
+		_locks.transfer(nameKey(place), temporaryKey(place));
+		_placeholders.remove(place);
+	}
+
+	/** Deletes a temporary file. */
+	void discard(Entry entry) {
+		_locks.release(temporaryKey(entry.place()));
+		_files.remove(entry);
+	}
+
+	/**
+	 * Renames a file of the application to the name of a backup: the object stays as it is, and is not
+	 * found under its name until something is stored there.
+	 */
+	Node vacateByRenaming(Node file, Node folder, String name) throws IOException {
+		// Who may not rename it must not get the impression that saving it works.
+		move(file, folder, folder, name, true);
+		Node backup = backUp(file, folder, name);
+		vacate(file, folder, false);
+		return backup;
+	}
+
+	/**
+	 * Deletes a file of the application, or lets it wait for new content if the user holds temporary
+	 * files in the folder: a program may be about to put one in its place.
+	 */
+	void deleteOrVacate(Node file, Node folder) {
+		if (file.getModel() instanceof TLObject && !file.isFolder()
+			&& !_files.list(accountKey(), folder.getKey()).isEmpty()) {
+			delete(file, folder, true);
+			vacate(file, folder, true);
+		} else {
+			delete(file, folder);
+		}
+	}
+
+	private void vacate(Node file, Node folder, boolean delete) {
+		Locks.Lock lock = _locks.get(file.getKey());
+		_files.vacate(new Vacancy(place(folder, file.getName()), TLContext.currentUser(), folder.getPath(), file.getKey(),
+			file.getVersion(), values(file), lock == null ? null : lock.token(), delete));
+	}
+
+	/**
+	 * What is stored of an object. The revision of its last change would not do: it stays the same when
+	 * only a reference changes.
+	 */
+	private static Map<String, Object> values(Node file) {
+		TLObject object = (TLObject) file.getModel();
+		Map<String, Object> result = new HashMap<>();
+		for (TLStructuredTypePart part : object.tType().getAllParts()) {
+			if (!part.isDerived()) {
+				Object value = object.tValue(part);
+				result.put(part.getName(), value instanceof Collection<?> values ? new HashSet<>(values) : value);
+			}
+		}
+		return result;
+	}
+
+	/** Gives the object of a vacant name new content, and its name back. */
+	void fill(Target target, BinaryData content) {
+		writeFile(target.vacated(), content);
+		restore(target);
+	}
+
+	/** Has the object of a vacant name found under it again. */
+	void restore(Target target) {
+		stored(target.folder(), target.name(), target.vacated());
+	}
+
+	/** Removes what was held long enough, and deletes the objects nothing has taken the place of. */
+	synchronized void expire() {
+		// Whatever is thrown: an exception leaving this method would end the timer for good.
+		try {
+			long now = now();
+			_placeholders.values().removeIf(created -> now - created.longValue() > PLACEHOLDER_TIME);
+			_aliases.values().removeIf(alias -> now - alias.since() > ALIAS_TIME);
+			_locks.expire();
+			_files.expire();
+			for (Vacancy vacancy : _files.overdue()) {
+				try {
+					TLContextManager.inPersonContext(vacancy.person(), () -> deleteVacated(vacancy));
+				} catch (Throwable ex) {
+					Logger.error("'" + SignInRefusal.oneLine(vacancy.name()) + "' was deleted in a file manager, but is kept.",
+						ex, WebDavService.class);
+					_files.forget(vacancy);
+				}
+			}
+		} catch (Throwable ex) {
+			Logger.error("Cleaning up after the file managers failed.", ex, WebDavService.class);
+		}
+	}
+
+	private void deleteVacated(Vacancy vacancy) {
+		try (Hold hold = hold(List.of(vacancy.object()))) {
+			if (!_files.startDeletion(vacancy)) {
+				return;
+			}
+			HistoryUtils.updateSessionRevision();
+			Node folder = resolve(vacancy.folderPath());
+			Node file = folder == null || !folder.isFolder() || !folder.getKey().equals(vacancy.folder()) ? null
+				: scriptChildren(folder).stream().filter(child -> child.getKey().equals(vacancy.object())).findFirst().orElse(null);
+			Locks.Lock lock = _locks.get(vacancy.object());
+			if (file != null && values(file).equals(vacancy.values())
+				&& (lock == null || lock.token().equals(vacancy.lock()))) {
+				delete(file, folder, false);
+			} else {
+				Logger.info("'" + SignInRefusal.oneLine(vacancy.name()) + "' was deleted in a file manager, but is kept: "
+					+ "it was changed, moved or locked since.", WebDavService.class);
+			}
+			_files.forget(vacancy);
 		}
 	}
 
@@ -847,9 +1368,7 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 			return name;
 		}
 		String extension = extension(content.getName());
-		return !extension.isEmpty() && name.length() > extension.length()
-			&& name.toLowerCase(Locale.ROOT).endsWith(extension.toLowerCase(Locale.ROOT))
-				? name.substring(0, name.length() - extension.length()) : name;
+		return hasExtension(name, extension) ? name.substring(0, name.length() - extension.length()) : name;
 	}
 
 	/** A number that is smaller the earlier the object was created; 0 for what is no object. */
@@ -879,6 +1398,13 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		}
 		QueryExecutor script = contentScript();
 		return script != null && script.execute(model) instanceof BinaryData content ? content : null;
+	}
+
+	private String contentVersion(Object model) {
+		QueryExecutor script = contentVersionScript();
+		Object version = script == null || !(model instanceof TLObject) ? null : script.execute(model);
+		// It becomes part of a header.
+		return version == null ? null : URLEncoder.encode(version.toString(), StandardCharsets.UTF_8);
 	}
 
 	/**
@@ -952,6 +1478,14 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		QueryExecutor result = _content;
 		if (result == null && getConfig().getContent() != null) {
 			_content = result = QueryExecutor.compile(getConfig().getContent());
+		}
+		return result;
+	}
+
+	private QueryExecutor contentVersionScript() {
+		QueryExecutor result = _contentVersion;
+		if (result == null && getConfig().getContentVersion() != null) {
+			_contentVersion = result = QueryExecutor.compile(getConfig().getContentVersion());
 		}
 		return result;
 	}

@@ -1,5 +1,6 @@
 package de.haumacher.scriniarius.webdav;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -9,17 +10,17 @@ import java.net.URI;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -37,16 +38,24 @@ import com.top_logic.base.accesscontrol.AuthorizationUtil;
 import com.top_logic.basic.Logger;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
-import com.top_logic.basic.mime.MimeTypesModule;
 import com.top_logic.basic.thread.ThreadContextManager;
 import com.top_logic.basic.util.ResKey;
 import com.top_logic.basic.xml.TagUtil;
+import com.top_logic.knowledge.service.HistoryUtils;
+import com.top_logic.knowledge.service.merge.MergeConflictException;
+import com.top_logic.model.TLObject;
 import com.top_logic.service.openapi.server.authentication.AuthenticationFailure;
 import com.top_logic.service.openapi.server.authentication.EndpointAuthentication;
 import com.top_logic.util.Resources;
 import com.top_logic.util.TLContextManager;
+
+import de.haumacher.scriniarius.webdav.Conditions.State;
+import de.haumacher.scriniarius.webdav.Locks.Lock;
+import de.haumacher.scriniarius.webdav.TemporaryFiles.Content;
+import de.haumacher.scriniarius.webdav.TemporaryFiles.Entry;
 import de.haumacher.scriniarius.webdav.WebDavService.Node;
 import de.haumacher.scriniarius.webdav.WebDavService.Refusal;
+import de.haumacher.scriniarius.webdav.WebDavService.Target;
 
 /**
  * The WebDAV endpoint <code>/dav</code>: shows the tree of the {@link WebDavService} to a file
@@ -62,11 +71,19 @@ import de.haumacher.scriniarius.webdav.WebDavService.Refusal;
  * </p>
  *
  * <p>
- * The file managers of Windows and macOS write only to a server that locks, and Windows sets
- * times on what it wrote. The servlet therefore announces the class 2 and answers
- * <code>LOCK</code>, <code>UNLOCK</code> and <code>PROPPATCH</code> with success, but it neither
- * holds a lock against anybody nor stores a property: an object of the application is not
- * locked by a file manager, and its times are those of its changes.
+ * Several devices can work on the same file. A change with a condition (<code>If-Match</code>,
+ * <code>If-None-Match</code>, <code>If</code>) is made only if the condition holds, which no other
+ * request can change in between, and <code>LOCK</code> holds a file against everybody who does not send
+ * the token of the lock, other devices of the same account included. A lock belongs to the object, not
+ * to its path, and ends after ten minutes unless it is renewed. It is one of the file access only: in
+ * the application, the object can still be changed. Folders cannot be locked.
+ * </p>
+ *
+ * <p>
+ * Files that programs store and rename while they save are held without telling the application, see
+ * the {@link WebDavService}. Files of the desktop are taken and dropped, also their locks.
+ * <code>PROPPATCH</code> is answered with success, since Windows sets times on what it wrote, but no
+ * property is stored: the times of an object are those of its changes.
  * </p>
  *
  * <p>
@@ -94,7 +111,17 @@ public class WebDavServlet extends HttpServlet {
 
 	private static final String RESERVED_NAME = "The name is reserved for the file manager itself.";
 
-	private static final Pattern LOCK_TOKEN = Pattern.compile("<(opaquelocktoken:[^>]+)>");
+	private static final int SC_MULTI_STATUS = 207;
+
+	private static final int SC_LOCKED = 423;
+
+	static final int SC_INSUFFICIENT_STORAGE = 507;
+
+	/** How large the body of a request that is no file may be. */
+	private static final int MAX_XML_SIZE = 1024 * 1024;
+
+	/** How often a change is tried again that was overtaken by one within the application. */
+	private static final int MAX_CONFLICTS = 5;
 
 	private static final DateTimeFormatter HTTP_DATE =
 		DateTimeFormatter.RFC_1123_DATE_TIME.withZone(ZoneOffset.UTC).withLocale(Locale.ENGLISH);
@@ -123,7 +150,7 @@ public class WebDavServlet extends HttpServlet {
 			case "MOVE" -> change(req, resp, service -> transfer(service, req, resp, true));
 			case "COPY" -> change(req, resp, service -> transfer(service, req, resp, false));
 			case "LOCK" -> change(req, resp, service -> lock(service, req, resp));
-			case "UNLOCK" -> change(req, resp, service -> resp.setStatus(HttpServletResponse.SC_NO_CONTENT));
+			case "UNLOCK" -> change(req, resp, service -> unlock(service, req, resp));
 			case "PROPPATCH" -> change(req, resp, service -> proppatch(service, req, resp));
 			default -> {
 				if (WRITING.contains(method)) {
@@ -186,25 +213,23 @@ public class WebDavServlet extends HttpServlet {
 		StringBuilder out = new StringBuilder();
 		out.append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<D:multistatus xmlns:D=\"DAV:\">\n");
 		String href = href(base, path, node.isFolder());
-		boolean writable = service.isWritable();
-		appendResponse(out, href, node, path.isEmpty() ? req.getContextPath().replace("/", "") : node.getName(),
-			writable);
+		appendResponse(service, out, href, node, path.isEmpty() ? req.getContextPath().replace("/", "") : node.getName());
 		if (node.isFolder() && !"0".equals(depth)) {
 			for (Node child : service.children(node)) {
 				String childHref = href + encode(child.getName()) + (child.isFolder() ? "/" : "");
-				appendResponse(out, childHref, child, child.getName(), writable);
+				appendResponse(service, out, childHref, child, child.getName());
 			}
 		}
 		out.append("</D:multistatus>\n");
 
-		resp.setStatus(207);
+		resp.setStatus(SC_MULTI_STATUS);
 		resp.setContentType("application/xml");
 		resp.setCharacterEncoding(StandardCharsets.UTF_8.name());
 		resp.getWriter().write(out.toString());
 	}
 
-	private static void appendResponse(StringBuilder out, String href, Node node, String displayName,
-			boolean writable) {
+	private static void appendResponse(WebDavService service, StringBuilder out, String href, Node node,
+			String displayName) {
 		Date modified = node.getModified();
 		Instant time = modified == null ? STARTED : modified.toInstant();
 		out.append(" <D:response>\n  <D:href>").append(xml(href)).append("</D:href>\n  <D:propstat>\n   <D:prop>\n");
@@ -223,7 +248,9 @@ public class WebDavServlet extends HttpServlet {
 				out.append("    <D:getetag>").append(xml(etag)).append("</D:getetag>\n");
 			}
 		}
-		if (writable) {
+		if (service.isWritable() && !node.isFolder()) {
+			Lock lock = service.locks().get(node.getKey());
+			out.append("    <D:lockdiscovery>").append(lock == null ? "" : activeLock(service, lock, href)).append("</D:lockdiscovery>\n");
 			out.append("    <D:supportedlock><D:lockentry><D:lockscope><D:exclusive/></D:lockscope>"
 				+ "<D:locktype><D:write/></D:locktype></D:lockentry></D:supportedlock>\n");
 		}
@@ -234,6 +261,121 @@ public class WebDavServlet extends HttpServlet {
 	// The methods that change something
 	// ---------------------------------------------------------------------------------------------
 
+	/** What a request does with what it names, while no other request changes that. */
+	private interface Change {
+		void apply(Target source, Target destination) throws IOException;
+	}
+
+	/**
+	 * Applies a change to the newest state while the changes of all others to the same things wait.
+	 *
+	 * @param destination
+	 *        The same as the path if the request names only one place.
+	 */
+	private static void exclusively(WebDavService service, List<String> path, List<String> destination, Change change)
+			throws IOException {
+		int conflicts = 0;
+		while (true) {
+			HistoryUtils.updateSessionRevision();
+			List<String> keys = List.of(service.target(path).lockKey(), service.target(destination).lockKey());
+			try (WebDavService.Hold hold = service.hold(keys)) {
+				HistoryUtils.updateSessionRevision();
+				Target source = service.target(path);
+				Target target = path.equals(destination) ? source : service.target(destination);
+				if (keys.equals(List.of(source.lockKey(), target.lockKey()))) {
+					change.apply(source, target);
+					return;
+				}
+				// Something else is there by now.
+			} catch (RuntimeException ex) {
+				if (!isConflict(ex) || ++conflicts > MAX_CONFLICTS) {
+					throw ex;
+				}
+			}
+		}
+	}
+
+	/** Whether the object was changed within the application at the same time. */
+	private static boolean isConflict(Throwable problem) {
+		for (Throwable ex = problem; ex != null; ex = ex.getCause()) {
+			if (ex instanceof MergeConflictException) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Refuses a change of something that somebody else has locked. */
+	private static void checkLock(WebDavService service, Conditions conditions, Target target) {
+		Lock lock = service.locks().get(target.lockKey());
+		if (lock != null && !isHolder(conditions, target, lock)) {
+			throw new Refusal(SC_LOCKED, I18NConstants.ERROR_LOCKED);
+		}
+	}
+
+	private static boolean isHolder(Conditions conditions, Target target, Lock lock) {
+		return isOwn(lock) && conditions.names(lock.token()) || isLeft(target, lock);
+	}
+
+	/**
+	 * Whether the holder of the lock has renamed or deleted the file. By the protocol, that ends the
+	 * lock; here it keeps others away until the new file is there.
+	 */
+	private static boolean isLeft(Target target, Lock lock) {
+		return target.vacancy() != null && lock.token().equals(target.vacancy().lock());
+	}
+
+	/** Ends the lock of a file that is back in its place, if the program takes it for ended, see above. */
+	private static void endLeftLock(WebDavService service, Conditions conditions, Target target) {
+		Lock lock = service.locks().get(target.lockKey());
+		if (lock != null && isLeft(target, lock) && !conditions.names(lock.token())) {
+			service.locks().release(target.lockKey());
+		}
+	}
+
+	/** Whether the current user holds the lock. */
+	private static boolean isOwn(Lock lock) {
+		return lock.account().equals(WebDavService.accountKey());
+	}
+
+	private static void checkConditions(WebDavService service, HttpServletRequest req, Conditions conditions, Target source,
+			Target destination) {
+		boolean hold = conditions.hold(state(service, source), state(service, destination), uri -> {
+			List<String> path = path(req, uri);
+			return path == null ? State.NOTHING : state(service, service.target(path));
+		});
+		if (!hold) {
+			throw new Refusal(HttpServletResponse.SC_PRECONDITION_FAILED, I18NConstants.ERROR_CHANGED_MEANWHILE);
+		}
+	}
+
+	private static State state(WebDavService service, Target target) {
+		Node node = target.node();
+		Lock lock = service.locks().get(target.lockKey());
+		return new State(node != null, node != null && node.isPlaceholder(), node == null || node.isFolder() ? null : etag(node),
+			lock != null && isOwn(lock) ? lock.token() : null);
+	}
+
+	private static Conditions conditions(HttpServletRequest req) {
+		return new Conditions(header(req, "If-Match", ", "), header(req, "If-None-Match", ", "), header(req, "If", " "));
+	}
+
+	/** The value of a header, which can be spread over several lines. */
+	private static String header(HttpServletRequest req, String name, String separator) {
+		List<String> values = Collections.list(req.getHeaders(name));
+		return values.isEmpty() ? null : String.join(separator, values);
+	}
+
+	/** Sees to it that a file the program has just deleted is not deleted while the new one is on its way. */
+	private static void announce(WebDavService service, List<String> path) {
+		if (service.files().hasVacancies(WebDavService.accountKey())) {
+			Target target = service.target(path);
+			if (target.vacancy() != null) {
+				service.files().keep(target.vacancy());
+			}
+		}
+	}
+
 	private static void put(WebDavService service, HttpServletRequest req, HttpServletResponse resp)
 			throws IOException {
 		List<String> path = path(req);
@@ -242,47 +384,161 @@ public class WebDavServlet extends HttpServlet {
 			return;
 		}
 		String name = path.get(path.size() - 1);
-		byte[] content = body(req, service.getConfig().getMaxFileSize());
-		if (content == null) {
-			resp.sendError(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
-			return;
-		}
-		if (WebDavService.isProbe(name)) {
+		long max = service.getConfig().getMaxFileSize();
+		if (WebDavService.isDropped(name)) {
 			// What a file manager stores on its own account is taken and dropped.
-			resp.setStatus(HttpServletResponse.SC_CREATED);
+			resp.setStatus(body(req, max) == null ? HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE
+				: HttpServletResponse.SC_CREATED);
 			return;
 		}
-		Node folder = service.resolve(path.subList(0, path.size() - 1));
-		if (folder == null || !folder.isFolder()) {
-			resp.sendError(HttpServletResponse.SC_CONFLICT);
-			return;
+		Conditions conditions = conditions(req);
+		announce(service, path);
+
+		// A slow client sends its file before anybody has to wait for it.
+		if (isTemporary(service.target(path))) {
+			try (Content content = receive(service, req, max)) {
+				if (content == null) {
+					resp.sendError(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
+					return;
+				}
+				exclusively(service, path, path, (target, same) -> {
+					if (isTemporary(target)) {
+						hold(service, req, resp, conditions, target, content);
+					} else {
+						store(service, req, resp, conditions, target, Files.readAllBytes(content.file()));
+					}
+				});
+			}
+		} else {
+			byte[] body = body(req, max);
+			if (body == null) {
+				resp.sendError(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
+				return;
+			}
+			exclusively(service, path, path, (target, same) -> {
+				if (isTemporary(target)) {
+					hold(service, req, resp, conditions, target, body);
+				} else {
+					store(service, req, resp, conditions, target, body);
+				}
+			});
 		}
-		Node node = service.resolve(path);
-		if (node != null && node.isFolder()) {
+	}
+
+	/** Whether a file stored there is one the application is not told of. */
+	private static boolean isTemporary(Target target) {
+		return target.isPresent() ? target.temporary() != null
+			: target.vacancy() == null && WebDavService.isTemporary(target.name());
+	}
+
+	private static Content receive(WebDavService service, HttpServletRequest req, long max) throws IOException {
+		if (req.getContentLengthLong() > max) {
+			return null;
+		}
+		try (InputStream in = req.getInputStream()) {
+			Content result = service.files().receive(WebDavService.accountKey(), in, max);
+			if (result != null) {
+				try {
+					checkComplete(req, result.size());
+				} catch (Refusal ex) {
+					result.close();
+					throw ex;
+				}
+			}
+			return result;
+		}
+	}
+
+	private static void hold(WebDavService service, HttpServletRequest req, HttpServletResponse resp, Conditions conditions,
+			Target target, byte[] body) throws IOException {
+		try (Content content = service.files().receive(WebDavService.accountKey(), new ByteArrayInputStream(body), body.length)) {
+			hold(service, req, resp, conditions, target, content);
+		}
+	}
+
+	/** Holds a file as a temporary one. */
+	private static void hold(WebDavService service, HttpServletRequest req, HttpServletResponse resp, Conditions conditions,
+			Target target, Content content) {
+		checkFolder(target);
+		checkLock(service, conditions, target);
+		checkConditions(service, req, conditions, target, target);
+		answerStored(resp, !target.isPresent(), service.hold(target.folder(), target.name(), content, null));
+	}
+
+	/** Gives a file to the application. */
+	private static void store(WebDavService service, HttpServletRequest req, HttpServletResponse resp, Conditions conditions,
+			Target target, byte[] content) throws IOException {
+		checkFolder(target);
+		if (target.node() != null && target.node().isFolder()) {
 			resp.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
 			return;
 		}
-		boolean present = node != null && !node.isPlaceholder();
-		if (present && "*".equals(req.getHeader("If-None-Match"))) {
-			resp.sendError(HttpServletResponse.SC_PRECONDITION_FAILED);
-			return;
-		}
+		checkLock(service, conditions, target);
+		checkConditions(service, req, conditions, target, target);
 		if (content.length == 0) {
 			// An empty file is what a file manager creates before it sends the content: the
 			// application is not told, and a file that is there keeps its content.
-			if (node == null) {
-				service.createPlaceholder(path);
+			boolean created = target.node() == null;
+			if (created) {
+				service.createPlaceholder(target.folder(), target.name());
 			}
-			resp.setStatus(node == null ? HttpServletResponse.SC_CREATED : HttpServletResponse.SC_NO_CONTENT);
+			answerStored(resp, created, created ? service.target(target.path()).node() : target.node());
 			return;
 		}
-		BinaryData data = BinaryDataFactory.createBinaryData(content, contentType(req, name), name);
-		if (present) {
-			service.writeFile(node, data);
-			resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
+		String type = contentType(req, target.name());
+		BinaryData data = BinaryDataFactory.createBinaryData(content, type, target.name());
+		if (!target.isPresent() && target.vacancy() == null) {
+			Node original = service.backedUp(target.folder(), target.name(), data);
+			if (original != null) {
+				answerStored(resp, true, service.backUp(original, target.folder(), target.name()));
+				return;
+			}
+		}
+		store(service, resp, conditions, target, data);
+	}
+
+	/**
+	 * Makes the content that of the file that is there, or was there before the program renamed or
+	 * deleted it, or else a new file.
+	 */
+	private static void store(WebDavService service, HttpServletResponse resp, Conditions conditions, Target target,
+			BinaryData data) {
+		if (target.isPresent()) {
+			service.writeFile(target.node(), data);
+			answerStored(resp, false, target.node());
+		} else if (target.vacancy() != null) {
+			String version = target.vacated().getVersion();
+			if (!version.equals(target.vacancy().version())) {
+				// Somebody else has saved it since the program put it aside, which it cannot know.
+				service.files().forget(target.vacancy());
+				throw new Refusal(HttpServletResponse.SC_PRECONDITION_FAILED, I18NConstants.ERROR_CHANGED_MEANWHILE);
+			}
+			service.fill(target, data);
+			endLeftLock(service, conditions, target);
+			answerStored(resp, true, target.vacated());
 		} else {
-			service.createFile(folder, name, data);
-			resp.setStatus(HttpServletResponse.SC_CREATED);
+			answerStored(resp, true, service.createFile(target.folder(), target.name(), data));
+		}
+	}
+
+	private static void answerStored(HttpServletResponse resp, boolean created, Node file) {
+		String etag = etag(file);
+		if (etag != null) {
+			resp.setHeader("ETag", etag);
+		}
+		resp.setStatus(created ? HttpServletResponse.SC_CREATED : HttpServletResponse.SC_NO_CONTENT);
+	}
+
+	private static void checkFolder(Target target) {
+		if (target.folder() == null) {
+			throw new Refusal(HttpServletResponse.SC_CONFLICT, I18NConstants.ERROR_NO_FOLDER);
+		}
+	}
+
+	/** Refuses a file whose sending broke off, where the container does not notice it. */
+	private static void checkComplete(HttpServletRequest req, long size) {
+		if (size < req.getContentLengthLong()) {
+			throw new Refusal(HttpServletResponse.SC_BAD_REQUEST, I18NConstants.ERROR_INCOMPLETE);
 		}
 	}
 
@@ -295,7 +551,11 @@ public class WebDavServlet extends HttpServlet {
 		}
 		try (InputStream in = req.getInputStream()) {
 			byte[] content = in.readNBytes((int) Math.min(max + 1, Integer.MAX_VALUE - 8));
-			return content.length > max ? null : content;
+			if (content.length > max) {
+				return null;
+			}
+			checkComplete(req, content.length);
+			return content;
 		}
 	}
 
@@ -310,29 +570,37 @@ public class WebDavServlet extends HttpServlet {
 		}
 		type = type == null ? "" : type.strip().toLowerCase(Locale.ROOT);
 		if (type.isEmpty() || type.equals("application/octet-stream") || type.equals("application/x-www-form-urlencoded")) {
-			type = MimeTypesModule.getInstance().getMimeType(name);
+			type = WebDavService.contentType(name);
 		}
-		return type == null || type.isEmpty() ? "application/octet-stream" : type;
+		return type;
 	}
 
 	private static void delete(WebDavService service, HttpServletRequest req, HttpServletResponse resp)
 			throws IOException {
 		List<String> path = path(req);
-		if (!path.isEmpty() && WebDavService.isProbe(path.get(path.size() - 1))) {
-			resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
-			return;
-		}
-		Node node = service.resolve(path);
-		if (node == null) {
-			notFound(resp);
-			return;
-		}
 		if (path.isEmpty()) {
 			forbidden(req, resp, "The top folder cannot be deleted.");
 			return;
 		}
-		service.delete(node, service.resolve(path.subList(0, path.size() - 1)));
-		resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
+		if (WebDavService.isDropped(path.get(path.size() - 1))) {
+			resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
+			return;
+		}
+		Conditions conditions = conditions(req);
+		exclusively(service, path, path, (target, same) -> {
+			if (target.node() == null) {
+				notFound(resp);
+				return;
+			}
+			checkLock(service, conditions, target);
+			checkConditions(service, req, conditions, target, target);
+			if (target.temporary() != null) {
+				service.discard(target.temporary());
+			} else {
+				service.deleteOrVacate(target.node(), target.folder());
+			}
+			resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
+		});
 	}
 
 	private static void mkcol(WebDavService service, HttpServletRequest req, HttpServletResponse resp)
@@ -342,7 +610,7 @@ public class WebDavServlet extends HttpServlet {
 			resp.sendError(HttpServletResponse.SC_UNSUPPORTED_MEDIA_TYPE);
 			return;
 		}
-		if (path.isEmpty() || service.resolve(path) != null) {
+		if (path.isEmpty() || service.target(path).node() != null || service.target(path).vacancy() != null) {
 			resp.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
 			return;
 		}
@@ -366,61 +634,139 @@ public class WebDavServlet extends HttpServlet {
 	private static void transfer(WebDavService service, HttpServletRequest req, HttpServletResponse resp,
 			boolean move) throws IOException {
 		List<String> path = path(req);
-		List<String> destination = destination(req);
+		String header = req.getHeader("Destination");
+		List<String> destination = header == null ? null : path(req, header);
 		if (destination == null || destination.isEmpty()) {
 			resp.sendError(HttpServletResponse.SC_BAD_REQUEST);
 			return;
 		}
-		Node node = service.resolve(path);
-		if (node == null) {
-			notFound(resp);
+		Conditions conditions = conditions(req);
+		announce(service, destination);
+		exclusively(service, path, destination, (source, target) -> {
+			Node node = source.node();
+			if (node == null) {
+				notFound(resp);
+				return;
+			}
+			if (path.isEmpty()) {
+				forbidden(req, resp, "The top folder cannot be moved or copied.");
+				return;
+			}
+			if (WebDavService.isDropped(target.name())) {
+				forbidden(req, resp, RESERVED_NAME);
+				return;
+			}
+			if (!move && node.isPlaceholder()) {
+				forbidden(req, resp, "A file without content cannot be copied.");
+				return;
+			}
+			checkFolder(target);
+			if (move) {
+				checkLock(service, conditions, source);
+			}
+			checkLock(service, conditions, target);
+			checkConditions(service, req, conditions, source, target);
+			boolean onto = target.isPresent() && !target.node().getKey().equals(node.getKey());
+			if (onto && (target.node().isFolder() || "F".equalsIgnoreCase(req.getHeader("Overwrite")))) {
+				throw new Refusal(HttpServletResponse.SC_PRECONDITION_FAILED, I18NConstants.ERROR_NAME_TAKEN);
+			}
+			if (source.temporary() != null) {
+				transferTemporary(service, resp, conditions, source, target, move);
+			} else {
+				transferObject(service, req, resp, source, target, move);
+			}
+		});
+	}
+
+	/** Moves or copies a temporary file: what programs do to put it in the place of the old one. */
+	private static void transferTemporary(WebDavService service, HttpServletResponse resp, Conditions conditions,
+			Target source, Target target, boolean move) throws IOException {
+		Entry entry = source.temporary();
+		String name = target.name();
+		if (target.node() != null && target.temporary() == entry) {
+			// Onto itself.
+			resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
 			return;
 		}
-		String name = destination.get(destination.size() - 1);
-		if (path.isEmpty()) {
-			forbidden(req, resp, "The top folder cannot be moved or copied.");
+		if (target.vacancy() != null && entry.origin() != null && entry.origin().object().equals(target.vacancy().object())) {
+			// The program takes its renaming back: the object has its content still, or a newer one.
+			service.restore(target);
+			endLeftLock(service, conditions, target);
+			if (move) {
+				service.discard(entry);
+			}
+			answerStored(resp, true, target.vacated());
 			return;
 		}
-		if (WebDavService.isProbe(name)) {
+		if (isTemporary(target) || !target.isPresent() && target.vacancy() == null
+			&& WebDavService.staysTemporary(entry, target.folder(), name)) {
+			if (move) {
+				service.rename(entry, target.folder(), name);
+			} else {
+				try (InputStream in = Files.newInputStream(entry.content().file());
+						Content copy = service.files().receive(WebDavService.accountKey(), in, Long.MAX_VALUE)) {
+					service.hold(target.folder(), name, copy, entry.origin());
+				}
+			}
+			resp.setStatus(target.isPresent() ? HttpServletResponse.SC_NO_CONTENT : HttpServletResponse.SC_CREATED);
+			return;
+		}
+		if (entry.content().size() > service.getConfig().getMaxFileSize()) {
+			resp.sendError(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
+			return;
+		}
+		// Not the file itself, which is deleted while the application may still use what it was given.
+		store(service, resp, conditions, target, BinaryDataFactory.createBinaryData(Files.readAllBytes(entry.content().file()),
+			WebDavService.contentType(name), name));
+		if (move) {
+			service.discard(entry);
+		}
+	}
+
+	/** Moves, renames or copies an object of the application, or puts it aside, see {@link WebDavService}. */
+	private static void transferObject(WebDavService service, HttpServletRequest req, HttpServletResponse resp,
+			Target source, Target target, boolean move) throws IOException {
+		Node node = source.node();
+		String name = target.name();
+		boolean backup = !node.isPlaceholder() && !node.isFolder() && node.getModel() instanceof TLObject
+			&& source.folder().getKey().equals(target.folder().getKey()) && WebDavService.isBackupName(node, name);
+		boolean other = target.vacancy() != null
+			? !node.isPlaceholder() && !target.vacancy().object().equals(node.getKey())
+			: target.isPresent() && !target.node().getKey().equals(node.getKey()) && !(backup && target.temporary() != null);
+		if (other) {
+			// Nothing is replaced by moving an object onto it: one of the two would be lost for a file
+			// of the same name.
+			throw new Refusal(HttpServletResponse.SC_PRECONDITION_FAILED, I18NConstants.ERROR_NAME_TAKEN);
+		}
+		if (backup) {
+			if (move) {
+				service.vacateByRenaming(node, target.folder(), name);
+			} else {
+				service.backUp(node, target.folder(), name);
+			}
+			resp.setStatus(target.isPresent() ? HttpServletResponse.SC_NO_CONTENT : HttpServletResponse.SC_CREATED);
+			return;
+		}
+		if (WebDavService.isProbe(name) && !node.isPlaceholder()) {
 			forbidden(req, resp, RESERVED_NAME);
 			return;
 		}
-		if (!move && node.isPlaceholder()) {
-			forbidden(req, resp, "A file without content cannot be copied.");
-			return;
-		}
-		Node target = service.resolve(destination.subList(0, destination.size() - 1));
-		if (target == null || !target.isFolder()) {
-			resp.sendError(HttpServletResponse.SC_CONFLICT);
-			return;
-		}
-		Node present = service.resolve(destination);
-		if (present != null && !present.isPlaceholder() && present.getModel() != node.getModel()) {
-			// Nothing is replaced by moving something onto it: an object of the application would
-			// be lost for a file of the same name.
-			resp.sendError(HttpServletResponse.SC_PRECONDITION_FAILED);
-			return;
-		}
 		if (move) {
-			service.move(node, service.resolve(path.subList(0, path.size() - 1)), target, name);
+			service.move(node, source.folder(), target.folder(), name);
 		} else {
-			service.copy(node, target, name);
+			service.copy(node, target.folder(), name);
 		}
 		resp.setStatus(HttpServletResponse.SC_CREATED);
 	}
 
 	/**
-	 * The names in the path of the <code>Destination</code> header below the endpoint,
-	 * <code>null</code> if it does not lead here.
+	 * The names in the path of an address a header contains, below the endpoint; <code>null</code> if
+	 * it does not lead here.
 	 */
-	private static List<String> destination(HttpServletRequest req) {
-		String header = req.getHeader("Destination");
-		if (header == null) {
-			return null;
-		}
+	private static List<String> path(HttpServletRequest req, String address) {
 		String raw;
 		try {
-			raw = URI.create(header.strip()).getRawPath();
+			raw = URI.create(address.strip()).getRawPath();
 		} catch (IllegalArgumentException ex) {
 			return null;
 		}
@@ -442,39 +788,90 @@ public class WebDavServlet extends HttpServlet {
 	}
 
 	/**
-	 * Answers a lock as granted without holding one, see the class comment. Locking a name that
-	 * is not there creates an empty file, as the protocol asks.
+	 * Locks a file, or renews the lock the request names. Locking a name that is not there creates an
+	 * empty file, as the protocol asks.
 	 */
 	private static void lock(WebDavService service, HttpServletRequest req, HttpServletResponse resp)
 			throws IOException {
 		List<String> path = path(req);
-		boolean created = false;
-		if (!path.isEmpty() && !WebDavService.isProbe(path.get(path.size() - 1)) && service.resolve(path) == null) {
-			Node folder = service.resolve(path.subList(0, path.size() - 1));
-			if (folder == null || !folder.isFolder()) {
-				resp.sendError(HttpServletResponse.SC_CONFLICT);
+		String href = href(req.getContextPath() + req.getServletPath(), path, false);
+		if (!path.isEmpty() && WebDavService.isDropped(path.get(path.size() - 1))) {
+			answerLocked(resp, false, new Lock("opaquelocktoken:" + UUID.randomUUID(), WebDavService.accountKey(),
+				service.now() + Locks.DURATION), service, href);
+			return;
+		}
+		Conditions conditions = conditions(req);
+		if (isShared(req)) {
+			throw new Refusal(HttpServletResponse.SC_FORBIDDEN, I18NConstants.ERROR_LOCK_KIND);
+		}
+		exclusively(service, path, path, (target, same) -> {
+			Node node = target.node();
+			if (node != null && node.isFolder()) {
+				throw new Refusal(HttpServletResponse.SC_FORBIDDEN, I18NConstants.ERROR_LOCK_KIND);
+			}
+			checkFolder(target);
+			checkLock(service, conditions, target);
+			checkConditions(service, req, conditions, target, target);
+			Lock lock = service.locks().get(target.lockKey());
+			if (lock != null && conditions.names(lock.token())) {
+				answerLocked(resp, false, service.locks().renew(target.lockKey(), lock), service, href);
 				return;
 			}
-			service.createPlaceholder(path);
-			created = true;
-		}
-		// A lock that is renewed names its token.
-		String condition = req.getHeader("If");
-		Matcher named = condition == null ? null : LOCK_TOKEN.matcher(condition);
-		String token = named != null && named.find() ? named.group(1) : "opaquelocktoken:" + UUID.randomUUID();
+			if (!WebDavService.isChangeable(target.vacated() == null ? node : target.vacated())) {
+				throw new Refusal(HttpServletResponse.SC_FORBIDDEN, I18NConstants.ERROR_NOT_CHANGEABLE);
+			}
+			Lock granted = service.locks().grant(target.lockKey(), WebDavService.accountKey());
+			if (node == null) {
+				service.createPlaceholder(target.folder(), target.name());
+			}
+			if (target.vacancy() != null) {
+				service.files().keep(target.vacancy());
+			}
+			answerLocked(resp, node == null, granted, service, href);
+		});
+	}
 
+	/** Whether the request asks for a lock that others can hold, too. */
+	private static boolean isShared(HttpServletRequest req) throws IOException {
+		byte[] body = body(req, MAX_XML_SIZE);
+		if (body != null && body.length == 0) {
+			return false;
+		}
+		return xml(body).getElementsByTagNameNS("DAV:", "shared").getLength() > 0;
+	}
+
+	private static void answerLocked(HttpServletResponse resp, boolean created, Lock lock, WebDavService service, String href)
+			throws IOException {
 		resp.setStatus(created ? HttpServletResponse.SC_CREATED : HttpServletResponse.SC_OK);
-		resp.setHeader("Lock-Token", "<" + token + ">");
+		resp.setHeader("Lock-Token", "<" + lock.token() + ">");
 		resp.setContentType("application/xml");
 		resp.setCharacterEncoding(StandardCharsets.UTF_8.name());
-		resp.getWriter().write("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
-			+ "<D:prop xmlns:D=\"DAV:\"><D:lockdiscovery><D:activelock>"
-			+ "<D:locktype><D:write/></D:locktype><D:lockscope><D:exclusive/></D:lockscope>"
-			+ "<D:depth>0</D:depth><D:timeout>Second-3600</D:timeout>"
-			+ "<D:locktoken><D:href>" + xml(token) + "</D:href></D:locktoken>"
-			+ "<D:lockroot><D:href>" + xml(href(req.getContextPath() + req.getServletPath(), path, false))
-			+ "</D:href></D:lockroot>"
-			+ "</D:activelock></D:lockdiscovery></D:prop>\n");
+		resp.getWriter().write("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<D:prop xmlns:D=\"DAV:\"><D:lockdiscovery>"
+			+ activeLock(service, lock, href) + "</D:lockdiscovery></D:prop>\n");
+	}
+
+	/** Describes a lock, to other accounts without its token. */
+	private static String activeLock(WebDavService service, Lock lock, String href) {
+		return "<D:activelock><D:locktype><D:write/></D:locktype><D:lockscope><D:exclusive/></D:lockscope>"
+			+ "<D:depth>0</D:depth><D:timeout>Second-" + Math.max(0, (lock.until() - service.now()) / 1000) + "</D:timeout>"
+			+ (isOwn(lock) ? "<D:locktoken><D:href>" + xml(lock.token()) + "</D:href></D:locktoken>" : "")
+			+ "<D:lockroot><D:href>" + xml(href) + "</D:href></D:lockroot></D:activelock>";
+	}
+
+	/**
+	 * Ends a lock. One that has ended already, or whose file is gone, is no reason to complain.
+	 */
+	private static void unlock(WebDavService service, HttpServletRequest req, HttpServletResponse resp) throws IOException {
+		String header = req.getHeader("Lock-Token");
+		String token = header == null ? "" : header.strip();
+		if (!token.startsWith("<") || !token.endsWith(">")) {
+			throw new Refusal(HttpServletResponse.SC_BAD_REQUEST, I18NConstants.ERROR_MALFORMED_CONDITION);
+		}
+		if (!service.locks().release(token.substring(1, token.length() - 1), WebDavService.accountKey())
+			&& service.locks().get(service.target(path(req)).lockKey()) != null) {
+			throw new Refusal(HttpServletResponse.SC_CONFLICT, I18NConstants.ERROR_LOCKED);
+		}
+		resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
 	}
 
 	/**
@@ -488,8 +885,28 @@ public class WebDavServlet extends HttpServlet {
 			notFound(resp);
 			return;
 		}
-		byte[] body = body(req, 1024 * 1024);
 		StringBuilder properties = new StringBuilder();
+		org.w3c.dom.NodeList props = xml(body(req, MAX_XML_SIZE)).getElementsByTagNameNS("DAV:", "prop");
+		for (int n = 0; n < props.getLength(); n++) {
+			for (org.w3c.dom.Node child = props.item(n).getFirstChild(); child != null; child = child.getNextSibling()) {
+				if (child instanceof Element property && property.getLocalName() != null) {
+					String namespace = property.getNamespaceURI();
+					properties.append("<x:").append(xml(property.getLocalName())).append(" xmlns:x=\"")
+						.append(xml(namespace == null ? "" : namespace)).append("\"/>");
+				}
+			}
+		}
+		resp.setStatus(SC_MULTI_STATUS);
+		resp.setContentType("application/xml");
+		resp.setCharacterEncoding(StandardCharsets.UTF_8.name());
+		resp.getWriter().write("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<D:multistatus xmlns:D=\"DAV:\"><D:response><D:href>"
+			+ xml(href(req.getContextPath() + req.getServletPath(), path, node.isFolder()))
+			+ "</D:href><D:propstat><D:prop>" + properties
+			+ "</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>\n");
+	}
+
+	/** Parses the body of a request, <code>null</code> for one that is too large. */
+	private static Document xml(byte[] body) {
 		try {
 			DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
 			factory.setNamespaceAware(true);
@@ -497,29 +914,10 @@ public class WebDavServlet extends HttpServlet {
 			factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
 			factory.setXIncludeAware(false);
 			factory.setExpandEntityReferences(false);
-			Document document = factory.newDocumentBuilder()
-				.parse(new InputSource(new StringReader(new String(body, StandardCharsets.UTF_8))));
-			org.w3c.dom.NodeList props = document.getElementsByTagNameNS("DAV:", "prop");
-			for (int n = 0; n < props.getLength(); n++) {
-				for (org.w3c.dom.Node child = props.item(n).getFirstChild(); child != null; child = child.getNextSibling()) {
-					if (child instanceof Element property && property.getLocalName() != null) {
-						String namespace = property.getNamespaceURI();
-						properties.append("<x:").append(xml(property.getLocalName())).append(" xmlns:x=\"")
-							.append(xml(namespace == null ? "" : namespace)).append("\"/>");
-					}
-				}
-			}
+			return factory.newDocumentBuilder().parse(new InputSource(new StringReader(new String(body, StandardCharsets.UTF_8))));
 		} catch (Exception ex) {
-			resp.sendError(HttpServletResponse.SC_BAD_REQUEST);
-			return;
+			throw new Refusal(HttpServletResponse.SC_BAD_REQUEST, I18NConstants.ERROR_MALFORMED_BODY);
 		}
-		resp.setStatus(207);
-		resp.setContentType("application/xml");
-		resp.setCharacterEncoding(StandardCharsets.UTF_8.name());
-		resp.getWriter().write("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<D:multistatus xmlns:D=\"DAV:\"><D:response><D:href>"
-			+ xml(href(req.getContextPath() + req.getServletPath(), path, node.isFolder()))
-			+ "</D:href><D:propstat><D:prop>" + properties
-			+ "</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>\n");
 	}
 
 	private static void get(WebDavService service, HttpServletRequest req, HttpServletResponse resp, boolean body)
@@ -545,7 +943,7 @@ public class WebDavServlet extends HttpServlet {
 		Date modified = node.getModified();
 		if (etag != null) {
 			resp.setHeader("ETag", etag);
-			if (etag.equals(req.getHeader("If-None-Match"))) {
+			if (isKnown(req, etag)) {
 				resp.setStatus(HttpServletResponse.SC_NOT_MODIFIED);
 				return;
 			}
@@ -588,6 +986,16 @@ public class WebDavServlet extends HttpServlet {
 				out.write(buffer, 0, read);
 				left -= read;
 			}
+		}
+	}
+
+	/** Whether the client has the file with the given tag already. */
+	private static boolean isKnown(HttpServletRequest req, String etag) {
+		try {
+			return new Conditions(null, header(req, "If-None-Match", ", "), null).isKnown(etag);
+		} catch (Refusal ex) {
+			// Better the whole file than none.
+			return false;
 		}
 	}
 

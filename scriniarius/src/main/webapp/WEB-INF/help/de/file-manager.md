@@ -36,7 +36,7 @@ Dazu brauchen Sie ein Token zum Ändern.
 | Ein Dokument in eine andere Akte verschieben | Es wechselt die Akte. |
 | Ein Dokument in *Eingang* verschieben | Es verlässt seine Akten und wird neu abgelegt. |
 | Ein Dokument in eine Akte kopieren | Es liegt danach in beiden Akten. Es bleibt ein Dokument, es werden nicht zwei. Innerhalb derselben Akte geht das nicht, denn das Archiv hat jedes Dokument nur einmal. |
-| Ein Dokument umbenennen | Sein Titel ändert sich, und [sein Datum](#umbenennen), wenn der neue Name mit einem anderen beginnt. |
+| Ein Dokument umbenennen | Sein Titel ändert sich, und [sein Datum](#umbenennen), wenn der neue Name mit einem anderen beginnt. Ein Name mit anderer Endung, etwa `.bak` statt `.pdf`, [ändert nichts](#temporäre-dateien-und-sicherungskopien). |
 | Einen Ordner anlegen oder umbenennen | Sie legen eine Akte an oder benennen sie um. |
 | Ein Dokument löschen | Liegt es noch in anderen Akten, verlässt es nur diese. In seiner letzten Akte oder in *Eingang* wird es gelöscht. In der Anwendung können Sie es [wiederherstellen](doc:documents#wiederherstellen). |
 | Einen Ordner löschen | Das geht nur bei einer leeren Akte. |
@@ -72,6 +72,44 @@ beim [Dokument](doc:documents) mit *Herunterladen* holen, heißt so.
 Beginnt Ihr Muster mit `{date}`, wie anfangs, gehört das Datum vorn im Namen zum Dokument: Benennen Sie `2026-12-24 Lageplan.dwg` in
 `2026-12-25 Lageplan.dwg` um, ändert sich das Datum, und der Titel bleibt. Lassen Sie das Datum weg, ändert sich nur der Titel. Bei jedem
 anderen Muster ändert Umbenennen nur den Titel.
+
+## Mit mehreren Geräten an einer Datei arbeiten
+
+Eine Passwortdatenbank, eine Tabelle oder jede andere Datei, die Sie immer wieder ändern, kann einmal im Archiv liegen,
+und die Programme auf allen Ihren Geräten öffnen und speichern sie dort.
+
+1. Legen Sie die Datei in eine Akte.
+2. Öffnen Sie sie im Programm über ihre WebDAV-Adresse: die Adresse aus *Im Dateimanager öffnen*, gefolgt von den
+   Ordnern und dem Namen der Datei. Ein Programm, das solche Adressen nicht kennt, öffnet sie im verbundenen Ordner.
+3. Nehmen Sie für jedes Gerät ein eigenes *Token zum Ändern*. Geht ein Gerät verloren, widerrufen Sie nur dieses.
+
+Ändern zwei Geräte die Datei gleichzeitig, erfährt ein Programm, das vor dem Speichern nach Änderungen sieht, dass die
+Datei inzwischen geändert wurde, und nichts wird überschrieben. Meist bietet es dann an, die neue Fassung zu öffnen oder
+beide zusammenzuführen. Ein Schlagwort oder eine Notiz, die Sie in der Anwendung eintragen, zählt nicht als solche
+Änderung. Ein Programm, das die Datei während der Arbeit sperrt, hält die anderen vom Speichern ab; lesen können sie
+weiterhin. Ist das Gerät nicht mehr da, endet seine Sperre nach zehn Minuten. In der Anwendung gilt eine Sperre nicht:
+Dort lässt sich das Dokument weiterhin ändern.
+
+Ein Programm, das weder nachsieht noch sperrt, kann überschreiben, was ein anderes Gerät gespeichert hat. Sind Sie nicht
+sicher, schließen Sie die Datei auf dem einen Gerät, bevor Sie sie auf dem anderen ändern.
+
+### Temporäre Dateien und Sicherungskopien
+
+Viele Programme speichern in mehreren Schritten, mit einer temporären Datei oder einer Sicherungskopie neben der Datei.
+Das Dokument übersteht das: Es bekommt den neuen Inhalt und behält Titel, Akten, Schlagwörter und Notizen. Davon merken
+Sie unter Umständen etwas:
+
+- Eine Datei, deren Name auf `.tmp` endet oder mit `~` oder einem Punkt beginnt, **bleibt nicht**. Nur Sie sehen sie,
+  und sie verschwindet eine Stunde nach der letzten Verwendung. Ein Dokument wird sie, sobald Sie ihr einen anderen
+  Namen geben.
+- Geben Sie einem Dokument einen Namen mit anderer Endung, etwa `Passwörter.bak` statt `Passwörter.kdbx`, ist das eine
+  Sicherungskopie: Nur Sie sehen sie, eine Stunde lang. Das Dokument selbst bleibt unverändert. In Ihrem Ordner fehlt
+  es, bis Sie eine Datei unter seinem alten Namen speichern oder der Sicherungskopie diesen Namen wieder geben;
+  spätestens nach einer Stunde ist es wieder da.
+- Löschen Sie ein Dokument, während eine solche Datei von Ihnen im selben Ordner liegt, verschwindet es sofort aus Ihrem
+  Ordner, wird aber erst nach einer Minute gelöscht. Ändert es jemand in dieser Minute, bleibt es.
+
+Für solche Dateien hat jeder Benutzer 500 MB Platz.
 
 ## Die Verbindung beenden
 

@@ -3,13 +3,7 @@
  */
 package de.haumacher.scriniarius;
 
-import java.io.ByteArrayInputStream;
 import java.io.InputStream;
-import java.io.PrintWriter;
-import java.io.StringWriter;
-import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Proxy;
-import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -21,13 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
-
-import jakarta.servlet.ReadListener;
-import jakarta.servlet.ServletInputStream;
-import jakarta.servlet.ServletOutputStream;
-import jakarta.servlet.WriteListener;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 
 import junit.framework.Test;
 
@@ -42,7 +29,6 @@ import com.top_logic.basic.io.FileUtilities;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.logging.Level;
 import com.top_logic.basic.module.ModuleUtil;
-import com.top_logic.basic.thread.ThreadContextManager;
 import com.top_logic.basic.tools.CollectingLogListener;
 import com.top_logic.element.accesstoken.AccessToken;
 import com.top_logic.element.accesstoken.AccessTokens;
@@ -54,6 +40,7 @@ import com.top_logic.model.search.expr.config.ExprFormat;
 import com.top_logic.util.TLContextManager;
 
 import de.haumacher.scriniarius.invoice.InvoiceSamples;
+import de.haumacher.scriniarius.WebDavClient.Answer;
 import de.haumacher.scriniarius.office.OfficeSamples;
 import de.haumacher.scriniarius.webdav.WebDavService;
 import de.haumacher.scriniarius.webdav.WebDavServlet;
@@ -65,13 +52,13 @@ public class TestWebDavServlet extends BasicTestCase {
 
 	private static final String ANNA = "webdav-test-anna";
 
-	private static final String BASE = "/scriniarius/dav";
+	private static final String BASE = WebDavClient.BASE;
 
 	private static final String INBOX = BASE + "/Archiv/inbox";
 
 	private static final String MISSING = INBOX + "/Not%20there%20%C3%BC.pdf";
 
-	private final WebDavServlet _servlet = new WebDavServlet();
+	private final WebDavClient _client = new WebDavClient(ANNA);
 
 	private Person _anna;
 
@@ -121,12 +108,12 @@ public class TestWebDavServlet extends BasicTestCase {
 
 	/** What the script refuses is logged with the reason the client gets. */
 	public void testRefusedByScript() throws Exception {
-		String uri = INBOX + "/My%20notes%0A.tmp";
+		String uri = INBOX + "/My%20notes%0A.part";
 		Answer answer = send(_writeToken, "PUT", uri, Map.of(), "Text");
 
 		assertEquals(403, answer._status);
-		assertEquals(FilingFixture.refused("My notes\n.tmp"), answer._body.toString());
-		assertLogged("PUT " + uri + ": " + FilingFixture.refused("My notes .tmp"));
+		assertEquals(FilingFixture.refused("My notes\n.part"), answer._body.toString());
+		assertLogged("PUT " + uri + ": " + FilingFixture.refused("My notes .part"));
 	}
 
 	/** A reason with a name the client sent does not break the line. */
@@ -646,12 +633,11 @@ public class TestWebDavServlet extends BasicTestCase {
 		HistoryUtils.updateSessionRevision();
 		String document = house + "/" + fileName();
 
-		for (String copy : List.of(house + "/Bill.pdf.bak", house + "/Bill%202.pdf")) {
-			assertCopyRefused(document, copy);
-			assertEquals(404, send(_readToken, "GET", copy, Map.of(), "")._status);
-			assertEquals(404, send(_writeToken, "DELETE", copy, Map.of(), "")._status);
-			assertBill(content, "House");
-		}
+		String copy = house + "/Bill%202.pdf";
+		assertCopyRefused(document, copy);
+		assertEquals(404, send(_readToken, "GET", copy, Map.of(), "")._status);
+		assertEquals(404, send(_writeToken, "DELETE", copy, Map.of(), "")._status);
+		assertBill(content, "House");
 		send(_writeToken, "PUT", house + "/Bill%202.pdf", Map.of(), pdf("Other"));
 		FilingFixture.awaitRead();
 		assertEquals("What is saved under the name of the copy does not reach the document.", 1,
@@ -721,7 +707,7 @@ public class TestWebDavServlet extends BasicTestCase {
 			assertEquals(Level.WARN, entry.getPriority());
 			for (String token : List.of(_writeToken, _readToken)) {
 				assertFalse(entry.getMessage().contains(token));
-				assertFalse(entry.getMessage().contains(credential(token)));
+				assertFalse(entry.getMessage().contains(_client.credential(token)));
 			}
 		}
 	}
@@ -735,10 +721,6 @@ public class TestWebDavServlet extends BasicTestCase {
 		HistoryUtils.updateSessionRevision();
 		return (List<?>) FilingFixture.eval(FilingFixture.root(),
 			"all(`scriniarius:Document`).filter(d -> " + condition + ").toList()");
-	}
-
-	private static String credential(String token) {
-		return Base64.getEncoder().encodeToString((ANNA + ":" + token).getBytes(StandardCharsets.UTF_8));
 	}
 
 	private interface Check {
@@ -769,145 +751,9 @@ public class TestWebDavServlet extends BasicTestCase {
 		config().update(config().descriptor().getProperty(property), value);
 	}
 
-	/** Sends a request to the servlet as the container does: in a thread without an interaction. */
 	private Answer send(String token, String method, String uri, Map<String, String> headers, String content)
 			throws Exception {
-		Map<String, String> sent = new HashMap<>(headers);
-		if (token != null) {
-			sent.put("Authorization", "Basic " + credential(token));
-		}
-		Answer answer = new Answer();
-		HttpServletRequest request = request(method, uri, sent, content.getBytes(StandardCharsets.ISO_8859_1));
-		HttpServletResponse response = answer.response();
-		Throwable[] failure = new Throwable[1];
-		Thread thread = new Thread(() -> {
-			try {
-				assertNull(ThreadContextManager.getInteraction());
-				_servlet.service((jakarta.servlet.ServletRequest) request, response);
-			} catch (Throwable ex) {
-				failure[0] = ex;
-			}
-		}, "webdav-request");
-		thread.start();
-		thread.join();
-		if (failure[0] != null) {
-			throw new AssertionError("The request failed.", failure[0]);
-		}
-		return answer;
-	}
-
-	private static HttpServletRequest request(String method, String uri, Map<String, String> headers, byte[] content) {
-		Map<String, Object> attributes = new HashMap<>();
-		String path = URLDecoder.decode(uri.substring(BASE.length()), StandardCharsets.UTF_8);
-		return stub(HttpServletRequest.class, (proxy, called, args) -> switch (called.getName()) {
-			case "getMethod" -> method;
-			case "getRequestURI" -> uri;
-			case "getContextPath" -> "/scriniarius";
-			case "getServletPath" -> "/dav";
-			case "getPathInfo" -> path.isEmpty() ? null : path;
-			case "getHeader" -> headers.get(args[0]);
-			case "getContentLengthLong" -> Long.valueOf(content.length);
-			case "getContentType" -> headers.get("Content-Type");
-			case "getSession", "getParameter", "getQueryString" -> null;
-			case "getInputStream" -> stream(content);
-			case "getAttribute" -> attributes.get(args[0]);
-			case "setAttribute" -> attributes.put((String) args[0], args[1]);
-			case "removeAttribute" -> attributes.remove(args[0]);
-			default -> throw new UnsupportedOperationException(called.toString());
-		});
-	}
-
-	private static ServletInputStream stream(byte[] content) {
-		ByteArrayInputStream in = new ByteArrayInputStream(content);
-		return new ServletInputStream() {
-			@Override
-			public int read() {
-				return in.read();
-			}
-
-			@Override
-			public boolean isFinished() {
-				return in.available() == 0;
-			}
-
-			@Override
-			public boolean isReady() {
-				return true;
-			}
-
-			@Override
-			public void setReadListener(ReadListener listener) {
-				throw new UnsupportedOperationException();
-			}
-		};
-	}
-
-	private static <T> T stub(Class<T> type, InvocationHandler handler) {
-		return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] { type }, handler));
-	}
-
-	/** What the servlet answered. */
-	private static final class Answer {
-
-		int _status = 200;
-
-		/** Whether the container was asked for its error page, which logs an error for a 404. */
-		boolean _errorPage;
-
-		long _contentLength = -1;
-
-		final StringWriter _body = new StringWriter();
-
-		final Map<String, String> _headers = new HashMap<>();
-
-		HttpServletResponse response() {
-			PrintWriter writer = new PrintWriter(_body, true);
-			return stub(HttpServletResponse.class, (proxy, called, args) -> {
-				switch (called.getName()) {
-					case "setStatus" -> _status = ((Integer) args[0]).intValue();
-					case "sendError" -> {
-						_status = ((Integer) args[0]).intValue();
-						_errorPage = true;
-					}
-					case "setContentLength", "setContentLengthLong" -> _contentLength = ((Number) args[0]).longValue();
-					case "getWriter" -> {
-						return writer;
-					}
-					case "isCommitted" -> {
-						return Boolean.FALSE;
-					}
-					case "setHeader", "addHeader" -> _headers.put((String) args[0], (String) args[1]);
-					case "setContentType" -> _headers.put("Content-Type", (String) args[0]);
-					case "getOutputStream" -> {
-						return output();
-					}
-					case "setDateHeader", "setCharacterEncoding" -> {
-						// Not looked at.
-					}
-					default -> throw new UnsupportedOperationException(called.toString());
-				}
-				return null;
-			});
-		}
-
-		private ServletOutputStream output() {
-			return new ServletOutputStream() {
-				@Override
-				public void write(int b) {
-					_body.write(b & 0xFF);
-				}
-
-				@Override
-				public boolean isReady() {
-					return true;
-				}
-
-				@Override
-				public void setWriteListener(WriteListener listener) {
-					throw new UnsupportedOperationException();
-				}
-			};
-		}
+		return _client.send(token, method, uri, headers, content);
 	}
 
 	/** The services of the filing, and the file access. */

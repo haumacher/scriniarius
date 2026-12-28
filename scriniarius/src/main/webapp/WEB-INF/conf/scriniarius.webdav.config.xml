@@ -20,6 +20,10 @@
 	- "node-name": the name of a dossier; for a document the name the user's pattern gives it
 	  (scriniarius.filenames.config.xml), by default "2026-11-27 Title". The module adds the extension.
 	- "content": the file of a document, see "children".
+	- "content-version": a hash of that file, by which a program that saves it notices that another device
+	  has saved it meanwhile. A tag entered in the application is no conflict. The fingerprint of the
+	  document would not do: it consists of the size and the end of the file, so that a change of a
+	  few characters further up can go unnoticed.
 
 	Changing:
 
@@ -30,6 +34,7 @@
 	  stays where it was put. A date at the beginning of the name becomes the date of the document. A file the area already
 	  has creates nothing: the document it is gets the dossier as a further one. "Added by" stays
 	  empty for a file that no user has put there.
+	  Temporary files and backups that programs make while they save never get here, see WebDavService.
 	- "write-file": new content replaces the file of a document, also of another type. An original is replaced or removed with it (scriniariusReplaceFile).
 	- "create-folder": a dossier, in a dossier or as a top one.
 	- "move": a document goes from the one dossier to the other, keeping its further dossiers; into
@@ -88,6 +93,10 @@
 }]]></children>
 				<node-name><![CDATA[node -> if($node.instanceOf(`scriniarius:Dossier`), $node.get(`scriniarius:Dossier#name`), scriniariusFileName($node))]]></node-name>
 				<content><![CDATA[node -> if($node.instanceOf(`scriniarius:Document`), scriniariusShownFile($node), null)]]></content>
+				<content-version><![CDATA[node -> if($node.instanceOf(`scriniarius:Document`), {
+  file = scriniariusShownFile($node);
+  if($file == null, null, scriniariusFileHash($file));
+}, null)]]></content-version>
 				<create-file><![CDATA[folder -> name -> content -> byUser -> {
   dossier = if($folder.instanceOf(`scriniarius:Dossier`), $folder, null);
   inbox = if($folder == null || $dossier != null, false, $folder["id"] == "inbox");

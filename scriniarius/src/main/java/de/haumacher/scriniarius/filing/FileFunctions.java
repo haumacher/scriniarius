@@ -5,6 +5,7 @@ package de.haumacher.scriniarius.filing;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -16,10 +17,12 @@ import java.util.regex.Pattern;
 
 import com.top_logic.basic.config.annotation.Label;
 import com.top_logic.basic.config.annotation.Mandatory;
+import com.top_logic.basic.io.HashingInputStream;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.basic.io.binary.BinaryDataSource;
 import com.top_logic.basic.io.binary.BinaryDataSourceProxy;
+import com.top_logic.basic.io.blob.BlobBinaryData;
 import com.top_logic.model.search.expr.config.operations.ScriptPrefix;
 import com.top_logic.model.search.expr.config.operations.SideEffectFree;
 import com.top_logic.model.search.expr.config.operations.TLScriptFunctions;
@@ -89,6 +92,25 @@ public class FileFunctions extends TLScriptFunctions {
 	public static boolean isEmptyFile(@Mandatory BinaryData file) throws IOException {
 		try (InputStream in = file.getStream()) {
 			return in.read() < 0;
+		}
+	}
+
+	/**
+	 * The SHA-256 hash of the content of a file: a text no other file has, not even one of the same size.
+	 * A file that is stored outside of the database is not read for it.
+	 *
+	 * @param file
+	 *        The file.
+	 */
+	@Label("Hash of a file")
+	@SideEffectFree
+	public static String fileHash(@Mandatory BinaryData file) throws IOException {
+		if (file instanceof BlobBinaryData stored) {
+			return stored.getHash();
+		}
+		try (HashingInputStream in = HashingInputStream.sha256(file.getStream())) {
+			in.transferTo(OutputStream.nullOutputStream());
+			return in.getHash();
 		}
 	}
 
