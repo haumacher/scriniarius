@@ -32,7 +32,6 @@
 					</label>
 				</text>
 				<value-input
-					label-position="above-value"
 					mandatory="true"
 					options="['read', 'change']"
 					type="tl.core:String"

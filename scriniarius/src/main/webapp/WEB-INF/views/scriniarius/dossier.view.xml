@@ -12,8 +12,6 @@
 		</title>
 		<form
 			input="model"
-			label-position="side"
-			max-columns="1"
 			with-inset="true"
 		>
 			<field attribute="name"/>
