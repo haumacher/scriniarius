@@ -6,7 +6,8 @@ order: 10
 # Dokumente hinzufügen
 
 Dokumente fügen Sie auf den Seiten *Eingang* und *Akten* hinzu. Jedes neue Dokument wird von selbst gelesen und
-[abgelegt](doc:filing), während Sie weiterarbeiten.
+[abgelegt](doc:filing), während Sie weiterarbeiten. *Gerade hinzugefügt* im Eingang zeigt,
+[in welche Akten die neuen Dokumente gekommen sind](doc:filing#wo-die-neuen-dokumente-sind).
 
 ## Das erste Dokument
 

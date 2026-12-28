@@ -18,6 +18,9 @@
 	switched, which has the page add the documents of the sub-dossiers to "rows". The commands act on the dossier
 	alone all the same.
 
+	While the page says true or false in the "justAdded" channel, that can be switched, which has the page add filed documents
+	to "rows". "File all again" keeps to those in the "inbox" channel then.
+
 	A new document is written into the "opened" channel, too, as one the user opens. A page showing the selected
 	document beside the list binds that to its selection, too.
 -->
@@ -25,7 +28,7 @@
 	<channels>
 		<channel name="area"/>
 		<channel name="rows"/>
-		<!-- What the page lists: 'inbox' or 'dossier', see document-entries.view.xml. -->
+		<!-- What the page lists: 'inbox', 'added' or 'dossier', see document-entries.view.xml. -->
 		<channel name="list"/>
 		<channel name="selection"/>
 		<!-- What the filters of the table let through, in its order. -->
@@ -36,10 +39,13 @@
 		<channel name="dossier"/>
 		<channel name="withSub"/>
 		<channel name="hasSub"/>
-		<!-- The listed documents without those of the sub-dossiers. -->
+		<channel name="justAdded"/>
+		<!-- The documents of the inbox, if "rows" may have others, too. -->
+		<channel name="inbox"/>
+		<!-- The listed documents without those of the sub-dossiers and the filed ones beside the inbox. -->
 		<derived-channel name="ownRows"
-			expr="if($dossier == null, $rows, $dossier.get(`scriniarius:Dossier#documents`))"
-			inputs="rows, dossier"
+			expr="if($dossier != null, $dossier.get(`scriniarius:Dossier#documents`), if($justAdded == true, $inbox, $rows))"
+			inputs="rows, dossier, justAdded, inbox"
 			observed-types="scriniarius:Document,scriniarius:Dossier"
 		/>
 		<channel name="scanning"/>
@@ -58,7 +64,7 @@
 			asks for one document of the area.
 		-->
 		<derived-channel name="empty"
-			expr="if($list != 'inbox' or !$rows.isEmpty(), null, if(scriniariusDocumentCount($area, 1) > 0, 'filed', 'start'))"
+			expr="if(!['inbox', 'added'].containsElement($list) or !$rows.isEmpty(), null, if(scriniariusDocumentCount($area, 1) > 0, 'filed', 'start'))"
 			inputs="rows, list, area"
 			observed-types="scriniarius:Document"
 		/>
@@ -95,6 +101,46 @@
 						<write-channel name="withSub"/>
 					</with-result>
 				</execute-script>
+			</generic-command>
+			<generic-command
+				active-expr="$justAdded"
+				image="css:bi bi-clock-history"
+				inputs="justAdded, empty, selection, inbox"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Just added</en>
+					<de>Gerade hinzugefügt</de>
+				</label>
+				<tooltip>
+					<en>Also list the documents added today or yesterday that are filed already, with their dossiers</en>
+					<de>Auch die heute oder gestern hinzugefügten Dokumente auflisten, die schon abgelegt sind, mit ihren Akten</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$justAdded != null and $empty != 'start'"/>
+				</executability>
+				<!-- Switched off, a filed document is not listed any more, so it is not selected either. This asks about unsaved changes first. -->
+				<if test="$justAdded and !$selection.filter(d -> !$inbox.containsElement($d)).isEmpty()">
+					<then>
+						<execute-script function="{ left = $selection.filter(d -> $inbox.containsElement($d)).toSet(); if($left.size() > 1, $left, $left.firstElement()); }">
+							<with-result>
+								<write-channel name="selection"/>
+							</with-result>
+						</execute-script>
+					</then>
+				</if>
+				<!-- Who cancels there keeps both. -->
+				<if inputs="selection as left"
+					test="!$justAdded or $left.filter(d -> !$inbox.containsElement($d)).isEmpty()"
+				>
+					<then>
+						<execute-script function="!$justAdded">
+							<with-result>
+								<write-channel name="justAdded"/>
+							</with-result>
+						</execute-script>
+					</then>
+				</if>
 			</generic-command>
 			<generic-command
 				clique="more"

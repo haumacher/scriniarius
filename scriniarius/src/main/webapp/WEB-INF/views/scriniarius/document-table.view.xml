@@ -11,7 +11,7 @@
 <view>
 	<channels>
 		<channel name="rows"/>
-		<!-- 'inbox', 'dossier', 'correspondent' or 'tag', see document-entries.view.xml. -->
+		<!-- 'inbox', 'added', 'dossier', 'correspondent' or 'tag', see document-entries.view.xml. -->
 		<channel name="list"/>
 		<channel name="selection"/>
 		<!-- What the filters of the table let through, in its order. -->
@@ -22,54 +22,97 @@
 	</channels>
 	<display-switch>
 		<regular>
-			<table
-				displayed-rows="displayed"
-				filter-bar="true"
-				fixed-columns="2"
-				inputs="rows, list"
-				observed-types="scriniarius:Document"
-				selection="selection"
-				selection-mode="multi"
-				types="scriniarius:Document"
-			>
-				<columns>
-					<!-- Documents without a date come last. -->
-					<column attribute="documentDate"
-						sort="ASC"
-						width="110"
-					/>
-					<column attribute="name"
-						width="320"
-					/>
-					<column attribute="kind"/>
-					<column attribute="correspondent"
-						exists-if="$list != 'correspondent'"
-						width="200"
-					/>
-					<column attribute="amount"/>
-					<!-- What is in the inbox is in no dossier. -->
-					<column attribute="dossiers"
-						exists-if="$list != 'inbox'"
-					/>
-					<column attribute="filingState"/>
-					<column attribute="added"/>
-				</columns>
-				<rows>$rows</rows>
-				<!-- Dropped on a dossier of dossiers.view.xml. -->
-				<drag kind="document"/>
-				<on-activate class="com.top_logic.layout.view.command.GenericViewCommand"
-					inputs="inPlace"
-				>
-					<label>
-						<en>Open</en>
-						<de>Öffnen</de>
-					</label>
-					<executability>
-						<visible-if expr="$inPlace == true"/>
-					</executability>
-					<write-channel name="opened"/>
-				</on-activate>
-			</table>
+			<switch input="list">
+				<case test="$list == 'added'">
+					<!--
+						A table of its own, since the order and the columns of a table are remembered for the user: the last added
+						first, and the dossier beside the title. The one below is the same table on all pages.
+					-->
+					<table
+						displayed-rows="displayed"
+						filter-bar="true"
+						fixed-columns="1"
+						inputs="rows"
+						observed-types="scriniarius:Document"
+						personalization-key="just-added"
+						selection="selection"
+						selection-mode="multi"
+						types="scriniarius:Document"
+					>
+						<columns>
+							<column attribute="name"
+								width="200"
+							/>
+							<column attribute="dossiers"
+								width="170"
+							/>
+							<column attribute="filingState"/>
+							<column attribute="added"
+								sort="DESC"
+							/>
+							<column attribute="documentDate"
+								width="110"
+							/>
+							<column attribute="kind"/>
+							<column attribute="correspondent"
+								width="200"
+							/>
+							<column attribute="amount"/>
+						</columns>
+						<rows>$rows</rows>
+					</table>
+				</case>
+				<default>
+					<table
+						displayed-rows="displayed"
+						filter-bar="true"
+						fixed-columns="2"
+						inputs="rows, list"
+						observed-types="scriniarius:Document"
+						selection="selection"
+						selection-mode="multi"
+						types="scriniarius:Document"
+					>
+						<columns>
+							<!-- Documents without a date come last. -->
+							<column attribute="documentDate"
+								sort="ASC"
+								width="110"
+							/>
+							<column attribute="name"
+								width="320"
+							/>
+							<column attribute="kind"/>
+							<column attribute="correspondent"
+								exists-if="$list != 'correspondent'"
+								width="200"
+							/>
+							<column attribute="amount"/>
+							<!-- What is in the inbox is in no dossier. -->
+							<column attribute="dossiers"
+								exists-if="$list != 'inbox'"
+							/>
+							<column attribute="filingState"/>
+							<column attribute="added"/>
+						</columns>
+						<rows>$rows</rows>
+						<!-- Dropped on a dossier of dossiers.view.xml. -->
+						<drag kind="document"/>
+						<on-activate class="com.top_logic.layout.view.command.GenericViewCommand"
+							inputs="inPlace"
+						>
+							<label>
+								<en>Open</en>
+								<de>Öffnen</de>
+							</label>
+							<executability>
+								<visible-if expr="$inPlace == true"/>
+							</executability>
+							<write-channel name="opened"/>
+						</on-activate>
+					</table>
+				</default>
+			</switch>
 		</regular>
 		<compact>
 			<view-ref view="scriniarius/document-entries.view.xml">

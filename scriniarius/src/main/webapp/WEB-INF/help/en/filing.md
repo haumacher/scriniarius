@@ -1,5 +1,5 @@
 ---
-description: The page Inbox and what happens to a new document by itself, possible duplicates, a failed filing, and filing again.
+description: The page Inbox and what happens to a new document by itself, where the documents just added were filed, possible duplicates, a failed filing, and filing again.
 order: 20
 ---
 
@@ -58,6 +58,16 @@ everything else, such as title, summary and tags, comes from the language model.
 - The amount of a credit note is not negative. That you get the money is said by the document, not by the amount.
 - To take the values of an invoice you added earlier from its data, choose [*Read again*](doc:filing#reading-again).
 
+## Where the new documents are
+
+A filed document leaves the inbox. To see where it went, press *Just added* above the documents. The list then also has the documents
+added today or yesterday that are filed already, with their dossiers. The one added last is at the top.
+
+- It does not matter how a document was added, or by whom.
+- What waits in the inbox stays in the list, however old it is. A document that is filed while you look at the list stays, too.
+- The number beside *Inbox* still counts only what is not filed.
+- Press *Just added* once more to see the inbox alone. Your choice is remembered.
+
 ## No dossier was found
 
 As long as an area has no dossier at all, nothing can be filed by itself. A note above the *Inbox* says so until you create the first one.
@@ -115,7 +125,7 @@ the text is in the file or can be recognized.
 *File again* in the menu *More* of a document compares it with the marks of the dossiers once more, for example after you
 have changed them. *File all again* in the menu *More* above the documents does so for all documents of the inbox or
 of the selected dossier, without those of its sub-dossiers. The documents are not read again, and nothing you
-have corrected changes.
+have corrected changes. In the inbox, the filed documents that *Just added* lists are left out.
 
 Dossiers chosen by the filing are chosen anew: a document that fits none any more goes to the inbox. If you have put the
 document into a dossier yourself, it stays there and gets no other.

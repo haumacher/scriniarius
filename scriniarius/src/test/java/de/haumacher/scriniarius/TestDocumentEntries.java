@@ -69,6 +69,16 @@ public class TestDocumentEntries extends BasicTestCase {
 		assertEquals(List.of("Today", "Soon", "Between", "Later"), entries("dates", 10, "Later", "Soon", "Today", "Between"));
 	}
 
+	/** With "Just added", the document added last comes first, whatever its date; the limit leaves out the earliest. */
+	public void testLastAddedFirst() {
+		documents("First", "Second", "Third");
+		dated("First", "2026-03-01");
+		dated("Third", "2019-12-31");
+
+		assertEquals(List.of("Third", "Second", "First"), entries("added", 10, "Second", "First", "Third"));
+		assertEquals(List.of("Third", "Second"), entries("added", 2, "First", "Second", "Third"));
+	}
+
 	/** The search keeps the order of the hits. */
 	public void testOrderOfTheHits() {
 		documents("A", "B", "C");
@@ -97,14 +107,14 @@ public class TestDocumentEntries extends BasicTestCase {
 
 	/** Without documents, there are no entries. */
 	public void testNoDocuments() {
-		for (String list : List.of("inbox", "dossier", "correspondent", "tag", "dates", "search")) {
+		for (String list : List.of("inbox", "added", "dossier", "correspondent", "tag", "dates", "search")) {
 			assertEquals(List.of(), entries(list, 200));
 		}
 	}
 
 	/** Before a page has computed its documents, there are no entries either. */
 	public void testNothingComputed() {
-		for (String list : List.of("inbox", "dossier", "correspondent", "tag", "dates", "search")) {
+		for (String list : List.of("inbox", "added", "dossier", "correspondent", "tag", "dates", "search")) {
 			assertEquals(List.of(), new ArrayList<>((List<?>) FilingFixture.eval(_user,
 				"list -> scriniariusEntries(null, $list, 200).map(d -> $d)", list)));
 		}

@@ -261,8 +261,12 @@ public class TestSubDossiers extends BasicTestCase {
 		});
 	}
 
-	/** The command above the list whose configuration contains the given script. */
 	private ViewCommandModel command(String script) throws Exception {
+		return command(_list, script);
+	}
+
+	/** The command above the list whose configuration contains the given script. */
+	static ViewCommandModel command(ViewContext list, String script) throws Exception {
 		List<GenericViewCommand.Config> commands = TestChatDock.find(view("document-list"), GenericViewCommand.Config.class)
 			.stream().filter(config -> config.toString().contains(script)).toList();
 		assertEquals(1, commands.size());
@@ -270,7 +274,7 @@ public class TestSubDossiers extends BasicTestCase {
 		DefaultInstantiationContext problems = new DefaultInstantiationContext(TestSubDossiers.class);
 		ViewCommand command = problems.getInstance(config);
 		problems.checkErrors();
-		return ViewCommandModel.forCommand(_list, command, config);
+		return ViewCommandModel.forCommand(list, command, config);
 	}
 
 	private static ViewElement.Config view(String name) throws Exception {

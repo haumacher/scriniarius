@@ -6,6 +6,7 @@
 	what it lists, which decides the order, the date and what stands at the right (scriniariusEntries):
 
 	- "inbox": by the date of the document, the oldest first, those without a date last, with the filing state at the right.
+	- "added": the last added first, with the dossiers below the title, or the filing state at the right if there is none.
 	- "dossier", "correspondent" and "tag": in the same order, with the amount at the right.
 	- "dates": by the next date, which stands in the second line in place of the date of the document.
 	- "search": in the order given. The page itself says when there are more hits.
@@ -38,7 +39,7 @@
 		</visible-if>
 		<!-- A list does not ask for the height left, as a table does. In a panel that fills it scrolls its entries, and what stands above stays in view. -->
 		<panel fill="true">
-			<!-- A line of the list sees its document only, no channel: the two lists differ in the date of the second line. -->
+			<!-- A line of the list sees its document only, no channel: the lists differ in their lines. -->
 			<switch input="list">
 				<case test="$list == 'dates'">
 					<data-list
@@ -59,6 +60,33 @@
 							<line value="d -> scriniariusEntryLine($d, $d.get(`scriniarius:Document#nextDate`))"/>
 						</lines>
 						<trailing value="d -> scriniariusAmount($d)"/>
+					</data-list>
+				</case>
+				<case test="$list == 'added'">
+					<data-list
+						observed-types="scriniarius:Document"
+						selection="selection"
+					>
+						<inputs>
+							<input channel="documents"/>
+							<input channel="list"/>
+						</inputs>
+						<empty-text>
+							<en>No documents.</en>
+							<de>Keine Dokumente.</de>
+						</empty-text>
+						<rows>documents -> list -> scriniariusEntries($documents, $list, 200)</rows>
+						<lines>
+							<line attribute="name"/>
+							<line value="d -> $d.get(`scriniarius:Document#dossiers`).map(x -> $x.get(`scriniarius:Dossier#name`)).join(', ')"/>
+							<line value="d -> scriniariusEntryLine($d, $d.get(`scriniarius:Document#documentDate`))"/>
+						</lines>
+						<trailing element-channel="document">
+							<text
+								input="document"
+								value="if($document.get(`scriniarius:Document#dossiers`).isEmpty(), $document.get(`scriniarius:Document#filingState`), null)"
+							/>
+						</trailing>
 					</data-list>
 				</case>
 				<default>

@@ -6,7 +6,8 @@ order: 10
 # Adding documents
 
 You add documents on the pages *Inbox* and *Dossiers*. Each new document is read and
-[filed](doc:filing) by itself while you go on working.
+[filed](doc:filing) by itself while you go on working. *Just added* in the inbox
+shows [into which dossiers the new documents went](doc:filing#where-the-new-documents-are).
 
 ## The first document
 

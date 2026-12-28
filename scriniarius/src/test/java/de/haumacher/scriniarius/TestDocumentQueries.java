@@ -261,6 +261,7 @@ public class TestDocumentQueries extends BasicTestCase {
 
 		// Not the inbox: for it, the database answers all documents until engine ticket #31015 is fixed.
 		assertFew("area -> scriniariusDatesAhead($area, today())", _shared);
+		assertFew("area -> scriniariusAddedSince($area, scriniariusStartOfYesterday(now()))", _shared);
 		assertFew("area -> scriniariusFilingContext($area, 12000)", _shared);
 		assertFew("area -> scriniariusExisting($area, binary(name: 'x.pdf', data: 'x', contentType: 'text/plain', encoding: 'utf-8'))",
 			_shared);

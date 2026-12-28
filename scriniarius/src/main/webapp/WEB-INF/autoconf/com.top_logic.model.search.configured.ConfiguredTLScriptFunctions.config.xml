@@ -2866,14 +2866,41 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
     .filter(d -> $d.get(`scriniarius:Document#area`) == $area))]]></implementation>
 					</configured-script>
 
+					<configured-script name="scriniariusStartOfYesterday">
+						<label>
+							<en>Start of yesterday</en>
+							<de>Beginn des gestrigen Tages</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The first moment of the day before a time, in the time zone of the user.</p>]]></en>
+							<de><![CDATA[<p>Der erste Augenblick des Tages vor einem Zeitpunkt, in der Zeitzone des Nutzers.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="now"
+								mandatory="true"
+								type="tl.core:DateTime"
+							>
+								<description>
+									<en>The time, usually the present one.</en>
+									<de>Der Zeitpunkt, in der Regel der gegenwärtige.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  /* By the calendar, not 24 hours: the day the clocks change is shorter or longer. */
+  day = $now.toUserCalendar().withDayAdded(-1);
+  dateTime($day.year(), $day.month(), $day.day(), 0, 0, 0);
+}]]></implementation>
+					</configured-script>
+
 					<configured-script name="scriniariusEntries">
 						<label>
 							<en>Documents as entries of a list</en>
 							<de>Dokumente als Einträge einer Liste</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The first documents of a list of entries, in the order in which the table of the same page shows them: for <code>"dates"</code> by the next date, the nearest first, for <code>"search"</code> as given, else by the date of the document, the oldest first and those without a date last.</p>]]></en>
-							<de><![CDATA[<p>Die ersten Dokumente einer Liste von Einträgen, in der Reihenfolge, in der die Tabelle derselben Seite sie zeigt: bei <code>"dates"</code> nach dem nächsten Termin, der früheste zuerst, bei <code>"search"</code> wie übergeben, sonst nach dem Datum des Dokuments, das älteste zuerst und die ohne Datum zuletzt.</p>]]></de>
+							<en><![CDATA[<p>The first documents of a list of entries, in the order in which the table of the same page shows them: for <code>"dates"</code> by the next date, the nearest first, for <code>"added"</code> by the time it was added, the last one first, for <code>"search"</code> as given, else by the date of the document, the oldest first and those without a date last.</p>]]></en>
+							<de><![CDATA[<p>Die ersten Dokumente einer Liste von Einträgen, in der Reihenfolge, in der die Tabelle derselben Seite sie zeigt: bei <code>"dates"</code> nach dem nächsten Termin, der früheste zuerst, bei <code>"added"</code> nach dem Zeitpunkt des Hinzufügens, das letzte zuerst, bei <code>"search"</code> wie übergeben, sonst nach dem Datum des Dokuments, das älteste zuerst und die ohne Datum zuletzt.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="documents"
@@ -2889,8 +2916,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 								type="tl.core:String"
 							>
 								<description>
-									<en>What the page lists: "inbox", "dossier", "correspondent", "tag", "dates" or "search".</en>
-									<de>Was die Seite auflistet: "inbox", "dossier", "correspondent", "tag", "dates" oder "search".</de>
+									<en>What the page lists: "inbox", "added", "dossier", "correspondent", "tag", "dates" or "search".</en>
+									<de>Was die Seite auflistet: "inbox", "added", "dossier", "correspondent", "tag", "dates" oder "search".</de>
 								</description>
 							</parameter>
 							<parameter name="limit"
@@ -2906,6 +2933,7 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 						<implementation><![CDATA[{
   sorted = switch($list) {
     "dates": $documents.sort((d -> $d.get(`scriniarius:Document#nextDate`)).comparator());
+    "added": $documents.sort((d -> $d.get(`scriniarius:Document#added`)).comparator().desc());
     "search": $documents;
     default: concat(
       $documents.filter(d -> $d.get(`scriniarius:Document#documentDate`) != null).sort((d -> $d.get(`scriniarius:Document#documentDate`)).comparator()),
