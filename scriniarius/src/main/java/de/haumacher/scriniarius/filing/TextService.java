@@ -110,7 +110,7 @@ public class TextService extends ConfiguredManagedClass<TextService.Config> {
 	/** After what time a failed step or a missing language is tried again. */
 	private static final long RETRY_INTERVAL = TimeUnit.MINUTES.toMillis(1);
 
-	private static final PageTexts.Found NOTHING = new PageTexts.Found(null, List.of());
+	private static final PageTexts.Found NOTHING = new PageTexts.Found(null, List.of(), false);
 
 	private static final Comparator<TLObject> NEWEST = Comparator
 		.comparingLong((TLObject document) -> document.tHandle().getCreateCommitNumber()).reversed()

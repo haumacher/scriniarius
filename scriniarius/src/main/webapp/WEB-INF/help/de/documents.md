@@ -33,7 +33,8 @@ Ein Dokument, das Sie gerade erst hinzugefügt oder geändert haben, wird nach e
 - **[Jede andere Datei](doc:adding#andere-dateien)** wird über ihren Titel gefunden und über das, was Sie eintragen, nicht über ihren
   Inhalt.
 
-Dieser Text dient nur der Suche. Titel, Datum, Betrag und Akte kommen vom Sprachmodell oder von Ihnen.
+Bis das Dokument gelesen ist, dient dieser Text nur der Suche. Titel, Datum, Betrag und Akte kommen vom Sprachmodell oder von
+Ihnen.
 
 ## Ein Dokument ansehen und berichtigen
 

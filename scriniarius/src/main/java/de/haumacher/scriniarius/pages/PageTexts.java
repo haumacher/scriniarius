@@ -15,14 +15,19 @@ import java.util.concurrent.TimeUnit;
 
 import org.apache.pdfbox.contentstream.operator.Operator;
 import org.apache.pdfbox.contentstream.operator.OperatorName;
+import org.apache.pdfbox.contentstream.operator.state.EmptyGraphicsStackException;
 import org.apache.pdfbox.cos.COSBase;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageTree;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.font.PDFont;
+import org.apache.pdfbox.pdmodel.graphics.state.RenderingMode;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.pdfbox.text.TextPosition;
+import org.apache.pdfbox.util.Matrix;
+import org.apache.pdfbox.util.Vector;
 
 import com.top_logic.ai.core.pdf.PdfDocuments;
 import com.top_logic.ai.core.pdf.PdfException;
@@ -75,8 +80,11 @@ public final class PageTexts implements AutoCloseable {
 	 *        The text the file contains, <code>null</code> if there is none.
 	 * @param withoutText
 	 *        The pages whose text only a program can recognize, counted from 0.
+	 * @param ownText
+	 *        Whether every page has text of its own, all of which was read. Not so if a page is a scan, also
+	 *        with text a scanner has recognized, is empty, or cannot be read completely.
 	 */
-	public record Found(String text, List<Integer> withoutText) {
+	public record Found(String text, List<Integer> withoutText, boolean ownText) {
 		// Pure data.
 	}
 
@@ -134,7 +142,7 @@ public final class PageTexts implements AutoCloseable {
 			throw new IOException("Damaged.", ex);
 		}
 		String text = clean(stripper._text.toString());
-		return new Found(text.isEmpty() ? null : text, stripper._withoutText);
+		return new Found(text.isEmpty() ? null : text, stripper._withoutText, stripper._ownText);
 	}
 
 	/**
@@ -185,6 +193,8 @@ public final class PageTexts implements AutoCloseable {
 
 		private final List<Integer> _withoutText = new ArrayList<>();
 
+		private boolean _ownText;
+
 		private final long _deadline;
 
 		private final long _pageNanos;
@@ -192,6 +202,12 @@ public final class PageTexts implements AutoCloseable {
 		private long _pageDeadline;
 
 		private int _letters;
+
+		/** Letters that are not drawn: a scanner stores the text it has recognized that way. */
+		private int _invisible;
+
+		/** Signs of which the font does not say what they mean. A few, such as those of a list, are no loss. */
+		private int _unknown;
 
 		private int _characters;
 
@@ -209,12 +225,15 @@ public final class PageTexts implements AutoCloseable {
 
 		@Override
 		protected void processPages(PDPageTree pages) throws IOException {
-			for (int n = 0, cnt = Math.min(MAX_PAGES, _document.getNumberOfPages()); n < cnt; n++) {
+			int all = _document.getNumberOfPages();
+			_ownText = all > 0 && all <= MAX_PAGES;
+			for (int n = 0, cnt = Math.min(MAX_PAGES, all); n < cnt; n++) {
 				if (Thread.currentThread().isInterrupted()) {
 					throw new InterruptedIOException();
 				}
 				if (System.nanoTime() - _deadline > 0 || _text.length() >= MAX_TEXT) {
 					Logger.info("The text of a file is taken up to page " + n + " of " + cnt + " only.", PageTexts.class);
+					_ownText = false;
 					return;
 				}
 				process(n);
@@ -227,6 +246,7 @@ public final class PageTexts implements AutoCloseable {
 			try {
 				PDPage page = _document.getPage(index);
 				if (!page.hasContents()) {
+					_ownText = false;
 					return;
 				}
 				_renderer.check(page);
@@ -240,6 +260,12 @@ public final class PageTexts implements AutoCloseable {
 				}
 			} catch (IOException | RuntimeException | StackOverflowError ex) {
 				Logger.info("The text of page " + (index + 1) + " of a file cannot be read: " + ex, PageTexts.class);
+				_ownText = false;
+			}
+			int visible = _letters - _invisible;
+			if (visible == 0 || visible < _invisible || visible < FEW_LETTERS && _picture || _unknown > visible / 10
+				|| text.getBuffer().length() > MAX_TEXT - _text.length()) {
+				_ownText = false;
 			}
 			if (_letters == 0 || _letters < FEW_LETTERS && _picture) {
 				_withoutText.add(Integer.valueOf(index));
@@ -255,6 +281,8 @@ public final class PageTexts implements AutoCloseable {
 			output = result;
 			setSortByPosition(sort);
 			_letters = 0;
+			_invisible = 0;
+			_unknown = 0;
 			_characters = 0;
 			_turned = 0;
 			_picture = false;
@@ -273,14 +301,37 @@ public final class PageTexts implements AutoCloseable {
 		}
 
 		@Override
+		protected void operatorException(Operator operator, List<COSBase> operands, IOException ex) throws IOException {
+			if (!(ex instanceof EmptyGraphicsStackException)) {
+				// PDFBox leaves out some operators that fail, and with them the text they have.
+				_ownText = false;
+			}
+			super.operatorException(operator, operands, ex);
+		}
+
+		@Override
+		protected void showGlyph(Matrix matrix, PDFont font, int code, Vector displacement) throws IOException {
+			// PDFBox leaves out a sign without a meaning, or takes it for one of the private use area.
+			String meaning = font.toUnicode(code);
+			if (meaning == null || meaning.codePoints().allMatch(c -> Character.getType(c) == Character.PRIVATE_USE)) {
+				_unknown++;
+			}
+			super.showGlyph(matrix, font, code, displacement);
+		}
+
+		@Override
 		protected void processTextPosition(TextPosition text) {
 			String unicode = text.getUnicode();
 			if (unicode == null || _characters >= MAX_PAGE_TEXT) {
+				_ownText = false;
 				return;
 			}
 			_characters += unicode.length();
 			int letters = (int) unicode.codePoints().filter(Character::isLetterOrDigit).count();
 			_letters += letters;
+			if (getGraphicsState().getTextState().getRenderingMode() == RenderingMode.NEITHER) {
+				_invisible += letters;
+			}
 			if (text.getDir() != _rotation) {
 				_turned += letters;
 			}

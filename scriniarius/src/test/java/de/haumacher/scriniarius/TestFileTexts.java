@@ -194,7 +194,7 @@ public class TestFileTexts extends BasicTestCase {
 
 		FilingFixture.startReading();
 		awaitState(document, "unmatched");
-		assertEquals("Read by the model", value(document, "fullText"));
+		assertEquals("The model does not copy what the file says.", fileText(document), value(document, "fullText"));
 		assertFound(document, "Giraffe");
 	}
 
@@ -203,7 +203,9 @@ public class TestFileTexts extends BasicTestCase {
 		FilingFixture.dossiers(List.of("Zoo"));
 		FilingFixture.mark("Zoo", "4711-0815", null);
 		FilingFixture.startTexts();
-		TLObject document = add(pdf("Customer 4711-0815"));
+		// Without the empty page, the text of the file would be the one of the document once it is read.
+		TLObject document = add(BinaryDataFactory.createBinaryData(
+			TextSamples.pdf(Arrays.asList(List.of("Customer 4711-0815"), null)), PDF, "letter.pdf"));
 		awaitDone(document);
 
 		assertEquals(List.of(), eval("d -> scriniariusMatching($d).toList()", document));

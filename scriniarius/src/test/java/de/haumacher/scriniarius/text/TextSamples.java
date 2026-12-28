@@ -7,6 +7,7 @@ import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -16,13 +17,20 @@ import java.util.List;
 
 import javax.imageio.ImageIO;
 
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
+import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
+import org.apache.pdfbox.pdmodel.font.PDType0Font;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName;
 import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
+import org.apache.pdfbox.pdmodel.graphics.state.RenderingMode;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 
@@ -106,6 +114,63 @@ public final class TextSamples {
 		}
 	}
 
+	/** A PDF file of a scan whose text a scanner has recognized: it lies over the picture and is not drawn. */
+	public static byte[] recognized(BufferedImage scan, List<String> text) throws IOException {
+		try (PDDocument document = new PDDocument()) {
+			addScan(document, scan);
+			write(document, document.getPage(0), text, RenderingMode.NEITHER);
+			return save(document);
+		}
+	}
+
+	/** A PDF file of one page with a small picture, and text of which a part is not drawn. */
+	public static byte[] withPicture(BufferedImage picture, List<String> text, List<String> hidden) throws IOException {
+		try (PDDocument document = new PDDocument()) {
+			addText(document, text);
+			PDPage page = document.getPage(0);
+			try (PDPageContentStream content = new PDPageContentStream(document, page, PDPageContentStream.AppendMode.APPEND, false)) {
+				content.drawImage(LosslessFactory.createFromImage(document, picture), 20, 760, 60, 60);
+			}
+			write(document, page, hidden, RenderingMode.NEITHER);
+			return save(document);
+		}
+	}
+
+	/** A PDF file of one page with text, and further text in a font that does not say what its signs mean. */
+	public static byte[] withUnknownSigns(List<String> text, String unknown) throws IOException {
+		byte[] written;
+		try (PDDocument document = new PDDocument()) {
+			addText(document, text);
+			PDPage page = document.getPage(0);
+			try (InputStream font = PDDocument.class.getResourceAsStream("/org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf");
+					PDPageContentStream content = new PDPageContentStream(document, page, PDPageContentStream.AppendMode.APPEND, false)) {
+				content.beginText();
+				content.setFont(PDType0Font.load(document, font, true), 12);
+				content.newLineAtOffset(72, 400);
+				content.showText(unknown);
+				content.endText();
+			}
+			written = save(document);
+		}
+		try (PDDocument document = Loader.loadPDF(written)) {
+			PDResources resources = document.getPage(0).getResources();
+			for (COSName name : resources.getFontNames()) {
+				resources.getFont(name).getCOSObject().removeItem(COSName.TO_UNICODE);
+			}
+			return save(document);
+		}
+	}
+
+	/** The PDF file encrypted, and readable without a password if the given one is empty. */
+	public static byte[] encrypted(byte[] pdf, String password) throws IOException {
+		try (PDDocument document = Loader.loadPDF(pdf)) {
+			AccessPermission permission = new AccessPermission();
+			permission.setCanModify(false);
+			document.protect(new StandardProtectionPolicy("owner", password, permission));
+			return save(document);
+		}
+	}
+
 	/** A PDF file of pictures only. */
 	public static byte[] scans(List<BufferedImage> pages) throws IOException {
 		try (PDDocument document = new PDDocument()) {
@@ -119,11 +184,15 @@ public final class TextSamples {
 	private static void addText(PDDocument document, List<String> lines) throws IOException {
 		PDPage page = new PDPage(PDRectangle.A4);
 		document.addPage(page);
-		if (lines == null) {
-			return;
+		if (lines != null) {
+			write(document, page, lines, RenderingMode.FILL);
 		}
-		try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+	}
+
+	private static void write(PDDocument document, PDPage page, List<String> lines, RenderingMode mode) throws IOException {
+		try (PDPageContentStream content = new PDPageContentStream(document, page, PDPageContentStream.AppendMode.APPEND, false)) {
 			content.beginText();
+			content.setRenderingMode(mode);
 			content.setFont(new PDType1Font(FontName.HELVETICA), 12);
 			content.setLeading(18);
 			content.newLineAtOffset(72, 700);
