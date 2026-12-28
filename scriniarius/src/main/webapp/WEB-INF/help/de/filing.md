@@ -17,6 +17,11 @@ Ein Sprachmodell liest jedes neue Dokument. Dem, was darin steht, entnimmt es
 - den [Korrespondenten](doc:correspondents), also von wem es kommt, die Personen, die es betrifft, und
   [Schlagwörter](doc:tags).
 
+Das Datum eines Dokuments ist der Tag, an dem es ausgestellt wurde. Nennt das Dokument ihn nicht, nimmt die Ablage ein anderes Datum aus
+dem Text, das zeigt, in welche Zeit das Dokument gehört, etwa den Tag einer Veranstaltung oder den Beginn eines Zeitraums. Gibt es auch
+das nicht, wird der Tag der Fälligkeit das Datum, zum Beispiel bei der Ankündigung einer Lastschrift. Der letzte Tag für eine Kündigung
+und der Tag, an dem etwas abläuft, werden es nicht. Passt nichts, bleibt das Dokument ohne Datum.
+
 Der Text einer PDF-Datei, die auf jeder Seite Text hat, etwa einer Rechnung aus einer E-Mail, wird genau so übernommen, wie er in der
 Datei steht; das Sprachmodell ergänzt nur, was in ihren Bildern steht. Der Text eines Scans oder eines Fotos ist das, was das
 Sprachmodell dort liest.
@@ -111,7 +116,8 @@ Ein Dokument, das Sie selbst zugeordnet haben, bleibt in allen seinen Akten, auc
 ## Ein Datum war nicht lesbar
 
 Dann steht am Dokument *Diese Datumsangaben waren nicht lesbar. Bitte tragen Sie sie selbst ein.*, und darunter, welche es sind.
-Tragen Sie sie mit *Bearbeiten* ein und schließen Sie danach die Meldung.
+Tragen Sie sie mit *Bearbeiten* ein und schließen Sie danach die Meldung. Ist das Datum des Dokuments selbst darunter, kann bis dahin
+der Tag der Fälligkeit an seiner Stelle stehen.
 
 ## Vermutete Duplikate
 

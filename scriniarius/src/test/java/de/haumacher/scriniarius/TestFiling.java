@@ -44,6 +44,9 @@ public class TestFiling extends BasicTestCase {
 		 "numbers": [{"label": "Invoice", "number": "INV-4711"}], "dueDate": "2026-12-11", "cancellationDate": null, "expiryDate": null,
 		 "keepUntil": null, "summary": "The bill for power in November.", "text": "Invoice INV-4711\\nTotal 84.50 EUR"}""";
 
+	private static final String WITHOUT_DATE_AND_AMOUNT = DESCRIPTION.replace("\"2026-11-27\"", "null")
+		.replace("\"amount\": 84.5, \"currency\": \"EUR\"", "\"amount\": null, \"currency\": null");
+
 	private static final String ASSIGNMENT = """
 		{"correspondent": "Municipal Utilities Example Town",
 		 "tags": ["energy"], "persons": []}""";
@@ -147,7 +150,7 @@ public class TestFiling extends BasicTestCase {
 
 		Map<?, ?> reading = (Map<?, ?>) FilingFixture.run(_filer, "doc -> scriniariusRead($doc)", newDocument());
 
-		assertEquals(Set.of("area", "title", "documentDate", "kind", "correspondent", "correspondentAddress", "persons", "tags", "amount",
+		assertEquals(Set.of("area", "title", "documentDate", "otherDate", "kind", "correspondent", "correspondentAddress", "persons", "tags", "amount",
 			"currency", "numbers", "dueDate", "cancellationDate", "expiryDate", "keepUntil", "summary", "text", "invoice", "file", "hint"),
 			reading.keySet());
 		assertEquals("Municipal Utilities Example Town", reading.get("correspondent"));
@@ -470,6 +473,188 @@ public class TestFiling extends BasicTestCase {
 		FilingFixture.change(_filer, FILE, document);
 
 		assertNull(message(document));
+	}
+
+	/** What the first step has not found, the second one looks for in the text, in both of its requests. */
+	public void testMissingDateAndAmount() {
+		describeAs(WITHOUT_DATE_AND_AMOUNT, assignment("\"documentDate\": \"30.9.2026\", \"amount\": 84.5, \"currency\": \"EUR\""));
+		TLObject document = newDocument();
+
+		FilingFixture.change(_filer, FILE, document);
+
+		assertEquals("There is no further request.", 3, ScriptedProvider.requests().size());
+		assertLookedFor("documentDate", true);
+		assertLookedFor("amount", true);
+		assertLookedFor("currency", true);
+		assertEquals("The due date stays a due date.", List.of("2026-09-30", "2026-12-11", 84.5, "EUR"), values(document));
+
+		// Only the amount is missing: the date of the first step stays.
+		describeAs(WITHOUT_DATE_AND_AMOUNT.replace("\"documentDate\": null", "\"documentDate\": \"2026-11-27\""),
+			assignment("\"documentDate\": \"2026-09-30\", \"amount\": 1.5, \"currency\": \"USD\""));
+		FilingFixture.change(_filer, FILE, document);
+		assertLookedFor("documentDate", false);
+		assertLookedFor("amount", true);
+		assertEquals(List.of("2026-11-27", "2026-12-11", 1.5, "USD"), values(document));
+	}
+
+	/** What the first step has found is not asked for again, and not replaced. An amount of zero is one. */
+	public void testNothingIsMissing() {
+		describeAs(DESCRIPTION.replace("84.5,", "0.0,"),
+			assignment("\"documentDate\": \"2026-09-30\", \"amount\": 1.5, \"currency\": \"USD\""));
+		TLObject document = newDocument();
+
+		FilingFixture.change(_filer, FILE, document);
+
+		for (String name : List.of("documentDate", "amount", "currency")) {
+			assertLookedFor(name, false);
+		}
+		assertEquals(List.of("2026-11-27", "2026-12-11", 0.0, "EUR"), values(document));
+	}
+
+	/** A document that states no date, not even a due date, has none: a term is not its date. */
+	public void testNoDateAtAll() {
+		String description = WITHOUT_DATE_AND_AMOUNT.replace("\"2026-12-11\"", "null")
+			.replace("\"cancellationDate\": null, \"expiryDate\": null", "\"cancellationDate\": \"2030-01-31\", \"expiryDate\": \"2031-01-31\"");
+		for (String none : List.of("null", "\"null\"")) {
+			describeAs(description, assignment("\"documentDate\": " + none + ", \"amount\": " + none + ", \"currency\": " + none));
+			TLObject document = newDocument();
+
+			FilingFixture.change(_filer, FILE, document);
+
+			assertEquals("filed", state(document));
+			assertEquals(List.of("-", "-", "-", "-"), values(document));
+			assertNull(message(document));
+		}
+	}
+
+	/** Without any other date, the due date is that of the document, unless the document has one already. */
+	public void testDueDateIsTheDate() {
+		describeAs(WITHOUT_DATE_AND_AMOUNT, ASSIGNMENT);
+		TLObject document = newDocument();
+		FilingFixture.change(_filer, FILE, document);
+		assertEquals(List.of("2026-12-11", "2026-12-11", "-", "-"), values(document));
+
+		describeAs(WITHOUT_DATE_AND_AMOUNT.replace("2026-12-11", "2027-01-11"), ASSIGNMENT);
+		FilingFixture.change(_filer, FILE, document);
+		assertEquals("It is an ordinary date.", List.of("2026-12-11", "2027-01-11", "-", "-"), values(document));
+	}
+
+	/** A date that only fits stays behind the one the document has, also behind one entered while it is read. */
+	public void testDocumentKeepsItsDate() {
+		String setDate = "doc -> $doc.set(`scriniarius:Document#documentDate`, dateFormat(\"yyyy-MM-dd\").parse(\"2026-01-02\"))";
+		describeAs(WITHOUT_DATE_AND_AMOUNT, assignment("\"documentDate\": \"2026-09-30\""));
+		TLObject dated = newDocument();
+		FilingFixture.change(_filer, setDate, dated);
+		FilingFixture.change(_filer, FILE, dated);
+		assertEquals("2026-01-02", values(dated).get(0));
+
+		TLObject document = newDocument();
+		Object reading = FilingFixture.run(_filer, "doc -> scriniariusRead($doc)", document);
+		FilingFixture.change(_filer, setDate, document);
+		FilingFixture.change(_filer, "doc -> reading -> scriniariusFile($doc, $reading)", document, reading);
+		assertEquals("2026-01-02", values(document).get(0));
+
+		describeAs(DESCRIPTION, ASSIGNMENT);
+		FilingFixture.change(_filer, FILE, document);
+		assertEquals("The date of issue replaces it, as before.", "2026-11-27", values(document).get(0));
+	}
+
+	/** The currency found with an amount belongs to it. */
+	public void testCurrencyOfTheAmount() {
+		describeAs(WITHOUT_DATE_AND_AMOUNT.replace("\"currency\": null", "\"currency\": \"EUR\""),
+			assignment("\"amount\": 1.5, \"currency\": \"USD\""));
+		TLObject document = newDocument();
+		FilingFixture.change(_filer, FILE, document);
+		assertEquals(List.of(1.5, "USD"), values(document).subList(2, 4));
+	}
+
+	/** A date that could not be read is told, unless the second step has found it. The due date does not settle it. */
+	public void testUnreadableDateIsLookedFor() {
+		String unreadable = WITHOUT_DATE_AND_AMOUNT.replace("\"documentDate\": null", "\"documentDate\": \"05/06/2026\"")
+			.replace("\"expiryDate\": null", "\"expiryDate\": \"in two weeks\"");
+		describeAs(unreadable, assignment("\"documentDate\": \"2026-06\""));
+		TLObject document = newDocument();
+		FilingFixture.change(_filer, FILE, document);
+		assertLookedFor("documentDate", true);
+		assertEquals("The first day of the month, as in the first step.", "2026-06-01", values(document).get(0));
+		String hint = message(document);
+		assertTrue(hint, hint.contains("in two weeks") && !hint.contains("05/06/2026"));
+
+		describeAs(unreadable, assignment("\"documentDate\": \"05/06/2026\""));
+		document = newDocument();
+		FilingFixture.change(_filer, FILE, document);
+		assertEquals("2026-12-11", values(document).get(0));
+		hint = message(document);
+		assertTrue(hint, hint.contains("in two weeks") && hint.contains("05/06/2026"));
+	}
+
+	/** The second step gets the end of a long text as well, if it has to look for something. */
+	public void testEndOfALongText() {
+		String text = "a".repeat(4000) + "NEVER" + "b".repeat(1995) + "LAST" + "c".repeat(1996);
+		assertTold(DESCRIPTION, text, "Text:\n" + "a".repeat(4000) + "\n\n");
+		assertTold(WITHOUT_DATE_AND_AMOUNT, text, "Text:\n" + "a".repeat(4000) + "\n[...]\nLAST" + "c".repeat(1996) + "\n\n");
+
+		String shorter = "a".repeat(4000) + "END" + "b".repeat(1997);
+		assertTold(DESCRIPTION, shorter, "Text:\n" + "a".repeat(4000) + "\n\n");
+		assertTold(WITHOUT_DATE_AND_AMOUNT, shorter, "Text:\n" + shorter + "\n\n");
+	}
+
+	private void assertTold(String description, String text, String expected) {
+		describeAs(description.replace("Invoice INV-4711\\nTotal 84.50 EUR", text), ASSIGNMENT);
+		FilingFixture.run(_filer, "doc -> scriniariusRead($doc)", newDocument());
+		String message = ScriptedProvider.requests().get(1).messages().toString();
+		assertTrue(message, message.contains(expected));
+	}
+
+	/** What a stored document has not, a person may have removed: it is not looked for, and the due date is not taken. */
+	public void testStoredWithoutDateAndAmount() {
+		ScriptedProvider.install((request, turn) -> answer(request));
+		TLObject document = newDocument();
+		FilingFixture.change(_filer, FILE, document);
+		FilingFixture.change(_filer, """
+			doc -> area -> {
+			  $doc.set(`scriniarius:Document#documentDate`, null);
+			  $doc.set(`scriniarius:Document#amount`, null);
+			  scriniariusMove($doc, $area);
+			}""", document, FilingFixture.area("Other"));
+
+		describeAs(DESCRIPTION, assignment("\"documentDate\": \"2026-09-30\", \"amount\": 1.5, \"currency\": \"USD\""));
+		FilingFixture.change(_filer, "doc -> scriniariusFile($doc, scriniariusReadStored($doc))", document);
+
+		assertEquals("Assign and write down.", 2, ScriptedProvider.requests().size());
+		assertLookedFor("documentDate", false);
+		assertLookedFor("amount", false);
+		assertEquals(List.of("-", "2026-12-11", "-", "EUR"), values(document));
+	}
+
+	/** Whether the two requests of the second step, the last ones, ask for the given value. */
+	private static void assertLookedFor(String name, boolean expected) {
+		List<ProviderRequest> requests = ScriptedProvider.requests();
+		ProviderRequest assign = requests.get(requests.size() - 2);
+		assertFalse(assign.tools().isEmpty());
+		ProviderRequest writeDown = requests.get(requests.size() - 1);
+		assertEquals(assign.systemPrompt(), expected, assign.systemPrompt().contains(name));
+		assertEquals(writeDown.systemPrompt(), expected, writeDown.systemPrompt().contains(name));
+		Map<?, ?> schema = writeDown.responseFormat().schema();
+		assertEquals(expected, ((Map<?, ?>) schema.get("properties")).containsKey(name));
+		assertEquals(expected, ((Collection<?>) schema.get("required")).contains(name));
+	}
+
+	/** Date, due date, amount and currency of the document, "-" for what it does not have. */
+	private static List<?> values(TLObject document) {
+		return (List<?>) FilingFixture.eval(FilingFixture.root(), """
+			doc -> {
+			  day = date -> if($date == null, "-", dateFormat("yyyy-MM-dd").format($date));
+			  amount = $doc.get(`scriniarius:Document#amount`);
+			  currency = $doc.get(`scriniarius:Document#currency`);
+			  [$day($doc.get(`scriniarius:Document#documentDate`)), $day($doc.get(`scriniarius:Document#dueDate`)),
+			    if($amount == null, "-", $amount), if($currency == null || $currency == "", "-", $currency)];
+			}""", document);
+	}
+
+	/** {@link #ASSIGNMENT} with further entries. */
+	private static String assignment(String further) {
+		return ASSIGNMENT.replace("\"persons\": []", "\"persons\": [], " + further);
 	}
 
 	private static String message(TLObject document) {

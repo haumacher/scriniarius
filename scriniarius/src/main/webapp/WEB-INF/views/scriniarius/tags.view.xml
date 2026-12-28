@@ -42,10 +42,7 @@
 				<en>Tags</en>
 				<de>Schlagwörter</de>
 			</home-label>
-			<selector
-				min-size="260"
-				size="28"
-			>
+			<selector size="28">
 				<panel
 					fill="true"
 					minimizable="true"

@@ -28,7 +28,7 @@
 		</title>
 		<inset>
 			<stack gap="default">
-				<fields max-columns="1">
+				<fields>
 					<value-input
 						mandatory="true"
 						type="tl.core:String"

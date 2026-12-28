@@ -32,10 +32,7 @@
 			<en>Mailboxes</en>
 			<de>Postfächer</de>
 		</home-label>
-		<selector
-			min-size="320"
-			size="60"
-		>
+		<selector size="60">
 			<panel>
 				<title>
 					<en>Mailboxes</en>
@@ -184,8 +181,6 @@
 				</commands>
 				<form
 					input="selected"
-					label-position="side"
-					max-columns="1"
 					mode-switch="false"
 					with-inset="true"
 				>
