@@ -4,7 +4,10 @@
 	The inbox of the area, beside the selected document or the commands for several selected ones: the documents in
 	no dossier, that is what is being filed, what the filing could not place, and what it takes for a duplicate.
 
-	An empty inbox has nothing to select: what document-list.view.xml says then takes the whole page. While the area has documents,
+	With "Just added", the list also has the documents added today or yesterday that are filed already, to see where they went.
+	Midnight alone changes nothing on an open page: yesterday is taken anew when a document changes or the page is shown again.
+
+	An empty list has nothing to select: what document-list.view.xml says then takes the whole page. While the area has documents,
 	but no dossier, a hint above says how the first one is made.
 -->
 <view help="filing">
@@ -33,13 +36,44 @@
 			inputs="selection, displayed"
 		/>
 		<channel name="noDossier"/>
-		<channel name="list"
-			init="'inbox'"
+		<!-- Whether the list also has what was just added and is filed. Remembered for the user. -->
+		<channel name="justAdded"
+			init="false"
+			personalize="true"
 		/>
-		<derived-channel name="rows"
+		<!-- Before "rows": when the switch goes off, the table of "added" is gone before its rows are. -->
+		<derived-channel name="list"
+			expr="if($justAdded, 'added', 'inbox')"
+			inputs="justAdded"
+		/>
+		<derived-channel name="inbox"
 			expr="scriniariusInbox($area)"
 			inputs="area"
 			observed-types="scriniarius:Document"
+		/>
+		<derived-channel name="added"
+			expr="if($justAdded, scriniariusAddedSince($area, scriniariusStartOfYesterday(now())), [])"
+			inputs="area, justAdded"
+			observed-types="scriniarius:Document"
+		/>
+		<!--
+			What is filed while it is listed stays, however long ago it was added: "listed" is what "rows" was before. As filing
+			changes the document, it goes with the day like the others.
+		-->
+		<derived-channel name="rows"
+			inputs="area, justAdded, inbox, added, listed"
+			observed-types="scriniarius:Document"
+		>
+			<expr><![CDATA[if(!$justAdded, $inbox, {
+	since = scriniariusStartOfYesterday(now());
+	present = concat($inbox, $added).toSet();
+	concat($present, $listed.filter(d -> !$present.containsElement($d) && $d.get(`scriniarius:Document#area`) == $area
+		&& $d.modifiedRevision().get(`tl.core:Revision#date`) >= $since)).toList();
+})]]></expr>
+		</derived-channel>
+		<derived-channel name="listed"
+			expr="$rows"
+			inputs="rows"
 		/>
 		<!-- Of the running scan. Kept here, as the list is built anew when the first document arrives. -->
 		<channel name="scanning"/>
@@ -60,13 +94,13 @@
 			documents of the area are in the inbox.
 		-->
 		<derived-channel name="firstDossier"
-			inputs="rows, hasDossier"
+			inputs="inbox, hasDossier"
 			observed-types="scriniarius:Document, scriniarius:Archive"
 		>
-			<expr><![CDATA[if($hasDossier || $rows.isEmpty(), null, {
+			<expr><![CDATA[if($hasDossier || $inbox.isEmpty(), null, {
 	archive = `scriniarius#ROOT`;
-	if($rows.filter(d -> $d.get(`scriniarius:Document#fullText`) != null && !scriniariusIsQueued($d)).firstElement() != null, 'read',
-		if($rows.filter(d -> scriniariusIsQueued($d)).isEmpty() || $archive.get(`scriniarius:Archive#readingHalted`) == true || $archive.get(`scriniarius:Archive#readingProblem`) != null || !scriniariusHasModel(), null,
+	if($inbox.filter(d -> $d.get(`scriniarius:Document#fullText`) != null && !scriniariusIsQueued($d)).firstElement() != null, 'read',
+		if($inbox.filter(d -> scriniariusIsQueued($d)).isEmpty() || $archive.get(`scriniarius:Archive#readingHalted`) == true || $archive.get(`scriniarius:Archive#readingProblem`) != null || !scriniariusHasModel(), null,
 			'waiting'));
 })]]></expr>
 		</derived-channel>
@@ -104,6 +138,14 @@
 					<bind
 						channel="list"
 						to="list"
+					/>
+					<bind
+						channel="inbox"
+						to="inbox"
+					/>
+					<bind
+						channel="justAdded"
+						to="justAdded"
 					/>
 					<bind
 						channel="selection"
@@ -153,6 +195,14 @@
 							<bind
 								channel="list"
 								to="list"
+							/>
+							<bind
+								channel="inbox"
+								to="inbox"
+							/>
+							<bind
+								channel="justAdded"
+								to="justAdded"
 							/>
 							<bind
 								channel="selection"

@@ -112,6 +112,9 @@ The inbox of an area without documents says how to begin, with buttons for scann
 whether a language model is missing. Until the area has a dossier, a note there says how to create the first one. With nothing
 left to file, it says *Everything is filed.*
 
+A filed document leaves the inbox. The switch *Just added* above the list shows where it went: the list then also has the
+documents added today or yesterday that are filed already, with their dossiers, the last one added first.
+
 ## Office and text files
 
 Besides PDF files and images, a document can be a file of Word, Excel or PowerPoint (`.docx`, `.xlsx`, `.pptx`), of

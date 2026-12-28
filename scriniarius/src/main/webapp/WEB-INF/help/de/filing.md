@@ -1,5 +1,5 @@
 ---
-description: Die Seite Eingang und was mit einem neuen Dokument von selbst geschieht, vermutete Duplikate, eine fehlgeschlagene Ablage und erneutes Ablegen.
+description: Die Seite Eingang und was mit einem neuen Dokument von selbst geschieht, wohin die gerade hinzugefügten Dokumente abgelegt wurden, vermutete Duplikate, eine fehlgeschlagene Ablage und erneutes Ablegen.
 order: 20
 ---
 
@@ -63,6 +63,18 @@ warten. Steht dort nichts, ist alles gelesen. Sie brauchen Scriniarius dafür ni
 - **Sind Sie Administrator,** steht dort auch der Grund. *Sprachmodell einrichten* führt zur Seite *Geheimnisse* der
   Administration, wo Sie den Schlüssel eintragen. Drücken Sie danach im Eingang *Fortsetzen*.
 
+## Wo die neuen Dokumente sind
+
+Ein abgelegtes Dokument verlässt den Eingang. Um zu sehen, wohin es gekommen ist, drücken Sie *Gerade hinzugefügt* über den Dokumenten.
+Die Liste zeigt dann auch die heute oder gestern hinzugefügten Dokumente, die schon abgelegt sind, mit ihren Akten. Das zuletzt
+hinzugefügte steht oben.
+
+- Es ist gleich, wie ein Dokument hinzugefügt wurde und von wem.
+- Was im Eingang wartet, bleibt in der Liste, wie alt es auch ist. Auch ein Dokument, das abgelegt wird, während Sie die Liste ansehen,
+  bleibt darin.
+- Die Zahl neben *Eingang* zählt weiterhin nur, was nicht abgelegt ist.
+- Drücken Sie *Gerade hinzugefügt* noch einmal, um nur den Eingang zu sehen. Ihre Wahl bleibt gemerkt.
+
 ## Es hat sich keine Akte gefunden
 
 Solange es in einem Bereich überhaupt keine Akte gibt, kann nichts von selbst abgelegt werden. Ein Hinweis über dem *Eingang* sagt es, bis
@@ -122,7 +134,7 @@ trotzdem, wenn er in der Datei steht oder sich erkennen lässt.
 *Erneut ablegen* im Menü *Mehr* eines Dokuments vergleicht es noch einmal mit den Kennzeichen der Akten, zum Beispiel wenn Sie
 diese geändert haben. *Alle erneut ablegen* im Menü *Mehr* über den Dokumenten tut das für alle Dokumente des
 Eingangs oder der ausgewählten Akte, ohne die ihrer Unterakten. Gelesen werden sie dabei nicht, und nichts, was Sie berichtigt haben,
-ändert sich.
+ändert sich. Im Eingang bleiben die abgelegten Dokumente, die *Gerade hinzugefügt* zeigt, davon ausgenommen.
 
 Akten, die die Ablage ausgesucht hat, sucht sie neu aus: Ein Dokument, das zu keiner mehr passt, kommt in den Eingang. Haben Sie das
 Dokument selbst in eine Akte gelegt, bleibt es dort und bekommt keine andere.
