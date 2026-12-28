@@ -42,7 +42,7 @@
 									<de>Für einen Scanner, den die Suche nicht findet, etwa weil er in einem anderen Subnetz steht. Er muss eSCL sprechen (AirScan, AirPrint).</de>
 								</label>
 							</text>
-							<fields max-columns="1">
+							<fields>
 								<value-input
 									type="tl.core:String"
 									value="address"

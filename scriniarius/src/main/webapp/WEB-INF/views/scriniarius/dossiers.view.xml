@@ -114,10 +114,7 @@
 				<en>Dossiers</en>
 				<de>Akten</de>
 			</home-label>
-			<selector
-				min-size="260"
-				size="24"
-			>
+			<selector size="24">
 				<panel
 					fill="true"
 					minimizable="true"

@@ -25,10 +25,7 @@
 				<en>Dates</en>
 				<de>Termine</de>
 			</home-label>
-			<selector
-				min-size="320"
-				size="42"
-			>
+			<selector size="42">
 				<panel
 					fill="true"
 					minimizable="true"
