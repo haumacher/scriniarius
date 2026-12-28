@@ -881,6 +881,11 @@
 							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
 						</annotations>
 					</property>
+					<!--
+						The text of the document once a model has read it: taken from a PDF file that has text on
+						every page, with what the model found in its pictures, otherwise copied by the model.
+						See scriniariusDescribe.
+					-->
 					<property name="fullText"
 						type="tl.core:Text"
 					>
@@ -890,8 +895,8 @@
 					</property>
 					<!--
 						The text a PDF file contains, all of it, and the text a program has recognized on the pages that
-						contain none, while no model has read them. Both are for the search only: every value of the
-						document comes from fullText, what the model has read. The TextService sets them.
+						contain none, while no model has read them. Both are for the search only: the filing looks
+						into fullText. The TextService sets them.
 					-->
 					<property name="fileText"
 						type="tl.core:Text"

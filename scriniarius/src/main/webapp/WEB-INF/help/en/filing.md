@@ -28,6 +28,9 @@ A language model reads each new document. From what is written there it takes
 - the amount, the [numbers](doc:documents#the-numbers-of-a-document) and the [dates](doc:dates), such as when a payment is due,
 - the [correspondent](doc:correspondents), that is who sent it, the persons it concerns and [tags](doc:tags).
 
+The text of a PDF file that has text on every page, such as a bill sent by e-mail, is taken from the file exactly as it is; the
+language model only adds what is in its pictures. The text of a scan or a photo is what the language model reads there.
+
 If there is no fitting correspondent or tag yet, a new one is created. Then the document goes into every
 [dossier](doc:dossiers) with a [mark](doc:dossiers#marks) that fits, such as the number of a meter or a contract. Dossiers
 are never created by themselves. The column *Filing* says how far the document is, on a phone the right side of its entry in the
@@ -138,3 +141,5 @@ that one only.
 *Read again* in the menu *More* of a document has its file read from scratch and then files it. Title, date, kind,
 correspondent, summary, amount and dates are written anew, **also where you have corrected them**. Only if no date is found,
 the one that is there stays. *Notes* and *Paper original* stay.
+
+The text is taken anew, too. Of a PDF file added earlier, you get the exact text that way, if the file has text on every page.

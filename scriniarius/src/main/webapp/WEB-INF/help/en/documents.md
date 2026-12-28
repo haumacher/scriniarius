@@ -31,7 +31,7 @@ A document you have just added or changed is found a few seconds later.
 
 - **[Any other file](doc:adding#other-files)** is found by its title and by what you enter, not by its contents.
 
-This text is only for the search. The title, the date, the amount and the dossier come from the language model or from you.
+Until the document is read, this text is only for the search. The title, the date, the amount and the dossier come from the language model or from you.
 
 ## Looking at a document and correcting it
 

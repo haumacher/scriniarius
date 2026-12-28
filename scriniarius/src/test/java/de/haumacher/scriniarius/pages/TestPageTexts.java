@@ -18,9 +18,9 @@ import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.cos.COSStream;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
-import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
-import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
+import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
 
 import test.com.top_logic.PersonManagerSetup;
 import test.com.top_logic.basic.BasicTestCase;
@@ -90,13 +90,78 @@ public class TestPageTexts extends BasicTestCase {
 		assertEquals(List.of(0), found.withoutText());
 	}
 
+	/** Whether every page has text of its own, which text that is not drawn, a stamp on a scan and an empty page are not. */
+	public void testOwnText() throws Exception {
+		BufferedImage scan = TextSamples.scan(TextSamples.GERMAN);
+		List<String> stamp = List.of("Received 0815");
+		assertTrue(ownText(TextSamples.pdf(List.of(TextSamples.GERMAN, List.of("Page 2")))));
+		assertTrue(ownText(TextSamples.withPicture(scan, TextSamples.GERMAN, List.of())));
+		assertTrue("Some letters are not drawn.", ownText(TextSamples.withPicture(scan, TextSamples.GERMAN, stamp)));
+		assertTrue(ownText(TextSamples.encrypted(TextSamples.pdf(List.of(List.of("Zebra"))), "")));
+
+		assertFalse(ownText(TextSamples.mixed(TextSamples.GERMAN, scan, TextSamples.GERMAN)));
+		assertFalse("An empty page", ownText(TextSamples.pdf(Arrays.asList(TextSamples.GERMAN, null))));
+		assertFalse(ownText(TextSamples.stamped(scan, "Received 0815")));
+		assertFalse("Most letters are not drawn.", ownText(TextSamples.withPicture(scan, TextSamples.FRENCH.subList(0, 2), TextSamples.GERMAN)));
+		assertFalse("Hidden text does not make a stamp more than a stamp.",
+			ownText(TextSamples.withPicture(scan, List.of("Received by the office on Monday, 0815"), stamp)));
+
+		PageTexts.Found recognized = find(PDF, TextSamples.recognized(scan, TextSamples.GERMAN));
+		assertFalse(recognized.ownText());
+		assertEquals("The search still uses it.", String.join("\n", TextSamples.GERMAN), recognized.text());
+		assertEquals(List.of(), recognized.withoutText());
+		byte[] unknown = TextSamples.withUnknownSigns(TextSamples.GERMAN, "The amount of 84.50 EUR is due");
+		assertEquals("The signs are left out.", String.join("\n", TextSamples.GERMAN), find(PDF, unknown).text());
+		assertFalse("A part of the text has no meaning.", ownText(unknown));
+		assertTrue("The dots of a list", ownText(TextSamples.withUnknownSigns(TextSamples.GERMAN, "***")));
+
+		assertFalse(find("image/png", TextSamples.png(scan)).ownText());
+	}
+
+	private static boolean ownText(byte[] pdf) throws IOException {
+		return find(PDF, pdf).ownText();
+	}
+
+	/** Text that is cut off, or has parts that cannot be read, is not all the pages say. */
+	public void testOwnTextIsComplete() throws Exception {
+		List<String> lines = java.util.Collections.nCopies(1900, "abcdefghij".repeat(10));
+		assertTrue(ownText(TextSamples.pdf(List.of(lines))));
+		assertFalse("A page too long", ownText(TextSamples.pdf(List.of(java.util.Collections.nCopies(2100, "abcdefghij".repeat(10))))));
+		assertFalse("A file too long", ownText(TextSamples.pdf(java.util.Collections.nCopies(6, lines))));
+		assertFalse("Too many pages", ownText(TextSamples.pdf(java.util.Collections.nCopies(5001, List.of("Zebra")))));
+
+		String text = "BT /F1 12 Tf (Giraffe) Tj ET ";
+		assertTrue(ownText(first(text)));
+		assertTrue("One Q too many loses no text.", ownText(first("Q " + text)));
+		assertFalse("An operator is left out.", ownText(first(text + "BT Tf (Okapi) Tj ET")));
+		try (PageTexts texts = PageTexts.open(PDF, first(text + "/X Do"))) {
+			PageTexts.Found found = texts.find(200_000_000);
+			assertEquals("Zebra", found.text());
+			assertFalse("A page takes too long.", found.ownText());
+		}
+	}
+
+	/**
+	 * A PDF file whose first page has the given operators, and its second one the word "Zebra". The form
+	 * <code>X</code> of the first one contains itself three times.
+	 */
+	private static byte[] first(String operators) throws IOException {
+		ByteArrayOutputStream result = new ByteArrayOutputStream();
+		try (PDDocument document = Loader.loadPDF(TextSamples.pdf(List.of(List.of("Giraffe"), List.of("Zebra"))))) {
+			document.getPage(0).getCOSObject().setItem(COSName.CONTENTS, contents(document, out -> out.write(operators.getBytes("US-ASCII"))));
+			endless(document, document.getPage(0).getResources());
+			document.save(result);
+		}
+		return result.toByteArray();
+	}
+
 	/** Files that cannot be opened. One that is only protected against changes can. */
 	public void testUnreadable() throws Exception {
 		byte[] pdf = TextSamples.pdf(List.of(List.of("Zebra")));
 		assertUnreadable(PDF, Arrays.copyOf(pdf, 20));
 		assertUnreadable(PDF, new byte[0]);
-		assertUnreadable(PDF, encrypted(pdf, "invented"));
-		assertEquals("Zebra", find(PDF, encrypted(pdf, "")).text());
+		assertUnreadable(PDF, TextSamples.encrypted(pdf, "invented"));
+		assertEquals("Zebra", find(PDF, TextSamples.encrypted(pdf, "")).text());
 	}
 
 	/** A page that unpacks to a gigabyte is left out, the others are not. */
@@ -117,14 +182,8 @@ public class TestPageTexts extends BasicTestCase {
 		ByteArrayOutputStream result = new ByteArrayOutputStream();
 		try (PDDocument document = Loader.loadPDF(TextSamples.pdf(List.of(List.of("Zebra"))))) {
 			PDPage page = new PDPage(PDRectangle.A4);
-			var form = new org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject(document);
-			form.setResources(new org.apache.pdfbox.pdmodel.PDResources());
-			form.getResources().put(COSName.getPDFName("X"), form);
-			form.setBBox(PDRectangle.A4);
-			try (OutputStream out = form.getStream().createOutputStream()) {
-				out.write("/X Do /X Do /X Do".getBytes("US-ASCII"));
-			}
-			page.setResources(form.getResources());
+			page.setResources(new PDResources());
+			endless(document, page.getResources());
 			page.setContents(new org.apache.pdfbox.pdmodel.common.PDStream(contents(document, out -> out.write("/X Do".getBytes("US-ASCII")))));
 			document.addPage(page);
 			document.save(result);
@@ -132,6 +191,17 @@ public class TestPageTexts extends BasicTestCase {
 		try (PageTexts texts = PageTexts.open(PDF, result.toByteArray())) {
 			assertEquals("Zebra", texts.find(200_000_000).text());
 		}
+	}
+
+	/** Adds the form <code>X</code>, which contains itself three times. */
+	private static void endless(PDDocument document, PDResources resources) throws IOException {
+		PDFormXObject form = new PDFormXObject(document);
+		form.setResources(resources);
+		form.setBBox(PDRectangle.A4);
+		try (OutputStream out = form.getStream().createOutputStream()) {
+			out.write("/X Do /X Do /X Do".getBytes("US-ASCII"));
+		}
+		resources.put(COSName.getPDFName("X"), form);
 	}
 
 	/** The text of a page, and with it that of a file, is limited. */
@@ -201,17 +271,6 @@ public class TestPageTexts extends BasicTestCase {
 			content.write(out);
 		}
 		return result;
-	}
-
-	private static byte[] encrypted(byte[] pdf, String password) throws IOException {
-		ByteArrayOutputStream result = new ByteArrayOutputStream();
-		try (PDDocument document = Loader.loadPDF(pdf)) {
-			AccessPermission permission = new AccessPermission();
-			permission.setCanModify(false);
-			document.protect(new StandardProtectionPolicy("owner", password, permission));
-			document.save(result);
-		}
-		return result.toByteArray();
 	}
 
 	private static PageTexts.Found find(String type, byte[] content) throws IOException {

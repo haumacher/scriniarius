@@ -1086,8 +1086,8 @@
 							<de>Dokument beschreiben</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The first step of the filing: lets the language model read the file of a document, without any list of the archive. The result is a dictionary describing the document: its title, date, kind, sender (who it comes from, as written on it) and the address of the sender, amount, currency, numbers, dates, a summary and its text. <code>unread</code> are the dates that could not be read, each with its <code>name</code> and a <code>text</code>. Nothing is stored; <code>scriniariusAssign</code> decides from this description where the document belongs.</p>]]></en>
-							<de><![CDATA[<p>Der erste Schritt der Ablage: Lässt das Sprachmodell die Datei eines Dokuments lesen, ohne eine Liste aus dem Archiv. Das Ergebnis ist ein Wörterbuch, das das Dokument beschreibt: Titel, Datum, Art, Absender (von wem es kommt, so wie es auf dem Dokument steht) und dessen Anschrift, Betrag, Währung, Nummern, Termine, eine Zusammenfassung und den Text. <code>unread</code> sind die Datumsangaben, die sich nicht lesen ließen, jede mit ihrem <code>name</code> und einem <code>text</code>. Gespeichert wird nichts; <code>scriniariusAssign</code> entscheidet anhand dieser Beschreibung, wohin das Dokument gehört.</p>]]></de>
+							<en><![CDATA[<p>The first step of the filing: lets the language model read the file of a document, without any list of the archive. The result is a dictionary describing the document: its title, date, kind, sender (who it comes from, as written on it) and the address of the sender, amount, currency, numbers, dates, a summary and its text. The text of a PDF file that has text on every page is taken from the file (<code>scriniariusOwnText</code>), and the model only adds what is in the pictures; the text of any other file is copied by the model. <code>unread</code> are the dates that could not be read, each with its <code>name</code> and a <code>text</code>. Nothing is stored; <code>scriniariusAssign</code> decides from this description where the document belongs.</p>]]></en>
+							<de><![CDATA[<p>Der erste Schritt der Ablage: Lässt das Sprachmodell die Datei eines Dokuments lesen, ohne eine Liste aus dem Archiv. Das Ergebnis ist ein Wörterbuch, das das Dokument beschreibt: Titel, Datum, Art, Absender (von wem es kommt, so wie es auf dem Dokument steht) und dessen Anschrift, Betrag, Währung, Nummern, Termine, eine Zusammenfassung und den Text. Der Text einer PDF-Datei, die auf jeder Seite Text hat, wird der Datei entnommen (<code>scriniariusOwnText</code>), und das Modell ergänzt nur, was in den Bildern steht; den Text jeder anderen Datei schreibt das Modell ab. <code>unread</code> sind die Datumsangaben, die sich nicht lesen ließen, jede mit ihrem <code>name</code> und einem <code>text</code>. Gespeichert wird nichts; <code>scriniariusAssign</code> entscheidet anhand dieser Beschreibung, wohin das Dokument gehört.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -1107,6 +1107,9 @@
   if(!scriniariusCanRead($document), throw(#('The application cannot read files of this type.'@en, 'Dateien dieses Typs kann die Anwendung nicht lesen.'@de)));
   if($file != null && !scriniariusModelSees($file), throw($nothingRead));
 
+  /* A PDF with text on every page: the model need not copy it, and names only what is in the pictures. */
+  ownText = if($file == null, null, scriniariusOwnText($file));
+
   nullable = type -> { "type": [$type, "null"] };
   day = { "type": ["string", "null"], "description": "A date written YYYY-MM-DD." };
   kinds = ["invoice", "receipt", "contract", "policy", "statement", "payslip", "tax", "medical", "certificate", "identity", "manual", "letter", "other"];
@@ -1125,14 +1128,13 @@
     "expiryDate": $day,
     "keepUntil": $day,
     "summary": { "type": "string" },
-    "text": { "type": "string" }
+    if($ownText == null, "text", "pictureText"): if($ownText == null, { "type": "string" }, $nullable("string"))
   };
   instructions = """Read the attached document and describe it as JSON.
 
 - readable: false if you got nothing of the content of the document, for example only page numbers or a note that the file cannot be read; then the other values do not matter. A picture without text is readable: describe what it shows.
 - title: a short title a person would search for. summary: what the document says, in at most three sentences: only what is written in it, nothing about these instructions and no remark on who it may be for. Write both in the language of the document.
-- text: the complete text of the document, line by line as it is written.
-- Write the value of every date field as YYYY-MM-DD, however the document writes it. In text and title, leave dates as they are written.
+- Write the value of every date field as YYYY-MM-DD, however the document writes it. In the title and in copied text, leave dates as they are written.
 - documentDate: the date the document was issued, usually in its head or at its end beside the place. If it states only the month and the year, as in "Berlin, June 2026", write YYYY-MM.
 - sender: who the document comes from (a company, an authority, a person), named as it is written on the document.
 - senderAddress: the postal address of the sender as the document states it, without the name: street or post office box in one line, postcode and town in the next. Of several, the one to write to. Never the address of the recipient.
@@ -1140,7 +1142,11 @@
 - numbers: """ + scriniariusNumberRules() + """
 - dueDate: when a payment or an answer is due. cancellationDate: the last day to give notice. expiryDate: when the document loses its validity. keepUntil: the day until which it should be kept for legal or practical reasons, if that is clear.
 - A value the document does not state is null. Do not guess."""
-    + "\n\nToday is " + dateFormat("yyyy-MM-dd").format(today()) + ".";
+    + "\n\nToday is " + dateFormat("yyyy-MM-dd").format(today()) + ".\n\n"
+    /* The last line, so that the beginning is the same for all documents and need not be processed again. */
+    + if($ownText == null,
+      "- text: the complete text of the document, line by line as it is written.",
+      "- pictureText: the text of the file itself is known. Give only the text the pages show beyond it, such as in a logo, a label, a stamp or a filled-in form, line by line as it is written, or null if there is none.");
   answer = aiChat(
     [
       { "role": "system", "content": $instructions },
@@ -1165,12 +1171,22 @@
    * not say so may give these lines as the text.
    */
   pageLine = regex("--- Page [0-9]+ of [0-9]+ ---");
-  text = $described["text"];
+  copied = if($ownText == null, $described["text"], null);
   if($described["readable"] == false
-      || $text != null && !$pageLine.regexSearch($text).isEmpty() && $pageLine.regexReplace($text, "").trim().isEmpty(),
+      || $copied != null && !$pageLine.regexSearch($copied).isEmpty() && $pageLine.regexReplace($copied, "").trim().isEmpty(),
     throw($nothingRead));
 
   stated = name -> scriniariusStated($described[$name]);
+
+  /* What the file says already, in whole words and with any space between them, is not appended. */
+  text = if($ownText == null, $copied, {
+    words = text -> " " + regex("(?U)\\s+").regexReplace($text, " ").trim() + " ";
+    known = $words($ownText);
+    pictureText = $stated("pictureText");
+    further = if($pictureText == null, [], $pictureText.split(separator: "\n", trim: true)
+      .filter(line -> !$line.isEmpty() && !$known.stringContains($words($line))));
+    if($further.isEmpty(), $ownText, $ownText + "\n\n" + $further.join("\n"));
+  });
   /*
    * Some models write a date as the document does, "27.11.2026", whatever the schema says. A date stays a
    * text here, written YYYY-MM-DD. What cannot be read as a date is left out and told in the hint: it is no

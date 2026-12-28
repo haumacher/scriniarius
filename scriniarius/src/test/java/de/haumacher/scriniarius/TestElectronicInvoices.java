@@ -71,7 +71,7 @@ public class TestElectronicInvoices extends BasicTestCase {
 		_model.clear();
 		_model.putAll(Map.of("title", "\"Read by the model\"", "kind", "\"invoice\"", "sender", "\"Model Ltd.\"",
 			"senderAddress", "\"Model Street 1\\n99999 Modeltown\"", "documentDate", "\"2001-01-01\"", "amount", "1.11",
-			"currency", "\"USD\"", "dueDate", "\"2001-02-02\"", "summary", "\"Summary\"", "text", "\"Meter 204711\""));
+			"currency", "\"USD\"", "dueDate", "\"2001-02-02\"", "summary", "\"Summary\"", "pictureText", "\"Meter 204711\""));
 		_model.put("numbers", "[{\"label\": \"Meter\", \"number\": \"204711\"}]");
 		_model.put("keepUntil", "\"2031-12-31\"");
 		ScriptedProvider.install((request, turn) -> Reply.text(answer(request)));
@@ -174,7 +174,7 @@ public class TestElectronicInvoices extends BasicTestCase {
 	public void testCreditNote() throws Exception {
 		_model.put("numbers", "[{\"label\": \"Gutschrift-Nr.\", \"number\": \"GS 2026 004\"}, "
 			+ "{\"label\": \"Rechnungsnummer\", \"number\": \"RE-2026-771\"}, {\"label\": \"Kunden-Nr.\", \"number\": \"4401\"}]");
-		_model.put("text", "\"GS 2026 004 RE-2026-771 4401\"");
+		_model.put("pictureText", "\"GS 2026 004 RE-2026-771 4401\"");
 		TLObject document = read(InvoiceSamples.sent(InvoiceSamples.content(InvoiceSamples.CREDIT_NOTE), "credit.xml"));
 
 		assertValues(document, "2026-11-20", 47.6, "EUR", "2001-02-02");

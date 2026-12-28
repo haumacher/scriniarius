@@ -230,7 +230,7 @@ public class TestAreas extends BasicTestCase {
 		FilingFixture.dossiers(_annas, List.of("Gehalt"));
 		FilingFixture.mark(_shared, "Gehalt", "4711", null);
 		FilingFixture.mark(_annas, "Gehalt", "4711", null);
-		TLObject document = upload(_anna, _annas, "Payslip");
+		TLObject document = upload(_anna, _annas, "Pay 4711");
 		scriptModel("{\"correspondent\": \"Correspondent Archiv\", \"tags\": [\"Tag Archiv\"], \"persons\": []}");
 
 		change(_anna, FILE, document);
@@ -277,7 +277,7 @@ public class TestAreas extends BasicTestCase {
 	 */
 	public void testMovedDocumentIsFiledAnew() {
 		FilingFixture.mark(_annas, "Dossier Home of Anna / Below", "4711", null);
-		TLObject document = upload(_anna, _shared, "Moved");
+		TLObject document = upload(_anna, _shared, "Moved, pay 4711");
 		TLObject original = one("Document", _shared);
 		TLObject duplicate = upload(_anna, _shared, "Duplicate");
 		change(_anna, """
@@ -493,7 +493,7 @@ public class TestAreas extends BasicTestCase {
 	private static void scriptModel(String assignment) {
 		ScriptedProvider.install((request, turn) -> Reply.text(
 			!request.tools().isEmpty() || request.messages().toString().contains(assignment) ? assignment
-				: "{\"readable\": true, \"title\": \"A payslip\", \"kind\": \"payslip\", \"summary\": \"Pay.\", \"text\": \"Pay 4711\"}"));
+				: "{\"readable\": true, \"title\": \"A payslip\", \"kind\": \"payslip\", \"summary\": \"Pay.\"}"));
 	}
 
 	private static TLObject upload(Person user, TLObject area, String content) {
