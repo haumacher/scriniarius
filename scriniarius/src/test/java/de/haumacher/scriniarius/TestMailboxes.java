@@ -60,6 +60,7 @@ import com.top_logic.ai.core.provider.ScriptedModel.Reply;
 import com.top_logic.ai.core.provider.ScriptedProvider;
 import com.top_logic.ai.core.tools.model.InstanceBrowserTool;
 import com.top_logic.ai.core.tools.script.QueryTool;
+import com.top_logic.base.administration.MaintenanceWindowManager;
 import com.top_logic.base.security.util.CryptSupport;
 import com.top_logic.base.security.util.Password;
 import com.top_logic.basic.Logger.LogEntry;
@@ -78,6 +79,7 @@ import com.top_logic.basic.util.ResKey;
 import com.top_logic.dob.MetaObject;
 import com.top_logic.dob.sql.DBTableMetaObject;
 import com.top_logic.knowledge.service.HistoryUtils;
+import com.top_logic.knowledge.service.KnowledgeBaseFactory;
 import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.service.db2.DBKnowledgeBase;
 import com.top_logic.knowledge.service.db2.HistoryCleanup;
@@ -288,6 +290,28 @@ public class TestMailboxes extends BasicTestCase {
 		awaitChecked(create("Inbox", _port, "INBOX", company));
 		assertEquals(List.of("Late"), subjects(FOLDER));
 		assertEquals(0, documents());
+	}
+
+	/** While the application is maintained, the mails stay in the mailbox. They are taken after the restart at the end. */
+	public void testMaintenance() throws Exception {
+		TLObject mailbox = create("Bills", _port, FOLDER, _home);
+		awaitChecked(mailbox);
+		Object id = eval("m -> objectId($m)", mailbox);
+		MaintenanceWindowManager.getInstance().enterMaintenanceWindow();
+		try {
+			append(FOLDER, mail("Waits", pdf("Waits", "waits.pdf")));
+			eval("m -> mailboxCheck($m)", mailbox);
+			ModuleUtil.INSTANCE.restart(KnowledgeBaseFactory.Module.INSTANCE);
+			assertEquals(List.of("Waits"), subjects(FOLDER));
+			assertEquals(0, documents());
+		} finally {
+			MaintenanceWindowManager.getInstance().leaveMaintenanceWindow();
+		}
+		await("The mail is taken.", () -> documents() == 1);
+		TLObject restarted = (TLObject) eval("id -> all(`mailbox:Mailbox`).filter(m -> objectId($m) == $id).singleElement()", id);
+		awaitChecked(restarted);
+		assertNull(problem(restarted));
+		assertEquals(List.of("Waits"), subjects(PROCESSED));
 	}
 
 	/** A check that takes long gives way to one with the new settings at once. */
@@ -1366,7 +1390,7 @@ public class TestMailboxes extends BasicTestCase {
 	/** The services of the filing, and the file access. */
 	public static Test suite() {
 		return new junit.extensions.TestSetup(FilingFixture.readingSuite(TestMailboxes.class, WebDavService.Module.INSTANCE,
-			CryptSupport.Module.INSTANCE)) {
+			CryptSupport.Module.INSTANCE, MaintenanceWindowManager.Module.INSTANCE)) {
 			@Override
 			protected void setUp() throws Exception {
 				_directory = Files.createTempDirectory("mailbox-test");

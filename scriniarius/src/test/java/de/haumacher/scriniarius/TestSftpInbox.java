@@ -54,6 +54,7 @@ import com.top_logic.ai.core.provider.ScriptedModel.Reply;
 import com.top_logic.ai.core.provider.ScriptedProvider;
 import com.top_logic.ai.core.tools.model.InstanceBrowserTool;
 import com.top_logic.ai.core.tools.script.QueryTool;
+import com.top_logic.base.administration.MaintenanceWindowManager;
 import com.top_logic.base.security.util.Secret;
 import com.top_logic.basic.Logger.LogEntry;
 import com.top_logic.basic.config.ApplicationConfig;
@@ -68,6 +69,7 @@ import com.top_logic.basic.util.ResKey;
 import com.top_logic.element.accesstoken.AccessTokens;
 import com.top_logic.element.accesstoken.SecretTokens;
 import com.top_logic.knowledge.service.HistoryUtils;
+import com.top_logic.knowledge.service.KnowledgeBaseFactory;
 import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.service.Transaction;
 import com.top_logic.knowledge.wrap.person.Person;
@@ -202,6 +204,37 @@ public class TestSftpInbox extends BasicTestCase {
 		assertEquals(Set.of(), incoming());
 		assertLogged(0, password);
 		assertNoProblem();
+	}
+
+	/**
+	 * While the application is maintained, a device learns that its file is not taken. After the restart at the end,
+	 * it stores the file.
+	 */
+	public void testMaintenance() throws Exception {
+		start();
+		String password = createWithPassword(HALL);
+		byte[] content = FilingFixture.pdf("Later");
+		MaintenanceWindowManager.getInstance().enterMaintenanceWindow();
+		try {
+			try (ClientSession session = signIn(HALL, password); SftpClient sftp = sftp(session)) {
+				put(sftp, "/later.pdf", content);
+				fail("The file is refused.");
+			} catch (SftpException ex) {
+				assertTrue(ex.getMessage(), ex.getMessage().contains("The application is being maintained. Try again in a few minutes."));
+			}
+			assertEquals(0, documents());
+			assertEquals(Set.of(), incoming());
+			assertLogged(1, "Refused the file 'later.pdf' that '" + HALL + "' sent over SFTP: The application is being maintained.");
+			ModuleUtil.INSTANCE.restart(KnowledgeBaseFactory.Module.INSTANCE);
+		} finally {
+			MaintenanceWindowManager.getInstance().leaveMaintenanceWindow();
+		}
+		try (ClientSession session = signIn(HALL, password); SftpClient sftp = sftp(session)) {
+			put(sftp, "/later.pdf", content);
+		}
+		assertEquals(1, documents());
+		assertEquals("Nothing has failed.", List.of(), _log.getLogEntries().stream()
+			.filter(entry -> entry.getCaller() == SftpInboxService.class && entry.getPriority() == Level.ERROR).toList());
 	}
 
 	/** Whatever is wrong with a sign-in, it is refused after a second, and the log says for whom. */
@@ -1183,7 +1216,8 @@ public class TestSftpInbox extends BasicTestCase {
 
 	/** The services of the filing, and the file access. */
 	public static Test suite() {
-		return new junit.extensions.TestSetup(FilingFixture.readingSuite(TestSftpInbox.class, WebDavService.Module.INSTANCE)) {
+		return new junit.extensions.TestSetup(FilingFixture.readingSuite(TestSftpInbox.class, WebDavService.Module.INSTANCE,
+			MaintenanceWindowManager.Module.INSTANCE)) {
 			@Override
 			protected void tearDown() {
 				closeClient();

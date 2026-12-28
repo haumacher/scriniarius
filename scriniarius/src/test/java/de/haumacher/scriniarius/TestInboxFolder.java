@@ -27,6 +27,7 @@ import test.com.top_logic.knowledge.wrap.person.TestPerson;
 
 import com.top_logic.ai.core.provider.ScriptedModel.Reply;
 import com.top_logic.ai.core.provider.ScriptedProvider;
+import com.top_logic.base.administration.MaintenanceWindowManager;
 import com.top_logic.basic.Logger.LogEntry;
 import com.top_logic.basic.config.ApplicationConfig;
 import com.top_logic.basic.config.ConfigurationItem;
@@ -41,6 +42,7 @@ import com.top_logic.basic.module.ModuleUtil;
 import com.top_logic.basic.tools.CollectingLogListener;
 import com.top_logic.knowledge.service.HistoryUtils;
 import com.top_logic.knowledge.service.KnowledgeBase;
+import com.top_logic.knowledge.service.KnowledgeBaseFactory;
 import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.service.Transaction;
 import com.top_logic.knowledge.service.event.CommitChecker;
@@ -690,6 +692,25 @@ public class TestInboxFolder extends BasicTestCase {
 		}
 	}
 
+	/** While the application is maintained, the files stay in the folder, and are taken afterwards. */
+	public void testMaintenance() throws Exception {
+		start();
+		awaitExists(folder(HOME));
+		Path file = folder(HOME).resolve("scan.pdf");
+		MaintenanceWindowManager.getInstance().enterMaintenanceWindow();
+		try {
+			put(file, FilingFixture.pdf("Waits"));
+			ModuleUtil.INSTANCE.restart(KnowledgeBaseFactory.Module.INSTANCE);
+			assertTrue(Files.exists(file));
+			assertEquals(0, documents());
+		} finally {
+			MaintenanceWindowManager.getInstance().leaveMaintenanceWindow();
+		}
+		awaitGone(file);
+		assertEquals(1, documents());
+		assertEquals(List.of(), entries());
+	}
+
 	private static ConfigurationItem inboxConfig() throws Exception {
 		return ApplicationConfig.getInstance().getServiceConfiguration(InboxFolderService.class);
 	}
@@ -765,6 +786,7 @@ public class TestInboxFolder extends BasicTestCase {
 
 	/** The services of the filing, and the file access. */
 	public static Test suite() {
-		return FilingFixture.readingSuite(TestInboxFolder.class, WebDavService.Module.INSTANCE);
+		return FilingFixture.readingSuite(TestInboxFolder.class, WebDavService.Module.INSTANCE,
+			MaintenanceWindowManager.Module.INSTANCE);
 	}
 }

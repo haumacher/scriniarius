@@ -22,6 +22,7 @@ import test.com.top_logic.basic.BasicTestCase;
 
 import com.top_logic.ai.core.provider.ScriptedModel.Reply;
 import com.top_logic.ai.core.provider.ScriptedProvider;
+import com.top_logic.base.administration.MaintenanceWindowManager;
 import com.top_logic.basic.Logger.LogEntry;
 import com.top_logic.basic.config.ApplicationConfig;
 import com.top_logic.basic.config.ConfigurationItem;
@@ -295,6 +296,48 @@ public class TestWebDavServlet extends BasicTestCase {
 			tx.commit();
 		}
 		HistoryUtils.updateSessionRevision();
+	}
+
+	/** While the application is maintained, nothing is served: the client tries again later, and nobody signs in. */
+	public void testMaintenance() throws Exception {
+		String content = new String(FilingFixture.pdf("Later"), StandardCharsets.ISO_8859_1);
+		String uri = INBOX + "/later.pdf";
+		MaintenanceWindowManager.getInstance().enterMaintenanceWindow();
+		try {
+			for (String method : List.of("OPTIONS", "PROPFIND", "GET", "HEAD", "PUT", "DELETE", "MKCOL", "MOVE", "COPY", "LOCK")) {
+				Answer answer = send(_writeToken, method, uri, Map.of("Depth", "0"), content);
+				assertEquals(method, 503, answer._status);
+				assertEquals(method, "120", answer._headers.get("Retry-After"));
+			}
+			assertEquals(503, sendRaw(basic(ANNA, "wrong"), "PUT")._status);
+			assertEquals(0, documents("true").size());
+		} finally {
+			MaintenanceWindowManager.getInstance().leaveMaintenanceWindow();
+		}
+
+		assertEquals(201, send(_writeToken, "PUT", uri, Map.of(), content)._status);
+		assertEquals(1, documents("true").size());
+		assertLogged();
+	}
+
+	/** What a file manager compares changes with the file only, not with the data of the document. */
+	public void testVersion() throws Exception {
+		String uri = INBOX + "/scan.pdf";
+		assertEquals(201, send(_writeToken, "PUT", uri, Map.of(), new String(FilingFixture.pdf("One"), StandardCharsets.ISO_8859_1))._status);
+		FilingFixture.awaitRead();
+		String before = version(uri);
+		HistoryUtils.updateSessionRevision();
+		FilingFixture.change(_anna, "all(`scriniarius:Document`).singleElement().set(`scriniarius:Document#paperLocation`, 'Shelf')");
+		assertEquals(before, version(uri));
+		assertEquals(204, send(_writeToken, "PUT", uri, Map.of(), new String(FilingFixture.pdf("Two"), StandardCharsets.ISO_8859_1))._status);
+		assertFalse(before.equals(version(uri)));
+	}
+
+	private String version(String uri) throws Exception {
+		Answer answer = send(_writeToken, "PROPFIND", uri, Map.of("Depth", "0"), "");
+		assertEquals(207, answer._status);
+		String body = answer._body.toString();
+		return body.substring(body.indexOf("<D:getetag>"), body.indexOf("</D:getetag>"));
 	}
 
 	/** Reading that is refused, and a missing credential, are not logged. */
@@ -758,6 +801,7 @@ public class TestWebDavServlet extends BasicTestCase {
 
 	/** The services of the filing, and the file access. */
 	public static Test suite() {
-		return FilingFixture.readingSuite(TestWebDavServlet.class, WebDavService.Module.INSTANCE);
+		return FilingFixture.readingSuite(TestWebDavServlet.class, WebDavService.Module.INSTANCE,
+			MaintenanceWindowManager.Module.INSTANCE);
 	}
 }

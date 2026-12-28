@@ -72,6 +72,12 @@ public class I18NConstants extends I18NConstantsBase {
 	 */
 	public static ResKey1 WITH_OTHERS__NUMBER;
 
+	/**
+	 * @en Removed the deleted documents that cannot be restored any more.
+	 * @de Gelöschte Dokumente entfernt, die sich nicht mehr wiederherstellen lassen.
+	 */
+	public static ResKey TX_CLEANUP;
+
 	static {
 		initConstants(I18NConstants.class);
 	}

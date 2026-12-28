@@ -172,6 +172,7 @@ final class WebDavClient {
 					case "isCommitted" -> {
 						return Boolean.FALSE;
 					}
+					case "setIntHeader" -> _headers.put((String) args[0], String.valueOf(args[1]));
 					case "setHeader", "addHeader" -> _headers.put((String) args[0], (String) args[1]);
 					case "setContentType" -> _headers.put("Content-Type", (String) args[0]);
 					case "getOutputStream" -> {
