@@ -153,6 +153,7 @@ public class TestRememberedDevices extends BasicTestCase {
 
 		change(() -> _anna.setLocked(true));
 		try {
+			desktop.awaitEndOfSession();
 			assertAnonymous(desktop.openTab(second));
 		} finally {
 			change(() -> _anna.setLocked(false));
@@ -396,7 +397,8 @@ public class TestRememberedDevices extends BasicTestCase {
 
 		Cookie _lastCookie;
 
-		private HttpSession _session;
+		/** Also ended by the thread that signs out a locked account. */
+		private volatile HttpSession _session;
 
 		private String _sessionId;
 
@@ -477,6 +479,15 @@ public class TestRememberedDevices extends BasicTestCase {
 					() -> SessionService.getInstance().loginUser(request(), response(), account));
 			});
 			HistoryUtils.updateSessionRevision();
+		}
+
+		/** After locking an account, its sessions are ended in the background, which must not happen in the middle of a request. */
+		void awaitEndOfSession() throws Exception {
+			long end = System.currentTimeMillis() + 10_000;
+			while (_session != null) {
+				assertTrue("The session of the locked account goes on.", System.currentTimeMillis() < end);
+				Thread.sleep(5);
+			}
 		}
 
 		/** The session has expired. */
