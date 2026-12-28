@@ -324,6 +324,28 @@ public class TestKindValues extends BasicTestCase {
 		assertEquals("Gross, Net, Paid out", eval("scriniariusKindNamed('Payslip').get(`scriniarius:Kind#values`).map(v -> $v.get(`scriniarius:KindValue#name`).localize('en')).join(', ')"));
 	}
 
+	/** What the documents of an area state is hidden from who may not access it, and cannot be changed by them. */
+	public void testForeignArea() {
+		Person other = FilingFixture.account("kind-values-other");
+		TLObject document = document("5,00", FilingFixture.area("Private", other));
+		read(document, other, Locale.ENGLISH, "Payslip", value("Net", "5", "EUR"));
+		String net = "scriniariusValueNamed(scriniariusKindNamed('Payslip'), 'Net')";
+
+		assertEquals(1.0, FilingFixture.eval(other, "all(`scriniarius:DocumentValue`).size()"));
+		assertEquals(0.0, FilingFixture.eval(_user, "all(`scriniarius:DocumentValue`).size()"));
+		assertEquals(0.0, FilingFixture.eval(_user, net + ".referers(`scriniarius:DocumentValue#definition`).size()"));
+		TLObject value = value(document, 0);
+		for (String script : List.of("value -> $value.set(`scriniarius:DocumentValue#number`, 6.0)", "value -> $value.delete()")) {
+			try {
+				FilingFixture.change(_user, script, value);
+			} catch (RuntimeException ex) {
+				continue;
+			}
+			fail("Refused: " + script);
+		}
+		assertEquals("[Net=5.00 EUR]", shown(document));
+	}
+
 	/** An administrator adds a value by a script, and none with a name the kind has already, in whatever language and case. */
 	public void testNames() {
 		addValue("Payslip", "#('Überstunden'@de, 'Overtime'@en)", "number", null);
