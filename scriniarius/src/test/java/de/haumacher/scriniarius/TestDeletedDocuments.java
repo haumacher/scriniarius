@@ -222,6 +222,43 @@ public class TestDeletedDocuments extends BasicTestCase {
 		assertEquals(1, ((Collection<?>) restored.tValueByName("tags")).size());
 		assertEquals("unmatched", state(restored));
 		assertEquals(3, ((Collection<?>) restored.tValueByName("numbers")).size());
+		assertEquals("[]", values(restored));
+	}
+
+	/** A value whose kind does not have it any more is left out, the others come back, whatever their type is now. */
+	public void testValueGone() throws Exception {
+		TLObject document = fullDocument();
+		change("d -> $d.delete()", document);
+		change("{ i = scriniariusKindNamed('Invoice'); scriniariusValueNamed($i, 'Invoice total').delete(); "
+			+ "scriniariusValueNamed($i, 'Consumption').set(`scriniarius:KindValue#type`, `scriniarius:ValueType#date`); }");
+
+		String effect = effect(FilingFixture.root(), "Electricity bill");
+		assertTrue(effect, effect.contains("ohne das zurück, was es nicht mehr gibt: Rechnungssumme"));
+		restore(FilingFixture.root(), "Electricity bill");
+
+		TLObject restored = (TLObject) documents().get(0);
+		assertEquals("[Verbrauch: 2.314 kWh]", values(restored));
+		assertEquals("Rechnung", eval("d -> label($d.get(`scriniarius:Document#kind`))", restored));
+		assertEquals(1.0, eval("all(`scriniarius:DocumentValue`).size()"));
+	}
+
+	/** The engine reverts the deletion of a value and of a kind together with what the documents had of it. */
+	public void testValueRestored() throws Exception {
+		TLObject document = fullDocument();
+		String before = values(document);
+		for (String script : List.of("scriniariusValueNamed(scriniariusKindNamed('Invoice'), 'Invoice total').delete()", "scriniariusKindNamed('Invoice').delete()")) {
+			change(script);
+			assertFalse(before.equals(values(document)));
+			Long revision = Long.valueOf(HistoryUtils.getLastRevision().getCommitNumber());
+			assertEquals(List.of(), change("rev -> revertChanges(changeLog(null, 0, true, $rev, $rev))", revision));
+			assertEquals(before, values(document));
+			assertEquals(2.0, eval("scriniariusKindNamed('Invoice').get(`scriniarius:Kind#values`).size()"));
+		}
+	}
+
+	private static String values(TLObject document) {
+		return (String) eval("d -> '[' + $d.get(`scriniarius:Document#values`).map(v -> label($v.get(`scriniarius:DocumentValue#definition`)) + ': ' "
+			+ "+ $v.get(`scriniarius:DocumentValue#value`)).join(', ') + ']'", document);
 	}
 
 	/** The file is there again. */
@@ -479,6 +516,9 @@ public class TestDeletedDocuments extends BasicTestCase {
 			  $document.set(`scriniarius:Document#numbers`, ["4711", "0815", "2"].map(n -> new(`scriniarius:DocumentNumber`, $document)
 			    ..set(`scriniarius:DocumentNumber#label`, "Meter")..set(`scriniarius:DocumentNumber#number`, $n)));
 			  $document.set(`scriniarius:Document#numbersRead`, true);
+			  $document.set(`scriniarius:Document#values`, [["Invoice total", 312.5, "EUR"], ["Consumption", 2314, "kWh"]].map(v -> new(`scriniarius:DocumentValue`, $document)
+			    ..set(`scriniarius:DocumentValue#definition`, scriniariusValueNamed(scriniariusKindNamed("Invoice"), $v[0]))
+			    ..set(`scriniarius:DocumentValue#number`, $v[1])..set(`scriniarius:DocumentValue#unit`, $v[2])));
 			  $document.set(`scriniarius:Document#amount`, 12.5);
 			  $document.set(`scriniarius:Document#currency`, "EUR");
 			  $document.set(`scriniarius:Document#persons`, scriniariusMembers());
@@ -509,7 +549,7 @@ public class TestDeletedDocuments extends BasicTestCase {
 			} else if (value instanceof Collection<?> values) {
 				List<Object> texts = new ArrayList<>();
 				for (Object element : values) {
-					texts.add(part.getName().equals("numbers") ? snapshot((TLObject) element).toString() : element.toString());
+					texts.add(List.of("numbers", "values").contains(part.getName()) ? snapshot((TLObject) element).toString() : element.toString());
 				}
 				if (!(value instanceof List<?>)) {
 					texts.sort(null);

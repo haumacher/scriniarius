@@ -117,6 +117,11 @@ The language model chooses the kind of a document (invoice, contract, official n
 *Administration - Access control - Kinds*, one for all areas: each kind has a name in English, German or both, an icon, and an
 explanation by which it is chosen. If none fits, the document has no kind.
 
+A kind also names the values its documents state besides date and amount, such as the surrender value of an insurance statement or the net
+pay of a payslip, each with a type and an explanation. The language model reads them together with the kind; what is not in the text of the
+document is left out. They are shown in the document below the dates and can be corrected there. *Read again* fetches them for the documents
+that are there already. The amount of a document is only what is to be paid or was paid.
+
 The documents of a series are called alike: a kind can have a *Title pattern* such as `{kind} {subject} {period} – {correspondent}`, which
 gives "Invoice Web hosting 08/2026 – Example Hosting Ltd.". The language model reads the period and says what the document is about; it is
 told the subjects of the earlier documents of the correspondent for that. Such a title follows when one of these is corrected. A title somebody

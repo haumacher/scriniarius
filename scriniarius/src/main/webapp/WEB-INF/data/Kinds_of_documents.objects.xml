@@ -1,12 +1,24 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
-<!-- The kinds of documents an installation starts with. An older one gets the same from the migrations Kinds_of_documents and Titles_by_pattern. -->
+<!-- The kinds of documents an installation starts with. An older one gets the same from the migrations Kinds_of_documents, Titles_by_pattern and Values_of_kinds. -->
 <objects>
 	<object id="invoice" type="scriniarius:Kind">
 		<attribute name="name" value='#("Rechnung"@de, "Invoice"@en)'/>
 		<attribute name="explanation" value='#("Fordert Geld für eine Lieferung oder Leistung, auch als Jahresabrechnung oder Gutschrift eines Versorgers. Nicht der Bescheid einer Behörde."@de, "Asks for money for goods or a service, also as the annual bill or a credit note of a supplier. Not the notice of an authority."@en)'/>
 		<attribute name="titlePattern" value="{kind} {subject} {period} – {correspondent}"/>
 		<attribute name="icon" value="css:bi bi-receipt"/>
+		<attribute name="values">
+			<object type="scriniarius:KindValue">
+				<attribute name="name" value='#("Rechnungssumme"@de, "Invoice total"@en)'/>
+				<attribute name="explanation" value='#("Die ganze Summe der Rechnung, wenn sie vom zu zahlenden Betrag abweicht, z. B. bei einer Jahresabrechnung vor Abzug der Abschläge."@de, "The whole total of the invoice if it differs from the amount to pay, e.g. of an annual bill before the advance payments are deducted."@en)'/>
+				<attribute name="type"><model-ref name="scriniarius:ValueType#money"/></attribute>
+			</object>
+			<object type="scriniarius:KindValue">
+				<attribute name="name" value='#("Verbrauch"@de, "Consumption"@en)'/>
+				<attribute name="explanation" value='#("Der abgerechnete Verbrauch mit seiner Einheit, z. B. 2314 kWh."@de, "The consumption billed, with its unit, e.g. 2314 kWh."@en)'/>
+				<attribute name="type"><model-ref name="scriniarius:ValueType#number"/></attribute>
+			</object>
+		</attribute>
 	</object>
 	<object id="receipt" type="scriniarius:Kind">
 		<attribute name="name" value='#("Beleg"@de, "Receipt"@en)'/>
@@ -22,30 +34,125 @@
 		<attribute name="name" value='#("Versicherungsschein"@de, "Insurance policy"@en)'/>
 		<attribute name="explanation" value='#("Weist einen Versicherungsvertrag und seine Beiträge aus, auch als Nachtrag bei einer Änderung."@de, "States an insurance contract and its premiums, also as a supplement after a change."@en)'/>
 		<attribute name="icon" value="css:bi bi-shield-check"/>
+		<attribute name="values">
+			<object type="scriniarius:KindValue">
+				<attribute name="name" value='#("Beitrag"@de, "Premium"@en)'/>
+				<attribute name="explanation" value='#("Der Beitrag je Zahlung."@de, "The premium of one payment."@en)'/>
+				<attribute name="type"><model-ref name="scriniarius:ValueType#money"/></attribute>
+			</object>
+			<object type="scriniarius:KindValue">
+				<attribute name="name" value='#("Zahlungsweise"@de, "Payment interval"@en)'/>
+				<attribute name="explanation" value='#("monatlich, vierteljährlich, halbjährlich oder jährlich."@de, "monthly, quarterly, half-yearly or yearly."@en)'/>
+				<attribute name="type"><model-ref name="scriniarius:ValueType#text"/></attribute>
+			</object>
+			<object type="scriniarius:KindValue">
+				<attribute name="name" value='#("Versicherungssumme"@de, "Sum insured"@en)'/>
+				<attribute name="explanation" value='#("Die vereinbarte Versicherungssumme."@de, "The sum insured."@en)'/>
+				<attribute name="type"><model-ref name="scriniarius:ValueType#money"/></attribute>
+			</object>
+			<object type="scriniarius:KindValue">
+				<attribute name="name" value='#("Beginn"@de, "Start"@en)'/>
+				<attribute name="explanation" value='#("Der Beginn der Versicherung."@de, "The start of the insurance."@en)'/>
+				<attribute name="type"><model-ref name="scriniarius:ValueType#date"/></attribute>
+			</object>
+			<object type="scriniarius:KindValue">
+				<attribute name="name" value='#("Ende"@de, "End"@en)'/>
+				<attribute name="explanation" value='#("Das vereinbarte Ende der Versicherung."@de, "The end of the insurance as agreed."@en)'/>
+				<attribute name="type"><model-ref name="scriniarius:ValueType#date"/></attribute>
+			</object>
+		</attribute>
 	</object>
 	<object id="statement" type="scriniarius:Kind">
 		<attribute name="name" value='#("Auszug"@de, "Statement"@en)'/>
 		<attribute name="explanation" value='#("Stand eines Kontos oder Depots zu einem Zeitpunkt. Nicht die Mitteilung zu einer Versicherung."@de, "The state of an account or a portfolio at a point in time. Not the notice on an insurance."@en)'/>
 		<attribute name="titlePattern" value="{kind} {subject} {period} – {correspondent}"/>
 		<attribute name="icon" value="css:bi bi-graph-up"/>
+		<attribute name="values">
+			<object type="scriniarius:KindValue">
+				<attribute name="name" value='#("Guthaben"@de, "Balance"@en)'/>
+				<attribute name="explanation" value='#("Der Stand des Kontos oder der Wert des Depots am Ende des Zeitraums."@de, "The balance of the account or the value of the portfolio at the end of the period."@en)'/>
+				<attribute name="type"><model-ref name="scriniarius:ValueType#money"/></attribute>
+			</object>
+		</attribute>
 	</object>
 	<object id="insurance-statement" type="scriniarius:Kind">
 		<attribute name="name" value='#("Standmitteilung"@de, "Insurance statement"@en)'/>
 		<attribute name="explanation" value='#("Mitteilung zum Stand einer Lebens- oder Rentenversicherung oder einer anderen Altersvorsorge, auch über ihre Kosten."@de, "Notice on the state of a life or pension insurance or another pension plan, also on its costs."@en)'/>
 		<attribute name="titlePattern" value="{kind} {subject} {period} – {correspondent}"/>
 		<attribute name="icon" value="css:bi bi-piggy-bank"/>
+		<attribute name="values">
+			<object type="scriniarius:KindValue">
+				<attribute name="name" value='#("Vertragswert"@de, "Contract value"@en)'/>
+				<attribute name="explanation" value='#("Der aktuelle Wert des Vertrags, z. B. das Fondsguthaben."@de, "The present value of the contract, e.g. of its fund units."@en)'/>
+				<attribute name="type"><model-ref name="scriniarius:ValueType#money"/></attribute>
+			</object>
+			<object type="scriniarius:KindValue">
+				<attribute name="name" value='#("Rückkaufswert"@de, "Surrender value"@en)'/>
+				<attribute name="explanation" value='#("Der garantierte Betrag bei einer Kündigung zum Stichtag."@de, "The guaranteed amount if the contract is cancelled on the reporting date."@en)'/>
+				<attribute name="type"><model-ref name="scriniarius:ValueType#money"/></attribute>
+			</object>
+			<object type="scriniarius:KindValue">
+				<attribute name="name" value='#("Gezahlte Beiträge"@de, "Contributions paid"@en)'/>
+				<attribute name="explanation" value='#("Die Summe aller bisher gezahlten Beiträge."@de, "The sum of all contributions paid so far."@en)'/>
+				<attribute name="type"><model-ref name="scriniarius:ValueType#money"/></attribute>
+			</object>
+			<object type="scriniarius:KindValue">
+				<attribute name="name" value='#("Garantierte Leistung"@de, "Guaranteed benefit"@en)'/>
+				<attribute name="explanation" value='#("Die bisher erreichte garantierte einmalige Zahlung am Ende des Vertrags."@de, "The guaranteed single payment reached so far for the end of the contract."@en)'/>
+				<attribute name="type"><model-ref name="scriniarius:ValueType#money"/></attribute>
+			</object>
+			<object type="scriniarius:KindValue">
+				<attribute name="name" value='#("Leistung im Todesfall"@de, "Death benefit"@en)'/>
+				<attribute name="explanation" value='#("Die gesamte einmalige Zahlung bei Tod zum Stichtag, ohne den Zusatz bei Unfall."@de, "The whole single payment in case of death on the reporting date, without the addition for an accident."@en)'/>
+				<attribute name="type"><model-ref name="scriniarius:ValueType#money"/></attribute>
+			</object>
+			<object type="scriniarius:KindValue">
+				<attribute name="name" value='#("Vertragsende"@de, "End of contract"@en)'/>
+				<attribute name="explanation" value='#("Der Tag, an dem die Versicherung abläuft oder die Rente beginnt."@de, "The day the insurance ends or the pension begins."@en)'/>
+				<attribute name="type"><model-ref name="scriniarius:ValueType#date"/></attribute>
+			</object>
+			<object type="scriniarius:KindValue">
+				<attribute name="name" value='#("Kosten"@de, "Costs"@en)'/>
+				<attribute name="explanation" value='#("Die Kosten des Vertrags im Berichtszeitraum."@de, "The costs of the contract in the period reported."@en)'/>
+				<attribute name="type"><model-ref name="scriniarius:ValueType#money"/></attribute>
+			</object>
+		</attribute>
 	</object>
 	<object id="payslip" type="scriniarius:Kind">
 		<attribute name="name" value='#("Gehaltsabrechnung"@de, "Payslip"@en)'/>
 		<attribute name="explanation" value='#("Abrechnung von Lohn, Gehalt oder Rente für einen Zeitraum."@de, "Statement of wages, salary or pension for a period."@en)'/>
 		<attribute name="titlePattern" value="{kind} {period} – {correspondent}"/>
 		<attribute name="icon" value="css:bi bi-cash-coin"/>
+		<attribute name="values">
+			<object type="scriniarius:KindValue">
+				<attribute name="name" value='#("Brutto"@de, "Gross"@en)'/>
+				<attribute name="explanation" value='#("Das gesamte Brutto des Zeitraums."@de, "The whole gross pay of the period."@en)'/>
+				<attribute name="type"><model-ref name="scriniarius:ValueType#money"/></attribute>
+			</object>
+			<object type="scriniarius:KindValue">
+				<attribute name="name" value='#("Netto"@de, "Net"@en)'/>
+				<attribute name="explanation" value='#("Das Netto des Zeitraums."@de, "The net pay of the period."@en)'/>
+				<attribute name="type"><model-ref name="scriniarius:ValueType#money"/></attribute>
+			</object>
+			<object type="scriniarius:KindValue">
+				<attribute name="name" value='#("Auszahlung"@de, "Paid out"@en)'/>
+				<attribute name="explanation" value='#("Der ausgezahlte Betrag."@de, "The amount paid out."@en)'/>
+				<attribute name="type"><model-ref name="scriniarius:ValueType#money"/></attribute>
+			</object>
+		</attribute>
 	</object>
 	<object id="official-notice" type="scriniarius:Kind">
 		<attribute name="name" value='#("Bescheid"@de, "Official notice"@en)'/>
 		<attribute name="explanation" value='#("Entscheidung einer Behörde oder Gemeinde, etwa über Steuern, Gebühren oder einen Antrag, auch wenn sie Geld fordert."@de, "The decision of an authority or municipality, for example on taxes, fees or an application, also if it asks for money."@en)'/>
 		<attribute name="titlePattern" value="{kind} {subject} {period} – {correspondent}"/>
 		<attribute name="icon" value="css:bi bi-bank"/>
+		<attribute name="values">
+			<object type="scriniarius:KindValue">
+				<attribute name="name" value='#("Festgesetzter Betrag"@de, "Amount assessed"@en)'/>
+				<attribute name="explanation" value='#("Der festgesetzte Betrag, wenn er vom zu zahlenden abweicht, z. B. eine Jahresgebühr vor Abzug der Abschläge."@de, "The amount assessed if it differs from the one to pay, e.g. a yearly fee before the advance payments are deducted."@en)'/>
+				<attribute name="type"><model-ref name="scriniarius:ValueType#money"/></attribute>
+			</object>
+		</attribute>
 	</object>
 	<object id="tax-document" type="scriniarius:Kind">
 		<attribute name="name" value='#("Steuerdokument"@de, "Tax document"@en)'/>

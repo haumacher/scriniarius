@@ -141,6 +141,7 @@ public class TestKindsMigration extends BasicTestCase {
 				DBProperties.getProperty(connection, DBProperties.GLOBAL_PROPERTY, LOADED));
 			assertEquals(List.of(), rows(connection, "SELECT NAME " + ENUMERATION));
 			run(connection, migration("Titles_by_pattern").getProcessors());
+			run(connection, migration("Values_of_kinds").getProcessors());
 			assertEquals("The upgrade of the model finds no difference.", model, model(connection));
 
 			migrate(connection);
@@ -185,6 +186,7 @@ public class TestKindsMigration extends BasicTestCase {
 
 	/** Makes a former database of this one: the kinds are constants again. */
 	private static void former(PooledConnection connection, Map<String, String> names) throws Exception {
+		TestKindValuesMigration.former(connection);
 		StringBuilder create = new StringBuilder("<create-enumeration name=\"scriniarius:DocumentKind\"/>");
 		CONSTANTS.forEach(constant -> create.append("<create-classifier name=\"scriniarius:DocumentKind#" + constant + "\"/>"));
 		run(connection, processors(create.toString()));
@@ -276,12 +278,28 @@ public class TestKindsMigration extends BasicTestCase {
 	static List<String> model(PooledConnection connection) throws SQLException {
 		String model = DBProperties.getProperty(connection, DBProperties.GLOBAL_PROPERTY, DynamicModelService.APPLICATION_MODEL_PROPERTY);
 		String module = model.substring(model.indexOf("<module name=\"scriniarius\">")).replaceAll(" (abstract|final)=\"false\"", "");
-		Matcher types = Pattern.compile("(?s)<(class|enum) name=\"(Kind|DocumentKind|Document)\">.*?</\\1>")
+		Matcher types = Pattern.compile("(?s)<(class|enum) name=\"(Kind|KindValue|ValueType|DocumentKind|Document|DocumentValue)\">.*?</\\1>")
 			.matcher(module.substring(0, module.indexOf("</module>")));
 		// The order of the elements does not matter, and a type without a generalization has TLObject.
 		return types.results().map(MatchResult::group)
 			.map(type -> Stream.of(type.split("(?=<)")).filter(element -> !element.contains("generalization")).sorted().toList().toString())
 			.sorted().toList();
+	}
+
+	interface Check {
+		void run(PooledConnection connection) throws Exception;
+	}
+
+	/** Nothing of what the check does is kept: the other tests need the model. */
+	static void inFormer(Check check) throws Exception {
+		ConnectionPool pool = KBUtils.getConnectionPool(PersistencyLayer.getKnowledgeBase());
+		PooledConnection connection = pool.borrowWriteConnection();
+		try {
+			check.run(connection);
+		} finally {
+			connection.rollback();
+			pool.releaseWriteConnection(connection);
+		}
 	}
 
 	static void execute(PooledConnection connection, String sql) throws SQLException {

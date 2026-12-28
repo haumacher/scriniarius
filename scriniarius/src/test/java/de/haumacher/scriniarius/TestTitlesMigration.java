@@ -12,11 +12,8 @@ import junit.framework.Test;
 import test.com.top_logic.basic.BasicTestCase;
 
 import com.top_logic.basic.config.PolymorphicConfiguration;
-import com.top_logic.basic.sql.ConnectionPool;
 import com.top_logic.basic.sql.PooledConnection;
 import com.top_logic.knowledge.service.HistoryUtils;
-import com.top_logic.knowledge.service.KBUtils;
-import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.service.migration.MigrationProcessor;
 import com.top_logic.model.TLObject;
 
@@ -117,22 +114,6 @@ public class TestTitlesMigration extends BasicTestCase {
 			assertEquals(DELIVERED, rows(connection, PATTERNS));
 			assertEquals(model, model(connection));
 		});
-	}
-
-	private interface Check {
-		void run(PooledConnection connection) throws Exception;
-	}
-
-	/** Nothing of what the check does is kept: the other tests need the model. */
-	private static void inFormer(Check check) throws Exception {
-		ConnectionPool pool = KBUtils.getConnectionPool(PersistencyLayer.getKnowledgeBase());
-		PooledConnection connection = pool.borrowWriteConnection();
-		try {
-			check.run(connection);
-		} finally {
-			connection.rollback();
-			pool.releaseWriteConnection(connection);
-		}
 	}
 
 	/** Makes a former database of this one: the titles are stored as such, and there are no patterns. */

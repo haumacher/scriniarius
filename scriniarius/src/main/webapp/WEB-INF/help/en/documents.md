@@ -93,6 +93,23 @@ meter, the invoice. They are read with the document. *New dossier* and *Assign t
 If a number is missing or was read wrongly, enter it with *Edit*. The filing finds a document by the numbers in this list as well
 as by its text.
 
+## The values of a document
+
+*Values* below the dates lists what the document states besides its amount, such as the contract value and the surrender value of an
+insurance statement. Which values there are depends on its kind; the administrators
+[keep](doc:admin/access-control/kinds#the-values) them. The table stays away if the document has none.
+
+If a value is missing or was read wrongly, press *Edit*:
+
+- **Correct:** press *Detail* at the beginning of its row, enter the number and its unit, the date or the text, whichever belongs to it, and
+  press *OK*.
+- **Add:** press *Add*, choose the *Name* in the new row and go on with *Detail*. Without a kind, there is no name to choose.
+- **Remove:** press *Delete* at the end of its row.
+
+*Save* saves the values with the document.
+
+If you change the kind yourself, the values stay as they are until the document is [read again](doc:filing#reading-again).
+
 ## Editing pages
 
 *Edit pages* in the menu *More* of the document shows small pictures of all its pages. Under each page there are buttons:
@@ -158,7 +175,7 @@ Select a document and press *Restore*. It comes back with its file, its dossiers
 - **You have 90 days.** After that, a deleted document disappears from the list within a week and is gone for good. Your
   administrator can set another period.
 - **What was deleted in one step comes back in one step.** The list says so, for example *With 11 others*.
-- A dossier, a correspondent, a kind or a tag that has been deleted meanwhile is missing. A document without any dossier is in the inbox.
+- A dossier, a correspondent, a kind or a tag that has been deleted meanwhile is missing, and so is a value its kind does not have any more. A document without any dossier is in the inbox.
 - A document that was waiting to be read when it was deleted waits again.
 - If somebody has added the same file again meanwhile, you see the title of that document and cannot restore the old one.
 - If something else was changed in the same step, for example by a script, the document cannot be restored here. Whoever did it can

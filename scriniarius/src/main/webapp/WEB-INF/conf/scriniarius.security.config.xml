@@ -10,7 +10,7 @@
 	The areas themselves are created, changed and deleted by administrators only, who may access all of
 	them, as they may everything.
 
-	The kinds of documents are one list for all areas: every user reads them, administrators keep them.
+	The kinds of documents are one list for all areas: every user reads them and their values, administrators keep them.
 
 	Every user works with the scanners, and sees the accounts and the person contacts, to name the
 	persons a document concerns. The remembered area is the user's own. Nothing is granted
@@ -103,12 +103,25 @@
 						<revoke operation="Create"/>
 						<revoke operation="Delete"/>
 					</class>
+					<class name="scriniarius:KindValue">
+						<access-parent>
+							<container/>
+						</access-parent>
+						<revoke operation="Write"/>
+						<revoke operation="Create"/>
+						<revoke operation="Delete"/>
+					</class>
 					<class name="scriniarius:Mark">
 						<access-parent>
 							<container/>
 						</access-parent>
 					</class>
 					<class name="scriniarius:DocumentNumber">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
+					<class name="scriniarius:DocumentValue">
 						<access-parent>
 							<container/>
 						</access-parent>

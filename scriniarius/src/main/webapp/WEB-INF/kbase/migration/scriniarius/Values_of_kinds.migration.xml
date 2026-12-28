@@ -1,0 +1,434 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	A kind of document can name values, and a document states them. The kinds that came with the application get their
+	values. No document is changed: it gets values when it is read again.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Values_of_kinds"
+		module="scriniarius"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_27736_Upgrade_layout"
+			module="tl-monitoring"
+		/>
+		<dependency name="Ticket_30712_delete_reindexing"
+			module="tl-layout-view"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-auth-pac4j"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-core"
+		/>
+		<dependency name="Remembered_devices"
+			module="scriniarius-remember"
+		/>
+		<dependency name="Files_taken"
+			module="scriniarius-mail"
+		/>
+		<dependency name="Access_of_scanner"
+			module="scriniarius-sftp"
+		/>
+		<dependency name="Ticket_30367_remove_agent_access_tokens"
+			module="tl-layout-view-agent"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-a2a"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-mcp-server"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-views"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-passkey"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-selfservice"
+		/>
+		<dependency name="Titles_by_pattern"
+			module="scriniarius"
+		/>
+	</dependencies>
+	<processors>
+		<create-enumeration name="scriniarius:ValueType"/>
+		<create-classifier name="scriniarius:ValueType#money"/>
+		<create-classifier name="scriniarius:ValueType#number"/>
+		<create-classifier name="scriniarius:ValueType#percentage"/>
+		<create-classifier name="scriniarius:ValueType#date"/>
+		<create-classifier name="scriniarius:ValueType#text"/>
+		<create-class name="scriniarius:KindValue"
+			abstract="false"
+			final="false"
+			without-primary-generalization="true"
+		>
+			<annotations>
+				<main-properties properties="name,type,explanation"/>
+			</annotations>
+		</create-class>
+		<add-class-generalizations name="scriniarius:KindValue">
+			<generalizations>
+				<generalization type="tl.model:TLObject"/>
+			</generalizations>
+		</add-class-generalizations>
+		<create-property name="scriniarius:KindValue#name"
+			mandatory="true"
+			type="tl.model.i18n:I18NString"
+		>
+			<annotations>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.kind.ValueNameCheck"/>
+				</constraints>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:KindValue#explanation"
+			type="tl.model.i18n:I18NString"
+		/>
+		<create-reference name="scriniarius:KindValue#type"
+			mandatory="true"
+			type="scriniarius:ValueType"
+		/>
+		<create-reference name="scriniarius:Kind#values"
+			composite="true"
+			multiple="true"
+			ordered="true"
+			type="scriniarius:KindValue"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.kind.RemovedValues"/>
+				</change-handlers>
+			</annotations>
+		</create-reference>
+		<create-class name="scriniarius:DocumentValue"
+			abstract="false"
+			final="false"
+			without-primary-generalization="true"
+		>
+			<annotations>
+				<main-properties properties="definition,value"/>
+			</annotations>
+		</create-class>
+		<add-class-generalizations name="scriniarius:DocumentValue">
+			<generalizations>
+				<generalization type="tl.model:TLObject"/>
+			</generalizations>
+		</add-class-generalizations>
+		<create-reference name="scriniarius:DocumentValue#definition"
+			deletion-policy="delete-referer"
+			mandatory="true"
+			type="scriniarius:KindValue"
+		>
+			<annotations>
+				<options>
+					<options-by-expression function="self -> $self.container().get(`scriniarius:Document#kind`).get(`scriniarius:Kind#values`)"/>
+				</options>
+			</annotations>
+		</create-reference>
+		<create-property name="scriniarius:DocumentValue#value"
+			type="tl.core:String"
+		>
+			<annotations>
+				<storage-algorithm>
+					<query>
+						<expr>value -> scriniariusValueText($value)</expr>
+					</query>
+				</storage-algorithm>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:DocumentValue#number"
+			type="tl.core:Double"
+		>
+			<annotations>
+				<change-handlers>
+					<handler changed="value -> attribute -> before -> now -> scriniariusValueEntered($value, $attribute)"
+						without-security="true"
+					/>
+				</change-handlers>
+				<dynamic-visibility mode-selector="value -> attribute -> editMode -> scriniariusValueFieldMode($value, $attribute, $editMode)"/>
+				<value-listeners>
+					<listener value-changed="value -> attribute -> before -> now -> scriniariusValueEntered($value, $attribute)"/>
+				</value-listeners>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:DocumentValue#unit"
+			type="tl.core:String"
+		>
+			<annotations>
+				<dynamic-visibility mode-selector="value -> attribute -> editMode -> scriniariusValueFieldMode($value, $attribute, $editMode)"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:DocumentValue#date"
+			type="tl.core:Date"
+		>
+			<annotations>
+				<change-handlers>
+					<handler changed="value -> attribute -> before -> now -> scriniariusValueEntered($value, $attribute)"
+						without-security="true"
+					/>
+				</change-handlers>
+				<dynamic-visibility mode-selector="value -> attribute -> editMode -> scriniariusValueFieldMode($value, $attribute, $editMode)"/>
+				<value-listeners>
+					<listener value-changed="value -> attribute -> before -> now -> scriniariusValueEntered($value, $attribute)"/>
+				</value-listeners>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:DocumentValue#text"
+			type="tl.core:String"
+		>
+			<annotations>
+				<change-handlers>
+					<handler changed="value -> attribute -> before -> now -> scriniariusValueEntered($value, $attribute)"
+						without-security="true"
+					/>
+				</change-handlers>
+				<dynamic-visibility mode-selector="value -> attribute -> editMode -> scriniariusValueFieldMode($value, $attribute, $editMode)"/>
+				<value-listeners>
+					<listener value-changed="value -> attribute -> before -> now -> scriniariusValueEntered($value, $attribute)"/>
+				</value-listeners>
+			</annotations>
+		</create-property>
+		<create-reference name="scriniarius:Document#values"
+			composite="true"
+			multiple="true"
+			ordered="true"
+			type="scriniarius:DocumentValue"
+		>
+			<annotations>
+				<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+				<fulltext-relevant value="false"/>
+			</annotations>
+		</create-reference>
+		<reorder-part name="scriniarius:Document#values"
+			before="filedDossiers"
+		/>
+		<!-- A kind that was renamed or has values is left alone. -->
+		<processor class="de.haumacher.scriniarius.kind.migration.KindValues"
+			reference="scriniarius:Kind#values"
+			type="scriniarius:KindValue"
+			value-types="scriniarius:ValueType"
+		>
+			<kind name="Invoice">
+				<value type="money">
+					<name>
+						<en>Invoice total</en>
+						<de>Rechnungssumme</de>
+					</name>
+					<explanation>
+						<en>The whole total of the invoice if it differs from the amount to pay, e.g. of an annual bill before the advance payments are deducted.</en>
+						<de>Die ganze Summe der Rechnung, wenn sie vom zu zahlenden Betrag abweicht, z. B. bei einer Jahresabrechnung vor Abzug der Abschläge.</de>
+					</explanation>
+				</value>
+				<value type="number">
+					<name>
+						<en>Consumption</en>
+						<de>Verbrauch</de>
+					</name>
+					<explanation>
+						<en>The consumption billed, with its unit, e.g. 2314 kWh.</en>
+						<de>Der abgerechnete Verbrauch mit seiner Einheit, z. B. 2314 kWh.</de>
+					</explanation>
+				</value>
+			</kind>
+			<kind name="Official notice">
+				<value type="money">
+					<name>
+						<en>Amount assessed</en>
+						<de>Festgesetzter Betrag</de>
+					</name>
+					<explanation>
+						<en>The amount assessed if it differs from the one to pay, e.g. a yearly fee before the advance payments are deducted.</en>
+						<de>Der festgesetzte Betrag, wenn er vom zu zahlenden abweicht, z. B. eine Jahresgebühr vor Abzug der Abschläge.</de>
+					</explanation>
+				</value>
+			</kind>
+			<kind name="Statement">
+				<value type="money">
+					<name>
+						<en>Balance</en>
+						<de>Guthaben</de>
+					</name>
+					<explanation>
+						<en>The balance of the account or the value of the portfolio at the end of the period.</en>
+						<de>Der Stand des Kontos oder der Wert des Depots am Ende des Zeitraums.</de>
+					</explanation>
+				</value>
+			</kind>
+			<kind name="Insurance statement">
+				<value type="money">
+					<name>
+						<en>Contract value</en>
+						<de>Vertragswert</de>
+					</name>
+					<explanation>
+						<en>The present value of the contract, e.g. of its fund units.</en>
+						<de>Der aktuelle Wert des Vertrags, z. B. das Fondsguthaben.</de>
+					</explanation>
+				</value>
+				<value type="money">
+					<name>
+						<en>Surrender value</en>
+						<de>Rückkaufswert</de>
+					</name>
+					<explanation>
+						<en>The guaranteed amount if the contract is cancelled on the reporting date.</en>
+						<de>Der garantierte Betrag bei einer Kündigung zum Stichtag.</de>
+					</explanation>
+				</value>
+				<value type="money">
+					<name>
+						<en>Contributions paid</en>
+						<de>Gezahlte Beiträge</de>
+					</name>
+					<explanation>
+						<en>The sum of all contributions paid so far.</en>
+						<de>Die Summe aller bisher gezahlten Beiträge.</de>
+					</explanation>
+				</value>
+				<value type="money">
+					<name>
+						<en>Guaranteed benefit</en>
+						<de>Garantierte Leistung</de>
+					</name>
+					<explanation>
+						<en>The guaranteed single payment reached so far for the end of the contract.</en>
+						<de>Die bisher erreichte garantierte einmalige Zahlung am Ende des Vertrags.</de>
+					</explanation>
+				</value>
+				<value type="money">
+					<name>
+						<en>Death benefit</en>
+						<de>Leistung im Todesfall</de>
+					</name>
+					<explanation>
+						<en>The whole single payment in case of death on the reporting date, without the addition for an accident.</en>
+						<de>Die gesamte einmalige Zahlung bei Tod zum Stichtag, ohne den Zusatz bei Unfall.</de>
+					</explanation>
+				</value>
+				<value type="date">
+					<name>
+						<en>End of contract</en>
+						<de>Vertragsende</de>
+					</name>
+					<explanation>
+						<en>The day the insurance ends or the pension begins.</en>
+						<de>Der Tag, an dem die Versicherung abläuft oder die Rente beginnt.</de>
+					</explanation>
+				</value>
+				<value type="money">
+					<name>
+						<en>Costs</en>
+						<de>Kosten</de>
+					</name>
+					<explanation>
+						<en>The costs of the contract in the period reported.</en>
+						<de>Die Kosten des Vertrags im Berichtszeitraum.</de>
+					</explanation>
+				</value>
+			</kind>
+			<kind name="Insurance policy">
+				<value type="money">
+					<name>
+						<en>Premium</en>
+						<de>Beitrag</de>
+					</name>
+					<explanation>
+						<en>The premium of one payment.</en>
+						<de>Der Beitrag je Zahlung.</de>
+					</explanation>
+				</value>
+				<value type="text">
+					<name>
+						<en>Payment interval</en>
+						<de>Zahlungsweise</de>
+					</name>
+					<explanation>
+						<en>monthly, quarterly, half-yearly or yearly.</en>
+						<de>monatlich, vierteljährlich, halbjährlich oder jährlich.</de>
+					</explanation>
+				</value>
+				<value type="money">
+					<name>
+						<en>Sum insured</en>
+						<de>Versicherungssumme</de>
+					</name>
+					<explanation>
+						<en>The sum insured.</en>
+						<de>Die vereinbarte Versicherungssumme.</de>
+					</explanation>
+				</value>
+				<value type="date">
+					<name>
+						<en>Start</en>
+						<de>Beginn</de>
+					</name>
+					<explanation>
+						<en>The start of the insurance.</en>
+						<de>Der Beginn der Versicherung.</de>
+					</explanation>
+				</value>
+				<value type="date">
+					<name>
+						<en>End</en>
+						<de>Ende</de>
+					</name>
+					<explanation>
+						<en>The end of the insurance as agreed.</en>
+						<de>Das vereinbarte Ende der Versicherung.</de>
+					</explanation>
+				</value>
+			</kind>
+			<kind name="Payslip">
+				<value type="money">
+					<name>
+						<en>Gross</en>
+						<de>Brutto</de>
+					</name>
+					<explanation>
+						<en>The whole gross pay of the period.</en>
+						<de>Das gesamte Brutto des Zeitraums.</de>
+					</explanation>
+				</value>
+				<value type="money">
+					<name>
+						<en>Net</en>
+						<de>Netto</de>
+					</name>
+					<explanation>
+						<en>The net pay of the period.</en>
+						<de>Das Netto des Zeitraums.</de>
+					</explanation>
+				</value>
+				<value type="money">
+					<name>
+						<en>Paid out</en>
+						<de>Auszahlung</de>
+					</name>
+					<explanation>
+						<en>The amount paid out.</en>
+						<de>Der ausgezahlte Betrag.</de>
+					</explanation>
+				</value>
+			</kind>
+		</processor>
+	</processors>
+</migration>

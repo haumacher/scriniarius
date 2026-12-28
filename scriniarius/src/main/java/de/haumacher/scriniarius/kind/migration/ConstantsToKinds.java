@@ -228,7 +228,8 @@ public class ConstantsToKinds extends AbstractConfiguredInstance<ConstantsToKind
 		return result;
 	}
 
-	private void insertTexts(Util util, PooledConnection connection, MOClass texts, BranchIdType kind, TypePart attribute,
+	/** Stores the translations of an attribute the object has none of. */
+	static void insertTexts(Util util, PooledConnection connection, MOClass texts, BranchIdType object, TypePart attribute,
 			ResKey text) throws SQLException {
 		long revision = util.getRevCreate(connection);
 		CompiledStatement insert = query(
@@ -266,7 +267,7 @@ public class ConstantsToKinds extends AbstractConfiguredInstance<ConstantsToKind
 					parameter(DBType.STRING, "lang"),
 					parameter(DBType.CLOB, "text"))))).toSql(connection.getSQLDialect());
 		for (Entry<Locale, String> translation : translations(text).entrySet()) {
-			insert.executeUpdate(connection, kind.getBranch(), util.newID(connection), revision, kind.getTable(), kind.getID(),
+			insert.executeUpdate(connection, object.getBranch(), util.newID(connection), revision, object.getTable(), object.getID(),
 				attribute.getDefinition(), translation.getKey().getLanguage(), translation.getValue());
 		}
 	}

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- The dialog showing one value of a document, in the "value" channel. What is entered is saved with the document. -->
+<view>
+	<channels>
+		<channel name="value"/>
+		<channel name="editing"/>
+	</channels>
+	<window width="560px">
+		<title>
+			<en>Value</en>
+			<de>Wert</de>
+		</title>
+		<form
+			editMode="editing"
+			input="value"
+			mode-switch="false"
+			with-inset="true"
+		>
+			<!-- The form of the document holds the lock. -->
+			<lockHandler class="com.top_logic.base.locking.handler.NoTokenHandling"/>
+			<field attribute="definition"/>
+			<field attribute="number"/>
+			<field attribute="unit"/>
+			<field attribute="date"/>
+			<field attribute="text"/>
+			<commands>
+				<generic-command
+					image="css:bi bi-check-lg"
+					inputs="editing"
+					placement="BUTTON_BAR"
+				>
+					<label>
+						<en>OK</en>
+						<de>OK</de>
+					</label>
+					<executability>
+						<visible-if expr="$editing == true"/>
+					</executability>
+					<store-form-state/>
+					<close-dialog/>
+				</generic-command>
+			</commands>
+		</form>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

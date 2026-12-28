@@ -21,6 +21,7 @@
 			<field attribute="icon"/>
 			<field attribute="explanation"/>
 			<field attribute="titlePattern"/>
+			<field attribute="values"/>
 			<commands>
 				<generic-command
 					image="css:bi bi-check-lg"

@@ -99,6 +99,24 @@ Vertrags, eines Zählers, der Rechnung. Sie werden beim Einlesen erfasst. *Neue 
 Fehlt eine Nummer oder wurde sie falsch gelesen, tragen Sie sie mit *Bearbeiten* ein. Die Ablage findet ein Dokument über die
 Nummern dieser Liste ebenso wie über seinen Text.
 
+## Die Werte eines Dokuments
+
+Unter *Werte*, bei den Terminen, steht, was das Dokument außer seinem Betrag nennt, etwa den Vertragswert und den Rückkaufswert einer
+Standmitteilung. Welche Werte es gibt, hängt von seiner Art ab; die Administratoren
+[bestimmen](doc:admin/access-control/kinds#die-werte) sie. Hat das Dokument keine, fehlt die Tabelle.
+
+Fehlt ein Wert oder wurde er falsch gelesen, drücken Sie *Bearbeiten*:
+
+- **Berichtigen:** Drücken Sie am Anfang seiner Zeile *Detail*, tragen Sie ein, was zu ihm gehört, also die Zahl mit ihrer Einheit, das Datum
+  oder den Text, und drücken Sie *OK*.
+- **Hinzufügen:** Drücken Sie *Hinzufügen*, wählen Sie in der neuen Zeile den *Namen* und fahren Sie mit *Detail* fort. Ohne Art ist kein
+  Name zu wählen.
+- **Entfernen:** Drücken Sie am Ende seiner Zeile *Löschen*.
+
+*Speichern* speichert die Werte mit dem Dokument.
+
+Ändern Sie die Art selbst, bleiben die Werte, wie sie sind, bis das Dokument [erneut gelesen](doc:filing#erneut-lesen) wird.
+
 ## Seiten bearbeiten
 
 *Seiten bearbeiten* im Menü *Mehr* des Dokuments zeigt kleine Bilder aller Seiten. Unter jeder Seite stehen Schaltflächen:
@@ -171,7 +189,7 @@ seinen Schlagwörtern zurück.
 - **Sie haben 90 Tage Zeit.** Danach verschwindet ein gelöschtes Dokument innerhalb einer Woche aus der Liste und ist
   endgültig weg. Ihr Administrator kann eine andere Frist einstellen.
 - **Was in einem Schritt gelöscht wurde, kommt in einem Schritt zurück.** Die Liste sagt das, etwa *Mit 11 weiteren*.
-- Eine Akte, ein Korrespondent, eine Art oder ein Schlagwort, das inzwischen gelöscht wurde, fehlt. Ein Dokument ganz ohne Akte ist im Eingang.
+- Eine Akte, ein Korrespondent, eine Art oder ein Schlagwort, das inzwischen gelöscht wurde, fehlt, ebenso ein Wert, den seine Art nicht mehr hat. Ein Dokument ganz ohne Akte ist im Eingang.
 - Ein Dokument, das beim Löschen noch auf das Lesen gewartet hat, wartet wieder.
 - Hat jemand dieselbe Datei inzwischen wieder hinzugefügt, sehen Sie den Titel jenes Dokuments und können das alte nicht
   wiederherstellen.
