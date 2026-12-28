@@ -7,8 +7,6 @@
 	"Connect ScanMe" shows the code that connects the app ScanMe on a phone or
 	another computer to the inbox of an area in the file access (scriniarius.webdav.config.xml), where it
 	sends its scans as to any WebDAV folder. A user with access to several areas is asked for one first.
-	The folder is named by the identifier of the area, so that the app keeps finding it when the area
-	is renamed.
 
 	"Connect an assistant" asks what an assistant such as Claude Code may do, and shows the command that
 	connects it (scriniarius/connect-assistant.view.xml).
@@ -41,7 +39,7 @@
 						<open-dialog dialog-view="scriniarius/connect-scanme.view.xml"/>
 					</then>
 					<else>
-						<execute-script function="{'folder': objectId(scriniariusArea()) + '/inbox', 'label': 'Scriniarius'}">
+						<execute-script function="scriniariusScanMeInbox(scriniariusArea())">
 							<with-result>
 								<open-dialog
 									bind-input-to="model"

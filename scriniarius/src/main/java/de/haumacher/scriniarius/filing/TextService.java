@@ -18,9 +18,6 @@ import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 import com.top_logic.base.administration.MaintenanceWindowManager;
-import com.top_logic.ai.core.agent.AgentRuntimeService;
-import com.top_logic.ai.core.provider.LLMProviderService;
-import com.top_logic.ai.core.provider.ModelRef;
 import com.top_logic.basic.Logger;
 import com.top_logic.basic.config.InstantiationContext;
 import com.top_logic.basic.config.annotation.Format;
@@ -38,7 +35,6 @@ import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.wrap.person.PersonManager;
 import com.top_logic.model.TLObject;
 import com.top_logic.util.Resources;
-import com.top_logic.util.error.TopLogicException;
 import com.top_logic.util.model.ModelService;
 
 import de.haumacher.scriniarius.pages.PageTexts;
@@ -489,19 +485,7 @@ public class TextService extends ConfiguredManagedClass<TextService.Config> {
 
 	/** Whether no document is read, since there is no language model or it does not answer. */
 	private static boolean isModelSilent() {
-		return root().tValueByName(ReadingService.PROBLEM) != null || !hasModel();
-	}
-
-	/** Whether a language model is set up: one is chosen, and its provider has a key. */
-	private static boolean hasModel() {
-		try {
-			ModelRef model = AgentRuntimeService.getInstance().defaultTarget();
-			LLMProviderService providers = LLMProviderService.getInstance();
-			return providers.isServable(model.model()) && providers.unavailableReason(model) == null;
-		} catch (TopLogicException ex) {
-			// None is set up.
-			return false;
-		}
+		return root().tValueByName(ReadingService.PROBLEM) != null || !FilingFunctions.hasModel();
 	}
 
 	// ---------------------------------------------------------------------------------------------

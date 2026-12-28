@@ -75,6 +75,76 @@
 }]]></implementation>
 					</configured-script>
 
+					<configured-script name="scriniariusUpload">
+						<label>
+							<en>Add an uploaded file as a document</en>
+							<de>Hochgeladene Datei als Dokument hinzufügen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Adds a file the current user uploads (<code>scriniariusAddFile</code>) and answers the document. If the area already has exactly this file, nothing is added, and the user is told which document it is.</p>]]></en>
+							<de><![CDATA[<p>Fügt eine Datei hinzu, die der aktuelle Nutzer hochlädt (<code>scriniariusAddFile</code>), und liefert das Dokument. Hat der Bereich genau diese Datei schon, wird nichts hinzugefügt, und der Nutzer erfährt, welches Dokument es ist.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="area"
+								mandatory="true"
+								type="scriniarius:Area"
+							>
+								<description>
+									<en>The area of the document.</en>
+									<de>Der Bereich des Dokuments.</de>
+								</description>
+							</parameter>
+							<parameter name="dossier"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en>The dossier of that area to put the document into. Without it, the document is in the inbox.</en>
+									<de>Die Akte dieses Bereichs, in die das Dokument gelegt wird. Ohne sie liegt es im Eingang.</de>
+								</description>
+							</parameter>
+							<parameter name="file"
+								mandatory="true"
+								type="tl.core:Binary"
+							>
+								<description>
+									<en>The file.</en>
+									<de>Die Datei.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  existing = scriniariusExisting($area, $file);
+  if($existing != null, throw(#('The area "{0}" already has this file: {1}'@en, 'Der Bereich „{0}“ hat diese Datei schon: {1}'@de).fill(label($area), label($existing))));
+  scriniariusAddFile($area, $dossier, label($file), $file, true);
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusScanMeInbox">
+						<label>
+							<en>Inbox the app ScanMe sends to</en>
+							<de>Eingang, an den die App ScanMe sendet</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>What the dialog connecting an app (<code>webdav/connect.view.xml</code>) opens on, for the inbox of an area: a dictionary with <code>folder</code>, which names the area by its identifier, so that the app keeps finding it when the area is renamed, and <code>label</code>, what the app calls the connection. It names the area only if the user has access to several.</p>]]></en>
+							<de><![CDATA[<p>Womit der Dialog geöffnet wird, der eine App mit dem Eingang eines Bereichs verbindet (<code>webdav/connect.view.xml</code>): ein Wörterbuch mit <code>folder</code>, das den Bereich über seine Kennung benennt, damit die App ihn auch findet, wenn er umbenannt wird, und <code>label</code>, wie die App die Verbindung nennt. Der Bereich steht nur darin, wenn der Nutzer auf mehrere Zugriff hat.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="area"
+								mandatory="true"
+								type="scriniarius:Area"
+							>
+								<description>
+									<en>The area.</en>
+									<de>Der Bereich.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  "folder": objectId($area) + "/inbox",
+  "label": if(scriniariusAreas().size() > 1, "Scriniarius " + $area.get(`scriniarius:Area#name`), "Scriniarius")
+}]]></implementation>
+					</configured-script>
+
 					<configured-script name="scriniariusAreaInUse">
 						<label>
 							<en>What keeps an area from being deleted</en>

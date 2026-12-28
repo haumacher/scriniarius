@@ -216,6 +216,7 @@ public class TestUpload extends BasicTestCase {
 				new ReactWindowRegistry("upload-test"))).withErrorSink(new Messages());
 			context.registerChannel("area", channel("area", area));
 			context.registerChannel("dossier", channel("dossier", dossier));
+			context.registerChannel("empty", channel("empty", null));
 			context.registerChannel("selection", _selection);
 
 			DefaultInstantiationContext problems = new DefaultInstantiationContext(TestUpload.class);

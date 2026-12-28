@@ -11,6 +11,9 @@
 	offered: editing it, exporting its documents and those of its sub-dossiers as ZIP file, deleting it. Its documents,
 	or those of the inbox, can be compared with the marks of the dossiers again, without reading them.
 
+	An empty inbox says that everything is filed or, in an area without any document, how to begin (first-steps.view.xml), which
+	offers the commands for adding documents as buttons then.
+
 	While the page says in the "hasSub" channel that the dossier has sub-dossiers, the "withSub" channel can be
 	switched, which has the page add the documents of the sub-dossiers to "rows". The commands act on the dossier
 	alone all the same.
@@ -40,6 +43,8 @@
 			observed-types="scriniarius:Document,scriniarius:Dossier"
 		/>
 		<channel name="scanning"/>
+		<!-- Whether the page has reading.view.xml above the list, for first-steps.view.xml. -->
+		<channel name="hasReading"/>
 		<derived-channel name="scanner"
 			expr="scanPreferred()"
 			observed-types="scan:ScannerProfile, scan:ScannerPreference"
@@ -47,6 +52,15 @@
 		<derived-channel name="severalScanners"
 			expr="all(`scan:ScannerProfile`).size() > 1"
 			observed-types="scan:ScannerProfile"
+		/>
+		<!--
+			What the inbox shows in place of an empty table: 'filed', or 'start' in an area without documents. An empty list only
+			asks for one document of the area.
+		-->
+		<derived-channel name="empty"
+			expr="if($list != 'inbox' or !$rows.isEmpty(), null, if(scriniariusDocumentCount($area, 1) > 0, 'filed', 'start'))"
+			inputs="rows, list, area"
+			observed-types="scriniarius:Document"
 		/>
 	</channels>
 	<panel
@@ -110,7 +124,7 @@
 			</generic-command>
 			<generic-command key="F2"
 				image="css:bi bi-printer"
-				inputs="scanner, area, dossier"
+				inputs="scanner, area, dossier, empty"
 				placement="TOOLBAR"
 			>
 				<label>
@@ -125,6 +139,9 @@
 				<access>
 					<create type="scriniarius:Document"/>
 				</access>
+				<executability>
+					<visible-if expr="$empty != 'start'"/>
+				</executability>
 				<if test="$scanner == null">
 					<then>
 						<open-dialog dialog-view="scan/scan-with.view.xml">
@@ -198,7 +215,7 @@
 			</generic-command>
 			<generic-command key="Shift+F2"
 				image="css:bi bi-printer-fill"
-				inputs="severalScanners"
+				inputs="severalScanners, empty"
 				placement="TOOLBAR"
 			>
 				<label>
@@ -213,7 +230,7 @@
 					<create type="scriniarius:Document"/>
 				</access>
 				<executability>
-					<visible-if expr="$severalScanners"/>
+					<visible-if expr="$severalScanners and $empty != 'start'"/>
 				</executability>
 				<open-dialog dialog-view="scan/scan-with.view.xml">
 					<bind
@@ -240,7 +257,7 @@
 			</generic-command>
 			<upload-command
 				image="css:bi bi-upload"
-				inputs="area, dossier"
+				inputs="area, dossier, empty"
 				multiple="true"
 				placement="TOOLBAR"
 			>
@@ -251,16 +268,15 @@
 				<access>
 					<create type="scriniarius:Document"/>
 				</access>
+				<executability>
+					<visible-if expr="$empty != 'start'"/>
+				</executability>
 				<with-transaction>
 					<commitMessage>
 						<en>Uploaded document {0}.</en>
 						<de>Dokument {0} hochgeladen.</de>
 					</commitMessage>
-					<execute-script><function><![CDATA[{
-	existing = scriniariusExisting($area, $file);
-	if($existing != null, throw(#('The area "{0}" already has this file: {1}'@en, 'Der Bereich „{0}“ hat diese Datei schon: {1}'@de).fill(label($area), label($existing))));
-	scriniariusAddFile($area, $dossier, label($file), $file, true);
-}]]></function></execute-script>
+					<execute-script function="scriniariusUpload($area, $dossier, $file)"/>
 					<with-result as="document">
 						<write-channel name="selection"/>
 						<write-channel name="opened"/>
@@ -356,31 +372,69 @@ entries: scriniariusDistinctNames($dossier.recursion(d -> $d.get(`scriniarius:Do
 			</generic-command>
 		</commands>
 		<job-status input="scanning"/>
-		<view-ref view="scriniarius/document-table.view.xml">
-			<bind
-				channel="rows"
-				to="rows"
-			/>
-			<bind
-				channel="list"
-				to="list"
-			/>
-			<bind
-				channel="selection"
-				to="selection"
-			/>
-			<bind
-				channel="displayed"
-				to="displayed"
-			/>
-			<bind
-				channel="opened"
-				to="opened"
-			/>
-			<bind
-				channel="inPlace"
-				to="inPlace"
-			/>
-		</view-ref>
+		<switch input="empty">
+			<case test="$empty == 'start'">
+				<view-ref view="scriniarius/first-steps.view.xml">
+					<bind
+						channel="hasReading"
+						to="hasReading"
+					/>
+					<bind
+						channel="area"
+						to="area"
+					/>
+					<bind
+						channel="scanning"
+						to="scanning"
+					/>
+					<bind
+						channel="selection"
+						to="selection"
+					/>
+					<bind
+						channel="opened"
+						to="opened"
+					/>
+				</view-ref>
+			</case>
+			<case test="$empty == 'filed'">
+				<inset>
+					<text>
+						<label>
+							<en>Everything is filed.</en>
+							<de>Alles ist abgelegt.</de>
+						</label>
+					</text>
+				</inset>
+			</case>
+			<default>
+				<view-ref view="scriniarius/document-table.view.xml">
+					<bind
+						channel="rows"
+						to="rows"
+					/>
+					<bind
+						channel="list"
+						to="list"
+					/>
+					<bind
+						channel="selection"
+						to="selection"
+					/>
+					<bind
+						channel="displayed"
+						to="displayed"
+					/>
+					<bind
+						channel="opened"
+						to="opened"
+					/>
+					<bind
+						channel="inPlace"
+						to="inPlace"
+					/>
+				</view-ref>
+			</default>
+		</switch>
 	</panel>
 </view>
