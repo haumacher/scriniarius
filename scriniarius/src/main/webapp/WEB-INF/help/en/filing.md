@@ -28,6 +28,14 @@ A language model reads each new document. From what is written there it takes
 - the amount, the [numbers](doc:documents#the-numbers-of-a-document) and the [dates](doc:dates), such as when a payment is due,
 - the [correspondent](doc:correspondents), that is who sent it, the persons it concerns and [tags](doc:tags).
 
+The date of a document is the day it was issued. If the document does not state it, the filing takes another date from the text that
+tells what time the document belongs to, such as the day of an event or the start of a period. If there is none either, the day
+something is due becomes the date, for example of a notice of a direct debit. The day to cancel by and the day of expiry do not. If
+nothing fits, the document stays without a date.
+
+The text of a PDF file that has text on every page, such as a bill sent by e-mail, is taken from the file exactly as it is; the
+language model only adds what is in its pictures. The text of a scan or a photo is what the language model reads there.
+
 If there is no fitting correspondent or tag yet, a new one is created. Then the document goes into every
 [dossier](doc:dossiers) with a [mark](doc:dossiers#marks) that fits, such as the number of a meter or a contract. Dossiers
 are never created by themselves. The column *Filing* says how far the document is, on a phone the right side of its entry in the
@@ -98,7 +106,8 @@ A document you have assigned yourself stays in all its dossiers, also if you cho
 ## A date could not be read
 
 The document then says *These dates could not be read. Please enter them yourself.* and names them. Enter them with
-*Edit*, then close the message.
+*Edit*, then close the message. If the date of the document itself is among them, the day something is due may stand in its place
+until then.
 
 ## Possible duplicates
 
@@ -138,3 +147,5 @@ that one only.
 *Read again* in the menu *More* of a document has its file read from scratch and then files it. Title, date, kind,
 correspondent, summary, amount and dates are written anew, **also where you have corrected them**. Only if no date is found,
 the one that is there stays. *Notes* and *Paper original* stay.
+
+The text is taken anew, too. Of a PDF file added earlier, you get the exact text that way, if the file has text on every page.
