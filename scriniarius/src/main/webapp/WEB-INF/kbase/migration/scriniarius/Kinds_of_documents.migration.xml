@@ -1,0 +1,302 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The kinds of documents are objects, no constants any more: each document keeps its kind, one of the constant "other"
+	has none. The links are moved before the enumeration is deleted, which the automatic upgrade of the model would do
+	without them.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Kinds_of_documents"
+		module="scriniarius"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_27736_Upgrade_layout"
+			module="tl-monitoring"
+		/>
+		<dependency name="Ticket_30712_delete_reindexing"
+			module="tl-layout-view"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-auth-pac4j"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-core"
+		/>
+		<dependency name="Remembered_devices"
+			module="scriniarius-remember"
+		/>
+		<dependency name="Files_taken"
+			module="scriniarius-mail"
+		/>
+		<dependency name="Access_of_scanner"
+			module="scriniarius-sftp"
+		/>
+		<dependency name="Ticket_30367_remove_agent_access_tokens"
+			module="tl-layout-view-agent"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-a2a"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-mcp-server"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-views"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-passkey"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-selfservice"
+		/>
+		<dependency name="Recipient_of_documents"
+			module="scriniarius"
+		/>
+	</dependencies>
+	<processors>
+		<create-class name="scriniarius:Kind"
+			abstract="false"
+			final="false"
+			without-primary-generalization="true"
+		>
+			<annotations>
+				<dynamic-icon icon-provider="kind -> $kind.get(`scriniarius:Kind#icon`)"/>
+				<instance-presentation icon="css:bi bi-file-earmark"/>
+				<main-properties properties="name,explanation"/>
+			</annotations>
+		</create-class>
+		<add-class-generalizations name="scriniarius:Kind">
+			<generalizations>
+				<generalization type="tl.model:TLObject"/>
+			</generalizations>
+		</add-class-generalizations>
+		<create-property name="scriniarius:Kind#name"
+			mandatory="true"
+			type="tl.model.i18n:I18NString"
+		>
+			<annotations>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.kind.KindNameCheck"/>
+				</constraints>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Kind#explanation"
+			type="tl.model.i18n:I18NString"
+		>
+			<annotations>
+				<multi-line/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Kind#icon"
+			type="tl.core:Icon"
+		/>
+		<processor class="de.haumacher.scriniarius.kind.migration.ConstantsToKinds"
+			enumeration="scriniarius:DocumentKind"
+			reference="scriniarius:Document#kind"
+			type="scriniarius:Kind"
+		>
+			<kind constant="invoice"
+				icon="css:bi bi-receipt"
+			>
+				<name>
+					<en>Invoice</en>
+					<de>Rechnung</de>
+				</name>
+				<explanation>
+					<en>Asks for money for goods or a service, also as the annual bill or a credit note of a supplier. Not the notice of an authority.</en>
+					<de>Fordert Geld für eine Lieferung oder Leistung, auch als Jahresabrechnung oder Gutschrift eines Versorgers. Nicht der Bescheid einer Behörde.</de>
+				</explanation>
+			</kind>
+			<kind constant="receipt"
+				icon="css:bi bi-bag-check"
+			>
+				<name>
+					<en>Receipt</en>
+					<de>Beleg</de>
+				</name>
+				<explanation>
+					<en>Confirms a payment, a purchase or a delivery: till receipt, delivery note, donation receipt.</en>
+					<de>Bestätigt eine Zahlung, einen Kauf oder eine Lieferung: Kassenbon, Quittung, Lieferschein, Spendenquittung.</de>
+				</explanation>
+			</kind>
+			<kind constant="contract"
+				icon="css:bi bi-file-earmark-text"
+			>
+				<name>
+					<en>Contract</en>
+					<de>Vertrag</de>
+				</name>
+				<explanation>
+					<en>An agreement with rights and duties, its terms, its changes and its cancellation. Not the insurance policy.</en>
+					<de>Eine Vereinbarung mit Rechten und Pflichten, ihre Bedingungen, Änderungen und die Kündigung. Nicht der Versicherungsschein.</de>
+				</explanation>
+			</kind>
+			<kind constant="policy"
+				icon="css:bi bi-shield-check"
+			>
+				<name>
+					<en>Insurance policy</en>
+					<de>Versicherungsschein</de>
+				</name>
+				<explanation>
+					<en>States an insurance contract and its premiums, also as a supplement after a change.</en>
+					<de>Weist einen Versicherungsvertrag und seine Beiträge aus, auch als Nachtrag bei einer Änderung.</de>
+				</explanation>
+			</kind>
+			<kind constant="statement"
+				icon="css:bi bi-graph-up"
+			>
+				<name>
+					<en>Statement</en>
+					<de>Auszug</de>
+				</name>
+				<explanation>
+					<en>The state of an account or a portfolio at a point in time. Not the notice on an insurance.</en>
+					<de>Stand eines Kontos oder Depots zu einem Zeitpunkt. Nicht die Mitteilung zu einer Versicherung.</de>
+				</explanation>
+			</kind>
+			<kind icon="css:bi bi-piggy-bank">
+				<name>
+					<en>Insurance statement</en>
+					<de>Standmitteilung</de>
+				</name>
+				<explanation>
+					<en>Notice on the state of a life or pension insurance or another pension plan, also on its costs.</en>
+					<de>Mitteilung zum Stand einer Lebens- oder Rentenversicherung oder einer anderen Altersvorsorge, auch über ihre Kosten.</de>
+				</explanation>
+			</kind>
+			<kind constant="payslip"
+				icon="css:bi bi-cash-coin"
+			>
+				<name>
+					<en>Payslip</en>
+					<de>Gehaltsabrechnung</de>
+				</name>
+				<explanation>
+					<en>Statement of wages, salary or pension for a period.</en>
+					<de>Abrechnung von Lohn, Gehalt oder Rente für einen Zeitraum.</de>
+				</explanation>
+			</kind>
+			<kind icon="css:bi bi-bank">
+				<name>
+					<en>Official notice</en>
+					<de>Bescheid</de>
+				</name>
+				<explanation>
+					<en>The decision of an authority or municipality, for example on taxes, fees or an application, also if it asks for money.</en>
+					<de>Entscheidung einer Behörde oder Gemeinde, etwa über Steuern, Gebühren oder einen Antrag, auch wenn sie Geld fordert.</de>
+				</explanation>
+			</kind>
+			<kind constant="tax"
+				icon="css:bi bi-calculator"
+			>
+				<name>
+					<en>Tax document</en>
+					<de>Steuerdokument</de>
+				</name>
+				<explanation>
+					<en>Papers for the tax return: the return itself, a certificate for the tax office. Not the tax assessment.</en>
+					<de>Unterlagen für die Steuer: Steuererklärung, Bescheinigung für das Finanzamt. Nicht der Steuerbescheid.</de>
+				</explanation>
+			</kind>
+			<kind constant="medical"
+				icon="css:bi bi-heart-pulse"
+			>
+				<name>
+					<en>Medical document</en>
+					<de>Medizinisches Dokument</de>
+				</name>
+				<explanation>
+					<en>Findings, doctor's letter, prescription, proof of vaccination. Not the invoice of a practice.</en>
+					<de>Befund, Arztbrief, Rezept, Impfnachweis. Nicht die Rechnung einer Praxis.</de>
+				</explanation>
+			</kind>
+			<kind constant="certificate"
+				icon="css:bi bi-award"
+			>
+				<name>
+					<en>Certificate</en>
+					<de>Urkunde</de>
+				</name>
+				<explanation>
+					<en>Certifies something for good: birth certificate, school report, certificate, test report.</en>
+					<de>Beurkundet oder bescheinigt etwas auf Dauer: Geburtsurkunde, Zeugnis, Zertifikat, Prüfbericht.</de>
+				</explanation>
+			</kind>
+			<kind constant="identity"
+				icon="css:bi bi-person-vcard"
+			>
+				<name>
+					<en>Identity document</en>
+					<de>Ausweis</de>
+				</name>
+				<explanation>
+					<en>Identity card, passport, driving licence and other identity documents.</en>
+					<de>Personalausweis, Reisepass, Führerschein und andere Ausweise.</de>
+				</explanation>
+			</kind>
+			<kind constant="manual"
+				icon="css:bi bi-book"
+			>
+				<name>
+					<en>Manual</en>
+					<de>Anleitung</de>
+				</name>
+				<explanation>
+					<en>Describes how something is used, assembled or maintained.</en>
+					<de>Beschreibt, wie etwas benutzt, aufgebaut oder gewartet wird.</de>
+				</explanation>
+			</kind>
+			<kind constant="letter"
+				icon="css:bi bi-envelope"
+			>
+				<name>
+					<en>Letter</en>
+					<de>Brief</de>
+				</name>
+				<explanation>
+					<en>A letter that informs, announces, reminds or asks, and belongs to no other kind.</en>
+					<de>Ein Schreiben, das etwas mitteilt, ankündigt, anmahnt oder fragt und zu keiner anderen Art gehört.</de>
+				</explanation>
+			</kind>
+		</processor>
+		<update-reference name="scriniarius:Document#kind"
+			new-type="scriniarius:Kind"
+		/>
+		<add-annotations name="scriniarius:Document#kind">
+			<annotations>
+				<options>
+					<options-by-expression function="self -> all(`scriniarius:Kind`).sort((kind -> label($kind)).comparator())"/>
+				</options>
+			</annotations>
+		</add-annotations>
+		<delete-enumeration name="scriniarius:DocumentKind"/>
+		<add-annotations name="scriniarius:Document">
+			<annotations>
+				<dynamic-icon icon-provider="document -> $document.get(`scriniarius:Document#kind`).get(`scriniarius:Kind#icon`)"/>
+				<instance-presentation icon="css:bi bi-file-earmark"/>
+			</annotations>
+		</add-annotations>
+		<update-tl-properties
+			property="initial-data.Kinds_of_documents.objects.xml"
+			value="loaded"
+		/>
+	</processors>
+</migration>

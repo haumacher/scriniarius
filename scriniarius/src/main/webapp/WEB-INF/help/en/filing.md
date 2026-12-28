@@ -29,6 +29,9 @@ A language model reads each new document. From what is written there it takes
 - the [correspondent](doc:correspondents), that is who sent it, the [recipient](doc:documents#the-recipient-and-the-persons), the
   persons it concerns and [tags](doc:tags).
 
+The kind is one of those the administrators [keep](doc:admin/access-control/kinds), chosen by the explanation of each: an invoice, a
+contract, an official notice. If none fits, the document has no kind. Its icon is that of its kind.
+
 The date of a document is the day it was issued. If the document does not state it, the filing takes another date from the text that
 tells what time the document belongs to, such as the day of an event or the start of a period. If there is none either, the day
 something is due becomes the date, for example of a notice of a direct debit. The day to cancel by and the day of expiry do not. If
@@ -147,7 +150,7 @@ that one only.
 ## Reading again
 
 *Read again* in the menu *More* of a document has its file read from scratch and then files it. Title, date, kind,
-correspondent, recipient, summary, amount and dates are written anew, **also where you have corrected them**. Only if no date is found,
-the one that is there stays. *Notes* and *Paper original* stay.
+correspondent, recipient, summary, amount and dates are written anew, **also where you have corrected them**. If no kind fits,
+the document has none afterwards. Only if no date is found, the one that is there stays. *Notes* and *Paper original* stay.
 
 The text is taken anew, too. Of a PDF file added earlier, you get the exact text that way, if the file has text on every page.

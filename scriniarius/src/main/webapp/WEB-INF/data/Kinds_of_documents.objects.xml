@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- The kinds of documents an installation starts with. An older one gets the same from the migration Kinds_of_documents. -->
+<objects>
+	<object id="invoice" type="scriniarius:Kind">
+		<attribute name="name" value='#("Rechnung"@de, "Invoice"@en)'/>
+		<attribute name="explanation" value='#("Fordert Geld für eine Lieferung oder Leistung, auch als Jahresabrechnung oder Gutschrift eines Versorgers. Nicht der Bescheid einer Behörde."@de, "Asks for money for goods or a service, also as the annual bill or a credit note of a supplier. Not the notice of an authority."@en)'/>
+		<attribute name="icon" value="css:bi bi-receipt"/>
+	</object>
+	<object id="receipt" type="scriniarius:Kind">
+		<attribute name="name" value='#("Beleg"@de, "Receipt"@en)'/>
+		<attribute name="explanation" value='#("Bestätigt eine Zahlung, einen Kauf oder eine Lieferung: Kassenbon, Quittung, Lieferschein, Spendenquittung."@de, "Confirms a payment, a purchase or a delivery: till receipt, delivery note, donation receipt."@en)'/>
+		<attribute name="icon" value="css:bi bi-bag-check"/>
+	</object>
+	<object id="contract" type="scriniarius:Kind">
+		<attribute name="name" value='#("Vertrag"@de, "Contract"@en)'/>
+		<attribute name="explanation" value='#("Eine Vereinbarung mit Rechten und Pflichten, ihre Bedingungen, Änderungen und die Kündigung. Nicht der Versicherungsschein."@de, "An agreement with rights and duties, its terms, its changes and its cancellation. Not the insurance policy."@en)'/>
+		<attribute name="icon" value="css:bi bi-file-earmark-text"/>
+	</object>
+	<object id="insurance-policy" type="scriniarius:Kind">
+		<attribute name="name" value='#("Versicherungsschein"@de, "Insurance policy"@en)'/>
+		<attribute name="explanation" value='#("Weist einen Versicherungsvertrag und seine Beiträge aus, auch als Nachtrag bei einer Änderung."@de, "States an insurance contract and its premiums, also as a supplement after a change."@en)'/>
+		<attribute name="icon" value="css:bi bi-shield-check"/>
+	</object>
+	<object id="statement" type="scriniarius:Kind">
+		<attribute name="name" value='#("Auszug"@de, "Statement"@en)'/>
+		<attribute name="explanation" value='#("Stand eines Kontos oder Depots zu einem Zeitpunkt. Nicht die Mitteilung zu einer Versicherung."@de, "The state of an account or a portfolio at a point in time. Not the notice on an insurance."@en)'/>
+		<attribute name="icon" value="css:bi bi-graph-up"/>
+	</object>
+	<object id="insurance-statement" type="scriniarius:Kind">
+		<attribute name="name" value='#("Standmitteilung"@de, "Insurance statement"@en)'/>
+		<attribute name="explanation" value='#("Mitteilung zum Stand einer Lebens- oder Rentenversicherung oder einer anderen Altersvorsorge, auch über ihre Kosten."@de, "Notice on the state of a life or pension insurance or another pension plan, also on its costs."@en)'/>
+		<attribute name="icon" value="css:bi bi-piggy-bank"/>
+	</object>
+	<object id="payslip" type="scriniarius:Kind">
+		<attribute name="name" value='#("Gehaltsabrechnung"@de, "Payslip"@en)'/>
+		<attribute name="explanation" value='#("Abrechnung von Lohn, Gehalt oder Rente für einen Zeitraum."@de, "Statement of wages, salary or pension for a period."@en)'/>
+		<attribute name="icon" value="css:bi bi-cash-coin"/>
+	</object>
+	<object id="official-notice" type="scriniarius:Kind">
+		<attribute name="name" value='#("Bescheid"@de, "Official notice"@en)'/>
+		<attribute name="explanation" value='#("Entscheidung einer Behörde oder Gemeinde, etwa über Steuern, Gebühren oder einen Antrag, auch wenn sie Geld fordert."@de, "The decision of an authority or municipality, for example on taxes, fees or an application, also if it asks for money."@en)'/>
+		<attribute name="icon" value="css:bi bi-bank"/>
+	</object>
+	<object id="tax-document" type="scriniarius:Kind">
+		<attribute name="name" value='#("Steuerdokument"@de, "Tax document"@en)'/>
+		<attribute name="explanation" value='#("Unterlagen für die Steuer: Steuererklärung, Bescheinigung für das Finanzamt. Nicht der Steuerbescheid."@de, "Papers for the tax return: the return itself, a certificate for the tax office. Not the tax assessment."@en)'/>
+		<attribute name="icon" value="css:bi bi-calculator"/>
+	</object>
+	<object id="medical-document" type="scriniarius:Kind">
+		<attribute name="name" value='#("Medizinisches Dokument"@de, "Medical document"@en)'/>
+		<attribute name="explanation" value='#("Befund, Arztbrief, Rezept, Impfnachweis. Nicht die Rechnung einer Praxis."@de, "Findings, doctor&apos;s letter, prescription, proof of vaccination. Not the invoice of a practice."@en)'/>
+		<attribute name="icon" value="css:bi bi-heart-pulse"/>
+	</object>
+	<object id="certificate" type="scriniarius:Kind">
+		<attribute name="name" value='#("Urkunde"@de, "Certificate"@en)'/>
+		<attribute name="explanation" value='#("Beurkundet oder bescheinigt etwas auf Dauer: Geburtsurkunde, Zeugnis, Zertifikat, Prüfbericht."@de, "Certifies something for good: birth certificate, school report, certificate, test report."@en)'/>
+		<attribute name="icon" value="css:bi bi-award"/>
+	</object>
+	<object id="identity-document" type="scriniarius:Kind">
+		<attribute name="name" value='#("Ausweis"@de, "Identity document"@en)'/>
+		<attribute name="explanation" value='#("Personalausweis, Reisepass, Führerschein und andere Ausweise."@de, "Identity card, passport, driving licence and other identity documents."@en)'/>
+		<attribute name="icon" value="css:bi bi-person-vcard"/>
+	</object>
+	<object id="manual" type="scriniarius:Kind">
+		<attribute name="name" value='#("Anleitung"@de, "Manual"@en)'/>
+		<attribute name="explanation" value='#("Beschreibt, wie etwas benutzt, aufgebaut oder gewartet wird."@de, "Describes how something is used, assembled or maintained."@en)'/>
+		<attribute name="icon" value="css:bi bi-book"/>
+	</object>
+	<object id="letter" type="scriniarius:Kind">
+		<attribute name="name" value='#("Brief"@de, "Letter"@en)'/>
+		<attribute name="explanation" value='#("Ein Schreiben, das etwas mitteilt, ankündigt, anmahnt oder fragt und zu keiner anderen Art gehört."@de, "A letter that informs, announces, reminds or asks, and belongs to no other kind."@en)'/>
+		<attribute name="icon" value="css:bi bi-envelope"/>
+	</object>
+</objects>

@@ -1086,8 +1086,8 @@
 							<de>Dokument beschreiben</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The first step of the filing: lets the language model read the file of a document, without any list of the archive. The result is a dictionary describing the document: its title, date, kind, sender (who it comes from, as written on it) and the address of the sender, recipient (whom it is addressed to, as written on it), amount, currency, numbers, dates, a summary and its text. The text of a PDF file that has text on every page is taken from the file (<code>scriniariusOwnText</code>), and the model only adds what is in the pictures; the text of any other file is copied by the model. <code>unread</code> are the dates that could not be read, each with its <code>name</code> and a <code>text</code>. Nothing is stored; <code>scriniariusAssign</code> decides from this description where the document belongs.</p>]]></en>
-							<de><![CDATA[<p>Der erste Schritt der Ablage: Lässt das Sprachmodell die Datei eines Dokuments lesen, ohne eine Liste aus dem Archiv. Das Ergebnis ist ein Wörterbuch, das das Dokument beschreibt: Titel, Datum, Art, Absender (von wem es kommt, so wie es auf dem Dokument steht) und dessen Anschrift, Empfänger (an wen es gerichtet ist, so wie es auf dem Dokument steht), Betrag, Währung, Nummern, Termine, eine Zusammenfassung und den Text. Der Text einer PDF-Datei, die auf jeder Seite Text hat, wird der Datei entnommen (<code>scriniariusOwnText</code>), und das Modell ergänzt nur, was in den Bildern steht; den Text jeder anderen Datei schreibt das Modell ab. <code>unread</code> sind die Datumsangaben, die sich nicht lesen ließen, jede mit ihrem <code>name</code> und einem <code>text</code>. Gespeichert wird nichts; <code>scriniariusAssign</code> entscheidet anhand dieser Beschreibung, wohin das Dokument gehört.</p>]]></de>
+							<en><![CDATA[<p>The first step of the filing: lets the language model read the file of a document, with no list of the archive but the kinds. The result is a dictionary describing the document: its title, date, kind, sender (who it comes from, as written on it) and the address of the sender, recipient (whom it is addressed to, as written on it), amount, currency, numbers, dates, a summary and its text. The kind is the name of one of the kinds of the archive (<code>scriniarius:Kind</code>), or nothing if none fits. The text of a PDF file that has text on every page is taken from the file (<code>scriniariusOwnText</code>), and the model only adds what is in the pictures; the text of any other file is copied by the model. <code>unread</code> are the dates that could not be read, each with its <code>name</code> and a <code>text</code>. Nothing is stored; <code>scriniariusAssign</code> decides from this description where the document belongs.</p>]]></en>
+							<de><![CDATA[<p>Der erste Schritt der Ablage: Lässt das Sprachmodell die Datei eines Dokuments lesen, mit keiner Liste aus dem Archiv außer den Arten. Das Ergebnis ist ein Wörterbuch, das das Dokument beschreibt: Titel, Datum, Art, Absender (von wem es kommt, so wie es auf dem Dokument steht) und dessen Anschrift, Empfänger (an wen es gerichtet ist, so wie es auf dem Dokument steht), Betrag, Währung, Nummern, Termine, eine Zusammenfassung und den Text. Die Art ist der Name einer der Arten des Archivs (<code>scriniarius:Kind</code>) oder leer, wenn keine passt. Der Text einer PDF-Datei, die auf jeder Seite Text hat, wird der Datei entnommen (<code>scriniariusOwnText</code>), und das Modell ergänzt nur, was in den Bildern steht; den Text jeder anderen Datei schreibt das Modell ab. <code>unread</code> sind die Datumsangaben, die sich nicht lesen ließen, jede mit ihrem <code>name</code> und einem <code>text</code>. Gespeichert wird nichts; <code>scriniariusAssign</code> entscheidet anhand dieser Beschreibung, wohin das Dokument gehört.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -1101,7 +1101,7 @@
 							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
-  /* What cannot be read is no document to describe: the model would make up the title and the kind the schema demands. */
+  /* What cannot be read is no document to describe: the model would make up the title the schema demands. */
   nothingRead = #('The language model found no text on the pages. A scanned document needs a model that reads images.'@en, 'Das Sprachmodell hat auf den Seiten keinen Text gefunden. Ein gescanntes Dokument braucht ein Modell, das Bilder liest.'@de);
   file = $document.get(`scriniarius:Document#file`);
   if(!scriniariusCanRead($document), throw(#('The application cannot read files of this type.'@en, 'Dateien dieses Typs kann die Anwendung nicht lesen.'@de)));
@@ -1112,12 +1112,13 @@
 
   nullable = type -> { "type": [$type, "null"] };
   day = { "type": ["string", "null"], "description": "A date written YYYY-MM-DD." };
-  kinds = ["invoice", "receipt", "contract", "policy", "statement", "payslip", "tax", "medical", "certificate", "identity", "manual", "letter", "other"];
-  properties = {
+  /* In the language of the user, like all lists of the archive. */
+  kinds = all(`scriniarius:Kind`).sort((kind -> label($kind)).comparator());
+  types = {
     "readable": { "type": "boolean", "description": "Whether anything of the content of the document reached you." },
     "title": { "type": "string", "description": "A short title a person would search for, e.g. 'Electricity bill 2026'." },
     "documentDate": { "type": ["string", "null"], "description": "A date written YYYY-MM-DD, or YYYY-MM if the document states no day." },
-    "kind": { "type": "string", "enum": $kinds },
+    "kind": { "type": ["string", "null"], "enum": concat($kinds.map(kind -> label($kind)), [null]) },
     "sender": $nullable("string"),
     "senderAddress": $nullable("string"),
     "recipient": $nullable("string"),
@@ -1131,6 +1132,8 @@
     "summary": { "type": "string" },
     if($ownText == null, "text", "pictureText"): if($ownText == null, { "type": "string" }, $nullable("string"))
   };
+  entries = $types.keySet().toList().filter(entry -> $entry != "kind" || !$kinds.isEmpty());
+  properties = structType($entries).newStruct($entries.map(entry -> $types[$entry]));
   instructions = """Read the attached document and describe it as JSON.
 
 - readable: false if you got nothing of the content of the document, for example only page numbers or a note that the file cannot be read; then the other values do not matter. A picture without text is readable: describe what it shows.
@@ -1144,6 +1147,12 @@
 - numbers: """ + scriniariusNumberRules() + """
 - dueDate: when a payment or an answer is due. cancellationDate: the last day to give notice. expiryDate: when the document loses its validity. keepUntil: the day until which it should be kept for legal or practical reasons, if that is clear.
 - A value the document does not state is null. Do not guess."""
+    + if($kinds.isEmpty(), "", """
+- kind: what the document is, one of the kinds below, by its name exactly as listed. After the name follows what belongs to it. null if none fits.
+""" + $kinds.map(kind -> {
+      explanation = $kind.get(`scriniarius:Kind#explanation`);
+      "  - " + label($kind) + if($explanation == null, "", ": " + regex("\\s+").regexReplace($explanation.localize(), " ").trim());
+    }).join("\n"))
     + "\n\nToday is " + dateFormat("yyyy-MM-dd").format(today()) + ".\n\n"
     /* The last line, so that the beginning is the same for all documents and need not be processed again. */
     + if($ownText == null,
@@ -1205,7 +1214,7 @@
   {
     "title": $described["title"],
     "documentDate": $date("documentDate"),
-    "kind": $described["kind"],
+    "kind": $stated("kind"),
     "sender": $stated("sender"),
     "senderAddress": $stated("senderAddress"),
     "recipient": if($recipient == null || $recipient.length() > 200, null, $recipient),
@@ -1221,6 +1230,32 @@
     "unread": $unread
   };
 }]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusKindNamed">
+						<label>
+							<en>Kind of document with a name</en>
+							<de>Dokumentart mit einem Namen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The kind of document that has the given name in any language, or nothing if there is none. White space around the name and its case do not matter.</p>]]></en>
+							<de><![CDATA[<p>Die Dokumentart, die in irgendeiner Sprache den gegebenen Namen hat, oder nichts, wenn es keine gibt. Leerzeichen am Rand und Groß- und Kleinschreibung spielen keine Rolle.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="name"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The name, e.g. "Invoice" or "Rechnung".</en>
+									<de>Der Name, z. B. „Rechnung“ oder „Invoice“.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[if($name == null, null, all(`scriniarius:Kind`)
+  .filter(kind -> ["en", "de"]
+    .map(language -> $kind.get(`scriniarius:Kind#name`).localize($language).trim().toLowerCase())
+    .containsElement($name.trim().toLowerCase()))
+  .firstElement())]]></implementation>
 					</configured-script>
 
 					<configured-script name="scriniariusNames">
@@ -1765,7 +1800,7 @@
       if($length <= 6000, $content, $content.subString(0, 4000) + "\n[...]\n" + $content.subString($length - 2000))));
   document = "The document to file:\n"
     + "Title: " + $text($description["title"]) + "\n"
-    + "Kind: " + $text($description["kind"]) + "\n"
+    + "Kind: " + if($description["kind"] == null, "none of the known kinds", $description["kind"]) + "\n"
     + "Date: " + $text($description["documentDate"]) + "\n"
     + "Sender: " + $sender + "\n"
     + "Recipient: " + $text($description["recipient"]) + "\n"
@@ -2747,8 +2782,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 							<de>Dokument anhand des gespeicherten Texts zuordnen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The reading of a document that was read before, for <code>scriniariusFile</code>: what is stored of it, with correspondent, tags and persons assigned anew in its area. The file is not read again, and a date or an amount the document does not have is not looked for: a person may have removed it. The recipient is told to the language model, but is not in the result: it stays. A document without a stored text is read (<code>scriniariusRead</code>).</p>]]></en>
-							<de><![CDATA[<p>Die Lesung eines schon gelesenen Dokuments für <code>scriniariusFile</code>: was von ihm gespeichert ist, mit neu zugeordnetem Korrespondenten, Schlagwörtern und Personen in seinem Bereich. Die Datei wird nicht erneut gelesen, und nach einem Datum oder einem Betrag, die dem Dokument fehlen, wird nicht gesucht: Vielleicht hat eine Person sie entfernt. Der Empfänger wird dem Sprachmodell genannt, steht aber nicht im Ergebnis: Er bleibt. Ein Dokument ohne gespeicherten Text wird gelesen (<code>scriniariusRead</code>).</p>]]></de>
+							<en><![CDATA[<p>The reading of a document that was read before, for <code>scriniariusFile</code>: what is stored of it, with correspondent, tags and persons assigned anew in its area. The file is not read again, and a date or an amount the document does not have is not looked for: a person may have removed it. The kind and the recipient are told to the language model, but are not in the result: they stay. A document without a stored text is read (<code>scriniariusRead</code>).</p>]]></en>
+							<de><![CDATA[<p>Die Lesung eines schon gelesenen Dokuments für <code>scriniariusFile</code>: was von ihm gespeichert ist, mit neu zugeordnetem Korrespondenten, Schlagwörtern und Personen in seinem Bereich. Die Datei wird nicht erneut gelesen, und nach einem Datum oder einem Betrag, die dem Dokument fehlen, wird nicht gesucht: Vielleicht hat eine Person sie entfernt. Die Art und der Empfänger werden dem Sprachmodell genannt, stehen aber nicht im Ergebnis: Sie bleiben. Ein Dokument ohne gespeicherten Text wird gelesen (<code>scriniariusRead</code>).</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -2771,7 +2806,7 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
   description = {
     "title": $document.get(`scriniarius:Document#name`),
     "documentDate": $day($document.get(`scriniarius:Document#documentDate`)),
-    "kind": if($kind == null, "other", $kind.get(`tl.model:TLClassifier#name`)),
+    "kind": if($kind == null, null, label($kind)),
     "sender": if($correspondent == null && $invoice != null, parseJson($invoice)["sender"], label($correspondent)),
     "recipient": $document.get(`scriniarius:Document#recipient`),
     "amount": $document.get(`scriniarius:Document#amount`),
@@ -2796,7 +2831,6 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
       "tags": $assignment["tags"],
       "title": $description["title"],
       "documentDate": $description["documentDate"],
-      "kind": $description["kind"],
       "amount": $description["amount"],
       "currency": $description["currency"],
       "dueDate": $description["dueDate"],
@@ -2817,8 +2851,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 							<de>Dokument ablegen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Stores what <code>scriniariusRead</code> found in a document: its describing attributes, its correspondent, its tags, its dossiers and the earlier document it is a duplicate of. If the reading has no date, the document keeps the one it has. A document a person put into a dossier keeps that dossier and gets no further one. Any other document that is a duplicate gets no dossier and stays in the inbox as a possible duplicate, until a person deletes it or decides that it is none; a document that was decided to be none is never taken for one again. A correspondent or a tag is known by its name and by its further names; one that does not exist yet is created in the area of the document. A reading made before the document was moved to another area is not stored, whether it failed or not, since it is about the former area. A reading with the entry <code>error</code> marks the filing of the document as failed with that message.</p>]]></en>
-							<de><![CDATA[<p>Speichert, was <code>scriniariusRead</code> in einem Dokument gefunden hat: seine beschreibenden Attribute, seinen Korrespondenten, seine Schlagwörter, seine Akten und das frühere Dokument, dessen Duplikat es ist. Nennt die Lesung kein Datum, behält das Dokument seines. Ein Dokument, das eine Person in eine Akte gelegt hat, behält diese Akte und bekommt keine weitere. Jedes andere Dokument, das ein Duplikat ist, bekommt keine Akte und bleibt als vermutetes Duplikat im Eingang, bis eine Person es löscht oder entscheidet, dass es keines ist; ein Dokument, für das so entschieden wurde, gilt nie wieder als Duplikat. Ein Korrespondent oder ein Schlagwort ist unter seinem Namen und seinen weiteren Namen bekannt; was es noch nicht gibt, wird im Bereich des Dokuments angelegt. Eine Lesung aus der Zeit, bevor das Dokument in einen anderen Bereich verschoben wurde, wird nicht gespeichert, ob sie gelang oder nicht, denn sie gilt dem bisherigen Bereich. Eine Lesung mit dem Eintrag <code>error</code> markiert die Ablage des Dokuments mit dieser Meldung als fehlgeschlagen.</p>]]></de>
+							<en><![CDATA[<p>Stores what <code>scriniariusRead</code> found in a document: its describing attributes, its correspondent, its tags, its dossiers and the earlier document it is a duplicate of. If the reading has no date, the document keeps the one it has. If it names no kind there is, the document has none afterwards; no kind is created. A document a person put into a dossier keeps that dossier and gets no further one. Any other document that is a duplicate gets no dossier and stays in the inbox as a possible duplicate, until a person deletes it or decides that it is none; a document that was decided to be none is never taken for one again. A correspondent or a tag is known by its name and by its further names; one that does not exist yet is created in the area of the document. A reading made before the document was moved to another area is not stored, whether it failed or not, since it is about the former area. A reading with the entry <code>error</code> marks the filing of the document as failed with that message.</p>]]></en>
+							<de><![CDATA[<p>Speichert, was <code>scriniariusRead</code> in einem Dokument gefunden hat: seine beschreibenden Attribute, seinen Korrespondenten, seine Schlagwörter, seine Akten und das frühere Dokument, dessen Duplikat es ist. Nennt die Lesung kein Datum, behält das Dokument seines. Nennt sie keine vorhandene Art, hat das Dokument danach keine; angelegt wird keine. Ein Dokument, das eine Person in eine Akte gelegt hat, behält diese Akte und bekommt keine weitere. Jedes andere Dokument, das ein Duplikat ist, bekommt keine Akte und bleibt als vermutetes Duplikat im Eingang, bis eine Person es löscht oder entscheidet, dass es keines ist; ein Dokument, für das so entschieden wurde, gilt nie wieder als Duplikat. Ein Korrespondent oder ein Schlagwort ist unter seinem Namen und seinen weiteren Namen bekannt; was es noch nicht gibt, wird im Bereich des Dokuments angelegt. Eine Lesung aus der Zeit, bevor das Dokument in einen anderen Bereich verschoben wurde, wird nicht gespeichert, ob sie gelang oder nicht, denn sie gilt dem bisherigen Bereich. Eine Lesung mit dem Eintrag <code>error</code> markiert die Ablage des Dokuments mit dieser Meldung als fehlgeschlagen.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -2873,7 +2907,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
   other = $day($reading["otherDate"]);
   if($date != null, $document.set(`scriniarius:Document#documentDate`, $date),
     if($other != null && $document.get(`scriniarius:Document#documentDate`) == null, $document.set(`scriniarius:Document#documentDate`, $other)));
-  $document.set(`scriniarius:Document#kind`, resolveModelPart("scriniarius:DocumentKind#" + $reading["kind"]));
+  /* A reading from the stored text has no such entry: the kind stays. */
+  if($reading.keySet().containsElement("kind"), $document.set(`scriniarius:Document#kind`, scriniariusKindNamed($reading["kind"])));
   $document.set(`scriniarius:Document#correspondent`, $correspondent);
   /* A reading from the stored text has no such entry: the recipient stays. */
   if($reading.keySet().containsElement("recipient"), $document.set(`scriniarius:Document#recipient`, $reading["recipient"]));

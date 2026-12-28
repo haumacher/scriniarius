@@ -168,7 +168,7 @@ seinen Schlagwörtern zurück.
 - **Sie haben 90 Tage Zeit.** Danach verschwindet ein gelöschtes Dokument innerhalb einer Woche aus der Liste und ist
   endgültig weg. Ihr Administrator kann eine andere Frist einstellen.
 - **Was in einem Schritt gelöscht wurde, kommt in einem Schritt zurück.** Die Liste sagt das, etwa *Mit 11 weiteren*.
-- Eine Akte, ein Korrespondent oder ein Schlagwort, das inzwischen gelöscht wurde, fehlt. Ein Dokument ganz ohne Akte ist im Eingang.
+- Eine Akte, ein Korrespondent, eine Art oder ein Schlagwort, das inzwischen gelöscht wurde, fehlt. Ein Dokument ganz ohne Akte ist im Eingang.
 - Ein Dokument, das beim Löschen noch auf das Lesen gewartet hat, wartet wieder.
 - Hat jemand dieselbe Datei inzwischen wieder hinzugefügt, sehen Sie den Titel jenes Dokuments und können das alte nicht
   wiederherstellen.

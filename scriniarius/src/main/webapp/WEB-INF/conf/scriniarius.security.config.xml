@@ -10,6 +10,8 @@
 	The areas themselves are created, changed and deleted by administrators only, who may access all of
 	them, as they may everything.
 
+	The kinds of documents are one list for all areas: every user reads them, administrators keep them.
+
 	Every user works with the scanners, and sees the accounts and the person contacts, to name the
 	persons a document concerns. The remembered area is the user's own. Nothing is granted
 	on an SFTP access and on a mailbox, so that administrators only see and change them. A passkey is seen by the user
@@ -96,6 +98,11 @@
 							<target reference="scriniarius:Tag#area"/>
 						</access-parent>
 					</class>
+					<class name="scriniarius:Kind">
+						<revoke operation="Write"/>
+						<revoke operation="Create"/>
+						<revoke operation="Delete"/>
+					</class>
 					<class name="scriniarius:Mark">
 						<access-parent>
 							<container/>
@@ -173,6 +180,13 @@
 						<rule id="scriniarius.UsersOfFileNamings"
 							inherit="true"
 							meta-element="scriniarius:FileNaming"
+							role="SecurityStructure.user"
+						>
+							<group-with-name name="user"/>
+						</rule>
+						<rule id="scriniarius.UsersOfKinds"
+							inherit="true"
+							meta-element="scriniarius:Kind"
 							role="SecurityStructure.user"
 						>
 							<group-with-name name="user"/>

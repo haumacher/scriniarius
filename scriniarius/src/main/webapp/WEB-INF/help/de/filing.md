@@ -17,6 +17,9 @@ Ein Sprachmodell liest jedes neue Dokument. Dem, was darin steht, entnimmt es
 - den [Korrespondenten](doc:correspondents), also von wem es kommt, den
   [Empfänger](doc:documents#der-empfänger-und-die-personen), die Personen, die es betrifft, und [Schlagwörter](doc:tags).
 
+Die Art ist eine von denen, die die Administratoren [pflegen](doc:admin/access-control/kinds), ausgewählt nach ihrer Erläuterung: eine
+Rechnung, ein Vertrag, ein Bescheid. Passt keine, hat das Dokument keine Art. Sein Symbol ist das seiner Art.
+
 Das Datum eines Dokuments ist der Tag, an dem es ausgestellt wurde. Nennt das Dokument ihn nicht, nimmt die Ablage ein anderes Datum aus
 dem Text, das zeigt, in welche Zeit das Dokument gehört, etwa den Tag einer Veranstaltung oder den Beginn eines Zeitraums. Gibt es auch
 das nicht, wird der Tag der Fälligkeit das Datum, zum Beispiel bei der Ankündigung einer Lastschrift. Der letzte Tag für eine Kündigung
@@ -156,7 +159,7 @@ Akte, die nur nach diesem fragt.
 
 Mit *Erneut lesen* im Menü *Mehr* eines Dokuments wird seine Datei ganz neu gelesen und das Dokument danach abgelegt. Titel, Datum,
 Art, Korrespondent, Empfänger, Zusammenfassung, Betrag und Termine werden neu eingetragen, **auch dort, wo Sie sie berichtigt haben**.
-Nur wenn sich kein Datum findet, bleibt das vorhandene. *Notizen* und *Papieroriginal* bleiben.
+Passt keine Art, hat das Dokument danach keine. Nur wenn sich kein Datum findet, bleibt das vorhandene. *Notizen* und *Papieroriginal* bleiben.
 
 Auch der Text wird neu übernommen. So bekommen Sie zu einer früher hinzugefügten PDF-Datei den genauen Text, wenn sie auf jeder Seite
 Text hat.

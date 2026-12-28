@@ -156,7 +156,7 @@ Select a document and press *Restore*. It comes back with its file, its dossiers
 - **You have 90 days.** After that, a deleted document disappears from the list within a week and is gone for good. Your
   administrator can set another period.
 - **What was deleted in one step comes back in one step.** The list says so, for example *With 11 others*.
-- A dossier, a correspondent or a tag that has been deleted meanwhile is missing. A document without any dossier is in the inbox.
+- A dossier, a correspondent, a kind or a tag that has been deleted meanwhile is missing. A document without any dossier is in the inbox.
 - A document that was waiting to be read when it was deleted waits again.
 - If somebody has added the same file again meanwhile, you see the title of that document and cannot restore the old one.
 - If something else was changed in the same step, for example by a script, the document cannot be restored here. Whoever did it can

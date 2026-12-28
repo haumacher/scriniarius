@@ -69,6 +69,7 @@ public class TestFiling extends BasicTestCase {
 		FilingFixture.mark("Home / Energy", "INV-4711", null);
 		FilingFixture.correspondents(List.of("Municipal Utilities Example Town", "Sample Insurance Ltd."));
 		FilingFixture.tags(List.of("energy"));
+		FilingFixture.kinds();
 		FilingFixture.documents(List.of(
 			Map.of("title", "Electricity bill October", "dossiers", List.of("Home / Energy"),
 				"correspondent", "Municipal Utilities Example Town", "tags", List.of("energy"))));
@@ -824,11 +825,11 @@ public class TestFiling extends BasicTestCase {
 		FilingFixture.change(_filer, "doc -> scriniariusFile($doc, scriniariusReadStored($doc))", document);
 
 		assertEquals("Assign and write down, but not describe.", 2, ScriptedProvider.requests().size());
-		assertEquals(List.of("Corrected", "2026-11-27", 84.5, "invoice", "There", "Municipal Utilities Example Town"),
+		assertEquals(List.of("Corrected", "2026-11-27", 84.5, "Invoice", "There", "Municipal Utilities Example Town"),
 			FilingFixture.eval(FilingFixture.root(), """
 				doc -> [$doc.get(`scriniarius:Document#name`),
 				  dateFormat("yyyy-MM-dd").format($doc.get(`scriniarius:Document#documentDate`)),
-				  $doc.get(`scriniarius:Document#amount`), $doc.get(`scriniarius:Document#kind`).get(`tl.model:TLClassifier#name`),
+				  $doc.get(`scriniarius:Document#amount`), label($doc.get(`scriniarius:Document#kind`), "en"),
 				  label($doc.get(`scriniarius:Document#dossiers`).singleElement()),
 				  label($doc.get(`scriniarius:Document#correspondent`))]""", document));
 	}

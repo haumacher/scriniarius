@@ -59,7 +59,7 @@ To change this, choose *File names* in the menu *More* above the dossiers. In th
 | `{date}` | the date of the document |
 | `{title}` | the title |
 | `{correspondent}` | the sender |
-| `{kind}` | the kind, such as "Invoice" |
+| `{kind}` | the [kind](doc:filing#what-happens-by-itself), such as "Invoice", in your language |
 
 What a document does not have is left out: without a date, the file is called `Electricity bill.pdf`. A new file has a
 date if [its name begins with one](doc:adding#a-date-in-the-file-name), otherwise once it has been read. If you save a file under a name that is in the folder already, it replaces the one that is there.

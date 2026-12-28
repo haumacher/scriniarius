@@ -1,14 +1,27 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	Overlay contributing three views to the section "Access control" of the administration (tl-layout-view),
+	Overlay contributing four views to the section "Access control" of the administration (tl-layout-view),
 	after the access tokens: "Scan accesses", what scanners that store their scans over SFTP sign in
 	with, which is there if the application has a port for them (configuration variable %SFTP_PORT%), "Mailboxes",
-	the folders of mailboxes whose attachments become documents, and "Areas", the areas of the archive and who has access to each.
+	the folders of mailboxes whose attachments become documents, "Areas", the areas of the archive and who has access to
+	each, and "Kinds", the kinds of documents.
 -->
 <view xmlns:config="http://www.top-logic.com/ns/config/6.0">
 	<tab-bar config:ref="access-control-views">
 		<tabs>
+			<tab id="kinds"
+				config:operation="add"
+				config:position="after"
+				config:reference="access-tokens"
+			>
+				<label>
+					<en>Kinds</en>
+					<de>Arten</de>
+				</label>
+				<access-control operation="Administration"/>
+				<view-ref view="scriniarius/kinds.view.xml"/>
+			</tab>
 			<tab id="areas"
 				config:operation="add"
 				config:position="after"

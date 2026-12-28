@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- The kinds of documents, one list for all areas, for administrators. -->
+<view help="admin/access-control/kinds">
+	<channels>
+		<channel name="selected"/>
+		<channel name="editing"/>
+	</channels>
+	<adaptive-detail selection="selected">
+		<home-label>
+			<en>Kinds</en>
+			<de>Arten</de>
+		</home-label>
+		<selector size="45">
+			<panel>
+				<title>
+					<en>Kinds</en>
+					<de>Arten</de>
+				</title>
+				<commands>
+					<generic-command
+						image="css:bi bi-plus-lg"
+						placement="TOOLBAR"
+					>
+						<label>
+							<en>New kind</en>
+							<de>Neue Art</de>
+						</label>
+						<create-transient type="scriniarius:Kind">
+							<with-result>
+								<open-dialog
+									bind-input-to="model"
+									close-on-backdrop="false"
+									dialog-view="scriniarius/create-kind.view.xml"
+								>
+									<bind
+										channel="selection"
+										to="selected"
+									/>
+								</open-dialog>
+							</with-result>
+						</create-transient>
+					</generic-command>
+				</commands>
+				<table
+					observed-types="scriniarius:Kind"
+					selection="selected"
+					types="scriniarius:Kind"
+				>
+					<columns>
+						<column attribute="icon"/>
+						<column attribute="name"
+							sort="ASC"
+						/>
+						<column attribute="explanation"/>
+					</columns>
+					<rows>all(`scriniarius:Kind`)</rows>
+				</table>
+			</panel>
+		</selector>
+		<detail>
+			<panel>
+				<title>
+					<en>Kind</en>
+					<de>Art</de>
+				</title>
+				<commands>
+					<generic-command
+						image="css:bi bi-trash"
+						inputs="selected"
+						placement="TOOLBAR"
+					>
+						<label>
+							<en>Delete</en>
+							<de>Löschen</de>
+						</label>
+						<executability>
+							<null-input-disabled/>
+						</executability>
+						<confirm expr="scriniariusDeleteQuestion($selected)"/>
+						<delete-object/>
+						<write-channel
+							clear="true"
+							name="selected"
+						/>
+					</generic-command>
+				</commands>
+				<form
+					editMode="editing"
+					input="selected"
+					with-inset="true"
+				>
+					<field attribute="name"/>
+					<field attribute="icon"/>
+					<field attribute="explanation"/>
+				</form>
+			</panel>
+		</detail>
+	</adaptive-detail>
+</view>
