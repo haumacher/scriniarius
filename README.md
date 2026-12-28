@@ -27,7 +27,8 @@ a contract.
   is none.
 - **Keep matters together.** Dossiers such as "Contracts / Electricity" or "Taxes / 2026" collect what
   belongs together. A document can be in several of them.
-- **Handle many at once.** Select several documents to assign them to a dossier, to tag, move, export or delete them.
+- **Handle many at once.** Select several documents to assign them to a dossier, to tag, move, export or delete them, or to have them
+  read again.
 - **Get a deleted document back.** Whoever has access to the area sees its deleted documents and restores them with
   their files, dossiers and tags.
 - **Not miss a date.** Payments due, notice periods and expiring documents are listed in one place.
@@ -115,6 +116,11 @@ intervals; *Resume* tries at once. Office files are turned into PDF files meanwh
 The language model chooses the kind of a document (invoice, contract, official notice, ...) from a list administrators keep in
 *Administration - Access control - Kinds*, one for all areas: each kind has a name in English, German or both, an icon, and an
 explanation by which it is chosen. If none fits, the document has no kind.
+
+The documents of a series are called alike: a kind can have a *Title pattern* such as `{kind} {subject} {period} – {correspondent}`, which
+gives "Invoice Web hosting 08/2026 – Example Hosting Ltd.". The language model reads the period and says what the document is about; it is
+told the subjects of the earlier documents of the correspondent for that. Such a title follows when one of these is corrected. A title somebody
+has written stays; if it is emptied, the calculated one is back. Without a pattern, the language model gives the title.
 
 The inbox of an area without documents says how to begin, with buttons for scanning, uploading and connecting a phone, and
 whether a language model is missing. Until the area has a dossier, a note there says how to create the first one. With nothing

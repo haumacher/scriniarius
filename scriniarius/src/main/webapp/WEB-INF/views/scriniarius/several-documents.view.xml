@@ -127,6 +127,40 @@
 			</generic-command>
 			<generic-command
 				clique="more"
+				image="css:bi bi-eyeglasses"
+				inputs="documents"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Read again</en>
+					<de>Erneut lesen</de>
+				</label>
+				<executability>
+					<disabled-if expr="if($documents.isEmpty(), #('Select documents of the list.'@en, 'Wählen Sie Dokumente der Liste.'@de), null)"/>
+				</executability>
+				<if test="scriniariusReadAgainEffect($documents)['number'] == 0">
+					<then>
+						<notify
+							expr="scriniariusReadAgainEffect($documents)['message']"
+							kind="warning"
+							stop="true"
+						/>
+					</then>
+				</if>
+				<confirm expr="{ effect = scriniariusReadAgainEffect($documents); #('Documents that are read again: {0}\nTheir title and data are replaced by what is read, also what was entered by hand.'@en, 'Dokumente, die erneut gelesen werden: {0}\nIhr Titel und ihre Daten werden durch das Gelesene ersetzt, auch von Hand Eingetragenes.'@de).fill($effect['number']).localize() + if($effect['message'] == null, '', '\n' + $effect['message']); }"/>
+				<with-transaction>
+					<commitMessage>
+						<en>Had documents read again.</en>
+						<de>Dokumente erneut lesen lassen.</de>
+					</commitMessage>
+					<execute-script function="scriniariusReadAgainAll($documents)"/>
+					<with-result as="result">
+						<notify expr="scriniariusDone(#('Documents that are read again: {0}'@en, 'Dokumente, die erneut gelesen werden: {0}'@de).fill($result['number']), $result)"/>
+					</with-result>
+				</with-transaction>
+			</generic-command>
+			<generic-command
+				clique="more"
 				image="css:bi bi-trash"
 				inputs="documents"
 				placement="TOOLBAR"

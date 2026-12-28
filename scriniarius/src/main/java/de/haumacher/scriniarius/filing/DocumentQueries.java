@@ -7,9 +7,12 @@ import static com.top_logic.knowledge.search.ExpressionFactory.*;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -24,6 +27,7 @@ import com.top_logic.element.meta.MetaElementUtil;
 import com.top_logic.element.meta.kbbased.WrapperMetaAttributeUtil;
 import com.top_logic.knowledge.search.BranchParam;
 import com.top_logic.knowledge.search.Expression;
+import com.top_logic.knowledge.search.OrderSpec;
 import com.top_logic.knowledge.search.RangeParam;
 import com.top_logic.knowledge.search.SetExpression;
 import com.top_logic.knowledge.service.KnowledgeBase;
@@ -66,6 +70,10 @@ public class DocumentQueries extends TLScriptFunctions {
 	private static final String AREA = "area";
 
 	private static final String DOSSIERS = "dossiers";
+
+	private static final String CORRESPONDENT = "correspondent";
+
+	private static final String SUBJECT = "subject";
 
 	private static final String FILING_STATE = "filingState";
 
@@ -182,6 +190,36 @@ public class DocumentQueries extends TLScriptFunctions {
 		Expression any = inLiteralSet(flex(MOPrimitive.STRING, FINGERPRINT), wanted);
 		return documents(area, usesSecurity, filter(allDocuments(), any), List.of(FINGERPRINT),
 			document -> wanted.contains(document.tValueByName(FINGERPRINT)));
+	}
+
+	/**
+	 * What the last documents of a correspondent are about (<code>Document#subject</code>), the most frequent
+	 * subjects first.
+	 *
+	 * @param correspondent
+	 *        The correspondent.
+	 * @param limit
+	 *        How many documents to look at, the ones added last.
+	 * @param except
+	 *        A document whose subject does not count.
+	 */
+	@Label("Subjects of the documents of a correspondent")
+	@SideEffectFree
+	public static List<String> subjects(@Mandatory TLObject correspondent, @Mandatory int limit, TLObject except,
+			@UsesSecurity boolean usesSecurity) {
+		TLObject area = (TLObject) correspondent.tValueByName(AREA);
+		OrderSpec lastAdded = orderDesc(flex(MOPrimitive.LONG, ADDED_BEFORE));
+		List<TLObject> last = knowledgeBase().search(queryResolved(BranchParam.single, RangeParam.head, NO_QUERY_PARAMETERS,
+			intersection(allDocuments(), sources(CORRESPONDENT, correspondent)), lastAdded, TLObject.class),
+			revisionArgs().setStopRow(limit));
+		Map<String, Integer> found = new LinkedHashMap<>();
+		for (TLObject document : visible(last, area, usesSecurity, List.of(CORRESPONDENT, SUBJECT),
+			document -> !document.equals(except) && correspondent.equals(document.tValueByName(CORRESPONDENT)))) {
+			if (document.tValueByName(SUBJECT) instanceof String subject && !subject.isBlank()) {
+				found.merge(subject.strip(), Integer.valueOf(1), Integer::sum);
+			}
+		}
+		return found.entrySet().stream().sorted(Map.Entry.comparingByValue(Comparator.reverseOrder())).map(Map.Entry::getKey).toList();
 	}
 
 	/**

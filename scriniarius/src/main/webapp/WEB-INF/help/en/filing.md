@@ -24,7 +24,8 @@ many wait. If there is no such line, everything is read. You need not keep Scrin
 
 A language model reads each new document. From what is written there it takes
 
-- the title, the date (the first day of the month if the document states only that), the kind and a short summary,
+- the [title](#the-title), the date (the first day of the month if the document states only that), the kind and a short summary,
+- the *Subject*, what the document is about in a few words, and the *Period* it covers,
 - the amount, the [numbers](doc:documents#the-numbers-of-a-document) and the [dates](doc:dates), such as when a payment is due,
 - the [correspondent](doc:correspondents), that is who sent it, the [recipient](doc:documents#the-recipient-and-the-persons), the
   persons it concerns and [tags](doc:tags).
@@ -58,6 +59,20 @@ inbox:
 assign it.
 
 A language model can be wrong. Look over what matters, amounts and dates above all, and correct it with *Edit*.
+
+### The title
+
+The documents of a series are called alike, for example `Invoice Web hosting 08/2026 – Example Hosting Ltd.` The kind of the document says
+how: its [title pattern](doc:admin/access-control/kinds#the-title-pattern) puts the kind, the subject, the period and the correspondent
+together. If the kind has no pattern, or the document no subject the pattern asks for, the language model gives the title.
+
+- **The subject** is the same for all documents of a series, such as *Electricity*, or *Life insurance 12345* for one certain contract. The
+  language model sees the subjects of the earlier documents of the correspondent for this. Of a purchase, the subject is what you have bought.
+- **The title follows.** If you correct the subject, the period, the kind or the correspondent, or somebody changes the pattern, the title
+  changes, too.
+- **A title of your own stays.** Press *Edit* and write it into the field *Title*, or rename the file in the [file manager](doc:file-manager).
+  To get the other one back, empty the field: it shows the title the document has then.
+- **Until it is read,** a document has the title it was added with, such as the name of its file.
 
 ### Values of an electronic invoice
 
@@ -150,7 +165,10 @@ that one only.
 ## Reading again
 
 *Read again* in the menu *More* of a document has its file read from scratch and then files it. Title, date, kind,
-correspondent, recipient, summary, amount and dates are written anew, **also where you have corrected them**. If no kind fits,
+correspondent, subject, period, recipient, summary, amount and dates are written anew, **also where you have corrected them**. If no kind fits,
 the document has none afterwards. Only if no date is found, the one that is there stays. *Notes* and *Paper original* stay.
+
+You can also have [several documents](doc:documents#several-documents-at-once) read again at once, for example to give older ones the titles
+of their series.
 
 The text is taken anew, too. Of a PDF file added earlier, you get the exact text that way, if the file has text on every page.

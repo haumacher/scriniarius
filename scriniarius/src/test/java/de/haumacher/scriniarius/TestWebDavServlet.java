@@ -535,6 +535,53 @@ public class TestWebDavServlet extends BasicTestCase {
 		}
 	}
 
+	/**
+	 * Another date in the name of the file leaves a calculated title a calculated one, also for a period with a "/" and for
+	 * a file the folder shows with a number. Another title is a written one.
+	 */
+	public void testRenameWithCalculatedTitle() throws Exception {
+		HistoryUtils.updateSessionRevision();
+		FilingFixture.clearArchive();
+		FilingFixture.change(FilingFixture.root(), """
+			area -> {
+			  kind = new(`scriniarius:Kind`)..set(`scriniarius:Kind#name`, "Bill"@en)..set(`scriniarius:Kind#titlePattern`, "{kind} {subject} {period}");
+			  [1, 2].foreach(n -> new(`scriniarius:Document`)
+			    ..set(`scriniarius:Document#area`, $area)
+			    ..set(`scriniarius:Document#kind`, $kind)
+			    ..set(`scriniarius:Document#subject`, "Hosting")
+			    ..set(`scriniarius:Document#period`, "08/2026")
+			    ..set(`scriniarius:Document#documentDate`, dateFormat("yyyy-MM-dd").parse("2026-09-01"))
+			    ..set(`scriniarius:Document#file`, binary(name: "a.dwg", data: "Content " + toString($n), contentType: "image/vnd.dwg", encoding: "utf-8"))
+			    ..set(`scriniarius:Document#filingState`, `scriniarius:FilingState#unmatched`));
+			}""", FilingFixture.area());
+
+		rename("2026-09-01 Bill Hosting 08_2026 (2).dwg", "2026-09-02 Bill Hosting 08_2026 (2).dwg");
+		assertCalculated("Bill Hosting 08/2026; 2026-09-01", "Bill Hosting 08/2026; 2026-09-02");
+		rename("2026-09-02 Bill Hosting 08_2026.dwg", "2026-09-03 Bill Hosting 08_2026.dwg");
+		assertCalculated("Bill Hosting 08/2026; 2026-09-01", "Bill Hosting 08/2026; 2026-09-03");
+		rename("2026-09-03 Bill Hosting 08_2026.dwg", "2026-09-04 New.dwg");
+		assertCalculated("Bill Hosting 08/2026; 2026-09-01");
+		assertEquals(List.of("Bill Hosting 08/2026; 2026-09-01", "New; 2026-09-04"), titles("true"));
+	}
+
+	private void rename(String name, String to) throws Exception {
+		// Otherwise a former name works for a while, whatever the file is called.
+		ModuleUtil.INSTANCE.restart(WebDavService.Module.INSTANCE);
+		assertListed(INBOX, encoded(name));
+		assertEquals(201, send(_writeToken, "MOVE", INBOX + "/" + encoded(name),
+			Map.of("Destination", "http://localhost" + INBOX + "/" + encoded(to)), "")._status);
+		HistoryUtils.updateSessionRevision();
+	}
+
+	private void assertCalculated(String... expected) {
+		assertEquals(List.of(expected), titles("$d.get(`scriniarius:Document#writtenTitle`) == null"));
+	}
+
+	private Object titles(String condition) {
+		return FilingFixture.eval(_anna, "all(`scriniarius:Document`).filter(d -> " + condition + ").map(d -> $d.get(`scriniarius:Document#name`) + '; ' + "
+			+ "dateFormat('yyyy-MM-dd').format($d.get(`scriniarius:Document#documentDate`))).toList().sort()");
+	}
+
 	private void assertRenamed(String added, String renamed, String expected) throws Exception {
 		assertRenamed(added, added, renamed, expected);
 	}

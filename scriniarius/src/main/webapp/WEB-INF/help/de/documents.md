@@ -135,7 +135,10 @@ Die Anzahl der gewählten Dokumente und die Befehle dafür stehen neben der List
   Akten herausnehmen*. [Kennzeichen](doc:dossiers#kennzeichen) lernt die Akte hier nicht; das geht mit einem einzelnen Dokument.
 - *Schlagwörter* gibt allen [Schlagwörter](doc:tags) oder nimmt sie ihnen. Ihre übrigen Schlagwörter bleiben.
 - *Als ZIP exportieren* gibt Ihnen eine Datei mit den Dateien aller gewählten Dokumente.
-- *In anderen Bereich verschieben* und *Dokumente löschen* stehen im Menü *Mehr*. Vor dem Löschen werden Sie gefragt und sehen die
+- *Erneut lesen* im Menü *Mehr* lässt ihre Dateien [ganz neu lesen](doc:filing#erneut-lesen). Sie werden vorher gefragt: Titel und Angaben
+  werden ersetzt, auch was Sie selbst eingetragen haben. Dateien, die die Anwendung nicht lesen kann, und Dokumente, die noch gelesen werden,
+  bleiben unberührt.
+- *In anderen Bereich verschieben* und *Dokumente löschen* stehen auch im Menü *Mehr*. Vor dem Löschen werden Sie gefragt und sehen die
   Anzahl. Sie können sie [wiederherstellen](#wiederherstellen), alle auf einmal.
 
 **Bearbeitet wird nur, was die Liste zeigt.** Blendet ein Filter ein gewähltes Dokument aus, bleibt es, wie es ist, und wird nicht

@@ -12,7 +12,8 @@ Navigation. Im besten Fall ist er leer und sagt *Alles ist abgelegt.*: Ein Dokum
 
 Ein Sprachmodell liest jedes neue Dokument. Dem, was darin steht, entnimmt es
 
-- den Titel, das Datum (nennt das Dokument nur den Monat, dessen ersten Tag), die Art und eine kurze Zusammenfassung,
+- den [Titel](#der-titel), das Datum (nennt das Dokument nur den Monat, dessen ersten Tag), die Art und eine kurze Zusammenfassung,
+- den *Gegenstand*, also worum es geht, in wenigen Worten, und den *Zeitraum*, für den es gilt,
 - den Betrag, die [Nummern](doc:documents#die-nummern-eines-dokuments) und die [Termine](doc:dates), etwa wann eine Zahlung fällig ist,
 - den [Korrespondenten](doc:correspondents), also von wem es kommt, den
   [Empfänger](doc:documents#der-empfänger-und-die-personen), die Personen, die es betrifft, und [Schlagwörter](doc:tags).
@@ -48,6 +49,19 @@ gefunden*, bis Sie sie zuordnen.
 
 Ein Sprachmodell kann sich irren. Sehen Sie nach, was wichtig ist, vor allem Beträge und Termine, und berichtigen Sie es mit
 *Bearbeiten*.
+
+### Der Titel
+
+Die Dokumente einer Reihe heißen gleich, zum Beispiel `Rechnung Webhosting 08/2026 – Beispiel Hosting GmbH`. Wie, bestimmt das
+[Titelmuster](doc:admin/access-control/kinds#das-titelmuster) der Art: Es setzt den Titel aus Art, Gegenstand, Zeitraum und
+Korrespondent zusammen. Hat die Art kein Muster, oder fehlt dem Dokument der Gegenstand, nach dem das Muster fragt, gibt das Sprachmodell den Titel.
+
+- **Der Gegenstand** ist für alle Dokumente einer Reihe derselbe, etwa *Strom* oder für einen bestimmten Vertrag *Lebensversicherung 12345*. Das
+  Sprachmodell sieht dafür die Gegenstände der früheren Dokumente des Korrespondenten. Bei einem Kauf ist es das, was Sie gekauft haben.
+- **Der Titel folgt.** Berichtigen Sie Gegenstand, Zeitraum, Art oder Korrespondent oder ändert jemand das Muster, ändert sich auch der Titel.
+- **Ihr eigener Titel bleibt.** Drücken Sie *Bearbeiten* und schreiben Sie ihn in das Feld *Titel*, oder benennen Sie die Datei im
+  [Dateimanager](doc:file-manager) um. Um den anderen zurückzubekommen, leeren Sie das Feld: Es zeigt dann, wie das Dokument heißen wird.
+- **Bis es gelesen ist,** hat ein Dokument den Titel, mit dem es hinzugefügt wurde, etwa den Namen seiner Datei.
 
 ### Werte einer elektronischen Rechnung
 
@@ -158,8 +172,12 @@ Akte, die nur nach diesem fragt.
 ## Erneut lesen
 
 Mit *Erneut lesen* im Menü *Mehr* eines Dokuments wird seine Datei ganz neu gelesen und das Dokument danach abgelegt. Titel, Datum,
-Art, Korrespondent, Empfänger, Zusammenfassung, Betrag und Termine werden neu eingetragen, **auch dort, wo Sie sie berichtigt haben**.
+Art, Korrespondent, Gegenstand, Zeitraum, Empfänger, Zusammenfassung, Betrag und Termine werden neu eingetragen, **auch dort, wo Sie sie
+berichtigt haben**.
 Passt keine Art, hat das Dokument danach keine. Nur wenn sich kein Datum findet, bleibt das vorhandene. *Notizen* und *Papieroriginal* bleiben.
+
+Sie können auch [mehrere Dokumente](doc:documents#mehrere-dokumente-auf-einmal) auf einmal erneut lesen lassen, etwa damit ältere die Titel
+ihrer Reihe bekommen.
 
 Auch der Text wird neu übernommen. So bekommen Sie zu einer früher hinzugefügten PDF-Datei den genauen Text, wenn sie auf jeder Seite
 Text hat.
