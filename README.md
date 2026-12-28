@@ -142,7 +142,7 @@ content has to be what the file claims to be: a `.pdf` that is none is stored li
 Refused are only empty files and what programs leave behind: `.tmp`, `.part`, `.crdownload`, and names that begin with `.` or `~`.
 
 If the name of an added file begins with a date (`2026-12-24 Site plan.dwg`), that is the date of the document, and the rest is its title.
-A date the reading finds in the document wins; if it finds none, the date the document has stays.
+A date the reading finds in the document wins; if it finds none, the date the document has stays. If it has none, its due date becomes its date.
 
 The file access delivers such files with headers that keep scripts in them from running as the user. For mailboxes, an administrator chooses
 which kinds of files are taken (*Files taken*).

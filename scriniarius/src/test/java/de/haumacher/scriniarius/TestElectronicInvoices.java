@@ -56,6 +56,9 @@ public class TestElectronicInvoices extends BasicTestCase {
 	/** Whether the model finds no correspondent, whatever sender it is told. */
 	private boolean _noCorrespondent;
 
+	/** What the model finds in the second step beside correspondent, tags and persons. */
+	private String _found;
+
 	@Override
 	protected void setUp() throws Exception {
 		super.setUp();
@@ -68,6 +71,7 @@ public class TestElectronicInvoices extends BasicTestCase {
 		OfficeSamples.configure("/not/there/soffice", 60_000);
 
 		_noCorrespondent = false;
+		_found = "";
 		_model.clear();
 		_model.putAll(Map.of("title", "\"Read by the model\"", "kind", "\"invoice\"", "sender", "\"Model Ltd.\"",
 			"senderAddress", "\"Model Street 1\\n99999 Modeltown\"", "documentDate", "\"2001-01-01\"", "amount", "1.11",
@@ -433,6 +437,37 @@ public class TestElectronicInvoices extends BasicTestCase {
 		assertFalse(hint, hint.contains("05/06/2026"));
 	}
 
+	/** What the data states is not looked for in the text, only what neither it nor the model has. */
+	public void testMissingInTheData() throws Exception {
+		_model.put("documentDate", "null");
+		_model.put("amount", "null");
+		_model.put("currency", "null");
+		_found = ", \"documentDate\": \"2002-03-04\", \"amount\": 2.22, \"currency\": \"USD\"";
+		assertValues(read(InvoiceSamples.pdf(InvoiceSamples.content(InvoiceSamples.ZUGFERD), "bill.pdf")),
+			"2020-11-21", 571.04, "EUR", "2020-12-12");
+		assertEquals("[]", lookedFor());
+
+		TLObject undated = read(pdf(InvoiceSamples.text(InvoiceSamples.MINIMUM).replace("20261103", "20261199")));
+		assertValues(undated, "2002-03-04", 119.0, "EUR", "2001-02-02");
+		assertEquals("[documentDate]", lookedFor());
+		assertFalse(note(undated), note(undated).contains("Datum"));
+	}
+
+	/** The due date of the data is the date if there is no other. */
+	public void testDueDateOfTheData() throws Exception {
+		_model.put("documentDate", "null");
+		TLObject document = read(pdf(InvoiceSamples.text(InvoiceSamples.ZUGFERD_1).replace("20150305", "20150399")));
+		assertValues(document, "2015-04-04", 59.5, "EUR", "2015-04-04");
+	}
+
+	/** What the last request of the second step asks for beside correspondent, tags and persons. */
+	private static String lookedFor() {
+		List<ProviderRequest> requests = ScriptedProvider.requests();
+		Map<?, ?> schema = requests.get(requests.size() - 1).responseFormat().schema();
+		return ((Map<?, ?>) schema.get("properties")).keySet().stream()
+			.filter(name -> !List.of("correspondent", "tags", "persons").contains(name)).toList().toString();
+	}
+
 	/** The sender in the data is the correspondent, also if the model decides that there is none. */
 	public void testModelNamesNoCorrespondent() throws Exception {
 		_noCorrespondent = true;
@@ -600,7 +635,7 @@ public class TestElectronicInvoices extends BasicTestCase {
 		String messages = request.messages().toString();
 		if (!request.tools().isEmpty()) {
 			String sender = messages.replaceFirst("(?s).*\\nSender: ([^\\n]*)\\n.*", "$1");
-			return "{\"correspondent\": " + (_noCorrespondent ? "null" : "\"" + sender + "\"") + ", \"tags\": [], \"persons\": []}";
+			return "{\"correspondent\": " + (_noCorrespondent ? "null" : "\"" + sender + "\"") + ", \"tags\": [], \"persons\": []" + _found + "}";
 		}
 		int assigned = messages.indexOf("{\"correspondent\": ");
 		if (assigned >= 0) {
