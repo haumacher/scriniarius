@@ -38,13 +38,16 @@ Dazu brauchen Sie ein Token zum Ändern.
 | Ein Dokument in eine Akte kopieren | Es liegt danach in beiden Akten. Es bleibt ein Dokument, es werden nicht zwei. Innerhalb derselben Akte geht das nicht, denn das Archiv hat jedes Dokument nur einmal. |
 | Ein Dokument umbenennen | Sein Titel ändert sich, und [sein Datum](#umbenennen), wenn der neue Name mit einem anderen beginnt. Ein Name mit anderer Endung, etwa `.bak` statt `.pdf`, [ändert nichts](#temporäre-dateien-und-sicherungskopien). |
 | Einen Ordner anlegen oder umbenennen | Sie legen eine Akte an oder benennen sie um. |
-| Ein Dokument löschen | Liegt es noch in anderen Akten, verlässt es nur diese. In seiner letzten Akte oder in *Eingang* wird es gelöscht. In der Anwendung können Sie es [wiederherstellen](doc:documents#wiederherstellen). |
+| Ein Dokument löschen | Liegt es noch in anderen Akten, verlässt es nur diese. In seiner letzten Akte oder in *Eingang* wird es gelöscht. In der Anwendung können Sie es 90 Tage lang [wiederherstellen](doc:documents#wiederherstellen), danach ist es endgültig gelöscht. |
 | Einen Ordner löschen | Das geht nur bei einer leeren Akte. |
 
 Von einer Word-Datei, anderen [Office- und Textdateien](doc:adding#office--und-textdateien) und einer [XRechnung](doc:adding#elektronische-rechnungen) sehen Sie die PDF-Datei, die daraus
 gemacht wurde. Bis es sie gibt, und wenn sich keine machen ließ, sehen Sie das Original. Speichern Sie eine solche Datei erneut unter
 ihrem alten Namen, ersetzt die neue Datei das Original, und das Dokument wird neu gelesen. Eine PDF-Datei an ihrer Stelle entfernt
 das Original.
+
+Am frühen Sonntagmorgen um drei Uhr ist die Anwendung ein paar Minuten nicht erreichbar. Bekommen Sie dann einen Fehler, versuchen
+Sie es etwas später noch einmal. Ihr Administrator kann eine andere Zeit gewählt haben.
 
 In einen anderen Bereich lässt sich hier nichts verschieben. Nehmen Sie dafür *In anderen Bereich verschieben* am
 [Dokument](doc:areas#ein-dokument-verschieben).

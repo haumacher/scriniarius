@@ -34,6 +34,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpServletResponseWrapper;
 
+import com.top_logic.base.administration.MaintenanceWindowManager;
 import com.top_logic.base.accesscontrol.AuthorizationUtil;
 import com.top_logic.basic.Logger;
 import com.top_logic.basic.io.binary.BinaryData;
@@ -122,6 +123,9 @@ public class WebDavServlet extends HttpServlet {
 
 	/** How often a change is tried again that was overtaken by one within the application. */
 	private static final int MAX_CONFLICTS = 5;
+
+	/** After what time a client may try again what is not served in the maintenance window. */
+	private static final int RETRY_SECONDS = 120;
 
 	private static final DateTimeFormatter HTTP_DATE =
 		DateTimeFormatter.RFC_1123_DATE_TIME.withZone(ZoneOffset.UTC).withLocale(Locale.ENGLISH);
@@ -1122,6 +1126,11 @@ public class WebDavServlet extends HttpServlet {
 		WebDavService service = WebDavService.getInstance();
 		if (service == null) {
 			resp.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE, message(I18NConstants.ERROR_OFF));
+			return;
+		}
+		if (MaintenanceWindowManager.isMaintenanceActive()) {
+			resp.setIntHeader("Retry-After", RETRY_SECONDS);
+			resp.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE, message(I18NConstants.ERROR_MAINTENANCE));
 			return;
 		}
 		if (ThreadContextManager.getInteraction() != null) {

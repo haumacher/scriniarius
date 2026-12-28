@@ -28,6 +28,7 @@ import java.util.stream.Stream;
 
 import jakarta.servlet.http.HttpServletResponse;
 
+import com.top_logic.base.administration.MaintenanceWindowManager;
 import com.top_logic.basic.IdentifierUtil;
 import com.top_logic.basic.Logger;
 import com.top_logic.basic.TLID;
@@ -117,8 +118,15 @@ import de.haumacher.scriniarius.webdav.TemporaryFiles.Vacancy;
  * An object deleted while the account has such files in the folder is deleted a minute later, unless
  * something is stored under its name. All of this is forgotten with a restart.
  * </p>
+ *
+ * <p>
+ * While the application is in the maintenance window, nothing is served and nothing changed: the client is told to
+ * try again.
+ * </p>
  */
 @ServiceDependencies({
+	// Active as long as this service: when both are stopped in the maintenance window, nothing is stored in between.
+	MaintenanceWindowManager.Module.class,
 	ModelService.Module.class,
 	PersistencyLayer.Module.class,
 	AccessTokenPermissions.Module.class,
@@ -188,6 +196,9 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		/** @see #getContent() */
 		String CONTENT = "content";
 
+		/** @see #getModified() */
+		String MODIFIED = "modified";
+
 		/**
 		 * The ways a file manager proves which account it acts for, by a name of its own each.
 		 * Without an entry, the endpoint serves nobody.
@@ -242,6 +253,15 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		 */
 		@Name("content-version")
 		Expr getContentVersion();
+
+		/**
+		 * When the content of a file was last changed: a TL-Script function <code>node -&gt; ...</code>
+		 * resulting in the time for the given object. A file manager compares it to find out
+		 * whether a file has changed. Without it, the last change of the object is taken. That one moves
+		 * whenever the history of the application is compacted, and all older files look changed.
+		 */
+		@Name(MODIFIED)
+		Expr getModified();
 
 		/**
 		 * What becomes of a file put into a folder: a TL-Script function
@@ -402,17 +422,20 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 
 		private final BinaryData _content;
 
+		private final Date _contentChanged;
+
 		private final List<String> _path;
 
 		private final String _key;
 
 		private final Supplier<String> _contentVersion;
 
-		Node(Object model, String name, BinaryData content, List<String> path, String key,
+		Node(Object model, String name, BinaryData content, Date contentChanged, List<String> path, String key,
 				Supplier<String> contentVersion) {
 			_model = model;
 			_name = name;
 			_content = content;
+			_contentChanged = contentChanged;
 			_path = path;
 			_key = key;
 			_contentVersion = contentVersion;
@@ -467,9 +490,13 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		}
 
 		/**
-		 * When the object of the node was last changed, <code>null</code> if that is not known.
+		 * When the content of the node was last changed as the application says, else when its object was,
+		 * <code>null</code> if that is not known.
 		 */
 		public Date getModified() {
+			if (_contentChanged != null) {
+				return _contentChanged;
+			}
 			if (_model instanceof TLObject object && !object.tTransient()) {
 				return new Date(HistoryUtils.getLastUpdate(object.tHandle()).getDate());
 			}
@@ -478,14 +505,15 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 
 		/**
 		 * A value that changes with the content of a file, see {@link Config#getContentVersion()};
-		 * where that says nothing, whenever the object of the node changes. <code>null</code> if there
+		 * where that says nothing, whenever {@link #getModified()} changes. <code>null</code> if there
 		 * is none.
 		 */
 		public String getVersion() {
 			String version = _contentVersion.get();
 			if (_model instanceof TLObject object && !object.tTransient()) {
 				return IdentifierUtil.toExternalForm(object.tIdLocal()) + '-'
-					+ (version == null ? String.valueOf(object.tHandle().getLastUpdate()) : version);
+					+ (version != null ? version
+						: String.valueOf(_contentChanged == null ? object.tHandle().getLastUpdate() : _contentChanged.getTime()));
 			}
 			return version;
 		}
@@ -502,6 +530,8 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	private volatile QueryExecutor _content;
 
 	private volatile QueryExecutor _contentVersion;
+
+	private volatile QueryExecutor _modified;
 
 	private final Map<String, QueryExecutor> _changes = new ConcurrentHashMap<>();
 
@@ -605,7 +635,7 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 	 * The top folder.
 	 */
 	public Node root() {
-		return new Node(null, "", null, List.of(), "", () -> null);
+		return new Node(null, "", null, null, List.of(), "", () -> null);
 	}
 
 	/**
@@ -683,7 +713,8 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		String key = model instanceof TLObject object && !object.tTransient()
 			? '#' + IdentifierUtil.toExternalForm(object.tIdLocal())
 			: folder.getKey() + '/' + (model instanceof Map<?, ?> dictionary && dictionary.get("id") != null ? dictionary.get("id") : name);
-		return new Node(model, name, content, append(folder.getPath(), name), key, () -> contentVersion(model));
+		return new Node(model, name, content, content == null ? null : modified(model), append(folder.getPath(), name), key,
+			() -> contentVersion(model));
 	}
 
 	private Node placeholder(Node folder, Place place) {
@@ -692,14 +723,14 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 			return null;
 		}
 		return new Node(PLACEHOLDER, place.name(),
-			BinaryDataFactory.createBinaryData(new byte[0], "application/octet-stream", place.name()),
+			BinaryDataFactory.createBinaryData(new byte[0], "application/octet-stream", place.name()), null,
 			append(folder.getPath(), place.name()), nameKey(place), () -> "empty-" + created);
 	}
 
 	private static Node temporary(Node folder, Entry entry) {
 		String name = entry.place().name();
 		return new Node(entry, name,
-			BinaryDataFactory.createBinaryData(entry.content().file().toFile(), contentType(name), name),
+			BinaryDataFactory.createBinaryData(entry.content().file().toFile(), contentType(name), name), null,
 			append(folder.getPath(), name), temporaryKey(entry.place()), entry::version);
 	}
 
@@ -873,8 +904,8 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 			}
 		}
 		for (List<Integer> group : sameName.values()) {
-			group.sort(Comparator.comparingLong((Integer n) -> age(models.get(n.intValue())))
-				.thenComparing(Comparator.naturalOrder()));
+			group.sort(Comparator.comparing((Integer n) -> age(models.get(n.intValue())),
+				Comparator.nullsFirst(Comparator.naturalOrder())).thenComparing(Comparator.naturalOrder()));
 			for (int position = 1; position < group.size(); position++) {
 				int n = group.get(position).intValue();
 				names.set(n, withSuffix(names.get(n), String.valueOf(position + 1), contents.get(n) != null));
@@ -1087,6 +1118,9 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		if (script == null || arguments[0] == null && !"create-file".equals(name) && !"create-folder".equals(name)) {
 			throw new Refusal(HttpServletResponse.SC_FORBIDDEN, I18NConstants.ERROR_NOT_CHANGEABLE);
 		}
+		if (MaintenanceWindowManager.isMaintenanceActive()) {
+			throw new Refusal(HttpServletResponse.SC_SERVICE_UNAVAILABLE, I18NConstants.ERROR_MAINTENANCE, false, null);
+		}
 		QueryExecutor executor = _changes.computeIfAbsent(name, any -> QueryExecutor.compile(script));
 		try (Transaction tx = PersistencyLayer.getKnowledgeBase().beginTransaction(message)) {
 			Object result = executor.execute(arguments);
@@ -1294,6 +1328,10 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 
 	/** Removes what was held long enough, and deletes the objects nothing has taken the place of. */
 	synchronized void expire() {
+		if (MaintenanceWindowManager.isMaintenanceActive()) {
+			// Nothing is deleted now. If the application is started anew meanwhile, what was put aside stays.
+			return;
+		}
 		// Whatever is thrown: an exception leaving this method would end the timer for good.
 		try {
 			long now = now();
@@ -1371,9 +1409,18 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		return hasExtension(name, extension) ? name.substring(0, name.length() - extension.length()) : name;
 	}
 
-	/** A number that is smaller the earlier the object was created; 0 for what is no object. */
-	private static long age(Object model) {
-		return model instanceof TLObject object && !object.tTransient() ? object.tHandle().getCreateCommitNumber() : 0;
+	/**
+	 * The identifier of an object, which is smaller the earlier the object was created; <code>null</code> for what is
+	 * no object. The revision that created it does not tell: after a compaction of the history, all older objects have
+	 * the same.
+	 */
+	private static TLID age(Object model) {
+		return model instanceof TLObject object && !object.tTransient() ? object.tIdLocal() : null;
+	}
+
+	private Date modified(Object model) {
+		QueryExecutor script = modifiedScript();
+		return script != null && script.execute(model) instanceof Date time ? time : null;
 	}
 
 	private String nameOf(Object model) {
@@ -1486,6 +1533,14 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		QueryExecutor result = _contentVersion;
 		if (result == null && getConfig().getContentVersion() != null) {
 			_contentVersion = result = QueryExecutor.compile(getConfig().getContentVersion());
+		}
+		return result;
+	}
+
+	private QueryExecutor modifiedScript() {
+		QueryExecutor result = _modified;
+		if (result == null && getConfig().getModified() != null) {
+			_modified = result = QueryExecutor.compile(getConfig().getModified());
 		}
 		return result;
 	}

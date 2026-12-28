@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	Every document has the time it was added and the time it got its file as values of its own, since discarding
+	the history changes the revisions that have told them.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Times_of_documents"
+		module="scriniarius"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_27736_Upgrade_layout"
+			module="tl-monitoring"
+		/>
+		<dependency name="Ticket_30712_delete_reindexing"
+			module="tl-layout-view"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-auth-pac4j"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-core"
+		/>
+		<dependency name="Mailboxes"
+			module="scriniarius-mail"
+		/>
+		<dependency name="Access_of_scanner"
+			module="scriniarius-sftp"
+		/>
+		<dependency name="Remembered_devices"
+			module="scriniarius-remember"
+		/>
+		<dependency name="Ticket_30367_remove_agent_access_tokens"
+			module="tl-layout-view-agent"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-a2a"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-mcp-server"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-views"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-passkey"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-selfservice"
+		/>
+		<dependency name="Deleted_documents"
+			module="scriniarius"
+		/>
+	</dependencies>
+	<processors>
+		<create-property name="scriniarius:Document#fileChanged"
+			type="tl.core:DateTime"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<!-- A new document gets both times. -->
+		<remove-annotations name="scriniarius:Document">
+			<annotation class="com.top_logic.model.annotate.TLLifecycleHandlers"/>
+		</remove-annotations>
+		<add-annotations name="scriniarius:Document">
+			<annotations>
+				<lifecycle-handlers>
+					<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+					<handler class="de.haumacher.scriniarius.deleted.DeletionKeeper"/>
+					<script>
+						<created><![CDATA[document -> if($document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`,
+  if(scriniariusCanRead($document), $document.set(`scriniarius:Document#queuedAt`, now()), scriniariusStoreUnread($document)))]]></created>
+					</script>
+					<script>
+						<created><![CDATA[document -> if($document.get(`scriniarius:Document#addedBefore`) == null, {
+  file = $document.get(`scriniarius:Document#file`);
+  if($file != null, scriniariusCheckFile($file));
+  $document.set(`scriniarius:Document#addedBefore`, now());
+  scriniariusFileChanged($document);
+})]]></created>
+					</script>
+				</lifecycle-handlers>
+			</annotations>
+		</add-annotations>
+	</processors>
+	<startup-actions>
+		<!--
+			When a file was replaced is not known. The last change of the document is what the file managers have been
+			told so far.
+		-->
+		<migration-script>
+			<script><![CDATA[all(`scriniarius:Document`).foreach(document -> {
+  if($document.get(`scriniarius:Document#fileChanged`) == null,
+    $document.set(`scriniarius:Document#fileChanged`, $document.modifiedRevision().get(`tl.core:Revision#date`)));
+  if($document.get(`scriniarius:Document#addedBefore`) == null,
+    $document.set(`scriniarius:Document#addedBefore`, $document.createRevision().get(`tl.core:Revision#date`)));
+})]]></script>
+		</migration-script>
+	</startup-actions>
+</migration>

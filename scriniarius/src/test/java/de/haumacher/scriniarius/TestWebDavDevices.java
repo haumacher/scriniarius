@@ -30,6 +30,7 @@ import test.com.top_logic.basic.BasicTestCase;
 
 import com.top_logic.ai.core.provider.ScriptedModel.Reply;
 import com.top_logic.ai.core.provider.ScriptedProvider;
+import com.top_logic.base.administration.MaintenanceWindowManager;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.basic.module.ModuleUtil;
@@ -788,6 +789,24 @@ public class TestWebDavDevices extends BasicTestCase {
 		// Knowing it, it can save, and its temporary file is there still.
 		assertStatus(204, transfer("MOVE", HOUSE + TEMPORARY, HOUSE + FILE));
 		assertDocument(NEW, "House", "Tax");
+	}
+
+	/** What waits for its deletion is not deleted while the application is maintained, and can still be saved afterwards. */
+	public void testMaintenanceWhilePutAside() throws Exception {
+		assertStatus(201, put(HOUSE + TEMPORARY, NEW));
+		assertStatus(204, send("DELETE", HOUSE + FILE, Map.of(), ""));
+		MaintenanceWindowManager.getInstance().enterMaintenanceWindow();
+		try {
+			WebDavTime.passAndClean(MINUTE);
+			assertStatus(503, transfer("MOVE", HOUSE + TEMPORARY, HOUSE + FILE));
+			assertDocument(OLD, "House");
+		} finally {
+			MaintenanceWindowManager.getInstance().leaveMaintenanceWindow();
+		}
+		assertTrue(transfer("MOVE", HOUSE + TEMPORARY, HOUSE + FILE)._status < 300);
+		assertDocument(NEW, "House");
+		WebDavTime.passAndClean(MINUTE);
+		assertDocument(NEW, "House");
 	}
 
 	/** Saving twice in the same way, with the backup of the first time still there. */

@@ -113,7 +113,7 @@ public final class ProgramDirectory implements AutoCloseable {
 	 *        After how many milliseconds the program is ended.
 	 * @return With what the program has ended; nothing, if it took too long.
 	 * @throws InterruptedException
-	 *         If the thread is interrupted.
+	 *         If the thread is interrupted, or its programs are ended ({@link ProgramThread#endPrograms()}).
 	 */
 	public OptionalInt run(List<String> command, Map<String, String> environment, long maxFileSize, long maxMemory,
 			long timeLimit) throws IOException, InterruptedException {
@@ -134,11 +134,15 @@ public final class ProgramDirectory implements AutoCloseable {
 		variables.put("LANG", "C.UTF-8");
 		variables.putAll(environment);
 
+		ProgramThread.check();
 		Process process = builder.start();
 		try {
-			return process.waitFor(timeLimit, TimeUnit.MILLISECONDS) ? OptionalInt.of(process.exitValue())
-				: OptionalInt.empty();
+			ProgramThread.waitsFor(process);
+			boolean done = process.waitFor(timeLimit, TimeUnit.MILLISECONDS);
+			ProgramThread.check();
+			return done ? OptionalInt.of(process.exitValue()) : OptionalInt.empty();
 		} finally {
+			ProgramThread.waitsFor(null);
 			end(process);
 		}
 	}

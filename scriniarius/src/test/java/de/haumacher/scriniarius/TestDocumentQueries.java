@@ -338,8 +338,11 @@ public class TestDocumentQueries extends BasicTestCase {
 
 	// Helpers
 
-	/** Makes everything that was committed so far two years older. */
+	/** Makes everything that was committed so far two years older, the time the documents were added included. */
 	private static void twoYearsAgo() throws SQLException {
+		FilingFixture.change(FilingFixture.root(), """
+			all(`scriniarius:Document`).foreach(d -> $d.set(`scriniarius:Document#addedBefore`,
+			  $d.get(`scriniarius:Document#addedBefore`).toSystemCalendar().withYearAdded(-2).toDate()))""");
 		long present = HistoryUtils.getLastRevision().getCommitNumber();
 		ConnectionPool pool = ConnectionPoolRegistry.getDefaultConnectionPool();
 		PooledConnection connection = pool.borrowWriteConnection();

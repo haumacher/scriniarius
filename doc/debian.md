@@ -532,10 +532,75 @@ as failed or not at all.
 
 ### Files the engine deletes
 
-The engine deletes files in `var/blobs` that no revision of the database refers to, every night. The files of
-documents are not among them, not even those of deleted documents. For the others, the package has set the time a
-file is left alone at least to 30 days (`grace-period` of the task `BlobGarbageCollectionTask`), longer than
-the nightly backups are kept. If you keep more of them, raise it as well.
+The engine deletes files in `var/blobs` that no revision of the database refers to, every night at 2:30. The file of
+a document that was replaced or deleted is one of them as soon as the [history](#history) of that time is
+discarded. The package has set the time a file is left alone after it was written to 30 days (`grace-period` of the task
+`BlobGarbageCollectionTask`), longer than the nightly backups are kept. If you keep more of them, raise it as well.
+
+## History
+
+Every change leaves the former state in the database: the file that was replaced, the document that was deleted. The task
+*History* of the scheduler discards what is older than 90 days, every Sunday at 3:00. Former content is
+therefore gone after 97 days at the latest, and its file in `var/blobs` one night later. What is there now stays, and so do all
+changes of the last 90 days. A deleted document leaves the list "Deleted documents" when it can no longer be restored.
+
+**The first run after the upgrade discards everything older than 90 days**, however many years that is.
+
+One thing is not discarded: the engine records every answer of the language model, with the text of the document it has read, and
+keeps it in *Administration › AI › Activity* for good. [In an urgent case](#in-an-urgent-case) tells how to delete these.
+
+- *Administration › System › Services*, service *Task scheduler*, task *History*, has the period (`retention-period`) and the
+  schedule. The task is switched off with *Deactivate* in *Administration › System › Scheduler*, which also shows
+  its runs and starts it by hand.
+- **Keep the history longer than the backups, or a restored backup may lack files.** 90 days are far more than the seven
+  nights the package keeps.
+- While the task runs, Scriniarius is in the maintenance window. Everybody is signed out. The file access, SFTP, the mailboxes and
+  the inbox folder take nothing: a file manager or a scanner gets an error and can send the file again, mails and files in
+  the folder stay where they are. Afterwards Scriniarius restarts its services by itself, and a document that was being read is
+  read again.
+- If Scriniarius does not run on Sunday at 3:00, that week is skipped, and the next run discards the more. On a machine that is
+  off at that time, choose another one.
+- A run takes seconds: 8 in all, 2 of them for discarding, with a database of 1.2 GB with 6300 documents, five former files
+  of most of them, on a desktop computer. Announcing it to those who are signed in takes 20 seconds more.
+- The scheduler asks the task to stop after 20 minutes. That is harmless: the task runs to its end, and the services are
+  restarted.
+- **`h2.mv.db` does not get smaller by itself.** What was discarded leaves room in it that is used again. To make the file smaller, take
+  a compact copy, as each archive of the [backup](#backups) has one: start the task *Backup* by hand, take the app
+  away, and put the `h2.mv.db` of this archive in place as in [Going back to a backup](#going-back-to-a-backup). What
+  has changed after the archive was written is lost, so enter the maintenance window before. In the case above, 1.2 GB became
+  0.2 GB. The files in `var/blobs` free their space as soon as they are deleted.
+- The nightly backup must be finished by 3:00: the restart ends one that still runs, and that night has none.
+
+### In an urgent case
+
+A password was leaked, or somebody's documents have to be erased at once. The present files and documents have to be replaced
+or deleted first. Then, as an administrator:
+
+1. Delete what the language model has read. The engine records each of its answers, with the text of the document, and shows
+   them in *Administration › AI › Activity*. They are not part of the documents, and nothing deletes them by itself. In
+   *Administration › Development › Script console*, enter this and press *Apply*:
+
+   ```
+   all(`tl.ai.execution:AgentSession`)
+     .filter(s -> $s.get(`tl.ai.execution:AgentSession#title`).stringStartsWith("ai.chat"))
+     .foreach(s -> aiSessionDelete($s))
+   ```
+
+   Conversations with Albert are not among them. Whoever had one about the document deletes it in the list of conversations.
+2. Enter the maintenance window in *Administration › System › Maintenance mode*.
+3. Choose *Compact history* in *Administration › System › Database*, enter the present time or a later one, and press *Compact*.
+   **Nothing that was deleted or replaced before can be restored any more, in any area.** Closing the report restarts
+   the services and signs everybody out, you too. Sign in again.
+4. The titles of the deleted documents are now off the list, but still in the history. Repeat step 3 to discard them, too.
+   Then leave the maintenance window.
+5. Files written in the last 30 days are still in `var/blobs`. To delete them, set `grace-period` of the task
+   `BlobGarbageCollectionTask` to `1h` (service *Task scheduler*), start the task by hand in *Administration › System ›
+   Scheduler*, at the earliest an hour after the file was written, and set the period back to `30d`.
+6. The archives in `var/backup` and the copies the host has made still have the former content. Delete them. Those you keep
+   may no longer be restored completely, so start the task *Backup* by hand afterwards.
+7. Remains of deleted content may still be in unused parts of `h2.mv.db` and in the search index until they are written over.
+   To remove them, too, put the `h2.mv.db` of the new archive in place as described [above](#history), and delete
+   `var/tl-search` while the app is away. Scriniarius builds the index anew.
 
 ## Removing
 

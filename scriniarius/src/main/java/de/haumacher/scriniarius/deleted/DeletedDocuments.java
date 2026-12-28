@@ -27,6 +27,7 @@ import com.top_logic.knowledge.search.Expression;
 import com.top_logic.knowledge.search.RangeParam;
 import com.top_logic.knowledge.search.SetExpression;
 import com.top_logic.knowledge.service.BasicTypes;
+import com.top_logic.knowledge.service.HistoryUtils;
 import com.top_logic.knowledge.service.KnowledgeBase;
 import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.service.db2.DBKnowledgeAssociation;
@@ -85,11 +86,12 @@ public class DeletedDocuments extends TLScriptFunctions {
 		.thenComparing(entry -> String.valueOf(entry.tValueByName(NAME)));
 
 	/**
-	 * The documents of an area that were deleted, the last one first.
+	 * The documents of an area that were deleted and can be restored, the last one first.
 	 *
 	 * <p>
-	 * The answer is a list of transient objects of the type <code>scriniarius:DeletedDocument</code>. It is empty if
-	 * the current user has no access to the area.
+	 * A document whose deletion is older than the history of the application is not among them. The answer is a list of
+	 * transient objects of the type <code>scriniarius:DeletedDocument</code>. It is empty if the current user has no access
+	 * to the area.
 	 * </p>
 	 *
 	 * @param area
@@ -104,7 +106,7 @@ public class DeletedDocuments extends TLScriptFunctions {
 			return List.of();
 		}
 		List<TLObject> entries = knowledgeBase().search(
-			queryResolved(BranchParam.single, RangeParam.head, NO_QUERY_PARAMETERS, intersection(allEntries(), inArea(area)),
+			queryResolved(BranchParam.single, RangeParam.head, NO_QUERY_PARAMETERS, intersection(restorable(), inArea(area)),
 				orderDesc(createRevision()), TLObject.class),
 			revisionArgs().setStopRow(limit)).stream().filter(TLObject::tValid).toList();
 		Map<Long, Integer> numbers = numbers(entries);
@@ -171,7 +173,7 @@ public class DeletedDocuments extends TLScriptFunctions {
 		}
 		KnowledgeObject handle = knowledgeBase().getKnowledgeObject(table().getName(), IdentifierUtil.fromExternalForm(id));
 		TLObject entry = handle == null ? null : handle.getWrapper();
-		if (entry == null || entry.tType() != type()
+		if (entry == null || entry.tType() != type() || revision(entry).longValue() <= oldestRevision()
 			|| !mayAccess((TLObject) entry.tValueByName(AREA), SimpleBoundCommandGroup.READ)) {
 			return null;
 		}
@@ -210,6 +212,26 @@ public class DeletedDocuments extends TLScriptFunctions {
 			}
 		}
 		return result;
+	}
+
+	/** The entries whose documents cannot be restored any more. */
+	static List<TLObject> lost() {
+		return knowledgeBase()
+			.search(queryResolved(filter(allEntries(), le(createRevision(), literal(Long.valueOf(oldestRevision())))), TLObject.class))
+			.stream().filter(TLObject::tValid).toList();
+	}
+
+	/** The entries whose change can still be reverted: the state before it is known. */
+	private static SetExpression restorable() {
+		return filter(allEntries(), gt(createRevision(), literal(Long.valueOf(oldestRevision()))));
+	}
+
+	/**
+	 * The oldest revision that is left. When the history is discarded up to a revision, that one stays, and whatever
+	 * was created before is from then on created by it.
+	 */
+	private static long oldestRevision() {
+		return HistoryUtils.getHistoryManager().getFirstRevision();
 	}
 
 	private static SetExpression allEntries() {

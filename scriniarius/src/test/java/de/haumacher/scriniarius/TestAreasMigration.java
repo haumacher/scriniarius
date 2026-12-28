@@ -4,7 +4,9 @@
 package de.haumacher.scriniarius;
 
 import java.io.File;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -116,6 +118,15 @@ public class TestAreasMigration extends BasicTestCase {
 		for (Object document : objects("Document")) {
 			FilingFixture.nameAccount((TLObject) document, account);
 		}
+		String times = "all(`scriniarius:Document`).toList().sort((d -> $d.get(`scriniarius:Document#name`)).comparator())"
+			+ ".flatMap(d -> [$d.get(`scriniarius:Document#addedBefore`), $d.get(`scriniarius:Document#fileChanged`)])";
+		FilingFixture.changeInFormerVersion("""
+			all(`scriniarius:Document`).foreach(d -> {
+			  $d.set(`scriniarius:Document#addedBefore`, null);
+			  $d.set(`scriniarius:Document#fileChanged`, null);
+			})""");
+		assertEquals(Arrays.asList(null, null, null, null), FilingFixture.eval(FilingFixture.root(), times));
+		Date added = new Date(HistoryUtils.getCreateRevision(((TLObject) objects("Document").iterator().next()).tHandle()).getDate());
 		assertEquals("There is no area.", List.of(), List.copyOf(objects("Area")));
 		assertEquals("The documents name the account.", Set.of(account), persons());
 
@@ -125,6 +136,10 @@ public class TestAreasMigration extends BasicTestCase {
 			FilingFixture.eval(FilingFixture.root(), AREAS));
 		assertEquals(Set.of(FilingFixture.eval(FilingFixture.root(), "account -> $account.get(`tl.accounts:Person#contact`)", account)),
 			persons());
+
+		List<?> known = (List<?>) FilingFixture.eval(FilingFixture.root(), times);
+		assertEquals("Both have been created at once.", List.of(added, added), List.of(known.get(0), known.get(2)));
+		assertTrue("Changed since then, by the above.", ((Date) known.get(1)).after(added));
 
 		long revision = lastRevision();
 		FilingFixture.startupActions();

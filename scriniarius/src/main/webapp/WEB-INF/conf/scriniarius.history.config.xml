@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	How long the history is kept.
+
+	Every change leaves the former state in the database: the file that was replaced, the document that was deleted.
+	The task "History" of the scheduler discards what is older than 90 days, once a week. It is the task of the
+	engine as it is: everything before one point in time becomes a single state, which stays as it was, and so does
+	all that came after it. The engine then deletes, every night, the files nothing refers to any more.
+
+	Meanwhile, the application is in the maintenance window. The sessions end; the file access, SFTP, the mailboxes
+	and the folders on the server take nothing, and the reading rests (BackgroundLoop). Afterwards, the engine restarts
+	the persistency layer and with it all services of the application, and leaves the maintenance window. A document
+	that was being read is read again.
+
+	An administrator can do the same by hand, up to any time (doc/debian.md, "History"). In both cases EntryCleanup removes
+	the deleted documents that cannot be restored any more from their list, once the services run again.
+
+	What was created or changed before the cut is created and changed at the cut from then on. So nothing in the
+	application may take the time or the order of such things from a revision: a document has them as values of its
+	own (Document#addedBefore, Document#fileChanged).
+
+	The period and the time of the task are changed in the application, at the service "Scheduler". Keep the history longer
+	than the backups: an archive refers to files that are no longer there otherwise.
+-->
+<application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<services>
+		<config service-class="com.top_logic.basic.module.ModuleSystem">
+			<instance>
+				<modules>
+					<module key="de.haumacher.scriniarius.deleted.EntryCleanup$Module" value="true"/>
+				</modules>
+			</instance>
+		</config>
+
+		<config service-class="de.haumacher.scriniarius.deleted.EntryCleanup">
+			<instance class="de.haumacher.scriniarius.deleted.EntryCleanup"/>
+		</config>
+
+		<config service-class="com.top_logic.util.sched.Scheduler">
+			<instance>
+				<tasks>
+					<task class="com.top_logic.knowledge.service.compact.CompactHistoryTask"
+						name="History"
+						retention-period="90d"
+					>
+						<schedules>
+							<weekly
+								day-of-week="Sunday"
+								time-of-day="03:00"
+							/>
+						</schedules>
+					</task>
+				</tasks>
+			</instance>
+		</config>
+	</services>
+</application>

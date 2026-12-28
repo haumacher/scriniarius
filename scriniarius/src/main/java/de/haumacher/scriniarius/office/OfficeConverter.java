@@ -110,7 +110,7 @@ public class OfficeConverter {
 	 * </p>
 	 *
 	 * @throws InterruptedException
-	 *         If the thread is interrupted. Nothing of the program is left then, either.
+	 *         If the thread is interrupted, or its programs are ended. Nothing of the program is left then, either.
 	 */
 	public BinaryData toPdf(BinaryData file) throws OfficeFailure, InterruptedException {
 		ONE_AT_A_TIME.lockInterruptibly();

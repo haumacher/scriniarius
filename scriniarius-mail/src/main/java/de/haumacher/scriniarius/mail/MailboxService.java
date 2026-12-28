@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 
+import com.top_logic.base.administration.MaintenanceWindowManager;
 import com.top_logic.base.security.util.CryptSupport;
 import com.top_logic.basic.Logger;
 import com.top_logic.basic.config.InstantiationContext;
@@ -185,7 +186,7 @@ public class MailboxService extends ConfiguredManagedClass<MailboxService.Config
 
 	}
 
-	/** The service stops: nothing more may be read or written. */
+	/** The service stops or the application is in the maintenance window: nothing more may be read or written. */
 	static final class Stopped extends RuntimeException {
 
 		Stopped() {
@@ -304,21 +305,26 @@ public class MailboxService extends ConfiguredManagedClass<MailboxService.Config
 	 * Uses the database, as nobody else of this service does at the same time.
 	 *
 	 * @throws Stopped
-	 *         If the service stops.
+	 *         If the service stops, or the application is in the maintenance window.
 	 */
 	<T> T useDatabase(Supplier<T> access) {
-		if (_stopped) {
+		if (isPausing()) {
 			throw new Stopped();
 		}
 		_database.lock();
 		try {
-			if (_stopped) {
+			if (isPausing()) {
 				throw new Stopped();
 			}
 			return access.get();
 		} finally {
 			_database.unlock();
 		}
+	}
+
+	/** Whether nothing may be read or written: the mails stay where they are. */
+	private boolean isPausing() {
+		return _stopped || MaintenanceWindowManager.isMaintenanceActive();
 	}
 
 	/** {@link #useDatabase(Supplier)} with the rights of the system. */

@@ -43,6 +43,7 @@ import org.apache.sshd.server.global.NoMoreSessionsHandler;
 import org.apache.sshd.server.session.ServerSession;
 import org.apache.sshd.sftp.SftpModuleProperties;
 
+import com.top_logic.base.administration.MaintenanceWindowManager;
 import com.top_logic.basic.Logger;
 import com.top_logic.basic.config.InstantiationContext;
 import com.top_logic.basic.config.annotation.Label;
@@ -452,7 +453,9 @@ public class SftpInboxService extends ConfiguredManagedClass<SftpInboxService.Co
 			try {
 				_signIns.execute(() -> {
 					try {
-						ThreadContext.inSystemContext(SftpInboxService.class, () -> SftpAccesses.touch(access));
+						if (!MaintenanceWindowManager.isMaintenanceActive()) {
+							ThreadContext.inSystemContext(SftpInboxService.class, () -> SftpAccesses.touch(access));
+						}
 					} catch (RuntimeException ex) {
 						Logger.error("The use of an SFTP access could not be recorded.", ex, SftpInboxService.class);
 					}
@@ -630,7 +633,7 @@ public class SftpInboxService extends ConfiguredManagedClass<SftpInboxService.Co
 					I18NConstants.TX_RECEIVE_FILE__NAME.fill(name));
 				return null;
 			} catch (Refusal ex) {
-				if (!ex.isDecision()) {
+				if (!ex.isDecision() && ex.getStatus() != HttpServletResponse.SC_SERVICE_UNAVAILABLE) {
 					throw ex;
 				}
 				// Here, since a message naming an object can only be written in the context of a user.

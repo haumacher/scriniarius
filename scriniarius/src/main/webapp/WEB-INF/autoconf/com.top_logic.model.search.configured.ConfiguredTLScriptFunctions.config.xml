@@ -851,8 +851,8 @@
 							<de>Text einer geänderten Datei übernehmen lassen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Forgets the text of the former file of a document (<code>Document#fileText</code>, <code>Document#recognizedText</code>) and has the application take that of the file it has now, in the background, if the application can read it. What the language model has read stays.</p>]]></en>
-							<de><![CDATA[<p>Vergisst den Text der bisherigen Datei eines Dokuments (<code>Document#fileText</code>, <code>Document#recognizedText</code>) und lässt die Anwendung im Hintergrund den der Datei übernehmen, die es nun hat, sofern sie sie lesen kann. Was das Sprachmodell gelesen hat, bleibt.</p>]]></de>
+							<en><![CDATA[<p>Forgets the text of the former file of a document (<code>Document#fileText</code>, <code>Document#recognizedText</code>) and has the application take that of the file it has now, in the background, if the application can read it. Stores the time of the change (<code>Document#fileChanged</code>). What the language model has read stays.</p>]]></en>
+							<de><![CDATA[<p>Vergisst den Text der bisherigen Datei eines Dokuments (<code>Document#fileText</code>, <code>Document#recognizedText</code>) und lässt die Anwendung im Hintergrund den der Datei übernehmen, die es nun hat, sofern sie sie lesen kann. Speichert den Zeitpunkt der Änderung (<code>Document#fileChanged</code>). Was das Sprachmodell gelesen hat, bleibt.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -866,6 +866,7 @@
 							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
+  $document.set(`scriniarius:Document#fileChanged`, now());
   $document.set(`scriniarius:Document#fileText`, null);
   $document.set(`scriniarius:Document#recognizedText`, null);
   $document.set(`scriniarius:Document#textState`,
