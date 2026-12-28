@@ -74,7 +74,8 @@ set as a secret in *Administration › System › Secrets*; any other provider, 
 added in *Administration › System › Services*, service *LLM provider*. Without a key, or with one the
 provider refuses, the documents are stored and wait. The inbox says that the language model does not answer,
 and shows administrators the reason and the button *Set up language model*, which leads to the secrets. Once
-the key is right, the documents are read by themselves, at once with *Resume* in the inbox. Scanned
+the key is right, the documents are read by themselves, at once with *Resume* in the inbox. An area without
+documents says before the first one that no language model is set up, with the same button. Scanned
 documents need a model that reads images; with another one, their filing fails with a message that says so.
 
 The search works on words. The search by meaning needs an embedding model, which the package does not

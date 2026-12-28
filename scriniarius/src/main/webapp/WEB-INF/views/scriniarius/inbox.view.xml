@@ -3,6 +3,9 @@
 <!--
 	The inbox of the area, beside the selected document or the commands for several selected ones: the documents in
 	no dossier, that is what is being filed, what the filing could not place, and what it takes for a duplicate.
+
+	An empty inbox has nothing to select: what document-list.view.xml says then takes the whole page. While the area has documents,
+	but no dossier, a hint above says how the first one is made.
 -->
 <view help="filing">
 	<channels>
@@ -38,6 +41,35 @@
 			inputs="area"
 			observed-types="scriniarius:Document"
 		/>
+		<!-- Of the running scan. Kept here, as the list is built anew when the first document arrives. -->
+		<channel name="scanning"/>
+		<channel name="hasReading"
+			init="true"
+		/>
+		<derived-channel name="alone"
+			expr="$rows.isEmpty() and $selection.isEmpty()"
+			inputs="rows, selection"
+		/>
+		<derived-channel name="hasDossier"
+			expr="scriniariusDossierCount($area, 1) > 0"
+			inputs="area"
+			observed-types="scriniarius:Dossier"
+		/>
+		<!--
+			'read', if "New dossier" can be pressed for a document, 'waiting', if that is to be expected. Without a dossier, all
+			documents of the area are in the inbox.
+		-->
+		<derived-channel name="firstDossier"
+			inputs="rows, hasDossier"
+			observed-types="scriniarius:Document, scriniarius:Archive"
+		>
+			<expr><![CDATA[if($hasDossier || $rows.isEmpty(), null, {
+	archive = `scriniarius#ROOT`;
+	if($rows.filter(d -> $d.get(`scriniarius:Document#fullText`) != null && !scriniariusIsQueued($d)).firstElement() != null, 'read',
+		if($rows.filter(d -> scriniariusIsQueued($d)).isEmpty() || $archive.get(`scriniarius:Archive#readingHalted`) == true || $archive.get(`scriniarius:Archive#readingProblem`) != null || !scriniariusHasModel(), null,
+			'waiting'));
+})]]></expr>
+		</derived-channel>
 	</channels>
 	<stack>
 		<!-- What Albert is told the user has open. -->
@@ -46,15 +78,20 @@
 			inputs="document, area"
 		/>
 		<view-ref view="scriniarius/reading.view.xml"/>
-		<adaptive-detail selection="selection">
-			<home-label>
-				<en>Inbox</en>
-				<de>Eingang</de>
-			</home-label>
-			<selector
-				min-size="320"
-				size="38"
-			>
+		<alert
+			inputs="firstDossier"
+			message-expr="[
+	if($firstDossier == 'read',
+		#('Select a document that was read and press “New dossier”.'@en, 'Wählen Sie ein gelesenes Dokument aus und drücken Sie „Neue Akte“.'@de),
+		#('As soon as a document was read, select it and press “New dossier”.'@en, 'Sobald ein Dokument gelesen ist, wählen Sie es aus und drücken Sie „Neue Akte“.'@de)).localize(),
+	#('There you choose what the dossier knows its documents by, such as a customer number or the sender. From then on, documents it recognizes by that are filed by themselves.'@en, 'Dort wählen Sie, woran die Akte ihre Dokumente erkennt, etwa an einer Kundennummer oder am Absender. Von da an werden Dokumente, die sie daran erkennt, von selbst abgelegt.'@de).localize()
+].join(' ')"
+			severity="info"
+			title-expr="#('There is no dossier yet.'@en, 'Es gibt noch keine Akte.'@de)"
+			visible-if="$firstDossier != null"
+		/>
+		<switch input="alone">
+			<case test="$alone">
 				<view-ref view="scriniarius/document-list.view.xml">
 					<bind
 						channel="area"
@@ -84,28 +121,87 @@
 						channel="dossier"
 						to="noDossier"
 					/>
+					<bind
+						channel="scanning"
+						to="scanning"
+					/>
+					<bind
+						channel="hasReading"
+						to="hasReading"
+					/>
 				</view-ref>
-			</selector>
-			<detail>
-				<switch input="several">
-					<case test="$several">
-						<view-ref view="scriniarius/several-documents.view.xml">
+			</case>
+			<default>
+				<adaptive-detail selection="selection">
+					<home-label>
+						<en>Inbox</en>
+						<de>Eingang</de>
+					</home-label>
+					<selector
+						min-size="320"
+						size="38"
+					>
+						<view-ref view="scriniarius/document-list.view.xml">
 							<bind
-								channel="documents"
-								to="chosen"
+								channel="area"
+								to="area"
+							/>
+							<bind
+								channel="rows"
+								to="rows"
+							/>
+							<bind
+								channel="list"
+								to="list"
+							/>
+							<bind
+								channel="selection"
+								to="selection"
+							/>
+							<bind
+								channel="opened"
+								to="selection"
+							/>
+							<bind
+								channel="displayed"
+								to="displayed"
+							/>
+							<bind
+								channel="dossier"
+								to="noDossier"
+							/>
+							<bind
+								channel="scanning"
+								to="scanning"
+							/>
+							<bind
+								channel="hasReading"
+								to="hasReading"
 							/>
 						</view-ref>
-					</case>
-					<default>
-						<view-ref view="scriniarius/document.view.xml">
-							<bind
-								channel="document"
-								to="document"
-							/>
-						</view-ref>
-					</default>
-				</switch>
-			</detail>
-		</adaptive-detail>
+					</selector>
+					<detail>
+						<switch input="several">
+							<case test="$several">
+								<view-ref view="scriniarius/several-documents.view.xml">
+									<bind
+										channel="documents"
+										to="chosen"
+									/>
+								</view-ref>
+							</case>
+							<default>
+								<view-ref view="scriniarius/document.view.xml">
+									<bind
+										channel="document"
+										to="document"
+									/>
+								</view-ref>
+							</default>
+						</switch>
+					</detail>
+				</adaptive-detail>
+			</default>
+		</switch>
 	</stack>
 </view>

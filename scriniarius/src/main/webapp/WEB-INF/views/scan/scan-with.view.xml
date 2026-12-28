@@ -2,7 +2,7 @@
 
 <!--
 	The dialog scanning new documents with the chosen scanner, which is the one the command "Scan" of
-	document-list.view.xml uses from then on. The channels are those of that view: the scan runs there, after the
+	document-list.view.xml uses from then on, and the way first-steps.view.xml scans. The channels are those of the first: the scan runs there, after the
 	dialog is closed, and its follow-up is the same as that of "Scan".
 -->
 <view>

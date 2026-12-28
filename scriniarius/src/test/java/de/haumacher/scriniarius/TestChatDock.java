@@ -57,7 +57,7 @@ public class TestChatDock extends BasicTestCase {
 		"scriniarius/correspondent", "scriniarius/create-area",
 		"scriniarius/create-correspondent", "scriniarius/create-dossier", "scriniarius/create-tag",
 		"scriniarius/document", "scriniarius/document-list", "scriniarius/document-table", "scriniarius/dossier", "scriniarius/edit-pages",
-		"scriniarius/edited-page", "scriniarius/file-names",
+		"scriniarius/edited-page", "scriniarius/file-names", "scriniarius/first-steps",
 		"scriniarius/move-document", "scriniarius/move-documents", "scriniarius/no-area", "scriniarius/several-documents",
 		"scriniarius/tag", "scriniarius/tag-documents");
 

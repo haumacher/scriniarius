@@ -8,6 +8,21 @@ order: 10
 Dokumente fügen Sie auf den Seiten *Eingang* und *Akten* hinzu. Jedes neue Dokument wird von selbst gelesen und
 [abgelegt](doc:filing), während Sie weiterarbeiten.
 
+## Das erste Dokument
+
+Solange in einem [Bereich](doc:areas) keine Dokumente liegen, sagt der *Eingang*, wie Sie anfangen, und bietet die Wege dafür als
+Schaltflächen an:
+
+- *Scannen*, wenn ein [Scanner](doc:scanners) eingerichtet ist. Sie wählen den Scanner, und er beginnt.
+- *Hochladen*, für Dateien auf diesem Gerät.
+- *Handy verbinden*, um vom Handy aus zu scannen, siehe [ScanMe verbinden](doc:scanme).
+
+Mit dem ersten Dokument, wie auch immer es ankommt, tritt die Liste der Dokumente an diese Stelle.
+
+**Ist kein Sprachmodell eingerichtet,** sagt es der Eingang dort. Dokumente werden dann aufbewahrt, aber weder beschrieben noch abgelegt.
+Sind Sie Administrator, führt *Sprachmodell einrichten* zur Seite *Geheimnisse* der Administration, wo Sie den Schlüssel eintragen.
+Sonst wenden Sie sich an Ihren Administrator. Schon hinzugefügte Dokumente werden gelesen, sobald der Schlüssel da ist.
+
 ## Hochladen
 
 Drücken Sie *Hochladen* und wählen Sie eine oder mehrere Dateien. Aus jeder Datei wird ein Dokument. Diese Dateien werden

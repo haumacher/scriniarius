@@ -13,9 +13,9 @@ title, notes who sent it, the amount and the dates that matter, and puts it into
 1. Open the page *Inbox* and press *Upload*. Choose a PDF file, a picture or a Word file. If a scanner is set up,
    press *Scan* instead.
 2. Wait a moment. The document is in the list at once, with the filing *Pending*, and is read when its turn comes.
-3. Once it is filed, it leaves the inbox. Open the page *Dossiers* to see where it went. If no dossier
-   for it was there, there is a new one now.
-4. Select the document and look over what was noted. With *Edit* you correct it.
+3. Select the document and look over what was noted. With *Edit* you correct it.
+4. Press *New dossier*. Give the dossier a name and tick what it is to know its documents by, such as a customer number. From then on,
+   documents like it are filed there by themselves. Once a document is filed, it leaves the inbox. The page *Dossiers* shows where it went.
 
 A document that stays in the inbox needs you: see [Filing](doc:filing).
 

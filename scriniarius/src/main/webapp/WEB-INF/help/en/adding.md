@@ -8,6 +8,20 @@ order: 10
 You add documents on the pages *Inbox* and *Dossiers*. Each new document is read and
 [filed](doc:filing) by itself while you go on working.
 
+## The first document
+
+As long as an [area](doc:areas) has no documents, the *Inbox* says how to begin and offers the ways as buttons:
+
+- *Scan*, if a [scanner](doc:scanners) is set up. You choose the scanner, and it starts.
+- *Upload*, for files on this device.
+- *Connect phone*, to send scans from the phone, see [Connecting ScanMe](doc:scanme).
+
+With the first document, however it arrives, the list of the documents takes this place.
+
+**If no language model is set up,** the inbox says so there. Documents are kept then, but neither described nor filed. If you are an
+administrator, *Set up language model* leads to the page *Secrets* of the administration, where you enter the key. Otherwise ask your
+administrator. Documents added before are read once the key is there.
+
 ## Uploading
 
 Press *Upload* and choose one or more files. Each file becomes a document. These files are read:

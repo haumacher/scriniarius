@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	What the inbox of an area without any document says in place of the list: what happens to a document, and the ways to add the
+	first one, as far as they work here. It depends on what is there alone, nothing is remembered for the user.
+
+	Without a language model, it says what is missing, unless the page has reading.view.xml, as it says in the "hasReading"
+	channel, and that says already that the model does not answer. No request is sent for that. The channel is computed
+	again whenever the page is shown, so also after the key was entered.
+-->
+<view>
+	<channels>
+		<channel name="area"/>
+		<channel name="scanning"/>
+		<channel name="selection"/>
+		<channel name="opened"/>
+		<channel name="hasReading"/>
+		<derived-channel name="hasScanner"
+			expr="!all(`scan:ScannerProfile`).isEmpty()"
+			observed-types="scan:ScannerProfile"
+		/>
+		<derived-channel name="hasModel"
+			expr="scriniariusHasModel()"
+			observed-types="scriniarius:Archive"
+		/>
+		<derived-channel name="notice"
+			expr="!$hasModel and ($hasReading != true or `scriniarius#ROOT`.get(`scriniarius:Archive#readingProblem`) == null or `scriniarius#ROOT`.get(`scriniarius:Archive#readingHalted`) == true)"
+			inputs="hasModel, hasReading"
+			observed-types="scriniarius:Archive"
+		/>
+		<!-- What an app sends arrives through the file access. -->
+		<derived-channel name="canConnect"
+			expr="try(webdavInvitation(false, false)['writable'] == true, message -> false)"
+		/>
+	</channels>
+	<inset>
+		<stack
+			gap="default"
+			max-width="720px"
+		>
+			<text variant="heading-md">
+				<label>
+					<en>This area has no documents.</en>
+					<de>In diesem Bereich liegen keine Dokumente.</de>
+				</label>
+			</text>
+			<switch input="hasModel">
+				<case test="$hasModel">
+					<text>
+						<label>
+							<en>Add an invoice, a contract or a letter. Its title, date, sender, amount and deadlines are noted by themselves, and it goes into the dossier it belongs to. As long as there is none for it, it waits for you here in the inbox.</en>
+							<de>Fügen Sie eine Rechnung, einen Vertrag oder einen Brief hinzu. Titel, Datum, Absender, Betrag und Termine werden von selbst notiert, und das Dokument kommt in die Akte, zu der es gehört. Solange es dafür keine gibt, wartet es hier im Eingang auf Sie.</de>
+						</label>
+					</text>
+				</case>
+				<default>
+					<text>
+						<label>
+							<en>Add an invoice, a contract or a letter. It is kept here in the inbox.</en>
+							<de>Fügen Sie eine Rechnung, einen Vertrag oder einen Brief hinzu. Das Dokument wird hier im Eingang aufbewahrt.</de>
+						</label>
+					</text>
+				</default>
+			</switch>
+			<alert
+				inputs="notice"
+				message-expr="[
+	#('As long as there is none, documents are neither described nor filed.'@en, 'Solange das so ist, werden Dokumente weder beschrieben noch abgelegt.'@de).localize(),
+	if(scriniariusTextRecognitionProblem() == null,
+		#('The search finds them by their text all the same, scans too.'@en, 'Die Suche findet sie trotzdem über ihren Text, auch gescannte.'@de),
+		#('The search finds them all the same if the file contains text. Scans contain none.'@en, 'Die Suche findet sie trotzdem, wenn die Datei Text enthält. Gescannte enthalten keinen.'@de)).localize(),
+	if(`SecurityStructure#ROOT`.canExecute('Administration'), '', #('Your administrator can set one up.'@en, 'Ihr Administrator kann eines einrichten.'@de).localize())
+].filter(x -> $x != '').join(' ')"
+				severity="warning"
+				title-expr="#('No language model is set up.'@en, 'Es ist kein Sprachmodell eingerichtet.'@de)"
+				visible-if="$notice"
+			>
+				<generic-command image="css:bi bi-gear">
+					<label>
+						<en>Set up language model</en>
+						<de>Sprachmodell einrichten</de>
+					</label>
+					<tooltip>
+						<en>Open the page with the keys of the language models</en>
+						<de>Die Seite mit den Schlüsseln der Sprachmodelle öffnen</de>
+					</tooltip>
+					<access>
+						<operation name="Administration"/>
+					</access>
+					<show-view view="admin/system/secrets.view.xml"/>
+				</generic-command>
+			</alert>
+			<stack
+				direction="row"
+				gap="compact"
+				wrap="true"
+			>
+				<button>
+					<action class="com.top_logic.layout.view.command.GenericViewCommand"
+						key="F2"
+						image="css:bi bi-printer"
+						inputs="hasScanner"
+					>
+						<label>
+							<en>Scan</en>
+							<de>Scannen</de>
+						</label>
+						<tooltip>
+							<en>Choose the scanner and scan a new document</en>
+							<de>Den Scanner wählen und ein neues Dokument scannen</de>
+						</tooltip>
+						<access>
+							<create type="scriniarius:Document"/>
+						</access>
+						<executability>
+							<visible-if expr="$hasScanner"/>
+						</executability>
+						<open-dialog dialog-view="scan/scan-with.view.xml">
+							<bind
+								channel="area"
+								to="area"
+							/>
+							<bind
+								channel="scanning"
+								to="scanning"
+							/>
+							<bind
+								channel="selection"
+								to="selection"
+							/>
+							<bind
+								channel="opened"
+								to="opened"
+							/>
+						</open-dialog>
+					</action>
+				</button>
+				<button>
+					<action class="com.top_logic.layout.view.command.UploadCommand"
+						image="css:bi bi-upload"
+						inputs="area"
+						multiple="true"
+					>
+						<label>
+							<en>Upload</en>
+							<de>Hochladen</de>
+						</label>
+						<access>
+							<create type="scriniarius:Document"/>
+						</access>
+						<with-transaction>
+							<commitMessage>
+								<en>Uploaded document {0}.</en>
+								<de>Dokument {0} hochgeladen.</de>
+							</commitMessage>
+							<execute-script function="scriniariusUpload($area, null, $file)"/>
+							<with-result as="document">
+								<write-channel name="selection"/>
+								<write-channel name="opened"/>
+							</with-result>
+						</with-transaction>
+					</action>
+				</button>
+				<button>
+					<action class="com.top_logic.layout.view.command.GenericViewCommand"
+						image="css:bi bi-phone"
+						inputs="area, canConnect"
+					>
+						<label>
+							<en>Connect phone</en>
+							<de>Handy verbinden</de>
+						</label>
+						<tooltip>
+							<en>Connect the app ScanMe on a phone or computer, so that what is scanned there arrives in this inbox</en>
+							<de>Die App ScanMe auf einem Handy oder Rechner verbinden, sodass dort Gescanntes in diesem Eingang ankommt</de>
+						</tooltip>
+						<executability>
+							<visible-if expr="$canConnect"/>
+						</executability>
+						<execute-script function="scriniariusScanMeInbox($area)">
+							<with-result>
+								<open-dialog
+									bind-input-to="model"
+									dialog-view="webdav/connect.view.xml"
+								/>
+							</with-result>
+						</execute-script>
+					</action>
+				</button>
+			</stack>
+		</stack>
+	</inset>
+</view>

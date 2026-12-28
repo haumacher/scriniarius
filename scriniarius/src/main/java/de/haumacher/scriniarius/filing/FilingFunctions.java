@@ -5,9 +5,12 @@ package de.haumacher.scriniarius.filing;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
 
@@ -15,6 +18,9 @@ import com.top_logic.ai.core.agent.AgentRuntimeService;
 import com.top_logic.ai.core.pdf.PdfDocuments;
 import com.top_logic.ai.core.pdf.PdfException;
 import com.top_logic.ai.core.pdf.PdfPageText;
+import com.top_logic.ai.core.provider.LLMProviderConfig;
+import com.top_logic.ai.core.provider.LLMProviderService;
+import com.top_logic.ai.core.provider.ModelRef;
 import com.top_logic.ai.core.provider.PdfInput;
 import com.top_logic.ai.core.scripting.AIScriptFunctions;
 import com.top_logic.ai.core.tools.perception.BinaryPerception;
@@ -93,6 +99,59 @@ public class FilingFunctions extends TLScriptFunctions {
 			throw new TopLogicException(I18NConstants.ERROR_NO_FILING);
 		}
 		return area;
+	}
+
+	/**
+	 * Whether a language model is set up for the filing: a provider that has its key offers the default
+	 * model.
+	 *
+	 * <p>
+	 * Whether it answers is not known by that: no request is sent. A provider that is configured without
+	 * the models it offers counts as one that has the default model.
+	 * </p>
+	 */
+	@Label("Whether a language model is set up")
+	public static boolean hasModel() {
+		LLMProviderService service = LLMProviderService.getInstance();
+		AgentRuntimeService runtime = AgentRuntimeService.getInstance();
+		if (service == null || runtime == null) {
+			return false;
+		}
+		Map<String, LLMProviderConfig> providers = new LinkedHashMap<>();
+		for (String name : service.getConfiguredProviderNames()) {
+			providers.put(name, service.getProvider(name));
+		}
+		return isSetUp(runtime.getDefaultModel(), providers);
+	}
+
+	/**
+	 * Whether one of the given providers can serve the default model, <code>null</code> for the first one there is.
+	 *
+	 * <p>
+	 * The rules are those of {@link LLMProviderService#resolve(ModelRef)}. That is not called, since it asks a
+	 * provider without configured models for those it has.
+	 * </p>
+	 */
+	static boolean isSetUp(ModelRef model, Map<String, ? extends LLMProviderConfig> providers) {
+		if (model == null) {
+			return providers.values().stream().anyMatch(LLMProviderConfig::isAvailable);
+		}
+		boolean qualified = model.isQualified() && providers.containsKey(model.provider());
+		String name = qualified ? model.model() : model.toString();
+		Collection<? extends LLMProviderConfig> candidates =
+			qualified ? List.of(providers.get(model.provider())) : providers.values();
+		List<LLMProviderConfig> offering = new ArrayList<>();
+		for (LLMProviderConfig provider : candidates) {
+			if (provider.getConfiguredModels().contains(name)) {
+				offering.add(provider);
+			}
+		}
+		if (offering.isEmpty()) {
+			return candidates.stream()
+				.anyMatch(provider -> provider.getConfiguredModels().isEmpty() && provider.isAvailable());
+		}
+		// A model of several providers has to be named with one.
+		return offering.size() == 1 && offering.get(0).isAvailable();
 	}
 
 	/**

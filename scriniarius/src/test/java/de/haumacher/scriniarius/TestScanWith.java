@@ -238,7 +238,7 @@ public class TestScanWith extends BasicTestCase {
 	}
 
 	/** The command of the view that has the given key. */
-	private static ViewCommandModel command(ViewContext page, String view, String key) throws Exception {
+	static ViewCommandModel command(ViewContext page, String view, String key) throws Exception {
 		List<GenericViewCommand.Config> commands = TestChatDock
 			.find(ViewLoader.loadConfig(ViewLoader.VIEW_BASE_PATH + "scriniarius/" + view + ".view.xml"),
 				GenericViewCommand.Config.class)

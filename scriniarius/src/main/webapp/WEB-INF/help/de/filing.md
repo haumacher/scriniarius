@@ -6,7 +6,7 @@ order: 20
 # Ablage
 
 Die Seite *Eingang* zeigt die Dokumente, die in keiner Akte liegen. Wie viele es sind, sagt die Zahl neben *Eingang* in der
-Navigation. Im besten Fall ist er leer: Ein Dokument bleibt nur hier, bis es abgelegt ist.
+Navigation. Im besten Fall ist er leer und sagt *Alles ist abgelegt.*: Ein Dokument bleibt nur hier, bis es abgelegt ist.
 
 ## Was von selbst geschieht
 
@@ -64,6 +64,9 @@ warten. Steht dort nichts, ist alles gelesen. Sie brauchen Scriniarius dafür ni
   Administration, wo Sie den Schlüssel eintragen. Drücken Sie danach im Eingang *Fortsetzen*.
 
 ## Es hat sich keine Akte gefunden
+
+Solange es in einem Bereich überhaupt keine Akte gibt, kann nichts von selbst abgelegt werden. Ein Hinweis über dem *Eingang* sagt es, bis
+Sie die erste anlegen.
 
 Kommen noch mehr Dokumente dieser Art, legen Sie eine Akte dafür an: Wählen Sie das Dokument aus und drücken Sie *Neue Akte*.
 

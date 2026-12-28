@@ -60,7 +60,7 @@
 						<null-input-disabled/>
 					</executability>
 					<close-dialog/>
-					<execute-script function="{'folder': objectId($chosen) + '/inbox', 'label': 'Scriniarius ' + $chosen.get(`scriniarius:Area#name`)}">
+					<execute-script function="scriniariusScanMeInbox($chosen)">
 						<with-result>
 							<open-dialog
 								bind-input-to="model"

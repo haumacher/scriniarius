@@ -196,13 +196,33 @@ public class DocumentQueries extends TLScriptFunctions {
 	@Label("Number of documents of an area up to a limit")
 	@SideEffectFree
 	public static double documentCount(@Mandatory TLObject area, @Mandatory int limit, @UsesSecurity boolean usesSecurity) {
+		return count(documentType(), area, limit, usesSecurity);
+	}
+
+	/**
+	 * The number of dossiers of an area, counted up to a limit: an area with more dossiers gives the
+	 * limit.
+	 *
+	 * @param area
+	 *        The area to look in. Without one, there are no dossiers.
+	 * @param limit
+	 *        How far to count.
+	 */
+	@Label("Number of dossiers of an area up to a limit")
+	@SideEffectFree
+	public static double dossierCount(@Mandatory TLObject area, @Mandatory int limit, @UsesSecurity boolean usesSecurity) {
+		return count(type("scriniarius:Dossier"), area, limit, usesSecurity);
+	}
+
+	private static int count(TLClass type, TLObject area, int limit, boolean usesSecurity) {
 		if (area == null) {
 			return 0;
 		}
 		// The first ones may all be deleted in the running transaction: then it takes more of them.
 		for (int rows = limit;; rows *= 2) {
 			List<TLObject> found = knowledgeBase().search(queryResolved(BranchParam.single, RangeParam.head,
-				NO_QUERY_PARAMETERS, inArea(allDocuments(), area), NO_ORDER, TLObject.class),
+				NO_QUERY_PARAMETERS, intersection(allOfType(type), sources(type.getPartOrFail(AREA), area)), NO_ORDER,
+				TLObject.class),
 				revisionArgs().setStopRow(rows));
 			int count = visible(found, area, usesSecurity, List.of(), document -> true).size();
 			if (count >= limit || found.size() < rows) {
@@ -302,7 +322,11 @@ public class DocumentQueries extends TLScriptFunctions {
 	}
 
 	private static SetExpression allDocuments() {
-		return AttributeOperations.tableQuery(documentTable(), Set.of(documentType()));
+		return allOfType(documentType());
+	}
+
+	private static SetExpression allOfType(TLClass type) {
+		return AttributeOperations.tableQuery(table(type), Set.of(type));
 	}
 
 	private static SetExpression inArea(SetExpression documents, TLObject area) {
@@ -311,26 +335,34 @@ public class DocumentQueries extends TLScriptFunctions {
 
 	/** What refers with the given reference to the given object, or to any if there is none. */
 	private static SetExpression sources(String reference, TLObject target) {
-		String table = ((AssociationStorage) part(reference).getStorageImplementation()).getTable();
+		return sources(documentType().getPartOrFail(reference), target);
+	}
+
+	private static SetExpression sources(TLStructuredTypePart reference, TLObject target) {
+		String table = ((AssociationStorage) reference.getStorageImplementation()).getTable();
 		Expression link = eqBinary(reference(table, WrapperMetaAttributeUtil.META_ATTRIBUTE_ATTR),
-			literal(part(reference).getDefinition().tHandle()));
+			literal(reference.getDefinition().tHandle()));
 		if (target != null) {
 			link = and(link, eqBinary(reference(table, DBKnowledgeAssociation.REFERENCE_DEST_NAME), literal(target.tHandle())));
 		}
 		return map(filter(allOf(table), link), reference(table, DBKnowledgeAssociation.REFERENCE_SOURCE_NAME));
 	}
 
-	private static TLStructuredTypePart part(String name) {
-		return documentType().getPartOrFail(name);
+	private static TLClass documentType() {
+		return type("scriniarius:Document");
 	}
 
-	private static TLClass documentType() {
-		return (TLClass) TLModelUtil.findType("scriniarius:Document");
+	private static TLClass type(String name) {
+		return (TLClass) TLModelUtil.findType(name);
 	}
 
 	private static MOClass documentTable() {
+		return table(documentType());
+	}
+
+	private static MOClass table(TLClass type) {
 		MORepository tables = knowledgeBase().getMORepository();
-		return (MOClass) tables.getMetaObject(TLAnnotations.getTable(documentType()));
+		return (MOClass) tables.getMetaObject(TLAnnotations.getTable(type));
 	}
 
 	private static KnowledgeBase knowledgeBase() {

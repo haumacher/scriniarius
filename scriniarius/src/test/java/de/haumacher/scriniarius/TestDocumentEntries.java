@@ -90,7 +90,7 @@ public class TestDocumentEntries extends BasicTestCase {
 
 	/** The views can be loaded: the application does so only in a narrow window. */
 	public void testViews() throws Exception {
-		for (String view : List.of("document-entries", "deadline-entries", "document-list", "document-table", "search", "deadlines", "inbox", "dossiers", "correspondents", "correspondent", "tags", "tag")) {
+		for (String view : List.of("document-entries", "deadline-entries", "document-list", "document-table", "first-steps", "search", "deadlines", "inbox", "dossiers", "correspondents", "correspondent", "tags", "tag")) {
 			assertNotNull(ViewLoader.loadConfig(ViewLoader.VIEW_BASE_PATH + "scriniarius/" + view + ".view.xml"));
 		}
 	}
