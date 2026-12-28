@@ -148,6 +148,8 @@ Dokumente des Bereichs, das letzte zuerst, und wer sie wann gelöscht hat. Wo ei
 Wählen Sie ein Dokument aus und drücken Sie *Wiederherstellen*. Es kommt mit seiner Datei, seinen Akten, seinem Korrespondenten und
 seinen Schlagwörtern zurück.
 
+- **Sie haben 90 Tage Zeit.** Danach verschwindet ein gelöschtes Dokument innerhalb einer Woche aus der Liste und ist
+  endgültig weg. Ihr Administrator kann eine andere Frist einstellen.
 - **Was in einem Schritt gelöscht wurde, kommt in einem Schritt zurück.** Die Liste sagt das, etwa *Mit 11 weiteren*.
 - Eine Akte, ein Korrespondent oder ein Schlagwort, das inzwischen gelöscht wurde, fehlt. Ein Dokument ganz ohne Akte ist im Eingang.
 - Ein Dokument, das beim Löschen noch auf das Lesen gewartet hat, wartet wieder.
@@ -156,6 +158,6 @@ seinen Schlagwörtern zurück.
 - Wurde im selben Schritt noch etwas anderes geändert, etwa durch ein Skript, lässt sich das Dokument hier nicht wiederherstellen.
   Wer das getan hat, kann den ganzen Schritt im Benutzermenü unter *Meine letzten Änderungen* zurücknehmen.
 
-Dokumente, die gelöscht wurden, bevor es diese Liste gab, stehen nicht darin. **Löschen schafft keinen Platz:** Der Inhalt
-gelöschter Dokumente bleibt gespeichert. Wird ein Bereich gelöscht, lassen sich seine gelöschten Dokumente nicht mehr
+Dokumente, die gelöscht wurden, bevor es diese Liste gab, stehen nicht darin. Löschen schafft erst dann Platz, wenn das Dokument
+endgültig weg ist. Wird ein Bereich gelöscht, lassen sich seine gelöschten Dokumente nicht mehr
 wiederherstellen.

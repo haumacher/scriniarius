@@ -95,6 +95,11 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey ERROR_OFF;
 
 	/**
+	 * @en The application is being maintained. Try again in a few minutes.
+	 */
+	public static ResKey ERROR_MAINTENANCE;
+
+	/**
 	 * @en You are not signed in.
 	 */
 	public static ResKey ERROR_NO_ACCOUNT;

@@ -13,11 +13,12 @@
 	The files of the documents need no copy: each is written once under a name of its own, so those a
 	database refers to are there when they are copied after the archive was written. Only the task
 	"BlobGarbageCollectionTask" of the engine deletes any, those no revision in the database refers to. The
-	files of documents, also of deleted ones, are not among them, since their former revisions are kept. For
-	the others, the grace period has to be longer than the nightly backups are kept.
+	file of a document that was replaced or deleted is one of them once the task "History" has discarded that
+	state (scriniarius.history.config.xml), 90 days later. An archive needs what was there when it was
+	written, so the history and the grace period have to be longer than the nightly backups are kept.
 
 	The task does not run between two and three o'clock, an hour that is missing or there twice when the
-	clocks change.
+	clocks change. On Sunday it ends before the task "History" starts, which would cut it off.
 -->
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"

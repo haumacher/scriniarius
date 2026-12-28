@@ -26,8 +26,6 @@ import com.top_logic.knowledge.search.BranchParam;
 import com.top_logic.knowledge.search.Expression;
 import com.top_logic.knowledge.search.RangeParam;
 import com.top_logic.knowledge.search.SetExpression;
-import com.top_logic.knowledge.service.BasicTypes;
-import com.top_logic.knowledge.service.HistoryUtils;
 import com.top_logic.knowledge.service.KnowledgeBase;
 import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.service.db2.DBKnowledgeAssociation;
@@ -141,12 +139,11 @@ public class DocumentQueries extends TLScriptFunctions {
 	@SideEffectFree
 	public static List<TLObject> addedSince(@Mandatory TLObject area, @Mandatory Date since,
 			@UsesSecurity boolean usesSecurity) {
-		long before = HistoryUtils.getRevisionAt(since.getTime() - 1).getCommitNumber();
-		Expression added = gt(attribute(documentTable().getName(), BasicTypes.REV_CREATE_ATTRIBUTE_NAME),
-			literal(Long.valueOf(before)));
-		// A restored document was created when it was restored, but added before.
+		// The revision that has created a document does not tell: a document may have been deleted and restored, and
+		// discarding the history moves it. A time is stored as number.
+		Expression added = ge(flex(MOPrimitive.LONG, ADDED_BEFORE), literal(Long.valueOf(since.getTime())));
 		return documents(area, usesSecurity, filter(allDocuments(), added), List.of(ADDED_BEFORE),
-			document -> !(document.tValueByName(ADDED_BEFORE) instanceof Date time) || !time.before(since));
+			document -> document.tValueByName(ADDED_BEFORE) instanceof Date time && !time.before(since));
 	}
 
 	/**

@@ -24,6 +24,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
+import com.top_logic.base.administration.MaintenanceWindowManager;
 import com.top_logic.basic.Logger;
 import com.top_logic.basic.config.InstantiationContext;
 import com.top_logic.basic.config.annotation.Format;
@@ -317,7 +318,15 @@ public class InboxFolderService extends ConfiguredManagedClass<InboxFolderServic
 		}
 	}
 
+	/** Whether nothing may be taken: the files stay where they are. */
+	private boolean isPausing() {
+		return _stopped || MaintenanceWindowManager.isMaintenanceActive();
+	}
+
 	private void checkDirectory() throws IOException {
+		if (isPausing()) {
+			return;
+		}
 		// The directory is not created: where it is missing, it may just not be mounted.
 		if (!Files.isDirectory(_directory) || !Files.isReadable(_directory)) {
 			problem("directory", "The inbox folder '" + _directory
@@ -336,7 +345,7 @@ public class InboxFolderService extends ConfiguredManagedClass<InboxFolderServic
 		Map<Path, String> folders = folders();
 		logUnknown(folders.keySet());
 		for (Map.Entry<Path, String> entry : folders.entrySet()) {
-			if (_stopped) {
+			if (isPausing()) {
 				return;
 			}
 			Path folder = entry.getKey();
@@ -432,7 +441,7 @@ public class InboxFolderService extends ConfiguredManagedClass<InboxFolderServic
 		_candidates.put(folder, candidates);
 
 		for (Map.Entry<Path, Candidate> entry : candidates.entrySet()) {
-			if (_stopped) {
+			if (isPausing()) {
 				return;
 			}
 			Path file = entry.getKey();

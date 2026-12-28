@@ -138,6 +138,8 @@ the [file manager](doc:file-manager) or by [Albert](doc:albert). Everybody who h
 
 Select a document and press *Restore*. It comes back with its file, its dossiers, its correspondent and its tags.
 
+- **You have 90 days.** After that, a deleted document disappears from the list within a week and is gone for good. Your
+  administrator can set another period.
 - **What was deleted in one step comes back in one step.** The list says so, for example *With 11 others*.
 - A dossier, a correspondent or a tag that has been deleted meanwhile is missing. A document without any dossier is in the inbox.
 - A document that was waiting to be read when it was deleted waits again.
@@ -145,5 +147,4 @@ Select a document and press *Restore*. It comes back with its file, its dossiers
 - If something else was changed in the same step, for example by a script, the document cannot be restored here. Whoever did it can
   undo the whole step in the user menu, *My latest changes*.
 
-Documents deleted before this list existed are not in it. **Deleting does not free any space:** the contents of deleted documents
-stay stored. If an area is deleted, its deleted documents cannot be restored any more.
+Documents deleted before this list existed are not in it. Deleting frees space only when the document is gone for good. If an area is deleted, its deleted documents cannot be restored any more.

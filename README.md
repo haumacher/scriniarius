@@ -175,8 +175,23 @@ dossier yourself stays there.
 *Deleted documents* in the menu *More* above the documents lists what was deleted in the area, by whom and when, wherever it was
 deleted: in the application, in a file manager, by the assistant or over MCP. *Restore* brings a document back, together with what
 was deleted in the same step. This is refused if the area has the same file again, or if that step changed something else as well.
-Dossiers, correspondents and tags are not restored on their own. The contents of deleted documents stay in the database, so deleting
-frees no space. Documents deleted before the update to this version are not listed.
+Dossiers, correspondents and tags are not restored on their own. Documents deleted before the update to this version are not listed.
+
+## How long former content is kept
+
+What was replaced or deleted stays in the database for 90 days. A deleted document can be restored that long. Once a week, on Sunday at
+3:00, everything older is discarded, so former content is gone after 97 days at the latest and its file one night later. What is there
+now, and all that has happened in the last 90 days, stays as it is.
+
+Only the answers of the language model, which the engine records in *Administration - AI - Activity* with the text of the document, stay
+until somebody deletes them.
+
+This takes a few seconds to minutes. Meanwhile, everybody is signed out, and the file access, SFTP, the mailboxes and the folder on the
+server take nothing: who sends a file gets an error and can try again. Afterwards everything goes on by itself.
+
+An administrator can change the period and the time or switch this off in *Administration - System - Services*, at the service *Task scheduler*,
+task *History*, and sees the runs in *Administration - System - Scheduler*. [doc/debian.md](doc/debian.md#history) also tells what to do if
+something has to be gone at once.
 
 ## Areas
 

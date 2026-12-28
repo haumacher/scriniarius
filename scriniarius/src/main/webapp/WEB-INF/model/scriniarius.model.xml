@@ -553,11 +553,12 @@
 							<created><![CDATA[document -> if($document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`,
   if(scriniariusCanRead($document), $document.set(`scriniarius:Document#queuedAt`, now()), scriniariusStoreUnread($document)))]]></created>
 						</script>
-						<!-- Nor does the one of the file. A restored document comes back with the text of its file. -->
+						<!-- Nor does the one of the file. A restored document comes back with the time it was added and the text of its file. -->
 						<script>
 							<created><![CDATA[document -> if($document.get(`scriniarius:Document#addedBefore`) == null, {
   file = $document.get(`scriniarius:Document#file`);
   if($file != null, scriniariusCheckFile($file));
+  $document.set(`scriniarius:Document#addedBefore`, now());
   scriniariusFileChanged($document);
 })]]></created>
 						</script>
@@ -991,8 +992,24 @@
 							</storage-algorithm>
 						</annotations>
 					</property>
-					<!-- When it was added, of a document that was deleted and restored: the database created it then. -->
+					<!--
+						When it was added. The revision that created it does not tell this for good: restoring a deleted
+						document creates it once more, and discarding the history (scriniarius.history.config.xml) lets
+						all that is older be created at the time of the cut.
+					-->
 					<property name="addedBefore"
+						type="tl.core:DateTime"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!--
+						When it got the file it has (scriniariusFileChanged). A file manager tells by it whether its
+						copy is still good.
+					-->
+					<property name="fileChanged"
 						type="tl.core:DateTime"
 					>
 						<annotations>

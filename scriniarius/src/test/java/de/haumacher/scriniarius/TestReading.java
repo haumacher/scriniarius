@@ -31,6 +31,7 @@ import com.top_logic.basic.Logger.LogEntry;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.basic.logging.Level;
+import com.top_logic.basic.module.ModuleUtil;
 import com.top_logic.basic.tools.CollectingLogListener;
 import com.top_logic.knowledge.service.HistoryUtils;
 import com.top_logic.knowledge.wrap.person.Person;
@@ -169,7 +170,10 @@ public class TestReading extends BasicTestCase {
 		awaitState(second, "unmatched");
 	}
 
-	/** A reading that is cut off is no failed one: the document waits again and is read after the start. */
+	/**
+	 * A reading that lasts longer than the service is no failed one, and what comes out of it does not count: the
+	 * document waits again and is read after the start.
+	 */
 	public void testStopWhileReading() throws Exception {
 		Block block = new Block();
 		model(block);
@@ -177,7 +181,11 @@ public class TestReading extends BasicTestCase {
 		FilingFixture.startReading();
 		block.awaitReached();
 
+		// The stop does not wait for the model, and does not interrupt the thread, which might be using the database.
+		ModuleUtil.INSTANCE.shutDown(ReadingService.Module.INSTANCE);
+		block.release();
 		FilingFixture.stopReading();
+		assertFalse(block._interrupted);
 		assertEquals("Scan", name(document));
 		assertFalse("failed".equals(state(document)));
 
@@ -507,11 +515,14 @@ public class TestReading extends BasicTestCase {
 
 		private final CountDownLatch _released = new CountDownLatch(1);
 
+		volatile boolean _interrupted;
+
 		void pass() {
 			_reached.countDown();
 			try {
 				_released.await();
 			} catch (InterruptedException ex) {
+				_interrupted = true;
 				throw new IllegalStateException("The connection was closed.", ex);
 			}
 		}

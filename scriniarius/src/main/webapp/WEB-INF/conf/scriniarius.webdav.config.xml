@@ -24,6 +24,9 @@
 	  has saved it meanwhile. A tag entered in the application is no conflict. The fingerprint of the
 	  document would not do: it consists of the size and the end of the file, so that a change of a
 	  few characters further up can go unnoticed.
+	- "modified": when the document got the file it has. The last change of the document would not do: it moves
+	  whenever the history is discarded (scriniarius.history.config.xml), and every file manager would fetch
+	  all files again.
 
 	Changing:
 
@@ -97,6 +100,7 @@
   file = scriniariusShownFile($node);
   if($file == null, null, scriniariusFileHash($file));
 }, null)]]></content-version>
+				<modified><![CDATA[node -> if($node.instanceOf(`scriniarius:Document`), $node.get(`scriniarius:Document#fileChanged`), null)]]></modified>
 				<create-file><![CDATA[folder -> name -> content -> byUser -> {
   dossier = if($folder.instanceOf(`scriniarius:Dossier`), $folder, null);
   inbox = if($folder == null || $dossier != null, false, $folder["id"] == "inbox");

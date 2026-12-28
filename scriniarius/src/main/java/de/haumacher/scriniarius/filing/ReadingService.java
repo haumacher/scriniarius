@@ -17,6 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
+import com.top_logic.base.administration.MaintenanceWindowManager;
 import com.top_logic.basic.Logger;
 import com.top_logic.basic.config.InstantiationContext;
 import com.top_logic.basic.config.annotation.Format;
@@ -80,6 +81,8 @@ import de.haumacher.scriniarius.office.OfficeFailure;
  * </p>
  */
 @ServiceDependencies({
+	// Active as long as this service: when both are stopped in the maintenance window, no step begins in between.
+	MaintenanceWindowManager.Module.class,
 	ModelService.Module.class,
 	PersistencyLayer.Module.class,
 	PersonManager.Module.class,

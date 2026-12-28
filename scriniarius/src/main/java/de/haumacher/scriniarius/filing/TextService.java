@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
+import com.top_logic.base.administration.MaintenanceWindowManager;
 import com.top_logic.ai.core.agent.AgentRuntimeService;
 import com.top_logic.ai.core.provider.LLMProviderService;
 import com.top_logic.ai.core.provider.ModelRef;
@@ -66,6 +67,8 @@ import de.haumacher.scriniarius.text.Tesseract;
  * </p>
  */
 @ServiceDependencies({
+	// Active as long as this service: when both are stopped in the maintenance window, no step begins in between.
+	MaintenanceWindowManager.Module.class,
 	ModelService.Module.class,
 	PersistencyLayer.Module.class,
 	PersonManager.Module.class,
