@@ -12,6 +12,20 @@ Create a new migration with `com.top_logic.knowledge.service.migration.CreateMig
 writes the file with the current dependencies (and `dropped-dependencies` / `added-dependencies` where
 needed). Do not copy dependency lists by hand.
 
+## A migration refers only to what a migration has created
+
+An installation can be updated from **1.6.0** on, also over several versions at once. All pending migrations
+then run one after the other, and only after the last one the automatic upgrade of the model creates what the
+model has and the database lacks. So a migration must not refer to a type or an attribute that only this
+upgrade creates: it works for whoever starts every version, and fails for all others.
+
+ * A new type or attribute gets a migration that creates it, even if the automatic upgrade would do so.
+ * A migration refers only to what 1.6.0 has or what a migration before it creates.
+
+`TestUpdate` proves it: it starts the application on a database of 1.6.0, which lacks everything that came later.
+The older migrations `Office_files` and `Deleted_documents` break the rule for databases from before 1.6.0; they
+stay as they are, and `doc/debian.md` tells how such an installation is updated.
+
 ## Migrations must be idempotent
 
 A migration must leave the database in the same state, whether it finds its result already there or

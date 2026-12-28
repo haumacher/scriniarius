@@ -1,0 +1,23 @@
+{
+  day = date -> if($date == null, "-", dateFormat("yyyy-MM-dd").format($date));
+  names = objects -> "[" + $objects.map(object -> label($object)).join(", ") + "]";
+  [
+    all(`scriniarius:Document`).map(d -> "Document: " + [
+      $d.get(`scriniarius:Document#name`),
+      label($d.get(`scriniarius:Document#area`)),
+      $day($d.get(`scriniarius:Document#documentDate`)),
+      if($d.get(`scriniarius:Document#kind`) == null, "-", $d.get(`scriniarius:Document#kind`).get(`scriniarius:Kind#name`).localize("en")),
+      if($d.get(`scriniarius:Document#correspondent`) == null, "-", label($d.get(`scriniarius:Document#correspondent`))),
+      $names($d.get(`scriniarius:Document#tags`)),
+      $names($d.get(`scriniarius:Document#dossiers`)),
+      $d.get(`scriniarius:Document#numbers`).map(n -> $n.get(`scriniarius:DocumentNumber#label`) + " " + $n.get(`scriniarius:DocumentNumber#number`)).join(", "),
+      if($d.get(`scriniarius:Document#amount`) == null, "-", numberFormat("0.00").format($d.get(`scriniarius:Document#amount`)) + " " + $d.get(`scriniarius:Document#currency`)),
+      $d.get(`scriniarius:Document#fullText`),
+      $d.get(`scriniarius:Document#file`) != null,
+      $d.get(`scriniarius:Document#filingState`).get(`tl.model:TLClassifier#name`)
+    ].join(" | ")).toList().sort(),
+    all(`scriniarius:Dossier`).map(d -> "Dossier: " + label($d) + " | " + label($d.get(`scriniarius:Dossier#area`)) + " | "
+      + $d.get(`scriniarius:Dossier#marks`).map(m -> $m.get(`scriniarius:Mark#label`) + " " + $m.get(`scriniarius:Mark#number`) + " " + label($m.get(`scriniarius:Mark#correspondent`))).join(", ")),
+    all(`scriniarius:Area`).map(a -> "Area: " + label($a)).toList().sort()
+  ].flatten();
+}
