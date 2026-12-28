@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The tag in the "selected" channel: its form and, below it, its documents in the "documents" channel
+	(document-table.view.xml). A document is opened by writing it into the "opened" channel.
+-->
+<view>
+	<channels>
+		<channel name="area"/>
+		<channel name="selected"/>
+		<channel name="documents"/>
+		<!-- What document-table.view.xml lists. -->
+		<channel name="list"
+			init="'tag'"
+		/>
+		<channel name="selection"/>
+		<channel name="displayed"/>
+		<channel name="opened"/>
+		<channel name="inPlace"
+			init="true"
+		/>
+		<channel name="editing"/>
+		<!-- Whether the area has another one to merge the selected one into. -->
+		<derived-channel name="mergeable"
+			expr="$selected != null and $area.get(`scriniarius:Area#tags`).size() &gt; 1"
+			inputs="selected, area"
+			observed-types="scriniarius:Tag"
+		/>
+	</channels>
+	<stack>
+		<panel minimizable="true">
+			<title>
+				<en>Tag</en>
+				<de>Schlagwort</de>
+			</title>
+			<commands>
+				<generic-command
+					image="css:bi bi-sign-merge-right"
+					inputs="selected, mergeable, editing"
+					placement="TOOLBAR"
+				>
+					<label>
+						<en>Merge into ...</en>
+						<de>Zusammenführen mit ...</de>
+					</label>
+					<tooltip>
+						<en>Make one tag of two that mean the same</en>
+						<de>Aus zwei Schlagwörtern, die dasselbe meinen, eines machen</de>
+					</tooltip>
+					<executability>
+						<visible-if expr="$mergeable == true and $editing != true"/>
+					</executability>
+					<open-dialog
+						bind-input-to="model"
+						close-on-backdrop="false"
+						dialog-view="scriniarius/merge.view.xml"
+						value="selected"
+					>
+						<bind
+							channel="selection"
+							to="selected"
+						/>
+					</open-dialog>
+				</generic-command>
+				<generic-command
+					image="css:bi bi-trash"
+					inputs="selected"
+					placement="TOOLBAR"
+				>
+					<label>
+						<en>Delete</en>
+						<de>Löschen</de>
+					</label>
+					<executability>
+						<null-input-disabled/>
+					</executability>
+					<confirm expr="scriniariusDeleteQuestion($selected)"/>
+					<delete-object/>
+					<write-channel
+						clear="true"
+						name="selected"
+					/>
+				</generic-command>
+			</commands>
+			<form
+				editMode="editing"
+				input="selected"
+				label-position="side"
+				max-columns="1"
+				with-inset="true"
+			>
+				<field attribute="name"/>
+				<field attribute="otherNames"/>
+			</form>
+		</panel>
+		<panel
+			fill="true"
+			maximizable="true"
+			minimizable="true"
+		>
+			<title>
+				<en>Documents</en>
+				<de>Dokumente</de>
+			</title>
+			<view-ref view="scriniarius/document-table.view.xml">
+				<bind
+					channel="rows"
+					to="documents"
+				/>
+				<bind
+					channel="list"
+					to="list"
+				/>
+				<bind
+					channel="selection"
+					to="selection"
+				/>
+				<bind
+					channel="displayed"
+					to="displayed"
+				/>
+				<bind
+					channel="opened"
+					to="opened"
+				/>
+				<bind
+					channel="inPlace"
+					to="inPlace"
+				/>
+			</view-ref>
+		</panel>
+	</stack>
+</view>

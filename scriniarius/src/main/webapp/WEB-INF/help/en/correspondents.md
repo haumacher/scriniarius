@@ -1,5 +1,5 @@
 ---
-description: The page Correspondents - who your documents come from, creating a correspondent, correcting its name, merging two into one and deleting one.
+description: The page Correspondents - who your documents come from, seeing all documents of one, creating a correspondent, correcting its name, merging two into one and deleting one.
 order: 70
 ---
 
@@ -7,6 +7,17 @@ order: 70
 
 A correspondent is who a document comes from: an insurer, a bank, an authority, a shop. A dossier can use it
 as a [mark](doc:dossiers#marks): then it takes only documents of this correspondent.
+
+## The documents of a correspondent
+
+Select a correspondent. Below its name and address you see all its documents, the oldest first; those without a date come last. This
+is how you find everything you have from your insurer, whatever dossier it is in.
+
+A double-click on a document opens it. So does the arrow at the end of its row, or *Enter* for the selected one. On a phone, tap it.
+*Correspondent* above it takes you back to the list.
+
+The dossiers in the list are links: a click takes you to the dossier. In a document, the name of the correspondent is
+[a link](doc:documents#from-a-document-to-its-correspondent-its-tags-and-its-dossiers) that takes you here.
 
 ## Creating and correcting
 

@@ -1,5 +1,5 @@
 ---
-description: The page Tags - what tags are for, creating a tag, renaming it, merging two into one and deleting one.
+description: The page Tags - what tags are for, seeing all documents with a tag, creating a tag, renaming it, merging two into one and deleting one.
 order: 80
 ---
 
@@ -7,6 +7,16 @@ order: 80
 
 A tag marks documents that have something in common, whatever dossier they are in: "Warranty" or "Tax-deductible". A
 document can have several tags, or none.
+
+## The documents with a tag
+
+Select a tag. Below its name you see all documents with this tag, the oldest first; those without a date come last.
+
+A double-click on a document opens it. So does the arrow at the end of its row, or *Enter* for the selected one. On a phone, tap it.
+*Tag* above it takes you back to the list.
+
+The correspondents and dossiers in the list are links that take you there. In a document, the tags are
+[links](doc:documents#from-a-document-to-its-correspondent-its-tags-and-its-dossiers) that take you here.
 
 ## Creating and renaming
 

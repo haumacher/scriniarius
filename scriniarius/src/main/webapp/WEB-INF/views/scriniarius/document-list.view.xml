@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	A table of the documents in the "rows" channel, on a phone a list of entries (document-entries.view.xml),
-	writing the selected ones into the "selection" channel and what the table shows into "displayed", with the
+	The documents in the "rows" channel (document-table.view.xml), with the
 	commands adding documents to the area in the "area" channel: scanning the page on the scanner or the stack in its feeder,
 	with the scanner used last or another one (scan/scan-with.view.xml), and uploading files. Whether a stack becomes one document
 	or one for each sheet is a setting of the scanner. What acts on the selected document is offered at the
@@ -16,9 +15,8 @@
 	switched, which has the page add the documents of the sub-dossiers to "rows". The commands act on the dossier
 	alone all the same.
 
-	A tap in the list of a phone, a new document and, if the page says so in the "inPlace" channel, the double-click,
-	Enter and the arrow of a row write the document into the "opened" channel. A page showing the selected document
-	beside the list binds that to its selection, too.
+	A new document is written into the "opened" channel, too, as one the user opens. A page showing the selected
+	document beside the list binds that to its selection, too.
 -->
 <view>
 	<channels>
@@ -358,72 +356,31 @@ entries: scriniariusDistinctNames($dossier.recursion(d -> $d.get(`scriniarius:Do
 			</generic-command>
 		</commands>
 		<job-status input="scanning"/>
-		<display-switch>
-			<regular>
-				<table
-					displayed-rows="displayed"
-					filter-bar="true"
-					fixed-columns="2"
-					inputs="rows, list"
-					observed-types="scriniarius:Document"
-					selection="selection"
-					selection-mode="multi"
-					types="scriniarius:Document"
-				>
-					<columns>
-						<!-- Documents without a date come last. -->
-						<column attribute="documentDate"
-							sort="ASC"
-							width="110"
-						/>
-						<column attribute="name"
-							width="320"
-						/>
-						<column attribute="kind"/>
-						<column attribute="correspondent"
-							width="200"
-						/>
-						<column attribute="amount"/>
-						<!-- What is in the inbox is in no dossier. -->
-						<column attribute="dossiers"
-							exists-if="$list != 'inbox'"
-						/>
-						<column attribute="filingState"/>
-						<column attribute="added"/>
-					</columns>
-					<rows>$rows</rows>
-					<!-- Dropped on a dossier of dossiers.view.xml. -->
-					<drag kind="document"/>
-					<on-activate class="com.top_logic.layout.view.command.GenericViewCommand"
-						inputs="inPlace"
-					>
-						<label>
-							<en>Open</en>
-							<de>Öffnen</de>
-						</label>
-						<executability>
-							<visible-if expr="$inPlace == true"/>
-						</executability>
-						<write-channel name="opened"/>
-					</on-activate>
-				</table>
-			</regular>
-			<compact>
-				<view-ref view="scriniarius/document-entries.view.xml">
-					<bind
-						channel="documents"
-						to="rows"
-					/>
-					<bind
-						channel="list"
-						to="list"
-					/>
-					<bind
-						channel="selection"
-						to="opened"
-					/>
-				</view-ref>
-			</compact>
-		</display-switch>
+		<view-ref view="scriniarius/document-table.view.xml">
+			<bind
+				channel="rows"
+				to="rows"
+			/>
+			<bind
+				channel="list"
+				to="list"
+			/>
+			<bind
+				channel="selection"
+				to="selection"
+			/>
+			<bind
+				channel="displayed"
+				to="displayed"
+			/>
+			<bind
+				channel="opened"
+				to="opened"
+			/>
+			<bind
+				channel="inPlace"
+				to="inPlace"
+			/>
+		</view-ref>
 	</panel>
 </view>

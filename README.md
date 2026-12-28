@@ -91,6 +91,7 @@ language model has read the document. Without Tesseract, scans are found after t
 The button at the bottom right opens the assistant Albert over any page, and closes it again. It is told which
 object is open there: the selected document, else the selected dossier, correspondent, tag or scanner, and
 the current area while nothing is selected. Select another document, and the next question is about that one.
+On the pages *Correspondents* and *Tags*, a document is told once it is open.
 Several selected documents are not told.
 The conversation goes on when you change the page or close the assistant; former ones are in the list beside
 it. The open object is only a hint: Albert sees everything you have access to, and nothing else.

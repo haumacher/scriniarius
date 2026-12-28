@@ -14,3 +14,4 @@ scriniarius.webdav.config.xml
 scriniarius.mail.config.xml
 scriniarius.search.config.xml
 scriniarius.letters.config.xml
+scriniarius.links.config.xml

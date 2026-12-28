@@ -6,7 +6,7 @@
 	what it lists, which decides the order, the date and what stands at the right (scriniariusEntries):
 
 	- "inbox": by the date of the document, the oldest first, those without a date last, with the filing state at the right.
-	- "dossier": in the same order, with the amount at the right.
+	- "dossier", "correspondent" and "tag": in the same order, with the amount at the right.
 	- "dates": by the next date, which stands in the second line in place of the date of the document.
 	- "search": in the order given. The page itself says when there are more hits.
 
