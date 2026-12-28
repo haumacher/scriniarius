@@ -30,7 +30,6 @@
 		<form
 			initial-edit-mode="true"
 			input="model"
-			max-columns="1"
 			mode-switch="false"
 			with-inset="true"
 		>

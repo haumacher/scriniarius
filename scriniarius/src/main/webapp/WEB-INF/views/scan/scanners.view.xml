@@ -26,10 +26,7 @@
 				<en>Scanners</en>
 				<de>Scanner</de>
 			</home-label>
-			<selector
-				min-size="320"
-				size="50"
-			>
+			<selector size="50">
 				<panel
 					fill="true"
 					minimizable="true"
@@ -211,8 +208,6 @@
 					<form
 						editMode="editing"
 						input="selected"
-						label-position="side"
-						max-columns="1"
 						with-inset="true"
 					>
 						<field attribute="name"/>

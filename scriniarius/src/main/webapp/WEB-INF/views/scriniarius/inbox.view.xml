@@ -179,10 +179,7 @@
 						<en>Inbox</en>
 						<de>Eingang</de>
 					</home-label>
-					<selector
-						min-size="320"
-						size="38"
-					>
+					<selector size="38">
 						<view-ref view="scriniarius/document-list.view.xml">
 							<bind
 								channel="area"

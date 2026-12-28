@@ -62,7 +62,6 @@
 	>
 		<panes>
 			<pane
-				min-size="420"
 				size="50"
 				unit="%"
 			>
@@ -518,8 +517,6 @@
 					<form
 						editMode="editing"
 						input="document"
-						label-position="side"
-						max-columns="1"
 						with-inset="true"
 					>
 						<field attribute="name"/>
@@ -562,7 +559,6 @@
 				</panel>
 			</pane>
 			<pane
-				min-size="360"
 				size="50"
 				unit="%"
 			>

@@ -16,10 +16,7 @@
 			<en>Areas</en>
 			<de>Bereiche</de>
 		</home-label>
-		<selector
-			min-size="320"
-			size="45"
-		>
+		<selector size="45">
 			<panel>
 				<title>
 					<en>Areas</en>
@@ -105,8 +102,6 @@
 				<form
 					editMode="editing"
 					input="selected"
-					label-position="side"
-					max-columns="1"
 					with-inset="true"
 				>
 					<field attribute="name"/>

@@ -43,7 +43,7 @@
 		</title>
 		<inset>
 			<stack gap="default">
-				<fields max-columns="1">
+				<fields>
 					<value-input
 						mandatory="true"
 						type="scriniarius:Dossier"
@@ -63,7 +63,7 @@
 					expr="!$former.isEmpty()"
 					input="former"
 				>
-					<fields max-columns="1">
+					<fields>
 						<value-input
 							multiple="true"
 							readonly="true"

@@ -54,10 +54,7 @@
 				<en>Search</en>
 				<de>Suche</de>
 			</home-label>
-			<selector
-				min-size="320"
-				size="38"
-			>
+			<selector size="38">
 				<panel
 					fill="true"
 					maximizable="true"

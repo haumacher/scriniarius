@@ -89,7 +89,7 @@
 			expr="$combinable"
 			input="combinable"
 		>
-			<fields max-columns="1">
+			<fields>
 				<value-input
 					type="tl.core:Boolean"
 					value="sameSender"
