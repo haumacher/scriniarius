@@ -74,6 +74,22 @@ PDF-Datei, die daraus gemacht wurde. Die Datei, wie Sie sie hinzugefügt haben, 
 Um sie zu ersetzen, drücken Sie *Bearbeiten* und wählen unter *Weiteres* im Feld *Originaldatei* eine andere Datei. Daraus wird eine
 neue PDF-Datei gemacht, und das Dokument wird neu gelesen. *Seiten bearbeiten* ändert nur die PDF-Datei.
 
+## Der Empfänger und die Personen
+
+*Empfänger* ist der Name, an den das Dokument gerichtet ist, so wie er dort steht, zum Beispiel `Erika Beispiel` oder der Name einer Firma.
+Bei einer Rechnung ist es der, auf den sie ausgestellt ist. Das Feld fehlt, wenn das Dokument niemanden nennt, etwa ein Kassenbon. Wurde
+der Name falsch gelesen, berichtigen Sie ihn mit *Bearbeiten*.
+
+*Personen* sind die Menschen, die das Dokument betrifft. Sie werden aus den Personen ausgewählt, die Ihr Administrator eingetragen hat.
+Ist der Empfänger darunter, wählt die Ablage auch diese Person aus, selbst wenn das Dokument den Namen anders schreibt. Wer nicht
+eingetragen ist, steht nur im Feld *Empfänger*, und es wird keine Person dafür angelegt.
+
+Soll ein Empfänger auch unter den Personen stehen, bitten Sie Ihren Administrator, ihn als Person einzutragen: *Neue Person* auf der Seite
+*Personen* der Administration, ohne *Login erlauben*, wenn er Scriniarius nicht benutzen soll. Wählen Sie danach für seine Dokumente
+[*Erneut lesen*](doc:filing#erneut-lesen).
+
+In den Listen der Dokumente können Sie den Empfänger als Spalte anzeigen: Wählen Sie ihn unter *Spalten* über der Liste aus.
+
 ## Die Nummern eines Dokuments
 
 Unter *Nummern* stehen die Nummern, die der Absender im Dokument verwendet, mit ihrer Bezeichnung: die des Kunden, eines

@@ -69,6 +69,21 @@ file as you added it is kept unchanged: choose *Download original file* in the m
 To replace it, press *Edit* and choose another file under *More* in the field *Original file*. A new PDF file is made of it, and the
 document is read again. *Edit pages* changes the PDF file only.
 
+## The recipient and the persons
+
+*Recipient* is the name the document is addressed to, as it is written there, for example `Erika Example` or the name of a company. Of
+an invoice, it is the one it is made out to. The field stays away if the document names nobody, such as a till receipt. If the name was
+read wrongly, correct it with *Edit*.
+
+*Persons* are the people the document concerns. They are chosen from the persons your administrator has entered. If the recipient is
+one of them, the filing chooses them, too, also if the document writes the name in another way. Somebody who is not entered is only
+in the field *Recipient*, and no person is created for them.
+
+To have a recipient appear among the persons, ask your administrator to enter them as a person: *New person* on the page
+*People* of the administration, without *Allow login* if they are not to use Scriniarius. Then choose [*Read again*](doc:filing#reading-again) for their documents.
+
+In the lists of documents, you can show the recipient as a column: choose it under *Columns* above the list.
+
 ## The numbers of a document
 
 *Numbers* lists the numbers the sender uses in the document, with what they are called there: of the customer, a contract, a

@@ -150,8 +150,8 @@ which kinds of files are taken (*Files taken*).
 ## Electronic invoices
 
 A PDF file of ZUGFeRD or Factur-X, in any version and profile, contains the invoice as data (`factur-x.xml`, `ZUGFeRD-invoice.xml` or
-`xrechnung.xml`). Date, amount, currency, due date, the sender with the address, and the numbers of the invoice and of the customer are
-taken from there. What the data does not say, and title, kind, tags, persons, summary and text, come from the language
+`xrechnung.xml`). Date, amount, currency, due date, the sender with the address, the recipient, and the numbers of the invoice and of
+the customer are taken from there. What the data does not say, and title, kind, tags, persons, summary and text, come from the language
 model. Data that is damaged does not keep the PDF file from being read like any other.
 
 An XRechnung in XML, an invoice or credit note in the format UBL or CII, can be added in every way a PDF file can. The content decides,

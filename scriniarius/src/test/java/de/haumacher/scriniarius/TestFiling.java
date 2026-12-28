@@ -40,7 +40,8 @@ public class TestFiling extends BasicTestCase {
 
 	private static final String DESCRIPTION = """
 		{"readable": true, "title": "Electricity bill November", "documentDate": "2026-11-27", "kind": "invoice",
-		 "sender": "Municipal Utilities Example Town plc", "senderAddress": "Example Street 1\\n12345 Example Town", "amount": 84.5, "currency": "EUR",
+		 "sender": "Municipal Utilities Example Town plc", "senderAddress": "Example Street 1\\n12345 Example Town", "recipient": "Erika Example",
+		 "amount": 84.5, "currency": "EUR",
 		 "numbers": [{"label": "Invoice", "number": "INV-4711"}], "dueDate": "2026-12-11", "cancellationDate": null, "expiryDate": null,
 		 "keepUntil": null, "summary": "The bill for power in November.", "text": "Invoice INV-4711\\nTotal 84.50 EUR"}""";
 
@@ -150,7 +151,7 @@ public class TestFiling extends BasicTestCase {
 
 		Map<?, ?> reading = (Map<?, ?>) FilingFixture.run(_filer, "doc -> scriniariusRead($doc)", newDocument());
 
-		assertEquals(Set.of("area", "title", "documentDate", "otherDate", "kind", "correspondent", "correspondentAddress", "persons", "tags", "amount",
+		assertEquals(Set.of("area", "title", "documentDate", "otherDate", "kind", "correspondent", "correspondentAddress", "recipient", "persons", "tags", "amount",
 			"currency", "numbers", "dueDate", "cancellationDate", "expiryDate", "keepUntil", "summary", "text", "invoice", "file", "hint"),
 			reading.keySet());
 		assertEquals("Municipal Utilities Example Town", reading.get("correspondent"));
@@ -256,6 +257,80 @@ public class TestFiling extends BasicTestCase {
 		assertEquals("unmatched", state(document));
 		assertEquals(Set.of(), persons(document));
 		assertEquals(before, FilingFixture.eval(FilingFixture.root(), "all(`Contacts:PersonContact`).size()"));
+	}
+
+	/** Whom a document is addressed to is told to the second step and stored, also if there is no such contact. */
+	public void testRecipient() {
+		Object contacts = FilingFixture.eval(FilingFixture.root(), "all(`Contacts:PersonContact`).size()");
+		describeAs(DESCRIPTION, ASSIGNMENT);
+		TLObject document = newDocument();
+
+		FilingFixture.change(_filer, FILE, document);
+
+		assertEquals("Erika Example", recipient(document));
+		ProviderRequest assign = ScriptedProvider.requests().get(1);
+		assertTrue(assign.messages().toString(), assign.messages().toString().contains("plc\nRecipient: Erika Example\nNumbers: "));
+		assertEquals("No person is made of it.", Set.of(), persons(document));
+		assertEquals(contacts, FilingFixture.eval(FilingFixture.root(), "all(`Contacts:PersonContact`).size()"));
+
+		describeAs(DESCRIPTION.replace("\"Erika Example\"", "\" Erika Example\\nand Dr. Max Example \""), ASSIGNMENT);
+		FilingFixture.change(_filer, FILE, document);
+		assertEquals("Erika Example and Dr. Max Example", recipient(document));
+	}
+
+	/** A document that names nobody has no recipient, nor one whose name is none; what an earlier reading found goes. */
+	public void testNoRecipient() {
+		describeAs(DESCRIPTION, ASSIGNMENT);
+		TLObject document = newDocument();
+		for (String none : List.of("null", "\"\"", "\" \"", "\"null\"", "\"" + "x".repeat(201) + "\"")) {
+			describeAs(DESCRIPTION, ASSIGNMENT);
+			FilingFixture.change(_filer, FILE, document);
+			assertEquals("Erika Example", recipient(document));
+
+			describeAs(DESCRIPTION.replace("\"Erika Example\"", none), ASSIGNMENT);
+			FilingFixture.change(_filer, FILE, document);
+			assertEquals("filed", state(document));
+			assertEquals(none, "", recipient(document));
+			String message = ScriptedProvider.requests().get(1).messages().toString();
+			assertTrue(message, message.contains("\nRecipient: \n"));
+		}
+
+		describeAs(DESCRIPTION.replace("Erika Example", "x".repeat(200)), ASSIGNMENT);
+		FilingFixture.change(_filer, FILE, document);
+		assertEquals("x".repeat(200), recipient(document));
+	}
+
+	/** Assigned from the stored text, as after a move, a document keeps the recipient a person has corrected; read again, it does not. */
+	public void testCorrectedRecipient() {
+		describeAs(DESCRIPTION, ASSIGNMENT);
+		TLObject document = newDocument();
+		FilingFixture.change(_filer, FILE, document);
+
+		for (String corrected : List.of("Max Example", "")) {
+			FilingFixture.change(_filer, "doc -> text -> $doc.set(`scriniarius:Document#recipient`, $text)", document, corrected);
+			describeAs(DESCRIPTION, ASSIGNMENT);
+			FilingFixture.change(_filer, "doc -> area -> scriniariusMove($doc, $area)", document, FilingFixture.area("For '" + corrected + "'"));
+			assertEquals(corrected, recipient(document));
+			Map<?, ?> reading = (Map<?, ?>) FilingFixture.run(_filer, "doc -> scriniariusReadStored($doc)", document);
+			assertFalse(reading.toString(), reading.containsKey("recipient"));
+			String message = ScriptedProvider.requests().get(0).messages().toString();
+			assertTrue("The second step is told the corrected one: " + message, message.contains("\nRecipient: " + corrected + "\n"));
+			FilingFixture.change(_filer, "doc -> reading -> scriniariusFile($doc, $reading)", document, reading);
+			assertEquals(corrected, recipient(document));
+
+			describeAs(DESCRIPTION, ASSIGNMENT);
+			FilingFixture.change(_filer, FILE, document);
+			assertEquals("Erika Example", recipient(document));
+		}
+	}
+
+	/** The recipient, empty if there is none. */
+	private static String recipient(TLObject document) {
+		return (String) FilingFixture.eval(FilingFixture.root(), """
+			doc -> {
+			  recipient = $doc.get(`scriniarius:Document#recipient`);
+			  if($recipient == null, "", $recipient);
+			}""", document);
 	}
 
 	/** Every user reads the contacts of all persons, but changes, creates and deletes none of somebody else. */

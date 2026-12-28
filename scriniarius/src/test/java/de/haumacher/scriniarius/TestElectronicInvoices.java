@@ -78,6 +78,7 @@ public class TestElectronicInvoices extends BasicTestCase {
 			"currency", "\"USD\"", "dueDate", "\"2001-02-02\"", "summary", "\"Summary\"", "pictureText", "\"Meter 204711\""));
 		_model.put("numbers", "[{\"label\": \"Meter\", \"number\": \"204711\"}]");
 		_model.put("keepUntil", "\"2031-12-31\"");
+		_model.put("recipient", "\"Model Recipient\"");
 		ScriptedProvider.install((request, turn) -> Reply.text(answer(request)));
 	}
 
@@ -506,6 +507,23 @@ public class TestElectronicInvoices extends BasicTestCase {
 			InvoiceSamples.text(InvoiceSamples.CII).replace(">380<", ">389<"), "bill.xml"));
 		assertEquals("[Buyer name]", correspondent(document, "name"));
 		assertEquals(List.of("Rechnungsnummer: 123456XX", "Meter: 204711"), numbers(document));
+	}
+
+	/** The recipient is the buyer of the data, or the seller if the buyer has issued the invoice; without a name in the data, it is the one read. */
+	public void testRecipient() throws Exception {
+		assertEquals("Theodor Est",
+			get(read(InvoiceSamples.pdf(InvoiceSamples.content(InvoiceSamples.ZUGFERD), "bill.pdf")), "recipient"));
+		assertEquals("[Seller name]", get(read(InvoiceSamples.sent(
+			InvoiceSamples.text(InvoiceSamples.CII).replace(">380<", ">389<"), "bill.xml")), "recipient"));
+
+		String buyer = "<ram:Name>Erika Muster</ram:Name>";
+		String data = InvoiceSamples.text(InvoiceSamples.MINIMUM);
+		assertTrue(data.contains(buyer));
+		assertEquals("Model Recipient", get(read(pdf(data.replace(buyer, ""))), "recipient"));
+		assertEquals("Model Recipient",
+			get(read(pdf(data.replace(buyer, "<ram:Name>" + "x".repeat(201) + "</ram:Name>"))), "recipient"));
+		assertEquals("Muster Handel", get(read(pdf(data.replace(buyer, "<ram:SpecifiedLegalOrganization>"
+			+ "<ram:TradingBusinessName>Muster Handel</ram:TradingBusinessName></ram:SpecifiedLegalOrganization>"))), "recipient"));
 	}
 
 	private static BinaryData pdf(String data) throws IOException {

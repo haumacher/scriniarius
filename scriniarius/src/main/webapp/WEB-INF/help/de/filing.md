@@ -14,8 +14,8 @@ Ein Sprachmodell liest jedes neue Dokument. Dem, was darin steht, entnimmt es
 
 - den Titel, das Datum (nennt das Dokument nur den Monat, dessen ersten Tag), die Art und eine kurze Zusammenfassung,
 - den Betrag, die [Nummern](doc:documents#die-nummern-eines-dokuments) und die [Termine](doc:dates), etwa wann eine Zahlung fällig ist,
-- den [Korrespondenten](doc:correspondents), also von wem es kommt, die Personen, die es betrifft, und
-  [Schlagwörter](doc:tags).
+- den [Korrespondenten](doc:correspondents), also von wem es kommt, den
+  [Empfänger](doc:documents#der-empfänger-und-die-personen), die Personen, die es betrifft, und [Schlagwörter](doc:tags).
 
 Das Datum eines Dokuments ist der Tag, an dem es ausgestellt wurde. Nennt das Dokument ihn nicht, nimmt die Ablage ein anderes Datum aus
 dem Text, das zeigt, in welche Zeit das Dokument gehört, etwa den Tag einer Veranstaltung oder den Beginn eines Zeitraums. Gibt es auch
@@ -49,11 +49,11 @@ Ein Sprachmodell kann sich irren. Sehen Sie nach, was wichtig ist, vor allem Bet
 ### Werte einer elektronischen Rechnung
 
 Eine [elektronische Rechnung](doc:adding#elektronische-rechnungen) enthält ihre Werte als Daten, sie müssen also nicht von den Seiten
-abgelesen werden. Datum, Betrag, Währung, Fälligkeit, Absender, Rechnungsnummer und Kundennummer kommen von dort. Was die Daten nicht
-nennen, und alles andere, etwa Titel, Zusammenfassung und Schlagwörter, kommt vom Sprachmodell.
+abgelesen werden. Datum, Betrag, Währung, Fälligkeit, Absender, Empfänger, Rechnungsnummer und Kundennummer kommen von dort. Was die
+Daten nicht nennen, und alles andere, etwa Titel, Zusammenfassung und Schlagwörter, kommt vom Sprachmodell.
 
 - Das Feld *Elektronische Rechnung* am Dokument nennt die Werte, die aus den Daten stammen. Ein Wert, den Sie ändern, wird dort nicht
-  mehr genannt.
+  mehr genannt. Der Empfänger wird dort nie genannt.
 - Der Betrag ist der, der noch zu zahlen ist. Ist die Rechnung schon bezahlt, ist es der Gesamtbetrag mit Steuern.
 - Der Betrag einer Gutschrift ist nicht negativ. Dass Sie Geld bekommen, sagt das Dokument, nicht der Betrag.
 - Um die Werte einer Rechnung, die Sie früher hinzugefügt haben, aus ihren Daten zu übernehmen, wählen Sie
@@ -155,8 +155,8 @@ Akte, die nur nach diesem fragt.
 ## Erneut lesen
 
 Mit *Erneut lesen* im Menü *Mehr* eines Dokuments wird seine Datei ganz neu gelesen und das Dokument danach abgelegt. Titel, Datum,
-Art, Korrespondent, Zusammenfassung, Betrag und Termine werden neu eingetragen, **auch dort, wo Sie sie berichtigt haben**. Nur wenn sich
-kein Datum findet, bleibt das vorhandene. *Notizen* und *Papieroriginal* bleiben.
+Art, Korrespondent, Empfänger, Zusammenfassung, Betrag und Termine werden neu eingetragen, **auch dort, wo Sie sie berichtigt haben**.
+Nur wenn sich kein Datum findet, bleibt das vorhandene. *Notizen* und *Papieroriginal* bleiben.
 
 Auch der Text wird neu übernommen. So bekommen Sie zu einer früher hinzugefügten PDF-Datei den genauen Text, wenn sie auf jeder Seite
 Text hat.

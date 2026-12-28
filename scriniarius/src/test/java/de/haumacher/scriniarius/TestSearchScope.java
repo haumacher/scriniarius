@@ -44,6 +44,17 @@ public class TestSearchScope extends BasicTestCase {
 		assertEquals(Set.of("Zeppelin", "Zeppelin ticket"), found("zeppelin"));
 	}
 
+	/** A document is found by the name it is addressed to. */
+	public void testRecipient() {
+		FilingFixture.documents(List.of(Map.of("title", "Letter"), Map.of("title", "Other letter")));
+		FilingFixture.change(FilingFixture.root(), """
+			all(`scriniarius:Document`).filter(d -> $d.get(`scriniarius:Document#name`) == "Letter")
+			  .foreach(d -> $d.set(`scriniarius:Document#recipient`, "Erika Wombat"))""");
+		FilingFixture.awaitIndex();
+
+		assertEquals(Set.of("Letter"), found("wombat"));
+	}
+
 	/** Correspondents and tags are no results of their own. */
 	public void testOnlyDocumentsAndDossiersAreFound() {
 		FilingFixture.correspondents(List.of("Quokka Ltd."));

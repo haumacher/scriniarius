@@ -55,6 +55,7 @@ public class TestDocumentForm extends BasicTestCase {
 		TLObject document = document("""
 			original = new(`scriniarius:Document`)..set(`scriniarius:Document#area`, $area)..set(`scriniarius:Document#name`, "Original");
 			tag = new(`scriniarius:Tag`)..set(`scriniarius:Tag#area`, $area)..set(`scriniarius:Tag#name`, "Tag");
+			$d.set(`scriniarius:Document#recipient`, "Erika Example");
 			$d.set(`scriniarius:Document#amount`, 12.5);
 			$d.set(`scriniarius:Document#currency`, "EUR");
 			$d.set(`scriniarius:Document#dueDate`, today());
@@ -64,7 +65,7 @@ public class TestDocumentForm extends BasicTestCase {
 			$d.set(`scriniarius:Document#duplicateOf`, $original);
 			""");
 
-		assertEquals(List.of("name", "kind", "correspondent", "documentDate", "amount", "currency", "dueDate", "dossiers",
+		assertEquals(List.of("name", "kind", "correspondent", "recipient", "documentDate", "amount", "currency", "dueDate", "dossiers",
 			"tags", "summary", "numbers", "duplicateOf"), without(shown(document, false), FILLED, List.of("owner")));
 		assertEquals(without(fields(), List.of("original", "invoiceNote")), shown(document, true));
 	}

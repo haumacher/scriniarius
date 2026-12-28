@@ -651,6 +651,14 @@
 							</options>
 						</annotations>
 					</reference>
+					<!-- Whom the document is addressed to, as it is written there: a text, since there need not be a contact. -->
+					<property name="recipient"
+						type="tl.core:String"
+					>
+						<annotations>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
 					<!-- The numbers the document states, which a dossier can take as marks. -->
 					<reference name="numbers"
 						composite="true"

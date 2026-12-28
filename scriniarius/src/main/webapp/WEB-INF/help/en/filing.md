@@ -26,7 +26,8 @@ A language model reads each new document. From what is written there it takes
 
 - the title, the date (the first day of the month if the document states only that), the kind and a short summary,
 - the amount, the [numbers](doc:documents#the-numbers-of-a-document) and the [dates](doc:dates), such as when a payment is due,
-- the [correspondent](doc:correspondents), that is who sent it, the persons it concerns and [tags](doc:tags).
+- the [correspondent](doc:correspondents), that is who sent it, the [recipient](doc:documents#the-recipient-and-the-persons), the
+  persons it concerns and [tags](doc:tags).
 
 The date of a document is the day it was issued. If the document does not state it, the filing takes another date from the text that
 tells what time the document belongs to, such as the day of an event or the start of a period. If there is none either, the day
@@ -58,10 +59,11 @@ A language model can be wrong. Look over what matters, amounts and dates above a
 ### Values of an electronic invoice
 
 An [electronic invoice](doc:adding#electronic-invoices) contains its values as data, so they need not be read from the pages. Date,
-amount, currency, due date, sender, invoice number and customer number come from there. What the data does not say, and
+amount, currency, due date, sender, recipient, invoice number and customer number come from there. What the data does not say, and
 everything else, such as title, summary and tags, comes from the language model.
 
 - The field *Electronic invoice* of the document names the values that come from the data. A value you change is no longer named there.
+  The recipient is never named there.
 - The amount is what is still to be paid. If the invoice is paid already, it is the total with taxes.
 - The amount of a credit note is not negative. That you get the money is said by the document, not by the amount.
 - To take the values of an invoice you added earlier from its data, choose [*Read again*](doc:filing#reading-again).
@@ -145,7 +147,7 @@ that one only.
 ## Reading again
 
 *Read again* in the menu *More* of a document has its file read from scratch and then files it. Title, date, kind,
-correspondent, summary, amount and dates are written anew, **also where you have corrected them**. Only if no date is found,
+correspondent, recipient, summary, amount and dates are written anew, **also where you have corrected them**. Only if no date is found,
 the one that is there stays. *Notes* and *Paper original* stay.
 
 The text is taken anew, too. Of a PDF file added earlier, you get the exact text that way, if the file has text on every page.
