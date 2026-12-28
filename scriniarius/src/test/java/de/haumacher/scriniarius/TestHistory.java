@@ -217,7 +217,7 @@ public class TestHistory extends BasicTestCase {
 
 		// The list has what can be restored, and nothing else is stored.
 		assertEquals(List.of("Deleted lately, too", "Deleted lately"), deleted());
-		assertEquals(2, size("all(`scriniarius:DeletedDocument`)"));
+		await("The other entries are deleted.", () -> size("all(`scriniarius:DeletedDocument`)") == 2);
 		change("area -> scriniariusRestore(scriniariusDeletedDocuments($area, 10)[1])", _area);
 		assertEquals(List.of("Deleted lately, too"), deleted());
 		assertEquals("(deleted lately)", text(byName("Deleted lately")));
@@ -351,10 +351,22 @@ public class TestHistory extends BasicTestCase {
 	}
 
 	private void awaitRestart(KnowledgeBase before) throws Exception {
-		await("The persistency layer is restarted.", () -> KnowledgeBaseFactory.Module.INSTANCE.isActive()
-			&& ModuleUtil.INSTANCE.isRunning() && PersistencyLayer.getKnowledgeBase() != before);
+		await("The persistency layer is restarted.", () -> isRestarted(before));
 		HistoryUtils.updateSessionRevision();
 		_area = FilingFixture.area();
+	}
+
+	private static boolean isRestarted(KnowledgeBase before) {
+		if (!KnowledgeBaseFactory.Module.INSTANCE.isActive() || !ModuleUtil.INSTANCE.isRunning()) {
+			return false;
+		}
+		try {
+			KnowledgeBase now = PersistencyLayer.getKnowledgeBase();
+			return now != null && now != before;
+		} catch (IllegalStateException ex) {
+			// It was stopped just now.
+			return false;
+		}
 	}
 
 	/** Moves everything that has happened so far into the past, as a night would do with many of them. */
@@ -465,12 +477,10 @@ public class TestHistory extends BasicTestCase {
 		}
 	}
 
-	private static Path blobRoot() {
-		return Path.of("target/test-app-data");
-	}
-
+	/** Only the directory of the blobs: beside it, other services write and delete files at any time. */
 	private static Stream<Path> blobFiles() throws IOException {
-		return Files.walk(blobRoot()).filter(Files::isRegularFile).filter(file -> file.toString().contains("blob"));
+		Path root = Path.of("target/test-app-data/var/blobs");
+		return Files.isDirectory(root) ? Files.walk(root).filter(Files::isRegularFile) : Stream.empty();
 	}
 
 	private static Set<String> blobs() throws IOException {
