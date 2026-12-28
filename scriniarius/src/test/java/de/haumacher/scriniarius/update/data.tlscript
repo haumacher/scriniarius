@@ -1,0 +1,34 @@
+{
+  pdf = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length 45>>stream\nBT /F1 12 Tf 10 50 Td (Example document) Tj ET\nendstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n";
+  day = text -> dateFormat("yyyy-MM-dd").parse($text);
+  household = new(`scriniarius:Area`)..set(`scriniarius:Area#name`, "Household");
+  company = new(`scriniarius:Area`)..set(`scriniarius:Area#name`, "Company");
+  power = new(`scriniarius:Correspondent`)..set(`scriniarius:Correspondent#area`, $household)..set(`scriniarius:Correspondent#name`, "Example Power");
+  town = new(`scriniarius:Correspondent`)..set(`scriniarius:Correspondent#area`, $company)..set(`scriniarius:Correspondent#name`, "Exampletown");
+  tag = new(`scriniarius:Tag`)..set(`scriniarius:Tag#area`, $household)..set(`scriniarius:Tag#name`, "Flat");
+  dossier = new(`scriniarius:Dossier`)..set(`scriniarius:Dossier#area`, $household)..set(`scriniarius:Dossier#name`, "Electricity");
+  mark = new(`scriniarius:Mark`, $dossier)..set(`scriniarius:Mark#label`, "Customer number")..set(`scriniarius:Mark#number`, "4711")..set(`scriniarius:Mark#correspondent`, $power);
+  $dossier.set(`scriniarius:Dossier#marks`, [$mark]);
+  document = area -> title -> kind -> date -> new(`scriniarius:Document`)
+    ..set(`scriniarius:Document#area`, $area)
+    ..set(`scriniarius:Document#name`, $title)
+    ..set(`scriniarius:Document#kind`, $kind)
+    ..set(`scriniarius:Document#documentDate`, $day($date))
+    ..set(`scriniarius:Document#fullText`, "Text of " + $title)
+    ..set(`scriniarius:Document#file`, binary(name: $title + ".pdf", data: $pdf, contentType: "application/pdf", encoding: "utf-8"))
+    ..set(`scriniarius:Document#filingState`, `scriniarius:FilingState#filed`);
+  bill = $document($household, "Bill 2025", `scriniarius:DocumentKind#invoice`, "2025-12-01");
+  $bill.set(`scriniarius:Document#correspondent`, $power);
+  $bill.set(`scriniarius:Document#tags`, [$tag]);
+  $bill.set(`scriniarius:Document#dossiers`, [$dossier]);
+  $bill.set(`scriniarius:Document#amount`, 312.5);
+  $bill.set(`scriniarius:Document#currency`, "EUR");
+  number = new(`scriniarius:DocumentNumber`, $bill)..set(`scriniarius:DocumentNumber#label`, "Customer number")..set(`scriniarius:DocumentNumber#number`, "4711");
+  $bill.set(`scriniarius:Document#numbers`, [$number]);
+  policy = $document($household, "Policy", `scriniarius:DocumentKind#policy`, "2024-02-29");
+  other = $document($company, "Notice", `scriniarius:DocumentKind#other`, "2025-06-15");
+  $other.set(`scriniarius:Document#correspondent`, $town);
+  none = $document($company, "Without a kind", null, "2025-07-01");
+  deleted = $document($household, "Deleted", `scriniarius:DocumentKind#letter`, "2025-01-31");
+  all(`scriniarius:Document`).size();
+}

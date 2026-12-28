@@ -415,6 +415,20 @@ the database at its start:
 Documents that were waiting to be read or being read are read after the start; they need not be finished
 before the upgrade.
 
+**From a version before 1.6.0, upgrade to 1.6.0 first** and start it once; a newer version does not start on
+such a database. The version installed is shown by `dpkg -s scriniarius`. The apt repository holds the newest
+two versions only, the package of 1.6.0 is an asset of its release:
+
+```bash
+curl -fLO https://github.com/haumacher/scriniarius/releases/download/v1.6.0/scriniarius_1.6.0_all.deb
+sudo apt install ./scriniarius_1.6.0_all.deb
+# wait until the login page appears, about a minute, then:
+sudo apt update && sudo apt install scriniarius
+```
+
+If a newer version was installed already, install the package of 1.6.0 with `--allow-downgrades` and go
+[back to the backup](#going-back-to-a-backup) the upgrade has made (**not tried**).
+
 If the app does not start after an upgrade and the log names a file of `/var/lib/scriniarius/autoconf`,
 move that file away and run `dpkg-reconfigure scriniarius`.
 
