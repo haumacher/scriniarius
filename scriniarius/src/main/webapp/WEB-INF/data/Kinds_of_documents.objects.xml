@@ -4,7 +4,7 @@
 <objects>
 	<object id="invoice" type="scriniarius:Kind">
 		<attribute name="name" value='#("Rechnung"@de, "Invoice"@en)'/>
-		<attribute name="explanation" value='#("Fordert Geld für eine Lieferung oder Leistung, auch als Jahresabrechnung oder Gutschrift eines Versorgers. Nicht der Bescheid einer Behörde."@de, "Asks for money for goods or a service, also as the annual bill or a credit note of a supplier. Not the notice of an authority."@en)'/>
+		<attribute name="explanation" value='#("Fordert Geld für eine Lieferung oder Leistung, auch als Jahresabrechnung oder Gutschrift eines Versorgers. Auch wenn es schon bezahlt ist, wie beim Einkauf in einem Onlineshop. Nicht der Bescheid einer Behörde."@de, "Asks for money for goods or a service, also as the annual bill or a credit note of a supplier. Also if it is paid already, as for a purchase in an online shop. Not the notice of an authority."@en)'/>
 		<attribute name="titlePattern" value="{kind} {subject} {period} – {correspondent}"/>
 		<attribute name="icon" value="css:bi bi-receipt"/>
 		<attribute name="values">
@@ -22,7 +22,7 @@
 	</object>
 	<object id="receipt" type="scriniarius:Kind">
 		<attribute name="name" value='#("Beleg"@de, "Receipt"@en)'/>
-		<attribute name="explanation" value='#("Bestätigt eine Zahlung, einen Kauf oder eine Lieferung: Kassenbon, Quittung, Lieferschein, Spendenquittung."@de, "Confirms a payment, a purchase or a delivery: till receipt, delivery note, donation receipt."@en)'/>
+		<attribute name="explanation" value='#("Bestätigt eine Zahlung, einen Kauf oder eine Lieferung: Kassenbon, Quittung, Lieferschein, Spendenquittung. Nicht die Rechnung."@de, "Confirms a payment, a purchase or a delivery: till receipt, delivery note, donation receipt. Not the invoice."@en)'/>
 		<attribute name="icon" value="css:bi bi-bag-check"/>
 	</object>
 	<object id="contract" type="scriniarius:Kind">

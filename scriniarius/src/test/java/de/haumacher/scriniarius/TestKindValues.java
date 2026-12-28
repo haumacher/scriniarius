@@ -112,6 +112,22 @@ public class TestKindValues extends BasicTestCase {
 		assertNull(document.tValueByName("filingMessage"));
 	}
 
+	/** The model may write a number as such, however large: a schema that wants a text makes some write anything instead. */
+	public void testNumbersAsSuch() {
+		TLObject document = document("Beitrag 68,40 EUR, Versicherungssumme 50.000.000 EUR, 3 Raten");
+
+		read(document, Locale.ENGLISH, "Insurance policy", number("Premium", "68.4"), number("Sum insured", "50000000"), number("Payment interval", "3"));
+		assertEquals("[Premium=68.40 EUR, Sum insured=50,000,000.00 EUR, Payment interval=3]", shown(document));
+
+		read(document, Locale.ENGLISH, "Insurance policy", number("Premium", "68.40"), number("Sum insured", "50000000.00"), number("End", "null"));
+		assertEquals("[Premium=68.40 EUR, Sum insured=50,000,000.00 EUR]", shown(document));
+	}
+
+	/** A value in the answer of the model that is not written as a text. */
+	private static String number(String name, String number) {
+		return "{ \"name\": \"" + name + "\", \"value\": " + number + ", \"unit\": \"EUR\" }";
+	}
+
 	/** What is of another kind, cannot be read or is not in the text is left out without a word; the first of a name counts. */
 	public void testDropped() {
 		TLObject document = document("Rückkaufswert 312,50 EUR, Beiträge 4.000,00 EUR, Kosten 12,00 EUR");
