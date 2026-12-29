@@ -85,10 +85,24 @@ public class PaymentMarkFunctions extends TLScriptFunctions {
 		if (accounts.isEmpty()) {
 			return null;
 		}
+		Object because = payment.tValueByName(AutomaticAssignment.BECAUSE);
+		if (invoice == null && Payments.assigned(payment).size() > 1) {
+			return I18NConstants.ASSIGNED_SPLIT__ACCOUNTS_REASON.fill(accounts, because);
+		}
+		if (invoice == null && because.equals(expectedReason(Payments.assigned(payment).get(0)))) {
+			return I18NConstants.ASSIGNED_AS_EXPECTED__ACCOUNT_REASON.fill(accounts, because);
+		}
 		return Boolean.TRUE.equals(payment.tValueByName(AutomaticAssignment.BY_INVOICE)) && invoice != null
 			? I18NConstants.ASSIGNED_BY_INVOICE__ACCOUNT_INVOICE_REASON.fill(accounts, MetaLabelProvider.INSTANCE.getLabel(invoice),
 				payment.tValueByName(AutomaticAssignment.BECAUSE))
 			: I18NConstants.ASSIGNED_BY_ITSELF__ACCOUNT_REASON.fill(accounts, payment.tValueByName(AutomaticAssignment.BECAUSE));
+	}
+
+	/** The reason of a payment that does not name the number of its contract: only the partner, and the amount. */
+	private static Object expectedReason(TLObject posting) {
+		TLObject contract = Contracts.contract(Payments.account(posting).tContainer());
+		return contract == null || contract.tValueByName(Contracts.NUMBER) == null || Contracts.partner(contract) == null ? null
+			: Contracts.partner(contract).tValueByName("name");
 	}
 
 	/**

@@ -23,8 +23,9 @@ import com.top_logic.util.error.TopLogicException;
  * <li>A contract that is taken out of its dossier is deleted: nobody could see it any more. The account and what is booked on
  * it stays.</li>
  * <li>Its amounts are in the order of their days.</li>
- * <li>When a contract comes or goes, or its partner, its number or its end change, the open payments of the area are compared
- * with it, as with a mark, see {@link AutomaticAssignment}.</li>
+ * <li>When a contract comes or goes, or its partner, its number, its end or what is to be paid change, the open payments of the
+ * area are compared with it, as with a mark, and those booked on other contracts of the partner that do not fit there, see
+ * {@link AutomaticAssignment#contractChanged}.</li>
  * </ul>
  */
 public class ContractKeeper implements TLLifecycleHandler, TLChangeHandler {
@@ -53,8 +54,16 @@ public class ContractKeeper implements TLLifecycleHandler, TLChangeHandler {
 				}
 				compare(object, commitActions);
 			}
-			case Contracts.FROM -> sort(object.tContainer());
-			case Contracts.STEPS -> sort(object);
+			case Contracts.STEPS -> {
+				sort(object);
+				compare(object.tContainer(), commitActions);
+			}
+			case Contracts.FROM, Contracts.AMOUNT, Contracts.INTERVAL -> {
+				if (object.tContainer() != null) {
+					sort(object.tContainer());
+					compare(object.tContainer().tContainer(), commitActions);
+				}
+			}
 			default -> {
 				trimNumber(object);
 				compare(object.tContainer(), commitActions);
@@ -64,7 +73,7 @@ public class ContractKeeper implements TLLifecycleHandler, TLChangeHandler {
 
 	private static void compare(TLObject dossier, CommitActions commit) {
 		if (dossier != null && dossier.tValid()) {
-			AutomaticAssignment.compareAgain(Contracts.area(dossier), commit);
+			AutomaticAssignment.contractChanged(dossier, commit);
 		}
 	}
 

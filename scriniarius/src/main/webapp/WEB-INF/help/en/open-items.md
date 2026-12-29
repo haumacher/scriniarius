@@ -1,5 +1,5 @@
 ---
-description: Open items - what Scriniarius cannot decide itself about payments and statements, assigning payments, the invoice of a payment, a possible duplicate, a statement that is not booked, a document without a parser.
+description: Open items - what Scriniarius cannot decide itself about payments and statements, assigning payments, the invoice of a payment, a payment for several contracts, another amount than a contract expects, a possible duplicate, a statement that is not booked, a document without a parser.
 order: 47
 ---
 
@@ -40,6 +40,24 @@ If the invoice is known but there is no account for the payment yet, the item sa
 - **The invoice is in the inbox.** Put it into a dossier with an account, and the payment is booked by itself.
 - **Its dossier has no account.** *Create an account* gives it one. Or put the invoice into another dossier, too.
 - **Several of its dossiers have an account.** Press the right one, or *Split*.
+
+## Payment for several contracts
+
+The payment seems to be for several [contracts](doc:contracts#one-debit-for-several-contracts), but the amount is not what they expect together. At the
+payment, you see what is due for each of them, and by how much the amount differs. Press *Split over these contracts*. The amounts are filled in,
+and you change what is different this time.
+
+If several contracts expect the same amount and the payment names none, press the right one.
+
+## Amount differs from the contract
+
+A contract was paid with another amount than it expects. The payment is booked there already. Only one thing is open:
+
+- *New amount*: this is to be paid from now on. The contract expects it from this payment on.
+- *Once only*: what the contract expects stays. You are not asked about this payment again.
+
+You are asked about the first of these payments. If later ones had the same amount, *New amount* settles them, too. You are not asked about payments that
+are older than half a year, or two years with a yearly contract. They are on the page of the contract.
 
 ## Possible duplicate
 

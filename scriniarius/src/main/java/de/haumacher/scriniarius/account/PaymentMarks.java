@@ -79,8 +79,45 @@ final class PaymentMarks {
 		// Pure value.
 	}
 
-	private record Dossier(TLObject object, TLObject parent, TLObject account, String iban, List<Mark> marks) {
+	/**
+	 * A dossier with its marks.
+	 *
+	 * @param contract
+	 *        The one of its contract, which is among the marks, too. <code>null</code> if it is none.
+	 */
+	private record Dossier(TLObject object, TLObject parent, TLObject account, String iban, Mark contract, List<Mark> marks) {
 		// Pure value.
+	}
+
+	/**
+	 * A contract of the partner a payment is to.
+	 *
+	 * @param isNamed
+	 *        Whether the payment names its number.
+	 */
+	record Contracted(TLObject dossier, boolean isNamed) {
+		// Pure value.
+	}
+
+	/** What is compared with the marks. */
+	private record Facts(Set<String> numbers, List<String> payee, boolean isCut, LocalDate day) {
+
+		boolean fit(Mark mark) {
+			return isInTime(mark) && names(mark) && (mark.correspondent() == null || mark.correspondent().stream().anyMatch(this::isTo));
+		}
+
+		boolean isInTime(Mark mark) {
+			return mark.last() == null || day == null || !day.isAfter(mark.last());
+		}
+
+		boolean names(Mark mark) {
+			return mark.number() == null || numbers.contains(mark.number());
+		}
+
+		boolean isTo(PayeeNames.Name name) {
+			return PayeeNames.occurs(name, payee, isCut);
+		}
+
 	}
 
 	/**
@@ -92,8 +129,10 @@ final class PaymentMarks {
 	 *        The dossiers without account it fits besides.
 	 * @param isTransfer
 	 *        Whether the bank states another account of the area as the other side.
+	 * @param contracts
+	 *        All contracts of the partner the payment is to that have not ended, also those whose number it does not name.
 	 */
-	record Match(Map<TLObject, String> dossiers, List<TLObject> further, boolean isTransfer) {
+	record Match(Map<TLObject, String> dossiers, List<TLObject> further, boolean isTransfer, List<Contracted> contracts) {
 
 		/** The only dossier with an account that fits, <code>null</code> if there is none or if there are several. */
 		TLObject dossier() {
@@ -135,10 +174,11 @@ final class PaymentMarks {
 			MetaElementUtil.preloadAttribute(context, accounts, BankRecords.IBAN);
 			for (TLObject dossier : dossiers) {
 				TLObject account = Payments.accountOf(dossier);
+				Mark contract = Contracts.contract(dossier) == null ? null : ofContract(area, Contracts.contract(dossier));
 				result.put(dossier, new Dossier(dossier, (TLObject) dossier.tValueByName(PARENT), account,
-					account == null ? null : IbanCheck.normalize(account.tValueByName(BankRecords.IBAN)),
-					Stream.concat(Stream.ofNullable(Contracts.contract(dossier)).map(contract -> ofContract(area, contract)),
-						Payments.objects(dossier.tValueByName(MARKS)).stream().map(mark -> mark(area, mark))).filter(Objects::nonNull).toList()));
+					account == null ? null : IbanCheck.normalize(account.tValueByName(BankRecords.IBAN)), contract,
+					Stream.concat(Stream.ofNullable(contract), Payments.objects(dossier.tValueByName(MARKS)).stream().map(mark -> mark(area, mark)))
+						.filter(Objects::nonNull).toList()));
 			}
 		}
 		return new PaymentMarks(result);
@@ -180,7 +220,7 @@ final class PaymentMarks {
 		result.computeIfPresent(dossier, (object, present) -> {
 			List<Mark> marks = new ArrayList<>(present.marks());
 			marks.add(new Mark(null, names.stream().map(PayeeNames::name).toList(), null, names.get(0)));
-			return new Dossier(object, present.parent(), present.account(), present.iban(), marks);
+			return new Dossier(object, present.parent(), present.account(), present.iban(), present.contract(), marks);
 		});
 		return new PaymentMarks(result);
 	}
@@ -200,7 +240,7 @@ final class PaymentMarks {
 	Match match(TLObject payment) {
 		List<TLObject> sources = sources(payment);
 		if (sources.isEmpty()) {
-			return new Match(Map.of(), List.of(), false);
+			return new Match(Map.of(), List.of(), false, List.of());
 		}
 		Set<TLObject> from = sources.stream().map(Payments::account).collect(Collectors.toSet());
 		Object currency = from.iterator().next().tValueByName(Payments.CURRENCY);
@@ -209,18 +249,32 @@ final class PaymentMarks {
 
 		Dossier own = ownAccount(payment, sources, isBookable);
 		if (own != null) {
-			return new Match(Map.of(own.object(), "IBAN " + own.iban()), List.of(), true);
+			return new Match(Map.of(own.object(), "IBAN " + own.iban()), List.of(), true, List.of());
 		}
-		Map<TLObject, Mark> fitting = fitting(payment, sources);
-		List<Dossier> found = fitting.keySet().stream().map(_dossiers::get)
-			.filter(dossier -> above(dossier).stream().allMatch(upper -> upper.marks().isEmpty() || fitting.containsKey(upper.object()))).toList();
+		Facts facts = facts(payment, sources);
+		Map<TLObject, Mark> fitting = fitting(facts);
+		Predicate<Dossier> isBelowFitting =
+			dossier -> above(dossier).stream().allMatch(upper -> upper.marks().isEmpty() || fitting.containsKey(upper.object()));
+		List<Dossier> found = fitting.keySet().stream().map(_dossiers::get).filter(isBelowFitting).toList();
 		List<Dossier> booked = lowest(found.stream().filter(isBookable).toList());
 		Set<TLObject> aboveBooked = aboveAll(booked);
 		List<TLObject> further = lowest(found.stream().filter(dossier -> dossier.account() == null).toList()).stream()
 			.map(Dossier::object).filter(dossier -> !aboveBooked.contains(dossier)).toList();
 		Map<TLObject, String> dossiers = new LinkedHashMap<>();
 		booked.forEach(dossier -> dossiers.put(dossier.object(), fitting.get(dossier.object()).text()));
-		return new Match(dossiers, further, false);
+		return new Match(dossiers, further, false, _dossiers.values().stream().filter(dossier -> dossier.contract() != null && isOfPartner(facts, dossier.contract()))
+			.filter(isBookable).filter(isBelowFitting)
+			.map(dossier -> new Contracted(dossier.object(), dossier.contract().number() != null && facts.names(dossier.contract()))).toList());
+	}
+
+	/**
+	 * Whether the payment is to the partner of the contract. If the name of the partner is short, as "O2", it is not enough: many
+	 * payees have such a word. Then the number has to be named, too.
+	 */
+	private static boolean isOfPartner(Facts facts, Mark contract) {
+		boolean isNamed = contract.number() != null && facts.names(contract);
+		return facts.isInTime(contract) && (contract.correspondent() == null ? isNamed
+			: contract.correspondent().stream().filter(name -> isNamed || !PayeeNames.isShort(name)).anyMatch(facts::isTo));
 	}
 
 	/** The postings of the accounts the money comes from. */
@@ -239,23 +293,24 @@ final class PaymentMarks {
 			.collect(Collectors.joining("\n"));
 	}
 
-	/** The dossiers one of whose marks fits, with that mark, whatever those above ask for. */
-	private Map<TLObject, Mark> fitting(TLObject payment, List<TLObject> sources) {
+	private Facts facts(TLObject payment, List<TLObject> sources) {
 		String text = text(payment, sources);
 		Set<String> numbers = _numbers.isEmpty() || text.isEmpty() ? Set.of() : MarkFunctions.numbersIn(text, _numbers);
 		String payee = (String) payment.tValueByName(BankRecords.PAYEE);
-		List<String> words = PayeeNames.words(payee);
-		boolean isCut = PayeeNames.mayBeCut(payee);
-		LocalDate day = Days.of(payment.tValueByName(Payments.DATE));
+		return new Facts(numbers, PayeeNames.words(payee), PayeeNames.mayBeCut(payee), Days.of(payment.tValueByName(Payments.DATE)));
+	}
+
+	/** The dossiers one of whose marks fits, with that mark, whatever those above ask for. */
+	private Map<TLObject, Mark> fitting(Facts facts) {
 		Map<TLObject, Mark> result = new LinkedHashMap<>();
 		for (Dossier dossier : _dossiers.values()) {
-			dossier.marks().stream()
-				.filter(mark -> mark.last() == null || day == null || !day.isAfter(mark.last()))
-				.filter(mark -> (mark.number() == null || numbers.contains(mark.number()))
-					&& (mark.correspondent() == null || mark.correspondent().stream().anyMatch(name -> PayeeNames.occurs(name, words, isCut))))
-				.findFirst().ifPresent(mark -> result.put(dossier.object(), mark));
+			dossier.marks().stream().filter(facts::fit).findFirst().ifPresent(mark -> result.put(dossier.object(), mark));
 		}
 		return result;
+	}
+
+	private Map<TLObject, Mark> fitting(TLObject payment) {
+		return fitting(facts(payment, sources(payment)));
 	}
 
 	/**
@@ -281,7 +336,7 @@ final class PaymentMarks {
 
 	/** Whether one of the marks of the dossier fits the payment. */
 	boolean isKnown(TLObject payment, TLObject dossier) {
-		return fitting(payment, sources(payment)).containsKey(dossier);
+		return fitting(payment).containsKey(dossier);
 	}
 
 	/**
@@ -289,7 +344,7 @@ final class PaymentMarks {
 	 * does not belong there.
 	 */
 	List<TLObject> blocking(TLObject payment, TLObject dossier) {
-		Map<TLObject, Mark> fitting = fitting(payment, sources(payment));
+		Map<TLObject, Mark> fitting = fitting(payment);
 		return above(_dossiers.get(dossier)).stream().filter(upper -> !upper.marks().isEmpty()).map(Dossier::object)
 			.filter(upper -> !fitting.containsKey(upper)).toList();
 	}

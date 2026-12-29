@@ -177,6 +177,11 @@ final class PayeeNames {
 		return letters(words(name));
 	}
 
+	/** Whether a name has too few letters to be compared by it alone. */
+	static boolean isShort(Name name) {
+		return letters(name.words()) < MIN_LETTERS;
+	}
+
 	private static int letters(List<String> words) {
 		return words.stream().mapToInt(String::length).sum();
 	}

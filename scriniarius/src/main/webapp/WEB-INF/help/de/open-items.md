@@ -1,5 +1,5 @@
 ---
-description: Offene Punkte - was Scriniarius bei Zahlungen und Auszügen nicht selbst entscheiden kann, Zahlungen zuordnen, die Rechnung zu einer Zahlung, ein mögliches Doppel, ein Auszug, der nicht gebucht ist, ein Dokument ohne Parser.
+description: Offene Punkte - was Scriniarius bei Zahlungen und Auszügen nicht selbst entscheiden kann, Zahlungen zuordnen, die Rechnung zu einer Zahlung, eine Zahlung für mehrere Verträge, ein anderer Betrag als im Vertrag, ein mögliches Doppel, ein Auszug, der nicht gebucht ist, ein Dokument ohne Parser.
 order: 47
 ---
 
@@ -40,6 +40,24 @@ Ist die Rechnung bekannt, aber noch kein Konto für die Zahlung, sagt der Punkt,
 - **Die Rechnung liegt im Eingang.** Legen Sie sie in eine Akte mit Konto, dann wird die Zahlung von selbst gebucht.
 - **Ihre Akte hat kein Konto.** *Konto anlegen* gibt ihr eins. Oder legen Sie die Rechnung auch in eine andere Akte.
 - **Mehrere ihrer Akten haben ein Konto.** Drücken Sie das richtige, oder *Aufteilen*.
+
+## Zahlung für mehrere Verträge
+
+Die Zahlung ist wohl für mehrere [Verträge](doc:contracts#eine-abbuchung-für-mehrere-verträge), aber der Betrag ist nicht der, den sie zusammen erwarten. An der Zahlung
+sehen Sie, was für jeden fällig ist und wie weit der Betrag abweicht. Drücken Sie *Auf diese Verträge aufteilen*. Die Beträge sind ausgefüllt, und Sie ändern,
+was dieses Mal anders ist.
+
+Erwarten mehrere Verträge denselben Betrag und nennt die Zahlung keinen, drücken Sie den richtigen.
+
+## Betrag weicht vom Vertrag ab
+
+Ein Vertrag wurde mit einem anderen Betrag bezahlt, als er erwartet. Gebucht ist die Zahlung dort schon. Offen ist nur eines:
+
+- *Neuer Betrag*: Das ist von jetzt an zu zahlen. Der Vertrag erwartet es ab dieser Zahlung.
+- *Nur dieses Mal*: Was der Vertrag erwartet, bleibt. Nach dieser Zahlung werden Sie nicht noch einmal gefragt.
+
+Gefragt wird nach der ersten dieser Zahlungen. Hatten spätere denselben Betrag, erledigt *Neuer Betrag* sie mit. Nach Zahlungen, die älter als ein halbes
+Jahr sind, bei einem jährlichen Vertrag älter als zwei Jahre, werden Sie nicht gefragt. Sie stehen auf der Seite des Vertrags.
 
 ## Mögliches Doppel
 

@@ -57,6 +57,9 @@ final class Payments {
 	/** The documents a person has said the payment is not for. */
 	static final String NOT_INVOICES = "notInvoices";
 
+	/** The contracts, i.e. their dossiers, that a person has said get another amount with this payment only. */
+	static final String ONLY_ONCE = "onlyOnce";
+
 	private static final String PARENT = "parent";
 
 	private static final String FILING_STATE = "filingState";
@@ -188,7 +191,7 @@ final class Payments {
 		return part(PAYMENT_TYPE, POSTINGS);
 	}
 
-	private static List<TLObject> referers(TLObject target, TLReference reference) {
+	static List<TLObject> referers(TLObject target, TLReference reference) {
 		return List.copyOf(target.tReferers(reference));
 	}
 
@@ -381,7 +384,7 @@ final class Payments {
 		return (TLObject) dossier.tValueByName(PARENT);
 	}
 
-	private static TLReference part(String type, String name) {
+	static TLReference part(String type, String name) {
 		return (TLReference) type(type).getPartOrFail(name);
 	}
 

@@ -1,5 +1,5 @@
 ---
-description: Verträge - was immer wieder zu zahlen ist, welche Zahlungen erwartet werden und welche ausgeblieben sind, einen Vertrag anlegen, einen neuen Betrag eintragen, einen Vertrag beenden.
+description: Verträge - was immer wieder zu zahlen ist, welche Zahlungen erwartet werden und welche ausgeblieben sind, einen Vertrag anlegen, eine Abbuchung für mehrere Verträge, ein anderer Betrag als sonst, einen neuen Betrag eintragen, einen Vertrag beenden.
 order: 47
 ---
 
@@ -23,6 +23,7 @@ einem. Ein Bankkonto kann kein Vertrag sein.
 - *Partner* ist, wer das Geld bekommt.
 - *Vertragsnummer* und Partner sind zusammen ein [Kennzeichen](doc:dossiers#kennzeichen): Zahlungen, die beide nennen, werden hier gebucht, und
   Dokumente, die beide nennen, hier abgelegt. Sie brauchen kein weiteres. Ohne Nummer gehört alles von diesem Partner hierher.
+  Hat der Name des Partners weniger als drei Buchstaben, etwa „O2“, muss die Nummer dabei sein.
 - *Erste Zahlung am* ist der Tag, von dem aus die weiteren gezählt werden. Ist es der 31., gilt in kürzeren Monaten der letzte Tag.
 - *Ende* lassen Sie leer, solange der Vertrag läuft.
 
@@ -43,6 +44,20 @@ Gefragt wird nach den Tagen, seit Sie Auszüge haben. Maßgeblich sind die des K
 bezahlt, müssen die Auszüge aller Bankkonten des Bereichs den Tag umfassen.
 
 Die nächste Zahlung jedes Vertrags steht auch bei den [Terminen](doc:dates).
+
+## Eine Abbuchung für mehrere Verträge
+
+Eine Versicherung bucht oft mehrere Verträge auf einmal ab. Ist der Betrag genau das, was die im Verwendungszweck genannten Verträge um diesen Tag
+erwarten, wird die Zahlung von selbst auf sie aufgeteilt. Nennt sie keine Nummer, zählen alle fälligen Verträge des Partners, oder der
+einzige, der genau diesen Betrag erwartet. Ein jährlicher Vertrag zählt nur, wenn sein Tag in der Nähe liegt.
+
+Passt der Betrag nicht, steht die Zahlung unter den [offenen Punkten](doc:open-items#zahlung-für-mehrere-verträge). Dort wartet sie auch, wenn Sie erst einen
+Teil der Verträge eingetragen haben. Legen Sie den fehlenden an, dann wird die Zahlung von selbst aufgeteilt.
+
+## Ein anderer Betrag als sonst
+
+Eine Zahlung, die einen einzelnen Vertrag nennt, wird dort gebucht, egal wie hoch sie ist. Ist es ein anderer Betrag, als der Vertrag erwartet,
+werden Sie unter den [offenen Punkten](doc:open-items#betrag-weicht-vom-vertrag-ab) einmal gefragt, ob das der neue Betrag ist.
 
 ## Ein neuer Betrag
 

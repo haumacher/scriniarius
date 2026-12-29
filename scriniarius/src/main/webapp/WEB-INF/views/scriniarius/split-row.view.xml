@@ -21,9 +21,12 @@
 			reverse="scriniariusSplitChange($rows, $id, 'amount', $value)"
 		/>
 	</channels>
-	<!-- The widths are those of the headings in split-payment.view.xml. -->
+	<!--
+		The widths are those of the headings in split-payment.view.xml. On a phone the account has a line of its own: the
+		contracts of one partner differ only at the end of their names.
+	-->
 	<columns
-		breakpoint="16rem"
+		breakpoint="24rem"
 		gap="compact"
 	>
 		<column weight="6">
@@ -46,48 +49,55 @@
 				<options>$choices</options>
 			</value-input>
 		</column>
-		<column weight="4">
-			<value-input
-				label-position="hide-label"
-				type="tl.core:Double"
-				value="amount"
+		<column weight="5">
+			<columns
+				breakpoint="8rem"
+				gap="compact"
 			>
-				<label>
-					<en>Amount</en>
-					<de>Betrag</de>
-				</label>
-				<placeholder>
-					<en>Amount</en>
-					<de>Betrag</de>
-				</placeholder>
-				<annotations>
-					<format>
-						<decimal pattern="#,##0.00"/>
-					</format>
-				</annotations>
-			</value-input>
-		</column>
-		<column>
-			<button appearance="ghost">
-				<action class="com.top_logic.layout.view.command.GenericViewCommand"
-					display="icon-only"
-					image="css:bi bi-x-lg"
-					inputs="rows, id, total"
-				>
-					<label>
-						<en>Remove row</en>
-						<de>Zeile entfernen</de>
-					</label>
-					<executability>
-						<disabled-if expr="if($rows.size() &lt; 2, #('This is the only row.'@en, 'Das ist die einzige Zeile.'@de), null)"/>
-					</executability>
-					<execute-script function="scriniariusSplitRemove($rows, $id, $total)">
-						<with-result>
-							<write-channel name="rows"/>
-						</with-result>
-					</execute-script>
-				</action>
-			</button>
+				<column weight="4">
+					<value-input
+						label-position="hide-label"
+						type="tl.core:Double"
+						value="amount"
+					>
+						<label>
+							<en>Amount</en>
+							<de>Betrag</de>
+						</label>
+						<placeholder>
+							<en>Amount</en>
+							<de>Betrag</de>
+						</placeholder>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</value-input>
+				</column>
+				<column>
+					<button appearance="ghost">
+						<action class="com.top_logic.layout.view.command.GenericViewCommand"
+							display="icon-only"
+							image="css:bi bi-x-lg"
+							inputs="rows, id, total"
+						>
+							<label>
+								<en>Remove row</en>
+								<de>Zeile entfernen</de>
+							</label>
+							<executability>
+								<disabled-if expr="if($rows.size() &lt; 2, #('This is the only row.'@en, 'Das ist die einzige Zeile.'@de), null)"/>
+							</executability>
+							<execute-script function="scriniariusSplitRemove($rows, $id, $total)">
+								<with-result>
+									<write-channel name="rows"/>
+								</with-result>
+							</execute-script>
+						</action>
+					</button>
+				</column>
+			</columns>
 		</column>
 	</columns>
 </view>

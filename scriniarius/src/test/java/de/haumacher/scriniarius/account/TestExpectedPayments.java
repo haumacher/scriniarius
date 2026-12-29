@@ -61,7 +61,7 @@ public class TestExpectedPayments extends TestCase {
 		List<Payment<String>> booked = new ArrayList<>();
 		for (String payment : payments.isEmpty() ? new String[0] : payments.split(", ")) {
 			String[] words = payment.split(" ");
-			booked.add(new Payment<>("p" + (booked.size() + 1), LocalDate.parse(words[0]), cents(words[1])));
+			booked.add(new Payment<>("p" + (booked.size() + 1), LocalDate.parse(words[0]), cents(words[1]), words.length > 2));
 		}
 		return ExpectedPayments.compare(plan(plan), booked, open.isEmpty() ? List.of() : List.of(LocalDate.parse(open)), covered(covered),
 			LocalDate.parse(today));
@@ -183,6 +183,65 @@ public class TestExpectedPayments extends TestCase {
 		// Once a year, with an annual bill between.
 		assertCompared("01-10 p1, 01-10 p3, 01-10 expected + p2", "2024-01-10 25 yearly", "2024-01-10 25, 2024-07-01 99, 2025-01-10 25", "", "2025-02-01");
 		assertCompared("01-10 p1, 01-10 expected", "2024-01-10 25 yearly", "2024-05-10 25", "", "2024-06-01");
+	}
+
+	/** Each day paid with another amount, as "02-02 95: p2 102". */
+	private static void assertDiffering(String expected, String plan, String payments) {
+		assertEquals(expected, compare(plan, payments, "", "", "2025-12-31").differing().stream()
+			.map(difference -> difference.due().day().toString().substring(5) + " " + difference.due().cents() / 100 + ": " + difference.payment() + " "
+				+ difference.cents() / 100)
+			.collect(Collectors.joining(", ")));
+	}
+
+	/** What is asked about. */
+	public void testDiffering() {
+		assertDiffering("", MONTHLY, "2025-01-02 95, 2025-02-03 95");
+		assertDiffering("02-02 95: p2 102", MONTHLY, "2025-01-02 95, 2025-02-03 102");
+		assertDiffering("02-02 95: p2 102, 03-02 95: p3 102", MONTHLY, "2025-01-02 95, 2025-02-03 102, 2025-03-03 102");
+		// The new amount answers all that follow.
+		assertDiffering("", MONTHLY + "; 2025-02-02 102 monthly", "2025-01-02 95, 2025-02-03 102, 2025-03-03 102");
+		// Two months at once, and one in two halves.
+		assertDiffering("", MONTHLY, "2025-01-02 95, 2025-03-03 190");
+		assertDiffering("", MONTHLY, "2025-01-02 45, 2025-01-10 50");
+		// A fee, a double and more, and money that came back.
+		assertDiffering("", MONTHLY, "2025-01-02 95, 2025-02-03 5");
+		assertDiffering("", MONTHLY, "2025-01-02 95, 2025-02-03 300");
+		assertDiffering("", MONTHLY, "2025-01-02 95, 2025-01-04 -95");
+		// An additional payment when the day is paid.
+		assertDiffering("", MONTHLY, "2025-01-02 95, 2025-01-07 60");
+		// Before the first day of the plan.
+		assertDiffering("", MONTHLY, "2024-10-02 90, 2024-11-04 90, 2025-01-02 95");
+		// With an invoice, which says why.
+		assertDiffering("", MONTHLY, "2025-01-02 95, 2025-02-03 102 invoiced");
+		assertCompared("01-02 p1, 02-02 p2, 03-02 expected", MONTHLY, "2025-01-02 95, 2025-02-03 95 invoiced", "", "2025-02-10");
+	}
+
+	private static void assertExpected(String expected, String plan, String payments, String day) {
+		List<Payment<String>> booked = new ArrayList<>();
+		for (String payment : payments.isEmpty() ? new String[0] : payments.split(", ")) {
+			booked.add(new Payment<>(payment, LocalDate.parse(payment.split(" ")[0]), cents(payment.split(" ")[1]), false));
+		}
+		Due due = ExpectedPayments.expected(plan(plan), booked, LocalDate.parse(day));
+		assertEquals(expected, due == null ? "" : days(List.of(due)));
+	}
+
+	/** The day a payment may be for. */
+	public void testExpectedOnDay() {
+		assertExpected("2025-02-02 95", MONTHLY, "2025-01-02 95", "2025-02-03");
+		assertExpected("2025-02-02 95", MONTHLY, "2025-01-02 95", "2025-01-28");
+		assertExpected("2025-02-02 95", MONTHLY, "", "2025-01-28");
+		// Paid already, and the next one is far.
+		assertExpected("", MONTHLY, "2025-01-02 95, 2025-02-03 95", "2025-02-05");
+		assertExpected("2025-02-02 95", MONTHLY, "2025-01-02 95, 2025-03-03 95", "2025-02-05");
+		assertExpected("2025-02-02 102", MONTHLY + "; 2025-02-02 102 monthly", "2025-01-02 95", "2025-02-05");
+		// The later ones are paid already.
+		assertExpected("2025-01-02 95", MONTHLY, "2025-02-03 95, 2025-03-03 95, 2025-04-02 95", "2025-01-02");
+		// Before the plan and after its end.
+		assertExpected("", MONTHLY, "", "2024-11-02");
+		assertExpected("", MONTHLY + "; end 2025-01-31", "2025-01-02 95", "2025-02-03");
+		// Once a year.
+		assertExpected("2025-01-10 25", "2024-01-10 25 yearly", "2024-01-10 25", "2025-02-10");
+		assertExpected("", "2024-01-10 25 yearly", "2024-01-10 25", "2025-05-10");
 	}
 
 	/** What did not come: only a statement tells. */

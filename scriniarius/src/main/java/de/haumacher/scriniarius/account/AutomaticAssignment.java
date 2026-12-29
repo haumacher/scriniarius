@@ -6,8 +6,11 @@ package de.haumacher.scriniarius.account;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -23,19 +26,36 @@ import com.top_logic.knowledge.objects.KnowledgeItem.State;
 import com.top_logic.model.TLObject;
 import com.top_logic.model.export.PreloadContext;
 
+import de.haumacher.scriniarius.account.ContractMatching.Decision;
+
 /**
- * Assigns open payments to the account they belong to, within the commit that brings the payment, changes the marks, or
- * brings or changes an invoice.
+ * Assigns open payments to the accounts they belong to, within the commit that brings the payment, changes the marks or a
+ * contract, or brings or changes an invoice.
  *
  * <p>
- * An invoice comes first ({@link PaymentInvoices}): the payment is linked with it and booked on the account of its dossier.
- * Without one, the marks of the dossiers decide ({@link PaymentMarks}). A transfer to another account of the area is
- * neither.
+ * Three things say where a payment belongs: an invoice ({@link PaymentInvoices}), what the contracts of its partner expect
+ * around its day ({@link PaymentContracts}), and the marks of the dossiers ({@link PaymentMarks}), among which are the numbers
+ * and partners of the contracts.
  * </p>
  *
+ * <table>
+ * <caption>The decision, the first line that holds</caption>
+ * <tr><td>the bank states another account of the area</td><td>a transfer to it</td></tr>
+ * <tr><td>an invoice fits: its amount, with its number or its payee</td><td>linked with it, on the account of its dossier. If that
+ * is the one of a contract, the payment is not compared with the plan unless it is exactly what is due</td></tr>
+ * <tr><td>several invoices fit, or the number of one with another amount</td><td>a person decides about the invoice</td></tr>
+ * <tr><td>the amount is exactly what one or several contracts of the partner expect</td><td>on their accounts, split if there are
+ * several. An unpaid bill of the partner with another amount is not asked about</td></tr>
+ * <tr><td>an unpaid bill of the payee has another amount</td><td>a person decides about the invoice</td></tr>
+ * <tr><td>several contracts of the partner may be meant, and the amount is not what they expect</td><td>a person splits it. If the
+ * mark of a dossier fits that is no contract of the partner, it goes there</td></tr>
+ * <tr><td>the marks fit exactly one dossier, also with a contract that is named alone</td><td>on its account. If the contract expects
+ * another amount, that is a question of its own ({@link ContractPayments#differing})</td></tr>
+ * <tr><td>the marks fit several dossiers</td><td>a person chooses, on the page of the payment</td></tr>
+ * </table>
+ *
  * <p>
- * Nothing is asked: if exactly one account fits, the payment is booked there. If several do, it stays open, and its page
- * offers them. What a person has decided about a payment stays: one that a person has assigned, split or taken off its
+ * What a person has decided about a payment stays: one that a person has assigned, split or taken off its
  * account is never assigned again ({@link #DECIDED}), also when that account is gone. It may still be linked with its invoice if
  * that is in the dossier of its account. A payment with an invoice is never booked by a mark: where that is tells more.
  * </p>
@@ -50,7 +70,8 @@ import com.top_logic.model.export.PreloadContext;
  * of a mark every open payment of the area, never an assigned one. The open payments are compared with the invoices of
  * their time once for a commit. A changed invoice is compared with the open payments, and with those of its amount that are
  * assigned already: these are looked up at once for all invoices the commit changes, since each query looks through the
- * amounts of all postings.
+ * amounts of all postings. What is booked on contracts is read once for a commit, and only on those of the partners of open
+ * payments, see {@link PaymentContracts}.
  * </p>
  */
 final class AutomaticAssignment {
@@ -85,6 +106,23 @@ final class AutomaticAssignment {
 	/** The payments a person has to say the invoice of: the marks do not decide about them. */
 	private final Set<TLObject> _asked = new HashSet<>();
 
+	/** Those among them that are asked only since an unpaid bill of their payee has another amount. */
+	private final Set<TLObject> _doubtful = new HashSet<>();
+
+	/** Where the open payments belong by the marks. */
+	private final Map<TLObject, PaymentMarks.Match> _matches = new HashMap<>();
+
+	private PaymentContracts _contracts = new PaymentContracts();
+
+	/** Whether the payments that name one of several contracts were assigned already. */
+	private boolean _namedAssigned;
+
+	/** The contracts of the partners whose payments were looked at already. */
+	private final Map<TLObject, List<TLObject>> _ofPartner = new HashMap<>();
+
+	/** The payments that were taken off a contract to be compared again: no person has done that. */
+	private final Set<TLObject> _released = new HashSet<>();
+
 	/** The invoices that have looked for their payments. */
 	private final Set<TLObject> _looked = new HashSet<>();
 
@@ -106,8 +144,11 @@ final class AutomaticAssignment {
 
 	/** Assigns the payment if it is open and exactly one account fits. To be called by a handler of the commit. */
 	static void compare(TLObject payment, CommitActions commit) {
-		if (payment.tValid() && isUndecided(payment)) {
-			in((TLObject) payment.tValueByName(Payments.AREA), commit).assign(payment);
+		if (payment.tValid() && isWaiting(payment)) {
+			AutomaticAssignment assignment = in((TLObject) payment.tValueByName(Payments.AREA), commit);
+			if (assignment.isUndecided(payment)) {
+				assignment.assign(payment);
+			}
 		}
 	}
 
@@ -125,12 +166,78 @@ final class AutomaticAssignment {
 	static void compareAgain(TLObject area, CommitActions commit) {
 		if (area != null) {
 			AutomaticAssignment assignment = in(area, commit);
-			assignment._allCompared = false;
-			assignment._marks = null;
-			assignment._waiting = null;
-			assignment._compared.clear();
+			assignment.reset();
 			assignment.compareAll();
 		}
+	}
+
+	/**
+	 * As {@link #compareAgain}, after a contract has come or changed.
+	 *
+	 * <p>
+	 * Who enters several contracts of a partner has only one of them at first. A debit for all of them that names it was booked
+	 * there with a difference. Such payments are compared again with all contracts of the partner, too, so that it does not matter
+	 * in which order contracts and statements come. What fits the plan stays, and so does what a person has decided.
+	 * </p>
+	 */
+	static void contractChanged(TLObject dossier, CommitActions commit) {
+		TLObject area = Contracts.area(dossier);
+		if (area != null) {
+			AutomaticAssignment assignment = in(area, commit);
+			assignment.reset();
+			assignment.releaseMisplaced(dossier);
+			assignment.compareAll();
+		}
+	}
+
+	private void reset() {
+		_allCompared = false;
+		_marks = null;
+		_waiting = null;
+		_compared.clear();
+		_matches.clear();
+		_contracts = new PaymentContracts();
+		_namedAssigned = false;
+	}
+
+	/** Reads what is booked on the contracts of the partner, if there are several. */
+	private void releaseMisplaced(TLObject changed) {
+		TLObject partner = Contracts.contract(changed) == null ? null : Contracts.partner(Contracts.contract(changed));
+		// One without an account has nothing booked.
+		List<TLObject> dossiers = partner == null ? List.of() : Contracts.ofPartner(partner).stream().filter(dossier -> Payments.accountOf(dossier) != null).toList();
+		// All changes of the transaction are there when the first of its contracts is compared. Only accounts may be created later.
+		if (dossiers.size() < 2 || dossiers.equals(_ofPartner.put(partner, dossiers))) {
+			return;
+		}
+		Map<TLObject, TLObject> booked = new LinkedHashMap<>();
+		for (TLObject dossier : dossiers) {
+			ContractPayments.notAsPlanned(dossier).stream().filter(payment -> isByItself(payment, dossier)).forEach(payment -> booked.put(payment, dossier));
+		}
+		booked.keySet().forEach(payment -> _contracts.announce(payment, match(payment)));
+		// Decided before the first one is released: each of them counts as paid for the others.
+		Map<TLObject, Decision<TLObject>> decisions = new LinkedHashMap<>();
+		booked.forEach((payment, dossier) -> decisions.put(payment, _contracts.decide(payment, match(payment), Cents.sum(Payments.assigned(payment)))));
+		decisions.forEach((payment, decision) -> {
+			if (decision.isQuestion() || decision.fits() && !parts(decision).keySet().equals(Set.of(booked.get(payment)))) {
+				release(payment);
+			}
+		});
+		_contracts = new PaymentContracts();
+	}
+
+	/** Whether the application has booked all of the payment on the contract, and no person has said anything about it. */
+	private static boolean isByItself(TLObject payment, TLObject dossier) {
+		return payment.tValueByName(BECAUSE) != null && !Boolean.TRUE.equals(payment.tValueByName(DECIDED)) && Payments.assigned(payment).size() == 1
+			&& Payments.open(payment) == 0 && !ContractPayments.isOnlyOnce(payment, dossier);
+	}
+
+	private void release(TLObject payment) {
+		_released.add(payment);
+		List<TLObject> assigned = Payments.assigned(payment);
+		payment.tUpdateByName(Payments.POSTINGS, Payments.postings(payment).stream().filter(posting -> !assigned.contains(posting)).toList());
+		assigned.forEach(TLObject::tDelete);
+		payment.tUpdateByName(BECAUSE, null);
+		Payments.settle(payment);
 	}
 
 	private void compareAll() {
@@ -150,29 +257,106 @@ final class AutomaticAssignment {
 			payments.stream().filter(TLObject::tValid).forEach(payment -> bookLinked(payment, null, _commit));
 			compareWaiting();
 			// Joining the halves of a transfer deletes one of them.
-			payments.stream().filter(payment -> payment.tValid() && isUndecided(payment)).forEach(this::assign);
+			payments.stream().sorted(Comparator.comparing(payment -> (Date) payment.tValueByName(Payments.DATE), Comparator.nullsFirst(Comparator.naturalOrder())))
+				.filter(payment -> payment.tValid() && isUndecided(payment)).forEach(this::assign);
 		}
 	}
 
 	private void assign(TLObject payment) {
-		if (_marks == null) {
-			_marks = PaymentMarks.of(_area);
-		}
-		PaymentMarks.Match match = _marks.match(payment);
+		PaymentMarks.Match match = match(payment);
+		Map<TLObject, Long> parts = null;
+		String because = null;
 		if (!match.isTransfer()) {
+			boolean isOfSeveral = match.contracts().size() > 1;
+			if (isOfSeveral && named(match).size() != 1) {
+				assignNamed();
+			}
 			compareWithInvoices(payment);
-			if (!payment.tValid() || !isWaiting(payment) || _asked.contains(payment)) {
+			if (!payment.tValid() || !isWaiting(payment) || _asked.contains(payment) && !_doubtful.contains(payment)) {
+				return;
+			}
+			boolean isAsked = _asked.contains(payment);
+			// If the only contract is named, its mark says enough.
+			boolean isExpected = isOfSeveral || !match.contracts().isEmpty() && (isAsked || named(match).isEmpty());
+			Decision<TLObject> decision = isExpected ? decide(payment, match) : null;
+			if (decision != null && decision.fits()) {
+				parts = parts(decision);
+				because = PaymentContracts.reason(decision);
+			} else if (isAsked || decision != null && decision.isQuestion() && !isElsewhere(match)) {
 				return;
 			}
 		}
-		TLObject dossier = match.dossier();
-		if (dossier == null || !book(payment, dossier, match.dossiers().get(dossier), false, _commit)) {
+		if (parts == null) {
+			TLObject dossier = dossier(match);
+			if (dossier == null) {
+				return;
+			}
+			parts = Map.of(dossier, Long.valueOf(Payments.open(payment)));
+			because = match.dossiers().get(dossier);
+		}
+		if (!book(payment, parts, because, false, _commit)) {
 			return;
 		}
+		_contracts.add(payment, parts.keySet());
 		if (match.further().size() == 1) {
 			Set<TLObject> dossiers = new LinkedHashSet<>(Payments.objects(payment.tValueByName(Payments.DOSSIERS)));
 			if (dossiers.addAll(match.further())) {
 				payment.tUpdateByName(Payments.DOSSIERS, dossiers);
+			}
+		}
+	}
+
+	private PaymentMarks.Match match(TLObject payment) {
+		if (_marks == null) {
+			_marks = PaymentMarks.of(_area);
+		}
+		return _matches.computeIfAbsent(payment, _marks::match);
+	}
+
+	/** The contracts whose number the payment names. */
+	private static List<TLObject> named(PaymentMarks.Match match) {
+		return match.contracts().stream().filter(PaymentMarks.Contracted::isNamed).map(PaymentMarks.Contracted::dossier).toList();
+	}
+
+	/** The only dossier the marks fit. The contract that is named goes before others of the partner that have no number. */
+	private static TLObject dossier(PaymentMarks.Match match) {
+		List<TLObject> named = named(match);
+		return named.size() == 1 && match.dossiers().containsKey(named.get(0)) && ofContracts(match).containsAll(match.dossiers().keySet()) ? named.get(0)
+			: match.dossier();
+	}
+
+	private static List<TLObject> ofContracts(PaymentMarks.Match match) {
+		return match.contracts().stream().map(PaymentMarks.Contracted::dossier).toList();
+	}
+
+	/** Whether the marks say that the payment belongs to a dossier that is no contract of the partner. */
+	private static boolean isElsewhere(PaymentMarks.Match match) {
+		return match.dossier() != null && !ofContracts(match).contains(match.dossier());
+	}
+
+	private Decision<TLObject> decide(TLObject payment, PaymentMarks.Match match) {
+		// What is booked is read for all open payments at once.
+		waiting().forEach(other -> _contracts.announce(other, match(other)));
+		return _contracts.decide(payment, match, Payments.open(payment));
+	}
+
+	private static Map<TLObject, Long> parts(Decision<TLObject> decision) {
+		Map<TLObject, Long> result = new LinkedHashMap<>();
+		decision.contracts().forEach(contract -> result.put(contract.object(), Long.valueOf(contract.due().cents())));
+		return result;
+	}
+
+	/**
+	 * Assigns the payments first that name one of several contracts of their partner: then it is known what these contracts still
+	 * expect, in whatever order the payments have come.
+	 */
+	private void assignNamed() {
+		if (!_namedAssigned) {
+			_namedAssigned = true;
+			for (TLObject payment : waiting()) {
+				if (payment.tValid() && match(payment).contracts().size() > 1 && named(match(payment)).size() == 1 && isUndecided(payment)) {
+					assign(payment);
+				}
 			}
 		}
 	}
@@ -200,15 +384,26 @@ final class AutomaticAssignment {
 	private void compared(Collection<TLObject> payments, Collection<TLObject> invoices) {
 		_compared.addAll(payments);
 		_asked.removeAll(payments);
+		_doubtful.removeAll(payments);
 		_invoices.decide(payments, invoices).forEach((found, decision) -> {
 			switch (decision.kind()) {
 				case NONE -> {
 					// The marks decide.
 				}
 				case MATCH -> link(found, decision.candidates().get(0));
-				default -> _asked.add(found);
+				default -> {
+					_asked.add(found);
+					if (isDoubtful(decision)) {
+						_doubtful.add(found);
+					}
+				}
 			}
 		});
+	}
+
+	/** Whether all there is about an invoice is that the payee has written one, about another amount. */
+	private static boolean isDoubtful(InvoiceMatching.Decision<TLObject> decision) {
+		return decision.candidates().stream().allMatch(candidate -> candidate.number() == null && !candidate.fits());
 	}
 
 	/** The open payments of the area that may be assigned and are no transfers. */
@@ -217,7 +412,7 @@ final class AutomaticAssignment {
 			if (_marks == null) {
 				_marks = PaymentMarks.of(_area);
 			}
-			_waiting = new LinkedHashSet<>(waiting(_area, _marks, AutomaticAssignment::isUndecided));
+			_waiting = new LinkedHashSet<>(waiting(_area, _marks, this::isUndecided));
 		}
 		return _waiting.stream().filter(payment -> payment.tValid() && isWaiting(payment)).toList();
 	}
@@ -233,18 +428,47 @@ final class AutomaticAssignment {
 	}
 
 	/**
-	 * What a person is asked about the open payments of an area: those that have invoices they may be for, with these.
+	 * What a person is asked about open payments. A payment is in one of the two.
+	 *
+	 * @param invoices
+	 *        Those that have invoices they may be for, with these.
+	 * @param contracts
+	 *        Those that may be for several contracts, with these.
+	 */
+	record Questions(Map<TLObject, InvoiceMatching.Decision<TLObject>> invoices, Map<TLObject, Decision<TLObject>> contracts) {
+		// Pure value.
+	}
+
+	/**
+	 * What a person is asked about the open payments of an area.
 	 *
 	 * <p>
-	 * One whose decision is {@link InvoiceMatching.Kind#MATCH} was there before the application compared payments with
-	 * invoices.
+	 * One whose decision is {@link InvoiceMatching.Kind#MATCH} or {@link ContractMatching.Kind#FITS} was there before the
+	 * application compared payments with invoices or contracts.
 	 * </p>
 	 */
-	static Map<TLObject, InvoiceMatching.Decision<TLObject>> proposals(TLObject area, PaymentMarks marks) {
+	static Questions questions(TLObject area) {
+		PaymentMarks marks = PaymentMarks.of(area);
 		List<TLObject> waiting = waiting(area, marks, AutomaticAssignment::isWaiting);
-		Map<TLObject, InvoiceMatching.Decision<TLObject>> result = new PaymentInvoices(area).decide(waiting);
-		result.values().removeIf(decision -> decision.kind() == InvoiceMatching.Kind.NONE);
-		return result;
+		Map<TLObject, InvoiceMatching.Decision<TLObject>> invoices = new PaymentInvoices(area).decide(waiting);
+		invoices.values().removeIf(decision -> decision.kind() == InvoiceMatching.Kind.NONE);
+
+		Map<TLObject, PaymentMarks.Match> matches = new LinkedHashMap<>();
+		waiting.stream().filter(payment -> !invoices.containsKey(payment) || isDoubtful(invoices.get(payment)))
+			.forEach(payment -> matches.put(payment, marks.match(payment)));
+		PaymentContracts expected = new PaymentContracts();
+		matches.forEach(expected::announce);
+		Map<TLObject, Decision<TLObject>> contracts = new LinkedHashMap<>();
+		matches.forEach((payment, match) -> {
+			Decision<TLObject> decision = expected.decide(payment, match, Payments.open(payment));
+			if (decision.fits()) {
+				invoices.remove(payment);
+			}
+			if (decision.fits() || decision.isQuestion() && !isElsewhere(match) && !invoices.containsKey(payment)) {
+				contracts.put(payment, decision);
+			}
+		});
+		return new Questions(invoices, contracts);
 	}
 
 	private void link(TLObject payment, InvoiceMatching.Candidate<TLObject> candidate) {
@@ -270,7 +494,7 @@ final class AutomaticAssignment {
 		}
 		List<TLObject> dossiers = PaymentInvoices.dossiers(payment, invoice);
 		if (dossiers.size() == 1) {
-			book(payment, dossiers.get(0), (String) payment.tValueByName(BECAUSE), true, commit);
+			book(payment, Map.of(dossiers.get(0), Long.valueOf(Payments.open(payment))), (String) payment.tValueByName(BECAUSE), true, commit);
 		}
 	}
 
@@ -361,21 +585,30 @@ final class AutomaticAssignment {
 		}
 	}
 
-	/** Books an open payment on the account of the dossier. If it is not clear which line is its other half, nothing changes. */
-	private static boolean book(TLObject payment, TLObject dossier, String because, boolean byInvoice, CommitActions commit) {
+	/**
+	 * Books an open payment on the accounts of the dossiers. If it is not clear which line is its other half, nothing changes.
+	 *
+	 * @param parts
+	 *        What is for each dossier, in cents. All that is open together.
+	 */
+	private static boolean book(TLObject payment, Map<TLObject, Long> parts, String because, boolean byInvoice, CommitActions commit) {
 		List<TLObject> before = Payments.postings(payment);
-		TLObject posting = BankRecords.create("Posting", payment);
-		posting.tUpdateByName(Payments.ACCOUNT, Payments.accountOf(dossier));
-		posting.tUpdateByName(Payments.AMOUNT, Double.valueOf(Cents.toAmount(Payments.open(payment))));
-		posting.tUpdateByName(Payments.ASSIGNED, Boolean.TRUE);
+		List<TLObject> added = new ArrayList<>();
+		parts.forEach((dossier, cents) -> {
+			TLObject posting = BankRecords.create("Posting", payment);
+			posting.tUpdateByName(Payments.ACCOUNT, Payments.accountOf(dossier));
+			posting.tUpdateByName(Payments.AMOUNT, Double.valueOf(Cents.toAmount(cents.longValue())));
+			posting.tUpdateByName(Payments.ASSIGNED, Boolean.TRUE);
+			added.add(posting);
+		});
 		List<TLObject> postings = new ArrayList<>(before);
-		postings.add(posting);
+		postings.addAll(added);
 		payment.tUpdateByName(Payments.POSTINGS, postings);
 		Transfers.reserve(payment);
 		if (!Transfers.join(payment, false, commit)) {
 			// Which line is the other half of the transfer is for a person to say. Booked now, it would be there twice.
 			payment.tUpdateByName(Payments.POSTINGS, before);
-			posting.tDelete();
+			added.forEach(TLObject::tDelete);
 			return false;
 		}
 		payment.tUpdateByName(BECAUSE, because);
@@ -391,9 +624,12 @@ final class AutomaticAssignment {
 	}
 
 	/** As {@link #isWaiting(TLObject)}, also if a person has just taken it off its account. */
-	private static boolean isUndecided(TLObject payment) {
+	private boolean isUndecided(TLObject payment) {
 		if (!isWaiting(payment)) {
 			return false;
+		}
+		if (_released.contains(payment)) {
+			return true;
 		}
 		remember(payment);
 		return isWaiting(payment);

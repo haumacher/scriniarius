@@ -26,7 +26,8 @@ import com.top_logic.util.Resources;
  *
  * <p>
  * What a kind finds must come from an index, such as that of the references to a state: the number of open items is
- * calculated after each change of the archive. A state that is a value and no reference has none.
+ * calculated after each change of the archive. A state that is a value and no reference has none. What is calculated, as with
+ * contracts, must be bounded and kept until the next change.
  * </p>
  */
 enum OpenItemKind {
@@ -51,22 +52,26 @@ enum OpenItemKind {
 
 		@Override
 		OpenItem describe(TLObject payment, PaymentMarks marks) {
-			InvoiceMatching.Decision<TLObject> decision = InvoiceProposals.of((TLObject) payment.tValueByName(Payments.AREA)).get(payment);
+			InvoiceMatching.Decision<TLObject> decision = PaymentQuestions.ofInvoices(payment);
+			ContractMatching.Decision<TLObject> contracts = decision == null ? PaymentQuestions.ofContracts(payment) : null;
 			InvoicePaymentFunctions.Place place = InvoicePaymentFunctions.place(payment);
-			List<TLObject> postings = Payments.postings(payment);
-			TLObject first = postings.stream().filter(posting -> !Payments.isAssigned(posting)).findFirst().orElse(postings.isEmpty() ? null : postings.get(0));
-			TLObject account = first == null ? null : Payments.account(first);
+			TLObject account = origin(payment);
 			String payee = (String) payment.tValueByName(BankRecords.PAYEE);
 			String purpose = (String) payment.tValueByName(BankRecords.PURPOSE);
 			// Of a payment that is split in part, the rest rarely belongs where the marks say.
-			List<TLObject> choices = place != null ? place.book() : decision == null && Payments.assigned(payment).isEmpty()
+			List<TLObject> choices = place != null ? place.book()
+				: contracts != null ? PaymentContractFunctions.choices(contracts) : decision == null && Payments.assigned(payment).isEmpty()
 				? PaymentMarkFunctions.sorted(marks.match(payment)) : List.of();
 			String details = payee == null ? null : purpose;
 			if (decision != null || place != null && place.book().size() < 2) {
-				String invoice = Resources.getInstance().getString(decision != null ? InvoiceProposals.question(decision) : place.message());
+				String invoice = Resources.getInstance().getString(decision != null ? PaymentQuestions.question(decision) : place.message());
 				details = details == null ? invoice : invoice + " \u00b7 " + details;
 			}
-			OpenItemKind kind = decision != null && InvoiceProposals.isDifferent(decision) ? PAYMENT_DIFFERS : this;
+			if (contracts != null && choices.isEmpty()) {
+				String question = Resources.getInstance().getString(PaymentContractFunctions.summary(payment, contracts));
+				details = details == null ? question : question + " \u00b7 " + details;
+			}
+			OpenItemKind kind = decision != null && PaymentQuestions.isDifferent(decision) ? PAYMENT_DIFFERS : this;
 			// As the page of the account shows it: what was spent is negative.
 			return new OpenItem(kind, payment, payee == null ? purpose : payee, details, choices.size() > 1 ? choices : List.of(),
 				Long.valueOf(-Payments.open(payment)), account, (Date) payment.tValueByName(Payments.DATE), null);
@@ -91,6 +96,33 @@ enum OpenItemKind {
 		@Override
 		OpenItem describe(TLObject payment, PaymentMarks marks) {
 			return PAYMENT.describe(payment, marks);
+		}
+	},
+
+	/**
+	 * A contract that was paid with another amount than its plan says. The object is the dossier of the contract, so that there
+	 * is one item for each, however many payments differ. It is not taken from an index: the payments of the last time are
+	 * compared with the plans, see {@link ContractPayments#differing}.
+	 */
+	CONTRACT_DIFFERS("contractDiffers", I18NConstants.OPEN_CONTRACT_DIFFERS) {
+		@Override
+		List<TLObject> find() {
+			return List.of();
+		}
+
+		@Override
+		List<TLObject> ofArea(PreloadContext context, List<TLObject> found, TLObject area) {
+			return List.copyOf(ContractPayments.differing(area, Days.of(new Date())).keySet());
+		}
+
+		@Override
+		OpenItem describe(TLObject dossier, PaymentMarks marks) {
+			ExpectedPayments.Difference<TLObject> difference = ContractPayments.differing(Contracts.area(dossier), Days.of(new Date())).get(dossier);
+			TLObject payment = difference.payment();
+			return new OpenItem(this, dossier, (String) dossier.tValueByName("name"),
+				Resources.getInstance().getString(I18NConstants.AMOUNT_INSTEAD__PAID_EXPECTED.fill(PaymentContractFunctions.money(difference.cents(), dossier),
+					PaymentContractFunctions.money(difference.due().cents(), dossier))),
+				List.of(), Long.valueOf(-difference.cents()), origin(payment), (Date) payment.tValueByName(Payments.DATE), null, payment);
 		}
 	},
 
@@ -197,6 +229,13 @@ enum OpenItemKind {
 	 *        The marks of the area, <code>null</code> if none of the items is a payment.
 	 */
 	abstract OpenItem describe(TLObject item, PaymentMarks marks);
+
+	/** The account the money of a payment came from. */
+	private static TLObject origin(TLObject payment) {
+		List<TLObject> postings = Payments.postings(payment);
+		TLObject first = postings.stream().filter(posting -> !Payments.isAssigned(posting)).findFirst().orElse(postings.isEmpty() ? null : postings.get(0));
+		return first == null ? null : Payments.account(first);
+	}
 
 	private static List<TLObject> inArea(PreloadContext context, Collection<TLObject> objects, TLObject area) {
 		List<TLObject> all = List.copyOf(objects);

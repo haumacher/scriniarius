@@ -631,8 +631,8 @@
 							<de>Zeilen des Dialogs, der eine Zahlung aufteilt</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>What a payment is assigned to, as the rows the dialog starts with: dictionaries with <code>id</code>, <code>dossier</code> and <code>amount</code>, without a sign also for money received. An open payment has one row with the whole amount.</p>]]></en>
-							<de><![CDATA[<p>Wem eine Zahlung zugeordnet ist, als die Zeilen, mit denen der Dialog beginnt: Wörterbücher mit <code>id</code>, <code>dossier</code> und <code>amount</code>, auch bei eingenommenem Geld ohne Vorzeichen. Eine offene Zahlung hat eine Zeile mit dem ganzen Betrag.</p>]]></de>
+							<en><![CDATA[<p>What a payment is assigned to, as the rows the dialog starts with: dictionaries with <code>id</code>, <code>dossier</code> and <code>amount</code>, without a sign also for money received. An open payment that is for several contracts has a row for each of them with what it expects (<code>scriniariusPaymentContracts</code>), any other one row with the whole amount.</p>]]></en>
+							<de><![CDATA[<p>Wem eine Zahlung zugeordnet ist, als die Zeilen, mit denen der Dialog beginnt: Wörterbücher mit <code>id</code>, <code>dossier</code> und <code>amount</code>, auch bei eingenommenem Geld ohne Vorzeichen. Eine offene Zahlung für mehrere Verträge hat eine Zeile je Vertrag mit dem, was er erwartet (<code>scriniariusPaymentContracts</code>), jede andere eine Zeile mit dem ganzen Betrag.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="payment"
@@ -649,12 +649,15 @@
   total = scriniariusPaymentTotal($payment);
   whole = if($total < 0, -$total, $total);
   assigned = $payment.get(`scriniarius:Payment#postings`).filter(p -> $p.get(`scriniarius:Posting#assigned`));
+  asked = if($assigned.isEmpty(), scriniariusPaymentContracts($payment), null);
+  contracts = if($asked == null || !$asked['choices'].isEmpty(), [], $asked['contracts']);
+  if(!$contracts.isEmpty(), $contracts.map(c -> { "id": $contracts.elementIndex($c) + 1, "dossier": $c['dossier'], "amount": $c['amount'] }),
   if($assigned.isEmpty(), [{ "id": 1, "dossier": null, "amount": $whole }],
     $assigned.map(p -> {
       "id": $assigned.elementIndex($p) + 1,
       "dossier": $p.get(`scriniarius:Posting#account`).container(),
       "amount": scriniariusSumOfAmounts([if($total < 0, -$p.get(`scriniarius:Posting#amount`), $p.get(`scriniarius:Posting#amount`))])
-    }));
+    })));
 }]]></implementation>
 					</configured-script>
 

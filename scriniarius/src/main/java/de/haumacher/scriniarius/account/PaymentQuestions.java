@@ -12,31 +12,33 @@ import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.service.db2.DBKnowledgeBase;
 import com.top_logic.model.TLObject;
 
+import de.haumacher.scriniarius.account.AutomaticAssignment.Questions;
 import de.haumacher.scriniarius.account.InvoiceMatching.Decision;
 import de.haumacher.scriniarius.account.InvoiceMatching.Kind;
 
 /**
- * What a person is asked about the open payments of an area and their invoices ({@link AutomaticAssignment#proposals}).
- * Nothing of it is stored: a question is gone when an invoice or a payment changes so that it does not arise any more.
+ * What a person is asked about the open payments of an area: which invoice they are for, or how they are to be split over
+ * contracts ({@link AutomaticAssignment#questions}). Nothing of it is stored: a question is gone when an invoice, a contract or
+ * a payment changes so that it does not arise any more.
  */
-final class InvoiceProposals {
+final class PaymentQuestions {
 
 	/** What was found since the last commit, by area. */
 	private static volatile Found _found;
 
-	private record Found(KnowledgeBase kb, long revision, Map<TLObject, Map<TLObject, Decision<TLObject>>> byArea) {
+	private record Found(KnowledgeBase kb, long revision, Map<TLObject, Questions> byArea) {
 		// Pure value.
 	}
 
-	private InvoiceProposals() {
+	private PaymentQuestions() {
 		// Static utility.
 	}
 
 	/** The open payments a person is asked about. They are compared once after each commit, for all users. */
-	static Map<TLObject, Decision<TLObject>> of(TLObject area) {
+	private static Questions of(TLObject area) {
 		KnowledgeBase kb = PersistencyLayer.getKnowledgeBase();
 		if (((DBKnowledgeBase) kb).hasUncommittedChanges()) {
-			return find(area);
+			return AutomaticAssignment.questions(area);
 		}
 		long revision = kb.getHistoryManager().getSessionRevision();
 		Found found = _found;
@@ -44,16 +46,22 @@ final class InvoiceProposals {
 			found = new Found(kb, revision, new ConcurrentHashMap<>());
 			_found = found;
 		}
-		Map<TLObject, Decision<TLObject>> result = found.byArea().get(area);
+		Questions result = found.byArea().get(area);
 		if (result == null) {
-			result = find(area);
+			result = AutomaticAssignment.questions(area);
 			found.byArea().put(area, result);
 		}
 		return result;
 	}
 
-	private static Map<TLObject, Decision<TLObject>> find(TLObject area) {
-		return AutomaticAssignment.proposals(area, PaymentMarks.of(area));
+	/** The invoices the open payment may be for, <code>null</code> if nothing is asked about them. */
+	static Decision<TLObject> ofInvoices(TLObject payment) {
+		return of((TLObject) payment.tValueByName(Payments.AREA)).invoices().get(payment);
+	}
+
+	/** The contracts the open payment may be for, <code>null</code> if nothing is asked about them. */
+	static ContractMatching.Decision<TLObject> ofContracts(TLObject payment) {
+		return of((TLObject) payment.tValueByName(Payments.AREA)).contracts().get(payment);
 	}
 
 	/** Whether the question is about the amount. */

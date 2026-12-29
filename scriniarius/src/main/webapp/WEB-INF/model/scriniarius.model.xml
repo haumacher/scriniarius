@@ -1702,6 +1702,7 @@
 							</change-handlers>
 							<constraints>
 								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+								<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
 							</constraints>
 							<options>
 								<options-by-expression function="self -> { area = $self.container().get(`scriniarius:Dossier#area`); all(`scriniarius:Correspondent`).filter(x -> $area == null || $x.get(`scriniarius:Correspondent#area`) == $area).sort((x -> $x.get(`scriniarius:Correspondent#name`)).comparator()); }"/>
@@ -1716,6 +1717,9 @@
 							<change-handlers>
 								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
 							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+							</constraints>
 						</annotations>
 					</property>
 					<property name="start"
@@ -1786,6 +1790,9 @@
 						type="tl.core:Double"
 					>
 						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
 							<constraints>
 								<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
 							</constraints>
@@ -1799,6 +1806,9 @@
 						type="PaymentInterval"
 					>
 						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
 							<default-value>
 								<default-by-expression value="context -> `scriniarius:PaymentInterval#monthly`"/>
 							</default-value>
@@ -1974,6 +1984,19 @@
 							<change-handlers>
 								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
 							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
+							</constraints>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+					<!-- Contracts, i.e. their dossiers, that got another amount than they expect with this payment only, as a person has said. -->
+					<reference name="onlyOnce"
+						multiple="true"
+						type="Dossier"
+					>
+						<annotations>
 							<constraints>
 								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
 							</constraints>

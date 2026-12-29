@@ -34,7 +34,8 @@ import de.haumacher.scriniarius.account.PaymentPlan.Due;
  * <li>One of the sum of several unpaid days that follow each other pays them all.</li>
  * <li>Several payments near an unpaid day that add up to its amount pay it together.</li>
  * <li>A payment of another amount pays a day only if it is near, and neither less than half nor more than twice of what is
- * due: a new amount is like that, a fee is not.</li>
+ * due: a new amount is like that, a fee is not. One that has an invoice does not: the invoice says why the amount is what it
+ * is.</li>
  * </ol>
  * <p>
  * All other payments belong to no day, e.g. money that came back.
@@ -83,8 +84,23 @@ final class ExpectedPayments<P> {
 
 	}
 
-	/** Money that was paid, in cents. */
-	record Payment<P>(P object, LocalDate day, long cents) {
+	/**
+	 * Money that was paid.
+	 *
+	 * @param isInvoiced
+	 *        Whether it pays an invoice.
+	 */
+	record Payment<P>(P object, LocalDate day, long cents, boolean isInvoiced) {
+		// Pure value.
+	}
+
+	/**
+	 * A day of the plan that was paid with another amount.
+	 *
+	 * @param cents
+	 *        What was paid.
+	 */
+	record Difference<P>(Due due, P payment, long cents) {
 		// Pure value.
 	}
 
@@ -103,8 +119,10 @@ final class ExpectedPayments<P> {
 	 *
 	 * @param further
 	 *        The payments that belong to no day.
+	 * @param differing
+	 *        The days paid with another amount, in their order.
 	 */
-	record Result<P>(List<Day<P>> days, List<P> further) {
+	record Result<P>(List<Day<P>> days, List<P> further, List<Difference<P>> differing) {
 
 		/** The next payment that is expected after the last one that was paid, <code>null</code> if there is none. */
 		Day<P> next() {
@@ -136,6 +154,8 @@ final class ExpectedPayments<P> {
 	private final Set<Payment<P>> _left;
 
 	private final Map<Due, List<P>> _paid = new HashMap<>();
+
+	private final List<Difference<P>> _differing = new ArrayList<>();
 
 	private ExpectedPayments(List<Due> days, Collection<Payment<P>> payments) {
 		_days = days;
@@ -178,7 +198,25 @@ final class ExpectedPayments<P> {
 				ahead = !due.day().isBefore(today);
 			}
 		}
-		return new Result<>(result, comparison._left.stream().map(Payment::object).toList());
+		return new Result<>(result, comparison._left.stream().map(Payment::object).toList(),
+			comparison._differing.stream().sorted(Comparator.comparing(difference -> difference.due().day())).toList());
+	}
+
+	/**
+	 * The day of the plan a payment on the given day would be for, whatever its amount: the nearest one that is not paid yet, if
+	 * it is near.
+	 *
+	 * @param booked
+	 *        What was paid on the contract besides, at least around that day.
+	 * @return <code>null</code> if nothing is due then.
+	 */
+	static <P> Due expected(PaymentPlan plan, Collection<Payment<P>> booked, LocalDate day) {
+		// Later payments need their own days, too. Otherwise they would be taken for this one, only late.
+		LocalDate last = booked.stream().map(Payment::day).filter(day::isBefore).max(Comparator.naturalOrder()).orElse(day);
+		ExpectedPayments<P> comparison =
+			new ExpectedPayments<>(plan.until(last.plusDays(MAX_EARLY_DAYS)), booked.stream().sorted(Comparator.comparing(Payment::day)).toList());
+		comparison.assign();
+		return comparison.unpaid().stream().filter(due -> isNear(due, day)).min(Comparator.comparingLong(due -> distance(due, day))).orElse(null);
 	}
 
 	/**
@@ -206,7 +244,12 @@ final class ExpectedPayments<P> {
 		pair((due, payment) -> due.cents() == payment.cents() && isInTime(due, payment.day()));
 		paySeveral();
 		payTogether();
-		pair((due, payment) -> payment.cents() * 2 >= due.cents() && payment.cents() <= due.cents() * 2 && isNear(due, payment.day()));
+		pair((due, payment) -> !payment.isInvoiced() && isSimilar(payment.cents(), due.cents()) && isNear(due, payment.day()));
+	}
+
+	/** Whether it may be the same with another amount: neither less than half nor more than twice. */
+	static boolean isSimilar(long paid, long due) {
+		return paid * 2 >= due && paid <= due * 2;
 	}
 
 	private interface Fit<P> {
@@ -227,6 +270,9 @@ final class ExpectedPayments<P> {
 		for (Pair<P> pair : pairs) {
 			if (!_paid.containsKey(pair.due()) && _left.remove(pair.payment())) {
 				_paid.put(pair.due(), List.of(pair.payment().object()));
+				if (pair.payment().cents() != pair.due().cents()) {
+					_differing.add(new Difference<>(pair.due(), pair.payment().object(), pair.payment().cents()));
+				}
 			}
 		}
 	}
@@ -274,6 +320,11 @@ final class ExpectedPayments<P> {
 	/** Within how many months after its day a payment may still be for it. */
 	static int lateMonths(PaymentPlan.Interval interval) {
 		return Math.max(MIN_LATE_MONTHS, interval.months());
+	}
+
+	/** As {@link #lateMonths(PaymentPlan.Interval)}, for each payment of the plan. */
+	static int lateMonths(PaymentPlan plan) {
+		return plan.steps().stream().mapToInt(step -> lateMonths(step.interval())).max().orElse(MIN_LATE_MONTHS);
 	}
 
 	/** Whether the day is next to the due day, and not to one before or after it. */

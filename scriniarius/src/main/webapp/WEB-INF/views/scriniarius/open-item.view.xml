@@ -23,6 +23,14 @@
 				/>
 			</view-ref>
 		</case>
+		<case test="$kind == 'contractDiffers'">
+			<view-ref view="scriniarius/contract-differs.view.xml">
+				<bind
+					channel="dossier"
+					to="item"
+				/>
+			</view-ref>
+		</case>
 		<case test="$kind == 'undecidedLine'">
 			<view-ref view="scriniarius/undecided-line.view.xml">
 				<bind

@@ -5,6 +5,7 @@ package de.haumacher.scriniarius.account;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 import com.top_logic.model.TLClassifier;
@@ -58,6 +59,11 @@ final class Contracts {
 
 	static TLObject partner(TLObject contract) {
 		return (TLObject) contract.tValueByName(PARTNER);
+	}
+
+	/** The dossiers of the contracts with this partner. */
+	static List<TLObject> ofPartner(TLObject partner) {
+		return Payments.referers(partner, Payments.part("scriniarius:Contract", PARTNER)).stream().map(TLObject::tContainer).filter(Objects::nonNull).toList();
 	}
 
 	static List<TLObject> steps(TLObject contract) {

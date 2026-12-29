@@ -18,7 +18,7 @@
 		<derived-channel name="items"
 			expr="scriniariusOpenItems($area)"
 			inputs="area"
-			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:BankDocument, scriniarius:UndecidedLine, scriniarius:Document, scriniarius:Account"
+			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:BankDocument, scriniarius:UndecidedLine, scriniarius:Document, scriniarius:Account, scriniarius:Dossier, scriniarius:Contract, scriniarius:ContractStep"
 		/>
 		<derived-channel name="kinds"
 			expr="$items.map(item -> $item['kind']).toSet().toList()"
@@ -106,8 +106,8 @@
 					</title>
 					<text>
 						<label>
-							<en>Nothing is open. Here you find payments without assignment, and what Scriniarius could not decide about statements of a bank.</en>
-							<de>Es ist nichts offen. Hier stehen Zahlungen ohne Zuordnung und was Scriniarius bei Auszügen einer Bank nicht selbst entscheiden konnte.</de>
+							<en>Nothing is open. Here you find payments without assignment, and what Scriniarius could not decide about contracts and about statements of a bank.</en>
+							<de>Es ist nichts offen. Hier stehen Zahlungen ohne Zuordnung und was Scriniarius bei Verträgen und bei Auszügen einer Bank nicht selbst entscheiden konnte.</de>
 						</label>
 					</text>
 				</panel>

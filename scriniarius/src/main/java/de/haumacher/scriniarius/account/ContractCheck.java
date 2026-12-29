@@ -24,6 +24,7 @@ public class ContractCheck implements ConstraintCheck {
 		return switch (attribute.getName()) {
 			case Contracts.START, Contracts.END -> checkEnd(object);
 			case Contracts.AMOUNT -> checkAmount(object.tValue(attribute));
+			case Contracts.NUMBER, Contracts.PARTNER -> checkPartner(object);
 			case Contracts.FROM -> object.tContainer() == null ? null : checkDays(object.tContainer());
 			default -> checkDays(object);
 		};
@@ -32,6 +33,15 @@ public class ContractCheck implements ConstraintCheck {
 	private static ResKey checkEnd(TLObject contract) {
 		return contract.tValueByName(Contracts.START) instanceof Date start && contract.tValueByName(Contracts.END) instanceof Date end && end.before(start)
 			? I18NConstants.ERROR_END_BEFORE_START
+			: null;
+	}
+
+	/** By a short name alone, payments to somebody else would be booked on the contract. */
+	private static ResKey checkPartner(TLObject contract) {
+		TLObject partner = Contracts.partner(contract);
+		String number = (String) contract.tValueByName(Contracts.NUMBER);
+		return partner != null && (number == null || number.isBlank()) && PaymentMarks.names(partner).stream().map(PayeeNames::name).allMatch(PayeeNames::isShort)
+			? I18NConstants.ERROR_PARTNER_NEEDS_NUMBER
 			: null;
 	}
 

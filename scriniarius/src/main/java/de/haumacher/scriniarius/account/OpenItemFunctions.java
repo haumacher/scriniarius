@@ -55,8 +55,10 @@ public class OpenItemFunctions extends TLScriptFunctions {
 	 * (<code>scriniariusPaymentInvoices</code>),
 	 * <code>"undecidedLine"</code> for a line of a document of a bank that may be booked already, <code>"failedDocument"</code>
 	 * for a statement that is not booked since its sums do not add up or for another reason, and <code>"noParser"</code> for a
-	 * document that seems to be one of a bank but that no parser can read. <code>object</code> is what is open: the payment, the
-	 * line or the document. <code>what</code> names the kind in the language of the user. <code>text</code>,
+	 * document that seems to be one of a bank but that no parser can read. <code>"contractDiffers"</code> is a contract that was
+	 * paid with another amount than it expects (<code>scriniariusContractDifference</code>). <code>object</code> is what is open:
+	 * the payment, the line, the document or the dossier of the contract, which has the first of these payments as
+	 * <code>payment</code>. <code>what</code> names the kind in the language of the user. <code>text</code>,
 	 * <code>details</code>, <code>amount</code> (negative for what was spent), <code>currency</code>, <code>date</code>,
 	 * <code>account</code> and <code>document</code> tell more, as far as it is known. If the marks of several dossiers fit a
 	 * payment, these are its <code>choices</code>, and <code>details</code> names them.
@@ -110,6 +112,7 @@ public class OpenItemFunctions extends TLScriptFunctions {
 		result.put("date", item.date());
 		result.put("account", item.account());
 		result.put("document", item.document());
+		result.put("payment", item.payment());
 		return result;
 	}
 

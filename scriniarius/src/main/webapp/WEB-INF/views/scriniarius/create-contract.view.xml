@@ -49,8 +49,8 @@
 			inputs="partner, number"
 		/>
 		<derived-channel name="refusal"
-			expr="scriniariusContractRefusal($dossier, $partner, $amount, $from, $start, $end)"
-			inputs="dossier, partner, amount, from, start, end"
+			expr="scriniariusContractRefusal($dossier, $partner, $amount, $from, $start, $end, $number)"
+			inputs="dossier, partner, amount, from, start, end, number"
 		/>
 		<!-- Once all is entered, the reason stands in the dialog: a phone has no tooltip for the button. -->
 		<derived-channel name="problem"
@@ -61,7 +61,7 @@
 			inputs="area, partner, number"
 			observed-types="scriniarius:Correspondent"
 		>
-			<expr><![CDATA[if($area == null || $partner.isEmpty() || scriniariusPayeeRefusal($partner) != null, null, [
+			<expr><![CDATA[if($area == null || $partner.isEmpty() || $number.isEmpty() && scriniariusPayeeRefusal($partner) != null, null, [
 	if(scriniariusPayeeCorrespondent($area, $partner) == null, #('"{0}" is new and becomes a correspondent.'@en, '„{0}“ ist neu und wird als Korrespondent angelegt.'@de).fill($partner.trim()).localize(), null),
 	if($number.isEmpty(), #('Without a number, all payments to the partner belong to this contract.'@en, 'Ohne Nummer gehören alle Zahlungen an den Partner zu diesem Vertrag.'@de).localize(), null)
 ].filter(t -> $t != null).join(' '))]]></expr>

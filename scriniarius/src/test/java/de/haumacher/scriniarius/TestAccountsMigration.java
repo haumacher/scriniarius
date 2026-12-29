@@ -39,6 +39,7 @@ public class TestAccountsMigration extends BasicTestCase {
 		<delete-reference name="scriniarius:Document#paymentMethod"/>
 		<delete-enumeration name="scriniarius:PaymentMethod"/>
 		<delete-reference name="scriniarius:Payment#notInvoices"/>
+		<delete-reference name="scriniarius:Payment#onlyOnce"/>
 		<delete-class name="scriniarius:AccountLine"/>
 		<delete-reference name="scriniarius:Document#bankDocument"/>
 		<delete-reference name="scriniarius:Payment#formerSources"/>
@@ -102,7 +103,7 @@ public class TestAccountsMigration extends BasicTestCase {
 	}
 
 	private static void migrate(PooledConnection connection) {
-		for (String name : List.of("Accounts_and_payments", "Bank_documents", "Reading_bank_documents", "Marks_of_payments", "Invoices_and_payments", "Contracts")) {
+		for (String name : List.of("Accounts_and_payments", "Bank_documents", "Reading_bank_documents", "Marks_of_payments", "Invoices_and_payments", "Contracts", "Contracts_and_payments")) {
 			TestKindsMigration.run(connection, migration(name).getProcessors());
 		}
 	}

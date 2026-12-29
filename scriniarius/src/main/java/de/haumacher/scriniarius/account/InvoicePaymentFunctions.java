@@ -218,13 +218,13 @@ public class InvoicePaymentFunctions extends TLScriptFunctions {
 		if (BankFunctions.isHidden(payment, usesSecurity) || !AutomaticAssignment.isWaiting(payment)) {
 			return null;
 		}
-		InvoiceMatching.Decision<TLObject> decision = InvoiceProposals.of((TLObject) payment.tValueByName(Payments.AREA)).get(payment);
+		InvoiceMatching.Decision<TLObject> decision = PaymentQuestions.ofInvoices(payment);
 		if (decision == null) {
 			return null;
 		}
 		Map<String, Object> result = new LinkedHashMap<>();
-		result.put("message", InvoiceProposals.question(decision));
-		result.put("differs", Boolean.valueOf(InvoiceProposals.isDifferent(decision)));
+		result.put("message", PaymentQuestions.question(decision));
+		result.put("differs", Boolean.valueOf(PaymentQuestions.isDifferent(decision)));
 		result.put("invoices", decision.candidates().stream().filter(candidate -> !BankFunctions.isHidden(candidate.invoice(), usesSecurity))
 			.map(candidate -> toMap(payment, candidate)).toList());
 		return result;

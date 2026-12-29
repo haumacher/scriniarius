@@ -1,5 +1,5 @@
 ---
-description: Contracts - what is to be paid again and again, which payments are expected and which did not come, creating a contract, entering a new amount, ending a contract.
+description: Contracts - what is to be paid again and again, which payments are expected and which did not come, creating a contract, a debit for several contracts, another amount than usual, entering a new amount, ending a contract.
 order: 47
 ---
 
@@ -21,7 +21,8 @@ menu *More*. A bank account cannot be a contract.
 
 - *Partner* is who gets the money.
 - *Number of the contract* and partner together are a [mark](doc:dossiers#marks): payments that name both are booked here, and documents that
-  name both are filed here. You need no other mark. Without a number, everything of this partner belongs here.
+  name both are filed here. You need no other mark. Without a number, everything of this partner belongs here. If the name of the partner has
+  less than three letters, such as "O2", the number is needed.
 - *First payment on* is the day from which the others are counted. If it is the 31st, the last day counts in shorter months.
 - Leave *End* empty as long as the contract runs.
 
@@ -42,6 +43,20 @@ The days are those since you have statements. What counts are the statements of 
 paid, the statements of all bank accounts of the area have to cover the day.
 
 The next payment of each contract is among the [dates](doc:dates), too.
+
+## One debit for several contracts
+
+An insurance company often debits several contracts at once. If the amount is exactly what the contracts named in the purpose expect around that
+day, the payment is split over them by itself. If it names no number, all contracts of the partner that are due count, or the only one that
+expects just this amount. A yearly contract counts only when its day is near.
+
+If the amount does not fit, the payment is among the [open items](doc:open-items#payment-for-several-contracts). It also waits there if you have
+entered only some of the contracts. Create the missing one, and the payment is split by itself.
+
+## Another amount than usual
+
+A payment that names a single contract is booked there whatever its amount. If it is another one than the contract expects, you are asked once
+under [open items](doc:open-items#amount-differs-from-the-contract) whether that is the new amount.
 
 ## A new amount
 

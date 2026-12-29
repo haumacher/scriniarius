@@ -4,7 +4,8 @@
 	Open items: what a person has to decide, on one page for each area (open-items.view.xml).
 
 	An open item is not stored. It is the object whose state makes it open: a payment that is not assigned completely, a line
-	of a statement that may be booked already, a statement that is not booked, a document no parser can read. It goes when
+	of a statement that may be booked already, a statement that is not booked, a document no parser can read, a contract that was paid with
+	another amount than it expects. It goes when
 	that state changes, on whatever page or by whatever tool. The kinds are listed in one place, with the query that finds
 	them and what the list shows of them: de.haumacher.scriniarius.account.OpenItemKind. scriniariusOpenItems and
 	scriniariusOpenItemCount (OpenItemFunctions, there) read them. The answers are the functions that change this state

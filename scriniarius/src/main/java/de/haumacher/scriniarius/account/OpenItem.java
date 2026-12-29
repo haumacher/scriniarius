@@ -25,7 +25,15 @@ import com.top_logic.model.TLObject;
  *        The account it is about. May be <code>null</code>.
  * @param document
  *        The document it comes from. May be <code>null</code>.
+ * @param payment
+ *        If the object is a contract, the payment in question.
  */
-record OpenItem(OpenItemKind kind, TLObject object, String text, String details, List<TLObject> choices, Long cents, TLObject account, Date date, TLObject document) {
-	// Pure data.
+record OpenItem(OpenItemKind kind, TLObject object, String text, String details, List<TLObject> choices, Long cents, TLObject account, Date date, TLObject document,
+	TLObject payment) {
+
+	/** An item that is no question about a payment of another object. */
+	OpenItem(OpenItemKind kind, TLObject object, String text, String details, List<TLObject> choices, Long cents, TLObject account, Date date, TLObject document) {
+		this(kind, object, text, details, choices, cents, account, date, document, null);
+	}
+
 }

@@ -50,7 +50,7 @@
 		<derived-channel name="openCount"
 			expr="scriniariusOpenItemCount($area)"
 			inputs="area"
-			observed-types="scriniarius:Payment, scriniarius:BankDocument, scriniarius:UndecidedLine, scriniarius:Document"
+			observed-types="scriniarius:Payment, scriniarius:BankDocument, scriniarius:UndecidedLine, scriniarius:Document, scriniarius:Contract, scriniarius:ContractStep"
 		/>
 		<!-- Whoever has no account and nothing to decide does not see the item. -->
 		<derived-channel name="hasOpenPage"
