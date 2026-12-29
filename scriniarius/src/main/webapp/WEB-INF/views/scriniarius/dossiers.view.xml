@@ -260,6 +260,37 @@ $draft;
 								</with-result>
 							</execute-script>
 						</generic-command>
+						<generic-command
+							image="css:bi bi-file-earmark-plus"
+							inputs="area, dossier"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>New contract</en>
+								<de>Neuer Vertrag</de>
+							</label>
+							<access>
+								<create type="scriniarius:Dossier"/>
+							</access>
+							<execute-script function="$dossier">
+								<with-result>
+									<open-dialog
+										bind-input-to="parent"
+										close-on-backdrop="false"
+										dialog-view="scriniarius/create-contract.view.xml"
+									>
+										<bind
+											channel="area"
+											to="area"
+										/>
+										<bind
+											channel="selection"
+											to="selected"
+										/>
+									</open-dialog>
+								</with-result>
+							</execute-script>
+						</generic-command>
 					</commands>
 					<!-- A closed dossier hides what is below it, too. -->
 					<tree

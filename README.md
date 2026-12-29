@@ -29,6 +29,8 @@ a contract.
   belongs together. A document can be in several of them.
 - **Know what it has cost.** Give a dossier an account and enter payments: 80 € from the current account for the
   repairs of the house, linked with the invoice. One payment can be split over several dossiers.
+- **Know what is to be paid again and again.** A contract is a dossier with partner, number, amount and interval. It collects its payments and
+  documents by itself, shows what is expected next, also among the dates, and which payment the statements of the bank lack.
 - **Let the statements of your bank book themselves.** Payments come from account statements (PDF) and exports (CSV) of the banks it
   knows, each once, and a missing statement is pointed out. What needs a decision is listed in one place, with the answers beside it.
   Say once that payments to a shop always belong to an account, and the next ones are assigned by themselves.

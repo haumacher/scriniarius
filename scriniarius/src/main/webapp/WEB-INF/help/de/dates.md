@@ -5,7 +5,8 @@ order: 60
 
 # Termine
 
-Die Seite *Termine* zeigt die Dokumente des [Bereichs](doc:areas), bei denen ein Termin ansteht, den nächsten zuerst:
+Die Seite *Termine* zeigt die Dokumente des [Bereichs](doc:areas), bei denen ein Termin ansteht, und die Zahlungen, die für Ihre [Verträge](doc:contracts)
+erwartet werden, den nächsten Termin zuerst. Ein Dokument steht dort wegen eines dieser Termine:
 
 | Termin | Was er bedeutet |
 |---|---|
@@ -20,9 +21,15 @@ mehr in der Liste. Im Archiv bleibt es natürlich.
 Eine Rechnung steht nur da, solange [etwas zu zahlen ist](doc:accounts#ist-die-rechnung-bezahlt). Ist sie bezahlt oder wird sie abgebucht,
 fehlt ihre Fälligkeit hier.
 
+## Zahlungen für Verträge
+
+*Zahlung erwartet* ist die nächste Zahlung eines Vertrags, eine für jeden. *Zahlung ausgeblieben* ist rot und steht vorn: Die Auszüge Ihrer Bank
+enthalten sie nicht. Sie bleibt drei Monate hier, bei seltenerer Zahlung länger, es sei denn, die Zahlung kommt doch noch. Die Spalte *Vertrag*
+führt zum Vertrag.
+
 ## Woher die Termine kommen
 
-Die [Ablage](doc:filing) entnimmt sie dem, was im Dokument steht. Sie rät nicht: Nennt ein Schreiben keine Kündigungsfrist, bleibt
+Die [Ablage](doc:filing) entnimmt die eines Dokuments dem, was darin steht. Sie rät nicht: Nennt ein Schreiben keine Kündigungsfrist, bleibt
 *Kündigen bis* leer.
 
 Sehen Sie bei wichtigen Verträgen einmal selbst nach. Um einen Termin zu berichtigen oder nachzutragen, wählen Sie das Dokument aus,

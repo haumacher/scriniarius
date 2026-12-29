@@ -128,12 +128,22 @@ public class AccountFunctions extends TLScriptFunctions {
 	 * <code>text</code>, <code>from</code> and <code>to</code> and without a <code>payment</code>.
 	 * </p>
 	 *
+	 * <p>
+	 * If the dossier is a contract, there are also lines for the payments that are to come or did not come. They have no
+	 * <code>payment</code> and no <code>balance</code>, and <code>computed</code> is <code>"expected"</code>, or
+	 * <code>"unclear"</code> if an open payment may be it, or <code>"failed"</code> if statements show that it did not come. Several past ones in a row that no
+	 * statement covers yet are one line, from the day in <code>from</code> to that in <code>to</code>. In
+	 * each line of a contract, <code>plan</code> says which day of the plan the payment is for.
+	 * </p>
+	 *
 	 * @param dossier
 	 *        The dossier. Without one, there are no lines.
+	 * @param today
+	 *        The day up to which payments of a contract may have come. Without one, the current day.
 	 */
 	@Label("Payments of a dossier")
 	@SideEffectFree
-	public static List<Map<String, Object>> paymentLines(@Mandatory TLObject dossier, @UsesSecurity boolean usesSecurity) {
+	public static List<Map<String, Object>> paymentLines(@Mandatory TLObject dossier, Date today, @UsesSecurity boolean usesSecurity) {
 		if (isHidden(dossier, usesSecurity)) {
 			return List.of();
 		}
@@ -161,6 +171,7 @@ public class AccountFunctions extends TLScriptFunctions {
 				row.put("accounts", List.of());
 				row.put("open", Boolean.FALSE);
 				row.put("booked", Boolean.TRUE);
+				row.put("plan", null);
 				if (line.entry() != null) {
 					describe(row, line.entry(), account);
 				}
@@ -168,6 +179,9 @@ public class AccountFunctions extends TLScriptFunctions {
 			}
 		}
 		Collections.reverse(result);
+		if (Contracts.contract(dossier) != null) {
+			ContractFunctions.addPlan(result, dossier, today);
+		}
 		return result;
 	}
 

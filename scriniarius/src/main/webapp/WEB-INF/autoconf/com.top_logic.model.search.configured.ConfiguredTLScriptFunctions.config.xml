@@ -1754,11 +1754,13 @@
   part = if($isTag, `scriniarius:Document#tags`, `scriniarius:Document#correspondent`);
   documents = $from.referers($part);
   marks = if($isTag, [], $from.referers(`scriniarius:Mark#correspondent`));
-  dossiers = $marks.map(m -> $m.container()).toSet();
+  contracts = if($isTag, [], $from.referers(`scriniarius:Contract#partner`));
+  dossiers = concat($marks, $contracts).map(m -> $m.container()).toSet();
   allowed = canDelete($from)
     && $documents.filter(d -> !canWriteAttribute($d, $part)).isEmpty()
     && $dossiers.filter(d -> !canWriteAttribute($d, `scriniarius:Dossier#marks`)).isEmpty()
-    && $marks.filter(m -> !canWriteAttribute($m, `scriniarius:Mark#correspondent`) || !canDelete($m)).isEmpty();
+    && $marks.filter(m -> !canWriteAttribute($m, `scriniarius:Mark#correspondent`) || !canDelete($m)).isEmpty()
+    && $contracts.filter(c -> !canWriteAttribute($c, `scriniarius:Contract#partner`)).isEmpty();
   if($allowed,
     { "documents": $documents.size(), "dossiers": $dossiers.size(), "refusal": null },
     { "refusal": #('"{0}" belongs to documents or dossiers that you may not change. Only somebody who may change all of them can merge it.'@en, '„{0}“ gehört zu Dokumenten oder Akten, die Sie nicht ändern dürfen. Zusammenführen kann nur, wer alle ändern darf.'@de).fill(scriniariusNames($from).firstElement()) });
@@ -1772,8 +1774,8 @@
 							<de>Zwei Korrespondenten oder Schlagwörter zusammenführen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Makes one correspondent of two, or one tag of two, in the same area. The documents and the marks of dossiers move to the one that stays, and the other one is deleted. If a dossier then has two marks with the same number and correspondent, one remains. The one that stays gets the address of the other if it has none, and the notes of the other after its own. The name and the further names of the one given up become further names of the one that stays; a name that a third one has as well is left to that one. Whoever may not change all the documents and dossiers cannot merge (<code>scriniariusMergeEffect</code>). It cannot be undone.</p>]]></en>
-							<de><![CDATA[<p>Macht aus zwei Korrespondenten oder zwei Schlagwörtern desselben Bereichs eines. Die Dokumente und die Kennzeichen von Akten gehen auf das über, was bleibt, das andere wird gelöscht. Hat eine Akte danach zwei Kennzeichen mit derselben Nummer und demselben Korrespondenten, bleibt eines. Der bleibende Korrespondent bekommt die Adresse des anderen, wenn er keine hat, und dessen Notizen hinter seinen eigenen. Der Name und die weiteren Namen des aufgegebenen werden weitere Namen des bleibenden; ein Name, den auch ein dritter trägt, bleibt diesem. Wer nicht alle Dokumente und Akten ändern darf, kann nicht zusammenführen (<code>scriniariusMergeEffect</code>). Es lässt sich nicht rückgängig machen.</p>]]></de>
+							<en><![CDATA[<p>Makes one correspondent of two, or one tag of two, in the same area. The documents, the contracts and the marks of dossiers move to the one that stays, and the other one is deleted. If a dossier then has two marks with the same number and correspondent, one remains. The one that stays gets the address of the other if it has none, and the notes of the other after its own. The name and the further names of the one given up become further names of the one that stays; a name that a third one has as well is left to that one. Whoever may not change all the documents and dossiers cannot merge (<code>scriniariusMergeEffect</code>). It cannot be undone.</p>]]></en>
+							<de><![CDATA[<p>Macht aus zwei Korrespondenten oder zwei Schlagwörtern desselben Bereichs eines. Die Dokumente, die Verträge und die Kennzeichen von Akten gehen auf das über, was bleibt, das andere wird gelöscht. Hat eine Akte danach zwei Kennzeichen mit derselben Nummer und demselben Korrespondenten, bleibt eines. Der bleibende Korrespondent bekommt die Adresse des anderen, wenn er keine hat, und dessen Notizen hinter seinen eigenen. Der Name und die weiteren Namen des aufgegebenen werden weitere Namen des bleibenden; ein Name, den auch ein dritter trägt, bleibt diesem. Wer nicht alle Dokumente und Akten ändern darf, kann nicht zusammenführen (<code>scriniariusMergeEffect</code>). Es lässt sich nicht rückgängig machen.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="from"
@@ -1815,6 +1817,7 @@
     $into.set(`scriniarius:Tag#otherNames`, concat($into.get(`scriniarius:Tag#otherNames`), $names));
   }, {
     $from.referers(`scriniarius:Document#correspondent`).foreach(d -> $d.set(`scriniarius:Document#correspondent`, $into));
+    $from.referers(`scriniarius:Contract#partner`).foreach(c -> $c.set(`scriniarius:Contract#partner`, $into));
 
     marks = $from.referers(`scriniarius:Mark#correspondent`);
     dossiers = $marks.map(m -> $m.container()).toSet();
@@ -2719,8 +2722,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 							<de>Akten mit einem Kennzeichen, das zu einem Dokument passt</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The dossiers of the area of a document whose marks it fits. One of the marks of the dossier has to fit, and one of the marks of each dossier above it that has any. A mark fits if the document states its number, in its text or among its numbers, and the document comes from its correspondent; a mark with only one of them asks for that one. If a dossier and one below it both fit, only the lower one is in the answer. The language model is not asked.</p>]]></en>
-							<de><![CDATA[<p>Die Akten im Bereich eines Dokuments, zu deren Kennzeichen es passt. Eines der Kennzeichen der Akte muss passen, und eines der Kennzeichen jeder übergeordneten Akte, die welche hat. Ein Kennzeichen passt, wenn das Dokument seine Nummer nennt, im Text oder unter seinen Nummern, und das Dokument von seinem Korrespondenten kommt; ein Kennzeichen mit nur einem von beiden verlangt nur dieses. Passen eine Akte und eine unter ihr, ist nur die untere in der Antwort. Das Sprachmodell wird nicht gefragt.</p>]]></de>
+							<en><![CDATA[<p>The dossiers of the area of a document whose marks it fits. One of the marks of the dossier has to fit, and one of the marks of each dossier above it that has any. A mark fits if the document states its number, in its text or among its numbers, and the document comes from its correspondent; a mark with only one of them asks for that one. The number and the partner of a contract are a mark of its dossier, too, also after its end. If a dossier and one below it both fit, only the lower one is in the answer. The language model is not asked.</p>]]></en>
+							<de><![CDATA[<p>Die Akten im Bereich eines Dokuments, zu deren Kennzeichen es passt. Eines der Kennzeichen der Akte muss passen, und eines der Kennzeichen jeder übergeordneten Akte, die welche hat. Ein Kennzeichen passt, wenn das Dokument seine Nummer nennt, im Text oder unter seinen Nummern, und das Dokument von seinem Korrespondenten kommt; ein Kennzeichen mit nur einem von beiden verlangt nur dieses. Auch Nummer und Partner eines Vertrags sind ein Kennzeichen seiner Akte, auch nach seinem Ende. Passen eine Akte und eine unter ihr, ist nur die untere in der Antwort. Das Sprachmodell wird nicht gefragt.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -2738,13 +2741,18 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
   text = scriniariusNumberText($document);
   correspondent = $document.get(`scriniarius:Document#correspondent`);
   fits = mark -> {
-    number = $mark.get(`scriniarius:Mark#number`);
-    from = $mark.get(`scriniarius:Mark#correspondent`);
+    number = $mark["number"];
+    from = $mark["correspondent"];
     ($number != null || $from != null)
       && ($number == null || scriniariusHasNumber($text, $number))
       && ($from == null || $from == $correspondent);
   };
-  marks = d -> $d.get(`scriniarius:Dossier#marks`);
+  marks = d -> {
+    contract = $d.get(`scriniarius:Dossier#contract`);
+    concat(
+      $d.get(`scriniarius:Dossier#marks`).map(m -> { "number": $m.get(`scriniarius:Mark#number`), "correspondent": $m.get(`scriniarius:Mark#correspondent`) }),
+      if($contract == null, [], [{ "number": $contract.get(`scriniarius:Contract#number`), "correspondent": $contract.get(`scriniarius:Contract#partner`) }]));
+  };
   above = d -> $d.recursion(x -> $x.get(`scriniarius:Dossier#parent`));
   found = all(`scriniarius:Dossier`)
     .filter(d -> $d.get(`scriniarius:Dossier#area`) == $area && !$marks($d).isEmpty())
@@ -3141,12 +3149,16 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 						</parameters>
 						<implementation><![CDATA[{
   correspondent = $document.get(`scriniarius:Document#correspondent`);
+  contract = $dossier.get(`scriniarius:Dossier#contract`);
   $marks.foreach(mark -> {
     number = $mark.get(`scriniarius:FoundMark#number`);
     from = if($number == null || $sameSender == true, $correspondent, null);
-    covered = $dossier.get(`scriniarius:Dossier#marks`).filter(m -> {
-      known = $m.get(`scriniarius:Mark#number`);
-      sender = $m.get(`scriniarius:Mark#correspondent`);
+    present = concat(
+      $dossier.get(`scriniarius:Dossier#marks`).map(m -> [$m.get(`scriniarius:Mark#number`), $m.get(`scriniarius:Mark#correspondent`)]),
+      if($contract == null, [], [[$contract.get(`scriniarius:Contract#number`), $contract.get(`scriniarius:Contract#partner`)]]));
+    covered = $present.filter(m -> {
+      known = $m[0];
+      sender = $m[1];
       if($number == null, $known == null && $sender == $from,
         $known != null && scriniariusHasNumber($known, $number) && scriniariusHasNumber($number, $known) && ($sender == null || $sender == $from));
     });

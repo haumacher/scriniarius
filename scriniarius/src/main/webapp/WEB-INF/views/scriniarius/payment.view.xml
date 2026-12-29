@@ -193,6 +193,38 @@
 				</with-transaction>
 			</generic-command>
 			<generic-command
+				image="css:bi bi-file-earmark-plus"
+				inputs="payment, payments, editing"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>New contract</en>
+					<de>Neuer Vertrag</de>
+				</label>
+				<tooltip>
+					<en>This payment comes again and again: create a contract for it, filled in from the payment</en>
+					<de>Diese Zahlung kommt immer wieder: einen Vertrag dafür anlegen, ausgefüllt aus der Zahlung</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$payment != null and scriniariusContractProposal($payment) != null"/>
+					<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+				</executability>
+				<execute-script function="$payment.get(`scriniarius:Payment#area`)">
+					<with-result>
+						<open-dialog
+							bind-input-to="area"
+							close-on-backdrop="false"
+							dialog-view="scriniarius/create-contract.view.xml"
+						>
+							<bind
+								channel="payment"
+								to="payment"
+							/>
+						</open-dialog>
+					</with-result>
+				</execute-script>
+			</generic-command>
+			<generic-command
 				clique="more"
 				image="css:bi bi-trash"
 				inputs="payment"

@@ -5,7 +5,7 @@
 
 	The box "With account" gives the dossier an account or takes it away when the form is saved. Taking it away asks before,
 	as deleting the dossier does. The settings of an account that is there are fields of the form, those of a new one are not
-	(account-settings.view.xml).
+	(account-settings.view.xml). A contract keeps its account, which is none of a bank: neither the box nor an IBAN is offered.
 -->
 <view>
 	<channels>
@@ -15,6 +15,11 @@
 			expr="$model.get(`scriniarius:Dossier#account`)"
 			inputs="model"
 			observed-types="scriniarius:Dossier, scriniarius:Account"
+		/>
+		<derived-channel name="isContract"
+			expr="$model.get(`scriniarius:Dossier#contract`) != null"
+			inputs="model"
+			observed-types="scriniarius:Dossier"
 		/>
 		<channel name="withAccount"
 			init="$account != null"
@@ -74,21 +79,33 @@
 			<field attribute="until"/>
 			<field attribute="marks"/>
 			<field attribute="closed"/>
-			<value-input
-				type="tl.core:Boolean"
-				value="withAccount"
+			<visible-if
+				expr="!$isContract"
+				input="isContract"
 			>
-				<label>
-					<en>With account</en>
-					<de>Mit Konto</de>
-				</label>
-			</value-input>
+				<fields>
+					<value-input
+						type="tl.core:Boolean"
+						value="withAccount"
+					>
+						<label>
+							<en>With account</en>
+							<de>Mit Konto</de>
+						</label>
+					</value-input>
+				</fields>
+			</visible-if>
 			<switch input="settings">
 				<case test="$settings == 'existing'">
 					<object-fields attribute="account">
 						<field attribute="currency"/>
 						<field attribute="hasBalance"/>
-						<field attribute="iban"/>
+						<visible-if
+							expr="!$isContract"
+							input="isContract"
+						>
+							<field attribute="iban"/>
+						</visible-if>
 						<field attribute="holders"/>
 					</object-fields>
 				</case>

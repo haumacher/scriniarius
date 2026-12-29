@@ -3,7 +3,8 @@
 <!--
 	A payment of the list on a phone: the payee, day and purpose and what it is for, the same on each page; at the right the
 	amount, of a split payment also the whole one, and whether it is open. A line calculated from statements shows its
-	text, its days and the balance after it; a missing statement and a difference are red.
+	text, its days and the balance after it; a missing statement, a difference and a payment of a contract that did not come are
+	red.
 -->
 <view>
 	<channels>
@@ -16,7 +17,7 @@
 			inputs="index, payment"
 		/>
 		<derived-channel name="wrong"
-			expr="$line['computed'] == 'missing' or $line['computed'] == 'differs'"
+			expr="$line['computed'] == 'missing' or $line['computed'] == 'differs' or $line['computed'] == 'failed'"
 			inputs="line"
 		/>
 		<derived-channel name="title"
@@ -25,7 +26,7 @@
 			observed-types="scriniarius:Payment"
 		/>
 		<derived-channel name="details"
-			expr="if($line == null, null, if($line['payment'] == null, [if($line['days'] == null, label($line['date']), $line['days']), #('Balance {0}'@en, 'Saldo {0}'@de).fill(scriniariusMoney($line['balance'])).localize()], [label($line['date']), $line['payment'].get(`scriniarius:Payment#purpose`)]).filter(text -> !$text.isEmpty()).join(' · '))"
+			expr="if($line == null, null, if($line['payment'] == null, [if($line['days'] == null and $line['from'] == $line['to'], label($line['date']), null), $line['days'], $line['plan'], if($line['balance'] == null, null, #('Balance {0}'@en, 'Saldo {0}'@de).fill(scriniariusMoney($line['balance'])).localize())], [label($line['date']), $line['plan'], $line['payment'].get(`scriniarius:Payment#purpose`)]).filter(text -> !$text.isEmpty()).join(' · '))"
 			inputs="line"
 			observed-types="scriniarius:Payment"
 		/>

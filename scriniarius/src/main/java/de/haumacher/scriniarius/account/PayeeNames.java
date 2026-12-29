@@ -60,6 +60,10 @@ final class PayeeNames {
 		"LANDKREIS", "FINANZAMT", "BEZIRKSAMT", "AMTSGERICHT", "VOLKSBANK", "SPARKASSE", "SPARDA", "UNIVERSITAET", "HOCHSCHULE", "KLINIKUM", "VERKEHRSBETRIEBE",
 		"WASSERWERKE", "VOLKSHOCHSCHULE", "VHS", "ZOO", "THEATER", "MESSE", "FLUGHAFEN", "STUDENTENWERK", "MIETERVEREIN");
 
+	/** What says only what sort of company it is. */
+	private static final Set<String> SORTS = Set.of("VERSICHERUNG", "VERSICHERUNGEN", "VERSICHERUNGSGESELLSCHAFT", "KRANKENVERSICHERUNG", "LEBENSVERSICHERUNG",
+		"INSURANCE", "GESELLSCHAFT");
+
 	private PayeeNames() {
 		// Static functions only.
 	}
@@ -153,6 +157,19 @@ final class PayeeNames {
 	/** Whether both are the same name. */
 	static boolean isSame(String name, String other) {
 		return wordsOfName(name).equals(wordsOfName(other));
+	}
+
+	/** The name without its legal form and without the sort of company at its end, as it is called in short: "Musterschutz". */
+	static String shortName(String name) {
+		List<String> tokens = new ArrayList<>(List.of(name.strip().split("\\s+")));
+		while (tokens.size() > 1) {
+			List<String> last = words(tokens.get(tokens.size() - 1));
+			if (!last.stream().allMatch(word -> LEGAL_FORMS.contains(word) || SORTS.contains(word))) {
+				break;
+			}
+			tokens.remove(tokens.size() - 1);
+		}
+		return String.join(" ", tokens);
 	}
 
 	/** How many letters and digits the name has to be compared by. */

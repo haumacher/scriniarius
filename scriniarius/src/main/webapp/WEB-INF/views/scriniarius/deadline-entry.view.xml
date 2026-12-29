@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- A date of the list on a phone (deadline-entries.view.xml): a payment that did not come is red. -->
+<view>
+	<channels>
+		<!-- A document, or the dossier of a contract. -->
+		<channel name="object"/>
+		<channel name="index"/>
+		<derived-channel name="title"
+			expr="$index[$object]['title']"
+			inputs="index, object"
+		/>
+		<derived-channel name="line"
+			expr="$index[$object]['line']"
+			inputs="index, object"
+		/>
+		<derived-channel name="amount"
+			expr="$index[$object]['amount']"
+			inputs="index, object"
+		/>
+		<derived-channel name="failed"
+			expr="$index[$object]['failed']"
+			inputs="index, object"
+		/>
+	</channels>
+	<inset inset-size="compact">
+		<stack
+			direction="row"
+			gap="default"
+			justify="space-between"
+		>
+			<stack gap="compact">
+				<switch input="failed">
+					<case test="$failed == true">
+						<text
+							input="title"
+							tone="error"
+						/>
+					</case>
+					<default>
+						<text
+							input="title"
+						/>
+					</default>
+				</switch>
+				<text
+					input="line"
+					tone="helper"
+				/>
+			</stack>
+			<switch input="failed">
+				<case test="$failed == true">
+					<text
+						input="amount"
+						tone="error"
+						variant="label"
+					/>
+				</case>
+				<default>
+					<text
+						input="amount"
+						tone="secondary"
+						variant="label"
+					/>
+				</default>
+			</switch>
+		</stack>
+	</inset>
+</view>

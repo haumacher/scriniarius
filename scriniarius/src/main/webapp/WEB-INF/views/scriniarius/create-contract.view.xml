@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog creating a contract in the area of the "area" channel, below the dossier in "parent". The created dossier is written to
+	"selection".
+
+	- For the open payment in the "payment" channel, partner, number, amount and first day are filled in from it, and it is
+	  assigned to the contract.
+	- With a dossier in the "dossier" channel, that one becomes a contract.
+-->
+<view help="contracts">
+	<channels>
+		<channel name="area"/>
+		<channel name="parent"/>
+		<channel name="dossier"/>
+		<channel name="payment"/>
+		<channel name="selection"/>
+		<derived-channel name="proposal"
+			expr="if($payment == null, null, scriniariusContractProposal($payment))"
+			inputs="payment"
+		/>
+		<channel name="partner"
+			init="$proposal['partner']"
+			inputs="proposal"
+		/>
+		<channel name="number"
+			init="$proposal['number']"
+			inputs="proposal"
+		/>
+		<channel name="amount"
+			init="$proposal['amount']"
+			inputs="proposal"
+		/>
+		<channel name="interval"
+			init="`scriniarius:PaymentInterval#monthly`"
+		/>
+		<channel name="from"
+			init="$proposal['date']"
+			inputs="proposal"
+		/>
+		<channel name="start"
+			init="$from"
+			inputs="from"
+		/>
+		<channel name="end"/>
+		<!-- A new partner or number proposes a new name. -->
+		<channel name="name"
+			init="scriniariusContractName($partner, $number)"
+			inputs="partner, number"
+		/>
+		<derived-channel name="refusal"
+			expr="scriniariusContractRefusal($dossier, $partner, $amount, $from, $start, $end)"
+			inputs="dossier, partner, amount, from, start, end"
+		/>
+		<!-- Once all is entered, the reason stands in the dialog: a phone has no tooltip for the button. -->
+		<derived-channel name="problem"
+			expr="if($refusal == null or $partner.isEmpty() or $amount == null or $from == null, null, $refusal.localize())"
+			inputs="refusal, partner, amount, from"
+		/>
+		<derived-channel name="hint"
+			inputs="area, partner, number"
+			observed-types="scriniarius:Correspondent"
+		>
+			<expr><![CDATA[if($area == null || $partner.isEmpty() || scriniariusPayeeRefusal($partner) != null, null, [
+	if(scriniariusPayeeCorrespondent($area, $partner) == null, #('"{0}" is new and becomes a correspondent.'@en, '„{0}“ ist neu und wird als Korrespondent angelegt.'@de).fill($partner.trim()).localize(), null),
+	if($number.isEmpty(), #('Without a number, all payments to the partner belong to this contract.'@en, 'Ohne Nummer gehören alle Zahlungen an den Partner zu diesem Vertrag.'@de).localize(), null)
+].filter(t -> $t != null).join(' '))]]></expr>
+		</derived-channel>
+	</channels>
+	<window width="560px">
+		<title>
+			<en>New contract</en>
+			<de>Neuer Vertrag</de>
+		</title>
+		<inset>
+			<stack gap="default">
+				<fields max-columns="1">
+					<value-input
+						mandatory="true"
+						type="tl.core:String"
+						value="partner"
+					>
+						<label>
+							<en>Partner</en>
+							<de>Partner</de>
+						</label>
+					</value-input>
+					<value-input
+						type="tl.core:String"
+						value="number"
+					>
+						<label>
+							<en>Number of the contract</en>
+							<de>Vertragsnummer</de>
+						</label>
+					</value-input>
+					<value-input
+						mandatory="true"
+						type="tl.core:Double"
+						value="amount"
+					>
+						<label>
+							<en>Amount</en>
+							<de>Betrag</de>
+						</label>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</value-input>
+					<value-input
+						mandatory="true"
+						option-order="as-given"
+						options="[`scriniarius:PaymentInterval#monthly`, `scriniarius:PaymentInterval#quarterly`, `scriniarius:PaymentInterval#halfYearly`, `scriniarius:PaymentInterval#yearly`]"
+						type="scriniarius:PaymentInterval"
+						value="interval"
+					>
+						<label>
+							<en>Interval</en>
+							<de>Rhythmus</de>
+						</label>
+					</value-input>
+					<value-input
+						mandatory="true"
+						type="tl.core:Date"
+						value="from"
+					>
+						<label>
+							<en>First payment on</en>
+							<de>Erste Zahlung am</de>
+						</label>
+					</value-input>
+					<value-input
+						type="tl.core:Date"
+						value="start"
+					>
+						<label>
+							<en>Start</en>
+							<de>Beginn</de>
+						</label>
+					</value-input>
+					<value-input
+						type="tl.core:Date"
+						value="end"
+					>
+						<label>
+							<en>End</en>
+							<de>Ende</de>
+						</label>
+					</value-input>
+				</fields>
+				<visible-if
+					expr="$dossier == null"
+					input="dossier"
+				>
+					<fields max-columns="1">
+						<value-input
+							type="tl.core:String"
+							value="name"
+						>
+							<label>
+								<en>Name of the dossier</en>
+								<de>Name der Akte</de>
+							</label>
+						</value-input>
+						<value-input
+							type="scriniarius:Dossier"
+							value="parent"
+						>
+							<label>
+								<en>Superordinate dossier</en>
+								<de>Übergeordnete Akte</de>
+							</label>
+							<inputs>
+								<input channel="area"/>
+							</inputs>
+							<options>$area.get(`scriniarius:Area#dossiers`).toList().sort((d -> $d.get(`scriniarius:Dossier#path`)).comparator())</options>
+						</value-input>
+					</fields>
+				</visible-if>
+				<visible-if
+					expr="$problem != null"
+					input="problem"
+				>
+					<text
+						input="problem"
+						tone="error"
+					/>
+				</visible-if>
+				<visible-if
+					expr="!$hint.isEmpty()"
+					input="hint"
+				>
+					<text
+						input="hint"
+						tone="helper"
+					/>
+				</visible-if>
+			</stack>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button appearance="primary">
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-check-lg"
+					inputs="area, parent, dossier, payment, name, partner, number, amount, interval, from, start, end, refusal"
+				>
+					<label>
+						<en>Create</en>
+						<de>Anlegen</de>
+					</label>
+					<executability>
+						<disabled-if expr="$refusal"/>
+					</executability>
+					<with-transaction>
+						<commitMessage>
+							<en>Created a contract.</en>
+							<de>Vertrag angelegt.</de>
+						</commitMessage>
+						<execute-script><function><![CDATA[if($dossier == null,
+	scriniariusCreateContract(area: $area, parent: $parent, name: $name, partner: $partner, number: $number, amount: $amount, interval: $interval, from: $from, start: $start, end: $end, payment: $payment),
+	scriniariusAddContract(dossier: $dossier, partner: $partner, number: $number, amount: $amount, interval: $interval, from: $from, start: $start, end: $end, payment: $payment))]]></function></execute-script>
+						<with-result as="contract">
+							<!-- In a transaction of its own: the filing knows only the marks that are stored. -->
+							<with-transaction>
+								<commitMessage>
+									<en>Filed the documents that fit the contract.</en>
+									<de>Zum Vertrag passende Dokumente abgelegt.</de>
+								</commitMessage>
+								<execute-script function="scriniariusPlaceAll(scriniariusInbox($contract.get(`scriniarius:Dossier#area`)))"/>
+							</with-transaction>
+							<execute-script function="$contract">
+								<with-result>
+									<write-channel name="selection"/>
+								</with-result>
+							</execute-script>
+							<close-dialog/>
+						</with-result>
+					</with-transaction>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

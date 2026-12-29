@@ -110,7 +110,7 @@ final class BankRecords {
 
 	/** The parts of the documents booked on the account. */
 	static List<TLObject> bookedOn(TLObject account) {
-		return Payments.objects(account.tReferers(reference("BankDocument", Payments.ACCOUNT)));
+		return Payments.objects(account.tReferers(bookedOnPart()));
 	}
 
 	/** The lines of the document that are booked: those of postings, and the former ones of payments. */
@@ -304,6 +304,10 @@ final class BankRecords {
 		if (value == null ? present != null : !value.equals(present)) {
 			object.tUpdateByName(attribute, value);
 		}
+	}
+
+	static TLReference bookedOnPart() {
+		return reference("BankDocument", Payments.ACCOUNT);
 	}
 
 	static TLReference bankDocumentPart() {

@@ -3,7 +3,6 @@
  */
 package de.haumacher.scriniarius.account;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
@@ -61,15 +60,7 @@ record InvoiceBalance(long amount, List<Part> parts, Discount discount, long wai
 		 * on the next day it works. Public holidays are not known here.
 		 */
 		LocalDate lastBooking() {
-			return bankDay(bankDay(until).plusDays(1));
-		}
-
-		private static LocalDate bankDay(LocalDate day) {
-			LocalDate result = day;
-			while (result.getDayOfWeek() == DayOfWeek.SATURDAY || result.getDayOfWeek() == DayOfWeek.SUNDAY) {
-				result = result.plusDays(1);
-			}
-			return result;
+			return BankDays.plus(until, 1);
 		}
 
 		boolean fits(long amount, long paid, LocalDate day) {

@@ -71,6 +71,9 @@ Referenzen der Bank. Passen mehrere Konten, [entscheiden Sie](doc:open-items#zah
 An der Zahlung steht, warum sie dort ist, etwa *Automatisch zugeordnet: Lebensmittel, wegen Supermarkt Musterkorb*. Stimmt es nicht, ordnen
 Sie sie anders zu oder entfernen Sie die Zuordnung. Was Sie entschieden haben, ändert Scriniarius nicht mehr.
 
+Kommt eine Zahlung regelmäßig, etwa für Strom oder eine Versicherung, legen Sie einen [Vertrag](doc:contracts) an. Er ordnet zu und sagt, was
+ausgeblieben ist.
+
 ## Eine Zahlung aufteilen
 
 Oft ist eine Zahlung für mehreres: 50 € von den 80 € für die Reparaturen, 30 € für den Gartenstuhl.

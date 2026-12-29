@@ -171,8 +171,8 @@
 							<de>Festlegen, ob eine Akte ein Konto hat</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Gives the dossier an account or deletes the one it has. Payments on a deleted account become open. If the dossier already is as wanted, nothing changes. The answer is the dossier.</p>]]></en>
-							<de><![CDATA[<p>Gibt der Akte ein Konto oder löscht das, das sie hat. Zahlungen auf einem gelöschten Konto werden offen. Ist die Akte schon wie gewünscht, ändert sich nichts. Die Antwort ist die Akte.</p>]]></de>
+							<en><![CDATA[<p>Gives the dossier an account or deletes the one it has. Payments on a deleted account become open. A contract keeps its account. If the dossier already is as wanted, nothing changes. The answer is the dossier.</p>]]></en>
+							<de><![CDATA[<p>Gibt der Akte ein Konto oder löscht das, das sie hat. Zahlungen auf einem gelöschten Konto werden offen. Ein Vertrag behält sein Konto. Ist die Akte schon wie gewünscht, ändert sich nichts. Die Antwort ist die Akte.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="dossier"

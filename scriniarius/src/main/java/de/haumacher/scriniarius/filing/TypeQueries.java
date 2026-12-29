@@ -5,7 +5,9 @@ package de.haumacher.scriniarius.filing;
 
 import static com.top_logic.knowledge.search.ExpressionFactory.*;
 
+import java.util.Collection;
 import java.util.Set;
+import java.util.function.Function;
 
 import com.top_logic.dob.meta.MOClass;
 import com.top_logic.dob.meta.MORepository;
@@ -42,13 +44,26 @@ public final class TypeQueries {
 
 	/** What refers with the given reference to the given object, or to any if there is none. */
 	public static SetExpression sources(TLStructuredTypePart reference, TLObject target) {
+		return links(reference, destination -> target == null ? null : eqBinary(destination, literal(target.tHandle())));
+	}
+
+	/** What refers with the given reference to any of the given objects. */
+	public static SetExpression sourcesOfAny(TLStructuredTypePart reference, Collection<TLObject> targets) {
+		return links(reference, destination -> inLiteralSet(destination, targets.stream().map(TLObject::tHandle).toList()));
+	}
+
+	/** What refers with the given reference to any object of the given set. */
+	public static SetExpression sourcesOf(TLStructuredTypePart reference, SetExpression targets) {
+		return links(reference, destination -> inSet(destination, targets));
+	}
+
+	private static SetExpression links(TLStructuredTypePart reference, Function<Expression, Expression> condition) {
 		String table = ((AssociationStorage) reference.getStorageImplementation()).getTable();
 		Expression link = eqBinary(reference(table, WrapperMetaAttributeUtil.META_ATTRIBUTE_ATTR),
 			literal(reference.getDefinition().tHandle()));
-		if (target != null) {
-			link = and(link, eqBinary(reference(table, DBKnowledgeAssociation.REFERENCE_DEST_NAME), literal(target.tHandle())));
-		}
-		return map(filter(allOf(table), link), reference(table, DBKnowledgeAssociation.REFERENCE_SOURCE_NAME));
+		Expression restriction = condition.apply(reference(table, DBKnowledgeAssociation.REFERENCE_DEST_NAME));
+		return map(filter(allOf(table), restriction == null ? link : and(link, restriction)),
+			reference(table, DBKnowledgeAssociation.REFERENCE_SOURCE_NAME));
 	}
 
 	/** The revision that has created an object of the type, to order a query by it. */

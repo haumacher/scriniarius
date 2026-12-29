@@ -70,6 +70,9 @@ accounts fit, [you decide](doc:open-items#payment-without-assignment).
 The payment tells why it is there, such as *Automatically assigned: Groceries, because of Example Market*. If that is wrong, assign it to another
 account or remove the assignment. What you have decided, Scriniarius does not change again.
 
+If a payment comes regularly, such as for electricity or an insurance, create a [contract](doc:contracts). It assigns the payments and says
+which one did not come.
+
 ## Splitting a payment
 
 One payment is often for several things: 50 € of the 80 € for the repairs, 30 € for the garden chair.

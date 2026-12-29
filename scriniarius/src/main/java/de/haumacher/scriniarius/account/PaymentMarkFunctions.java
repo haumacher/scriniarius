@@ -264,7 +264,7 @@ public class PaymentMarkFunctions extends TLScriptFunctions {
 	}
 
 	/** The correspondents of the area with their names. */
-	private static Map<TLObject, List<String>> correspondents(TLObject area) {
+	static Map<TLObject, List<String>> correspondents(TLObject area) {
 		List<TLObject> correspondents = Payments.objects(area.tReferers((TLReference) TLModelUtil.resolveQualifiedName("scriniarius:Correspondent#area")));
 		Map<TLObject, List<String>> result = new LinkedHashMap<>();
 		try (PreloadContext context = new PreloadContext()) {

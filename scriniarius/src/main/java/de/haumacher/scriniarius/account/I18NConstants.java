@@ -657,6 +657,174 @@ public class I18NConstants extends I18NConstantsBase {
 	 */
 	public static ResKey3 ASSIGNED_BY_INVOICE__ACCOUNT_INVOICE_REASON;
 
+	/**
+	 * @en A contract belongs to a dossier.
+	 * @de Ein Vertrag gehört zu einer Akte.
+	 */
+	public static ResKey ERROR_CONTRACT_ALONE;
+
+	/**
+	 * @en "{0}" is a contract, and a contract keeps its account. Remove the contract first.
+	 * @de „{0}“ ist ein Vertrag, und ein Vertrag behält sein Konto. Entfernen Sie zuerst den Vertrag.
+	 */
+	public static ResKey1 ERROR_ACCOUNT_OF_CONTRACT__DOSSIER;
+
+	/**
+	 * @en "{0}" is a bank account. It cannot be a contract, too. Create a dossier of its own for the contract.
+	 * @de „{0}“ ist ein Bankkonto. Es kann nicht zugleich ein Vertrag sein. Legen Sie für den Vertrag eine eigene Akte an.
+	 */
+	public static ResKey1 ERROR_CONTRACT_WITH_IBAN__DOSSIER;
+
+	/**
+	 * @en The currency of "{0}" cannot be changed: the contract states its amounts in it.
+	 * @de Die Währung von „{0}“ lässt sich nicht ändern: Der Vertrag nennt seine Beträge darin.
+	 */
+	public static ResKey1 ERROR_CURRENCY_OF_CONTRACT__ACCOUNT;
+
+	/**
+	 * @en The contract ends before it begins.
+	 * @de Der Vertrag endet, bevor er beginnt.
+	 */
+	public static ResKey ERROR_END_BEFORE_START;
+
+	/**
+	 * @en Enter an amount above zero.
+	 * @de Geben Sie einen Betrag über null ein.
+	 */
+	public static ResKey ERROR_CONTRACT_AMOUNT;
+
+	/**
+	 * @en Two amounts of the contract begin on the same day.
+	 * @de Zwei Beträge des Vertrags beginnen am selben Tag.
+	 */
+	public static ResKey ERROR_SAME_DAY;
+
+	/**
+	 * @en Payment expected
+	 * @de Zahlung erwartet
+	 */
+	public static ResKey LINE_EXPECTED;
+
+	/**
+	 * @en Payment did not come
+	 * @de Zahlung ausgeblieben
+	 */
+	public static ResKey LINE_FAILED;
+
+	/**
+	 * @en Due on {0}
+	 * @de Fällig am {0}
+	 */
+	public static ResKey1 PLAN_DUE__DAY;
+
+	/**
+	 * @en Due from {0} to {1}
+	 * @de Fällig vom {0} bis {1}
+	 */
+	public static ResKey2 PLAN_DUE_UNTIL__FROM_TO;
+
+	/**
+	 * @en Not in the plan
+	 * @de Nicht im Plan
+	 */
+	public static ResKey PLAN_NONE;
+
+	/**
+	 * @en An open payment may be it
+	 * @de Vielleicht ist es eine offene Zahlung
+	 */
+	public static ResKey LINE_UNCLEAR_HINT;
+
+	/**
+	 * @en Due on {0} with {1}
+	 * @de Fällig am {0} mit {1}
+	 */
+	public static ResKey2 PLAN_DUE_AMOUNT__DAY_AMOUNT;
+
+	/**
+	 * @en {0} payments did not come
+	 * @de {0} Zahlungen ausgeblieben
+	 */
+	public static ResKey1 CONTRACT_FAILED__NUMBER;
+
+	/**
+	 * @en {0} per month
+	 * @de {0} im Monat
+	 */
+	public static ResKey1 CONTRACT_MONTHLY__AMOUNT;
+
+	/**
+	 * @en {0} per quarter
+	 * @de {0} im Vierteljahr
+	 */
+	public static ResKey1 CONTRACT_QUARTERLY__AMOUNT;
+
+	/**
+	 * @en {0} every six months
+	 * @de {0} im Halbjahr
+	 */
+	public static ResKey1 CONTRACT_HALF_YEARLY__AMOUNT;
+
+	/**
+	 * @en {0} per year
+	 * @de {0} im Jahr
+	 */
+	public static ResKey1 CONTRACT_YEARLY__AMOUNT;
+
+	/**
+	 * @en Next payment on {0}
+	 * @de Nächste Zahlung am {0}
+	 */
+	public static ResKey1 CONTRACT_NEXT__DAY;
+
+	/**
+	 * @en Next payment on {0}: {1}
+	 * @de Nächste Zahlung am {0}: {1}
+	 */
+	public static ResKey2 CONTRACT_NEXT__DAY_AMOUNT;
+
+	/**
+	 * @en Ends on {0}
+	 * @de Endet am {0}
+	 */
+	public static ResKey1 CONTRACT_ENDS__DAY;
+
+	/**
+	 * @en Ended on {0}
+	 * @de Beendet am {0}
+	 */
+	public static ResKey1 CONTRACT_ENDED__DAY;
+
+	/**
+	 * @en Payments that did not come: {0}
+	 * @de Ausgebliebene Zahlungen: {0}
+	 */
+	public static ResKey1 CONTRACT_FAILED__DAYS;
+
+	/**
+	 * @en Payment of {0} not on a statement yet
+	 * @de Zahlung vom {0} noch auf keinem Auszug
+	 */
+	public static ResKey1 CONTRACT_WAITING__DAY;
+
+	/**
+	 * @en {0} payments expected
+	 * @de {0} Zahlungen erwartet
+	 */
+	public static ResKey1 LINES_EXPECTED__NUMBER;
+
+	/**
+	 * @en Not on a statement yet: {0} to {1}
+	 * @de Noch auf keinem Auszug: {0} bis {1}
+	 */
+	public static ResKey2 LINES_WAITING__FROM_TO;
+
+	/**
+	 * @en Not on a statement yet
+	 * @de Noch auf keinem Auszug
+	 */
+	public static ResKey LINE_WAITING;
+
 	static {
 		initConstants(I18NConstants.class);
 	}

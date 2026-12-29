@@ -10,6 +10,7 @@ scriniarius.deleting.config.xml
 scriniarius.accounts.config.xml
 scriniarius.payments.config.xml
 scriniarius.invoices.config.xml
+scriniarius.contracts.config.xml
 scriniarius.open.config.xml
 scriniarius.history.config.xml
 scriniarius.filing.config.xml

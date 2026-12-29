@@ -1,0 +1,501 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	Contracts: creating and changing them.
+
+	A contract is a dossier with an account that has a Contract as part: the partner, the number, start and end, and its
+	amounts, each from a day on with an interval. What is expected to be paid follows from that and is never stored:
+	de.haumacher.scriniarius.account.ExpectedPayments compares the days with what is booked and with the days the statements of
+	the banks cover. scriniariusPaymentLines shows them among the payments of the dossier, scriniariusExpectedPayments and
+	scriniariusContractState answer them for an area and for a contract (ContractFunctions).
+
+	Partner and number are a mark of the dossier without being stored a second time: scriniariusMatching asks for them with
+	documents, de.haumacher.scriniarius.account.PaymentMarks with payments.
+
+	What must hold for every way of changing data is in the model (ContractKeeper, ContractCheck, AccountKeeper), not here.
+-->
+<application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<services>
+		<config service-class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
+			<instance class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
+				<scripts>
+					<configured-script name="scriniariusContractRefusal">
+						<label>
+							<en>Why a contract cannot be created</en>
+							<de>Warum sich ein Vertrag nicht anlegen lässt</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The reason why <code>scriniariusAddContract</code> or, without a dossier, <code>scriniariusCreateContract</code> is not possible, or nothing. Nothing is changed.</p>]]></en>
+							<de><![CDATA[<p>Der Grund, warum <code>scriniariusAddContract</code> oder, ohne Akte, <code>scriniariusCreateContract</code> nicht möglich ist, oder nichts. Geändert wird nichts.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="dossier"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en><![CDATA[The dossier.]]></en>
+									<de><![CDATA[Die Akte.]]></de>
+								</description>
+							</parameter>
+							<parameter name="partner"
+								mandatory="true"
+								type="tl.core:String"
+							>
+								<description>
+									<en><![CDATA[The name of the partner. The correspondent of the area with this name is taken, or one is created.]]></en>
+									<de><![CDATA[Der Name des Partners. Genommen wird der Korrespondent des Bereichs mit diesem Namen, sonst wird einer angelegt.]]></de>
+								</description>
+							</parameter>
+							<parameter name="amount"
+								mandatory="true"
+								type="tl.core:Double"
+							>
+								<description>
+									<en><![CDATA[What is paid each time, without a sign.]]></en>
+									<de><![CDATA[Was jedes Mal gezahlt wird, ohne Vorzeichen.]]></de>
+								</description>
+							</parameter>
+							<parameter name="from"
+								mandatory="true"
+								type="tl.core:Date"
+							>
+								<description>
+									<en><![CDATA[The day of the first payment. The days of the others are counted from it.]]></en>
+									<de><![CDATA[Der Tag der ersten Zahlung. Von ihm aus werden die weiteren Tage gezählt.]]></de>
+								</description>
+							</parameter>
+							<parameter name="start"
+								type="tl.core:Date"
+							>
+								<description>
+									<en><![CDATA[The day the contract begins. Without it, the day of the first payment.]]></en>
+									<de><![CDATA[Der Tag, an dem der Vertrag beginnt. Ohne Angabe der Tag der ersten Zahlung.]]></de>
+								</description>
+							</parameter>
+							<parameter name="end"
+								type="tl.core:Date"
+							>
+								<description>
+									<en><![CDATA[The last day of the contract, if it is known.]]></en>
+									<de><![CDATA[Der letzte Tag des Vertrags, wenn er feststeht.]]></de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[switch {
+  $dossier != null && $dossier.get(`scriniarius:Dossier#contract`) != null: #('The dossier is a contract already.'@en, 'Die Akte ist schon ein Vertrag.'@de);
+  $dossier != null && $dossier.get(`scriniarius:Dossier#account`).get(`scriniarius:Account#iban`) != null: #('The dossier is a bank account. Create a dossier of its own for the contract.'@en, 'Die Akte ist ein Bankkonto. Legen Sie für den Vertrag eine eigene Akte an.'@de);
+  $dossier != null && !canWrite($dossier): #('You may not change the dossier.'@en, 'Sie dürfen die Akte nicht ändern.'@de);
+  $partner == null || $partner.trim().isEmpty(): #('Enter the partner.'@en, 'Geben Sie den Partner ein.'@de);
+  scriniariusPayeeRefusal($partner) != null: scriniariusPayeeRefusal($partner);
+  scriniariusContractAmountProblem($amount) != null: scriniariusContractAmountProblem($amount);
+  $from == null: #('Enter the day of the first payment.'@en, 'Geben Sie den Tag der ersten Zahlung ein.'@de);
+  $end != null && $start != null && $end < $start: #('The contract ends before it begins.'@en, 'Der Vertrag endet, bevor er beginnt.'@de);
+  $end != null && $end < $from: #('The contract ends before the first payment.'@en, 'Der Vertrag endet vor der ersten Zahlung.'@de);
+  default: null;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusContractAmountProblem">
+						<label>
+							<en>Why something is no amount of a contract</en>
+							<de>Warum etwas kein Betrag eines Vertrags ist</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The reason why this cannot be what is paid for a contract, or nothing.</p>]]></en>
+							<de><![CDATA[<p>Der Grund, warum das nicht der Betrag eines Vertrags sein kann, oder nichts.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="amount"
+								mandatory="true"
+								type="tl.core:Double"
+							>
+								<description>
+									<en><![CDATA[What is paid each time, without a sign.]]></en>
+									<de><![CDATA[Was jedes Mal gezahlt wird, ohne Vorzeichen.]]></de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[switch {
+  $amount == null: #('Enter an amount.'@en, 'Geben Sie einen Betrag ein.'@de);
+  !scriniariusIsAmount($amount): #('An amount has at most two decimals.'@en, 'Ein Betrag hat höchstens zwei Nachkommastellen.'@de);
+  $amount <= 0: #('Enter an amount above zero.'@en, 'Geben Sie einen Betrag über null ein.'@de);
+  default: null;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusAddContract">
+						<label>
+							<en>Make a dossier a contract</en>
+							<de>Akte zu einem Vertrag machen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Says that the dossier is a contract, for which payments are expected. It gets an account if it has none. Partner and number are a mark of the dossier: open payments that fit are assigned to its account, and so are later ones; documents that fit follow with <code>scriniariusPlaceAll</code> in a transaction of its own. The answer is the dossier.</p>]]></en>
+							<de><![CDATA[<p>Sagt, dass die Akte ein Vertrag ist, für den Zahlungen erwartet werden. Hat sie kein Konto, bekommt sie eines. Partner und Nummer sind ein Kennzeichen der Akte: Offene Zahlungen, die passen, werden ihrem Konto zugeordnet, spätere ebenso; passende Dokumente folgen mit <code>scriniariusPlaceAll</code> in einer eigenen Transaktion. Die Antwort ist die Akte.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="dossier"
+								mandatory="true"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en><![CDATA[The dossier.]]></en>
+									<de><![CDATA[Die Akte.]]></de>
+								</description>
+							</parameter>
+							<parameter name="partner"
+								mandatory="true"
+								type="tl.core:String"
+							>
+								<description>
+									<en><![CDATA[The name of the partner. The correspondent of the area with this name is taken, or one is created.]]></en>
+									<de><![CDATA[Der Name des Partners. Genommen wird der Korrespondent des Bereichs mit diesem Namen, sonst wird einer angelegt.]]></de>
+								</description>
+							</parameter>
+							<parameter name="number"
+								type="tl.core:String"
+							>
+								<description>
+									<en><![CDATA[The number of the contract. Without it, all payments to the partner belong to the contract.]]></en>
+									<de><![CDATA[Die Nummer des Vertrags. Ohne sie gehören alle Zahlungen an den Partner zum Vertrag.]]></de>
+								</description>
+							</parameter>
+							<parameter name="amount"
+								mandatory="true"
+								type="tl.core:Double"
+							>
+								<description>
+									<en><![CDATA[What is paid each time, without a sign.]]></en>
+									<de><![CDATA[Was jedes Mal gezahlt wird, ohne Vorzeichen.]]></de>
+								</description>
+							</parameter>
+							<parameter name="interval"
+								type="scriniarius:PaymentInterval"
+							>
+								<description>
+									<en><![CDATA[How often it is paid, e.g. <code>`scriniarius:PaymentInterval#quarterly`</code>. Without it, monthly.]]></en>
+									<de><![CDATA[Wie oft gezahlt wird, zum Beispiel <code>`scriniarius:PaymentInterval#quarterly`</code>. Ohne Angabe monatlich.]]></de>
+								</description>
+							</parameter>
+							<parameter name="from"
+								mandatory="true"
+								type="tl.core:Date"
+							>
+								<description>
+									<en><![CDATA[The day of the first payment. The days of the others are counted from it.]]></en>
+									<de><![CDATA[Der Tag der ersten Zahlung. Von ihm aus werden die weiteren Tage gezählt.]]></de>
+								</description>
+							</parameter>
+							<parameter name="start"
+								type="tl.core:Date"
+							>
+								<description>
+									<en><![CDATA[The day the contract begins. Without it, the day of the first payment.]]></en>
+									<de><![CDATA[Der Tag, an dem der Vertrag beginnt. Ohne Angabe der Tag der ersten Zahlung.]]></de>
+								</description>
+							</parameter>
+							<parameter name="end"
+								type="tl.core:Date"
+							>
+								<description>
+									<en><![CDATA[The last day of the contract, if it is known.]]></en>
+									<de><![CDATA[Der letzte Tag des Vertrags, wenn er feststeht.]]></de>
+								</description>
+							</parameter>
+							<parameter name="payment"
+								type="scriniarius:Payment"
+							>
+								<description>
+									<en><![CDATA[An open payment the contract is created for. It is assigned to it.]]></en>
+									<de><![CDATA[Eine offene Zahlung, für die der Vertrag angelegt wird. Sie wird ihm zugeordnet.]]></de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  if($dossier == null, throw(#('Choose a dossier.'@en, 'Wählen Sie eine Akte.'@de)));
+  refusal = scriniariusContractRefusal($dossier, $partner, $amount, $from, $start, $end);
+  if($refusal != null, throw($refusal));
+  area = $dossier.get(`scriniarius:Dossier#area`);
+  if($dossier.get(`scriniarius:Dossier#account`) == null,
+    scriniariusAddAccount($dossier, if($payment == null, null, $payment.get(`scriniarius:Payment#postings`).firstElement().get(`scriniarius:Posting#account`).get(`scriniarius:Account#currency`))));
+  known = scriniariusPayeeCorrespondent($area, $partner);
+  contract = new(`scriniarius:Contract`, $dossier);
+  $contract.set(`scriniarius:Contract#partner`, if($known != null, $known, new(`scriniarius:Correspondent`)
+    ..set(`scriniarius:Correspondent#area`, $area)
+    ..set(`scriniarius:Correspondent#name`, $partner.trim())));
+  $contract.set(`scriniarius:Contract#number`, $number);
+  $contract.set(`scriniarius:Contract#start`, if($start == null, $from, $start));
+  $contract.set(`scriniarius:Contract#end`, $end);
+  $contract.add(`scriniarius:Contract#steps`, new(`scriniarius:ContractStep`, $contract)
+    ..set(`scriniarius:ContractStep#from`, $from)
+    ..set(`scriniarius:ContractStep#amount`, $amount)
+    ..set(`scriniarius:ContractStep#interval`, if($interval == null, `scriniarius:PaymentInterval#monthly`, $interval)));
+  $dossier.set(`scriniarius:Dossier#contract`, $contract);
+  if($payment != null, scriniariusAssignPayment($payment, $dossier.get(`scriniarius:Dossier#account`)));
+  $dossier;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusCreateContract">
+						<label>
+							<en>Create a contract</en>
+							<de>Vertrag anlegen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Creates a dossier for a contract, with an account, below another dossier or at the top. Everything else is as with <code>scriniariusAddContract</code>. <code>scriniariusContractProposal(payment)</code> has the values for an open payment. The answer is the dossier.</p>]]></en>
+							<de><![CDATA[<p>Legt eine Akte für einen Vertrag an, mit Konto, unter einer anderen Akte oder ganz oben. Alles andere ist wie bei <code>scriniariusAddContract</code>. <code>scriniariusContractProposal(payment)</code> nennt die Werte für eine offene Zahlung. Die Antwort ist die Akte.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="area"
+								mandatory="true"
+								type="scriniarius:Area"
+							>
+								<description>
+									<en><![CDATA[The area.]]></en>
+									<de><![CDATA[Der Bereich.]]></de>
+								</description>
+							</parameter>
+							<parameter name="parent"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en><![CDATA[The dossier above the new one. Without it, the new one is at the top.]]></en>
+									<de><![CDATA[Die Akte über der neuen. Ohne Angabe liegt die neue ganz oben.]]></de>
+								</description>
+							</parameter>
+							<parameter name="name"
+								type="tl.core:String"
+							>
+								<description>
+									<en><![CDATA[The name of the dossier. Without it, partner and number.]]></en>
+									<de><![CDATA[Der Name der Akte. Ohne Angabe Partner und Nummer.]]></de>
+								</description>
+							</parameter>
+							<parameter name="partner"
+								mandatory="true"
+								type="tl.core:String"
+							>
+								<description>
+									<en><![CDATA[The name of the partner. The correspondent of the area with this name is taken, or one is created.]]></en>
+									<de><![CDATA[Der Name des Partners. Genommen wird der Korrespondent des Bereichs mit diesem Namen, sonst wird einer angelegt.]]></de>
+								</description>
+							</parameter>
+							<parameter name="number"
+								type="tl.core:String"
+							>
+								<description>
+									<en><![CDATA[The number of the contract. Without it, all payments to the partner belong to the contract.]]></en>
+									<de><![CDATA[Die Nummer des Vertrags. Ohne sie gehören alle Zahlungen an den Partner zum Vertrag.]]></de>
+								</description>
+							</parameter>
+							<parameter name="amount"
+								mandatory="true"
+								type="tl.core:Double"
+							>
+								<description>
+									<en><![CDATA[What is paid each time, without a sign.]]></en>
+									<de><![CDATA[Was jedes Mal gezahlt wird, ohne Vorzeichen.]]></de>
+								</description>
+							</parameter>
+							<parameter name="interval"
+								type="scriniarius:PaymentInterval"
+							>
+								<description>
+									<en><![CDATA[How often it is paid, e.g. <code>`scriniarius:PaymentInterval#quarterly`</code>. Without it, monthly.]]></en>
+									<de><![CDATA[Wie oft gezahlt wird, zum Beispiel <code>`scriniarius:PaymentInterval#quarterly`</code>. Ohne Angabe monatlich.]]></de>
+								</description>
+							</parameter>
+							<parameter name="from"
+								mandatory="true"
+								type="tl.core:Date"
+							>
+								<description>
+									<en><![CDATA[The day of the first payment. The days of the others are counted from it.]]></en>
+									<de><![CDATA[Der Tag der ersten Zahlung. Von ihm aus werden die weiteren Tage gezählt.]]></de>
+								</description>
+							</parameter>
+							<parameter name="start"
+								type="tl.core:Date"
+							>
+								<description>
+									<en><![CDATA[The day the contract begins. Without it, the day of the first payment.]]></en>
+									<de><![CDATA[Der Tag, an dem der Vertrag beginnt. Ohne Angabe der Tag der ersten Zahlung.]]></de>
+								</description>
+							</parameter>
+							<parameter name="end"
+								type="tl.core:Date"
+							>
+								<description>
+									<en><![CDATA[The last day of the contract, if it is known.]]></en>
+									<de><![CDATA[Der letzte Tag des Vertrags, wenn er feststeht.]]></de>
+								</description>
+							</parameter>
+							<parameter name="payment"
+								type="scriniarius:Payment"
+							>
+								<description>
+									<en><![CDATA[An open payment the contract is created for. It is assigned to it.]]></en>
+									<de><![CDATA[Eine offene Zahlung, für die der Vertrag angelegt wird. Sie wird ihm zugeordnet.]]></de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  refusal = scriniariusContractRefusal(null, $partner, $amount, $from, $start, $end);
+  if($refusal != null, throw($refusal));
+  dossier = new(`scriniarius:Dossier`);
+  $dossier.set(`scriniarius:Dossier#area`, $area);
+  $dossier.set(`scriniarius:Dossier#parent`, $parent);
+  $dossier.set(`scriniarius:Dossier#name`, if($name == null || $name.trim().isEmpty(), scriniariusContractName($partner, $number), $name.trim()));
+  scriniariusAddContract($dossier, $partner, $number, $amount, $interval, $from, $start, $end, $payment);
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusAddAmountRefusal">
+						<label>
+							<en>Why a contract cannot get a new amount</en>
+							<de>Warum ein Vertrag keinen neuen Betrag bekommen kann</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The reason why <code>scriniariusAddAmount</code> is not possible, or nothing. Nothing is changed.</p>]]></en>
+							<de><![CDATA[<p>Der Grund, warum <code>scriniariusAddAmount</code> nicht möglich ist, oder nichts. Geändert wird nichts.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="dossier"
+								mandatory="true"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en><![CDATA[The dossier.]]></en>
+									<de><![CDATA[Die Akte.]]></de>
+								</description>
+							</parameter>
+							<parameter name="amount"
+								mandatory="true"
+								type="tl.core:Double"
+							>
+								<description>
+									<en><![CDATA[What is paid each time, without a sign.]]></en>
+									<de><![CDATA[Was jedes Mal gezahlt wird, ohne Vorzeichen.]]></de>
+								</description>
+							</parameter>
+							<parameter name="from"
+								mandatory="true"
+								type="tl.core:Date"
+							>
+								<description>
+									<en><![CDATA[The day of the first payment. The days of the others are counted from it.]]></en>
+									<de><![CDATA[Der Tag der ersten Zahlung. Von ihm aus werden die weiteren Tage gezählt.]]></de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  contract = $dossier.get(`scriniarius:Dossier#contract`);
+  switch {
+    $contract == null: #('The dossier is no contract.'@en, 'Die Akte ist kein Vertrag.'@de);
+    !canWrite($contract): #('You may not change the contract.'@en, 'Sie dürfen den Vertrag nicht ändern.'@de);
+    scriniariusContractAmountProblem($amount) != null: scriniariusContractAmountProblem($amount);
+    $from == null: #('Enter the day of the first payment of the new amount.'@en, 'Geben Sie den Tag der ersten Zahlung mit dem neuen Betrag ein.'@de);
+    $contract.get(`scriniarius:Contract#end`) != null && $contract.get(`scriniarius:Contract#end`) < $from: #('The contract has ended by then.'@en, 'Der Vertrag ist dann schon beendet.'@de);
+    default: null;
+  };
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusAddAmount">
+						<label>
+							<en>Give a contract a new amount</en>
+							<de>Vertrag einen neuen Betrag geben</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Says what is paid for a contract from a day on. The amount before holds until then. If an amount begins on that very day, it is replaced. Without an interval, that of the amount before stays. The answer is the dossier.</p>]]></en>
+							<de><![CDATA[<p>Sagt, was ab einem Tag für einen Vertrag gezahlt wird. Der vorherige Betrag gilt bis dahin. Beginnt an genau diesem Tag schon ein Betrag, wird er ersetzt. Ohne Rhythmus bleibt der des vorherigen Betrags. Die Antwort ist die Akte.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="dossier"
+								mandatory="true"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en><![CDATA[The dossier.]]></en>
+									<de><![CDATA[Die Akte.]]></de>
+								</description>
+							</parameter>
+							<parameter name="amount"
+								mandatory="true"
+								type="tl.core:Double"
+							>
+								<description>
+									<en><![CDATA[What is paid each time, without a sign.]]></en>
+									<de><![CDATA[Was jedes Mal gezahlt wird, ohne Vorzeichen.]]></de>
+								</description>
+							</parameter>
+							<parameter name="from"
+								mandatory="true"
+								type="tl.core:Date"
+							>
+								<description>
+									<en><![CDATA[The day of the first payment. The days of the others are counted from it.]]></en>
+									<de><![CDATA[Der Tag der ersten Zahlung. Von ihm aus werden die weiteren Tage gezählt.]]></de>
+								</description>
+							</parameter>
+							<parameter name="interval"
+								type="scriniarius:PaymentInterval"
+							>
+								<description>
+									<en><![CDATA[How often it is paid, e.g. <code>`scriniarius:PaymentInterval#quarterly`</code>. Without it, monthly.]]></en>
+									<de><![CDATA[Wie oft gezahlt wird, zum Beispiel <code>`scriniarius:PaymentInterval#quarterly`</code>. Ohne Angabe monatlich.]]></de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  refusal = scriniariusAddAmountRefusal($dossier, $amount, $from);
+  if($refusal != null, throw($refusal));
+  contract = $dossier.get(`scriniarius:Dossier#contract`);
+  steps = $contract.get(`scriniarius:Contract#steps`);
+  before = $steps.filter(s -> $s.get(`scriniarius:ContractStep#from`) <= $from).lastElement();
+  same = $steps.filter(s -> $s.get(`scriniarius:ContractStep#from`) == $from).firstElement();
+  step = if($same != null, $same, new(`scriniarius:ContractStep`, $contract)..set(`scriniarius:ContractStep#from`, $from));
+  $step.set(`scriniarius:ContractStep#amount`, $amount);
+  $step.set(`scriniarius:ContractStep#interval`, switch {
+    $interval != null: $interval;
+    $before != null: $before.get(`scriniarius:ContractStep#interval`);
+    default: $steps.firstElement().get(`scriniarius:ContractStep#interval`);
+  });
+  if($same == null, $contract.add(`scriniarius:Contract#steps`, $step));
+  $dossier;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusRemoveContract">
+						<label>
+							<en>Make a contract an ordinary dossier</en>
+							<de>Vertrag zu einer gewöhnlichen Akte machen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The dossier is no contract any more: no payments are expected for it, and its partner and number are no mark of it. Its account and what is booked there stays. The answer is the dossier.</p>]]></en>
+							<de><![CDATA[<p>Die Akte ist kein Vertrag mehr: Für sie werden keine Zahlungen erwartet, und Partner und Nummer sind kein Kennzeichen mehr. Ihr Konto und was darauf gebucht ist, bleibt. Die Antwort ist die Akte.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="dossier"
+								mandatory="true"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en><![CDATA[The dossier.]]></en>
+									<de><![CDATA[Die Akte.]]></de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  contract = $dossier.get(`scriniarius:Dossier#contract`);
+  if($contract == null, throw(#('The dossier is no contract.'@en, 'Die Akte ist kein Vertrag.'@de)));
+  $contract.delete();
+  $dossier;
+}]]></implementation>
+					</configured-script>
+				</scripts>
+			</instance>
+		</config>
+	</services>
+</application>

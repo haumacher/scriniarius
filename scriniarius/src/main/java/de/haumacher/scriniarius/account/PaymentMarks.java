@@ -3,6 +3,7 @@
  */
 package de.haumacher.scriniarius.account;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -34,6 +35,8 @@ import de.haumacher.scriniarius.filing.MarkFunctions;
  * <li>The correspondent of a mark is compared with the payee, by each of its names ({@link PayeeNames}). The number is
  * looked for in the purpose and in the references the bank states, the account of the other side among them. A mark with
  * both asks for both.</li>
+ * <li>The number and the partner of a contract are a mark of its dossier, too. After its end, a payment fits only for some more
+ * days ({@link Contracts#DAYS_AFTER_END}).</li>
  * <li>One mark of the dossier has to fit, and one of each dossier above it that has any.</li>
  * <li>The payment goes to the account of the lowest dossier that fits. A dossier without account does not count for that,
  * and neither does the account the money comes from.</li>
@@ -67,10 +70,12 @@ final class PaymentMarks {
 	 * @param correspondent
 	 *        The names one of which the payee must have, <code>null</code>
 	 *        if any payee will do.
+	 * @param last
+	 *        The last day it may have been made, <code>null</code> if that does not matter.
 	 * @param text
 	 *        What a reader is told as the reason.
 	 */
-	private record Mark(String number, List<PayeeNames.Name> correspondent, String text) {
+	private record Mark(String number, List<PayeeNames.Name> correspondent, LocalDate last, String text) {
 		// Pure value.
 	}
 
@@ -112,14 +117,19 @@ final class PaymentMarks {
 		Map<TLObject, Dossier> result = new LinkedHashMap<>();
 		try (PreloadContext context = new PreloadContext()) {
 			List<TLObject> dossiers = Payments.objects(area.tReferers((TLReference) type("Dossier").getPartOrFail(Payments.AREA)));
-			for (String attribute : List.of(MARKS, PARENT, Payments.ACCOUNT)) {
+			for (String attribute : List.of(MARKS, PARENT, Payments.ACCOUNT, Contracts.CONTRACT)) {
 				MetaElementUtil.preloadAttribute(context, dossiers, attribute);
 			}
 			List<TLObject> marks = dossiers.stream().flatMap(dossier -> Payments.objects(dossier.tValueByName(MARKS)).stream()).toList();
 			for (String attribute : List.of(NUMBER, LABEL, CORRESPONDENT)) {
 				MetaElementUtil.preloadAttribute(context, marks, attribute);
 			}
-			List<TLObject> correspondents = marks.stream().map(mark -> (TLObject) mark.tValueByName(CORRESPONDENT)).filter(Objects::nonNull).distinct().toList();
+			List<TLObject> contracts = dossiers.stream().map(Contracts::contract).filter(Objects::nonNull).toList();
+			for (String attribute : List.of(Contracts.NUMBER, Contracts.PARTNER, Contracts.END)) {
+				MetaElementUtil.preloadAttribute(context, contracts, attribute);
+			}
+			List<TLObject> correspondents = Stream.concat(marks.stream().map(mark -> (TLObject) mark.tValueByName(CORRESPONDENT)),
+				contracts.stream().map(Contracts::partner)).filter(Objects::nonNull).distinct().toList();
 			MetaElementUtil.preloadAttribute(context, correspondents, "otherNames");
 			List<TLObject> accounts = dossiers.stream().map(Payments::accountOf).filter(Objects::nonNull).toList();
 			MetaElementUtil.preloadAttribute(context, accounts, BankRecords.IBAN);
@@ -127,7 +137,8 @@ final class PaymentMarks {
 				TLObject account = Payments.accountOf(dossier);
 				result.put(dossier, new Dossier(dossier, (TLObject) dossier.tValueByName(PARENT), account,
 					account == null ? null : IbanCheck.normalize(account.tValueByName(BankRecords.IBAN)),
-					Payments.objects(dossier.tValueByName(MARKS)).stream().map(mark -> mark(area, mark)).filter(Objects::nonNull).toList()));
+					Stream.concat(Stream.ofNullable(Contracts.contract(dossier)).map(contract -> ofContract(area, contract)),
+						Payments.objects(dossier.tValueByName(MARKS)).stream().map(mark -> mark(area, mark))).filter(Objects::nonNull).toList()));
 			}
 		}
 		return new PaymentMarks(result);
@@ -135,16 +146,23 @@ final class PaymentMarks {
 
 	/** <code>null</code> for a mark that asks for nothing. */
 	private static Mark mark(TLObject area, TLObject mark) {
-		String number = (String) mark.tValueByName(NUMBER);
-		TLObject correspondent = (TLObject) mark.tValueByName(CORRESPONDENT);
+		return mark(area, (String) mark.tValueByName(NUMBER), (TLObject) mark.tValueByName(CORRESPONDENT), null, (String) mark.tValueByName(LABEL));
+	}
+
+	private static Mark ofContract(TLObject area, TLObject contract) {
+		LocalDate end = Days.of(contract.tValueByName(Contracts.END));
+		return mark(area, (String) contract.tValueByName(Contracts.NUMBER), Contracts.partner(contract),
+			end == null ? null : end.plusDays(Contracts.DAYS_AFTER_END), null);
+	}
+
+	private static Mark mark(TLObject area, String number, TLObject correspondent, LocalDate last, String label) {
 		if (number == null && correspondent == null) {
 			return null;
 		}
-		String label = (String) mark.tValueByName(LABEL);
 		String text = number == null ? null : label == null || label.isBlank() ? number : label + " " + number;
 		// The names of another area do not count, as no document of this area is of its correspondents.
 		return new Mark(number, correspondent == null ? null : correspondent.tValueByName(Payments.AREA) != area ? List.of()
-			: names(correspondent).stream().map(PayeeNames::name).toList(),
+			: names(correspondent).stream().map(PayeeNames::name).toList(), last,
 			Stream.of(correspondent == null ? null : names(correspondent).get(0), text).filter(Objects::nonNull).collect(Collectors.joining(", ")));
 	}
 
@@ -161,7 +179,7 @@ final class PaymentMarks {
 		Map<TLObject, Dossier> result = new LinkedHashMap<>(_dossiers);
 		result.computeIfPresent(dossier, (object, present) -> {
 			List<Mark> marks = new ArrayList<>(present.marks());
-			marks.add(new Mark(null, names.stream().map(PayeeNames::name).toList(), names.get(0)));
+			marks.add(new Mark(null, names.stream().map(PayeeNames::name).toList(), null, names.get(0)));
 			return new Dossier(object, present.parent(), present.account(), present.iban(), marks);
 		});
 		return new PaymentMarks(result);
@@ -169,7 +187,7 @@ final class PaymentMarks {
 
 	/** Loads at once what {@link #match(TLObject)} asks the payments for. */
 	static void preload(PreloadContext context, List<TLObject> payments) {
-		for (String attribute : List.of(Payments.POSTINGS, BankRecords.PAYEE, BankRecords.PURPOSE)) {
+		for (String attribute : List.of(Payments.POSTINGS, Payments.DATE, BankRecords.PAYEE, BankRecords.PURPOSE)) {
 			MetaElementUtil.preloadAttribute(context, payments, attribute);
 		}
 		List<TLObject> postings = payments.stream().flatMap(payment -> Payments.postings(payment).stream()).toList();
@@ -228,9 +246,11 @@ final class PaymentMarks {
 		String payee = (String) payment.tValueByName(BankRecords.PAYEE);
 		List<String> words = PayeeNames.words(payee);
 		boolean isCut = PayeeNames.mayBeCut(payee);
+		LocalDate day = Days.of(payment.tValueByName(Payments.DATE));
 		Map<TLObject, Mark> result = new LinkedHashMap<>();
 		for (Dossier dossier : _dossiers.values()) {
 			dossier.marks().stream()
+				.filter(mark -> mark.last() == null || day == null || !day.isAfter(mark.last()))
 				.filter(mark -> (mark.number() == null || numbers.contains(mark.number()))
 					&& (mark.correspondent() == null || mark.correspondent().stream().anyMatch(name -> PayeeNames.occurs(name, words, isCut))))
 				.findFirst().ifPresent(mark -> result.put(dossier.object(), mark));

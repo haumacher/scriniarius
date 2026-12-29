@@ -206,13 +206,24 @@ final class AccountSheet {
 		List<TLObject> parts = BankRecords.bookedOn(account);
 		Map<TLObject, Statement> result = new HashMap<>();
 		MetaElementUtil.reversePreloadAttribute(context, parts, BankRecords.bankDocumentPart());
-		for (String attribute : List.of("from", "to", "periodStated", "completeTo", "openingDay", "openingBalance", "closingDay", "closingBalance", "kind")) {
-			MetaElementUtil.preloadAttribute(context, parts, attribute);
-		}
+		preload(context, parts);
 		for (TLObject part : parts) {
 			result.put(part.tContainer(), Statement.of(part));
 		}
 		return result;
+	}
+
+	/** The days of the account that the given documents of a bank cover, see {@link #preload}. */
+	static CoveredDays covered(Collection<TLObject> parts) {
+		return new CoveredDays(parts.stream().map(Statement::of).filter(statement -> statement.completeTo() != null && statement.begin() != null)
+			.map(statement -> new CoveredDays.Period(statement.begin(), statement.completeTo())).toList());
+	}
+
+	/** Loads what {@link Statement#of(TLObject)} reads. */
+	static void preload(PreloadContext context, List<TLObject> parts) {
+		for (String attribute : List.of("from", "to", "periodStated", "completeTo", "openingDay", "openingBalance", "closingDay", "closingBalance", "kind")) {
+			MetaElementUtil.preloadAttribute(context, parts, attribute);
+		}
 	}
 
 	private static Placed place(Entry entry, Map<TLObject, Statement> statements) {

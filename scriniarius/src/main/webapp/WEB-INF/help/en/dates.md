@@ -5,7 +5,8 @@ order: 60
 
 # Dates
 
-The page *Dates* lists the documents of the [area](doc:areas) that have a date ahead, the nearest first:
+The page *Dates* lists the documents of the [area](doc:areas) that have a date ahead, and the payments your [contracts](doc:contracts) expect, the nearest
+first. A document is there for one of these dates:
 
 | Date | What it means |
 |---|---|
@@ -20,9 +21,15 @@ list. It stays in the archive, of course.
 An invoice is only there as long as [something is to be paid](doc:accounts#is-the-invoice-paid). If it is paid or will be debited, its due date is
 not listed here.
 
+## Payments of contracts
+
+*Payment expected* is the next payment of a contract, one for each. *Payment did not come* is red and stands first: the statements of your bank
+do not have it. It stays here for three months, or longer if the contract is paid less often, unless the payment comes after all. The column *Contract*
+leads to the contract.
+
 ## Where the dates come from
 
-The [filing](doc:filing) takes them from what is written in the document. It does not guess: if a letter names no notice
+The [filing](doc:filing) takes those of a document from what is written in the document. It does not guess: if a letter names no notice
 period, *Cancel by* stays empty.
 
 Look at the dates of an important contract once yourself. To correct a date or enter a missing one, select the

@@ -42,6 +42,8 @@ the tree. Without an icon, the tree shows a folder.
 With *With account*, the dossier also keeps payments, such as what the repairs of the house have cost. Selecting it then shows its payments
 first; *Documents* above the list leads to the documents. See [Accounts and payments](doc:accounts).
 
+For what is to be paid again and again, such as electricity or an insurance, press *New contract*. See [Contracts](doc:contracts).
+
 ## Closing a dossier
 
 When a matter is settled, tick *Closed* with *Edit dossier*. Once you select another one, the dossier disappears from

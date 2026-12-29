@@ -72,7 +72,7 @@ class Restoring {
 	/** What belongs to the archive of an area. */
 	private static final Set<String> RESTORABLE =
 		Set.of("scriniarius:Document", "scriniarius:DocumentNumber", "scriniarius:DocumentValue", "scriniarius:Dossier",
-			"scriniarius:Account", "scriniarius:ParserRequest", "scriniarius:Mark", "scriniarius:Correspondent", "scriniarius:Tag");
+			"scriniarius:Account", "scriniarius:Contract", "scriniarius:ContractStep", "scriniarius:ParserRequest", "scriniarius:Mark", "scriniarius:Correspondent", "scriniarius:Tag");
 
 	/** What is stored about the content of a document of a bank. */
 	private static final Set<String> STATED =
@@ -433,7 +433,10 @@ class Restoring {
 
 	/** The area of the object, or of what it is a part of. */
 	private static TLObject areaOf(TLObject object) {
-		TLObject owner = object.tType().getPart(DeletedDocuments.AREA) == null ? object.tContainer() : object;
+		TLObject owner = object;
+		while (owner != null && owner.tType().getPart(DeletedDocuments.AREA) == null) {
+			owner = owner.tContainer();
+		}
 		return owner == null ? null : (TLObject) owner.tValueByName(DeletedDocuments.AREA);
 	}
 

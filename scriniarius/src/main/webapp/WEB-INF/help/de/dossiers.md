@@ -44,6 +44,8 @@ zeigt der Baum einen Ordner.
 Mit dem Haken bei *Mit Konto* führt die Akte auch Zahlungen, etwa was die Reparaturen am Haus gekostet haben. Wählen Sie sie aus, sehen Sie
 dann zuerst ihre Zahlungen; *Dokumente* über der Liste führt zu den Dokumenten. Siehe [Konten und Zahlungen](doc:accounts).
 
+Für etwas, das immer wieder zu zahlen ist, wie Strom oder eine Versicherung, drücken Sie *Neuer Vertrag*. Siehe [Verträge](doc:contracts).
+
 ## Eine Akte schließen
 
 Ist eine Angelegenheit erledigt, setzen Sie mit *Akte bearbeiten* den Haken bei *Geschlossen*. Sobald Sie eine andere

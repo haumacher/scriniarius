@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- The dialog giving the contract of the dossier in the "dossier" channel a new amount from a day on. The amounts before stay. -->
+<view help="contracts">
+	<channels>
+		<channel name="dossier"/>
+		<channel name="amount"/>
+		<channel name="from"/>
+		<channel name="interval"
+			init="$dossier.get(`scriniarius:Dossier#contract`).get(`scriniarius:Contract#steps`).lastElement().get(`scriniarius:ContractStep#interval`)"
+			inputs="dossier"
+		/>
+		<derived-channel name="refusal"
+			expr="scriniariusAddAmountRefusal($dossier, $amount, $from)"
+			inputs="dossier, amount, from"
+			observed-types="scriniarius:Contract"
+		/>
+		<!-- Once all is entered, the reason stands in the dialog: a phone has no tooltip for the button. -->
+		<derived-channel name="problem"
+			expr="if($refusal == null or $amount == null or $from == null, null, $refusal.localize())"
+			inputs="refusal, amount, from"
+		/>
+	</channels>
+	<window width="560px">
+		<title>
+			<en>New amount</en>
+			<de>Neuer Betrag</de>
+		</title>
+		<inset>
+			<stack gap="default">
+				<fields max-columns="1">
+					<value-input
+						mandatory="true"
+						type="tl.core:Double"
+						value="amount"
+					>
+						<label>
+							<en>Amount</en>
+							<de>Betrag</de>
+						</label>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</value-input>
+					<value-input
+						mandatory="true"
+						type="tl.core:Date"
+						value="from"
+					>
+						<label>
+							<en>First payment on</en>
+							<de>Erste Zahlung am</de>
+						</label>
+					</value-input>
+					<value-input
+						mandatory="true"
+						option-order="as-given"
+						options="[`scriniarius:PaymentInterval#monthly`, `scriniarius:PaymentInterval#quarterly`, `scriniarius:PaymentInterval#halfYearly`, `scriniarius:PaymentInterval#yearly`]"
+						type="scriniarius:PaymentInterval"
+						value="interval"
+					>
+						<label>
+							<en>Interval</en>
+							<de>Rhythmus</de>
+						</label>
+					</value-input>
+				</fields>
+				<visible-if
+					expr="$problem != null"
+					input="problem"
+				>
+					<text
+						input="problem"
+						tone="error"
+					/>
+				</visible-if>
+			</stack>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button appearance="primary">
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-check-lg"
+					inputs="dossier, amount, from, interval, refusal"
+				>
+					<label>
+						<en>Apply</en>
+						<de>Übernehmen</de>
+					</label>
+					<executability>
+						<disabled-if expr="$refusal"/>
+					</executability>
+					<with-transaction>
+						<commitMessage>
+							<en>Gave a contract a new amount.</en>
+							<de>Vertrag einen neuen Betrag gegeben.</de>
+						</commitMessage>
+						<execute-script function="scriniariusAddAmount($dossier, $amount, $from, $interval)"/>
+						<with-result>
+							<close-dialog/>
+						</with-result>
+					</with-transaction>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

@@ -118,6 +118,7 @@
       documents = $object.get(`scriniarius:Dossier#documents`);
       [
         $question(#('Delete the dossier "{0}"?'@en, 'Akte „{0}“ löschen?'@de)),
+        if($object.get(`scriniarius:Dossier#contract`) == null, null, #('No payments are expected for the contract any more.'@en, 'Für den Vertrag werden keine Zahlungen mehr erwartet.'@de).localize()),
         $effect(#('Documents that leave it: {0}'@en, 'Dokumente, die sie verlassen: {0}'@de), $documents.size()),
         $effect(#('Of these, in no other dossier and then in the inbox: {0}'@en, 'Davon in keiner anderen Akte und dann im Eingang: {0}'@de),
           $documents.filter(d -> $d.get(`scriniarius:Document#dossiers`).size() == 1).size())
@@ -134,10 +135,12 @@
     $object.instanceOf(`scriniarius:Correspondent`): {
       documents = $object.get(`scriniarius:Correspondent#documents`);
       dossiers = $object.referers(`scriniarius:Mark#correspondent`).map(m -> $m.container()).toSet();
+      contracts = $object.referers(`scriniarius:Contract#partner`);
       [
         $question(#('Delete the correspondent "{0}"?'@en, 'Korrespondent „{0}“ löschen?'@de)),
         $effect(#('Documents that lose it: {0}'@en, 'Dokumente, die ihn verlieren: {0}'@de), $documents.size()),
-        $effect(#('Dossiers whose marks lose it: {0}'@en, 'Akten, deren Kennzeichen ihn verlieren: {0}'@de), $dossiers.size())
+        $effect(#('Dossiers whose marks lose it: {0}'@en, 'Akten, deren Kennzeichen ihn verlieren: {0}'@de), $dossiers.size()),
+        $effect(#('Contracts that lose their partner: {0}'@en, 'Verträge, die ihren Partner verlieren: {0}'@de), $contracts.size())
       ];
     };
     $object.instanceOf(`scriniarius:Tag`): [

@@ -30,6 +30,7 @@ Bleibt ein Dokument im Eingang liegen, braucht es Sie: siehe [Ablage](doc:filing
 | ein Dokument wiederfinden | [Suche](doc:documents) |
 | zusammenhalten, was zusammengehört, oder es weitergeben | [Akten](doc:dossiers) |
 | wissen, was etwas gekostet hat oder was auf dem Bankkonto ist | [Konten und Zahlungen](doc:accounts) |
+| wissen, was immer wieder zu zahlen ist und was ausgeblieben ist | [Verträge](doc:contracts) |
 | die Umsätze Ihrer Bank nicht abtippen | [Auszüge der Bank](doc:statements) |
 | erledigen, was bei Zahlungen und Auszügen offen ist | [Offene Punkte](doc:open-items) |
 | etwas getrennt halten, etwa Familie und Firma | [Bereiche](doc:areas) |

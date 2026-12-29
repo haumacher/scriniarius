@@ -366,6 +366,14 @@
 				<classifier name="alreadyPaid"/>
 			</enum>
 
+			<!-- How often a contract asks for money, see de.haumacher.scriniarius.account.PaymentPlan. -->
+			<enum name="PaymentInterval">
+				<classifier name="monthly"/>
+				<classifier name="quarterly"/>
+				<classifier name="halfYearly"/>
+				<classifier name="yearly"/>
+			</enum>
+
 			<!-- What a document of a bank is: the names of the parsers, see de.haumacher.scriniarius.bank.parser.result.DocumentKind. -->
 			<enum name="BankDocumentKind">
 				<classifier name="accountStatement"/>
@@ -580,6 +588,18 @@
 							<constraints>
 								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
 							</constraints>
+							<fulltext-relevant value="false"/>
+						</annotations>
+					</reference>
+					<!-- Makes the dossier a contract: an account with a plan of payments. The account stays as long as it is there. -->
+					<reference name="contract"
+						composite="true"
+						type="Contract"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
 							<fulltext-relevant value="false"/>
 						</annotations>
 					</reference>
@@ -1649,6 +1669,139 @@
 							<options>
 								<options-by-expression function="self -> { members = $self.get(`scriniarius:Account#area`).get(`scriniarius:Area#members`); if($members.isEmpty(), all(`tl.accounts:Person`), $members).sort(); }"/>
 							</options>
+						</annotations>
+					</reference>
+				</attributes>
+			</class>
+
+			<!--
+				What somebody has agreed with a partner to pay again and again. Its number and its partner are a mark of its
+				dossier, for documents and for payments (PaymentMarks, scriniariusMatching): they are not stored as Mark, too. What is
+				expected to be paid follows from the steps and is never stored (ExpectedPayments).
+			-->
+			<class name="Contract">
+				<annotations>
+					<label>
+						<label-provider get-label="contract -> label($contract.container())"
+							without-security="true"
+						/>
+					</label>
+					<lifecycle-handlers>
+						<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+					</lifecycle-handlers>
+					<main-properties properties="partner,number,start,end,steps"/>
+				</annotations>
+				<attributes>
+					<!-- Empty if the correspondent was deleted. Then the number alone is the mark. -->
+					<reference name="partner"
+						type="Correspondent"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+							</constraints>
+							<options>
+								<options-by-expression function="self -> { area = $self.container().get(`scriniarius:Dossier#area`); all(`scriniarius:Correspondent`).filter(x -> $area == null || $x.get(`scriniarius:Correspondent#area`) == $area).sort((x -> $x.get(`scriniarius:Correspondent#name`)).comparator()); }"/>
+							</options>
+						</annotations>
+					</reference>
+					<!-- As the partner writes it. Without one, all payments to the partner are for this contract. -->
+					<property name="number"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
+						</annotations>
+					</property>
+					<property name="start"
+						mandatory="true"
+						type="tl.core:Date"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+							</constraints>
+						</annotations>
+					</property>
+					<!-- The last day. Nothing is expected after it. -->
+					<property name="end"
+						type="tl.core:Date"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+							</constraints>
+						</annotations>
+					</property>
+					<!-- What is to be paid, in the order of the days. Each one replaces the one before it from its day on. -->
+					<reference name="steps"
+						composite="true"
+						mandatory="true"
+						multiple="true"
+						ordered="true"
+						type="ContractStep"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+							</constraints>
+						</annotations>
+					</reference>
+				</attributes>
+			</class>
+
+			<!-- An amount of a contract from a day on, in the currency of its account. -->
+			<class name="ContractStep">
+				<annotations>
+					<main-properties properties="from,amount,interval"/>
+				</annotations>
+				<attributes>
+					<!-- The day of the first payment. The others are counted from it. -->
+					<property name="from"
+						mandatory="true"
+						type="tl.core:Date"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+							</constraints>
+						</annotations>
+					</property>
+					<property name="amount"
+						mandatory="true"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+							</constraints>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<reference name="interval"
+						mandatory="true"
+						type="PaymentInterval"
+					>
+						<annotations>
+							<default-value>
+								<default-by-expression value="context -> `scriniarius:PaymentInterval#monthly`"/>
+							</default-value>
 						</annotations>
 					</reference>
 				</attributes>

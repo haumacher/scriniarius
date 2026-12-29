@@ -5,6 +5,7 @@ package de.haumacher.scriniarius.account;
 
 import static com.top_logic.knowledge.search.ExpressionFactory.*;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -67,6 +68,9 @@ final class Payments {
 	private static final String ACCOUNT_TYPE = "scriniarius:Account";
 
 	private static final String OPEN = "scriniarius:PaymentState#open";
+
+	/** How many accounts a query takes at once. */
+	private static final int CHUNK = 500;
 
 	private Payments() {
 		// Static utility.
@@ -138,6 +142,26 @@ final class Payments {
 			.map(Payments::account);
 	}
 
+	/**
+	 * The payments since a day that are booked on one of the given accounts.
+	 *
+	 * <p>
+	 * The database selects them by both, whatever else is booked on the accounts. It knows only what is committed.
+	 * </p>
+	 */
+	static List<TLObject> since(Collection<TLObject> accounts, LocalDate day) {
+		List<TLObject> all = List.copyOf(accounts);
+		Set<TLObject> result = new LinkedHashSet<>();
+		for (int start = 0; start < all.size(); start += CHUNK) {
+			SetExpression postings = TypeQueries.sourcesOfAny(part(POSTING_TYPE, ACCOUNT), all.subList(start, Math.min(start + CHUNK, all.size())));
+			// A date is stored as number.
+			result.addAll(PersistencyLayer.getKnowledgeBase().search(queryResolved(filter(
+				intersection(TypeQueries.allOfType(type(PAYMENT_TYPE)), TypeQueries.sourcesOf(postingsPart(), postings)),
+				ge(flex(MOPrimitive.LONG, DATE), literal(Long.valueOf(Days.stored(day).getTime())))), TLObject.class)));
+		}
+		return result.stream().filter(TLObject::tValid).toList();
+	}
+
 	/** The payments of an invoice, in its area. */
 	static List<TLObject> ofInvoice(TLObject document) {
 		return referers(document, part(PAYMENT_TYPE, INVOICE));
@@ -150,6 +174,10 @@ final class Payments {
 
 	static TLReference accountArea() {
 		return part(ACCOUNT_TYPE, AREA);
+	}
+
+	static TLReference postingAccount() {
+		return part(POSTING_TYPE, ACCOUNT);
 	}
 
 	static TLReference invoicePart() {
@@ -235,15 +263,20 @@ final class Payments {
 		}
 	}
 
-	/** What is assigned to dossiers the invoice leaves. */
+	/**
+	 * What is assigned to dossiers the invoice leaves. The documents of a contract may lie anywhere: what is booked on it
+	 * leaves it only for another account.
+	 */
 	private static List<TLObject> moving(TLObject payment, Collection<TLObject> before, Collection<TLObject> present) {
+		boolean stays = present.stream().noneMatch(dossier -> !before.contains(dossier) && accountOf(dossier) != null);
 		List<TLObject> assigned = assigned(payment);
 		if (before.containsAll(present) && assigned.stream().anyMatch(posting -> present.contains(dossier(posting)))) {
 			// It still is where another part of the payment is assigned to, and has entered no other dossier.
 			return List.of();
 		}
 		return assigned.stream()
-			.filter(posting -> !Transfers.isStated(posting) && before.contains(dossier(posting)) && !present.contains(dossier(posting))).toList();
+			.filter(posting -> !Transfers.isStated(posting) && before.contains(dossier(posting)) && !present.contains(dossier(posting)))
+			.filter(posting -> !stays || Contracts.contract(dossier(posting)) == null).toList();
 	}
 
 	/** Whether the payment, or a part of it, is open when its invoice changes its dossiers like this. */
@@ -261,7 +294,7 @@ final class Payments {
 		}
 		TLObject dossier = candidates.get(0);
 		TLObject account = accountOf(dossier);
-		return account == null ? createAccount(dossier, account(moving.get(0))) : account;
+		return account == null ? createAccount(dossier, account(moving.get(0)).tValueByName(CURRENCY)) : account;
 	}
 
 	private static List<TLObject> targets(TLObject payment, List<TLObject> moving, Set<TLObject> present, Set<TLObject> before) {
@@ -282,18 +315,19 @@ final class Payments {
 		Set<TLObject> above = new HashSet<>();
 		for (TLObject parent = parent(dossier); parent != null && above.add(parent); parent = parent(parent)) {
 			TLObject account = accountOf(parent);
-			if (account != null && accounts.contains(account)) {
+			if (account != null && accounts.contains(account) && Contracts.contract(parent) == null) {
 				return true;
 			}
 		}
 		return false;
 	}
 
-	private static TLObject createAccount(TLObject dossier, TLObject origin) {
+	/** Gives the dossier an account within a handler. */
+	static TLObject createAccount(TLObject dossier, Object currency) {
 		TLObject account = ModelService.getInstance().getFactory().createObject(type(ACCOUNT_TYPE), dossier);
 		// No handler is called for what a handler creates.
-		account.tUpdateByName(AREA, dossier.tValueByName(AREA));
-		account.tUpdateByName(CURRENCY, origin.tValueByName(CURRENCY));
+		account.tUpdateByName(AREA, Contracts.area(dossier));
+		account.tUpdateByName(CURRENCY, currency);
 		dossier.tUpdateByName(ACCOUNT, account);
 		return account;
 	}

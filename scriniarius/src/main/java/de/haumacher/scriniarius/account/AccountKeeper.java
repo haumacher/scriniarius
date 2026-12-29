@@ -26,7 +26,8 @@ import com.top_logic.util.error.TopLogicException;
  * <li>An account that is taken out of its dossier is deleted: nobody could see it any more.</li>
  * <li>A payment that stays open is booked on the same line again when the documents that state it are: it remembers them.
  * The documents wait for an account then.</li>
- * <li>The currency of an account stays once something is booked on it.</li>
+ * <li>The currency of an account stays once something is booked on it, or a contract states amounts in it.</li>
+ * <li>The account of a contract stays as long as the contract, and is none of a bank.</li>
  * <li>The IBAN is stored in capitals without blanks. The documents of the area that wait for it are booked in the same
  * change.</li>
  * <li>When an account comes, gets an IBAN or goes, the open payments of the area are compared with the marks again, see
@@ -40,6 +41,7 @@ public class AccountKeeper implements TLLifecycleHandler, TLChangeHandler {
 		if (account.tContainer() == null) {
 			throw new TopLogicException(I18NConstants.ERROR_ACCOUNT_ALONE);
 		}
+		Contracts.checkAccount(account.tContainer());
 		ibanChanged(account, commitActions);
 	}
 
@@ -102,9 +104,18 @@ public class AccountKeeper implements TLLifecycleHandler, TLChangeHandler {
 			if (!Payments.ofAccount(object).isEmpty()) {
 				throw new TopLogicException(I18NConstants.ERROR_CURRENCY_FIXED__ACCOUNT.fill(object));
 			}
+			if (object.tContainer() != null && Contracts.contract(object.tContainer()) != null) {
+				throw new TopLogicException(I18NConstants.ERROR_CURRENCY_OF_CONTRACT__ACCOUNT.fill(object));
+			}
 		} else if (attribute.getName().equals(BankRecords.IBAN)) {
+			if (object.tContainer() != null) {
+				Contracts.checkAccount(object.tContainer());
+			}
 			ibanChanged(object, commitActions);
 		} else if (oldValue instanceof TLObject account) {
+			if (newValue == null && Contracts.contract(object) != null) {
+				throw new TopLogicException(I18NConstants.ERROR_ACCOUNT_OF_CONTRACT__DOSSIER.fill(object));
+			}
 			if (account.tValid() && account.tContainer() == null) {
 				account.tDelete();
 			}
