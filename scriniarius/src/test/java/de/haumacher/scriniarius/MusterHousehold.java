@@ -4,13 +4,16 @@
 package de.haumacher.scriniarius;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -23,6 +26,8 @@ import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.knowledge.service.HistoryUtils;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.model.TLObject;
+import com.top_logic.util.TLContext;
+import com.top_logic.util.TLContextManager;
 
 /**
  * The invented Muster household of <code>src/test/musterhaushalt</code> in the archive of a test: its people, its areas,
@@ -57,6 +62,13 @@ final class MusterHousehold {
 				}
 			}
 			household.assertEnd(folder());
+			afterEnd();
+			household.assertEnd(folder());
+		}
+
+		/** What <code>ablauf.md</code> offers after the end, which changes nothing the next phase begins with. */
+		default void afterEnd() throws Exception {
+			// Nothing.
 		}
 	}
 
@@ -68,6 +80,9 @@ final class MusterHousehold {
 
 	/** A row "| dossier | amount |" of the table at the end of <code>ablauf.md</code>. */
 	private static final Pattern BALANCE = Pattern.compile("^\\| (\\S+) \\| (-?[0-9.]+,[0-9]{2}) \\|$", Pattern.MULTILINE);
+
+	/** A row "| kind of open items | number of the family | number of the club |" there. */
+	private static final Pattern NUMBER = Pattern.compile("^\\| ([^|]+) \\| ([0-9]+) \\| ([0-9]+) \\|$", Pattern.MULTILINE);
 
 	/** The member of the family who keeps the accounts, and is in the club, too. */
 	final Person _anna = FilingFixture.account("muster-anna");
@@ -84,9 +99,13 @@ final class MusterHousehold {
 	/** What the language model says of the document that is read next. */
 	private volatile String _description = "";
 
+	/** What it answers when it is to write a parser. */
+	volatile String _parser = "";
+
 	/** An archive with the two areas and nothing in them, as step 1 to 3 of the first preparation leave it. */
 	MusterHousehold() {
-		ScriptedProvider.install((request, turn) -> Reply.text(request.tools().isEmpty() ? _description : "{\"tags\": [], \"persons\": []}"));
+		ScriptedProvider.install((request, turn) -> Reply.text(request.messages().toString().contains("Write the signature and the script for the new document.")
+			? _parser : request.tools().isEmpty() ? _description : "{\"tags\": [], \"persons\": []}"));
 		FilingFixture.clearArchive();
 		FilingFixture.kinds();
 		_family = FilingFixture.area();
@@ -129,15 +148,30 @@ final class MusterHousehold {
 	 *        What the language model calls it.
 	 */
 	TLObject upload(String path, String dossier, String title) throws Exception {
-		_description = "{\"readable\": true, \"kind\": \"invoice\", \"title\": \"" + title + "\", \"numbers\": [], \"pictureText\": \"\"}";
-		Path file = MusterFiles.HOUSEHOLD.resolve(path);
-		TLObject document = (TLObject) change("area -> d -> file -> scriniariusUpload($area, $d, $file)", _family, dossier(dossier),
-			BinaryDataFactory.createBinaryData(Files.readAllBytes(file), "application/pdf", file.getFileName().toString()));
+		describe(title, "invoice");
+		TLObject document = drop(_family, dossier, path);
 		FilingFixture.awaitRead();
 		HistoryUtils.updateSessionRevision();
 		TestCase.assertEquals("Read.", "filed", eval("d -> $d.get(`scriniarius:Document#filingState`).get(`tl.model:TLClassifier#name`)", document));
 		TestCase.assertEquals("Stays where it was uploaded.", dossier, dossiers(document));
 		return document;
+	}
+
+	/** What the language model says of the documents that are read from now on. */
+	void describe(String title, String kind) {
+		_description = "{\"readable\": true, \"kind\": \"" + kind + "\", \"title\": \"" + title + "\", \"numbers\": [], \"pictureText\": \"\"}";
+	}
+
+	/** <i>Upload</i> in the list of documents of a dossier, or in the inbox without one. The reading has only begun then. */
+	TLObject drop(TLObject area, String dossier, String path) {
+		Path file = MusterFiles.HOUSEHOLD.resolve(path);
+		try {
+			return (TLObject) change("area -> d -> file -> scriniariusUpload($area, $d, $file)", area, dossier == null ? null : dossier(dossier),
+				BinaryDataFactory.createBinaryData(Files.readAllBytes(file), path.endsWith(".csv") ? "text/csv" : "application/pdf",
+					file.getFileName().toString()));
+		} catch (IOException ex) {
+			throw new UncheckedIOException(ex);
+		}
 	}
 
 	/**
@@ -169,6 +203,15 @@ final class MusterHousehold {
 	Object eval(String script, Object... arguments) {
 		HistoryUtils.updateSessionRevision();
 		return FilingFixture.eval(_anna, script, arguments);
+	}
+
+	/** As {@link #eval(String, Object...)}, with the texts Anna reads. */
+	Object german(String script, Object... arguments) {
+		HistoryUtils.updateSessionRevision();
+		return TLContextManager.inPersonContext(_anna, () -> {
+			TLContext.getContext().setCurrentLocale(Locale.GERMAN);
+			return FilingFixture.evalHere(script, arguments);
+		});
 	}
 
 	/** Changes something as Anna. */
@@ -209,21 +252,60 @@ final class MusterHousehold {
 		return (List<?>) eval("area -> scriniariusOpenPayments($area).toList()", _family);
 	}
 
-	/** Compares all accounts with the table at the end of the steps, and checks that nothing is open. */
+	/** The number of open items of an area by their kind. */
+	Map<String, Integer> openItems(TLObject area) {
+		Map<String, Integer> result = new TreeMap<>();
+		for (Object kind : (List<?>) eval("area -> scriniariusOpenItems($area).map(i -> $i['kind'])", area)) {
+			result.merge((String) kind, Integer.valueOf(1), Integer::sum);
+		}
+		TestCase.assertEquals("The number in the sidebar.", result.values().stream().mapToInt(Integer::intValue).sum(),
+			((Number) eval("area -> scriniariusOpenItemCount($area)", area)).intValue());
+		return result;
+	}
+
+	/**
+	 * Compares the accounts of the family and the club, their open items and their inboxes with the tables at the end of the
+	 * steps. Without a table, nothing is open.
+	 */
 	private void assertEnd(String folder) throws IOException {
+		String steps = steps(folder);
 		Map<String, Double> written = new TreeMap<>();
-		Matcher row = BALANCE.matcher(steps(folder));
+		Matcher row = BALANCE.matcher(steps);
 		while (row.find()) {
 			written.put(row.group(1), Double.valueOf(row.group(2).replace(".", "").replace(',', '.')));
 		}
 		Map<String, Double> actual = new TreeMap<>();
 		for (Object name : (List<?>) eval("""
-			all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#account`) != null)
-			  .map(d -> $d.get(`scriniarius:Dossier#name`)).toList()""")) {
+			areas -> all(`scriniarius:Dossier`).filter(d -> $areas.containsElement($d.get(`scriniarius:Dossier#area`)) && $d.get(`scriniarius:Dossier#account`) != null)
+			  .map(d -> $d.get(`scriniarius:Dossier#name`)).toList()""", List.of(_family, _club))) {
 			actual.put((String) name, balance((String) name));
 		}
 		TestCase.assertEquals("The end of " + folder, written, actual);
-		TestCase.assertEquals("Open payments.", List.of(), openPayments());
+
+		Map<String, List<Integer>> open = new TreeMap<>();
+		Matcher number = NUMBER.matcher(steps);
+		while (number.find()) {
+			open.put(number.group(1), List.of(Integer.valueOf(number.group(2)), Integer.valueOf(number.group(3))));
+		}
+		Map<String, Integer> family = openItems(_family);
+		Map<String, Integer> club = openItems(_club);
+		if (open.isEmpty()) {
+			TestCase.assertEquals("Open items.", Map.of(), family);
+			TestCase.assertEquals("Open items.", Map.of(), club);
+			return;
+		}
+		Map<String, List<Integer>> found = new TreeMap<>();
+		Set<String> kinds = new TreeSet<>(family.keySet());
+		kinds.addAll(club.keySet());
+		for (String kind : kinds) {
+			found.put((String) german("kind -> scriniariusOpenItemLabel($kind)", kind), List.of(family.getOrDefault(kind, 0), club.getOrDefault(kind, 0)));
+		}
+		found.put("Eingang", List.of(inInbox(_family), inInbox(_club)));
+		TestCase.assertEquals("What is open at the end of " + folder, open, found);
+	}
+
+	private Integer inInbox(TLObject area) {
+		return Integer.valueOf(((Number) eval("area -> scriniariusInbox($area).size()", area)).intValue());
 	}
 
 }

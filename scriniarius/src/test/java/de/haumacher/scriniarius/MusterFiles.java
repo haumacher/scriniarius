@@ -45,20 +45,20 @@ final class MusterFiles {
 	/** The folder of the household, relative to the module. */
 	static final Path HOUSEHOLD = Path.of("src/test/musterhaushalt");
 
-	private static final PDFont PLAIN = new PDType1Font(FontName.HELVETICA);
+	static final PDFont PLAIN = new PDType1Font(FontName.HELVETICA);
 
-	private static final PDFont BOLD = new PDType1Font(FontName.HELVETICA_BOLD);
+	static final PDFont BOLD = new PDType1Font(FontName.HELVETICA_BOLD);
 
 	private static final PDFont PRINTER = new PDType1Font(FontName.COURIER);
 
 	private static final PDFont PRINTER_BOLD = new PDType1Font(FontName.COURIER_BOLD);
 
-	private static final Color GRAY = new Color(0x66, 0x66, 0x66);
+	static final Color GRAY = new Color(0x66, 0x66, 0x66);
 
 	/* In a line of its own: a word across the page would be in the middle of the text of the file. */
-	private static final Color MARK = new Color(0xD0, 0xD0, 0xD0);
+	static final Color MARK = new Color(0xD0, 0xD0, 0xD0);
 
-	private static final List<String> FAMILY = List.of("Anna und Jonas Muster", "Musterweg 7", "00000 Musterstadt");
+	static final List<String> FAMILY = List.of("Anna und Jonas Muster", "Musterweg 7", "00000 Musterstadt");
 
 	private static final String INVENTED = "Muster – frei erfundenes Dokument, keine echte Forderung";
 
@@ -80,6 +80,7 @@ final class MusterFiles {
 	static Map<String, byte[]> all() {
 		Map<String, byte[]> result = new TreeMap<>();
 		accounts(result);
+		MusterStatements.add(result);
 		return result;
 	}
 
@@ -258,16 +259,16 @@ final class MusterFiles {
 		});
 	}
 
-	private static String money(long cents) {
+	static String money(long cents) {
 		return String.format(Locale.GERMANY, "%,.2f", Double.valueOf(cents / 100.0));
 	}
 
-	private static String day(LocalDate date) {
+	static String day(LocalDate date) {
 		return DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMANY).format(date);
 	}
 
 	/** A PDF file of one page, created in the morning of the given day. */
-	private static byte[] file(String title, String author, LocalDate date, PDRectangle size, Drawing drawing) {
+	static byte[] file(String title, String author, LocalDate date, PDRectangle size, Drawing drawing) {
 		try (PDDocument document = new PDDocument()) {
 			PDPage page = new PDPage(size);
 			document.addPage(page);
@@ -293,12 +294,12 @@ final class MusterFiles {
 	}
 
 	/** What is on a page. */
-	private interface Drawing {
+	interface Drawing {
 		void draw(Sheet sheet) throws IOException;
 	}
 
 	/** A page to write on, in points from the bottom left. */
-	private record Sheet(PDPageContentStream out) {
+	record Sheet(PDPageContentStream out) {
 
 		void color(Color color) throws IOException {
 			out.setNonStrokingColor(color);
