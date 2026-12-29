@@ -112,6 +112,12 @@
 			inputs="payment"
 			observed-types="scriniarius:Payment"
 		/>
+		<!-- Whether no statement there is can bring the money. -->
+		<derived-channel name="isBefore"
+			expr="$isWaiting == true and scriniariusIsMoneyBeforeStatements($payment)"
+			inputs="payment, isWaiting"
+			observed-types="scriniarius:Payment, scriniarius:BankDocument, scriniarius:Account"
+		/>
 		<derived-channel name="hasUnits"
 			expr="$payment != null and !$payment.get(`scriniarius:Payment#postings`).filter(p -> $p.get(`scriniarius:Posting#quantity`) != null).isEmpty()"
 			inputs="payment"
@@ -572,12 +578,24 @@
 			input="isWaiting"
 		>
 			<inset>
-				<text>
-					<label>
-						<en>The settlement is booked. Its money is still missing: it comes with the statement of the bank account.</en>
-						<de>Die Abrechnung ist gebucht. Das Geld dazu fehlt noch: Es kommt mit dem Auszug des Bankkontos.</de>
-					</label>
-				</text>
+				<switch input="isBefore">
+					<case test="$isBefore == true">
+						<text>
+							<label>
+								<en>The settlement is booked. The money moved before the first statement of the bank account. There is nothing to do.</en>
+								<de>Die Abrechnung ist gebucht. Das Geld floss vor dem ersten Auszug des Bankkontos. Es ist nichts zu tun.</de>
+							</label>
+						</text>
+					</case>
+					<default>
+						<text>
+							<label>
+								<en>The settlement is booked. Its money is still missing: it comes with the statement of the bank account.</en>
+								<de>Die Abrechnung ist gebucht. Das Geld dazu fehlt noch: Es kommt mit dem Auszug des Bankkontos.</de>
+							</label>
+						</text>
+					</default>
+				</switch>
 			</inset>
 		</visible-if>
 		<form

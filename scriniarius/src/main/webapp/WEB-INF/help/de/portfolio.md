@@ -1,5 +1,5 @@
 ---
-description: Depot - Wertpapiere mit ihrer Stückzahl, die erste Abrechnung, wie Abrechnung und Geld auf dem Bankkonto zusammenfinden, eine fehlende Abrechnung, was vorher schon da war, Splits und Überträge, verkaufte Wertpapiere, einen Kauf oder Verkauf von Hand eintragen.
+description: Depot - Wertpapiere mit ihrer Stückzahl, die erste Abrechnung, wie Abrechnung und Geld auf dem Bankkonto zusammenfinden, Gewinn und Rendite jedes Jahres, aus welchen Käufen Ihr Bestand stammt, was ein Verkauf gebracht hat, eine fehlende Abrechnung, was vorher schon da war, Splits und Überträge, verkaufte Wertpapiere, einen Kauf oder Verkauf von Hand eintragen.
 order: 48
 ---
 
@@ -23,7 +23,8 @@ Eine Akte, die Sie schon haben, wird mit *Ist ein Depot* unter *Akte bearbeiten*
 Die Abrechnung sagt, was gekauft wurde, der [Auszug des Bankkontos](doc:statements), dass das Geld geflossen ist. Beides ist eine Zahlung. Was zuerst
 kommt, ist gleich, und ein paar Tage zwischen Kauf und Abbuchung stören nicht.
 
-Solange der Auszug fehlt, steht am Kauf *Geld fehlt noch*. Die Stücke zählen schon. Sie müssen nichts tun.
+Solange der Auszug fehlt, steht am Kauf *Geld fehlt noch*. Die Stücke zählen schon. Sie müssen nichts tun. Floss das Geld vor dem ersten Auszug,
+den Sie haben, steht dort nichts. Fügen Sie einen älteren Auszug hinzu, finden beide zusammen.
 
 Kommen mehrere Abbuchungen infrage, werden Sie [gefragt](doc:open-items#mögliches-doppel). Wurde die falsche genommen, öffnen Sie die Zahlung und
 wählen Sie im Menü *Mehr* den Punkt *Abrechnung gehört nicht dazu*.
@@ -35,6 +36,43 @@ letzte, der in einem Dokument steht. Scriniarius fragt keine Börse nach Kursen.
 
 Die Seite eines Wertpapiers hat eine Zeile für jeden Kauf, Verkauf und Ertrag: die Stücke, den Kurs, das Geld mit allen Gebühren und Steuern und
 den Bestand danach. Der Tag ist der des Handels.
+
+## Gewinn und Rendite
+
+*Gewinn* über der Liste zeigt am Depot und an jedem Wertpapier einen Balken für jedes Jahr und darunter die Zahlen.
+
+Der Gewinn eines Jahres ist der Wert am Ende minus der Wert am Anfang und das Eingezahlte, plus das Entnommene und die Dividenden und anderen Erträge. Käufe
+zählen mit ihren Gebühren, Verkäufe nach Abzug der Gebühren. Steuern sind nicht abgezogen. Sie stehen auf dem Konto *Steuern*.
+
+Ein Beispiel: Sie kaufen am 1. März 3 Stück zu 100 und am 1. September 5 zu 110, zusammen 850. Am Jahresende sind die 8 Stücke je 120 wert, also 960. Der
+Gewinn ist 110.
+
+Die Rendite sagt, was das Geld im Jahr gebracht hat. Geld zählt für den Teil des Jahres, in dem es da war. Im Beispiel waren 300 zehn Monate da und 550 vier.
+Das ist so viel wie 433 im ganzen Jahr, und 110 sind davon 25,4 %. War das Geld im Schnitt nur einen Monat da oder kürzer, gibt es keine
+Rendite.
+
+Das Depot ist die Summe seiner Wertpapiere, auch der verkauften.
+
+### Ein Jahr ist leer
+
+Für den Wert am Ende eines Jahres braucht es einen Kurs vom letzten Tag oder von den drei Banktagen davor. Er steht im Depotauszug oder in der Abrechnung
+eines Kaufs oder Verkaufs aus diesen Tagen. Scriniarius schätzt nichts: Ohne Kurs haben dieses und das nächste Jahr keinen Gewinn. In der Zeile steht, welcher
+fehlt. Fügen Sie den Auszug hinzu, sind beide da. *Zusammen* braucht ihn nicht.
+
+Leer ist ein Jahr auch, wenn darin eine Abrechnung fehlt oder niemand weiß, was übertragene Stücke wert waren.
+
+Das laufende Jahr geht bis zum letzten bekannten Kurs. In der Zeile steht, bis wann.
+
+Hatten Sie vor Ihrem ersten Dokument schon Stücke, beginnt das erste Jahr an dessen Tag.
+
+### Käufe und Verkäufe
+
+Die Seite eines Wertpapiers zeigt unter den Jahren die Käufe, aus denen Ihr Bestand stammt: was sie gekostet haben, was sie zum letzten Kurs wert sind und den
+Unterschied. Ein Verkauf nimmt zuerst die Stücke, die Sie zuerst gekauft haben. So rechnet auch Ihre Bank für die Steuer.
+
+Unter *Verkäufe* steht, was jeder gebracht hat: der Erlös nach Gebühren minus das, was die Stücke gekostet hatten. Nennt die Bank einen Gewinn, steht er
+daneben. Beide können sich unterscheiden, etwa weil die Bank eine Gebühr nicht mitrechnet. Weiß niemand, was die Stücke gekostet hatten, gibt es keinen
+Gewinn.
 
 ## Es fehlt eine Abrechnung
 

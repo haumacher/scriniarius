@@ -184,8 +184,16 @@ final class BankSamples {
 	}
 
 	static Object english(Person person, String script, Object... arguments) {
+		return in(Locale.ENGLISH, person, script, arguments);
+	}
+
+	static Object german(Person person, String script, Object... arguments) {
+		return in(Locale.GERMAN, person, script, arguments);
+	}
+
+	private static Object in(Locale language, Person person, String script, Object... arguments) {
 		return TLContextManager.inPersonContext(person, () -> {
-			TLContext.getContext().setCurrentLocale(Locale.ENGLISH);
+			TLContext.getContext().setCurrentLocale(language);
 			return evalHere(script, arguments);
 		});
 	}

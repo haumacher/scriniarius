@@ -21,6 +21,7 @@ import com.top_logic.knowledge.service.KnowledgeBase;
 import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.service.db2.DBKnowledgeBase;
 import com.top_logic.model.TLObject;
+import com.top_logic.model.util.TLModelUtil;
 import com.top_logic.model.search.expr.SearchExpression;
 import com.top_logic.model.search.expr.config.operations.ScriptPrefix;
 import com.top_logic.model.search.expr.config.operations.SideEffectFree;
@@ -211,7 +212,8 @@ public class AccountFunctions extends TLScriptFunctions {
 			row.put("balance", null);
 		}
 		row.put("accounts", new ArrayList<>(others));
-		row.put("open", Boolean.valueOf(Payments.open(payment) != 0));
+		// A settlement that waits for its money is not open: there is nothing to be assigned.
+		row.put("open", Boolean.valueOf(Payments.open(payment) != 0 && payment.tValueByName(Payments.STATE) != TLModelUtil.resolveQualifiedName(Settlements.WAITING)));
 		row.put("booked", Boolean.valueOf(booked));
 	}
 

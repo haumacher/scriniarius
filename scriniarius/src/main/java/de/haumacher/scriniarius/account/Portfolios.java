@@ -4,10 +4,12 @@
 package de.haumacher.scriniarius.account;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -197,6 +199,50 @@ final class Portfolios {
 			portfolio.tUpdateByName(category, result);
 		}
 		return Payments.accountOf(result) == null ? Payments.createAccount(result, CURRENCY) : Payments.accountOf(result);
+	}
+
+	/** The accounts for the income, the fees and the taxes of the portfolio a security is in. One may be for several of them. */
+	static Map<String, TLObject> categories(TLObject security) {
+		TLObject dossier = above(security.tContainer());
+		Map<String, TLObject> result = new HashMap<>();
+		if (dossier != null) {
+			for (String category : CATEGORIES) {
+				TLObject chosen = (TLObject) portfolio(dossier).tValueByName(category);
+				result.put(category, chosen == null ? null : Payments.accountOf(chosen));
+			}
+		}
+		return result;
+	}
+
+	/**
+	 * What a posting for a security on another account is.
+	 *
+	 * <p>
+	 * The account tells it, or if that is for several, what the settlement has booked it as. Of what a person has entered on such an account, what
+	 * came in is an income, and what was paid a fee.
+	 * </p>
+	 *
+	 * @param accounts
+	 *        See {@link #categories}.
+	 */
+	static String categoryOf(TLObject posting, Map<String, TLObject> accounts) {
+		List<String> fitting = fitting(posting, accounts);
+		if (fitting.size() == 1) {
+			return fitting.get(0);
+		}
+		List<String> possible = fitting.isEmpty() ? CATEGORIES : fitting;
+		return BankRecords.sources(posting).stream().map(BankRecords::key).flatMap(key -> possible.stream().filter(category -> key.contains("/" + category + "/")))
+			.findFirst().orElseGet(() -> possible.contains(INCOME) && Cents.ofPosting(posting) < 0 ? INCOME : possible.contains(FEES) ? FEES : possible.get(0));
+	}
+
+	/** Whether the account does not tell what the posting is, so that {@link #categoryOf} looks at its sources. */
+	static boolean isCategoryUnclear(TLObject posting, Map<String, TLObject> accounts) {
+		return fitting(posting, accounts).size() != 1;
+	}
+
+	private static List<String> fitting(TLObject posting, Map<String, TLObject> accounts) {
+		TLObject account = Payments.account(posting);
+		return CATEGORIES.stream().filter(category -> accounts.get(category) == account).toList();
 	}
 
 	private static ResKey name(String category) {

@@ -9,7 +9,7 @@
 	A dossier of the tree is dropped on another one to become part of it, or between the top ones.
 
 	A dossier with an account, or with payments in it, has a choice above the list: its payments (dossier-payments.view.xml) or
-	its documents. The others have documents only. Payments are dropped on a dossier to assign them to its account.
+	its documents, and for a portfolio or a security, what it has gained (gain.view.xml). The others have documents only. Payments are dropped on a dossier to assign them to its account.
 -->
 <view help="dossiers">
 	<channels>
@@ -56,13 +56,20 @@
 			inputs="dossier"
 			observed-types="scriniarius:Dossier, scriniarius:Account"
 		/>
-		<!-- What the user chose for the dossiers that have both: 'payments' or 'documents'. The choice stays from one to the next. -->
+		<!-- Whether there is something to be said about the gain. -->
+		<derived-channel name="hasGain"
+			expr="$ofSecurities and !(scriniariusYearlyGains($dossier).isEmpty() and scriniariusSecurityLots($dossier).isEmpty())"
+			inputs="dossier, ofSecurities"
+			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:Account, scriniarius:Dossier, scriniarius:BankDocument, scriniarius:StatedPosition"
+		/>
+		<!-- What the user chose for the dossiers that have several: 'payments', 'gain' or 'documents'. The choice stays from one to the next. -->
 		<channel name="shown"
 			init="'payments'"
 		/>
 		<derived-channel name="content"
-			expr="if($hasPayments and $shown == 'payments', 'payments', 'documents')"
-			inputs="hasPayments, shown"
+			expr="if(!$hasPayments or $shown == 'documents', 'documents', if($shown == 'gain' and $hasGain, 'gain', 'payments'))"
+			inputs="shown, hasPayments, hasGain"
+			reverse="$value"
 		/>
 		<!-- For the payments what "path", "selection", "displayed" and "opened" are for the documents. -->
 		<channel name="paymentPath"/>
@@ -545,9 +552,9 @@ $draft;
 									<value-input
 										label-position="hide-label"
 										mandatory="true"
-										options="['payments', 'documents']"
+										option-order="as-given"
 										type="tl.core:String"
-										value="shown"
+										value="content"
 									>
 										<label>
 											<en>What the dossier shows</en>
@@ -555,8 +562,12 @@ $draft;
 										</label>
 										<input-control class="com.top_logic.layout.view.form.SelectControlProvider"
 											display="segmented"
-											option-labels="key -> if($key == 'payments', #('Securities'@en, 'Wertpapiere'@de), #('Documents'@en, 'Dokumente'@de))"
+											option-labels="key -> if($key == 'payments', #('Securities'@en, 'Wertpapiere'@de), if($key == 'gain', #('Gain'@en, 'Gewinn'@de), #('Documents'@en, 'Dokumente'@de)))"
 										/>
+										<inputs>
+											<input channel="hasGain"/>
+										</inputs>
+										<options>if($hasGain, ['payments', 'gain', 'documents'], ['payments', 'documents'])</options>
 									</value-input>
 								</case>
 								<default>
@@ -565,7 +576,7 @@ $draft;
 										mandatory="true"
 										options="['payments', 'documents']"
 										type="tl.core:String"
-										value="shown"
+										value="content"
 									>
 										<label>
 											<en>What the dossier shows</en>
@@ -581,6 +592,14 @@ $draft;
 						</inset>
 					</visible-if>
 					<switch input="content">
+						<case test="$content == 'gain'">
+							<view-ref view="scriniarius/gain.view.xml">
+								<bind
+									channel="dossier"
+									to="dossier"
+								/>
+							</view-ref>
+						</case>
 						<case test="$content == 'payments'">
 							<stack>
 								<visible-if

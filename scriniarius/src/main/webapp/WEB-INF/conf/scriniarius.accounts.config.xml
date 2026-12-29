@@ -10,7 +10,8 @@
 
 	A security is an account that also counts units, below the dossier of a portfolio. Settlements book their units, costs and income,
 	and wait for the line of the bank account their money is on (SecurityImport, Settlements); the lines of a security are calculated
-	from its bookings and the holdings documents state (SecuritySheet, Holdings).
+	from its bookings and the holdings documents state (SecuritySheet, Holdings), and so are the gains of the years and what each sale
+	has brought (YearlyGains, SecurityLots). None of it is stored.
 
 	The functions below change payments with the rights of the caller. What must hold whoever changes them - one area,
 	one currency, whole cents, the state, the place of the invoice - is not checked here but by the model

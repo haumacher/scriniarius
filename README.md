@@ -40,7 +40,8 @@ a contract.
   Say once that payments to a shop always belong to an account, and the next ones are assigned by themselves.
 - **Know which securities you hold.** A portfolio is a dossier with the number of the bank, and each security a dossier below it. Settlements book
   purchases, sales and income by themselves and find the debit on the bank account, whichever comes first. If a yearly statement shows other
-  units than are booked, the missing settlement is pointed out.
+  units than are booked, the missing settlement is pointed out. The gain and the return of each year, the purchases your units come from and
+  what each sale has brought are calculated from these documents. Nothing is estimated: a year without a price for its end is empty and says so.
 - **Handle many at once.** Select several documents to assign them to a dossier, to tag, move, export or delete them, or to have them
   read again.
 - **Get a deleted document back.** Whoever has access to the area sees its deleted documents and restores them with

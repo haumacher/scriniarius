@@ -5,11 +5,13 @@ package de.haumacher.scriniarius.account;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -66,6 +68,42 @@ final class Settlements {
 	/** Whether the payment is a settlement whose money is not booked yet. */
 	static boolean isWaiting(TLObject payment) {
 		return isSettled(payment) && Payments.postings(payment).stream().allMatch(Portfolios::isOfSecurity) && Payments.open(payment) != 0;
+	}
+
+	/**
+	 * Whether the payment waits for money that no statement brings: it moved before the first statement of the account the settlement names, or if it
+	 * names none, of all accounts of the area. That changes when older statements are added.
+	 *
+	 * @param firstDays
+	 *        The first days found so far, by the IBAN of the account.
+	 */
+	static boolean isBeforeStatements(TLObject payment, Map<String, Optional<LocalDate>> firstDays) {
+		TLObject document = isWaiting(payment) ? document(payment) : null;
+		LocalDate day = Days.of(payment.tValueByName(Payments.DATE));
+		if (document == null || day == null) {
+			return false;
+		}
+		TLObject area = (TLObject) payment.tValueByName(Payments.AREA);
+		String iban = (String) BankRecords.part(document).tValueByName(ACCOUNT);
+		return firstDays.computeIfAbsent(iban == null ? "" : iban, x -> firstDay(accounts(area, iban)))
+			.map(first -> Boolean.valueOf(day.plusDays(SettlementMatching.MAX_DAYS).isBefore(first))).orElse(Boolean.FALSE).booleanValue();
+	}
+
+	/** The first day a statement of one of the accounts covers. It reads the periods of their statements, no booking. */
+	private static Optional<LocalDate> firstDay(List<TLObject> accounts) {
+		try (PreloadContext context = new PreloadContext()) {
+			return accounts.stream().map(account -> {
+				List<TLObject> parts = BankRecords.bookedOn(account);
+				AccountSheet.preload(context, parts);
+				return AccountSheet.covered(parts);
+			}).filter(days -> !days.isEmpty()).map(CoveredDays::first).min(Comparator.naturalOrder());
+		}
+	}
+
+	/** The account with the IBAN. A document that does not say where the money goes may be about any account of a bank. */
+	private static List<TLObject> accounts(TLObject area, String iban) {
+		return iban != null ? BankRecords.withIban(area, iban)
+			: Payments.objects(area.tReferers(Payments.accountArea())).stream().filter(account -> account.tValueByName(BankRecords.IBAN) != null).toList();
 	}
 
 	/** Refuses to assign the money of a settlement to anything else: the settlement says what it is for. */
@@ -125,11 +163,7 @@ final class Settlements {
 		Map<TLObject, List<Undecided>> questions = new LinkedHashMap<>();
 		waiting.stream().map(Settlements::document).filter(Objects::nonNull).forEach(document -> questions.put(document, new ArrayList<>()));
 		byIban.forEach((iban, payments) -> {
-			// A document that does not say where the money goes may be about any account of a bank.
-			List<TLObject> accounts = "null".equals(iban)
-				? Payments.objects(area.tReferers(Payments.accountArea())).stream().filter(account -> account.tValueByName(BankRecords.IBAN) != null).toList()
-				: BankRecords.withIban(area, (String) iban);
-			match(payments, accounts, uncommitted, questions);
+			match(payments, accounts(area, "null".equals(iban) ? null : (String) iban), uncommitted, questions);
 		});
 		questions.forEach((document, open) -> ask(BankRecords.part(document), open));
 	}

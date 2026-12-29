@@ -3,16 +3,22 @@
  */
 package de.haumacher.scriniarius.account;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.top_logic.basic.config.annotation.Label;
 import com.top_logic.basic.config.annotation.Mandatory;
+import com.top_logic.basic.util.ResKey;
 import com.top_logic.element.meta.MetaElementUtil;
 import com.top_logic.model.TLObject;
 import com.top_logic.model.export.PreloadContext;
@@ -25,6 +31,9 @@ import com.top_logic.util.error.TopLogicException;
 
 import de.haumacher.scriniarius.account.Holdings.Holding;
 import de.haumacher.scriniarius.account.SecuritySheet.Line;
+import de.haumacher.scriniarius.account.YearlyGains.Position;
+import de.haumacher.scriniarius.account.YearlyGains.Problem;
+import de.haumacher.scriniarius.account.YearlyGains.Year;
 
 /**
  * Functions for TL-Script about portfolios and their securities.
@@ -254,7 +263,7 @@ public class PortfolioFunctions extends TLScriptFunctions {
 	 * Each line is a dictionary with <code>date</code>, <code>kind</code> (as in <code>scriniariusAddTrade</code>, or
 	 * <code>"income"</code>), <code>what</code>, the kind in the language of the user, <code>quantity</code>, the <code>price</code> of a
 	 * unit, <code>amount</code>, the money that came in, or was paid if negative, with all costs, <code>after</code>, the units after it,
-	 * and the <code>payment</code>.
+	 * and the <code>payment</code>. <code>moneyMissing</code> tells whether a statement has yet to bring its money.
 	 * </p>
 	 *
 	 * <p>
@@ -281,12 +290,13 @@ public class PortfolioFunctions extends TLScriptFunctions {
 			List<TLObject> payments = new ArrayList<>(about.stream().map(TLObject::tContainer).filter(payment -> payment != null).distinct().toList());
 			holding.lines().stream().filter(line -> line.event() != null).map(line -> line.event().key().tContainer()).forEach(payments::add);
 			MetaElementUtil.preloadAttribute(context, payments, Payments.POSTINGS);
+			Map<String, Optional<LocalDate>> firstDays = new HashMap<>();
 			for (Line<TLObject> line : holding.lines()) {
-				result.add(row(line));
+				result.add(row(line, firstDays));
 			}
 			for (TLObject payment : about.stream().map(TLObject::tContainer).filter(payment -> payment != null).distinct().toList()) {
 				if (Payments.postings(payment).stream().noneMatch(posting -> posting.tValueByName(Portfolios.QUANTITY) != null)) {
-					addIncome(result, payment, account);
+					addIncome(result, payment, account, firstDays);
 				}
 			}
 		}
@@ -294,7 +304,7 @@ public class PortfolioFunctions extends TLScriptFunctions {
 		return result;
 	}
 
-	private static Map<String, Object> row(Line<TLObject> line) {
+	private static Map<String, Object> row(Line<TLObject> line, Map<String, Optional<LocalDate>> firstDays) {
 		Map<String, Object> row = new LinkedHashMap<>();
 		row.put("date", Days.stored(line.day()));
 		row.put("quantity", Double.valueOf(line.quantity()));
@@ -303,25 +313,40 @@ public class PortfolioFunctions extends TLScriptFunctions {
 		row.put("cost", Double.isNaN(line.cost()) ? null : Double.valueOf(Cents.toAmount(Cents.round(line.cost()))));
 		if (line.event() == null) {
 			row.put("kind", null);
-			row.put("what", Resources.getInstance().getString(line.kind() == SecuritySheet.Kind.OPENING ? I18NConstants.UNITS_OPENING : I18NConstants.UNITS_MISSING));
+			row.put("what", what(line));
 			row.put("price", null);
 			row.put("amount", null);
 			row.put("payment", null);
+			row.put("moneyMissing", Boolean.FALSE);
 			return row;
 		}
 		TLObject posting = line.event().key();
 		TLObject payment = posting.tContainer();
 		TradeKind kind = TradeKind.of(line.quantity(), Portfolios.movement(posting));
-		TLObject other = Payments.postings(payment).stream().filter(side -> side != posting && side.tValueByName(Portfolios.QUANTITY) != null).findFirst().orElse(null);
 		row.put("kind", kind.scriptName());
-		String what = Resources.getInstance().getString(kind.label());
-		row.put("what", other == null ? what : Resources.getInstance().getString((line.quantity() < 0 ? I18NConstants.TRADE_EXCHANGE_INTO__SECURITY : I18NConstants.TRADE_EXCHANGE_FROM__SECURITY)
-			.fill(Payments.account(other).tContainer())));
+		row.put("what", what(line));
 		double price = Holdings.price(posting);
 		row.put("price", Double.isNaN(price) ? null : Double.valueOf(price));
 		row.put("amount", kind == TradeKind.PURCHASE || kind == TradeKind.SALE ? Double.valueOf(Cents.toAmount(-settled(payment))) : null);
 		row.put("payment", payment);
+		row.put("moneyMissing", Boolean.valueOf(isMoneyMissing(payment, firstDays)));
 		return row;
+	}
+
+	/** What the line is, in the language of the user. */
+	private static String what(Line<TLObject> line) {
+		Resources resources = Resources.getInstance();
+		if (line.event() == null) {
+			return resources.getString(line.kind() == SecuritySheet.Kind.OPENING ? I18NConstants.UNITS_OPENING : I18NConstants.UNITS_MISSING);
+		}
+		TLObject posting = line.event().key();
+		TLObject other = Payments.postings(posting.tContainer()).stream().filter(side -> side != posting && side.tValueByName(Portfolios.QUANTITY) != null).findFirst().orElse(null);
+		return resources.getString(other == null ? TradeKind.of(line.quantity(), Portfolios.movement(posting)).label()
+			: (line.quantity() < 0 ? I18NConstants.TRADE_EXCHANGE_INTO__SECURITY : I18NConstants.TRADE_EXCHANGE_FROM__SECURITY).fill(Payments.account(other).tContainer()));
+	}
+
+	private static boolean isMoneyMissing(TLObject payment, Map<String, Optional<LocalDate>> firstDays) {
+		return Settlements.isWaiting(payment) && !Settlements.isBeforeStatements(payment, firstDays);
 	}
 
 	/** What the payment changes besides the money. */
@@ -330,7 +355,7 @@ public class PortfolioFunctions extends TLScriptFunctions {
 	}
 
 	/** Puts the income behind all lines until its day. */
-	private static void addIncome(List<Map<String, Object>> rows, TLObject payment, TLObject account) {
+	private static void addIncome(List<Map<String, Object>> rows, TLObject payment, TLObject account, Map<String, Optional<LocalDate>> firstDays) {
 		TLObject posting = Payments.postings(payment).stream().filter(other -> Portfolios.securityOf(other) == account).findFirst().orElseThrow();
 		Date day = Days.stored(Holdings.day(posting));
 		int place = rows.size();
@@ -349,7 +374,236 @@ public class PortfolioFunctions extends TLScriptFunctions {
 		row.put("price", null);
 		row.put("amount", Double.valueOf(Cents.toAmount(-settled(payment))));
 		row.put("payment", payment);
+		row.put("moneyMissing", Boolean.valueOf(isMoneyMissing(payment, firstDays)));
 		rows.add(place, row);
+	}
+
+	/**
+	 * Whether the money of a settlement moved before the first statement of the bank account, so that none that is there can bring it. That changes when
+	 * an older statement is added.
+	 *
+	 * @param payment
+	 *        The payment, which waits for its money.
+	 */
+	@Label("Whether the money of a settlement moved before the first statement")
+	@SideEffectFree
+	public static boolean isMoneyBeforeStatements(@Mandatory TLObject payment, @UsesSecurity boolean usesSecurity) {
+		return payment != null && !BankFunctions.isHidden(payment, usesSecurity) && Settlements.isBeforeStatements(payment, new HashMap<>());
+	}
+
+	/**
+	 * What a portfolio or a security has gained in each year, the first year first. It is calculated from the purchases, the sales, the income and the prices
+	 * documents state, and never stored or estimated.
+	 *
+	 * <p>
+	 * Each year is a dictionary with <code>year</code>, <code>start</code> and <code>end</code>, the value at its start and its end,
+	 * <code>paidIn</code>, what purchases cost with their fees, <code>takenOut</code>, what sales brought after their fees, <code>income</code>, dividends and the like
+	 * after fees, <code>gain</code>, which is <code>end - start - paidIn + takenOut + income</code>, and <code>rate</code>, the return on the money at work, 0.1 for 10
+	 * percent. Taxes are not subtracted. What is not known is empty, and <code>note</code> says why.
+	 * </p>
+	 *
+	 * <p>
+	 * A year that is not over goes until the last known price: <code>until</code> is that day. <code>from</code> is the day of the first document if nothing is known of
+	 * the days before.
+	 * </p>
+	 *
+	 * @param dossier
+	 *        The dossier of the portfolio, which has all its securities, also the sold ones, or that of a security. Any other has no years.
+	 */
+	@Label("Gain of a portfolio or a security by years")
+	@SideEffectFree
+	public static List<Map<String, Object>> yearlyGains(@Mandatory TLObject dossier, @UsesSecurity boolean usesSecurity) {
+		return YearlyGains.years(positions(dossier, usesSecurity), Days.of(new Date())).stream().map(year -> describe(year, Portfolios.portfolio(dossier) != null)).toList();
+	}
+
+	/**
+	 * What a portfolio or a security has gained in all years together: a dictionary as of <code>scriniariusYearlyGains</code>, with the value at the start of the first
+	 * and at the end of the last year. It has no <code>rate</code>. A price that is missing between the years does not matter for it.
+	 *
+	 * @param dossier
+	 *        The dossier of the portfolio or the security.
+	 * @return Nothing if there are no years.
+	 */
+	@Label("Gain of a portfolio or a security in all years")
+	@SideEffectFree
+	public static Map<String, Object> totalGain(@Mandatory TLObject dossier, @UsesSecurity boolean usesSecurity) {
+		Year<TLObject> total = YearlyGains.total(positions(dossier, usesSecurity), Days.of(new Date()));
+		return total == null ? null : describe(total, Portfolios.portfolio(dossier) != null);
+	}
+
+	/** The securities of the portfolio, or the one of the dossier, by their accounts. */
+	private static Map<TLObject, Position<TLObject>> positions(TLObject dossier, boolean usesSecurity) {
+		if (dossier == null || BankFunctions.isHidden(dossier, usesSecurity)) {
+			return Map.of();
+		}
+		if (Portfolios.portfolio(dossier) != null) {
+			return ofPortfolio(dossier);
+		}
+		TLObject account = Payments.accountOf(dossier);
+		Holding holding = Holdings.of(account);
+		return holding == null ? Map.of() : Map.of(account, holding.position());
+	}
+
+	private static Map<TLObject, Position<TLObject>> ofPortfolio(TLObject dossier) {
+		Map<TLObject, Position<TLObject>> result = new LinkedHashMap<>();
+		Holdings.ofArea((TLObject) dossier.tValueByName(Payments.AREA)).forEach((account, holding) -> {
+			if (Portfolios.above(account.tContainer()) == dossier) {
+				result.put(account, holding.position());
+			}
+		});
+		return result;
+	}
+
+	private static Map<String, Object> describe(Year<TLObject> year, boolean isPortfolio) {
+		Map<String, Object> result = new LinkedHashMap<>();
+		result.put("year", Integer.valueOf(year.year()));
+		result.put("from", Days.stored(year.from()));
+		result.put("until", Days.stored(year.until()));
+		result.put("start", amount(year.start()));
+		result.put("paidIn", amount(year.paidIn()));
+		result.put("takenOut", amount(year.takenOut()));
+		result.put("income", amount(year.income()));
+		result.put("end", amount(year.end()));
+		result.put("gain", amount(year.gain()));
+		result.put("rate", year.rate());
+		result.put("note", note(year, isPortfolio));
+		return result;
+	}
+
+	private static Double amount(Long cents) {
+		return cents == null ? null : Double.valueOf(Cents.toAmount(cents.longValue()));
+	}
+
+	/** How many securities a note names. */
+	private static final int NAMED = 3;
+
+	/** Why the gain is not known, or which days it is of, <code>null</code> for a whole year with a gain. */
+	private static String note(Year<TLObject> year, boolean isPortfolio) {
+		Resources resources = Resources.getInstance();
+		if (year.problems().isEmpty()) {
+			ResKey until = year.until() == null ? null : year.pricesFrom() == null || year.pricesFrom().equals(year.until()) ? I18NConstants.GAIN_UNTIL__DAY.fill(Days.text(year.until()))
+				: I18NConstants.GAIN_PRICES__FROM_TO.fill(Days.text(year.pricesFrom()), Days.text(year.until()));
+			String note = Stream.of(year.from() == null ? null : I18NConstants.GAIN_FROM__DAY.fill(Days.text(year.from())), until).filter(key -> key != null).map(resources::getString)
+				.collect(Collectors.joining(" · "));
+			return note.isEmpty() ? null : note;
+		}
+		List<Problem<TLObject>> problems = year.problems().stream().filter(problem -> problem.kind() == year.problems().get(0).kind()).toList();
+		String days = problems.stream().map(problem -> Days.text(problem.day())).distinct().collect(Collectors.joining(", "));
+		String years = problems.stream().map(problem -> problem.day().getYear()).distinct().sorted().map(String::valueOf).collect(Collectors.joining(", "));
+		String text = resources.getString(switch (problems.get(0).kind()) {
+			case MISSING -> I18NConstants.UNITS_MISSING;
+			case OPENING -> I18NConstants.GAIN_NO_OPENING__DAY.fill(days);
+			case TRANSFER -> I18NConstants.GAIN_NO_TRANSFER__DAY.fill(days);
+			case PRICE -> I18NConstants.GAIN_NO_PRICE__YEAR.fill(years);
+			case NO_PRICE_YET -> I18NConstants.GAIN_NO_PRICE_YET__YEAR.fill(years);
+		});
+		if (!isPortfolio) {
+			return text;
+		}
+		List<String> names = problems.stream().map(problem -> String.valueOf(problem.security().tContainer().tValueByName(Portfolios.NAME))).distinct()
+			.sorted(String.CASE_INSENSITIVE_ORDER).toList();
+		String named = String.join(", ", names.subList(0, Math.min(NAMED, names.size())));
+		return text + ": " + (names.size() <= NAMED ? named : resources.getString(I18NConstants.GAIN_MORE__NAMES_NUMBER.fill(named, Integer.valueOf(names.size() - NAMED))));
+	}
+
+	/**
+	 * The purchases the units of a security that are there today come from, the oldest first. A sale takes the oldest units first.
+	 *
+	 * <p>
+	 * Each is a dictionary with <code>date</code>, <code>what</code>, e.g. "Purchase", <code>bought</code>, the units it had, <code>quantity</code>, those that are left,
+	 * their <code>cost</code> with fees, <code>unitCost</code>, that of a single one, and <code>value</code> and <code>difference</code> at the last known price. After a split,
+	 * all numbers are of the units of today. A cost that nobody knows is empty, and so is the difference.
+	 * </p>
+	 *
+	 * @param dossier
+	 *        The dossier of the security.
+	 */
+	@Label("Purchases a security consists of")
+	@SideEffectFree
+	public static List<Map<String, Object>> securityLots(@Mandatory TLObject dossier, @UsesSecurity boolean usesSecurity) {
+		Lots lots = lots(dossier, usesSecurity);
+		if (lots == null) {
+			return List.of();
+		}
+		YearlyGains.Price price = Holdings.of(Payments.accountOf(dossier)).price();
+		List<Map<String, Object>> result = new ArrayList<>();
+		for (Lots.Lot lot : lots.lots()) {
+			if (lot.isOpen()) {
+				Map<String, Object> row = new LinkedHashMap<>();
+				Double cost = euro(lot.remainingCost());
+				Double value = price == null ? null : euro(lot.remaining() * price.price());
+				row.put("date", Days.stored(lot.day()));
+				row.put("what", what(line(lot.key())));
+				row.put("bought", Double.valueOf(Units.round(lot.quantity())));
+				row.put("quantity", Double.valueOf(Units.round(lot.remaining())));
+				row.put("unitCost", cost == null ? null : Double.valueOf(lot.remainingCost() / lot.remaining()));
+				row.put("cost", cost);
+				row.put("value", value);
+				row.put("difference", cost == null || value == null ? null : euro(value.doubleValue() - cost.doubleValue()));
+				result.add(row);
+			}
+		}
+		return result;
+	}
+
+	/**
+	 * The sales of a security with what each has brought, the oldest first. A sale takes the oldest units first.
+	 *
+	 * <p>
+	 * Each is a dictionary with <code>date</code>, <code>payment</code>, <code>quantity</code>, <code>proceeds</code>, the money it brought after fees and before taxes,
+	 * <code>fees</code>, <code>cost</code>, what the sold units had cost with their fees, <code>gain</code>, the difference, and <code>statedGain</code>, the gain the bank
+	 * states, if it does. If nobody knows what the units had cost, <code>cost</code> and <code>gain</code> are empty.
+	 * </p>
+	 *
+	 * @param dossier
+	 *        The dossier of the security.
+	 */
+	@Label("Sales of a security with their gain")
+	@SideEffectFree
+	public static List<Map<String, Object>> securitySales(@Mandatory TLObject dossier, @UsesSecurity boolean usesSecurity) {
+		Lots lots = lots(dossier, usesSecurity);
+		if (lots == null) {
+			return List.of();
+		}
+		Position<TLObject> position = Holdings.of(Payments.accountOf(dossier)).position();
+		List<Map<String, Object>> result = new ArrayList<>();
+		for (Lots.Disposal sale : lots.disposals()) {
+			if (!sale.transfer()) {
+				TLObject posting = line(sale.key()).event().key();
+				Map<String, Object> row = new LinkedHashMap<>();
+				row.put("date", Days.stored(sale.day()));
+				row.put("payment", posting.tContainer());
+				row.put("quantity", Double.valueOf(Units.round(sale.quantity())));
+				row.put("proceeds", euro(sale.proceeds()));
+				row.put("fees", euro(position.fee(posting)));
+				row.put("cost", euro(sale.cost()));
+				row.put("gain", euro(sale.gain()));
+				row.put("statedGain", posting.tValueByName("statedGain"));
+				result.add(row);
+			}
+		}
+		return result;
+	}
+
+	/** The lots of the security, <code>null</code> if the dossier is none. Those it was exchanged for are calculated with it. */
+	private static Lots lots(TLObject dossier, boolean usesSecurity) {
+		TLObject account = dossier == null || BankFunctions.isHidden(dossier, usesSecurity) ? null : Payments.accountOf(dossier);
+		Holding holding = Holdings.of(account);
+		if (holding == null) {
+			return null;
+		}
+		TLObject portfolio = holding.position().exchanges().isEmpty() ? null : Portfolios.above(dossier);
+		return SecurityLots.of(portfolio == null ? Map.of(account, holding.position()) : ofPortfolio(portfolio)).get(account);
+	}
+
+	@SuppressWarnings("unchecked")
+	private static Line<TLObject> line(Object key) {
+		return (Line<TLObject>) key;
+	}
+
+	/** The amount in whole cents, <code>null</code> if it is not known. */
+	private static Double euro(double amount) {
+		return Double.isNaN(amount) ? null : Double.valueOf(Cents.toAmount(Cents.round(amount)));
 	}
 
 }

@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 import com.top_logic.element.meta.MetaElementUtil;
 import com.top_logic.knowledge.service.KnowledgeBase;
@@ -24,6 +25,7 @@ import com.top_logic.knowledge.service.db2.DBKnowledgeBase;
 import com.top_logic.model.TLClass;
 import com.top_logic.model.TLClassifier;
 import com.top_logic.model.TLObject;
+import com.top_logic.model.TLReference;
 import com.top_logic.model.export.PreloadContext;
 import com.top_logic.model.util.TLModelUtil;
 
@@ -31,6 +33,10 @@ import de.haumacher.scriniarius.account.SecuritySheet.Event;
 import de.haumacher.scriniarius.account.SecuritySheet.Line;
 import de.haumacher.scriniarius.account.SecuritySheet.Movement;
 import de.haumacher.scriniarius.account.SecuritySheet.Point;
+import de.haumacher.scriniarius.account.YearlyGains.Amount;
+import de.haumacher.scriniarius.account.YearlyGains.Exchange;
+import de.haumacher.scriniarius.account.YearlyGains.Position;
+import de.haumacher.scriniarius.account.YearlyGains.Price;
 import de.haumacher.scriniarius.filing.TypeQueries;
 
 import static com.top_logic.knowledge.search.ExpressionFactory.*;
@@ -40,7 +46,8 @@ import static com.top_logic.knowledge.search.ExpressionFactory.*;
  *
  * <p>
  * All securities of an area are calculated together, once after each commit: the tree of the dossiers asks which are sold, and the sheet
- * of a portfolio lists all. The database gives their postings in one query for each {@link #CHUNK} securities, and the values of all
+ * of a portfolio lists all, and {@link YearlyGains} and {@link SecurityLots} start from the same. The database gives their postings, and those with their income and
+ * costs on other accounts, in one query each for {@link #CHUNK} securities, and the values of all
  * postings and all stated positions are loaded at once. That is bounded by what was ever traded and stated in the area.
  * </p>
  */
@@ -59,32 +66,30 @@ final class Holdings {
 	}
 
 	/**
-	 * A price somebody has stated or paid.
-	 */
-	record Price(LocalDate day, double price) {
-		// Pure value.
-	}
-
-	/**
 	 * A security.
 	 *
-	 * @param lines
-	 *        The bookings, each with its posting, and the calculated lines, the oldest first.
+	 * @param position
+	 *        All that is known of it. The keys of the bookings are their postings.
 	 * @param price
 	 *        The last known one, <code>null</code> without any.
 	 */
-	record Holding(List<Line<TLObject>> lines, Price price) {
+	record Holding(Position<TLObject> position, Price price) {
+
+		/** The bookings and the calculated lines, the oldest first. */
+		List<Line<TLObject>> lines() {
+			return position.lines();
+		}
 
 		double quantity() {
-			return SecuritySheet.held(lines);
+			return SecuritySheet.held(lines());
 		}
 
 		boolean isClosed() {
-			return SecuritySheet.isClosed(lines);
+			return SecuritySheet.isClosed(lines());
 		}
 
 		boolean isMissing() {
-			return lines.stream().anyMatch(line -> line.kind() == SecuritySheet.Kind.MISSING);
+			return lines().stream().anyMatch(line -> line.kind() == SecuritySheet.Kind.MISSING);
 		}
 
 	}
@@ -129,8 +134,13 @@ final class Holdings {
 		Map<TLObject, List<Event<TLObject>>> events = new HashMap<>();
 		Map<TLObject, List<Point>> points = new HashMap<>();
 		Map<TLObject, List<Price>> prices = new HashMap<>();
+		Map<TLObject, List<Amount>> income = new HashMap<>();
+		Map<TLObject, Double> fees = new HashMap<>();
+		Map<TLObject, Exchange<TLObject>> exchanges = new HashMap<>();
 		try (PreloadContext context = new PreloadContext()) {
+			Map<TLObject, List<TLObject>> trades = new LinkedHashMap<>();
 			for (TLObject posting : postings(context, securities, uncommitted)) {
+				trades.computeIfAbsent(posting.tContainer(), x -> new ArrayList<>()).add(posting);
 				TLObject account = Payments.account(posting);
 				Event<TLObject> event = event(posting);
 				events.computeIfAbsent(account, x -> new ArrayList<>()).add(event);
@@ -139,12 +149,15 @@ final class Holdings {
 					prices.computeIfAbsent(account, x -> new ArrayList<>()).add(new Price(event.day(), price));
 				}
 			}
+			trades.values().forEach(postings -> addExchange(postings, exchanges));
+			addCosts(context, securities, uncommitted, trades, income, fees);
 			addPoints(context, securities, points, prices);
 		}
 		Map<TLObject, Holding> result = new LinkedHashMap<>();
 		for (TLObject security : securities) {
 			List<Line<TLObject>> lines = SecuritySheet.lines(events.getOrDefault(security, List.of()), points.getOrDefault(security, List.of()));
-			result.put(security, new Holding(lines,
+			Position<TLObject> position = new Position<>(lines, prices.getOrDefault(security, List.of()), income.getOrDefault(security, List.of()), fees, exchanges);
+			result.put(security, new Holding(position,
 				prices.getOrDefault(security, List.of()).stream().reduce((a, b) -> b.day().isBefore(a.day()) ? a : b).map(price -> afterSplits(price, lines)).orElse(null)));
 		}
 		return Collections.unmodifiableMap(result);
@@ -156,24 +169,75 @@ final class Holdings {
 	}
 
 	private static List<TLObject> postings(PreloadContext context, List<TLObject> securities, boolean uncommitted) {
+		return postings(context, securities, Payments.postingAccount(), uncommitted ? Payments::ofAccount : null, List.of(Portfolios.QUANTITY, Portfolios.MOVEMENT, Portfolios.PRICE));
+	}
+
+	/**
+	 * The postings that refer to one of the securities, in the order they were created.
+	 *
+	 * @param one
+	 *        The postings of a single security in the running transaction, which the database does not know. <code>null</code> to ask the database.
+	 * @param attributes
+	 *        What is loaded besides the account, the amount and the days.
+	 */
+	private static List<TLObject> postings(PreloadContext context, List<TLObject> securities, TLReference reference, Function<TLObject, List<TLObject>> one,
+			List<String> attributes) {
 		Set<TLObject> found = new LinkedHashSet<>();
-		if (uncommitted) {
-			// The database does not know them.
-			securities.forEach(security -> found.addAll(Payments.ofAccount(security)));
+		if (one != null) {
+			securities.forEach(security -> found.addAll(one.apply(security)));
 		} else {
 			for (int start = 0; start < securities.size(); start += CHUNK) {
 				found.addAll(PersistencyLayer.getKnowledgeBase().search(queryResolved(intersection(TypeQueries.allOfType((TLClass) TLModelUtil.findType("scriniarius:Posting")),
-					TypeQueries.sourcesOfAny(Payments.postingAccount(), securities.subList(start, Math.min(start + CHUNK, securities.size())))), TLObject.class)));
+					TypeQueries.sourcesOfAny(reference, securities.subList(start, Math.min(start + CHUNK, securities.size())))), TLObject.class)));
 			}
 		}
 		List<TLObject> result = found.stream().filter(TLObject::tValid).sorted((a, b) -> a.tIdLocal().compareTo(b.tIdLocal())).toList();
 		MetaElementUtil.reversePreloadAttribute(context, result, Payments.postingsPart());
-		for (String attribute : List.of(Payments.ACCOUNT, Payments.AMOUNT, Portfolios.QUANTITY, Portfolios.MOVEMENT, Portfolios.PRICE, BankRecords.BOOKING_DATE)) {
+		for (String attribute : attributes) {
+			MetaElementUtil.preloadAttribute(context, result, attribute);
+		}
+		for (String attribute : List.of(Payments.ACCOUNT, Payments.AMOUNT, BankRecords.BOOKING_DATE)) {
 			MetaElementUtil.preloadAttribute(context, result, attribute);
 		}
 		List<TLObject> payments = result.stream().map(TLObject::tContainer).filter(Objects::nonNull).distinct().toList();
 		MetaElementUtil.preloadAttribute(context, payments, Payments.DATE);
 		return result.stream().filter(posting -> posting.tContainer() != null).toList();
+	}
+
+	/** The two sides of an exchange are one payment. */
+	private static void addExchange(List<TLObject> postings, Map<TLObject, Exchange<TLObject>> exchanges) {
+		if (postings.size() == 2 && Payments.account(postings.get(0)) != Payments.account(postings.get(1))
+			&& postings.stream().allMatch(posting -> Portfolios.TRANSFER.equals(Portfolios.movement(posting)))) {
+			exchanges.put(postings.get(0), new Exchange<>(postings.get(1), day(postings.get(1))));
+			exchanges.put(postings.get(1), new Exchange<>(postings.get(0), day(postings.get(0))));
+		}
+	}
+
+	/**
+	 * What is booked for the securities on other accounts: the fee of a trade belongs to it, any other one reduces the income. Taxes are left out.
+	 */
+	private static void addCosts(PreloadContext context, List<TLObject> securities, boolean uncommitted, Map<TLObject, List<TLObject>> trades,
+			Map<TLObject, List<Amount>> income, Map<TLObject, Double> fees) {
+		List<TLObject> about = postings(context, securities, Payments.part("scriniarius:Posting", Portfolios.SECURITY), uncommitted ? Portfolios::about : null,
+			List.of(Portfolios.SECURITY));
+		Map<TLObject, Map<String, TLObject>> categories = new HashMap<>();
+		securities.forEach(security -> categories.put(security, Portfolios.categories(security)));
+		BankRecords.preloadSources(context, about.stream().filter(posting -> Portfolios.isCategoryUnclear(posting, categories.get(posting.tValueByName(Portfolios.SECURITY)))).toList());
+		for (TLObject posting : about) {
+			TLObject security = (TLObject) posting.tValueByName(Portfolios.SECURITY);
+			String category = Portfolios.categoryOf(posting, categories.get(security));
+			if (category.equals(Portfolios.TAXES)) {
+				continue;
+			}
+			double amount = Cents.toAmount(Cents.ofPosting(posting));
+			TLObject trade = !category.equals(Portfolios.FEES) ? null : trades.getOrDefault(posting.tContainer(), List.of()).stream()
+				.filter(other -> Payments.account(other) == security && Portfolios.movement(other) == null).findFirst().orElse(null);
+			if (trade != null) {
+				fees.merge(trade, Double.valueOf(amount), Double::sum);
+			} else {
+				income.computeIfAbsent(security, x -> new ArrayList<>()).add(new Amount(day(posting), -amount));
+			}
+		}
 	}
 
 	private static Event<TLObject> event(TLObject posting) {

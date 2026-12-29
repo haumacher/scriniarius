@@ -56,9 +56,9 @@
 			expr="!$lines.filter(entry -> $entry['line']['cost'] != null).isEmpty()"
 			inputs="lines"
 		/>
-		<!-- Whether a settlement waits for the statement with its money. -->
+		<!-- Whether a settlement waits for a statement that can still bring its money. -->
 		<derived-channel name="hasWaiting"
-			expr="!$lines.filter(entry -> $entry['line']['payment'] != null and $entry['line']['payment'].get(`scriniarius:Payment#state`) != `scriniarius:PaymentState#assigned`).isEmpty()"
+			expr="!$lines.filter(entry -> $entry['line']['moneyMissing'] == true).isEmpty()"
 			inputs="lines"
 		/>
 		<derived-channel name="sum"
@@ -300,7 +300,7 @@
 								<en>State</en>
 								<de>Status</de>
 							</label>
-							<value>{ state = $index[$row]['line']['payment'].get(`scriniarius:Payment#state`); if($state == `scriniarius:PaymentState#assigned`, null, $state); }</value>
+							<value>if($index[$row]['line']['moneyMissing'] == true, `scriniarius:PaymentState#waiting`, null)</value>
 						</computed-column>
 						<column attribute="notes"
 							width="200"

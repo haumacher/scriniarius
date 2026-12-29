@@ -23,7 +23,7 @@
 			inputs="line"
 		/>
 		<derived-channel name="details"
-			expr="if($line == null, null, [label($line['date']), if($line['price'] == null, null, #('at {0}'@en, 'zu {0}'@de).fill(scriniariusMoney($line['price'])).localize()), if($line['cost'] == null, null, #('has cost {0}'@en, 'hat {0} gekostet'@de).fill(scriniariusMoney($line['cost'])).localize()), { state = $line['payment'].get(`scriniarius:Payment#state`); if($state == null or $state == `scriniarius:PaymentState#assigned`, null, label($state)); }].filter(text -> !$text.isEmpty()).join(' · '))"
+			expr="if($line == null, null, [label($line['date']), if($line['price'] == null, null, #('at {0}'@en, 'zu {0}'@de).fill(scriniariusMoney($line['price'])).localize()), if($line['cost'] == null, null, #('has cost {0}'@en, 'hat {0} gekostet'@de).fill(scriniariusMoney($line['cost'])).localize()), if($line['moneyMissing'] == true, label(`scriniarius:PaymentState#waiting`), null)].filter(text -> !$text.isEmpty()).join(' · '))"
 			inputs="line"
 			observed-types="scriniarius:Payment"
 		/>

@@ -1599,6 +1599,54 @@ public class I18NConstants extends I18NConstantsBase {
 	 */
 	public static ResKey PASSED_MOVEMENT;
 
+	/**
+	 * @en Until {0}
+	 * @de Bis {0}
+	 */
+	public static ResKey1 GAIN_UNTIL__DAY;
+
+	/**
+	 * @en From {0}
+	 * @de Ab {0}
+	 */
+	public static ResKey1 GAIN_FROM__DAY;
+
+	/**
+	 * @en Prices of {0} to {1}
+	 * @de Kurse vom {0} bis {1}
+	 */
+	public static ResKey2 GAIN_PRICES__FROM_TO;
+
+	/**
+	 * @en No price for the end of {0}
+	 * @de Kein Kurs für das Ende von {0}
+	 */
+	public static ResKey1 GAIN_NO_PRICE__YEAR;
+
+	/**
+	 * @en No price of {0} yet
+	 * @de Noch kein Kurs aus {0}
+	 */
+	public static ResKey1 GAIN_NO_PRICE_YET__YEAR;
+
+	/**
+	 * @en Value on {0} not known
+	 * @de Wert am {0} nicht bekannt
+	 */
+	public static ResKey1 GAIN_NO_OPENING__DAY;
+
+	/**
+	 * @en Value of the units transferred on {0} not known
+	 * @de Wert der am {0} übertragenen Stücke nicht bekannt
+	 */
+	public static ResKey1 GAIN_NO_TRANSFER__DAY;
+
+	/**
+	 * @en {0} and {1} more
+	 * @de {0} und {1} weitere
+	 */
+	public static ResKey2 GAIN_MORE__NAMES_NUMBER;
+
 	static {
 		initConstants(I18NConstants.class);
 	}

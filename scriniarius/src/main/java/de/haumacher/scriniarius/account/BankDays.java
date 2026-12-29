@@ -38,6 +38,15 @@ final class BankDays {
 		return result;
 	}
 
+	/** The day the given number of bank days before the given one. */
+	static LocalDate minus(LocalDate day, int number) {
+		LocalDate result = onOrBefore(day);
+		for (int n = 0; n < number; n++) {
+			result = onOrBefore(result.minusDays(1));
+		}
+		return result;
+	}
+
 	/** The day the given number of bank days after the given one. */
 	static LocalDate plus(LocalDate day, int number) {
 		LocalDate result = onOrAfter(day);

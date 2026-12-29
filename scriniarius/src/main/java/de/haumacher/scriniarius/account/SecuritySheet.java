@@ -83,8 +83,11 @@ final class SecuritySheet<K> {
 	 *        The units after it.
 	 * @param cost
 	 *        What the units of a calculated line have cost, {@link Double#NaN} if it does not follow from anything.
+	 * @param since
+	 *        Of a missing settlement, the last day before it a document has confirmed the units of: it is of a later day. <code>null</code> if there is
+	 *        no such document.
 	 */
-	record Line<K>(Event<K> event, Kind kind, LocalDate day, double quantity, double after, double cost) {
+	record Line<K>(Event<K> event, Kind kind, LocalDate day, double quantity, double after, double cost, LocalDate since) {
 		// Pure value.
 	}
 
@@ -96,6 +99,8 @@ final class SecuritySheet<K> {
 	private final Lots _lots = new Lots();
 
 	private double _held;
+
+	private LocalDate _confirmed;
 
 	private SecuritySheet() {
 		// Only for the calculation.
@@ -132,11 +137,16 @@ final class SecuritySheet<K> {
 
 	/** What a price of the day has to be multiplied by to be one of today: 0.5 after a split in which each unit became two. */
 	static double splitSince(List<? extends Line<?>> lines, LocalDate day) {
+		return splitBetween(lines, day, null);
+	}
+
+	/** As {@link #splitSince}, for a price of a later day, at the end of it, instead of today. */
+	static double splitBetween(List<? extends Line<?>> lines, LocalDate day, LocalDate until) {
 		double result = 1;
 		for (Line<?> line : lines) {
 			double before = line.after() - line.quantity();
 			if (line.event() != null && line.event().movement() == Movement.SPLIT && line.day() != null && line.day().isAfter(day)
-				&& before >= Units.TOLERANCE && line.after() >= Units.TOLERANCE) {
+				&& (until == null || !line.day().isAfter(until)) && before >= Units.TOLERANCE && line.after() >= Units.TOLERANCE) {
 				result *= before / line.after();
 			}
 		}
@@ -162,6 +172,7 @@ final class SecuritySheet<K> {
 				double cost = lacking > 0 && point.cost() >= basis ? point.cost() - basis : Double.NaN;
 				calculated(Kind.MISSING, point.day(), lacking, cost);
 			}
+			_confirmed = point.day();
 		}
 		bookUntil(events, next, null);
 	}
@@ -258,7 +269,7 @@ final class SecuritySheet<K> {
 
 	private void add(Event<K> event, Kind kind, LocalDate day, double quantity, double cost) {
 		_held = Units.round(_held + quantity);
-		_lines.add(new Line<>(event, kind, day, Units.round(quantity), _held, cost));
+		_lines.add(new Line<>(event, kind, day, Units.round(quantity), _held, cost, kind == Kind.MISSING ? _confirmed : null));
 	}
 
 }
