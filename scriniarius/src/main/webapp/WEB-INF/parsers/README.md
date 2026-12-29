@@ -5,8 +5,8 @@ document and returns a result of one fixed structure. It never creates or change
 
 The scripts are part of the application and change with it only. Together with the Java package
 `de.haumacher.scriniarius.bank.parser` they know nothing of the archive: no type, no account and no
-document of it. **Nothing calls them yet.** Where this file speaks of the *booking step*, it means the
-part of the application that will turn a result into bookings.
+document of it. Where this file speaks of the *booking step*, it means the part of the application that
+turns a result into bookings: `de.haumacher.scriniarius.account.BankImport`.
 
 ## Where a script lives
 

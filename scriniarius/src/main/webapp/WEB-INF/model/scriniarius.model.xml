@@ -359,6 +359,53 @@
 				</classifier>
 			</enum>
 
+			<!-- What a document of a bank is: the names of the parsers, see de.haumacher.scriniarius.bank.parser.result.DocumentKind. -->
+			<enum name="BankDocumentKind">
+				<classifier name="accountStatement"/>
+				<classifier name="accountExport"/>
+				<classifier name="depotStatement"/>
+				<classifier name="depotValuation"/>
+				<classifier name="holding"/>
+				<classifier name="purchase"/>
+				<classifier name="sale"/>
+				<classifier name="dividend"/>
+				<classifier name="distribution"/>
+				<classifier name="interest"/>
+				<classifier name="holdingChange"/>
+				<classifier name="costReport"/>
+				<classifier name="orderCancellation"/>
+			</enum>
+
+			<!-- What has become of a document of a bank. -->
+			<enum name="BankDocumentState">
+				<!-- Its account is not known here. It is booked as soon as an account gets the IBAN it states. -->
+				<classifier name="noAccount">
+					<annotations>
+						<color role="warning"/>
+					</annotations>
+				</classifier>
+				<!-- All its lines are booked. -->
+				<classifier name="booked">
+					<annotations>
+						<color role="success"/>
+					</annotations>
+				</classifier>
+				<!-- Booked except for the lines that may be booked already. -->
+				<classifier name="undecided">
+					<annotations>
+						<color role="warning"/>
+					</annotations>
+				</classifier>
+				<!-- A check failed, nothing is booked. -->
+				<classifier name="failed">
+					<annotations>
+						<color role="error"/>
+					</annotations>
+				</classifier>
+				<!-- It is recognized, but documents of its kind are not booked. -->
+				<classifier name="nothingToBook"/>
+			</enum>
+
 			<enum name="TextState">
 				<!-- The text of the file is to be taken. No model has read this file. -->
 				<classifier name="pending"/>
@@ -733,6 +780,7 @@
 					<lifecycle-handlers>
 						<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
 						<handler class="de.haumacher.scriniarius.deleted.DeletionKeeper"/>
+						<handler class="de.haumacher.scriniarius.account.BankDocumentKeeper"/>
 						<!-- The change handler of the filing state sees no new document. -->
 						<script>
 							<created><![CDATA[document -> if($document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`,
@@ -765,6 +813,7 @@
 						<annotations>
 							<change-handlers>
 								<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+								<handler class="de.haumacher.scriniarius.account.BankDocumentKeeper"/>
 							</change-handlers>
 							<fulltext-relevant value="false"/>
 							<visibility value="hidden"/>
@@ -939,6 +988,16 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</property>
+					<!-- What it states, if it is a document of a bank. Whoever takes it away takes the bookings along. -->
+					<reference name="bankDocument"
+						composite="true"
+						type="BankDocument"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
 					<reference name="dossiers"
 						inverse-reference="documents"
 						kind="forwards"
@@ -958,6 +1017,7 @@
 }]]></changed>
 								</handler>
 								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+								<handler class="de.haumacher.scriniarius.account.BankDocumentKeeper"/>
 							</change-handlers>
 							<constraints>
 								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
@@ -1319,7 +1379,7 @@
 						<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
 						<handler class="de.haumacher.scriniarius.account.AccountKeeper"/>
 					</lifecycle-handlers>
-					<main-properties properties="currency,hasBalance,holders"/>
+					<main-properties properties="currency,hasBalance,iban,holders"/>
 				</annotations>
 				<attributes>
 					<!-- The area of its dossier. It never changes, so an account cannot be put into a dossier of another area. -->
@@ -1356,6 +1416,22 @@
 					<property name="hasBalance"
 						type="tl.core:Boolean"
 					/>
+					<!--
+						The IBAN of a bank account, in capitals without blanks. The statements that state it are booked here. No other
+						account of the area has it.
+					-->
+					<property name="iban"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.AccountKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.IbanCheck"/>
+							</constraints>
+						</annotations>
+					</property>
 					<!-- Whose account it is. That has no effect on who may see it. -->
 					<reference name="holders"
 						multiple="true"
@@ -1489,6 +1565,29 @@
 							</options>
 						</annotations>
 					</reference>
+					<!-- Whether a document of a bank has brought it. Then it goes when no document states it any more. -->
+					<property name="fromDocument"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!--
+						The lines of documents it was booked from, if the account they are booked on was deleted while the payment is
+						booked on another one, too. When the documents are booked again, the payment gets back its line.
+					-->
+					<reference name="formerSources"
+						composite="true"
+						multiple="true"
+						ordered="true"
+						type="PostingSource"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
 				</attributes>
 			</class>
 
@@ -1547,6 +1646,328 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</property>
+					<!--
+						What the bank states about the line, as it is written there. The payment has its own date, payee and purpose,
+						which are taken from here at first and may be changed.
+					-->
+					<property name="bookingDate"
+						type="tl.core:Date"
+					/>
+					<property name="valueDate"
+						type="tl.core:Date"
+					/>
+					<property name="executionTime"
+						type="tl.core:DateTime"
+					/>
+					<property name="counterparty"
+						type="tl.core:String"
+					/>
+					<property name="counterpartyAccount"
+						type="tl.core:String"
+					/>
+					<property name="counterpartyBic"
+						type="tl.core:String"
+					/>
+					<property name="counterpartyEmail"
+						type="tl.core:String"
+					/>
+					<property name="purpose"
+						type="tl.core:Text"
+					/>
+					<property name="bookingText"
+						type="tl.core:String"
+					/>
+					<property name="reference"
+						type="tl.core:String"
+					/>
+					<property name="relatedReference"
+						type="tl.core:String"
+					/>
+					<property name="invoiceNumber"
+						type="tl.core:String"
+					/>
+					<property name="endToEndReference"
+						type="tl.core:String"
+					/>
+					<property name="mandateReference"
+						type="tl.core:String"
+					/>
+					<property name="creditorId"
+						type="tl.core:String"
+					/>
+					<!-- The balance after the line, as stated. -->
+					<property name="statedBalance"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<!-- What was kept back of the amount as a fee: the amount is without it. -->
+					<property name="fee"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<property name="originalAmount"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<property name="originalCurrency"
+						type="tl.core:String"
+					/>
+					<property name="exchangeRate"
+						type="tl.core:Double"
+					/>
+					<!-- The lines of documents that state it. A posting entered by hand has none. The first one is where it was read. -->
+					<reference name="sources"
+						composite="true"
+						multiple="true"
+						ordered="true"
+						type="PostingSource"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+						</annotations>
+					</reference>
+				</attributes>
+			</class>
+
+			<!--
+				A line of a document that states a booking. Several documents may state the same one, e.g. a statement and an
+				export of the same time. It goes with its document.
+			-->
+			<class name="PostingSource">
+				<annotations>
+					<fulltext-relevant value="false"/>
+					<label>
+						<label-provider get-label="source -> label($source.get(`scriniarius:PostingSource#document`))"
+							without-security="true"
+						/>
+					</label>
+					<main-properties properties="document,line"/>
+				</annotations>
+				<attributes>
+					<reference name="document"
+						deletion-policy="delete-referer"
+						mandatory="true"
+						type="Document"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+							</constraints>
+						</annotations>
+					</reference>
+					<!-- The position in the document, counted from its oldest line: the order of the lines of a day. -->
+					<property name="line"
+						type="tl.core:Integer"
+					/>
+					<!-- What tells the line from all others in every document of this kind that states it. -->
+					<property name="rowKey"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+				</attributes>
+			</class>
+
+			<!--
+				What a document of a bank states besides its lines, and what has become of it. The import writes it
+				(de.haumacher.scriniarius.account.BankImport), nobody else.
+
+				The balances are what the calculation of the account relies on (AccountSheet): each is that of the end of its day.
+			-->
+			<class name="BankDocument">
+				<annotations>
+					<fulltext-relevant value="false"/>
+					<label>
+						<label-provider get-label="part -> label($part.container())"
+							without-security="true"
+						/>
+					</label>
+					<main-properties properties="kind,statedAccount,from,to,openingBalance,closingBalance,account,state,reason"/>
+				</annotations>
+				<attributes>
+					<reference name="kind"
+						type="BankDocumentKind"
+					/>
+					<!-- The parser that has read it, e.g. "ING:Kontoauszug", and its version. -->
+					<property name="documentType"
+						type="tl.core:String"
+					/>
+					<property name="parserVersion"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- The IBAN or the number of the securities account, as stated. Empty if the document names no account. -->
+					<property name="statedAccount"
+						type="tl.core:String"
+					/>
+					<!-- The time it covers. Without the first day, the document does not tell where it begins. -->
+					<property name="from"
+						type="tl.core:Date"
+					/>
+					<property name="to"
+						type="tl.core:Date"
+					/>
+					<!-- Whether the document prints the time. Otherwise it follows from its lines, and another one may cover some days next to them. -->
+					<property name="periodStated"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- The last day it covers completely: an export lacks what is booked later on the day it was made. -->
+					<property name="completeTo"
+						type="tl.core:Date"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<property name="openingDay"
+						type="tl.core:Date"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<property name="openingBalance"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<property name="closingDay"
+						type="tl.core:Date"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<property name="closingBalance"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<!-- The account it is booked on. -->
+					<reference name="account"
+						type="Account"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+							</constraints>
+						</annotations>
+					</reference>
+					<reference name="state"
+						type="BankDocumentState"
+					/>
+					<!-- The reason in a form that can be shown in any language. -->
+					<property name="problem"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- Why it is not booked. -->
+					<property name="reason"
+						type="tl.core:Text"
+					>
+						<annotations>
+							<storage-algorithm>
+								<query>
+									<expr>part -> scriniariusBankDocumentReason($part)</expr>
+								</query>
+							</storage-algorithm>
+						</annotations>
+					</property>
+					<reference name="undecidedLines"
+						composite="true"
+						multiple="true"
+						ordered="true"
+						type="UndecidedLine"
+					/>
+				</attributes>
+			</class>
+
+			<!--
+				A line of a document that may be booked already: several bookings fit it, and nothing tells which one. It is not
+				booked until somebody says so, with scriniariusSameBooking or scriniariusOtherBooking.
+			-->
+			<class name="UndecidedLine">
+				<annotations>
+					<fulltext-relevant value="false"/>
+					<label>
+						<label-provider get-label="line -> [$line.get(`scriniarius:UndecidedLine#counterparty`), $line.get(`scriniarius:UndecidedLine#purpose`), $line.get(`scriniarius:UndecidedLine#date`)].filter(x -> $x != null).firstElement()"
+							without-security="true"
+						/>
+					</label>
+					<main-properties properties="date,counterparty,purpose,amount,candidates"/>
+				</annotations>
+				<attributes>
+					<property name="date"
+						type="tl.core:Date"
+					/>
+					<property name="counterparty"
+						type="tl.core:String"
+					/>
+					<property name="purpose"
+						type="tl.core:Text"
+					/>
+					<property name="amount"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<property name="rowKey"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- The bookings it may be. -->
+					<reference name="candidates"
+						multiple="true"
+						type="Posting"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+							</constraints>
+						</annotations>
+					</reference>
 				</attributes>
 			</class>
 

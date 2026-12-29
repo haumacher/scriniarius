@@ -45,6 +45,7 @@ import com.top_logic.util.Resources;
 import com.top_logic.util.error.TopLogicException;
 import com.top_logic.util.model.ModelService;
 
+import de.haumacher.scriniarius.account.BankImport;
 import de.haumacher.scriniarius.filing.DocumentQueries;
 
 /**
@@ -54,6 +55,11 @@ import de.haumacher.scriniarius.filing.DocumentQueries;
  * The change is reverted as a whole: what was deleted together comes back together. That is possible only for a change
  * that deletes documents and other things of the archive and does nothing else. What it had to change for that is
  * accepted, for example that a document loses the tag that is deleted.
+ * </p>
+ *
+ * <p>
+ * What a document of a bank states is not reverted, but booked again: other documents may have stated the same bookings
+ * meanwhile. What was assigned by hand to the payments that went with it does not come back.
  * </p>
  *
  * <p>
@@ -67,6 +73,14 @@ class Restoring {
 	private static final Set<String> RESTORABLE =
 		Set.of("scriniarius:Document", "scriniarius:DocumentNumber", "scriniarius:DocumentValue", "scriniarius:Dossier",
 			"scriniarius:Account", "scriniarius:Mark", "scriniarius:Correspondent", "scriniarius:Tag");
+
+	/** What is stored about the content of a document of a bank. */
+	private static final Set<String> STATED =
+		Set.of("scriniarius:BankDocument", "scriniarius:UndecidedLine", "scriniarius:PostingSource");
+
+	private static final String PAYMENT = "scriniarius:Payment";
+
+	private static final String POSTING = "scriniarius:Posting";
 
 	private static final String DOSSIERS = "dossiers";
 
@@ -167,6 +181,9 @@ class Restoring {
 				if (WrapperHistoryUtils.getCurrent(object) != null) {
 					_entries.add(creation);
 				}
+			} else if (isBooking(part)) {
+				// The document is booked again.
+				continue;
 			} else if (part instanceof Deletion deletion && isRestorable(object)) {
 				TLObject area = WrapperHistoryUtils.getCurrent(areaOf(object));
 				// An area that was deleted meanwhile has taken along what was deleted in it.
@@ -277,6 +294,25 @@ class Restoring {
 		return WrapperHistoryUtils.getCurrent(definition) == null ? definition : null;
 	}
 
+	/** Whether the change follows from the bookings of a document of a bank. */
+	private boolean isBooking(Change change) {
+		TLObject object = change.getObject();
+		if (STATED.contains(TLModelUtil.qualifiedName(object.tType()))) {
+			return true;
+		}
+		if (change instanceof Deletion) {
+			TLObject payment = isOfType(object, POSTING) ? object.tContainer() : object;
+			return payment != null && isOfType(payment, PAYMENT) && _deleted.contains(identity(payment)) && BankImport.wentWith(payment, this::isDeleted);
+		}
+		return change instanceof Update update && (isOfType(object, POSTING) || isOfType(object, PAYMENT))
+			&& update.getModifications().stream().map(Modification::getPart)
+				.allMatch(part -> part.isDerived() || BankImport.isStated(part.getName()));
+	}
+
+	private boolean isDeleted(TLObject object) {
+		return _deleted.contains(identity(object));
+	}
+
 	private static boolean isRestorable(TLObject object) {
 		return RESTORABLE.contains(TLModelUtil.qualifiedName(object.tType()));
 	}
@@ -376,6 +412,9 @@ class Restoring {
 			document.tUpdateByName(FILING_STATE, state("pending"));
 		} else if (isInState(document, "filed") && ((Collection<?>) document.tValueByName(DOSSIERS)).isEmpty()) {
 			document.tUpdateByName(FILING_STATE, state("unmatched"));
+		}
+		if (before.tValueByName("bankDocument") != null) {
+			BankImport.run(document);
 		}
 	}
 

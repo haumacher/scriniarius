@@ -1,0 +1,58 @@
+/*
+ * Copyright (c) 2026 Bernhard Haumacher
+ */
+package de.haumacher.scriniarius.filing;
+
+import static com.top_logic.knowledge.search.ExpressionFactory.*;
+
+import java.util.Set;
+
+import com.top_logic.dob.meta.MOClass;
+import com.top_logic.dob.meta.MORepository;
+import com.top_logic.element.meta.AssociationStorage;
+import com.top_logic.element.meta.AttributeOperations;
+import com.top_logic.element.meta.kbbased.WrapperMetaAttributeUtil;
+import com.top_logic.knowledge.search.Expression;
+import com.top_logic.knowledge.search.SetExpression;
+import com.top_logic.knowledge.service.PersistencyLayer;
+import com.top_logic.knowledge.service.db2.DBKnowledgeAssociation;
+import com.top_logic.model.TLClass;
+import com.top_logic.model.TLObject;
+import com.top_logic.model.TLStructuredTypePart;
+import com.top_logic.model.annotate.util.TLAnnotations;
+
+/**
+ * The parts of a query that lets the database select objects by their type and by what they refer to.
+ *
+ * <p>
+ * The database knows only what is committed.
+ * </p>
+ */
+public final class TypeQueries {
+
+	private TypeQueries() {
+		// Static utility.
+	}
+
+	/** All objects of the type. */
+	public static SetExpression allOfType(TLClass type) {
+		return AttributeOperations.tableQuery(table(type), Set.of(type));
+	}
+
+	/** What refers with the given reference to the given object, or to any if there is none. */
+	public static SetExpression sources(TLStructuredTypePart reference, TLObject target) {
+		String table = ((AssociationStorage) reference.getStorageImplementation()).getTable();
+		Expression link = eqBinary(reference(table, WrapperMetaAttributeUtil.META_ATTRIBUTE_ATTR),
+			literal(reference.getDefinition().tHandle()));
+		if (target != null) {
+			link = and(link, eqBinary(reference(table, DBKnowledgeAssociation.REFERENCE_DEST_NAME), literal(target.tHandle())));
+		}
+		return map(filter(allOf(table), link), reference(table, DBKnowledgeAssociation.REFERENCE_SOURCE_NAME));
+	}
+
+	private static MOClass table(TLClass type) {
+		MORepository tables = PersistencyLayer.getKnowledgeBase().getMORepository();
+		return (MOClass) tables.getMetaObject(TLAnnotations.getTable(type));
+	}
+
+}

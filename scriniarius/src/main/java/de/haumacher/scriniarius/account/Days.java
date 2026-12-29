@@ -1,0 +1,42 @@
+/*
+ * Copyright (c) 2026 Bernhard Haumacher
+ */
+package de.haumacher.scriniarius.account;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Calendar;
+import java.util.Date;
+
+import com.top_logic.basic.time.CalendarUtil;
+
+/**
+ * Days as the parsers state them, and as the model stores them: as the time the day begins.
+ */
+final class Days {
+
+	private Days() {
+		// Static utility.
+	}
+
+	/** The day of a stored value, <code>null</code> without one. */
+	static LocalDate of(Object stored) {
+		if (!(stored instanceof Date date)) {
+			return null;
+		}
+		Calendar calendar = CalendarUtil.createCalendar(date);
+		return LocalDate.of(calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH) + 1, calendar.get(Calendar.DAY_OF_MONTH));
+	}
+
+	static Date stored(LocalDate day) {
+		return day == null ? null : stored(day.atStartOfDay());
+	}
+
+	static Date stored(LocalDateTime time) {
+		Calendar calendar = CalendarUtil.createCalendar();
+		calendar.clear();
+		calendar.set(time.getYear(), time.getMonthValue() - 1, time.getDayOfMonth(), time.getHour(), time.getMinute(), time.getSecond());
+		return calendar.getTime();
+	}
+
+}

@@ -291,7 +291,7 @@ final class Payments {
 		return (TLClass) TLModelUtil.findType(name);
 	}
 
-	private static List<TLObject> objects(Object value) {
+	static List<TLObject> objects(Object value) {
 		return value == null ? List.of() : ((Collection<?>) value).stream().map(TLObject.class::cast).toList();
 	}
 

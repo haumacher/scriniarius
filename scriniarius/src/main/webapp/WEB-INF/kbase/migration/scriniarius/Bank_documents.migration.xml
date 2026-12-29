@@ -1,0 +1,514 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The documents of a bank are booked: an account has an IBAN, a posting what the bank states about it and the lines of
+	the documents that do. No existing object is changed.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Bank_documents"
+		module="scriniarius"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_27736_Upgrade_layout"
+			module="tl-monitoring"
+		/>
+		<dependency name="Ticket_30712_delete_reindexing"
+			module="tl-layout-view"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-auth-pac4j"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-core"
+		/>
+		<dependency name="Remembered_devices"
+			module="scriniarius-remember"
+		/>
+		<dependency name="Files_taken"
+			module="scriniarius-mail"
+		/>
+		<dependency name="Access_of_scanner"
+			module="scriniarius-sftp"
+		/>
+		<dependency name="Ticket_30367_remove_agent_access_tokens"
+			module="tl-layout-view-agent"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-a2a"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-mcp-server"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-views"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-passkey"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-selfservice"
+		/>
+		<dependency name="Accounts_and_payments"
+			module="scriniarius"
+		/>
+	</dependencies>
+	<processors>
+		<create-enumeration name="scriniarius:BankDocumentKind"/>
+		<create-classifier name="scriniarius:BankDocumentKind#accountStatement"/>
+		<create-classifier name="scriniarius:BankDocumentKind#accountExport"/>
+		<create-classifier name="scriniarius:BankDocumentKind#depotStatement"/>
+		<create-classifier name="scriniarius:BankDocumentKind#depotValuation"/>
+		<create-classifier name="scriniarius:BankDocumentKind#holding"/>
+		<create-classifier name="scriniarius:BankDocumentKind#purchase"/>
+		<create-classifier name="scriniarius:BankDocumentKind#sale"/>
+		<create-classifier name="scriniarius:BankDocumentKind#dividend"/>
+		<create-classifier name="scriniarius:BankDocumentKind#distribution"/>
+		<create-classifier name="scriniarius:BankDocumentKind#interest"/>
+		<create-classifier name="scriniarius:BankDocumentKind#holdingChange"/>
+		<create-classifier name="scriniarius:BankDocumentKind#costReport"/>
+		<create-classifier name="scriniarius:BankDocumentKind#orderCancellation"/>
+		<create-enumeration name="scriniarius:BankDocumentState"/>
+		<create-classifier name="scriniarius:BankDocumentState#noAccount">
+			<annotations>
+				<color role="warning"/>
+			</annotations>
+		</create-classifier>
+		<create-classifier name="scriniarius:BankDocumentState#booked">
+			<annotations>
+				<color role="success"/>
+			</annotations>
+		</create-classifier>
+		<create-classifier name="scriniarius:BankDocumentState#undecided">
+			<annotations>
+				<color role="warning"/>
+			</annotations>
+		</create-classifier>
+		<create-classifier name="scriniarius:BankDocumentState#failed">
+			<annotations>
+				<color role="error"/>
+			</annotations>
+		</create-classifier>
+		<create-classifier name="scriniarius:BankDocumentState#nothingToBook"/>
+		<create-class name="scriniarius:PostingSource"
+			abstract="false"
+			final="false"
+			without-primary-generalization="true"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<label>
+					<label-provider get-label="source -> label($source.get(`scriniarius:PostingSource#document`))"
+						without-security="true"
+					/>
+				</label>
+				<main-properties properties="document,line"/>
+			</annotations>
+		</create-class>
+		<add-class-generalizations name="scriniarius:PostingSource">
+			<generalizations>
+				<generalization type="tl.model:TLObject"/>
+			</generalizations>
+		</add-class-generalizations>
+		<create-class name="scriniarius:BankDocument"
+			abstract="false"
+			final="false"
+			without-primary-generalization="true"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<label>
+					<label-provider get-label="part -> label($part.container())"
+						without-security="true"
+					/>
+				</label>
+				<main-properties properties="kind,statedAccount,from,to,openingBalance,closingBalance,account,state,reason"/>
+			</annotations>
+		</create-class>
+		<add-class-generalizations name="scriniarius:BankDocument">
+			<generalizations>
+				<generalization type="tl.model:TLObject"/>
+			</generalizations>
+		</add-class-generalizations>
+		<create-class name="scriniarius:UndecidedLine"
+			abstract="false"
+			final="false"
+			without-primary-generalization="true"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<label>
+					<label-provider get-label="line -> [$line.get(`scriniarius:UndecidedLine#counterparty`), $line.get(`scriniarius:UndecidedLine#purpose`), $line.get(`scriniarius:UndecidedLine#date`)].filter(x -> $x != null).firstElement()"
+						without-security="true"
+					/>
+				</label>
+				<main-properties properties="date,counterparty,purpose,amount,candidates"/>
+			</annotations>
+		</create-class>
+		<add-class-generalizations name="scriniarius:UndecidedLine">
+			<generalizations>
+				<generalization type="tl.model:TLObject"/>
+			</generalizations>
+		</add-class-generalizations>
+		<create-reference name="scriniarius:PostingSource#document"
+			deletion-policy="delete-referer"
+			mandatory="true"
+			type="scriniarius:Document"
+		>
+			<annotations>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+				</constraints>
+			</annotations>
+		</create-reference>
+		<create-property name="scriniarius:PostingSource#line"
+			type="tl.core:Integer"
+		/>
+		<create-property name="scriniarius:PostingSource#rowKey"
+			type="tl.core:String"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-reference name="scriniarius:BankDocument#kind"
+			type="scriniarius:BankDocumentKind"
+		/>
+		<create-property name="scriniarius:BankDocument#documentType"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:BankDocument#parserVersion"
+			type="tl.core:String"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:BankDocument#statedAccount"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:BankDocument#from"
+			type="tl.core:Date"
+		/>
+		<create-property name="scriniarius:BankDocument#to"
+			type="tl.core:Date"
+		/>
+		<create-property name="scriniarius:BankDocument#periodStated"
+			type="tl.core:Boolean"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:BankDocument#completeTo"
+			type="tl.core:Date"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:BankDocument#openingDay"
+			type="tl.core:Date"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:BankDocument#openingBalance"
+			type="tl.core:Double"
+		>
+			<annotations>
+				<format>
+					<decimal pattern="#,##0.00"/>
+				</format>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:BankDocument#closingDay"
+			type="tl.core:Date"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:BankDocument#closingBalance"
+			type="tl.core:Double"
+		>
+			<annotations>
+				<format>
+					<decimal pattern="#,##0.00"/>
+				</format>
+			</annotations>
+		</create-property>
+		<create-reference name="scriniarius:BankDocument#account"
+			type="scriniarius:Account"
+		>
+			<annotations>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+				</constraints>
+			</annotations>
+		</create-reference>
+		<create-reference name="scriniarius:BankDocument#state"
+			type="scriniarius:BankDocumentState"
+		/>
+		<create-property name="scriniarius:BankDocument#problem"
+			type="tl.core:String"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:BankDocument#reason"
+			type="tl.core:Text"
+		>
+			<annotations>
+				<storage-algorithm>
+					<query>
+						<expr>part -> scriniariusBankDocumentReason($part)</expr>
+					</query>
+				</storage-algorithm>
+			</annotations>
+		</create-property>
+		<create-reference name="scriniarius:BankDocument#undecidedLines"
+			composite="true"
+			multiple="true"
+			ordered="true"
+			type="scriniarius:UndecidedLine"
+		/>
+		<create-property name="scriniarius:UndecidedLine#date"
+			type="tl.core:Date"
+		/>
+		<create-property name="scriniarius:UndecidedLine#counterparty"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:UndecidedLine#purpose"
+			type="tl.core:Text"
+		/>
+		<create-property name="scriniarius:UndecidedLine#amount"
+			type="tl.core:Double"
+		>
+			<annotations>
+				<format>
+					<decimal pattern="#,##0.00"/>
+				</format>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:UndecidedLine#rowKey"
+			type="tl.core:String"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-reference name="scriniarius:UndecidedLine#candidates"
+			multiple="true"
+			type="scriniarius:Posting"
+		>
+			<annotations>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+				</constraints>
+			</annotations>
+		</create-reference>
+		<create-property name="scriniarius:Account#iban"
+			type="tl.core:String"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.AccountKeeper"/>
+				</change-handlers>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.account.IbanCheck"/>
+				</constraints>
+			</annotations>
+		</create-property>
+		<reorder-part name="scriniarius:Account#iban"
+			before="holders"
+		/>
+		<create-property name="scriniarius:Payment#fromDocument"
+			type="tl.core:Boolean"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-reference name="scriniarius:Payment#formerSources"
+			composite="true"
+			multiple="true"
+			ordered="true"
+			type="scriniarius:PostingSource"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-reference>
+		<create-property name="scriniarius:Posting#bookingDate"
+			type="tl.core:Date"
+		/>
+		<create-property name="scriniarius:Posting#valueDate"
+			type="tl.core:Date"
+		/>
+		<create-property name="scriniarius:Posting#executionTime"
+			type="tl.core:DateTime"
+		/>
+		<create-property name="scriniarius:Posting#counterparty"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:Posting#counterpartyAccount"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:Posting#counterpartyBic"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:Posting#counterpartyEmail"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:Posting#purpose"
+			type="tl.core:Text"
+		/>
+		<create-property name="scriniarius:Posting#bookingText"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:Posting#reference"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:Posting#relatedReference"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:Posting#invoiceNumber"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:Posting#endToEndReference"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:Posting#mandateReference"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:Posting#creditorId"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:Posting#statedBalance"
+			type="tl.core:Double"
+		>
+			<annotations>
+				<format>
+					<decimal pattern="#,##0.00"/>
+				</format>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Posting#fee"
+			type="tl.core:Double"
+		>
+			<annotations>
+				<format>
+					<decimal pattern="#,##0.00"/>
+				</format>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Posting#originalAmount"
+			type="tl.core:Double"
+		>
+			<annotations>
+				<format>
+					<decimal pattern="#,##0.00"/>
+				</format>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Posting#originalCurrency"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:Posting#exchangeRate"
+			type="tl.core:Double"
+		/>
+		<create-reference name="scriniarius:Posting#sources"
+			composite="true"
+			multiple="true"
+			ordered="true"
+			type="scriniarius:PostingSource"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+			</annotations>
+		</create-reference>
+		<create-reference name="scriniarius:Document#bankDocument"
+			composite="true"
+			type="scriniarius:BankDocument"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-reference>
+		<reorder-part name="scriniarius:Document#bankDocument"
+			before="dossiers"
+		/>
+		<add-annotations name="scriniarius:Document">
+			<annotations>
+				<lifecycle-handlers>
+					<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+					<handler class="de.haumacher.scriniarius.deleted.DeletionKeeper"/>
+					<handler class="de.haumacher.scriniarius.account.BankDocumentKeeper"/>
+					<script>
+						<created><![CDATA[document -> if($document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`,
+  if(scriniariusCanRead($document), $document.set(`scriniarius:Document#queuedAt`, now()), scriniariusStoreUnread($document)))]]></created>
+					</script>
+					<script>
+						<created><![CDATA[document -> if($document.get(`scriniarius:Document#addedBefore`) == null, {
+  file = $document.get(`scriniarius:Document#file`);
+  if($file != null, scriniariusCheckFile($file));
+  $document.set(`scriniarius:Document#addedBefore`, now());
+  scriniariusFileChanged($document);
+})]]></created>
+					</script>
+				</lifecycle-handlers>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:Document#area">
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+					<handler class="de.haumacher.scriniarius.account.BankDocumentKeeper"/>
+				</change-handlers>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:Document#dossiers">
+			<annotations>
+				<change-handlers>
+					<handler without-security="true">
+						<changed><![CDATA[document -> attribute -> before -> now -> {
+  state = $document.get(`scriniarius:Document#filingState`);
+  /* Not what the transaction left behind: another handler may have filed the document since. */
+  present = $document.get($attribute);
+  if($state == `scriniarius:FilingState#unmatched` && !$present.isEmpty(), $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#filed`));
+  if($state == `scriniarius:FilingState#filed` && $present.isEmpty(), $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#unmatched`));
+}]]></changed>
+					</handler>
+					<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+					<handler class="de.haumacher.scriniarius.account.BankDocumentKeeper"/>
+				</change-handlers>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:Account">
+			<annotations>
+				<main-properties properties="currency,hasBalance,iban,holders"/>
+			</annotations>
+		</add-annotations>
+	</processors>
+</migration>

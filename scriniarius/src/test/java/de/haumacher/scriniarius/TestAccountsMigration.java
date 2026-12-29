@@ -14,14 +14,24 @@ import test.com.top_logic.basic.BasicTestCase;
 import com.top_logic.basic.sql.PooledConnection;
 
 /**
- * The migration that creates accounts and payments ({@code Accounts_and_payments.migration.xml}): it makes of the former
- * model the one a new installation has, and a repetition changes nothing.
+ * The migrations that create accounts and payments ({@code Accounts_and_payments.migration.xml}) and what the documents
+ * of a bank state ({@code Bank_documents.migration.xml}): they make of the former model the one a new installation has, and
+ * a repetition changes nothing.
  */
 public class TestAccountsMigration extends BasicTestCase {
 
-	private static final String TYPES = "Account|Payment|Posting|PaymentState|Dossier|Document";
+	private static final String TYPES = "Account|Payment|Posting|PaymentState|PostingSource|BankDocument|UndecidedLine|BankDocumentKind|BankDocumentState|Dossier|Document";
 
 	private static final String FORMER = """
+		<delete-reference name="scriniarius:Document#bankDocument"/>
+		<delete-reference name="scriniarius:Payment#formerSources"/>
+		<delete-reference name="scriniarius:Posting#sources"/>
+		<delete-reference name="scriniarius:BankDocument#undecidedLines"/>
+		<delete-class name="scriniarius:UndecidedLine"/>
+		<delete-class name="scriniarius:BankDocument"/>
+		<delete-class name="scriniarius:PostingSource"/>
+		<delete-enumeration name="scriniarius:BankDocumentKind"/>
+		<delete-enumeration name="scriniarius:BankDocumentState"/>
 		<delete-reference name="scriniarius:Dossier#account"/>
 		<delete-reference name="scriniarius:Payment#postings"/>
 		<delete-reference name="scriniarius:Posting#account"/>
@@ -29,6 +39,20 @@ public class TestAccountsMigration extends BasicTestCase {
 		<delete-class name="scriniarius:Payment"/>
 		<delete-class name="scriniarius:Account"/>
 		<delete-enumeration name="scriniarius:PaymentState"/>
+		<add-annotations name="scriniarius:Document">
+			<annotations>
+				<lifecycle-handlers>
+					<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+				</lifecycle-handlers>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:Document#area">
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+				</change-handlers>
+			</annotations>
+		</add-annotations>
 		<add-annotations name="scriniarius:Document#dossiers">
 			<annotations>
 				<change-handlers>
@@ -48,7 +72,7 @@ public class TestAccountsMigration extends BasicTestCase {
 		inFormer(connection -> {
 			migrate(connection);
 			List<String> model = model(connection, TYPES);
-			assertEquals(6, model.size());
+			assertEquals(11, model.size());
 
 			TestKindsMigration.run(connection, processors(FORMER));
 			assertEquals(2, model(connection, TYPES).size());
@@ -61,7 +85,9 @@ public class TestAccountsMigration extends BasicTestCase {
 	}
 
 	private static void migrate(PooledConnection connection) {
-		TestKindsMigration.run(connection, migration("Accounts_and_payments").getProcessors());
+		for (String name : List.of("Accounts_and_payments", "Bank_documents")) {
+			TestKindsMigration.run(connection, migration(name).getProcessors());
+		}
 	}
 
 	/** The tests on the services of the filing. */

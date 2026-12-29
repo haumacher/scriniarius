@@ -7,6 +7,8 @@
 	The rows are the payments, so that a selection stays whatever changes. What a row shows on this page is looked up in
 	"index": one reading of the account (scriniariusPaymentLines), done when the page is shown and when a payment changes.
 
+	The lines that are calculated from statements of a bank have no payment and are not shown here.
+
 	The selected payments are written into "selection". A tap on a phone, the double-click, Enter and the arrow of a row
 	write the payment into "opened".
 -->
@@ -17,7 +19,7 @@
 		<channel name="displayed"/>
 		<channel name="opened"/>
 		<derived-channel name="lines"
-			expr="scriniariusPaymentLines($dossier)"
+			expr="scriniariusPaymentLines($dossier).filter(line -> $line['computed'] == null)"
 			inputs="dossier"
 			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:Account, scriniarius:Dossier"
 		/>

@@ -55,7 +55,16 @@ public class AccountFunctions extends TLScriptFunctions {
 	 *
 	 * <p>
 	 * Each line is a dictionary with <code>posting</code>, <code>payment</code>, <code>date</code>,
-	 * <code>amount</code> and <code>balance</code>. Within a day, the payment entered first comes first.
+	 * <code>amount</code> and <code>balance</code>. Within a day, the lines are in the order of the document that states
+	 * them, and then in that of entering.
+	 * </p>
+	 *
+	 * <p>
+	 * A line may be calculated from the balances the statements of the bank give. It has no <code>posting</code> and no
+	 * <code>payment</code>, <code>text</code> says what it is, and <code>computed</code> is <code>"opening"</code> for the
+	 * opening balance, <code>"missing"</code> where statements are missing, from the day <code>from</code> to the day
+	 * <code>to</code>, or <code>"differs"</code> where the bookings do not lead to the balance of the statement. All other
+	 * lines have no <code>computed</code>.
 	 * </p>
 	 *
 	 * @param account
@@ -67,37 +76,35 @@ public class AccountFunctions extends TLScriptFunctions {
 		if (isHidden(account, usesSecurity)) {
 			return List.of();
 		}
-		record Line(TLObject posting, TLObject payment, Date date) {
-			// Pure value.
-		}
-		List<TLObject> postings = Payments.ofAccount(account);
-		List<Line> lines = new ArrayList<>(postings.size());
-		List<Map<String, Object>> result = new ArrayList<>(postings.size());
+		List<Map<String, Object>> result = new ArrayList<>();
 		try (PreloadContext context = new PreloadContext()) {
-			MetaElementUtil.reversePreloadAttribute(context, postings, Payments.postingsPart());
-			for (TLObject posting : postings) {
-				TLObject payment = posting.tContainer();
-				if (payment != null) {
-					lines.add(new Line(posting, payment, (Date) payment.tValueByName(Payments.DATE)));
-				}
-			}
-			// The order of creation is that of the identifiers. A revision does not tell it: the history may be discarded.
-			lines.sort(Comparator.comparing(Line::date, Comparator.nullsLast(Comparator.naturalOrder()))
-				.thenComparing(line -> line.payment().tIdLocal()).thenComparing(line -> line.posting().tIdLocal()));
-			long balance = 0;
-			for (Line line : lines) {
-				long amount = Cents.ofPosting(line.posting());
-				balance += amount;
+			for (AccountSheet.Line line : lines(context, account)) {
 				Map<String, Object> row = new LinkedHashMap<>();
-				row.put("posting", line.posting());
-				row.put("payment", line.payment());
-				row.put("date", line.date());
-				row.put("amount", Double.valueOf(Cents.toAmount(amount)));
-				row.put("balance", Double.valueOf(Cents.toAmount(balance)));
+				row.put("posting", line.entry() == null ? null : line.entry().postings().get(0));
+				row.put("payment", line.entry() == null ? null : line.entry().payment());
+				addTo(row, line);
 				result.add(row);
 			}
 		}
 		return result;
+	}
+
+	/** The lines of the account, one for each posting. */
+	private static List<AccountSheet.Line> lines(PreloadContext context, TLObject account) {
+		List<TLObject> postings = Payments.ofAccount(account);
+		MetaElementUtil.reversePreloadAttribute(context, postings, Payments.postingsPart());
+		return AccountSheet.lines(context, account, postings.stream().filter(posting -> posting.tContainer() != null)
+			.map(posting -> new AccountSheet.Entry(posting.tContainer(), List.of(posting))).toList());
+	}
+
+	private static void addTo(Map<String, Object> row, AccountSheet.Line line) {
+		row.put("date", line.date());
+		row.put("amount", Double.valueOf(Cents.toAmount(line.amount())));
+		row.put("balance", Double.valueOf(Cents.toAmount(line.balance())));
+		row.put("computed", line.kind() == null ? null : line.kind().scriptName());
+		row.put("from", Days.stored(line.from()));
+		row.put("to", Days.stored(line.to()));
+		row.put("text", line.text());
 	}
 
 	/**
@@ -111,6 +118,11 @@ public class AccountFunctions extends TLScriptFunctions {
 	 * sign: they differ if it is split. <code>balance</code> is that of the account after the payment.
 	 * <code>accounts</code> are the other accounts of the payment. A payment that is only in the dossier is not
 	 * <code>booked</code>: its amount is the whole one, and it has no balance.
+	 * </p>
+	 *
+	 * <p>
+	 * The calculated lines of <code>scriniariusAccountLines</code> are among them, with <code>computed</code>,
+	 * <code>text</code>, <code>from</code> and <code>to</code> and without a <code>payment</code>.
 	 * </p>
 	 *
 	 * @param dossier
@@ -134,42 +146,49 @@ public class AccountFunctions extends TLScriptFunctions {
 				}
 			}
 			payments.addAll(Payments.inDossier(dossier));
-			List<TLObject> sorted = new ArrayList<>(payments);
-			MetaElementUtil.preloadAttribute(context, sorted, Payments.POSTINGS);
-			sorted.sort(BY_DAY);
-			long balance = 0;
-			for (TLObject payment : sorted) {
-				List<TLObject> own = new ArrayList<>();
-				Set<TLObject> others = new LinkedHashSet<>();
-				for (TLObject posting : Payments.postings(payment)) {
-					if (account != null && Payments.account(posting) == account) {
-						own.add(posting);
-					} else if (Payments.account(posting) != null) {
-						others.add(Payments.account(posting));
-					}
-				}
-				boolean booked = !own.isEmpty();
-				boolean isSource = booked && own.stream().noneMatch(Payments::isAssigned);
-				long total = Payments.total(payment);
-				long whole = isSource ? -total : total;
-				long amount = booked ? Cents.sum(own) : whole;
-				if (booked) {
-					balance += amount;
-				}
+			List<TLObject> all = new ArrayList<>(payments);
+			MetaElementUtil.preloadAttribute(context, all, Payments.POSTINGS);
+			List<AccountSheet.Entry> entries = all.stream().map(payment -> new AccountSheet.Entry(payment, account == null ? List.of()
+				: Payments.postings(payment).stream().filter(posting -> Payments.account(posting) == account).toList())).toList();
+			for (AccountSheet.Line line : AccountSheet.lines(context, account, entries)) {
 				Map<String, Object> row = new LinkedHashMap<>();
-				row.put("payment", payment);
-				row.put("date", payment.tValueByName(Payments.DATE));
-				row.put("amount", Double.valueOf(Cents.toAmount(amount)));
-				row.put("whole", Double.valueOf(Cents.toAmount(whole)));
-				row.put("balance", booked ? Double.valueOf(Cents.toAmount(balance)) : null);
-				row.put("accounts", new ArrayList<>(others));
-				row.put("open", Boolean.valueOf(Payments.open(payment) != 0));
-				row.put("booked", Boolean.valueOf(booked));
+				addTo(row, line);
+				row.put("payment", null);
+				row.put("whole", row.get("amount"));
+				row.put("accounts", List.of());
+				row.put("open", Boolean.FALSE);
+				row.put("booked", Boolean.TRUE);
+				if (line.entry() != null) {
+					describe(row, line.entry(), account);
+				}
 				result.add(row);
 			}
 		}
 		Collections.reverse(result);
 		return result;
+	}
+
+	private static void describe(Map<String, Object> row, AccountSheet.Entry entry, TLObject account) {
+		TLObject payment = entry.payment();
+		Set<TLObject> others = new LinkedHashSet<>();
+		for (TLObject posting : Payments.postings(payment)) {
+			if (Payments.account(posting) != null && Payments.account(posting) != account) {
+				others.add(Payments.account(posting));
+			}
+		}
+		boolean booked = !entry.postings().isEmpty();
+		boolean isSource = booked && entry.postings().stream().noneMatch(Payments::isAssigned);
+		long total = Payments.total(payment);
+		Double whole = Double.valueOf(Cents.toAmount(isSource ? -total : total));
+		row.put("payment", payment);
+		row.put("whole", whole);
+		if (!booked) {
+			row.put("amount", whole);
+			row.put("balance", null);
+		}
+		row.put("accounts", new ArrayList<>(others));
+		row.put("open", Boolean.valueOf(Payments.open(payment) != 0));
+		row.put("booked", Boolean.valueOf(booked));
 	}
 
 	/**
@@ -201,7 +220,8 @@ public class AccountFunctions extends TLScriptFunctions {
 	}
 
 	/**
-	 * The balance of an account: the sum of the amounts booked on it.
+	 * The balance of an account: the sum of the amounts booked on it. If statements of the bank are booked, it is the last
+	 * balance they state and what was booked since.
 	 *
 	 * @param account
 	 *        The account. Without one, there is no balance.
@@ -214,7 +234,7 @@ public class AccountFunctions extends TLScriptFunctions {
 		}
 		KnowledgeBase kb = PersistencyLayer.getKnowledgeBase();
 		if (((DBKnowledgeBase) kb).hasUncommittedChanges()) {
-			return Double.valueOf(Cents.toAmount(Cents.sum(Payments.ofAccount(account))));
+			return Double.valueOf(Cents.toAmount(balance(account)));
 		}
 		long revision = kb.getHistoryManager().getSessionRevision();
 		Balances balances = _balances;
@@ -224,10 +244,20 @@ public class AccountFunctions extends TLScriptFunctions {
 		}
 		Long cents = balances.cents().get(account);
 		if (cents == null) {
-			cents = Long.valueOf(Cents.sum(Payments.ofAccount(account)));
+			cents = Long.valueOf(balance(account));
 			balances.cents().put(account, cents);
 		}
 		return Double.valueOf(Cents.toAmount(cents.longValue()));
+	}
+
+	private static long balance(TLObject account) {
+		if (BankRecords.bookedOn(account).isEmpty()) {
+			return Cents.sum(Payments.ofAccount(account));
+		}
+		try (PreloadContext context = new PreloadContext()) {
+			List<AccountSheet.Line> lines = lines(context, account);
+			return lines.isEmpty() ? 0 : lines.get(lines.size() - 1).balance();
+		}
 	}
 
 	/**

@@ -3,6 +3,7 @@
  */
 package de.haumacher.scriniarius.account;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import com.top_logic.knowledge.service.CommitActions;
@@ -11,6 +12,7 @@ import com.top_logic.model.TLObject;
 import com.top_logic.model.TLStructuredTypePart;
 import com.top_logic.model.annotate.TLChangeHandler;
 import com.top_logic.model.annotate.TLLifecycleHandler;
+import com.top_logic.model.export.PreloadContext;
 import com.top_logic.util.error.TopLogicException;
 
 /**
@@ -20,7 +22,11 @@ import com.top_logic.util.error.TopLogicException;
  * <li>An account that is deleted, e.g. with its dossier, takes its postings along. The payments become open. One that
  * was booked on no other account is deleted: nothing would be left of it.</li>
  * <li>An account that is taken out of its dossier is deleted: nobody could see it any more.</li>
+ * <li>A payment that stays open is booked on the same line again when the documents that state it are: it remembers them.
+ * The documents wait for an account then.</li>
  * <li>The currency of an account stays once something is booked on it.</li>
+ * <li>The IBAN is stored in capitals without blanks. The documents of the area that wait for it are booked in the same
+ * change.</li>
  * </ul>
  */
 public class AccountKeeper implements TLLifecycleHandler, TLChangeHandler {
@@ -30,15 +36,51 @@ public class AccountKeeper implements TLLifecycleHandler, TLChangeHandler {
 		if (account.tContainer() == null) {
 			throw new TopLogicException(I18NConstants.ERROR_ACCOUNT_ALONE);
 		}
+		ibanChanged(account);
+	}
+
+	private static void ibanChanged(TLObject account) {
+		BankRecords.update(account, BankRecords.IBAN, IbanCheck.normalize(account.tValueByName(BankRecords.IBAN)));
+		BankImport.bookWaiting(account);
+	}
+
+	/** A line of a document that is lost with its posting. */
+	private record Line(TLObject payment, TLObject document, String key, Integer number) {
+
+		void remember() {
+			if (payment.tValid() && document.tValid()) {
+				TLObject source = BankRecords.createSource(payment, document, key);
+				source.tUpdateByName(BankRecords.LINE, number);
+				BankRecords.append(payment, BankRecords.FORMER_SOURCES, source);
+			}
+		}
+
 	}
 
 	@Override
 	public Modification deleting(TLObject account, CommitActions commitActions) {
-		List<TLObject> payments = Payments.ofAccount(account).stream().map(TLObject::tContainer).filter(x -> x != null).distinct().toList();
-		if (payments.isEmpty()) {
+		List<TLObject> postings = Payments.ofAccount(account);
+		List<TLObject> documents = BankRecords.bookedOn(account);
+		if (postings.isEmpty() && documents.isEmpty()) {
 			return Modification.NONE;
 		}
-		return () -> payments.stream().filter(TLObject::tValid).forEach(Payments::settle);
+		List<TLObject> payments;
+		List<Line> lines = new ArrayList<>();
+		try (PreloadContext context = new PreloadContext()) {
+			BankRecords.preloadSources(context, postings);
+			payments = postings.stream().map(TLObject::tContainer).filter(x -> x != null).distinct().toList();
+			for (TLObject posting : postings) {
+				if (posting.tContainer() != null) {
+					BankRecords.sources(posting).forEach(source -> lines.add(new Line(posting.tContainer(), BankRecords.document(source),
+						BankRecords.key(source), (Integer) source.tValueByName(BankRecords.LINE))));
+				}
+			}
+		}
+		return () -> {
+			payments.stream().filter(TLObject::tValid).forEach(Payments::settle);
+			lines.forEach(Line::remember);
+			documents.stream().filter(TLObject::tValid).forEach(BankImport::accountLost);
+		};
 	}
 
 	@Override
@@ -47,6 +89,8 @@ public class AccountKeeper implements TLLifecycleHandler, TLChangeHandler {
 			if (!Payments.ofAccount(object).isEmpty()) {
 				throw new TopLogicException(I18NConstants.ERROR_CURRENCY_FIXED__ACCOUNT.fill(object));
 			}
+		} else if (attribute.getName().equals(BankRecords.IBAN)) {
+			ibanChanged(object);
 		} else if (oldValue instanceof TLObject account && account.tValid() && account.tContainer() == null) {
 			account.tDelete();
 		}

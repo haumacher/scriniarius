@@ -1,0 +1,175 @@
+/*
+ * Copyright (c) 2026 Bernhard Haumacher
+ */
+package de.haumacher.scriniarius.account;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import com.top_logic.model.TLObject;
+
+import de.haumacher.scriniarius.bank.parser.result.ParseResult;
+import de.haumacher.scriniarius.bank.parser.result.ProposedPosting;
+
+/**
+ * What the bank states about a posting, and what the payment takes from it.
+ *
+ * <p>
+ * The payment has a date, a payee and a purpose of its own. They follow what the bank states until a person changes them:
+ * whatever differs from what was taken over stays.
+ * </p>
+ */
+final class BankValues {
+
+	/** What is stated about securities only and not stored. */
+	private static final List<String> OF_SECURITIES = List.of("price", "tradingVenue", "statedGain");
+
+	/** The attributes of a posting with what the bank states. */
+	static final List<String> ATTRIBUTES = attributes();
+
+	/** What a payment takes over. */
+	static final List<String> OF_PAYMENT = List.of(Payments.DATE, BankRecords.PAYEE, BankRecords.PURPOSE);
+
+	private record Taken(Date date, String payee, String purpose) {
+		// Pure value.
+	}
+
+	private BankValues() {
+		// Static utility.
+	}
+
+	private static List<String> attributes() {
+		List<String> result = new ArrayList<>(ProposedPosting.BANK_ATTRIBUTES.keySet());
+		result.removeAll(OF_SECURITIES);
+		result.add(BankRecords.FEE);
+		return List.copyOf(result);
+	}
+
+	/** The values of a new posting and its payment. */
+	static void initialize(TLObject payment, TLObject posting, BankLine line) {
+		merge(posting, line, true);
+		Taken taken = taken(posting);
+		payment.tUpdateByName(Payments.DATE, Days.stored(line.day()));
+		payment.tUpdateByName(BankRecords.PAYEE, taken.payee());
+		payment.tUpdateByName(BankRecords.PURPOSE, taken.purpose());
+	}
+
+	/**
+	 * Adds what a further document, or a repeated import, states about the posting.
+	 *
+	 * @param anew
+	 *        Whether it is the line the posting was read from at first.
+	 */
+	static void add(TLObject posting, BankLine line, boolean anew) {
+		Taken before = taken(posting);
+		merge(posting, line, anew);
+		follow(posting.tContainer(), before, taken(posting));
+	}
+
+	/**
+	 * Gives the posting what its remaining sources state, after one was removed. The values are not stored for each source,
+	 * so the documents are read again. If one cannot be read any more, the values stay.
+	 *
+	 * @param documents
+	 *        The lines of the documents read so far.
+	 */
+	static void restate(TLObject posting, Map<TLObject, Map<String, BankLine>> documents) {
+		List<BankLine> lines = new ArrayList<>();
+		for (TLObject source : BankRecords.sources(posting)) {
+			BankLine line = documents.computeIfAbsent(BankRecords.document(source), BankValues::lines).get(BankRecords.key(source));
+			if (line == null) {
+				return;
+			}
+			lines.add(line);
+		}
+		Taken before = taken(posting);
+		Map<String, Object> values = new HashMap<>();
+		for (int n = 0; n < lines.size(); n++) {
+			merge(values, lines.get(n), n == 0);
+		}
+		ATTRIBUTES.forEach(name -> BankRecords.update(posting, name, values.get(name)));
+		if (!lines.isEmpty()) {
+			follow(posting.tContainer(), before, taken(posting));
+		}
+	}
+
+	private static Map<String, BankLine> lines(TLObject document) {
+		Map<String, BankLine> result = new HashMap<>();
+		ParseResult read = BankImport.read(document);
+		if (read != null) {
+			BankLine.of(read).forEach(line -> result.put(line.key(), line));
+		}
+		return result;
+	}
+
+	private static void merge(TLObject posting, BankLine line, boolean anew) {
+		Map<String, Object> values = new HashMap<>();
+		ATTRIBUTES.forEach(name -> values.put(name, posting.tValueByName(name)));
+		merge(values, line, anew);
+		ATTRIBUTES.forEach(name -> BankRecords.update(posting, name, values.get(name)));
+	}
+
+	/**
+	 * A value is never replaced by none. Of two texts that agree, the more complete one stays: some documents cut them.
+	 * Where the documents contradict each other, the one the posting was read from at first is right.
+	 */
+	private static void merge(Map<String, Object> values, BankLine line, boolean anew) {
+		for (String name : ATTRIBUTES) {
+			Object stated = stored(name.equals(BankRecords.FEE) ? line.fee() : line.posting().bankAttributes().get(name));
+			if (stated == null || stated instanceof String text && text.isBlank()) {
+				continue;
+			}
+			Object present = values.get(name);
+			String complete = present instanceof String text && stated instanceof String other ? BookingTexts.moreComplete(text, other) : null;
+			if (complete != null) {
+				values.put(name, complete);
+			} else if (present == null || anew) {
+				values.put(name, stated);
+			}
+		}
+	}
+
+	private static Object stored(Object value) {
+		if (value instanceof LocalDate day) {
+			return Days.stored(day);
+		} else if (value instanceof LocalDateTime time) {
+			return Days.stored(time);
+		} else if (value instanceof BigDecimal number) {
+			return Double.valueOf(number.doubleValue());
+		}
+		return value;
+	}
+
+	/** What a payment takes over from the posting. */
+	private static Taken taken(TLObject posting) {
+		Object booked = posting.tValueByName(BankRecords.BOOKING_DATE);
+		String purpose = oneLine(posting.tValueByName(BankRecords.PURPOSE));
+		return new Taken((Date) (booked == null ? posting.tValueByName(BankRecords.VALUE_DATE) : booked),
+			oneLine(posting.tValueByName("counterparty")), purpose == null ? oneLine(posting.tValueByName("bookingText")) : purpose);
+	}
+
+	private static void follow(TLObject payment, Taken before, Taken now) {
+		follow(payment, Payments.DATE, before.date(), now.date());
+		follow(payment, BankRecords.PAYEE, before.payee(), now.payee());
+		follow(payment, BankRecords.PURPOSE, before.purpose(), now.purpose());
+	}
+
+	private static void follow(TLObject payment, String attribute, Object before, Object now) {
+		Object present = payment.tValueByName(attribute);
+		if (now != null && !now.equals(before) && (before == null ? present == null : before.equals(present))) {
+			payment.tUpdateByName(attribute, now);
+		}
+	}
+
+	/** The banks break their texts into lines of fixed width. */
+	private static String oneLine(Object text) {
+		return text == null || text.toString().isBlank() ? null : text.toString().strip().replaceAll("\\s+", " ");
+	}
+
+}

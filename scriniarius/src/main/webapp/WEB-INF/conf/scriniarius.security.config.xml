@@ -126,6 +126,21 @@
 							<container/>
 						</access-parent>
 					</class>
+					<class name="scriniarius:PostingSource">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
+					<class name="scriniarius:BankDocument">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
+					<class name="scriniarius:UndecidedLine">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
 					<class name="scriniarius:Mark">
 						<access-parent>
 							<container/>

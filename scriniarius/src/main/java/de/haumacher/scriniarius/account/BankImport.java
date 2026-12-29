@@ -1,0 +1,541 @@
+/*
+ * Copyright (c) 2026 Bernhard Haumacher
+ */
+package de.haumacher.scriniarius.account;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+
+import com.top_logic.basic.io.binary.BinaryData;
+import com.top_logic.basic.util.ResKey;
+import com.top_logic.element.meta.MetaElementUtil;
+import com.top_logic.knowledge.service.PersistencyLayer;
+import com.top_logic.knowledge.service.db2.DBKnowledgeBase;
+import com.top_logic.layout.provider.MetaLabelProvider;
+import com.top_logic.model.TLObject;
+import com.top_logic.model.export.PreloadContext;
+import com.top_logic.model.util.TLModelUtil;
+import com.top_logic.util.error.TopLogicException;
+
+import de.haumacher.scriniarius.account.BookingTexts.Agreement;
+import de.haumacher.scriniarius.bank.parser.BankDocuments;
+import de.haumacher.scriniarius.bank.parser.result.AccountRef;
+import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
+import de.haumacher.scriniarius.bank.parser.result.ParseResult;
+
+/**
+ * Books what a document of a bank states on its account.
+ *
+ * <p>
+ * Reading the file ({@link #read(TLObject)}) needs no transaction and may take a while; booking it
+ * ({@link #book(TLObject, ParseResult)}) happens within the transaction of the caller, all of it or nothing.
+ * </p>
+ *
+ * <p>
+ * A booking several documents state is booked once. A line is one that is booked already,
+ * </p>
+ * <ol>
+ * <li>if a posting of the account has a source with its row key,</li>
+ * <li>if it fits a line that another document has stated: same amount, same day, and what the texts say
+ * ({@link LineMatching}),</li>
+ * <li>if it fits a payment entered by hand, up to three days apart ({@link HandMatching}).</li>
+ * </ol>
+ * <p>
+ * Such a posting gets a further source and the values it lacks; what the payment is assigned to stays. Any other line is a
+ * new, open payment. Where several bookings fit and nothing tells which one, the line is kept at the document until
+ * somebody decides ({@link #decide}). So a document may be booked again at any time.
+ * </p>
+ */
+public final class BankImport {
+
+	private static final String CURRENCY = "EUR";
+
+	private final TLObject _document;
+
+	private final ParseResult _result;
+
+	private final TLObject _account;
+
+	/** The bookings of the lines that are known. */
+	private final Map<BankLine, TLObject> _known = new IdentityHashMap<>();
+
+	private final Map<BankLine, List<TLObject>> _undecided = new LinkedHashMap<>();
+
+	/** The postings that are one of the lines. */
+	private final Set<TLObject> _used = Collections.newSetFromMap(new IdentityHashMap<>());
+
+	private BankImport(TLObject document, ParseResult result, TLObject account) {
+		_document = document;
+		_result = result;
+		_account = account;
+	}
+
+	/** What the document states, <code>null</code> if it is none of a bank. */
+	static ParseResult read(TLObject document) {
+		// The PDF of a text file is made by the archive.
+		Object original = document.tValueByName("original");
+		BinaryData file = (BinaryData) (original == null ? document.tValueByName("file") : original);
+		return file == null ? null : BankDocuments.read(file);
+	}
+
+	/**
+	 * Reads the document and books it, within the running transaction.
+	 *
+	 * @return What is stored about it, <code>null</code> if it is none of a bank.
+	 */
+	public static TLObject run(TLObject document) {
+		ParseResult result = read(document);
+		return result == null ? null : book(document, result);
+	}
+
+	/**
+	 * Whether the payment, as it was before it was deleted, has gone because the documents that stated it, or its account,
+	 * were deleted.
+	 */
+	public static boolean wentWith(TLObject payment, Predicate<TLObject> isDeleted) {
+		return BankRecords.isFromDocument(payment) && Stream.concat(BankRecords.formerSources(payment).stream(),
+			Payments.postings(payment).stream().filter(posting -> !isDeleted.test(Payments.account(posting)))
+				.flatMap(posting -> BankRecords.sources(posting).stream()))
+			.map(BankRecords::document).allMatch(isDeleted);
+	}
+
+	/** Whether the attribute of a posting or a payment follows from what the documents state. */
+	public static boolean isStated(String attribute) {
+		return BankValues.ATTRIBUTES.contains(attribute) || BankValues.OF_PAYMENT.contains(attribute)
+			|| BankRecords.SOURCES.equals(attribute) || BankRecords.FORMER_SOURCES.equals(attribute);
+	}
+
+	/** Books what the document states. */
+	static TLObject book(TLObject document, ParseResult result) {
+		return book(document, result, Map.of());
+	}
+
+	/**
+	 * Books the document with the decision about a line.
+	 *
+	 * @param posting
+	 *        The booking the line is, <code>null</code> if it is another one.
+	 */
+	static void decide(TLObject document, String key, TLObject posting) {
+		ParseResult result = read(document);
+		if (result == null) {
+			throw new TopLogicException(I18NConstants.ERROR_NOT_READ__DOCUMENT.fill(document));
+		}
+		Map<String, TLObject> decision = new HashMap<>();
+		decision.put(key, posting);
+		book(document, result, decision);
+	}
+
+	private static TLObject book(TLObject document, ParseResult result, Map<String, TLObject> decisions) {
+		boolean uncommitted = ((DBKnowledgeBase) PersistencyLayer.getKnowledgeBase()).hasUncommittedChanges();
+		TLObject part = BankRecords.part(document);
+		if (part == null) {
+			part = BankRecords.create("BankDocument", document);
+			document.tUpdateByName(BankRecords.BANK_DOCUMENT, part);
+		}
+		BankRecords.update(part, "documentType", result.documentType());
+		BankRecords.update(part, "parserVersion", result.parserVersion());
+		BankRecords.update(part, "kind", kind(result.kind()));
+		BankRecords.update(part, BankRecords.STATED_ACCOUNT, stated(result.account()));
+
+		// What was booked before stays on its account, and as it is if the document fails now.
+		TLObject booked = (TLObject) part.tValueByName(Payments.ACCOUNT);
+		if (booked == null) {
+			cover(part, Coverage.of(result));
+		}
+		List<ResKey> problems = BankProblems.of(result);
+		if (!problems.isEmpty()) {
+			conclude(part, "failed", problems);
+			return part;
+		}
+		if (result.kind() != DocumentKind.ACCOUNT_STATEMENT && result.kind() != DocumentKind.ACCOUNT_EXPORT) {
+			conclude(part, "nothingToBook", List.of());
+			return part;
+		}
+		TLObject account = booked == null ? account(document, result.account()) : booked;
+		if (account == null) {
+			String iban = stated(result.account());
+			conclude(part, "noAccount",
+				List.of(iban == null ? I18NConstants.NOT_BOOKED_NO_DOSSIER : I18NConstants.NOT_BOOKED_NO_ACCOUNT__IBAN.fill(iban)));
+			return part;
+		}
+		Object currency = account.tValueByName(Payments.CURRENCY);
+		if (!CURRENCY.equals(currency)) {
+			conclude(part, "failed", List.of(I18NConstants.NOT_BOOKED_CURRENCY__ACCOUNT_CURRENCY.fill(MetaLabelProvider.INSTANCE.getLabel(account), currency)));
+			return part;
+		}
+		if (booked != null) {
+			cover(part, Coverage.of(result));
+		}
+		BankRecords.update(part, Payments.ACCOUNT, account);
+		new BankImport(document, result, account).book(part, decisions, uncommitted);
+		return part;
+	}
+
+	/**
+	 * Books the documents that wait for the account: those that state its IBAN, and those of its dossier that name no
+	 * account.
+	 *
+	 * <p>
+	 * Of the documents that wait, in all areas, only the stated account is loaded.
+	 * </p>
+	 */
+	static void bookWaiting(TLObject account) {
+		Object iban = account.tValueByName(BankRecords.IBAN);
+		TLObject dossier = account.tContainer();
+		List<TLObject> waiting = BankRecords.waiting();
+		List<TLObject> found = new ArrayList<>();
+		try (PreloadContext context = new PreloadContext()) {
+			MetaElementUtil.preloadAttribute(context, waiting, BankRecords.STATED_ACCOUNT);
+			for (TLObject part : waiting) {
+				Object stated = part.tValueByName(BankRecords.STATED_ACCOUNT);
+				if (stated == null ? isIn(part.tContainer(), dossier) : stated.equals(iban)) {
+					found.add(part);
+				}
+			}
+		}
+		Object area = account.tValueByName(Payments.AREA);
+		found.stream().sorted(Comparator.comparing((TLObject part) -> Days.of(part.tValueByName("to")), Comparator.nullsLast(Comparator.naturalOrder())))
+			.map(TLObject::tContainer).filter(document -> document != null && document.tValueByName(Payments.AREA) == area).forEach(BankImport::run);
+	}
+
+	private static boolean isIn(TLObject document, TLObject dossier) {
+		return document != null && Payments.objects(document.tValueByName(Payments.DOSSIERS)).contains(dossier);
+	}
+
+	/** Takes the bookings back, and books the document again where it is now. */
+	static void moved(TLObject document) {
+		TLObject part = BankRecords.part(document);
+		clearUndecided(part);
+		BankRecords.update(part, Payments.ACCOUNT, null);
+		BankRecords.withdraw(BankRecords.sourcesOf(document));
+		if (run(document) == null) {
+			conclude(part, "failed", List.of(I18NConstants.ERROR_NOT_READ__DOCUMENT.fill(MetaLabelProvider.INSTANCE.getLabel(document))));
+		}
+	}
+
+	/** The document waits for an account again, after the one it was booked on was deleted. */
+	static void accountLost(TLObject part) {
+		clearUndecided(part);
+		BankRecords.update(part, Payments.ACCOUNT, null);
+		Object stated = part.tValueByName(BankRecords.STATED_ACCOUNT);
+		conclude(part, "noAccount", List.of(stated == null ? I18NConstants.NOT_BOOKED_NO_DOSSIER : I18NConstants.NOT_BOOKED_NO_ACCOUNT__IBAN.fill(stated)));
+	}
+
+	private static void clearUndecided(TLObject part) {
+		List<TLObject> lines = Payments.objects(part.tValueByName(BankRecords.UNDECIDED_LINES));
+		if (!lines.isEmpty()) {
+			part.tUpdateByName(BankRecords.UNDECIDED_LINES, List.of());
+			lines.forEach(TLObject::tDelete);
+		}
+	}
+
+	private static void conclude(TLObject part, String state, List<ResKey> problems) {
+		BankRecords.update(part, Payments.STATE, BankRecords.state(state));
+		BankRecords.update(part, "problem", BankProblems.stored(problems));
+	}
+
+	private static void cover(TLObject part, Coverage coverage) {
+		BankRecords.update(part, "from", Days.stored(coverage.from()));
+		BankRecords.update(part, "to", Days.stored(coverage.to()));
+		BankRecords.update(part, "periodStated", Boolean.valueOf(coverage.stated()));
+		BankRecords.update(part, "completeTo", Days.stored(coverage.completeTo()));
+		balance(part, "opening", coverage.opening());
+		balance(part, "closing", coverage.closing());
+	}
+
+	private static void balance(TLObject part, String name, Coverage.Balance balance) {
+		BankRecords.update(part, name + "Day", balance == null ? null : Days.stored(balance.day()));
+		BankRecords.update(part, name + "Balance", balance == null ? null : Double.valueOf(Cents.toAmount(balance.cents())));
+	}
+
+	private static TLObject kind(DocumentKind kind) {
+		String name = kind.scriptName();
+		return (TLObject) TLModelUtil.resolveQualifiedName("scriniarius:BankDocumentKind#" + Character.toLowerCase(name.charAt(0)) + name.substring(1));
+	}
+
+	private static String stated(AccountRef account) {
+		return switch (account) {
+			case AccountRef.Iban iban -> iban.iban();
+			case AccountRef.Depot depot -> depot.depot();
+			case AccountRef.DepotPosition position -> position.depot();
+			case null, default -> null;
+		};
+	}
+
+	private static TLObject account(TLObject document, AccountRef stated) {
+		if (stated instanceof AccountRef.Iban iban) {
+			List<TLObject> accounts = BankRecords.withIban((TLObject) document.tValueByName(Payments.AREA), iban.iban());
+			return accounts.size() == 1 ? accounts.get(0) : null;
+		}
+		List<TLObject> accounts = Payments.objects(document.tValueByName(Payments.DOSSIERS)).stream()
+			.map(Payments::accountOf).filter(account -> account != null).toList();
+		return accounts.size() == 1 ? accounts.get(0) : null;
+	}
+
+	private void book(TLObject part, Map<String, TLObject> decisions, boolean uncommitted) {
+		List<BankLine> lines = BankLine.of(_result);
+		List<TLObject> own = BankRecords.sourcesOf(_document);
+		Set<TLObject> postings = new LinkedHashSet<>();
+		for (TLObject source : own) {
+			TLObject owner = source.tContainer();
+			if (owner != null && !Payments.isPayment(owner) && Payments.account(owner) == _account) {
+				postings.add(owner);
+			}
+		}
+		postings.addAll(BankRecords.withAmounts(_account,
+			lines.stream().map(line -> Double.valueOf(Cents.toAmount(line.amount()))).collect(Collectors.toSet()), uncommitted));
+		try (PreloadContext context = new PreloadContext()) {
+			BankRecords.preloadSources(context, postings);
+			recognize(lines, List.copyOf(postings), own, decisions);
+		}
+		for (BankLine line : lines) {
+			if (_undecided.containsKey(line)) {
+				continue;
+			}
+			TLObject posting = _known.get(line);
+			if (posting == null) {
+				posting = create(line);
+			} else {
+				List<TLObject> sources = BankRecords.sources(posting);
+				BankValues.add(posting, line, sources.isEmpty() || BankRecords.key(sources.get(0)).equals(line.key()));
+			}
+			BankRecords.addSource(posting, _document, line.key(), line.number());
+		}
+		storeUndecided(part);
+		conclude(part, _undecided.isEmpty() ? "booked" : "undecided", List.of());
+
+		// The file was replaced, or the parser reads it differently now.
+		Set<TLObject> present = new HashSet<>();
+		for (BankLine line : lines) {
+			TLObject posting = _known.get(line);
+			if (posting != null) {
+				BankRecords.sources(posting).stream().filter(source -> line.key().equals(BankRecords.key(source))).forEach(present::add);
+			}
+		}
+		List<TLObject> former = own.stream().filter(TLObject::tValid).filter(source -> !present.contains(source)).toList();
+		if (!former.isEmpty()) {
+			BankRecords.withdraw(former);
+		}
+	}
+
+	private void recognize(List<BankLine> lines, List<TLObject> postings, List<TLObject> own, Map<String, TLObject> decisions) {
+		Map<String, TLObject> byKey = new HashMap<>();
+		for (TLObject posting : postings) {
+			BankRecords.sources(posting).forEach(source -> byKey.putIfAbsent(BankRecords.key(source), posting));
+		}
+		for (BankLine line : lines) {
+			known(line, byKey.get(line.key()));
+		}
+		returnFormer(lines, own);
+
+		Set<BankLine> separate = Collections.newSetFromMap(new IdentityHashMap<>());
+		for (BankLine line : open(lines)) {
+			if (decisions.containsKey(line.key())) {
+				TLObject decision = decisions.get(line.key());
+				if (decision == null) {
+					separate.add(line);
+				} else {
+					known(line, decision);
+				}
+			}
+		}
+		Map<Long, List<BankLine>> byAmount = open(lines).stream().filter(line -> !separate.contains(line))
+			.collect(Collectors.groupingBy(line -> Long.valueOf(line.amount()), LinkedHashMap::new, Collectors.toList()));
+		Map<Long, List<TLObject>> candidates = postings.stream().collect(Collectors.groupingBy(posting -> Long.valueOf(Cents.ofPosting(posting))));
+		byAmount.forEach((amount, same) -> {
+			List<TLObject> booked = candidates.getOrDefault(amount, List.of());
+			compareWithLines(same, booked.stream().filter(posting -> !BankRecords.sources(posting).isEmpty()).toList());
+			compareWithHand(open(same), booked.stream().filter(posting -> BankRecords.sources(posting).isEmpty()).toList());
+		});
+	}
+
+	private void known(BankLine line, TLObject posting) {
+		if (posting != null && _used.add(posting)) {
+			_known.put(line, posting);
+		}
+	}
+
+	/** The lines nothing is known about yet. */
+	private List<BankLine> open(List<BankLine> lines) {
+		return lines.stream().filter(line -> !_known.containsKey(line) && !_undecided.containsKey(line)).toList();
+	}
+
+	/** Gives a payment back its line, which it has lost with the former account. */
+	private void returnFormer(List<BankLine> lines, List<TLObject> own) {
+		Map<String, TLObject> formerByKey = own.stream().filter(source -> source.tContainer() != null && Payments.isPayment(source.tContainer()))
+			.collect(Collectors.toMap(BankRecords::key, Function.identity(), (a, b) -> a));
+		if (formerByKey.isEmpty()) {
+			return;
+		}
+		for (BankLine line : open(lines)) {
+			TLObject source = formerByKey.get(line.key());
+			if (source == null) {
+				continue;
+			}
+			TLObject payment = source.tContainer();
+			// Another document that states the line may have brought it back already.
+			TLObject posting = Payments.postings(payment).stream()
+				.filter(other -> !Payments.isAssigned(other) && Payments.account(other) == _account).findFirst().orElse(null);
+			if (posting == null) {
+				posting = posting(payment, line);
+				List<TLObject> postings = new ArrayList<>(List.of(posting));
+				postings.addAll(Payments.postings(payment));
+				payment.tUpdateByName(Payments.POSTINGS, postings);
+				Payments.settle(payment);
+			}
+			known(line, posting);
+			BankRecords.remove(payment, BankRecords.FORMER_SOURCES, source);
+		}
+	}
+
+	private void compareWithLines(List<BankLine> lines, List<TLObject> postings) {
+		List<TLObject> candidates = postings.stream().filter(posting -> !_used.contains(posting)).toList();
+		if (lines.isEmpty() || candidates.isEmpty()) {
+			return;
+		}
+		Agreement[][] table = new Agreement[lines.size()][candidates.size()];
+		for (int n = 0; n < lines.size(); n++) {
+			BankLine line = lines.get(n);
+			for (int m = 0; m < candidates.size(); m++) {
+				TLObject candidate = candidates.get(m);
+				if (isSameDay(line, candidate)) {
+					table[n][m] = BookingTexts.compare(line.posting().counterparty(), line.posting().purpose(),
+						(String) candidate.tValueByName("counterparty"), (String) candidate.tValueByName(BankRecords.PURPOSE));
+				}
+			}
+		}
+		int[] decided = LineMatching.assign(table);
+		for (int n = 0; n < lines.size(); n++) {
+			if (decided[n] >= 0) {
+				known(lines.get(n), candidates.get(decided[n]));
+			} else if (decided[n] == LineMatching.UNDECIDED) {
+				Agreement[] row = table[n];
+				_undecided.put(lines.get(n), IntStream.range(0, row.length).filter(m -> row[m] != null).mapToObj(candidates::get).toList());
+			}
+		}
+	}
+
+	/**
+	 * Whether a line and a booking are of the same day: if both state the value date and the booking date, they have the
+	 * same value date. If one states a single date, whatever it calls it, that is one of the dates of the other.
+	 */
+	private static boolean isSameDay(BankLine line, TLObject posting) {
+		Set<Object> stated = new HashSet<>();
+		stated.add(line.posting().valueDate());
+		stated.add(line.posting().bookingDate());
+		stated.remove(null);
+		Object valueDate = Days.of(posting.tValueByName(BankRecords.VALUE_DATE));
+		Set<Object> booked = new HashSet<>();
+		booked.add(valueDate);
+		booked.add(Days.of(posting.tValueByName(BankRecords.BOOKING_DATE)));
+		booked.remove(null);
+		if (line.posting().valueDate() != null && line.posting().bookingDate() != null && valueDate != null
+			&& posting.tValueByName(BankRecords.BOOKING_DATE) != null) {
+			return line.posting().valueDate().equals(valueDate);
+		}
+		if (stated.isEmpty()) {
+			stated.add(line.executedAt());
+		}
+		if (booked.isEmpty()) {
+			booked.add(Days.of(posting.tContainer().tValueByName(Payments.DATE)));
+		}
+		return !Collections.disjoint(stated, booked);
+	}
+
+	private void compareWithHand(List<BankLine> lines, List<TLObject> postings) {
+		if (lines.isEmpty() || postings.isEmpty()) {
+			return;
+		}
+		List<HandMatching.Entry> stated = lines.stream().map(line -> {
+			String purpose = line.posting().purpose() == null || line.posting().purpose().isBlank() ? line.posting().bookingText() : line.posting().purpose();
+			return new HandMatching.Entry(line.day().toEpochDay(), line.posting().counterparty(), purpose,
+				BookingTexts.normalize(line.posting().counterparty()) + "/" + BookingTexts.normalize(purpose));
+		}).toList();
+		List<TLObject> candidates = postings.stream().filter(posting -> posting.tContainer().tValueByName(Payments.DATE) != null).toList();
+		List<HandMatching.Entry> entered = candidates.stream().map(posting -> {
+			TLObject payment = posting.tContainer();
+			String payee = (String) payment.tValueByName(BankRecords.PAYEE);
+			String purpose = (String) payment.tValueByName(BankRecords.PURPOSE);
+			List<Object> rest = new ArrayList<>(List.of(BookingTexts.normalize(payee), BookingTexts.normalize(purpose)));
+			rest.add(payment.tValueByName("invoice"));
+			rest.add(payment.tValueByName("notes"));
+			Payments.postings(payment).stream().filter(other -> other != posting)
+				.forEach(other -> rest.addAll(List.of(Payments.account(other), Long.valueOf(Cents.ofPosting(other)))));
+			return new HandMatching.Entry(Days.of(payment.tValueByName(Payments.DATE)).toEpochDay(), payee, purpose,
+				rest.stream().map(value -> value instanceof TLObject object ? object.tIdLocal().toString() : String.valueOf(value))
+					.collect(Collectors.joining("/")));
+		}).toList();
+		int[] decided = HandMatching.assign(stated, entered);
+		for (int n = 0; n < lines.size(); n++) {
+			if (decided[n] >= 0) {
+				known(lines.get(n), candidates.get(decided[n]));
+			} else if (decided[n] == LineMatching.UNDECIDED) {
+				long day = stated.get(n).epochDay();
+				_undecided.put(lines.get(n), IntStream.range(0, candidates.size())
+					.filter(m -> Math.abs(entered.get(m).epochDay() - day) <= HandMatching.MAX_DISTANCE && !_used.contains(candidates.get(m)))
+					.mapToObj(candidates::get).toList());
+			}
+		}
+	}
+
+	private TLObject create(BankLine line) {
+		TLObject payment = BankRecords.create("Payment", null);
+		payment.tUpdateByName(Payments.AREA, _document.tValueByName(Payments.AREA));
+		payment.tUpdateByName(BankRecords.FROM_DOCUMENT, Boolean.TRUE);
+		TLObject posting = posting(payment, line);
+		payment.tUpdateByName(Payments.POSTINGS, List.of(posting));
+		BankValues.initialize(payment, posting, line);
+		// No handler is called for what a handler creates.
+		Payments.settle(payment);
+		return posting;
+	}
+
+	private TLObject posting(TLObject payment, BankLine line) {
+		TLObject posting = BankRecords.create("Posting", payment);
+		posting.tUpdateByName(Payments.ACCOUNT, _account);
+		posting.tUpdateByName(Payments.AMOUNT, Double.valueOf(Cents.toAmount(line.amount())));
+		return posting;
+	}
+
+	/** Keeps the lines that are not decided, those of a former import as they are. */
+	private void storeUndecided(TLObject part) {
+		Map<Object, TLObject> present = new HashMap<>();
+		List<TLObject> before = Payments.objects(part.tValueByName(BankRecords.UNDECIDED_LINES));
+		before.forEach(line -> present.put(BankRecords.key(line), line));
+		List<TLObject> result = new ArrayList<>();
+		for (Map.Entry<BankLine, List<TLObject>> entry : _undecided.entrySet()) {
+			BankLine line = entry.getKey();
+			TLObject stored = present.get(line.key());
+			if (stored == null) {
+				stored = BankRecords.create("UndecidedLine", part);
+				stored.tUpdateByName(BankRecords.ROW_KEY, line.key());
+			}
+			BankRecords.update(stored, Payments.DATE, Days.stored(line.day()));
+			BankRecords.update(stored, "counterparty", line.posting().counterparty());
+			BankRecords.update(stored, BankRecords.PURPOSE, line.posting().purpose());
+			BankRecords.update(stored, Payments.AMOUNT, Double.valueOf(Cents.toAmount(line.amount())));
+			stored.tUpdateByName(BankRecords.CANDIDATES, entry.getValue());
+			result.add(stored);
+		}
+		if (!before.equals(result)) {
+			part.tUpdateByName(BankRecords.UNDECIDED_LINES, result);
+			before.stream().filter(line -> !result.contains(line)).forEach(TLObject::tDelete);
+		}
+	}
+
+}

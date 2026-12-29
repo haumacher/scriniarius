@@ -1,0 +1,48 @@
+/*
+ * Copyright (c) 2026 Bernhard Haumacher
+ */
+package de.haumacher.scriniarius.account;
+
+import com.top_logic.knowledge.service.CommitActions;
+import com.top_logic.knowledge.service.event.Modification;
+import com.top_logic.model.TLObject;
+import com.top_logic.model.TLStructuredTypePart;
+import com.top_logic.model.annotate.TLChangeHandler;
+import com.top_logic.model.annotate.TLLifecycleHandler;
+
+/**
+ * Keeps the bookings of a document of a bank in step with the document, whoever changes that.
+ *
+ * <ul>
+ * <li>One that is deleted takes along the payments it has brought, unless another document states them, too.</li>
+ * <li>One that moves to another area takes its bookings back, and is booked there. The area has checked before
+ * that the user may put it there.</li>
+ * <li>One that does not name its account waits for being in a dossier with an account. Once it is booked, it does not
+ * matter any more where it is.</li>
+ * </ul>
+ *
+ * <p>
+ * The last two read the file again within the transaction, as long as a commit takes for it.
+ * </p>
+ */
+public class BankDocumentKeeper implements TLLifecycleHandler, TLChangeHandler {
+
+	@Override
+	public Modification deleting(TLObject document, CommitActions commitActions) {
+		return BankRecords.part(document) == null ? Modification.NONE : BankRecords.losing(document);
+	}
+
+	@Override
+	public void changed(TLObject document, TLStructuredTypePart attribute, Object oldValue, Object newValue, CommitActions commitActions) {
+		TLObject part = BankRecords.part(document);
+		if (part == null) {
+			return;
+		}
+		if (attribute.getName().equals(Payments.AREA)) {
+			BankImport.moved(document);
+		} else if (BankRecords.isWaiting(part) && part.tValueByName(BankRecords.STATED_ACCOUNT) == null) {
+			BankImport.run(document);
+		}
+	}
+
+}

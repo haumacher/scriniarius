@@ -6,6 +6,8 @@ package de.haumacher.scriniarius.account;
 import com.top_logic.basic.i18n.I18NConstantsBase;
 import com.top_logic.basic.util.ResKey;
 import com.top_logic.basic.util.ResKey1;
+import com.top_logic.basic.util.ResKey2;
+import com.top_logic.basic.util.ResKey4;
 
 /**
  * Messages about accounts and payments.
@@ -47,6 +49,156 @@ public class I18NConstants extends I18NConstantsBase {
 	 * @de Eine Buchung muss zu einer Zahlung gehören.
 	 */
 	public static ResKey ERROR_POSTING_ALONE;
+
+	/**
+	 * @en "{0}" is not an IBAN: its check digits do not fit.
+	 * @de „{0}“ ist keine IBAN: Die Prüfziffern passen nicht.
+	 */
+	public static ResKey1 ERROR_NO_IBAN__IBAN;
+
+	/**
+	 * @en The account "{1}" of this area already has the IBAN {0}.
+	 * @de Das Konto „{1}“ dieses Bereichs hat schon die IBAN {0}.
+	 */
+	public static ResKey2 ERROR_IBAN_TAKEN__IBAN_ACCOUNT;
+
+	/**
+	 * @en You must not change this document.
+	 * @de Sie dürfen dieses Dokument nicht ändern.
+	 */
+	public static ResKey ERROR_NO_WRITE_ACCESS;
+
+	/**
+	 * @en Choose the booking that is the same as "{0}".
+	 * @de Wählen Sie die Buchung, die dieselbe ist wie „{0}“.
+	 */
+	public static ResKey1 ERROR_NO_CANDIDATE__LINE;
+
+	/**
+	 * @en "{0}" cannot be read as a document of a bank any more.
+	 * @de „{0}“ lässt sich nicht mehr als Dokument einer Bank lesen.
+	 */
+	public static ResKey1 ERROR_NOT_READ__DOCUMENT;
+
+	/**
+	 * @en The document is in EUR, but the account "{0}" is kept in {1}.
+	 * @de Das Dokument ist in EUR, aber das Konto „{0}“ wird in {1} geführt.
+	 */
+	public static ResKey2 NOT_BOOKED_CURRENCY__ACCOUNT_CURRENCY;
+
+	/**
+	 * @en No account of this area has the IBAN {0}. The document is booked as soon as one gets it.
+	 * @de Kein Konto dieses Bereichs hat die IBAN {0}. Sobald eines sie bekommt, wird das Dokument gebucht.
+	 */
+	public static ResKey1 NOT_BOOKED_NO_ACCOUNT__IBAN;
+
+	/**
+	 * @en The document does not name its account. It is booked when it is in one dossier with an account.
+	 * @de Das Dokument nennt sein Konto nicht. Es wird gebucht, sobald es in genau einer Akte mit Konto liegt.
+	 */
+	public static ResKey NOT_BOOKED_NO_DOSSIER;
+
+	/**
+	 * @en The lines do not add up: {0} and lines of {1} make {2}, but the document states {3}.
+	 * @de Die Zeilen gehen nicht auf: {0} und Zeilen über {1} ergeben {2}, im Dokument steht aber {3}.
+	 */
+	public static ResKey4 CHECK_SUM__OPENING_LINES_SUM_CLOSING;
+
+	/**
+	 * @en The lines do not add up with the balances the document states.
+	 * @de Die Zeilen ergeben nicht die Salden, die im Dokument stehen.
+	 */
+	public static ResKey CHECK_BALANCES;
+
+	/**
+	 * @en The document has amounts in another currency than EUR.
+	 * @de Das Dokument enthält Beträge in einer anderen Währung als EUR.
+	 */
+	public static ResKey CHECK_CURRENCY;
+
+	/**
+	 * @en The export has payments in another currency that are not converted into EUR.
+	 * @de Der Export enthält Zahlungen in einer anderen Währung, die nicht in EUR umgerechnet sind.
+	 */
+	public static ResKey CHECK_CONVERSION;
+
+	/**
+	 * @en An amount that was read is not in the document.
+	 * @de Ein gelesener Betrag steht nicht im Dokument.
+	 */
+	public static ResKey CHECK_NUMBERS;
+
+	/**
+	 * @en The amount of a line cannot be read.
+	 * @de Der Betrag einer Zeile ist nicht lesbar.
+	 */
+	public static ResKey CHECK_READABLE;
+
+	/**
+	 * @en The number of an account or a security is not valid: its check digits do not fit.
+	 * @de Die Nummer eines Kontos oder Wertpapiers ist ungültig: Die Prüfziffern passen nicht.
+	 */
+	public static ResKey CHECK_IDENTIFIERS;
+
+	/**
+	 * @en Pages of the document are missing.
+	 * @de Es fehlen Seiten des Dokuments.
+	 */
+	public static ResKey CHECK_PAGES;
+
+	/**
+	 * @en The document has lines outside the time it covers.
+	 * @de Das Dokument enthält Zeilen außerhalb seines Zeitraums.
+	 */
+	public static ResKey CHECK_PERIOD;
+
+	/**
+	 * @en The lines are not in the order of their days.
+	 * @de Die Zeilen stehen nicht in der Reihenfolge ihrer Tage.
+	 */
+	public static ResKey CHECK_ORDER;
+
+	/**
+	 * @en A line has no transaction code, or two lines have the same.
+	 * @de Eine Zeile hat keinen Transaktionscode, oder zwei Zeilen haben denselben.
+	 */
+	public static ResKey CHECK_CODES;
+
+	/**
+	 * @en Gross amount, fee and net amount of a line do not fit together.
+	 * @de Brutto, Entgelt und Netto einer Zeile passen nicht zusammen.
+	 */
+	public static ResKey CHECK_FEES;
+
+	/**
+	 * @en What was read contradicts itself ({0}).
+	 * @de Das Gelesene widerspricht sich ({0}).
+	 */
+	public static ResKey1 CHECK_FAILED__NAME;
+
+	/**
+	 * @en Opening balance
+	 * @de Anfangssaldo
+	 */
+	public static ResKey LINE_OPENING;
+
+	/**
+	 * @en Statement missing, {0}
+	 * @de Auszug fehlt, {0}
+	 */
+	public static ResKey1 LINE_MISSING__DAY;
+
+	/**
+	 * @en Statement missing, {0} to {1}
+	 * @de Auszug fehlt, {0} bis {1}
+	 */
+	public static ResKey2 LINE_MISSING__FROM_TO;
+
+	/**
+	 * @en Differs from the statement
+	 * @de Weicht vom Auszug ab
+	 */
+	public static ResKey LINE_DIFFERS;
 
 	static {
 		initConstants(I18NConstants.class);

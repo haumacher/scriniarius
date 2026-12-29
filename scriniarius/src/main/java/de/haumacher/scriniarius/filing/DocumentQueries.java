@@ -4,6 +4,7 @@
 package de.haumacher.scriniarius.filing;
 
 import static com.top_logic.knowledge.search.ExpressionFactory.*;
+import static de.haumacher.scriniarius.filing.TypeQueries.allOfType;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -18,13 +19,8 @@ import java.util.function.Predicate;
 
 import com.top_logic.basic.config.annotation.Label;
 import com.top_logic.basic.config.annotation.Mandatory;
-import com.top_logic.dob.meta.MOClass;
-import com.top_logic.dob.meta.MORepository;
 import com.top_logic.dob.attr.MOPrimitive;
-import com.top_logic.element.meta.AssociationStorage;
-import com.top_logic.element.meta.AttributeOperations;
 import com.top_logic.element.meta.MetaElementUtil;
-import com.top_logic.element.meta.kbbased.WrapperMetaAttributeUtil;
 import com.top_logic.knowledge.search.BranchParam;
 import com.top_logic.knowledge.search.Expression;
 import com.top_logic.knowledge.search.OrderSpec;
@@ -32,11 +28,8 @@ import com.top_logic.knowledge.search.RangeParam;
 import com.top_logic.knowledge.search.SetExpression;
 import com.top_logic.knowledge.service.KnowledgeBase;
 import com.top_logic.knowledge.service.PersistencyLayer;
-import com.top_logic.knowledge.service.db2.DBKnowledgeAssociation;
 import com.top_logic.model.TLClass;
 import com.top_logic.model.TLObject;
-import com.top_logic.model.TLStructuredTypePart;
-import com.top_logic.model.annotate.util.TLAnnotations;
 import com.top_logic.model.export.PreloadContext;
 import com.top_logic.model.search.expr.SearchExpression;
 import com.top_logic.model.search.expr.config.operations.ScriptPrefix;
@@ -259,7 +252,7 @@ public class DocumentQueries extends TLScriptFunctions {
 		// The first ones may all be deleted in the running transaction: then it takes more of them.
 		for (int rows = limit;; rows *= 2) {
 			List<TLObject> found = knowledgeBase().search(queryResolved(BranchParam.single, RangeParam.head,
-				NO_QUERY_PARAMETERS, intersection(allOfType(type), sources(type.getPartOrFail(AREA), area)), NO_ORDER,
+				NO_QUERY_PARAMETERS, intersection(allOfType(type), TypeQueries.sources(type.getPartOrFail(AREA), area)), NO_ORDER,
 				TLObject.class),
 				revisionArgs().setStopRow(rows));
 			int count = visible(found, area, usesSecurity, List.of(), document -> true).size();
@@ -363,27 +356,13 @@ public class DocumentQueries extends TLScriptFunctions {
 		return allOfType(documentType());
 	}
 
-	private static SetExpression allOfType(TLClass type) {
-		return AttributeOperations.tableQuery(table(type), Set.of(type));
-	}
-
 	private static SetExpression inArea(SetExpression documents, TLObject area) {
 		return intersection(documents, sources(AREA, area));
 	}
 
 	/** What refers with the given reference to the given object, or to any if there is none. */
 	private static SetExpression sources(String reference, TLObject target) {
-		return sources(documentType().getPartOrFail(reference), target);
-	}
-
-	private static SetExpression sources(TLStructuredTypePart reference, TLObject target) {
-		String table = ((AssociationStorage) reference.getStorageImplementation()).getTable();
-		Expression link = eqBinary(reference(table, WrapperMetaAttributeUtil.META_ATTRIBUTE_ATTR),
-			literal(reference.getDefinition().tHandle()));
-		if (target != null) {
-			link = and(link, eqBinary(reference(table, DBKnowledgeAssociation.REFERENCE_DEST_NAME), literal(target.tHandle())));
-		}
-		return map(filter(allOf(table), link), reference(table, DBKnowledgeAssociation.REFERENCE_SOURCE_NAME));
+		return TypeQueries.sources(documentType().getPartOrFail(reference), target);
 	}
 
 	private static TLClass documentType() {
@@ -392,15 +371,6 @@ public class DocumentQueries extends TLScriptFunctions {
 
 	private static TLClass type(String name) {
 		return (TLClass) TLModelUtil.findType(name);
-	}
-
-	private static MOClass documentTable() {
-		return table(documentType());
-	}
-
-	private static MOClass table(TLClass type) {
-		MORepository tables = knowledgeBase().getMORepository();
-		return (MOClass) tables.getMetaObject(TLAnnotations.getTable(type));
 	}
 
 	private static KnowledgeBase knowledgeBase() {
