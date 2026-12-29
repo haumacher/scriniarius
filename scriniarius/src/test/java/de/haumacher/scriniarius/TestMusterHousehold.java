@@ -39,9 +39,9 @@ public class TestMusterHousehold extends BasicTestCase {
 	private static final Pattern IBAN = Pattern.compile("DE[0-9]{2}(?: [0-9]{4}){4} [0-9]{2}");
 
 	/** The phases in their order. A new one is added here. */
-	private static List<Phase> phases(MusterHousehold household) {
+	static List<Phase> phases(MusterHousehold household) {
 		return List.of(new MusterAccounts(household), new MusterBankDocuments(household), new MusterAssignment(household),
-			new MusterContracts(household), new MusterPortfolio(household));
+			new MusterContracts(household), new MusterPortfolio(household), new MusterEvaluations(household));
 	}
 
 	@Override

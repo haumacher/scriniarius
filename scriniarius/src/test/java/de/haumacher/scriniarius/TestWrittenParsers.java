@@ -355,6 +355,9 @@ public class TestWrittenParsers extends BasicTestCase {
 		TLObject parser = written(document, ArtificialBank.answer());
 		assertNull(progress(_ben, document));
 		assertNull(english(_ben, "d -> scriniariusParserResult($d)", document));
+		assertNull(english(_ben, "p -> scriniariusParserChecks($p)", parser));
+		assertEquals(List.of(), eval(_ben, "scriniariusParsers()"));
+		assertTrue(failure(() -> change(_ben, "d -> scriniariusWithdrawParser($d)", document)).contains("ERROR_NO_WRITE_ACCESS"));
 		assertNull(english(_anna, "d -> p -> scriniariusParserResult($d, $p)", document, parser));
 
 		assertEquals(List.of(), eval(_anna, "scriniariusParsers()"));

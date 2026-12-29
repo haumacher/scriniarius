@@ -155,6 +155,7 @@ final class Evaluations {
 		 *
 		 * <p>
 		 * The statements tell it, or a later booking. What is kept by hand is taken for complete once the year is over.
+		 * In a year that began after the last known day, only such balances run on, so no day is told.
 		 * </p>
 		 */
 		LocalDate until(int year, LocalDate today) {
@@ -164,7 +165,7 @@ final class Evaluations {
 			}
 			LocalDate last = totals.entries().map(Entry::day).filter(day -> day.getYear() == year).max(Comparator.naturalOrder()).orElse(null);
 			LocalDate result = last == null || known != null && known.isAfter(last) ? known : last;
-			return result == null || result.isBefore(end) ? result : null;
+			return result != null && result.getYear() == year && result.isBefore(end) ? result : null;
 		}
 
 	}

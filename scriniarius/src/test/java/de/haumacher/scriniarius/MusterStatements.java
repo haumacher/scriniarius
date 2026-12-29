@@ -17,7 +17,7 @@ import java.util.Map;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 
 /**
- * The bank documents of the invented Muster household, phases 2 to 5: what is on its accounts, and the statements and exports that
+ * The bank documents of the invented Muster household, phases 2 to 6: what is on its accounts, and the statements and exports that
  * state it.
  *
  * <p>
@@ -277,6 +277,27 @@ final class MusterStatements {
 		groceries("2026-06-19", -8240),
 		salary("2026-06-29", "Juni 2026"));
 
+	/* More goes out than comes in: the holidays, and the first of what a friend pays back. */
+	private static final Statement JULY_2026 = JUNE_2026.next(LocalDate.of(2026, 7, 31),
+		loan("2026-07-01", "Juli 2026"),
+		groceries("2026-07-03", -7115),
+		newElectricity("2026-07-07", "Juli 2026"),
+		insurance("2026-07-10", "WG 204, ZZ 333", -16300),
+		transfer("2026-07-13", "Ferienhaus Musterstrand", "Buchung 25.07. bis 08.08.2026", -148000),
+		garage("2026-07-15", "Juli 2026"),
+		line("2026-07-20", "Gutschrift", "Toni Beispiel", "Erste Rate vom Umzug, danke", 20000),
+		groceries("2026-07-24", -8390),
+		salary("2026-07-30", "Juli 2026"));
+
+	private static final Statement AUGUST_2026 = JULY_2026.next(LocalDate.of(2026, 8, 31),
+		loan("2026-08-03", "August 2026"),
+		newElectricity("2026-08-07", "August 2026"),
+		insurance("2026-08-10", "WG 204, ZZ 333", -16300),
+		groceries("2026-08-14", -6840),
+		garage("2026-08-17", "August 2026"),
+		groceries("2026-08-21", -9015),
+		salary("2026-08-28", "August 2026"));
+
 	private static final Statement CLUB_JANUARY = new Statement(LocalDate.of(2025, 1, 1), LocalDate.of(2025, 1, 31), 50000, List.of(
 		line("2025-01-08", "Gutschrift", "Petra Beispiel", "Mitgliedsbeitrag 2025", 6000),
 		line("2025-01-15", "Lastschrift", "Sporthalle Musterstadt", "Hallenmiete Januar 2025", -8500),
@@ -290,7 +311,7 @@ final class MusterStatements {
 		// No instances.
 	}
 
-	/** Adds the documents of phase 2, and the statements of phases 3 to 5. */
+	/** Adds the documents of phase 2, and the statements of phases 3 to 6. */
 	static void add(Map<String, byte[]> files) {
 		files.put(FOLDER + "girokonto-2024-12.pdf", statement(FAMILY, DECEMBER, DECEMBER.closing()));
 		files.put(FOLDER + "girokonto-2025-01.pdf", statement(FAMILY, JANUARY, JANUARY.closing()));
@@ -308,6 +329,9 @@ final class MusterStatements {
 		}
 		for (Statement statement : List.of(MAY_2026, JUNE_2026)) {
 			files.put("5-depot/girokonto-" + YearMonth.from(statement.to()) + ".pdf", statement(FAMILY, statement, statement.closing()));
+		}
+		for (Statement statement : List.of(JULY_2026, AUGUST_2026)) {
+			files.put("6-auswertungen/girokonto-" + YearMonth.from(statement.to()) + ".pdf", statement(FAMILY, statement, statement.closing()));
 		}
 	}
 

@@ -13,8 +13,8 @@ import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import de.haumacher.scriniarius.MusterFiles.Company;
 
 /**
- * The letters about contracts of the invented Muster household, phase 4: insurance policies, changes, bills with advance
- * payments, and the statements of the loan.
+ * The letters of the invented Muster household: those about contracts of phase 4 (insurance policies, changes, bills with advance payments, the statements of the loan) and the
+ * one of the school of phase 6.
  */
 final class MusterLetters {
 
@@ -37,11 +37,14 @@ final class MusterLetters {
 		// Values only.
 	}
 
+	private static final Company SCHOOL = new Company("Musterschule Musterstadt", "Gesamtschule der Stadt", "Schulstraße 4",
+		"00000 Musterstadt", null, new Color(0x8A, 0x4B, 0x14));
+
 	private MusterLetters() {
 		// No instances.
 	}
 
-	/** Adds the letters of phase 4. */
+	/** Adds the letters of phase 4, and the one of phase 6. */
 	static void add(Map<String, byte[]> files) {
 		policy(files, "ZZ 333", "Zahnzusatzversicherung", "Versichert: Lina Muster", "Monatlicher Beitrag", 6000, "danach jeden Monat");
 		policy(files, "WG 204", "Wohngebäudeversicherung", "Versichert: Einfamilienhaus, Musterweg 7, 00000 Musterstadt", "Monatlicher Beitrag", 10000,
@@ -82,6 +85,11 @@ final class MusterLetters {
 			amount("abzüglich Abschläge 95,00 € + 102,00 € + 102,00 €", -29900),
 			total("Ihr Guthaben", 2400),
 			text("Das Guthaben überweisen wir am 28.04.2026 auf Ihr Konto."))));
+
+		files.put("6-auswertungen/2026-08-19-Elternbrief.pdf", letter(SCHOOL, LocalDate.of(2026, 8, 19), "Klasse", "7b", "Beginn des Schuljahrs 2026/27", List.of(
+			text("Liebe Eltern von Lina,"),
+			text("der Unterricht beginnt am 31.08.2026 um 8:00 Uhr. Der Stundenplan hängt in der Eingangshalle."),
+			text("Der erste Elternabend der Klasse 7b ist am 15.09.2026 um 19:30 Uhr."))));
 	}
 
 	private static void policy(Map<String, byte[]> files, String number, String title, String insured, String premium, long cents, String later) {

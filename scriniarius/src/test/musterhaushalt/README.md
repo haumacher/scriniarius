@@ -15,8 +15,10 @@ Prüfziffern, ihre Bankleitzahlen (`9990 …`) sind erfunden. Nur eine wirkliche
 | `3-zuordnung` | Zahlungen zuordnen, Rechnungen und ihre Zahlungen, Bargeld: [ablauf.md](3-zuordnung/ablauf.md) |
 | `4-vertraege` | Verträge, Sammelzahlungen, Jahresrechnungen, Darlehen, Termine: [ablauf.md](4-vertraege/ablauf.md) |
 | `5-depot` | Wertpapiere: Käufe, Verkäufe, Dividende, Split, der Gewinn jedes Jahres: [ablauf.md](5-depot/ablauf.md) |
+| `6-auswertungen` | Was jede Akte in jedem Jahr gekostet hat, ein Steuerjahr, verliehenes Geld: [ablauf.md](6-auswertungen/ablauf.md) |
 
 Jeder Ordner fängt dort an, wo der vorige aufgehört hat. Am Ende seines Ablaufs steht der Endstand.
+Der von `6-auswertungen` ist das fertige Archiv der Familie, siehe [Was wo ist](#was-wo-ist).
 
 ## Nachspielen
 
@@ -24,12 +26,35 @@ Jeder Ordner fängt dort an, wo der vorige aufgehört hat. Am Ende seines Ablauf
    den Ordner bei beendeter Anwendung beiseitelegen, nicht löschen.
 2. Als `root` anmelden und unter dem Namen oben rechts *Sprache* auf *Deutsch* stellen.
 3. `1-konten/ablauf.md` von oben nach unten durchgehen, dann `2-bankdokumente/ablauf.md`, `3-zuordnung/ablauf.md`,
-   `4-vertraege/ablauf.md` und `5-depot/ablauf.md`. Die Dateien zum Hochladen liegen daneben.
+   `4-vertraege/ablauf.md`, `5-depot/ablauf.md` und `6-auswertungen/ablauf.md`. Die Dateien zum Hochladen liegen daneben.
 
 Ein Sprachmodell ist nicht nötig. Ist keines eingerichtet, bleiben die Dokumente *Ausstehend*, und ihr Titel ist der Name
 der Datei ohne Datum, zum Beispiel „Rechnung-Dachdecker“. Mit einem Sprachmodell bekommen sie nach kurzer Zeit einen
 anderen Titel, eine Art und einen Korrespondenten. Die Zahlungen und Beträge sind in beiden Fällen gleich. Bekannte
-Kontoauszüge und alles zum Depot liest immer ein Parser.
+Kontoauszüge und alles zum Depot liest immer ein Parser. Nur die Frage an Albert in 6.8 braucht ein Sprachmodell.
+
+## Was wo ist
+
+Für alle, die sich das fertige Archiv ansehen wollen. Als `anna` anmelden, Bereich „Familie Muster“, Seite *Akten*:
+
+| Was | Wo |
+| --- | --- |
+| Was das Haus in jedem Jahr gekostet hat, mit dem Stand des Darlehens | „Haus“, *Auswertung*. Ein Klick auf eine Zahl zeigt die Zahlungen. |
+| Eigene Zahlungen und Unterakten in einer Auswertung | „Haus“ / „Reparaturen“, *Auswertung* |
+| Was die Familie am Ende jedes Jahres hatte | „Vermögen“ |
+| Ein Bankkonto mit 21 Auszügen | „Vermögen“ / „Familienkonto“ |
+| Eine aufgeteilte Zahlung | „Haus“ / „Reparaturen“, 05.10.2024, Baumarkt |
+| Eine Rechnung in zwei Akten, bezahlt | „Haus“ / „Dach“ oder „Garten“, *Dokumente*, „Rechnung-D-2025-052“ |
+| Eine unbezahlte Rechnung | „Haus“ / „Reparaturen“, *Dokumente*, „Rechnung-E-2025-311“ |
+| Verträge, einer davon beendet | „Haus“ / „Strom“ |
+| Eine Abbuchung für mehrere Verträge | „Versicherungen“ und die Zahlungen vom 10. jedes Monats in „Familienkonto“ |
+| Ein Darlehen mit gebuchten und berechneten Zinsen | „Haus“ / „Beispielbank Baufinanzierung 990088“ und darunter „Zinsen“ |
+| Gewinn und Rendite von Wertpapieren | „Depot“, *Gewinn*. Die verkauften Aktien zeigt *Geschlossene anzeigen* über dem Baum. |
+| Zahlungen, die für die Steuer noch in einer zweiten Akte liegen | „Steuerjahr 2025“ |
+| Verliehenes Geld | „Vermögen“ / „Geliehen an Toni“ |
+| Erwartete Zahlungen | Seite *Termine* |
+| Ein Dokument, das Scriniarius nicht lesen kann | Seite *Offene Punkte* |
+| Ein Bereich ohne Konten | Bereich „Lina Muster“ |
 
 ## Die Familie
 
@@ -40,12 +65,14 @@ Anschrift: Musterweg 7, 00000 Musterstadt
 | Anna Muster | führt die Konten der Familie, Mitglied im Verein | `anna` |
 | Jonas Muster | ihr Mann | keine |
 | Lina Muster | die Tochter | keine |
+| Toni Beispiel | ein Freund, hat sich 500,00 geliehen | keine |
 | Petra Beispiel | Kassenwartin des Vereins, gehört nicht zur Familie | `petra` |
 
 | Bereich | Mitglieder |
 | --- | --- |
 | Familie Muster | Anna |
 | Verein Muster | Anna, Petra |
+| Lina Muster, seit `6-auswertungen` | Anna |
 
 ## Bankkonten
 
@@ -80,6 +107,8 @@ Das Depot der Familie bei der Beispielbank hat die Nummer 9990020050.
 | ACME AG | 20 Aktien der Familie, siehe [Das Depot](#das-depot) | |
 | Sporthalle Musterstadt | Halle des Vereins | |
 | Fahrradladen Musterrad | Einkauf vom Sparkonto | |
+| Ferienhaus Musterstrand | Urlaub im Sommer 2026 | |
+| Musterschule Musterstadt | Linas Schule | |
 
 ## Die Kontoauszüge
 
@@ -91,7 +120,7 @@ Die Sparbank Nordlicht steht für eine Bank, die Scriniarius nicht kennt.
 
 ## Die Verträge
 
-Alle Beträge in EUR. Die Zahlungen beginnen im Dezember 2024 und gehen bis Juni 2026.
+Alle Beträge in EUR. Die Zahlungen beginnen im Dezember 2024 und gehen bis August 2026.
 
 | Vertrag | Beträge | Fällig |
 | --- | --- | --- |
@@ -168,12 +197,6 @@ Rendite = Gewinn ÷ eingesetztes Geld. Eingesetzt sind der Wert am Anfang und je
 0,00. ACME AG bis zum Verkauf, 1.190,10 − 1.120,00 = 70,10. Zusammen sind das 729,20: 270,00 und 285,20 aus den Verkäufen, 24,00 Dividende
 und 150,00, die 9 Anteile World ETF jetzt mehr wert sind, als sie gekostet haben. Ab 2027 fehlt der Kurs vom Ende des Jahres 2026, siehe
 [Endstand](5-depot/ablauf.md#endstand).
-
-## Für die nächsten Ordner
-
-Unbezahlt ist noch die Rechnung E-2025-311 von Elektro Musterstrom über 89,25.
-
-Der Auszug für Juli 2026 beginnt mit 22.036,69.
 
 ## Die Dokumente
 

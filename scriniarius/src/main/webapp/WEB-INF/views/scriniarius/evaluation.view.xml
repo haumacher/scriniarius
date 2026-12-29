@@ -264,34 +264,38 @@
 							<options>$years.map(year -> $year['title'])</options>
 						</value-input>
 					</inset>
-					<object-list element-channel="entry"
-						gap="compact"
-						inputs="flowEntries"
-						items="$flowEntries"
+					<visible-if expr="!$flows.isEmpty()"
+						input="flows"
 					>
-						<item>
-							<view-ref view="scriniarius/evaluation-entry.view.xml">
-								<bind channel="entry"
-									to="entry"
-								/>
-							</view-ref>
-						</item>
-						<empty-text>
-							<en>No payments in this year.</en>
-							<de>Keine Zahlungen in diesem Jahr.</de>
-						</empty-text>
-						<on-activate class="com.top_logic.layout.view.command.GenericViewCommand">
-							<label>
-								<en>Show payments</en>
-								<de>Zahlungen anzeigen</de>
-							</label>
-							<execute-script function="$element['cell']">
-								<with-result>
-									<write-channel name="openedNumber"/>
-								</with-result>
-							</execute-script>
-						</on-activate>
-					</object-list>
+						<object-list element-channel="entry"
+							gap="compact"
+							inputs="flowEntries"
+							items="$flowEntries"
+						>
+							<item>
+								<view-ref view="scriniarius/evaluation-entry.view.xml">
+									<bind channel="entry"
+										to="entry"
+									/>
+								</view-ref>
+							</item>
+							<empty-text>
+								<en>No payments in this year.</en>
+								<de>Keine Zahlungen in diesem Jahr.</de>
+							</empty-text>
+							<on-activate class="com.top_logic.layout.view.command.GenericViewCommand">
+								<label>
+									<en>Show payments</en>
+									<de>Zahlungen anzeigen</de>
+								</label>
+								<execute-script function="$element['cell']">
+									<with-result>
+										<write-channel name="openedNumber"/>
+									</with-result>
+								</execute-script>
+							</on-activate>
+						</object-list>
+					</visible-if>
 					<visible-if expr="!$balanceEntries.isEmpty()"
 						input="balanceEntries"
 					>

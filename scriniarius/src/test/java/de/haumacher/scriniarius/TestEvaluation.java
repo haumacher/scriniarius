@@ -7,6 +7,7 @@ import static de.haumacher.scriniarius.BankSamples.*;
 import static de.haumacher.scriniarius.FilingFixture.*;
 import static de.haumacher.scriniarius.PortfolioSamples.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -323,6 +324,18 @@ public class TestEvaluation extends BasicTestCase {
 		assertTrue(rows(german(_anna, "d -> scriniariusEvaluation($d)", dossier("Money"))).contains("Unerklärt: 250.00 - (Auszug fehlt)"));
 		add(_anna, _area, statement("01.02.", "28.02.", "900", line("03.02.", "Power", "February", "-250")));
 		assertFalse(rows("Money"), rows("Money").contains("unexplained"));
+	}
+
+	/** What was lent runs on into years no statement tells of yet. Their column does not name the last day of an earlier one. */
+	public void testBalanceAfterLastStatement() {
+		dossiers(_area, List.of("Money / Bank", "Money / Lent"));
+		change(_anna, "d -> iban -> scriniariusAddAccount($d, 'EUR', true, [], $iban)", dossier("Money / Bank"), IBAN);
+		change(_anna, "d -> scriniariusAddAccount($d, 'EUR', true, [])", dossier("Money / Lent"));
+		int now = LocalDate.now().getYear();
+		add(_anna, _area, statement("01.01." + (now - 1), "31.03." + (now - 1), "1000", line("03.01." + (now - 1), "Friend", "Moving", "-100")));
+		change(_anna, "p -> d -> scriniariusAssignPayment($p, $d.get(`scriniarius:Dossier#account`))", eval(root(), "all(`scriniarius:Payment`).singleElement()"), dossier("Money / Lent"));
+		assertEquals("balance Bank: - 900.00 1000.00\nbalance Lent: 100.00 100.00 -", rows("Money"));
+		assertEquals(now + ", " + (now - 1) + " until " + (now - 1) + "-03-31, " + (now - 2), years("Money"));
 	}
 
 	/** Securities with a known price only, and with the reason otherwise. */

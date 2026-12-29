@@ -7,12 +7,19 @@ import static de.haumacher.scriniarius.BankSamples.*;
 import static de.haumacher.scriniarius.FilingFixture.*;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import junit.framework.Test;
 
@@ -30,6 +37,11 @@ import com.top_logic.model.TLObject;
 import com.top_logic.util.TLContext;
 import com.top_logic.util.TLContextManager;
 
+import de.haumacher.scriniarius.bank.parser.ArtificialAccountCsv;
+import de.haumacher.scriniarius.bank.parser.ArtificialBankStatement;
+import de.haumacher.scriniarius.bank.parser.ArtificialBuySettlement;
+import de.haumacher.scriniarius.bank.parser.ArtificialDepotLetters;
+import de.haumacher.scriniarius.bank.parser.ArtificialHoldings;
 import de.haumacher.scriniarius.bank.parser.ArtificialPayPalCsv;
 import de.haumacher.scriniarius.filing.ReadingService;
 
@@ -147,6 +159,38 @@ public class TestBankReading extends BasicTestCase {
 		startReading();
 		await("The numbers are read.", () -> Boolean.TRUE.equals(value(document, "numbersRead")));
 		assertEquals(List.of(), _asked);
+	}
+
+	/** A document of each parser the application comes with: none of them is a question to the language model. A new parser needs a document here. */
+	public void testEveryParser() throws Exception {
+		Map<String, byte[]> files = new TreeMap<>(Map.of(
+			"ING/Bestandsdetails", ArtificialHoldings.SINGLE.toPdf(),
+			"ING/Bestandsveraenderung", ArtificialDepotLetters.transferIn("1", "5 Stück", "05.03.2031"),
+			"ING/Depotbewertung", ArtificialDepotLetters.valuation("1.000,00", ArtificialDepotLetters.WITH_COST),
+			"ING/Ertragsabrechnung", ArtificialDepotLetters.olderDividend("BLZ"),
+			"ING/Jahresdepotauszug", ArtificialDepotLetters.olderStatement("1,25"),
+			"ING/Kontoauszug", ArtificialBankStatement.FIRST.toPdf(),
+			"ING/Kostenaufstellung", ArtificialDepotLetters.costReport("30,00 EUR"),
+			"ING/Orderstreichung", ArtificialDepotLetters.orderLetter("Ihre Order vom 16.02.2031 wurde gelöscht."),
+			"ING/Umsatzanzeige", ArtificialAccountCsv.EXPORT.toBytes(),
+			"ING/Wertpapierabrechnung", ArtificialBuySettlement.SINGLE_ORDER.toPdf()));
+		files.put("PayPal/Aktivitaeten", ArtificialPayPalCsv.EXPORT.toBytes());
+		Path directory = Path.of("src/main/webapp/WEB-INF/parsers");
+		try (Stream<Path> scripts = Files.walk(directory)) {
+			assertEquals(files.keySet(), scripts.map(script -> directory.relativize(script).toString().replace('\\', '/')).filter(name -> name.endsWith(".tlscript"))
+				.map(name -> name.substring(0, name.length() - ".tlscript".length())).collect(Collectors.toCollection(TreeSet::new)));
+		}
+		Map<String, TLObject> documents = new TreeMap<>();
+		files.forEach((type, content) -> {
+			boolean isPdf = new String(content, 0, 4, StandardCharsets.ISO_8859_1).equals("%PDF");
+			documents.put(type, upload(BinaryDataFactory.createBinaryData(content, isPdf ? "application/pdf" : "text/csv", type.replace('/', '-') + (isPdf ? ".pdf" : ".csv")), null));
+		});
+		read();
+		documents.forEach((type, document) -> {
+			assertFalse(type, "pending".equals(filing(document)));
+			assertEquals(type.replace('/', ':'), eval(root(), "d -> $d.get(`scriniarius:Document#bankDocument`).get(`scriniarius:BankDocument#documentType`)", document));
+		});
+		assertEquals("The language model is not asked.", List.of(), _asked);
 	}
 
 	/** What waits is booked and filed with the account, what comes later goes there without a question. */

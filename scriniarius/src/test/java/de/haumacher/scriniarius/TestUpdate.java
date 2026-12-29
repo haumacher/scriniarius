@@ -42,7 +42,10 @@ public class TestUpdate extends TestCase {
 
 	private static final String USER = "user";
 
-	/** The first start runs the migrations and the upgrade of the model and keeps what is there, the second one has nothing to do. */
+	/**
+	 * The first start runs the migrations and the upgrade of the model and keeps what is there, the second one has nothing to do. Nobody is asked anything about accounts
+	 * and payments in an archive that has none, and nothing is made for them.
+	 */
 	public void testFromOldestVersion() throws Exception {
 		FileUtilities.deleteR(DIRECTORY.toFile());
 		Files.createDirectories(DIRECTORY);
@@ -60,6 +63,10 @@ public class TestUpdate extends TestCase {
 			Area: Archiv
 			Area: Company
 			Area: Household
+			Accounts of Archiv: 0 open, 0 expected, 0 dossiers, 0 invoices
+			Accounts of Company: 0 open, 0 expected, 0 dossiers, 0 invoices
+			Accounts of Household: 0 open, 0 expected, 0 dossiers, 0 invoices
+			New: 0
 			""", content);
 		List<String> newModel = model();
 		assertFalse(oldModel.equals(newModel));
