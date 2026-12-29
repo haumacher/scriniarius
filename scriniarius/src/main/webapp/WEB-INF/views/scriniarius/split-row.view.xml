@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	A row of the dialog split-payment.view.xml: the one with the number in the "id" channel. What is entered here is
+	written into the list of all rows in the "rows" channel at once, so that the dialog knows what is left.
+-->
+<view>
+	<channels>
+		<channel name="id"/>
+		<channel name="rows"/>
+		<channel name="total"/>
+		<channel name="choices"/>
+		<derived-channel name="dossier"
+			expr="$rows.filter(row -> $row['id'] == $id).firstElement()['dossier']"
+			inputs="rows, id"
+			reverse="scriniariusSplitChange($rows, $id, 'dossier', $value)"
+		/>
+		<derived-channel name="amount"
+			expr="$rows.filter(row -> $row['id'] == $id).firstElement()['amount']"
+			inputs="rows, id"
+			reverse="scriniariusSplitChange($rows, $id, 'amount', $value)"
+		/>
+	</channels>
+	<!-- The widths are those of the headings in split-payment.view.xml. -->
+	<columns
+		breakpoint="16rem"
+		gap="compact"
+	>
+		<column weight="6">
+			<value-input
+				label-position="hide-label"
+				type="scriniarius:Dossier"
+				value="dossier"
+			>
+				<label>
+					<en>Account</en>
+					<de>Konto</de>
+				</label>
+				<placeholder>
+					<en>Account</en>
+					<de>Konto</de>
+				</placeholder>
+				<inputs>
+					<input channel="choices"/>
+				</inputs>
+				<options>$choices</options>
+			</value-input>
+		</column>
+		<column weight="4">
+			<value-input
+				label-position="hide-label"
+				type="tl.core:Double"
+				value="amount"
+			>
+				<label>
+					<en>Amount</en>
+					<de>Betrag</de>
+				</label>
+				<placeholder>
+					<en>Amount</en>
+					<de>Betrag</de>
+				</placeholder>
+				<annotations>
+					<format>
+						<decimal pattern="#,##0.00"/>
+					</format>
+				</annotations>
+			</value-input>
+		</column>
+		<column>
+			<button appearance="ghost">
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					display="icon-only"
+					image="css:bi bi-x-lg"
+					inputs="rows, id, total"
+				>
+					<label>
+						<en>Remove row</en>
+						<de>Zeile entfernen</de>
+					</label>
+					<executability>
+						<disabled-if expr="if($rows.size() &lt; 2, #('This is the only row.'@en, 'Das ist die einzige Zeile.'@de), null)"/>
+					</executability>
+					<execute-script function="scriniariusSplitRemove($rows, $id, $total)">
+						<with-result>
+							<write-channel name="rows"/>
+						</with-result>
+					</execute-script>
+				</action>
+			</button>
+		</column>
+	</columns>
+</view>

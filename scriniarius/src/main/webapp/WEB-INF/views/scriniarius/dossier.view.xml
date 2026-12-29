@@ -1,9 +1,41 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
-<!-- The dialog showing the properties of the dossier in the "model" channel, where they are edited. -->
+<!--
+	The dialog showing the properties of the dossier in the "model" channel, where they are edited.
+
+	The box "With account" gives the dossier an account or takes it away when the form is saved. Taking it away asks before,
+	as deleting the dossier does. The settings of an account that is there are fields of the form, those of a new one are not
+	(account-settings.view.xml).
+-->
 <view>
 	<channels>
 		<channel name="model"/>
+		<channel name="editing"/>
+		<derived-channel name="account"
+			expr="$model.get(`scriniarius:Dossier#account`)"
+			inputs="model"
+			observed-types="scriniarius:Dossier, scriniarius:Account"
+		/>
+		<channel name="withAccount"
+			init="$account != null"
+			inputs="account, editing"
+		/>
+		<!-- Which settings are shown: those of the account that is there, or those of one to be created. -->
+		<derived-channel name="settings"
+			expr="if($withAccount != true, 'none', if($account == null, 'new', 'existing'))"
+			inputs="withAccount, account"
+		/>
+		<channel name="currency"
+			init="'EUR'"
+		/>
+		<channel name="hasBalance"
+			init="false"
+		/>
+		<channel name="holders"/>
+		<derived-channel name="area"
+			expr="$model.get(`scriniarius:Dossier#area`)"
+			inputs="model"
+		/>
 	</channels>
 	<window width="720px">
 		<title>
@@ -11,9 +43,28 @@
 			<de>Akte</de>
 		</title>
 		<form
+			editMode="editing"
 			input="model"
 			with-inset="true"
 		>
+			<save-action>
+				<confirm
+					expr="if($account != null and $withAccount != true, scriniariusDeleteQuestion($account), null)"
+					inputs="account, withAccount"
+				/>
+				<with-transaction>
+					<commitMessage>
+						<en>Changed a dossier.</en>
+						<de>Akte geändert.</de>
+					</commitMessage>
+					<store-form-state/>
+					<execute-script
+						function="scriniariusSetAccount($dossier, $withAccount, $currency, $hasBalance, $holders)"
+						inputs="model as dossier, withAccount, currency, hasBalance, holders"
+					/>
+				</with-transaction>
+				<leave-edit-mode/>
+			</save-action>
 			<field attribute="name"/>
 			<field attribute="icon"/>
 			<field attribute="parent"/>
@@ -22,6 +73,44 @@
 			<field attribute="until"/>
 			<field attribute="marks"/>
 			<field attribute="closed"/>
+			<value-input
+				type="tl.core:Boolean"
+				value="withAccount"
+			>
+				<label>
+					<en>With account</en>
+					<de>Mit Konto</de>
+				</label>
+			</value-input>
+			<switch input="settings">
+				<case test="$settings == 'existing'">
+					<object-fields attribute="account">
+						<field attribute="currency"/>
+						<field attribute="hasBalance"/>
+						<field attribute="holders"/>
+					</object-fields>
+				</case>
+				<case test="$settings == 'new'">
+					<view-ref view="scriniarius/account-settings.view.xml">
+						<bind
+							channel="area"
+							to="area"
+						/>
+						<bind
+							channel="currency"
+							to="currency"
+						/>
+						<bind
+							channel="hasBalance"
+							to="hasBalance"
+						/>
+						<bind
+							channel="holders"
+							to="holders"
+						/>
+					</view-ref>
+				</case>
+			</switch>
 		</form>
 		<actions>
 			<button>

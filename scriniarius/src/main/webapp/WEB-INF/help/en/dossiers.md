@@ -39,6 +39,9 @@ documents go along. The dossiers are always sorted by name.
 With *Icon* you give the dossier a sign of its own, such as a lightning bolt for the electricity. It stands before the name in
 the tree. Without an icon, the tree shows a folder.
 
+With *With account*, the dossier also keeps payments, such as what the repairs of the house have cost. Selecting it then shows its payments
+first; *Documents* above the list leads to the documents. See [Accounts and payments](doc:accounts).
+
 ## Closing a dossier
 
 When a matter is settled, tick *Closed* with *Edit dossier*. Once you select another one, the dossier disappears from
@@ -91,7 +94,8 @@ the files of all documents of the dossier, those of the sub-dossiers included.
 ## Deleting a dossier
 
 Choose *Delete dossier* in the menu *More* above the documents. You are asked first and see how many
-documents leave the dossier and how many of them go to the inbox. The documents are kept: one that is in no other dossier is in the inbox again. A dossier with sub-dossiers cannot be
+documents leave the dossier and how many of them go to the inbox. The documents are kept: one that is in no other dossier is in the inbox again. If the
+dossier has an [account](doc:accounts#deleting), you also see how many payments are open afterwards. A dossier with sub-dossiers cannot be
 deleted; delete or move those first. The dossier itself cannot be restored, unlike a [document](doc:documents#restoring).
 
 ## In the file manager

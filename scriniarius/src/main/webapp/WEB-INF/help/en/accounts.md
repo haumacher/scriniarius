@@ -1,0 +1,88 @@
+---
+description: Accounts and payments of dossiers - giving a dossier an account, entering a payment, assigning it to an account, splitting it over several, open payments, the invoice of a payment, and deleting payments and accounts.
+order: 45
+---
+
+# Accounts and payments
+
+A dossier can have an account. It then keeps what was paid beside its documents: what the repairs of the house have cost, or what
+is on the current account. A dossier without an account stays as it is.
+
+A payment has two sides: where the money comes from, and what it is for. You pay 80 € at the DIY store: "Current account" has 80 €
+less, "Repairs" has 80 € more.
+
+## Giving a dossier an account
+
+Tick *With account* when you create a [dossier](doc:dossiers#creating-a-dossier). For one you have, choose *Edit dossier* in the menu
+*More*, press *Edit*, tick it and press *Save*.
+
+- *Currency* is a code such as EUR. A payment stays within one currency.
+- *Has a balance* is for a bank account or cash: the money you have. Leave it empty for an account that collects what something
+  costs, such as "Repairs".
+- *Holders* are the persons the account belongs to.
+
+In the tree, the currency after the name shows that a dossier has an account.
+
+## The payments of a dossier
+
+Select a dossier with an account, and you see its *Payments*, the last one first. *Documents* above the list shows the documents. The
+balance in each line is that of the account after the payment. *Other accounts* are the other side of the payment; click one to go there.
+
+A double-click on a payment opens it. So does the arrow at the end of its row. On a phone, tap it. With *Edit* you correct the values.
+
+## Entering a payment
+
+1. Select the dossier and press *Enter payment*.
+2. Choose *Spent* or *Received* and enter the *Amount*, always without a sign.
+3. *Bank account or cash* says where the money comes from or where it goes. *What for* is the account the payment is for. If you do not
+   know it yet, leave it empty.
+4. Choose the *Invoice* if you have it. The list offers the documents of the dossiers you chose and those added within the last twelve
+   months.
+5. Press *Enter*.
+
+## Open payments
+
+A payment is *Open* as long as a part of it is not assigned. The list of the bank account marks it.
+
+Select one or several payments, press *Assign to an account* and choose the account. With the mouse, drag them onto the dossier in the
+tree instead. *Remove assignment* makes them open again.
+
+On the page of the account a payment is assigned to, both commands change only the part that is on it. On the page of the bank account,
+they change the whole payment. If it is split, you are asked first.
+
+## Splitting a payment
+
+One payment is often for several things: 50 € of the 80 € for the repairs, 30 € for the garden chair.
+
+1. Select the payment and press *Split*. The first row holds the whole amount.
+2. Enter the amount of the first account and leave the field. *Left to assign* shows what is missing.
+3. Press *Row*. The new row holds what is left. Choose its account.
+4. Press *Apply*. This is possible only when nothing is left.
+
+On "Repairs", the payment now shows 50.00, *of 80.00*. On the bank account it stays one line.
+
+*Split* changes the parts later, too. Remove rows until one is left, and the payment is not split any more.
+
+If you change the amount of a split payment, its parts stay as they are. The difference is open until you split it again.
+
+## The invoice
+
+An open payment links to its *Invoice*, and the document shows with *Paid by* the payments it belongs to. You choose the invoice with
+*Edit* at the payment.
+
+## A payment in further dossiers
+
+A payment can also be in a dossier without its amount counting there, such as the tax year. Drag it onto a dossier that has no account,
+or choose *Further dossiers* with *Edit*. The dossier lists it with its whole amount.
+
+## Dividing an account
+
+If "Repairs" gets too long, create the sub-dossiers "Roof" and "Heating" with an account each. Select the payments in "Repairs" and assign
+them to one of the two. Their invoices stay linked.
+
+## Deleting
+
+*Delete payment* in the menu *More* of an open payment deletes it on all its accounts. You are asked first; it cannot be restored.
+
+To take the account from a dossier, clear *With account*. Before, you see how many payments are open afterwards. The payments stay on
+their other accounts. The same happens when you [delete the dossier](doc:dossiers#deleting-a-dossier).

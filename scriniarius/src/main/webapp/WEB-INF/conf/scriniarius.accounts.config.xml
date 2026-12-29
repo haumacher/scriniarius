@@ -158,7 +158,8 @@
   if($from == null, throw(#('Choose the account the money leaves.'@en, 'Wählen Sie das Konto, das das Geld verlässt.'@de)));
   if($amount == null || scriniariusSumOfAmounts([$amount]) == 0, throw(#('Enter an amount.'@en, 'Geben Sie einen Betrag ein.'@de)));
   payment = new(`scriniarius:Payment`);
-  $payment.set(`scriniarius:Payment#area`, $from.get(`scriniarius:Account#area`));
+  /* An account created in the same change gets its area with the commit only. */
+  $payment.set(`scriniarius:Payment#area`, $from.container().get(`scriniarius:Dossier#area`));
   $payment.set(`scriniarius:Payment#date`, $date);
   $payment.set(`scriniarius:Payment#payee`, $payee);
   $payment.set(`scriniarius:Payment#purpose`, $purpose);
@@ -310,7 +311,7 @@
   switch {
     $account == null: #('Choose an account.'@en, 'Wählen Sie ein Konto.'@de);
     !canWrite($payment): #('You may not change the payment.'@en, 'Sie dürfen die Zahlung nicht ändern.'@de);
-    $payment.get(`scriniarius:Payment#area`) != $account.get(`scriniarius:Account#area`): #('The account belongs to another area.'@en, 'Das Konto gehört zu einem anderen Bereich.'@de);
+    $payment.get(`scriniarius:Payment#area`) != $account.container().get(`scriniarius:Dossier#area`): #('The account belongs to another area.'@en, 'Das Konto gehört zu einem anderen Bereich.'@de);
     $on(false).containsElement($account): #('The money of the payment comes from this account.'@en, 'Das Geld der Zahlung kommt von diesem Konto.'@de);
     $leaving != null && !$on(true).containsElement($leaving): #('The payment is not assigned to the account "{0}".'@en, 'Die Zahlung ist dem Konto „{0}“ nicht zugeordnet.'@de).fill($leaving);
     default: null;
@@ -456,11 +457,7 @@
     if($refusal != null, throw($refusal));
     if($part["amount"] == null || $part["amount"] == 0, throw(#('Enter an amount for the account "{0}".'@en, 'Geben Sie einen Betrag für das Konto „{0}“ ein.'@de).fill($part["account"])));
   });
-  postings = $payment.get(`scriniarius:Payment#postings`);
-  source = $postings.filter(p -> !$p.get(`scriniarius:Posting#assigned`));
-  total = if($source.isEmpty(),
-    scriniariusSumOfAmounts($postings.map(p -> $p.get(`scriniarius:Posting#amount`))),
-    -scriniariusSumOfAmounts($source.map(p -> $p.get(`scriniarius:Posting#amount`))));
+  total = scriniariusPaymentTotal($payment);
   sum = scriniariusSumOfAmounts($parts.map(part -> $part["amount"]));
   difference = scriniariusSumOfAmounts([$total, -$sum]);
   if($difference != 0, {

@@ -29,6 +29,7 @@ Bleibt ein Dokument im Eingang liegen, braucht es Sie: siehe [Ablage](doc:filing
 | wissen, was die Ablage tut, und ihr nachhelfen | [Ablage](doc:filing) |
 | ein Dokument wiederfinden | [Suche](doc:documents) |
 | zusammenhalten, was zusammengehört, oder es weitergeben | [Akten](doc:dossiers) |
+| wissen, was etwas gekostet hat oder was auf dem Bankkonto ist | [Konten und Zahlungen](doc:accounts) |
 | etwas getrennt halten, etwa Familie und Firma | [Bereiche](doc:areas) |
 | keine Zahlung und keine Kündigungsfrist versäumen | [Termine](doc:dates) |
 | Absender und Schlagwörter in Ordnung bringen | [Korrespondenten](doc:correspondents), [Schlagwörter](doc:tags) |

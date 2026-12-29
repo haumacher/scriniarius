@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The payment in the "payment" channel: its values in a form, the accounts it is booked on, its invoice and the dossiers
+	it belongs to, with the commands for it. The "dossier" channel holds the dossier it was opened in.
+
+	The amount is that of the payment, without a sign. It is not an attribute: saving it changes the postings
+	(scriniariusChangePayment). To which accounts it goes is changed by the commands.
+-->
+<view>
+	<channels>
+		<channel name="payment"
+			type="scriniarius:Payment"
+		/>
+		<channel name="dossier"/>
+		<channel name="editing"/>
+		<derived-channel name="payments"
+			expr="if($payment == null, [], [$payment])"
+			inputs="payment"
+		/>
+		<derived-channel name="total"
+			expr="scriniariusPaymentTotal($payment)"
+			inputs="payment"
+			observed-types="scriniarius:Posting, scriniarius:Payment"
+		/>
+		<!-- What is entered is dropped when editing ends. -->
+		<channel name="amount"
+			init="if($total == null, null, if($total &lt; 0, -$total, $total))"
+			inputs="total, editing"
+		/>
+		<channel name="direction"
+			init="if($total != null and $total &lt; 0, 'received', 'spent')"
+			inputs="total, editing"
+		/>
+		<derived-channel name="left"
+			inputs="payment"
+			observed-types="scriniarius:Posting, scriniarius:Payment"
+		>
+			<expr><![CDATA[{
+	open = scriniariusOpenAmount($payment);
+	if($open == 0, null, #('Not assigned yet: {0}'@en, 'Noch nicht zugeordnet: {0}'@de).fill(
+		scriniariusMoney(if(scriniariusPaymentTotal($payment) < 0, -$open, $open), $payment.get(`scriniarius:Payment#postings`).firstElement().get(`scriniarius:Posting#account`).get(`scriniarius:Account#currency`))));
+}]]></expr>
+		</derived-channel>
+	</channels>
+	<panel
+		fill="true"
+		maximizable="true"
+		minimizable="true"
+	>
+		<title>
+			<en>Payment</en>
+			<de>Zahlung</de>
+		</title>
+		<commands>
+			<generic-command
+				image="css:bi bi-folder-check"
+				inputs="payments, editing"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Assign to an account</en>
+					<de>Konto zuordnen</de>
+				</label>
+				<executability>
+					<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+					<disabled-if expr="if($payments.isEmpty(), #('Select payments of the list.'@en, 'Wählen Sie Zahlungen der Liste.'@de), null)"/>
+				</executability>
+				<open-dialog
+					close-on-backdrop="false"
+					dialog-view="scriniarius/assign-payments.view.xml"
+				>
+					<bind
+						channel="payments"
+						to="payments"
+					/>
+					<bind
+						channel="from"
+						to="dossier"
+					/>
+				</open-dialog>
+			</generic-command>
+			<generic-command
+				image="css:bi bi-signpost-split"
+				inputs="payments, editing"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Split</en>
+					<de>Aufteilen</de>
+				</label>
+				<tooltip>
+					<en>Assign the payment to several accounts, or change its split</en>
+					<de>Die Zahlung mehreren Konten zuordnen oder ihre Aufteilung ändern</de>
+				</tooltip>
+				<executability>
+					<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+					<disabled-if expr="if($payments.size() != 1, #('Select one payment of the list.'@en, 'Wählen Sie eine Zahlung der Liste.'@de), if(!canWrite($payments.firstElement()), #('You may not change the payment.'@en, 'Sie dürfen die Zahlung nicht ändern.'@de), null))"/>
+				</executability>
+				<execute-script function="$payments.firstElement()">
+					<with-result>
+						<open-dialog
+							bind-input-to="payment"
+							close-on-backdrop="false"
+							dialog-view="scriniarius/split-payment.view.xml"
+						/>
+					</with-result>
+				</execute-script>
+			</generic-command>
+			<generic-command
+				image="css:bi bi-folder-minus"
+				inputs="payments, dossier, editing"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Remove assignment</en>
+					<de>Zuordnung entfernen</de>
+				</label>
+				<tooltip>
+					<en>Take the payment off this account. On the page of the account the money came from, it loses all it is assigned to.</en>
+					<de>Die Zahlung von diesem Konto nehmen. Auf der Seite des Kontos, von dem das Geld kam, verliert sie ihre ganze Zuordnung.</de>
+				</tooltip>
+				<executability>
+					<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+					<disabled-if expr="scriniariusReleasePaymentsRefusal($payments, $dossier)"/>
+				</executability>
+				<confirm expr="scriniariusSplitsLost($payments, $dossier)"/>
+				<with-transaction>
+					<commitMessage>
+						<en>Removed the assignment of payments.</en>
+						<de>Zuordnung von Zahlungen entfernt.</de>
+					</commitMessage>
+					<execute-script function="scriniariusReleasePayments($payments, $dossier)"/>
+				</with-transaction>
+			</generic-command>
+			<generic-command
+				clique="more"
+				image="css:bi bi-trash"
+				inputs="payment"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Delete payment</en>
+					<de>Zahlung löschen</de>
+				</label>
+				<executability>
+					<null-input-disabled/>
+				</executability>
+				<confirm expr="scriniariusDeleteQuestion($payment)"/>
+				<delete-object/>
+				<write-channel
+					clear="true"
+					name="payment"
+				/>
+			</generic-command>
+		</commands>
+		<form
+			editMode="editing"
+			input="payment"
+			with-inset="true"
+		>
+			<save-action>
+				<with-transaction>
+					<commitMessage>
+						<en>Changed a payment.</en>
+						<de>Zahlung geändert.</de>
+					</commitMessage>
+					<store-form-state/>
+					<execute-script
+						function="scriniariusChangePayment($payment, $amount, $direction == 'received')"
+						inputs="payment, amount, direction"
+					/>
+				</with-transaction>
+				<leave-edit-mode/>
+			</save-action>
+			<field attribute="date"/>
+			<field attribute="payee"/>
+			<field attribute="purpose"/>
+			<value-input
+				mandatory="true"
+				type="tl.core:Double"
+				value="amount"
+			>
+				<label>
+					<en>Amount</en>
+					<de>Betrag</de>
+				</label>
+				<annotations>
+					<format>
+						<decimal pattern="#,##0.00"/>
+					</format>
+				</annotations>
+			</value-input>
+			<!-- A list, unlike in enter-payment.view.xml: a segmented choice cannot be displayed any more once the form changes to the edit mode. -->
+			<value-input
+				mandatory="true"
+				options="['spent', 'received']"
+				type="tl.core:String"
+				value="direction"
+			>
+				<label>
+					<en>Direction</en>
+					<de>Richtung</de>
+				</label>
+				<input-control class="com.top_logic.layout.view.form.SelectControlProvider"
+					option-labels="key -> if($key == 'received', #('Received'@en, 'Eingenommen'@de), #('Spent'@en, 'Ausgegeben'@de))"
+				/>
+			</value-input>
+			<field attribute="invoice"/>
+			<attribute-table attribute="postings"
+				offer-columns="false"
+				readonly="true"
+			>
+				<columns>
+					<column attribute="account"/>
+					<column attribute="amount"/>
+				</columns>
+			</attribute-table>
+			<visible-if
+				expr="$left != null"
+				input="left"
+			>
+				<text input="left"/>
+			</visible-if>
+			<field attribute="dossiers"/>
+			<field attribute="notes"/>
+		</form>
+	</panel>
+</view>

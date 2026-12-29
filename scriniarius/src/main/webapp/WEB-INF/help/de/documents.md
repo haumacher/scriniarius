@@ -58,7 +58,8 @@ lesen, wird die neue gelesen wie ein neues Dokument.
 
 In einem Dokument sind der Korrespondent, die Schlagwörter und die Akten Links. Klicken Sie darauf, sehen Sie den Korrespondenten mit
 allen seinen Dokumenten, alle Dokumente mit dem Schlagwort oder die Akte. *Duplikat von* bringt Sie zu dem anderen Dokument, in seiner
-Akte oder im Eingang.
+Akte oder im Eingang. *Bezahlt durch* steht da, wenn das Dokument die [Rechnung zu einer Zahlung](doc:accounts#die-rechnung) ist, und führt zu
+der Zahlung.
 
 Auch in den Listen der Dokumente sind diese Namen Links. Um dort ein Dokument auszuwählen, klicken Sie daneben, zum Beispiel auf den
 Titel.

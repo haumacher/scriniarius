@@ -541,7 +541,7 @@ public class TestAccounts extends BasicTestCase {
 	}
 
 	/** Checks that the change is refused for the given reason: a part of the English message or of its key. */
-	private static void assertRefused(String reason, Runnable change) {
+	static void assertRefused(String reason, Runnable change) {
 		try {
 			change.run();
 		} catch (RuntimeException ex) {

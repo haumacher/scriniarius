@@ -27,6 +27,8 @@ a contract.
   is none.
 - **Keep matters together.** Dossiers such as "Contracts / Electricity" or "Taxes / 2026" collect what
   belongs together. A document can be in several of them.
+- **Know what it has cost.** Give a dossier an account and enter payments: 80 € from the current account for the
+  repairs of the house, linked with the invoice. One payment can be split over several dossiers.
 - **Handle many at once.** Select several documents to assign them to a dossier, to tag, move, export or delete them, or to have them
   read again.
 - **Get a deleted document back.** Whoever has access to the area sees its deleted documents and restores them with

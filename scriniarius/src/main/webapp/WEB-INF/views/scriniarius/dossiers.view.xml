@@ -7,6 +7,9 @@
 	selected ones are above the list. Documents of the list are dropped on a dossier to assign them, or on
 	the inbox to take them out of their dossiers.
 	A dossier of the tree is dropped on another one to become part of it, or between the top ones.
+
+	A dossier with an account, or with payments in it, has a choice above the list: its payments (payment-list.view.xml) or
+	its documents. The others have documents only. Payments are dropped on a dossier to assign them to its account.
 -->
 <view help="dossiers">
 	<channels>
@@ -37,6 +40,47 @@
 		/>
 		<channel name="inPlace"
 			init="true"
+		/>
+		<!--
+			Whether the selected dossier has payments to show: those of its account, or those that belong to it without an
+			amount. This reads no payment.
+		-->
+		<derived-channel name="hasPayments"
+			expr="$dossier != null and ($dossier.get(`scriniarius:Dossier#account`) != null or !$dossier.referers(`scriniarius:Payment#dossiers`).isEmpty())"
+			inputs="dossier"
+			observed-types="scriniarius:Dossier, scriniarius:Account, scriniarius:Payment"
+		/>
+		<!-- What the user chose for the dossiers that have both: 'payments' or 'documents'. The choice stays from one to the next. -->
+		<channel name="shown"
+			init="'payments'"
+		/>
+		<derived-channel name="content"
+			expr="if($hasPayments and $shown == 'payments', 'payments', 'documents')"
+			inputs="hasPayments, shown"
+		/>
+		<!-- For the payments what "path", "selection", "displayed" and "opened" are for the documents. -->
+		<channel name="paymentPath"/>
+		<channel name="selectedPayments"
+			init="null"
+			inputs="area, selected"
+		/>
+		<channel name="displayedPayments"/>
+		<channel name="openedPayment"
+			init="null"
+			inputs="area, selected, shown"
+		/>
+		<derived-channel name="chosenPayments"
+			expr="scriniariusChosen($selectedPayments, $displayedPayments)"
+			inputs="selectedPayments, displayedPayments"
+		/>
+		<derived-channel name="payment"
+			expr="if($content == 'payments' and $chosenPayments.size() == 1, $chosenPayments.firstElement(), null)"
+			inputs="chosenPayments, content"
+		/>
+		<!-- What a drop of payments on the tree has to know. A drop reads one channel. -->
+		<derived-channel name="paymentDrop"
+			expr="{ 'displayed': $displayedPayments, 'dossier': $dossier }"
+			inputs="displayedPayments, dossier"
 		/>
 		<!-- The one selected document. Several are no document, see "chosen". -->
 		<derived-channel name="document"
@@ -107,7 +151,7 @@
 		<!-- What Albert is told the user has open. -->
 		<feed-channel
 			channel="window:pageSelection"
-			inputs="opened, document, dossier, area"
+			inputs="openedPayment, payment, opened, document, dossier, area"
 		/>
 		<adaptive-detail selection="selected">
 			<home-label>
@@ -224,9 +268,10 @@ $draft;
 						<root>`scriniarius:Dossier`</root>
 						<children><![CDATA[if($node == $area, [], concat(if($node == `scriniarius:Dossier`, [$area], []), if($node == `scriniarius:Dossier`, $area.get(`scriniarius:Area#dossiers`).filter(d -> $d.get(`scriniarius:Dossier#parent`) == null), $node.get(`scriniarius:Dossier#children`)).filter(d -> $showClosed || $d.get(`scriniarius:Dossier#closed`) != true || $shownClosed.containsElement($d)).sort((d -> $d.get(`scriniarius:Dossier#name`)).comparator())))]]></children>
 						<parents><![CDATA[if($node == `scriniarius:Dossier`, null, if($node == $area, `scriniarius:Dossier`, { parent = $node.get(`scriniarius:Dossier#parent`); if($parent == null, `scriniarius:Dossier`, $parent); }))]]></parents>
+						<!-- The currency marks a dossier with an account. Its balance is not shown: all postings of all accounts would have to be read. -->
 						<nodeContent class="com.top_logic.layout.view.element.ResourceDisplayByExpression"
 							icon="if($value.instanceOf(`scriniarius:Area`), 'css:bi bi-inbox', null)"
-							label="if($value.instanceOf(`scriniarius:Area`), #('Inbox ({0})'@en, 'Eingang ({0})'@de).fill(scriniariusInbox($value).size()), null)"
+							label="if($value.instanceOf(`scriniarius:Area`), #('Inbox ({0})'@en, 'Eingang ({0})'@de).fill(scriniariusInbox($value).size()), if($value.get(`scriniarius:Dossier#account`) == null, null, $value.get(`scriniarius:Dossier#name`) + ' · ' + $value.get(`scriniarius:Dossier#account`).get(`scriniarius:Account#currency`)))"
 						/>
 						<drag kind="dossier">
 							<node-executability>
@@ -381,114 +426,241 @@ $draft;
 								</with-result>
 							</execute-script>
 						</drop>
+						<!-- Payments go to the account of the dossier. One without account gets them in addition. -->
+						<drop
+							accept="payment"
+							as="payments"
+							input="paymentDrop as list"
+							target="node"
+							target-as="place"
+						>
+							<refuse-if><![CDATA[if($place.instanceOf(`scriniarius:Area`), #('The inbox holds documents only.'@en, 'Im Eingang liegen nur Dokumente.'@de),
+	scriniariusMovePaymentsRefusal(scriniariusChosen($payments, $list['displayed']), $place, $list['dossier']))]]></refuse-if>
+							<execute-script function="scriniariusChosen($payments, $list['displayed'])">
+								<with-result as="shown">
+									<confirm expr="if($place.get(`scriniarius:Dossier#account`) == null, null, scriniariusSplitsLost($shown, $list['dossier']))"/>
+									<with-transaction>
+										<commitMessage>
+											<en>Assigned payments to a dossier.</en>
+											<de>Zahlungen einer Akte zugeordnet.</de>
+										</commitMessage>
+										<execute-script function="scriniariusMovePayments($shown, $place, $list['dossier'])"/>
+									</with-transaction>
+								</with-result>
+							</execute-script>
+						</drop>
 					</tree>
 				</panel>
 			</selector>
 			<detail>
 				<stack>
 					<visible-if
-						expr="!$path.isEmpty()"
-						input="path"
+						expr="$hasPayments"
+						input="hasPayments"
 					>
 						<inset inset-size="compact">
-							<tile-breadcrumb path="path">
-								<home-label>
-									<en>Documents</en>
-									<de>Dokumente</de>
-								</home-label>
-							</tile-breadcrumb>
+							<value-input
+								label-position="hide-label"
+								mandatory="true"
+								options="['payments', 'documents']"
+								type="tl.core:String"
+								value="shown"
+							>
+								<label>
+									<en>What the dossier shows</en>
+									<de>Was die Akte zeigt</de>
+								</label>
+								<input-control class="com.top_logic.layout.view.form.SelectControlProvider"
+									display="segmented"
+									option-labels="key -> if($key == 'payments', #('Payments'@en, 'Zahlungen'@de), #('Documents'@en, 'Dokumente'@de))"
+								/>
+							</value-input>
 						</inset>
 					</visible-if>
-					<!--
-						The commands for the selected documents, on a wide screen. They stay with the list, whatever is
-						selected: coming and going, they would move the rows below the mouse between two clicks.
-					-->
-					<display-switch>
-						<regular>
-							<visible-if
-								expr="$path.isEmpty()"
-								input="path"
-							>
-								<view-ref view="scriniarius/several-documents.view.xml">
-									<bind
-										channel="documents"
-										to="chosen"
-									/>
-									<bind
-										channel="from"
-										to="dossier"
-									/>
-								</view-ref>
-							</visible-if>
-						</regular>
-						<compact/>
-					</display-switch>
-					<!--
-						The list, and in its place the opened document. The document is bound, not only handed over
-						as the parameter, so that opening the original of a duplicate opens that one here.
-					-->
-					<tile-stack
-						initial="scriniarius/document-list.view.xml"
-						path="path"
-					>
-						<bindings>
-							<bind
-								channel="area"
-								to="area"
-							/>
-							<bind
-								channel="rows"
-								to="rows"
-							/>
-							<bind
-								channel="list"
-								to="list"
-							/>
-							<bind
-								channel="selection"
-								to="selection"
-							/>
-							<bind
-								channel="inPlace"
-								to="inPlace"
-							/>
-							<bind
-								channel="displayed"
-								to="displayed"
-							/>
-							<bind
-								channel="opened"
-								to="opened"
-							/>
-							<bind
-								channel="dossier"
-								to="dossier"
-							/>
-							<bind
-								channel="document"
-								to="opened"
-							/>
-							<bind
-								channel="withSub"
-								to="withSub"
-							/>
-							<bind
-								channel="hasSub"
-								to="hasSub"
-							/>
-						</bindings>
-						<frame
-							follow="opened as shown"
-							id="document"
-							view="scriniarius/document.view.xml"
-						>
-							<param name="shown"/>
-							<label class="com.top_logic.layout.view.tiles.ScriptedTileLabel"
-								expr="$shown.get(`scriniarius:Document#name`)"
-								inputs="shown"
-							/>
-						</frame>
-					</tile-stack>
+					<switch input="content">
+						<case test="$content == 'payments'">
+							<stack>
+								<visible-if
+									expr="!$paymentPath.isEmpty()"
+									input="paymentPath"
+								>
+									<inset inset-size="compact">
+										<tile-breadcrumb path="paymentPath">
+											<home-label>
+												<en>Payments</en>
+												<de>Zahlungen</de>
+											</home-label>
+										</tile-breadcrumb>
+									</inset>
+								</visible-if>
+								<display-switch>
+									<regular>
+										<visible-if
+											expr="$paymentPath.isEmpty()"
+											input="paymentPath"
+										>
+											<view-ref view="scriniarius/several-payments.view.xml">
+												<bind
+													channel="payments"
+													to="chosenPayments"
+												/>
+												<bind
+													channel="dossier"
+													to="dossier"
+												/>
+											</view-ref>
+										</visible-if>
+									</regular>
+									<compact/>
+								</display-switch>
+								<tile-stack
+									initial="scriniarius/payment-list.view.xml"
+									path="paymentPath"
+								>
+									<bindings>
+										<bind
+											channel="dossier"
+											to="dossier"
+										/>
+										<bind
+											channel="selection"
+											to="selectedPayments"
+										/>
+										<bind
+											channel="displayed"
+											to="displayedPayments"
+										/>
+										<bind
+											channel="opened"
+											to="openedPayment"
+										/>
+										<bind
+											channel="payment"
+											to="openedPayment"
+										/>
+									</bindings>
+									<frame
+										follow="openedPayment as shown"
+										id="payment"
+										view="scriniarius/payment.view.xml"
+									>
+										<param name="shown"/>
+										<label class="com.top_logic.layout.view.tiles.ScriptedTileLabel"
+											expr="label($shown)"
+											inputs="shown"
+										/>
+									</frame>
+								</tile-stack>
+							</stack>
+						</case>
+						<default>
+							<stack>
+								<visible-if
+									expr="!$path.isEmpty()"
+									input="path"
+								>
+									<inset inset-size="compact">
+										<tile-breadcrumb path="path">
+											<home-label>
+												<en>Documents</en>
+												<de>Dokumente</de>
+											</home-label>
+										</tile-breadcrumb>
+									</inset>
+								</visible-if>
+								<!--
+									The commands for the selected documents, on a wide screen. They stay with the list, whatever is
+									selected: coming and going, they would move the rows below the mouse between two clicks.
+								-->
+								<display-switch>
+									<regular>
+										<visible-if
+											expr="$path.isEmpty()"
+											input="path"
+										>
+											<view-ref view="scriniarius/several-documents.view.xml">
+												<bind
+													channel="documents"
+													to="chosen"
+												/>
+												<bind
+													channel="from"
+													to="dossier"
+												/>
+											</view-ref>
+										</visible-if>
+									</regular>
+									<compact/>
+								</display-switch>
+								<!--
+									The list, and in its place the opened document. The document is bound, not only handed over
+									as the parameter, so that opening the original of a duplicate opens that one here.
+								-->
+								<tile-stack
+									initial="scriniarius/document-list.view.xml"
+									path="path"
+								>
+									<bindings>
+										<bind
+											channel="area"
+											to="area"
+										/>
+										<bind
+											channel="rows"
+											to="rows"
+										/>
+										<bind
+											channel="list"
+											to="list"
+										/>
+										<bind
+											channel="selection"
+											to="selection"
+										/>
+										<bind
+											channel="inPlace"
+											to="inPlace"
+										/>
+										<bind
+											channel="displayed"
+											to="displayed"
+										/>
+										<bind
+											channel="opened"
+											to="opened"
+										/>
+										<bind
+											channel="dossier"
+											to="dossier"
+										/>
+										<bind
+											channel="document"
+											to="opened"
+										/>
+										<bind
+											channel="withSub"
+											to="withSub"
+										/>
+										<bind
+											channel="hasSub"
+											to="hasSub"
+										/>
+									</bindings>
+									<frame
+										follow="opened as shown"
+										id="document"
+										view="scriniarius/document.view.xml"
+									>
+										<param name="shown"/>
+										<label class="com.top_logic.layout.view.tiles.ScriptedTileLabel"
+											expr="$shown.get(`scriniarius:Document#name`)"
+											inputs="shown"
+										/>
+									</frame>
+								</tile-stack>
+							</stack>
+						</default>
+					</switch>
 				</stack>
 			</detail>
 		</adaptive-detail>

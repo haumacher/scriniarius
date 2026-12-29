@@ -1360,7 +1360,14 @@
 					<reference name="holders"
 						multiple="true"
 						type="tl.accounts:Person"
-					/>
+					>
+						<annotations>
+							<!-- Who has access to the area. -->
+							<options>
+								<options-by-expression function="self -> { members = $self.get(`scriniarius:Account#area`).get(`scriniarius:Area#members`); if($members.isEmpty(), all(`tl.accounts:Person`), $members).sort(); }"/>
+							</options>
+						</annotations>
+					</reference>
 				</attributes>
 			</class>
 
@@ -1463,6 +1470,9 @@
 							<constraints>
 								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
 							</constraints>
+							<options>
+								<options-by-expression function="self -> scriniariusInvoiceChoices($self.get(`scriniarius:Payment#area`), concat($self.get(`scriniarius:Payment#postings`).map(p -> $p.get(`scriniarius:Posting#account`).container()), $self.get(`scriniarius:Payment#dossiers`)))"/>
+							</options>
 						</annotations>
 					</reference>
 					<!-- Further dossiers the payment belongs to. They need no account, and no amount is booked there. -->
@@ -1474,6 +1484,9 @@
 							<constraints>
 								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
 							</constraints>
+							<options>
+								<options-by-expression function="self -> $self.get(`scriniarius:Payment#area`).get(`scriniarius:Area#dossiers`).sort((x -> $x.get(`scriniarius:Dossier#path`)).comparator())"/>
+							</options>
 						</annotations>
 					</reference>
 				</attributes>

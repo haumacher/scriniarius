@@ -74,7 +74,7 @@ final class Payments {
 		return postings(payment).stream().filter(Payments::isAssigned).toList();
 	}
 
-	private static boolean isAssigned(TLObject posting) {
+	static boolean isAssigned(TLObject posting) {
 		return Boolean.TRUE.equals(posting.tValueByName(ASSIGNED));
 	}
 
@@ -85,6 +85,19 @@ final class Payments {
 	/** What is still to be assigned, in cents. */
 	static long open(TLObject payment) {
 		return -Cents.sum(postings(payment));
+	}
+
+	/** What is to be assigned in all, in cents: what the account the money came from has lost. */
+	static long total(TLObject payment) {
+		List<TLObject> postings = postings(payment);
+		List<TLObject> sources = postings.stream().filter(posting -> !isAssigned(posting)).toList();
+		// If that account is gone, only the assigned parts tell the amount.
+		return sources.isEmpty() ? Cents.sum(postings) : -Cents.sum(sources);
+	}
+
+	/** The payments that belong to the dossier without an amount booked there. */
+	static List<TLObject> inDossier(TLObject dossier) {
+		return referers(dossier, part(PAYMENT_TYPE, DOSSIERS));
 	}
 
 	/** All postings of an account. */
@@ -262,7 +275,7 @@ final class Payments {
 		return account == null ? null : account.tContainer();
 	}
 
-	private static TLObject accountOf(TLObject dossier) {
+	static TLObject accountOf(TLObject dossier) {
 		return (TLObject) dossier.tValueByName(ACCOUNT);
 	}
 

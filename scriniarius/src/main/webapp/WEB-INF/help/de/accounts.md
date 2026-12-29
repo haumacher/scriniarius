@@ -1,0 +1,89 @@
+---
+description: Konten und Zahlungen von Akten - einer Akte ein Konto geben, eine Zahlung eintragen, sie einem Konto zuordnen, sie auf mehrere aufteilen, offene Zahlungen, die Rechnung zu einer Zahlung, Zahlungen und Konten löschen.
+order: 45
+---
+
+# Konten und Zahlungen
+
+Eine Akte kann ein Konto haben. Neben ihren Dokumenten steht dann, was gezahlt wurde: was die Reparaturen am Haus gekostet haben oder
+was auf dem Girokonto ist. Eine Akte ohne Konto bleibt, wie sie ist.
+
+Eine Zahlung hat zwei Seiten: woher das Geld kommt und wofür es ist. Sie zahlen im Baumarkt 80 €: „Girokonto“ hat 80 € weniger,
+„Reparaturen“ hat 80 € mehr.
+
+## Einer Akte ein Konto geben
+
+Setzen Sie beim Anlegen einer [Akte](doc:dossiers#eine-akte-anlegen) den Haken bei *Mit Konto*. Bei einer vorhandenen wählen Sie im Menü
+*Mehr* den Befehl *Akte bearbeiten*, drücken *Bearbeiten*, setzen den Haken und drücken *Speichern*.
+
+- *Währung* ist ein Kürzel wie EUR. Eine Zahlung bleibt innerhalb einer Währung.
+- *Hat einen Saldo* ist für ein Bankkonto oder eine Kasse: das Geld, das Sie haben. Lassen Sie es bei einem Konto leer, das sammelt, was
+  etwas kostet, etwa „Reparaturen“.
+- *Inhaber* sind die Personen, denen das Konto gehört.
+
+Im Baum zeigt die Währung hinter dem Namen, dass eine Akte ein Konto hat.
+
+## Die Zahlungen einer Akte
+
+Wählen Sie eine Akte mit Konto aus, dann sehen Sie ihre *Zahlungen*, die letzte zuerst. *Dokumente* über der Liste zeigt die Dokumente. Der
+Saldo in jeder Zeile ist der des Kontos nach der Zahlung. *Andere Konten* sind die andere Seite der Zahlung; ein Klick führt dorthin.
+
+Ein Doppelklick auf eine Zahlung öffnet sie. Das tut auch der Pfeil am Ende der Zeile. Auf dem Handy tippen Sie sie an. Mit *Bearbeiten*
+berichtigen Sie die Werte.
+
+## Eine Zahlung eintragen
+
+1. Wählen Sie die Akte aus und drücken Sie *Zahlung eintragen*.
+2. Wählen Sie *Ausgegeben* oder *Eingenommen* und geben Sie den *Betrag* ein, immer ohne Vorzeichen.
+3. *Bankkonto oder Kasse* sagt, woher das Geld kommt oder wohin es geht. *Wofür* ist das Konto, für das die Zahlung ist. Wissen Sie es noch
+   nicht, lassen Sie es leer.
+4. Wählen Sie die *Rechnung*, wenn Sie sie haben. Die Liste bietet die Dokumente der gewählten Akten an und die der letzten zwölf Monate.
+5. Drücken Sie *Eintragen*.
+
+## Offene Zahlungen
+
+Eine Zahlung ist *Offen*, solange ein Teil von ihr nicht zugeordnet ist. Die Liste des Bankkontos kennzeichnet sie.
+
+Wählen Sie eine oder mehrere Zahlungen, drücken Sie *Konto zuordnen* und wählen Sie das Konto. Mit der Maus ziehen Sie sie stattdessen im
+Baum auf die Akte. *Zuordnung entfernen* macht sie wieder offen.
+
+Auf der Seite des Kontos, dem eine Zahlung zugeordnet ist, ändern beide Befehle nur den Teil, der dort liegt. Auf der Seite des Bankkontos
+ändern sie die ganze Zahlung. Ist sie aufgeteilt, werden Sie vorher gefragt.
+
+## Eine Zahlung aufteilen
+
+Oft ist eine Zahlung für mehreres: 50 € von den 80 € für die Reparaturen, 30 € für den Gartenstuhl.
+
+1. Wählen Sie die Zahlung und drücken Sie *Aufteilen*. In der ersten Zeile steht der ganze Betrag.
+2. Geben Sie den Betrag des ersten Kontos ein und verlassen Sie das Feld. *Noch zuzuordnen* zeigt, was fehlt.
+3. Drücken Sie *Zeile*. In der neuen Zeile steht, was übrig ist. Wählen Sie ihr Konto.
+4. Drücken Sie *Übernehmen*. Das geht nur, wenn nichts übrig ist.
+
+Bei „Reparaturen“ steht die Zahlung nun mit 50,00, *von 80,00*. Auf dem Bankkonto bleibt sie eine Zeile.
+
+Mit *Aufteilen* ändern Sie die Teile auch später. Entfernen Sie Zeilen, bis eine übrig ist, dann ist die Zahlung nicht mehr aufgeteilt.
+
+Ändern Sie den Betrag einer aufgeteilten Zahlung, bleiben ihre Teile, wie sie sind. Der Unterschied ist offen, bis Sie sie neu aufteilen.
+
+## Die Rechnung
+
+Eine geöffnete Zahlung führt mit einem Link zu ihrer *Rechnung*, und am Dokument stehen unter *Bezahlt durch* die Zahlungen dazu. Die Rechnung
+wählen Sie mit *Bearbeiten* an der Zahlung.
+
+## Eine Zahlung in weiteren Akten
+
+Eine Zahlung kann auch in einer Akte liegen, ohne dass ihr Betrag dort zählt, etwa im Steuerjahr. Ziehen Sie sie auf eine Akte ohne Konto,
+oder wählen Sie mit *Bearbeiten* unter *Weitere Akten*. Die Akte führt sie mit ihrem ganzen Betrag auf.
+
+## Ein Konto unterteilen
+
+Wird „Reparaturen“ zu lang, legen Sie die Unterakten „Dach“ und „Heizung“ mit je einem Konto an. Wählen Sie in „Reparaturen“ die Zahlungen
+aus und ordnen Sie sie einem der beiden zu. Ihre Rechnungen bleiben verknüpft.
+
+## Löschen
+
+*Zahlung löschen* im Menü *Mehr* einer geöffneten Zahlung löscht sie auf allen ihren Konten. Sie werden vorher gefragt; wiederherstellen lässt
+sie sich nicht.
+
+Um einer Akte das Konto zu nehmen, entfernen Sie den Haken bei *Mit Konto*. Vorher sehen Sie, wie viele Zahlungen danach offen sind. Auf ihren
+anderen Konten bleiben die Zahlungen. Dasselbe geschieht, wenn Sie [die Akte löschen](doc:dossiers#eine-akte-löschen).

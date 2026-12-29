@@ -63,7 +63,7 @@ public class TestObjectLinks extends BasicTestCase {
 	public void testTargetsAreReachable() {
 		ViewMounts mounts = ViewMounts.forRootView(APP);
 		List<DisplayTarget> targets = List.of(target(correspondent("Power Ltd.")), target(tag("Bill")), target(dossier("Home")),
-			target(object("Document", "one")));
+			target(object("Document", "one")), target(payment()), target(object(payment(), "postings", "account")));
 		for (DisplayTarget target : targets) {
 			for (ShowStep show : target.shows()) {
 				assertTrue(show.viewRef(), mounts.isMounted(show.viewRef()));
@@ -101,6 +101,26 @@ public class TestObjectLinks extends BasicTestCase {
 		assertEquals(FilingFixture.area(), value("selected"));
 		assertEquals("inbox", value("list"));
 		assertEquals(object("Document", "inbox"), value("opened"));
+	}
+
+	/** An account leads to the payments of its dossier, a payment opens in that of the account the money came from. */
+	public void testPayment() throws Exception {
+		TLObject payment = payment();
+		open("dossiers");
+		follow(payment);
+		assertEquals(dossier("Power"), value("selected"));
+		assertEquals("payments", value("content"));
+		assertEquals(payment, value("openedPayment"));
+
+		follow(object("Document", "one"));
+		assertEquals("A document of the same dossier.", "documents", value("content"));
+		assertEquals(object("Document", "one"), value("opened"));
+		assertNull(value("openedPayment"));
+
+		follow(object(payment, "postings", "account"));
+		assertEquals(dossier("Power"), value("selected"));
+		assertEquals("payments", value("content"));
+		assertNull(value("openedPayment"));
 	}
 
 	/** A link to what is selected already closes the document that is open there. */
@@ -215,6 +235,17 @@ public class TestObjectLinks extends BasicTestCase {
 
 	private static Map<String, Object> document(String title, String correspondent, List<String> tags, String... dossiers) {
 		return Map.of("title", title, "correspondent", correspondent, "tags", tags, "dossiers", List.of(dossiers));
+	}
+
+	/** A payment that leaves the account of the dossier "Power" and is open. */
+	private static TLObject payment() {
+		return (TLObject) FilingFixture.change(FilingFixture.root(), """
+			d -> scriniariusAddPayment(from: if($d.get(`scriniarius:Dossier#account`) == null, scriniariusAddAccount($d), $d.get(`scriniarius:Dossier#account`)),
+			  amount: 80, date: today())""", dossier("Power"));
+	}
+
+	private static TLObject object(TLObject payment, String postings, String account) {
+		return (TLObject) ((TLObject) ((Collection<?>) payment.tValueByName(postings)).iterator().next()).tValueByName(account);
 	}
 
 	private void open(String view) throws Exception {

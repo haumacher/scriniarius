@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog assigning the payments in the "payments" channel to the account of a dossier, chosen by its path. The
+	"from" channel holds the dossier whose page lists them: of a split payment, only the part on its account moves.
+-->
+<view>
+	<channels>
+		<channel name="payments"/>
+		<channel name="from"/>
+		<channel name="dossier"/>
+		<derived-channel name="refusal"
+			expr="scriniariusMovePaymentsRefusal($payments, $dossier, $from)"
+			inputs="payments, dossier, from"
+			observed-types="scriniarius:Payment"
+		/>
+		<!-- What is to be said before: nothing as long as no account is chosen. -->
+		<derived-channel name="hint"
+			expr="if($dossier == null, null, if($refusal != null, $refusal, scriniariusSplitsLost($payments, $from)))"
+			inputs="payments, dossier, from, refusal"
+			observed-types="scriniarius:Payment"
+		/>
+	</channels>
+	<window width="560px">
+		<title>
+			<en>Assign to an account</en>
+			<de>Konto zuordnen</de>
+		</title>
+		<inset>
+			<stack gap="default">
+				<value-input
+					mandatory="true"
+					type="scriniarius:Dossier"
+					value="dossier"
+				>
+					<label>
+						<en>Account</en>
+						<de>Konto</de>
+					</label>
+					<inputs>
+						<input channel="payments"/>
+					</inputs>
+					<options>if($payments.isEmpty(), [], scriniariusAccountDossiers($payments.firstElement().get(`scriniarius:Payment#area`), if($payments.size() == 1, scriniariusSources($payments), [])))</options>
+				</value-input>
+				<visible-if
+					expr="$hint != null"
+					input="hint"
+				>
+					<text input="hint"/>
+				</visible-if>
+			</stack>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button appearance="primary">
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-check-lg"
+					inputs="payments, dossier, from, refusal"
+				>
+					<label>
+						<en>Assign</en>
+						<de>Zuordnen</de>
+					</label>
+					<executability>
+						<disabled-if expr="$refusal"/>
+					</executability>
+					<with-transaction>
+						<commitMessage>
+							<en>Assigned payments to an account.</en>
+							<de>Zahlungen einem Konto zugeordnet.</de>
+						</commitMessage>
+						<execute-script function="scriniariusMovePayments($payments, $dossier, $from)"/>
+						<with-result>
+							<close-dialog/>
+						</with-result>
+					</with-transaction>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

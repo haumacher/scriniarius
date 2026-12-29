@@ -55,6 +55,11 @@
 			inputs="document"
 			observed-types="scriniarius:Document"
 		/>
+		<derived-channel name="payments"
+			expr="if($document == null, [], $document.referers(`scriniarius:Payment#invoice`).toList())"
+			inputs="document"
+			observed-types="scriniarius:Payment, scriniarius:Document"
+		/>
 	</channels>
 	<split-panel
 		orientation="horizontal"
@@ -530,6 +535,23 @@
 						<field attribute="currency"/>
 						<field attribute="dueDate"/>
 						<field attribute="invoiceNote"/>
+						<!-- The payments this document is the invoice of, as links. -->
+						<visible-if
+							expr="!$payments.isEmpty()"
+							input="payments"
+						>
+							<value-input
+								multiple="true"
+								readonly="true"
+								type="scriniarius:Payment"
+								value="payments"
+							>
+								<label>
+									<en>Paid by</en>
+									<de>Bezahlt durch</de>
+								</label>
+							</value-input>
+						</visible-if>
 						<field attribute="cancellationDate"/>
 						<field attribute="expiryDate"/>
 						<field attribute="keepUntil"/>

@@ -5,8 +5,8 @@
 
 	Deleting documents asks nothing, since they can be restored: DeletionKeeper stores an entry with each deletion,
 	and the functions scriniariusDeletedDocuments, scriniariusRestoreEffect and scriniariusRestore list and restore them
-	(de.haumacher.scriniarius.deleted). Dossiers, correspondents, tags, kinds, areas and scanners cannot be restored on
-	their own. Deleting one of them, or the account of a dossier, asks first, with the question made here.
+	(de.haumacher.scriniarius.deleted). Dossiers, payments, correspondents, tags, kinds, areas and scanners cannot be
+	restored on their own. Deleting one of them, or the account of a dossier, asks first, with the question made here.
 -->
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"
@@ -21,8 +21,8 @@
 							<de>Frage, bevor etwas gelöscht wird</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>What the user is asked before a dossier, its account, a correspondent, a tag, a kind of document or one of its values, an area or a scanner is deleted: the question and what else changes, with numbers. What the current user may not see is not counted, except with a kind or its value, which are the same for all areas. Nothing is changed.</p>]]></en>
-							<de><![CDATA[<p>Was der Nutzer gefragt wird, bevor eine Akte, ihr Konto, ein Korrespondent, ein Schlagwort, eine Dokumentart oder einer ihrer Werte, ein Bereich oder ein Scanner gelöscht wird: die Frage und was sich sonst ändert, mit Anzahlen. Was der aktuelle Nutzer nicht sehen darf, wird nicht mitgezählt, außer bei einer Art und ihrem Wert, die für alle Bereiche dieselben sind. Geändert wird nichts.</p>]]></de>
+							<en><![CDATA[<p>What the user is asked before a dossier, its account, a payment, a correspondent, a tag, a kind of document or one of its values, an area or a scanner is deleted: the question and what else changes, with numbers. What the current user may not see is not counted, except with a kind or its value, which are the same for all areas. Nothing is changed.</p>]]></en>
+							<de><![CDATA[<p>Was der Nutzer gefragt wird, bevor eine Akte, ihr Konto, eine Zahlung, ein Korrespondent, ein Schlagwort, eine Dokumentart oder einer ihrer Werte, ein Bereich oder ein Scanner gelöscht wird: die Frage und was sich sonst ändert, mit Anzahlen. Was der aktuelle Nutzer nicht sehen darf, wird nicht mitgezählt, außer bei einer Art und ihrem Wert, die für alle Bereiche dieselben sind. Geändert wird nichts.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="object"
@@ -57,6 +57,11 @@
     $object.instanceOf(`scriniarius:Account`): [
       $question(#('Delete the account of the dossier "{0}"? The dossier stays.'@en, 'Konto der Akte „{0}“ löschen? Die Akte bleibt.'@de))
     ].concat($payments($object));
+    $object.instanceOf(`scriniarius:Payment`): [
+      $question(#('Delete the payment "{0}"? It cannot be restored.'@en, 'Zahlung „{0}“ löschen? Sie lässt sich nicht wiederherstellen.'@de)),
+      $effect(#('Accounts it leaves: {0}'@en, 'Konten, die sie verlässt: {0}'@de), $object.get(`scriniarius:Payment#postings`).map(p -> $p.get(`scriniarius:Posting#account`)).toSet().size()),
+      if($object.get(`scriniarius:Payment#invoice`) == null, null, #('Its invoice stays.'@en, 'Ihre Rechnung bleibt.'@de).localize())
+    ];
     $object.instanceOf(`scriniarius:Correspondent`): {
       documents = $object.get(`scriniarius:Correspondent#documents`);
       dossiers = $object.referers(`scriniarius:Mark#correspondent`).map(m -> $m.container()).toSet();

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The settings of the account a dossier gets, while the box "With account" is ticked. They are channels, since there is
+	no account before the dossier is saved. An account that is there is edited in the form of its dossier.
+-->
+<view>
+	<channels>
+		<channel name="area"/>
+		<channel name="currency"/>
+		<channel name="hasBalance"/>
+		<channel name="holders"/>
+	</channels>
+	<fields>
+		<value-input
+			mandatory="true"
+			type="tl.core:String"
+			value="currency"
+		>
+			<label>
+				<en>Currency</en>
+				<de>Währung</de>
+			</label>
+		</value-input>
+		<value-input
+			type="tl.core:Boolean"
+			value="hasBalance"
+		>
+			<label>
+				<en>Has a balance</en>
+				<de>Hat einen Saldo</de>
+			</label>
+		</value-input>
+		<value-input
+			multiple="true"
+			type="tl.accounts:Person"
+			value="holders"
+		>
+			<label>
+				<en>Holders</en>
+				<de>Inhaber</de>
+			</label>
+			<inputs>
+				<input channel="area"/>
+			</inputs>
+			<options>{ members = $area.get(`scriniarius:Area#members`); if($members.isEmpty(), all(`tl.accounts:Person`), $members).sort(); }</options>
+		</value-input>
+	</fields>
+</view>

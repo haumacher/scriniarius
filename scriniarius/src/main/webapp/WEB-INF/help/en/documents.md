@@ -55,7 +55,7 @@ one is read like a new document.
 
 In a document, the correspondent, the tags and the dossiers are links. Click one, and you see the correspondent with all its
 documents, all documents with the tag, or the dossier. *Duplicate of* takes you to the other document, in its dossier or in the
-inbox.
+inbox. *Paid by* is there when the document is the [invoice of a payment](doc:accounts#the-invoice), and leads to the payment.
 
 The names in the lists of documents are links, too. To select a document there, click beside them, for example on its title.
 

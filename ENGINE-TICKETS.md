@@ -56,3 +56,14 @@ the ticket is fixed in the new version and do what "After the fix" says, then se
 | #31050 | 2026-12-28 | 8.1.0-alpha5 | open | An attribute with `<fallback-storage>` is not preloaded. | None noticed: the tables of documents have other columns that load the same values. A list of titles alone reads each document on its own. | Nothing. |
 | #31051 | 2026-12-28 | 8.1.0-alpha5 | open | An `<attribute-table>` in a `<switch>` on the edit mode of its form is not shown when "Edit" is pressed: the form reports the edit mode before its edit session exists. | The values of a document are entered in a dialog, `document-value.view.xml`, not in the row: the table cannot get other columns for editing. | Nothing; consider entering them in the row. |
 | #30975 | 2026-12-22 (not from here) | 8.1.0-alpha5 | open | In a narrow form, the buttons of an `<attribute-table>` cover its title and the help symbol beside it. | The titles of the values and of the numbers of a document cannot be read while it is edited, also on a wide screen if the panel is narrow. | Nothing. |
+
+## Not filed yet
+
+Found while building the pages for accounts and payments (#185), with 8.1.0-alpha5. Each needs a ticket and then a row above.
+
+| Found | What it is about | Effect here | After the fix |
+|---|---|---|---|
+| 2026-12-29 | A `<value-input>` with `SelectControlProvider` and `display="segmented"` in a form breaks when the form changes from reading to editing: "This part of the view could not be displayed", React error 310. | The direction of a payment (`payment.view.xml`) is a list, while the dialog to enter one has a segmented choice. | Make it a segmented choice there, too, and remove the comment. |
+| 2026-12-29 | A `<value-input>` for a number ignores `debounce`: it sends its value only when it loses the focus. | "Left to assign" in the dialog to split a payment follows only when the field is left. | Give the amount in `split-row.view.xml` a `debounce`; correct "leave the field" in the help. |
+| 2026-12-29 | `<data-list>` leaves out rows that are no model objects, e.g. dictionaries, without a message and shows its text for an empty list. `<table>` accepts them. | None: the rows are the payments themselves. | Nothing. |
+| 2026-12-29 | A `<table>` draws a row that is deleted already if a channel only its cells read changes before the channel of the rows (`DeletedObjectAccess`). | `payment-list.view.xml` declares the channel of the rows first; a comment there says so. | The order is free; remove the comment. |

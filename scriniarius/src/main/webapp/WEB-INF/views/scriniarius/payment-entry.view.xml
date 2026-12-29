@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- What stands at the right of a payment on a phone: the amount, of a split payment also the whole one, and whether it is open. -->
+<view>
+	<channels>
+		<channel name="payment"/>
+		<!-- The lines of the page by their payment, see payment-list.view.xml. -->
+		<channel name="index"/>
+		<derived-channel name="line"
+			expr="$index[$payment]"
+			inputs="index, payment"
+		/>
+		<derived-channel name="amount"
+			expr="if($line == null, null, if($line['amount'] == $line['whole'], scriniariusMoney($line['amount']), #('{0} (of {1})'@en, '{0} (von {1})'@de).fill(scriniariusMoney($line['amount']), scriniariusMoney($line['whole']))))"
+			inputs="line"
+		/>
+	</channels>
+	<stack
+		align="end"
+		gap="compact"
+	>
+		<text
+			input="amount"
+			tone="secondary"
+			variant="label"
+		/>
+		<visible-if
+			expr="$line['open'] == true"
+			input="line"
+		>
+			<text
+				input="line"
+				value="`scriniarius:PaymentState#open`"
+			/>
+		</visible-if>
+	</stack>
+</view>

@@ -1,0 +1,844 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	What the pages for accounts and payments compute (views/scriniarius/payments.view.xml and the dialogs it opens).
+
+	The rules of a payment are in scriniarius.accounts.config.xml and in the model. Here is what a person sees before
+	changing something: the choices, the reason why something is not possible, and what the dialog "Split payment" does
+	with its rows. These are plain values until "Apply": nothing is stored before.
+
+	The lines of the list are read by scriniariusPaymentLines (de.haumacher.scriniarius.account.AccountFunctions).
+-->
+<application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<services>
+		<config service-class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
+			<instance class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
+				<scripts>
+					<configured-script name="scriniariusMoney">
+						<label>
+							<en>Amount of money as text</en>
+							<de>Geldbetrag als Text</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>An amount with two decimals and its currency, e.g. <i>80.00 EUR</i>. Nothing without an amount.</p>]]></en>
+							<de><![CDATA[<p>Ein Betrag mit zwei Nachkommastellen und seiner Währung, zum Beispiel <i>80,00 EUR</i>. Nichts ohne Betrag.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="amount"
+								mandatory="true"
+								type="tl.core:Double"
+							>
+								<description>
+									<en>The amount.</en>
+									<de>Der Betrag.</de>
+								</description>
+							</parameter>
+							<parameter name="currency"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The code of the currency.</en>
+									<de>Das Kürzel der Währung.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[if($amount == null, null,
+  [numberFormat("#,##0.00").format($amount), $currency].filter(text -> $text != null).join(" "))]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusAmountProblem">
+						<label>
+							<en>Why something is no amount for a payment</en>
+							<de>Warum etwas kein Betrag für eine Zahlung ist</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The reason why a payment cannot be entered with this amount, or nothing. The amount has no sign: whether money was spent or received is chosen beside it.</p>]]></en>
+							<de><![CDATA[<p>Der Grund, warum sich eine Zahlung mit diesem Betrag nicht eintragen lässt, oder nichts. Der Betrag hat kein Vorzeichen: Ob Geld ausgegeben oder eingenommen wurde, wird daneben gewählt.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="amount"
+								mandatory="true"
+								type="tl.core:Double"
+							>
+								<description>
+									<en>The amount.</en>
+									<de>Der Betrag.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[switch {
+  $amount == null: #('Enter an amount.'@en, 'Geben Sie einen Betrag ein.'@de);
+  !scriniariusIsAmount($amount): #('An amount has at most two decimals.'@en, 'Ein Betrag hat höchstens zwei Nachkommastellen.'@de);
+  $amount <= 0: #('Enter an amount above zero and choose whether it was spent or received.'@en, 'Geben Sie einen Betrag über null ein und wählen Sie, ob er ausgegeben oder eingenommen wurde.'@de);
+  default: null;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusAccountDossiers">
+						<label>
+							<en>Dossiers with an account</en>
+							<de>Akten mit Konto</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The dossiers of an area that have an account, in the order of their paths.</p>]]></en>
+							<de><![CDATA[<p>Die Akten eines Bereichs, die ein Konto haben, nach ihren Pfaden geordnet.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="area"
+								mandatory="true"
+								type="scriniarius:Area"
+							>
+								<description>
+									<en>The area.</en>
+									<de>Der Bereich.</de>
+								</description>
+							</parameter>
+							<parameter name="except">
+								<description>
+									<en>Accounts to leave out.</en>
+									<de>Konten, die nicht dabei sein sollen.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[$area.get(`scriniarius:Area#dossiers`)
+  .filter(d -> $d.get(`scriniarius:Dossier#account`) != null && !$except.containsElement($d.get(`scriniarius:Dossier#account`)))
+  .sort((d -> $d.get(`scriniarius:Dossier#path`)).comparator())]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusSources">
+						<label>
+							<en>Accounts the money of payments comes from</en>
+							<de>Konten, von denen das Geld von Zahlungen kommt</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The accounts whose lines stay when the payments are assigned. A payment cannot be assigned to its own one.</p>]]></en>
+							<de><![CDATA[<p>Die Konten, deren Zeilen beim Zuordnen der Zahlungen bleiben. Dem eigenen lässt sich eine Zahlung nicht zuordnen.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="payments"
+								mandatory="true"
+							>
+								<description>
+									<en>The payments.</en>
+									<de>Die Zahlungen.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[$payments.flatMap(payment -> $payment.get(`scriniarius:Payment#postings`))
+  .filter(p -> !$p.get(`scriniarius:Posting#assigned`)).map(p -> $p.get(`scriniarius:Posting#account`)).toSet().toList()]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusInvoiceChoices">
+						<label>
+							<en>Documents offered as the invoice of a payment</en>
+							<de>Dokumente, die als Rechnung einer Zahlung angeboten werden</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The documents of the given dossiers and those added to the area within the last twelve months, the last one first. An area may have too many documents to offer all.</p>]]></en>
+							<de><![CDATA[<p>Die Dokumente der gegebenen Akten und die, die in den letzten zwölf Monaten zum Bereich hinzugefügt wurden, das letzte zuerst. Ein Bereich kann zu viele Dokumente haben, um alle anzubieten.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="area"
+								mandatory="true"
+								type="scriniarius:Area"
+							>
+								<description>
+									<en>The area.</en>
+									<de>Der Bereich.</de>
+								</description>
+							</parameter>
+							<parameter name="dossiers">
+								<description>
+									<en>The dossiers of the payment.</en>
+									<de>Die Akten der Zahlung.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[concat($dossiers.toSet().toList().flatMap(d -> $d.get(`scriniarius:Dossier#documents`)),
+  scriniariusAddedSince($area, today().toSystemCalendar().withMonthAdded(-12).toDate())).toSet().toList()
+  .sort(desc((d -> $d.get(`scriniarius:Document#documentDate`)).comparator()))]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusSetAccount">
+						<label>
+							<en>Set whether a dossier has an account</en>
+							<de>Festlegen, ob eine Akte ein Konto hat</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Gives the dossier an account or deletes the one it has. Payments on a deleted account become open. If the dossier already is as wanted, nothing changes. The answer is the dossier.</p>]]></en>
+							<de><![CDATA[<p>Gibt der Akte ein Konto oder löscht das, das sie hat. Zahlungen auf einem gelöschten Konto werden offen. Ist die Akte schon wie gewünscht, ändert sich nichts. Die Antwort ist die Akte.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="dossier"
+								mandatory="true"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en>The dossier.</en>
+									<de>Die Akte.</de>
+								</description>
+							</parameter>
+							<parameter name="withAccount"
+								mandatory="true"
+								type="tl.core:Boolean"
+							>
+								<description>
+									<en>Whether it has an account.</en>
+									<de>Ob sie ein Konto hat.</de>
+								</description>
+							</parameter>
+							<parameter name="currency"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The currency of a new account.</en>
+									<de>Die Währung eines neuen Kontos.</de>
+								</description>
+							</parameter>
+							<parameter name="hasBalance"
+								type="tl.core:Boolean"
+							>
+								<description>
+									<en>Whether the sum of a new account is money someone has or owes.</en>
+									<de>Ob die Summe eines neuen Kontos Geld ist, das jemand hat oder schuldet.</de>
+								</description>
+							</parameter>
+							<parameter name="holders">
+								<description>
+									<en>The users a new account belongs to.</en>
+									<de>Die Nutzer, denen ein neues Konto gehört.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  account = $dossier.get(`scriniarius:Dossier#account`);
+  if($withAccount == true && $account == null, scriniariusAddAccount($dossier, $currency, $hasBalance, $holders));
+  if($withAccount != true && $account != null, $account.delete());
+  $dossier;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusIsAssignedTo">
+						<label>
+							<en>Whether a payment is assigned to an account</en>
+							<de>Ob eine Zahlung einem Konto zugeordnet ist</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Whether the account says what the payment is for. The account the money came from does not.</p>]]></en>
+							<de><![CDATA[<p>Ob das Konto sagt, wofür die Zahlung ist. Das Konto, von dem das Geld kam, tut das nicht.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="payment"
+								mandatory="true"
+								type="scriniarius:Payment"
+							>
+								<description>
+									<en>The payment.</en>
+									<de>Die Zahlung.</de>
+								</description>
+							</parameter>
+							<parameter name="account"
+								mandatory="true"
+								type="scriniarius:Account"
+							>
+								<description>
+									<en>The account.</en>
+									<de>Das Konto.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[$account != null && !$payment.get(`scriniarius:Payment#postings`)
+  .filter(p -> $p.get(`scriniarius:Posting#assigned`) == true && $p.get(`scriniarius:Posting#account`) == $account).isEmpty()]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusFirstRefusal">
+						<label>
+							<en>First reason against changing payments</en>
+							<de>Erster Grund gegen das Ändern von Zahlungen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The first reason a function gives for one of the payments, with its name if there are several, or nothing.</p>]]></en>
+							<de><![CDATA[<p>Der erste Grund, den eine Funktion für eine der Zahlungen nennt, bei mehreren mit ihrem Namen, oder nichts.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="payments"
+								mandatory="true"
+							>
+								<description>
+									<en>The payments.</en>
+									<de>Die Zahlungen.</de>
+								</description>
+							</parameter>
+							<parameter name="reason"
+								mandatory="true"
+							>
+								<description>
+									<en>The function that gives the reason for a payment, or nothing.</en>
+									<de>Die Funktion, die den Grund für eine Zahlung nennt, oder nichts.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[if($payments.isEmpty(), #('Select payments of the list.'@en, 'Wählen Sie Zahlungen der Liste.'@de), {
+  refused = $payments.filter(payment -> $reason($payment) != null).firstElement();
+  switch {
+    $refused == null: null;
+    $payments.size() == 1: $reason($refused);
+    default: #('"{0}": {1}'@en, '„{0}“: {1}'@de).fill($refused, $reason($refused));
+  };
+})]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusMovePaymentsRefusal">
+						<label>
+							<en>Why payments cannot be put into a dossier</en>
+							<de>Warum sich Zahlungen nicht in eine Akte legen lassen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The reason why <code>scriniariusMovePayments</code> is not possible, with the name of the payment if there are several, or nothing. Nothing is changed.</p>]]></en>
+							<de><![CDATA[<p>Der Grund, warum <code>scriniariusMovePayments</code> nicht möglich ist, bei mehreren mit dem Namen der Zahlung, oder nichts. Geändert wird nichts.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="payments"
+								mandatory="true"
+							>
+								<description>
+									<en>The payments.</en>
+									<de>Die Zahlungen.</de>
+								</description>
+							</parameter>
+							<parameter name="dossier"
+								mandatory="true"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en>The dossier.</en>
+									<de>Die Akte.</de>
+								</description>
+							</parameter>
+							<parameter name="from"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en>The dossier whose page lists the payments. If a part of a payment is assigned to its account, only that part moves.</en>
+									<de>Die Akte, deren Seite die Zahlungen auflistet. Ist ein Teil einer Zahlung ihrem Konto zugeordnet, zieht nur dieser Teil um.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[if($dossier == null, #('Choose an account.'@en, 'Wählen Sie ein Konto.'@de), {
+  account = $dossier.get(`scriniarius:Dossier#account`);
+  leaving = $from.get(`scriniarius:Dossier#account`);
+  scriniariusFirstRefusal($payments, payment -> switch {
+    $account == null && $payment.get(`scriniarius:Payment#dossiers`).containsElement($dossier): #('The payment is in this dossier already.'@en, 'Die Zahlung ist schon in dieser Akte.'@de);
+    $account == null && !canWrite($payment): #('You may not change the payment.'@en, 'Sie dürfen die Zahlung nicht ändern.'@de);
+    $account == null && $payment.get(`scriniarius:Payment#area`) != $dossier.get(`scriniarius:Dossier#area`): #('The dossier belongs to another area.'@en, 'Die Akte gehört zu einem anderen Bereich.'@de);
+    $account == null: null;
+    scriniariusIsAssignedTo($payment, $account) && ($account == $leaving || $payment.get(`scriniarius:Payment#postings`).filter(p -> $p.get(`scriniarius:Posting#assigned`)).size() == 1 && scriniariusOpenAmount($payment) == 0):
+      #('The payment is assigned to this account already.'@en, 'Die Zahlung ist diesem Konto schon zugeordnet.'@de);
+    default: scriniariusAssignRefusal($payment, $account, if(scriniariusIsAssignedTo($payment, $leaving), $leaving, null));
+  });
+})]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusMovePayments">
+						<label>
+							<en>Put payments into a dossier</en>
+							<de>Zahlungen in eine Akte legen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Assigns the payments to the account of the dossier. A dossier without account gets them in addition: they stay assigned as they are. All of them or, if one is refused, none. The answer is the number of payments.</p>]]></en>
+							<de><![CDATA[<p>Ordnet die Zahlungen dem Konto der Akte zu. Eine Akte ohne Konto bekommt sie zusätzlich: Sie bleiben zugeordnet wie bisher. Alle oder, wenn eine abgelehnt wird, keine. Die Antwort ist die Anzahl der Zahlungen.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="payments"
+								mandatory="true"
+							>
+								<description>
+									<en>The payments.</en>
+									<de>Die Zahlungen.</de>
+								</description>
+							</parameter>
+							<parameter name="dossier"
+								mandatory="true"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en>The dossier.</en>
+									<de>Die Akte.</de>
+								</description>
+							</parameter>
+							<parameter name="from"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en>The dossier whose page lists the payments. If a part of a payment is assigned to its account, only that part moves.</en>
+									<de>Die Akte, deren Seite die Zahlungen auflistet. Ist ein Teil einer Zahlung ihrem Konto zugeordnet, zieht nur dieser Teil um.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  refusal = scriniariusMovePaymentsRefusal($payments, $dossier, $from);
+  if($refusal != null, throw($refusal));
+  account = $dossier.get(`scriniarius:Dossier#account`);
+  leaving = $from.get(`scriniarius:Dossier#account`);
+  $payments.foreach(payment -> if($account == null,
+    $payment.add(`scriniarius:Payment#dossiers`, $dossier),
+    scriniariusAssignPayment($payment, $account, if(scriniariusIsAssignedTo($payment, $leaving), $leaving, null))));
+  $payments.size();
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusSplitsLost">
+						<label>
+							<en>Payments that lose their split</en>
+							<de>Zahlungen, die ihre Aufteilung verlieren</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>What the user is asked before payments are assigned as a whole or are no longer assigned: how many of them are split and lose that, or nothing if there is none.</p>]]></en>
+							<de><![CDATA[<p>Was der Nutzer gefragt wird, bevor Zahlungen als Ganzes zugeordnet werden oder nicht mehr zugeordnet sind: wie viele davon aufgeteilt sind und das verlieren, oder nichts, wenn es keine gibt.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="payments"
+								mandatory="true"
+							>
+								<description>
+									<en>The payments.</en>
+									<de>Die Zahlungen.</de>
+								</description>
+							</parameter>
+							<parameter name="from"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en>The dossier whose page lists the payments. Of one that is assigned to its account, only that part changes.</en>
+									<de>Die Akte, deren Seite die Zahlungen auflistet. Von einer, die ihrem Konto zugeordnet ist, ändert sich nur dieser Teil.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  lost = $payments.filter(payment -> !scriniariusIsAssignedTo($payment, $from.get(`scriniarius:Dossier#account`)) && scriniariusOpenAmount($payment) == 0
+    && $payment.get(`scriniarius:Payment#postings`).filter(p -> $p.get(`scriniarius:Posting#assigned`)).size() > 1);
+  if($lost.isEmpty(), null, #('Split payments that lose their split: {0}. Continue?'@en, 'Aufgeteilte Zahlungen, die ihre Aufteilung verlieren: {0}. Fortfahren?'@de).fill($lost.size()));
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusReleasePaymentsRefusal">
+						<label>
+							<en>Why payments cannot be taken out of a dossier</en>
+							<de>Warum sich Zahlungen nicht aus einer Akte nehmen lassen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The reason why <code>scriniariusReleasePayments</code> is not possible, with the name of the payment if there are several, or nothing. Nothing is changed.</p>]]></en>
+							<de><![CDATA[<p>Der Grund, warum <code>scriniariusReleasePayments</code> nicht möglich ist, bei mehreren mit dem Namen der Zahlung, oder nichts. Geändert wird nichts.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="payments"
+								mandatory="true"
+							>
+								<description>
+									<en>The payments.</en>
+									<de>Die Zahlungen.</de>
+								</description>
+							</parameter>
+							<parameter name="dossier"
+								mandatory="true"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en>The dossier whose page lists the payments.</en>
+									<de>Die Akte, deren Seite die Zahlungen auflistet.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[scriniariusFirstRefusal($payments, payment -> {
+  account = $dossier.get(`scriniarius:Dossier#account`);
+  postings = $payment.get(`scriniarius:Payment#postings`);
+  assigned = $postings.filter(p -> $p.get(`scriniarius:Posting#assigned`));
+  switch {
+    !canWrite($payment): #('You may not change the payment.'@en, 'Sie dürfen die Zahlung nicht ändern.'@de);
+    $payment.get(`scriniarius:Payment#dossiers`).containsElement($dossier): null;
+    $assigned.isEmpty(): #('The payment is not assigned to an account.'@en, 'Die Zahlung ist keinem Konto zugeordnet.'@de);
+    $assigned.size() == $postings.size() && $postings.filter(p -> $p.get(`scriniarius:Posting#account`) != $account).isEmpty(): #('The account the money came from has been deleted. Without its assignment, nothing would be left of the payment. Delete the payment instead.'@en, 'Das Konto, von dem das Geld kam, wurde gelöscht. Ohne die Zuordnung bliebe von der Zahlung nichts übrig. Löschen Sie stattdessen die Zahlung.'@de);
+    default: null;
+  };
+})]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusReleasePayments">
+						<label>
+							<en>Remove the assignment of payments</en>
+							<de>Zuordnung von Zahlungen entfernen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Takes payments off the account of a dossier. Its part of a payment is open again, other parts stay. On the page of the account the money came from, the payment loses all it is assigned to. A payment that is only in the dossier in addition leaves it. All of them or, if one is refused, none. The answer is the number of payments.</p>]]></en>
+							<de><![CDATA[<p>Nimmt Zahlungen vom Konto einer Akte. Der Teil der Zahlung auf diesem Konto ist wieder offen, andere Teile bleiben. Auf der Seite des Kontos, von dem das Geld kam, verliert die Zahlung ihre ganze Zuordnung. Eine Zahlung, die nur zusätzlich in der Akte ist, verlässt sie. Alle oder, wenn eine abgelehnt wird, keine. Die Antwort ist die Anzahl der Zahlungen.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="payments"
+								mandatory="true"
+							>
+								<description>
+									<en>The payments.</en>
+									<de>Die Zahlungen.</de>
+								</description>
+							</parameter>
+							<parameter name="dossier"
+								mandatory="true"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en>The dossier whose page lists the payments.</en>
+									<de>Die Akte, deren Seite die Zahlungen auflistet.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  refusal = scriniariusReleasePaymentsRefusal($payments, $dossier);
+  if($refusal != null, throw($refusal));
+  account = $dossier.get(`scriniarius:Dossier#account`);
+  $payments.foreach(payment -> {
+    assigned = $payment.get(`scriniarius:Payment#postings`).filter(p -> $p.get(`scriniarius:Posting#assigned`));
+    switch {
+      $payment.get(`scriniarius:Payment#dossiers`).containsElement($dossier): $payment.remove(`scriniarius:Payment#dossiers`, $dossier);
+      scriniariusIsAssignedTo($payment, $account): scriniariusBook($payment, $assigned.filter(p -> $p.get(`scriniarius:Posting#account`) != $account)
+        .map(p -> { "account": $p.get(`scriniarius:Posting#account`), "amount": $p.get(`scriniarius:Posting#amount`) }));
+      default: scriniariusUnassignPayment($payment);
+    };
+  });
+  $payments.size();
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusChangePayment">
+						<label>
+							<en>Change the amount of a payment</en>
+							<de>Betrag einer Zahlung ändern</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Gives a payment another amount. If it is assigned to one account, the amount changes there, too. The parts of a split payment stay: the difference is open then, until the split is changed. The answer is the payment.</p>]]></en>
+							<de><![CDATA[<p>Gibt einer Zahlung einen anderen Betrag. Ist sie einem einzigen Konto zugeordnet, ändert sich der Betrag auch dort. Die Teile einer aufgeteilten Zahlung bleiben: Die Differenz ist dann offen, bis die Aufteilung geändert wird. Die Antwort ist die Zahlung.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="payment"
+								mandatory="true"
+								type="scriniarius:Payment"
+							>
+								<description>
+									<en>The payment.</en>
+									<de>Die Zahlung.</de>
+								</description>
+							</parameter>
+							<parameter name="amount"
+								mandatory="true"
+								type="tl.core:Double"
+							>
+								<description>
+									<en>The amount, without a sign.</en>
+									<de>Der Betrag ohne Vorzeichen.</de>
+								</description>
+							</parameter>
+							<parameter name="received"
+								type="tl.core:Boolean"
+							>
+								<description>
+									<en>Whether the money came in. Without it, it was spent.</en>
+									<de>Ob das Geld eingenommen wurde. Ohne Angabe wurde es ausgegeben.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  problem = scriniariusAmountProblem($amount);
+  if($problem != null, throw($problem));
+  total = if($received == true, -$amount, $amount);
+  if(scriniariusSumOfAmounts([$total, -scriniariusPaymentTotal($payment)]) != 0, {
+    postings = $payment.get(`scriniarius:Payment#postings`);
+    source = $postings.filter(p -> !$p.get(`scriniarius:Posting#assigned`)).firstElement();
+    assigned = $postings.filter(p -> $p.get(`scriniarius:Posting#assigned`));
+    if($source == null && $assigned.size() > 1,
+      throw(#('The account the money came from has been deleted, so only the parts tell the amount. Change the split instead.'@en, 'Das Konto, von dem das Geld kam, wurde gelöscht. Den Betrag ergeben daher nur noch die Teile. Ändern Sie stattdessen die Aufteilung.'@de)));
+    follows = $assigned.size() == 1 && ($source == null || scriniariusOpenAmount($payment) == 0);
+    if($source != null, $source.set(`scriniarius:Posting#amount`, scriniariusSumOfAmounts([-$total])));
+    if($follows, $assigned.firstElement().set(`scriniarius:Posting#amount`, scriniariusSumOfAmounts([$total])));
+  });
+  $payment;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusSplitRows">
+						<label>
+							<en>Rows of the dialog that splits a payment</en>
+							<de>Zeilen des Dialogs, der eine Zahlung aufteilt</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>What a payment is assigned to, as the rows the dialog starts with: dictionaries with <code>id</code>, <code>dossier</code> and <code>amount</code>, without a sign also for money received. An open payment has one row with the whole amount.</p>]]></en>
+							<de><![CDATA[<p>Wem eine Zahlung zugeordnet ist, als die Zeilen, mit denen der Dialog beginnt: Wörterbücher mit <code>id</code>, <code>dossier</code> und <code>amount</code>, auch bei eingenommenem Geld ohne Vorzeichen. Eine offene Zahlung hat eine Zeile mit dem ganzen Betrag.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="payment"
+								mandatory="true"
+								type="scriniarius:Payment"
+							>
+								<description>
+									<en>The payment.</en>
+									<de>Die Zahlung.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  total = scriniariusPaymentTotal($payment);
+  whole = if($total < 0, -$total, $total);
+  assigned = $payment.get(`scriniarius:Payment#postings`).filter(p -> $p.get(`scriniarius:Posting#assigned`));
+  if($assigned.isEmpty(), [{ "id": 1, "dossier": null, "amount": $whole }],
+    $assigned.map(p -> {
+      "id": $assigned.elementIndex($p) + 1,
+      "dossier": $p.get(`scriniarius:Posting#account`).container(),
+      "amount": scriniariusSumOfAmounts([if($total < 0, -$p.get(`scriniarius:Posting#amount`), $p.get(`scriniarius:Posting#amount`))])
+    }));
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusSplitChange">
+						<label>
+							<en>Change a row of the dialog that splits a payment</en>
+							<de>Zeile des Dialogs ändern, der eine Zahlung aufteilt</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The rows with another account or amount in one of them.</p>]]></en>
+							<de><![CDATA[<p>Die Zeilen mit einem anderen Konto oder Betrag in einer davon.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="rows"
+								mandatory="true"
+							>
+								<description>
+									<en>The rows of the dialog.</en>
+									<de>Die Zeilen des Dialogs.</de>
+								</description>
+							</parameter>
+							<parameter name="id"
+								mandatory="true"
+							>
+								<description>
+									<en>The number of the row.</en>
+									<de>Die Nummer der Zeile.</de>
+								</description>
+							</parameter>
+							<parameter name="key"
+								mandatory="true"
+								type="tl.core:String"
+							>
+								<description>
+									<en>What changes: dossier or amount.</en>
+									<de>Was sich ändert: dossier oder amount.</de>
+								</description>
+							</parameter>
+							<parameter name="value">
+								<description>
+									<en>The new value.</en>
+									<de>Der neue Wert.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[$rows.map(row -> if($row["id"] != $id, $row, {
+  "id": $id,
+  "dossier": if($key == "dossier", $value, $row["dossier"]),
+  "amount": if($key == "amount", $value, $row["amount"])
+}))]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusSplitRest">
+						<label>
+							<en>What is left to assign in the dialog that splits a payment</en>
+							<de>Was im Dialog, der eine Zahlung aufteilt, noch zuzuordnen ist</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The amount of the payment without the amounts of the rows. A row without amount counts as zero. Nothing if an amount has more than two decimals.</p>]]></en>
+							<de><![CDATA[<p>Der Betrag der Zahlung ohne die Beträge der Zeilen. Eine Zeile ohne Betrag zählt als null. Nichts, wenn ein Betrag mehr als zwei Nachkommastellen hat.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="rows"
+								mandatory="true"
+							>
+								<description>
+									<en>The rows of the dialog.</en>
+									<de>Die Zeilen des Dialogs.</de>
+								</description>
+							</parameter>
+							<parameter name="total"
+								mandatory="true"
+								type="tl.core:Double"
+							>
+								<description>
+									<en>The amount of the payment, without a sign.</en>
+									<de>Der Betrag der Zahlung ohne Vorzeichen.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  amounts = $rows.map(row -> $row["amount"]).filter(amount -> $amount != null);
+  if($amounts.filter(amount -> !scriniariusIsAmount($amount)).isEmpty(), scriniariusSumOfAmounts(concat([$total], $amounts.map(amount -> -$amount))), null);
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusSplitAdd">
+						<label>
+							<en>Add a row to the dialog that splits a payment</en>
+							<de>Zeile zum Dialog hinzufügen, der eine Zahlung aufteilt</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The rows with a further one that holds what is left to assign.</p>]]></en>
+							<de><![CDATA[<p>Die Zeilen mit einer weiteren, die enthält, was noch zuzuordnen ist.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="rows"
+								mandatory="true"
+							>
+								<description>
+									<en>The rows of the dialog.</en>
+									<de>Die Zeilen des Dialogs.</de>
+								</description>
+							</parameter>
+							<parameter name="total"
+								mandatory="true"
+								type="tl.core:Double"
+							>
+								<description>
+									<en>The amount of the payment, without a sign.</en>
+									<de>Der Betrag der Zahlung ohne Vorzeichen.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  rest = scriniariusSplitRest($rows, $total);
+  concat($rows, [{ "id": $rows.map(row -> $row["id"]).max() + 1, "dossier": null, "amount": if($rest == 0, null, $rest) }]);
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusSplitRemove">
+						<label>
+							<en>Remove a row from the dialog that splits a payment</en>
+							<de>Zeile aus dem Dialog entfernen, der eine Zahlung aufteilt</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The rows without one of them. The last one left gets the whole amount: the payment is not split any more. The only row stays.</p>]]></en>
+							<de><![CDATA[<p>Die Zeilen ohne eine davon. Die letzte verbleibende bekommt den ganzen Betrag: Die Zahlung ist nicht mehr aufgeteilt. Die einzige Zeile bleibt.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="rows"
+								mandatory="true"
+							>
+								<description>
+									<en>The rows of the dialog.</en>
+									<de>Die Zeilen des Dialogs.</de>
+								</description>
+							</parameter>
+							<parameter name="id"
+								mandatory="true"
+							>
+								<description>
+									<en>The number of the row.</en>
+									<de>Die Nummer der Zeile.</de>
+								</description>
+							</parameter>
+							<parameter name="total"
+								mandatory="true"
+								type="tl.core:Double"
+							>
+								<description>
+									<en>The amount of the payment, without a sign.</en>
+									<de>Der Betrag der Zahlung ohne Vorzeichen.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  left = $rows.filter(row -> $row["id"] != $id);
+  switch {
+    $left.isEmpty(): $rows;
+    $left.size() == 1: scriniariusSplitChange($left, $left.firstElement()["id"], "amount", $total);
+    default: $left;
+  };
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusSplitProblem">
+						<label>
+							<en>Why the dialog that splits a payment cannot be applied</en>
+							<de>Warum sich der Dialog, der eine Zahlung aufteilt, nicht übernehmen lässt</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The reason why the rows cannot be applied, or nothing. Nothing is changed.</p>]]></en>
+							<de><![CDATA[<p>Der Grund, warum sich die Zeilen nicht übernehmen lassen, oder nichts. Geändert wird nichts.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="rows"
+								mandatory="true"
+							>
+								<description>
+									<en>The rows of the dialog.</en>
+									<de>Die Zeilen des Dialogs.</de>
+								</description>
+							</parameter>
+							<parameter name="total"
+								mandatory="true"
+								type="tl.core:Double"
+							>
+								<description>
+									<en>The amount of the payment, without a sign.</en>
+									<de>Der Betrag der Zahlung ohne Vorzeichen.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  rest = scriniariusSplitRest($rows, $total);
+  switch {
+    $rest == null: #('An amount has at most two decimals.'@en, 'Ein Betrag hat höchstens zwei Nachkommastellen.'@de);
+    $rest > 0: #('{0} are left to assign.'@en, '{0} sind noch zuzuordnen.'@de).fill(scriniariusMoney($rest));
+    $rest < 0: #('The rows are {0} more than the payment.'@en, 'Die Zeilen ergeben {0} mehr als die Zahlung.'@de).fill(scriniariusMoney(-$rest));
+    !$rows.filter(row -> $row["dossier"] == null).isEmpty(): #('Choose an account in each row.'@en, 'Wählen Sie in jeder Zeile ein Konto.'@de);
+    !$rows.filter(row -> $row["amount"] == null || $row["amount"] == 0).isEmpty(): #('Enter an amount in each row.'@en, 'Geben Sie in jeder Zeile einen Betrag ein.'@de);
+    default: null;
+  };
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusSplitApply">
+						<label>
+							<en>Apply the dialog that splits a payment</en>
+							<de>Dialog übernehmen, der eine Zahlung aufteilt</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Assigns the payment to the accounts of the rows. With one row, it is not split any more. The answer is the payment.</p>]]></en>
+							<de><![CDATA[<p>Ordnet die Zahlung den Konten der Zeilen zu. Mit einer Zeile ist sie nicht mehr aufgeteilt. Die Antwort ist die Zahlung.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="payment"
+								mandatory="true"
+								type="scriniarius:Payment"
+							>
+								<description>
+									<en>The payment.</en>
+									<de>Die Zahlung.</de>
+								</description>
+							</parameter>
+							<parameter name="rows"
+								mandatory="true"
+							>
+								<description>
+									<en>The rows of the dialog.</en>
+									<de>Die Zeilen des Dialogs.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  total = scriniariusPaymentTotal($payment);
+  problem = scriniariusSplitProblem($rows, if($total < 0, -$total, $total));
+  if($problem != null, throw($problem));
+  scriniariusSplitPayment($payment, $rows.map(row -> { "account": $row["dossier"].get(`scriniarius:Dossier#account`), "amount": if($total < 0, -$row["amount"], $row["amount"]) }));
+}]]></implementation>
+					</configured-script>
+				</scripts>
+			</instance>
+		</config>
+	</services>
+</application>

@@ -182,7 +182,13 @@
 		<create-reference name="scriniarius:Account#holders"
 			multiple="true"
 			type="tl.accounts:Person"
-		/>
+		>
+			<annotations>
+				<options>
+					<options-by-expression function="self -> { members = $self.get(`scriniarius:Account#area`).get(`scriniarius:Area#members`); if($members.isEmpty(), all(`tl.accounts:Person`), $members).sort(); }"/>
+				</options>
+			</annotations>
+		</create-reference>
 		<create-reference name="scriniarius:Payment#area"
 			deletion-policy="veto"
 			mandatory="true"
@@ -258,6 +264,9 @@
 				<constraints>
 					<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
 				</constraints>
+				<options>
+					<options-by-expression function="self -> scriniariusInvoiceChoices($self.get(`scriniarius:Payment#area`), concat($self.get(`scriniarius:Payment#postings`).map(p -> $p.get(`scriniarius:Posting#account`).container()), $self.get(`scriniarius:Payment#dossiers`)))"/>
+				</options>
 			</annotations>
 		</create-reference>
 		<create-reference name="scriniarius:Payment#dossiers"
@@ -268,6 +277,9 @@
 				<constraints>
 					<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
 				</constraints>
+				<options>
+					<options-by-expression function="self -> $self.get(`scriniarius:Payment#area`).get(`scriniarius:Area#dossiers`).sort((x -> $x.get(`scriniarius:Dossier#path`)).comparator())"/>
+				</options>
 			</annotations>
 		</create-reference>
 		<create-reference name="scriniarius:Posting#account"
