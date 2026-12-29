@@ -300,8 +300,12 @@ class Restoring {
 		if (STATED.contains(TLModelUtil.qualifiedName(object.tType()))) {
 			return true;
 		}
+		TLObject payment = isOfType(object, POSTING) ? object.tContainer() : object;
+		// The interest of a loan is booked again by itself, also if it was from another statement meanwhile.
+		if (payment != null && isOfType(payment, PAYMENT) && BankImport.isLoanInterest(payment)) {
+			return true;
+		}
 		if (change instanceof Deletion) {
-			TLObject payment = isOfType(object, POSTING) ? object.tContainer() : object;
 			return payment != null && isOfType(payment, PAYMENT) && _deleted.contains(identity(payment)) && BankImport.wentWith(payment, this::isDeleted);
 		}
 		return change instanceof Update update && (isOfType(object, POSTING) || isOfType(object, PAYMENT))

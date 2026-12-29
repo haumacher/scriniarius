@@ -1,5 +1,5 @@
 ---
-description: Verträge - was immer wieder zu zahlen ist, welche Zahlungen erwartet werden und welche ausgeblieben sind, einen Vertrag aus einem Brief oder einer Zahlung anlegen, eine Abbuchung für mehrere Verträge, ein anderer Betrag als sonst, ein neuer Betrag im Brief, die Jahresrechnung und die Abschläge, einen Vertrag beenden.
+description: Verträge - was immer wieder zu zahlen ist, welche Zahlungen erwartet werden und welche ausgeblieben sind, einen Vertrag aus einem Brief oder einer Zahlung anlegen, eine Abbuchung für mehrere Verträge, ein anderer Betrag als sonst, ein neuer Betrag im Brief, die Jahresrechnung und die Abschläge, Darlehen mit Restschuld und Zinsen, einen Vertrag beenden.
 order: 47
 ---
 
@@ -81,6 +81,35 @@ es auch ein [offener Punkt](doc:open-items#abschläge-weichen-von-der-rechnung-a
 
 Haben Sie zu viel gezahlt, ist es ein *Guthaben*: Zu zahlen ist nichts. Kommt das Geld, wird es beim Vertrag gebucht, der dann weniger
 gekostet hat, und an der Rechnung steht *Erstattet am*.
+
+## Darlehen
+
+Ein Darlehen ist ein Vertrag, bei dem noch etwas geschuldet ist. Kreuzen Sie beim Anlegen *Darlehen* an und geben Sie drei Dinge aus dem
+letzten Auszug Ihrer Bank ein: die *Restschuld*, ihren Tag und den Zinssatz. Bei einem vorhandenen Vertrag tragen Sie sie mit *Vertrag
+bearbeiten* ein, den Zinssatz beim ersten seiner Beträge.
+
+Der Saldo des Kontos ist nun das, was Sie noch schulden, mit einem Minus davor. Zahlungen bis zum Tag der Restschuld sind darin enthalten:
+Sie stehen davor und zählen nicht noch einmal. Nur was Sie nach diesem Tag zahlen, verringert die Schuld. Auch eine Sondertilgung tut das,
+und niemand fragt danach.
+
+**Zinsen** sind das, was das Darlehen Sie kostet. Sie erhöhen die Schuld und sind eine Ausgabe in einer Akte *Zinsen* unter dem Darlehen.
+Sie können diese Akte umbenennen oder mit *Vertrag bearbeiten* eine andere wählen. Löschen Sie sie, stimmt die Schuld weiterhin, aber die
+Zinsen sind nirgends eine Ausgabe, bis Sie eine neue wählen.
+
+Solange Ihre Bank die Zinsen nicht genannt hat, berechnet Scriniarius sie für jeden Monat. Die Zeilen heißen *Zinsen, berechnet*, und nichts
+davon ist gebucht. Berechnet wird nur so weit, wie Ihre [Auszüge](doc:statements) sagen, was gezahlt wurde.
+
+**Der Jahresauszug** nennt die Zinsen des Jahres und die Restschuld am Ende. Beides wird aus dem Dokument gelesen; Sie können es dort unter
+*Vertrag* auch selbst eintragen, zusammen mit der Nummer des Darlehens und dem *Zeitraum*. Stimmt es bis auf die Rundung mit der Berechnung
+überein, werden die Zinsen von selbst anstelle der berechneten gebucht. Weicht es ab, wird nichts gebucht, und Sie werden
+[gefragt](doc:open-items#darlehensauszug-weicht-ab). Reichen Ihre Kontoauszüge noch nicht bis zum Ende dieser Zeit, steht am Dokument, dass
+es darauf wartet.
+
+Einen neuen Zinssatz geben Sie mit *Neuer Betrag* ein, auch wenn der Betrag gleich bleibt. Er gilt ab dem Monat der ersten Zahlung.
+
+Ist die Schuld fast abbezahlt, wird als letzte Zahlung nur noch der Rest erwartet. Danach wird nichts mehr erwartet.
+
+*Kein Vertrag mehr* und eine leere Restschuld beenden das Darlehen: Berechnete und gebuchte Zinsen verschwinden, die Zahlungen bleiben.
 
 ## Einen Vertrag beenden
 

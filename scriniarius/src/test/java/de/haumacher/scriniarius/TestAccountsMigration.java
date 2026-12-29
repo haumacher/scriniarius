@@ -39,6 +39,9 @@ public class TestAccountsMigration extends BasicTestCase {
 		<delete-property name="scriniarius:Document#regularAmount"/>
 		<delete-property name="scriniarius:Document#validFrom"/>
 		<delete-property name="scriniarius:Document#contractEnd"/>
+		<delete-property name="scriniarius:Document#loanInterest"/>
+		<delete-property name="scriniarius:Document#remainingDebt"/>
+		<delete-reference name="scriniarius:Document#loanStatement"/>
 		<delete-property name="scriniarius:Document#credit"/>
 		<delete-enumeration name="scriniarius:LetterState"/>
 		<delete-enumeration name="scriniarius:PaymentInterval"/>
@@ -113,7 +116,7 @@ public class TestAccountsMigration extends BasicTestCase {
 
 	private static void migrate(PooledConnection connection) {
 		for (String name : List.of("Accounts_and_payments", "Bank_documents", "Reading_bank_documents", "Marks_of_payments", "Invoices_and_payments", "Contracts", "Contracts_and_payments",
-			"Contracts_from_documents")) {
+			"Contracts_from_documents", "Loans")) {
 			TestKindsMigration.run(connection, migration(name).getProcessors());
 		}
 	}

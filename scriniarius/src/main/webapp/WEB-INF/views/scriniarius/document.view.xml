@@ -82,9 +82,19 @@
 		/>
 		<!-- Whether the document says something about a contract, or somebody can enter it. -->
 		<derived-channel name="hasContract"
-			expr="$document != null and ($editing == true or $document.get(`scriniarius:Document#contractNumber`) != null or $document.get(`scriniarius:Document#regularAmount`) != null or $document.get(`scriniarius:Document#validFrom`) != null or $document.get(`scriniarius:Document#contractEnd`) != null)"
+			expr="$document != null and ($editing == true or $document.get(`scriniarius:Document#contractNumber`) != null or $document.get(`scriniarius:Document#regularAmount`) != null or $document.get(`scriniarius:Document#validFrom`) != null or $document.get(`scriniarius:Document#contractEnd`) != null or $document.get(`scriniarius:Document#loanInterest`) != null or $document.get(`scriniarius:Document#remainingDebt`) != null)"
 			inputs="document, editing"
 			observed-types="scriniarius:Document"
+		/>
+		<!-- Whether what it says about a loan agrees with the calculation, and why it may not. -->
+		<derived-channel name="loan"
+			expr="if($document == null, null, scriniariusLoanStatement($document))"
+			inputs="document"
+			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:BankDocument, scriniarius:Dossier, scriniarius:Contract, scriniarius:ContractStep, scriniarius:Document"
+		/>
+		<derived-channel name="loanText"
+			expr="if($loan == null, null, [$loan['text'], $loan['cause']].filter(t -> $t != null).join(' '))"
+			inputs="loan"
 		/>
 		<derived-channel name="payments"
 			expr="if($document == null, [], $document.referers(`scriniarius:Payment#invoice`).toList())"
@@ -846,6 +856,14 @@
 								<field attribute="paymentInterval"/>
 								<field attribute="validFrom"/>
 								<field attribute="contractEnd"/>
+								<field attribute="loanInterest"/>
+								<field attribute="remainingDebt"/>
+								<visible-if
+									expr="$loanText != null"
+									input="loanText"
+								>
+									<text input="loanText"/>
+								</visible-if>
 							</group>
 						</visible-if>
 						<group

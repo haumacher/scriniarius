@@ -181,6 +181,13 @@ final class ContractLetters<D> {
 			.map(entry -> entry.getKey().dossier()).findFirst().orElse(null);
 	}
 
+	/** The documents about each contract, by its dossier, the newest first. */
+	Map<D, List<D>> about() {
+		Map<D, List<D>> result = new LinkedHashMap<>();
+		_about.forEach((contract, letters) -> result.put(contract.dossier(), letters.stream().map(Letter::document).toList()));
+		return result;
+	}
+
 	/**
 	 * The contracts letters speak of that are not entered. A contract that is over by today is not worth entering.
 	 */

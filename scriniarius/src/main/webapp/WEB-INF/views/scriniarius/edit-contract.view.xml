@@ -21,6 +21,16 @@
 			<field attribute="start"/>
 			<field attribute="end"/>
 			<field attribute="steps"/>
+			<!-- With these, the contract is a loan. Its rate is that of the amounts. -->
+			<group border="subtle">
+				<label>
+					<en>Loan</en>
+					<de>Darlehen</de>
+				</label>
+				<field attribute="remainingDebt"/>
+				<field attribute="debtDay"/>
+				<field attribute="interest"/>
+			</group>
 			<commands>
 				<generic-command
 					image="css:bi bi-check-lg"

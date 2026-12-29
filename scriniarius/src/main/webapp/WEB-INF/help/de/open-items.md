@@ -1,5 +1,5 @@
 ---
-description: Offene Punkte - was Scriniarius bei Zahlungen und Auszügen nicht selbst entscheiden kann, Zahlungen zuordnen, die Rechnung zu einer Zahlung, eine Zahlung für mehrere Verträge, ein anderer Betrag als im Vertrag, ein neuer oder geänderter Vertrag in einem Brief, Abschläge, die von der Rechnung abweichen, ein mögliches Doppel, ein Auszug, der nicht gebucht ist, ein Dokument ohne Parser.
+description: Offene Punkte - was Scriniarius bei Zahlungen und Auszügen nicht selbst entscheiden kann, Zahlungen zuordnen, die Rechnung zu einer Zahlung, eine Zahlung für mehrere Verträge, ein anderer Betrag als im Vertrag, ein neuer oder geänderter Vertrag in einem Brief, Abschläge, die von der Rechnung abweichen, ein Darlehensauszug, der abweicht, ein mögliches Doppel, ein Auszug, der nicht gebucht ist, ein Dokument ohne Parser.
 order: 47
 ---
 
@@ -83,6 +83,18 @@ Wurde der neue Betrag schon abgebucht, steht das dabei, und Ihre Antwort gilt au
 Eine Jahresrechnung zieht andere Abschläge ab, als Sie laut Ihren Auszügen gezahlt haben. Vergleichen Sie sie mit den Zahlungen des Vertrags, und
 fragen Sie den Absender, wenn etwas fehlt. *Erledigt* entfernt den Punkt; an der Rechnung steht weiterhin, wie viel abweicht. Berichtigen Sie die
 Rechnung oder eine Zahlung und stimmt es dann, verschwindet der Punkt von selbst.
+
+## Darlehensauszug weicht ab
+
+Die Bank nennt andere Zinsen oder eine andere Restschuld eines [Darlehens](doc:contracts#darlehen) als berechnet. Sie sehen beides, den
+Unterschied und, wenn sie sich erkennen lässt, die wahrscheinliche Ursache: eine Zahlung, die hier fehlt, oder ein anderer Zinssatz.
+Berichtigen Sie den Zinssatz oder die Zahlung und stimmt es dann, verschwindet der Punkt von selbst, und die Zinsen werden gebucht.
+
+- *Übernehmen, was die Bank sagt*: Ihre Zinsen werden gebucht. Was dann noch zu ihrer Restschuld fehlt, ist eine Korrektur mit eigener Zeile
+  auf dem Konto des Darlehens.
+- *So lassen*: Gebucht wird nichts, und es wird weiter gerechnet. Am Dokument steht weiterhin, was abweicht.
+
+Weichen mehrere Auszüge eines Darlehens ab, werden Sie zuerst nach dem ältesten gefragt.
 
 ## Mögliches Doppel
 

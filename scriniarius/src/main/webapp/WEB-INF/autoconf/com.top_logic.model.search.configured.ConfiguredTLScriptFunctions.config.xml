@@ -1216,6 +1216,8 @@
     "paymentInterval": { "type": ["string", "null"], "enum": ["monthly", "quarterly", "halfYearly", "yearly", null] },
     "validFrom": $day,
     "contractEnd": $day,
+    "loanInterest": $nullable("number"),
+    "remainingDebt": $nullable("number"),
     "summary": { "type": "string" },
     if($ownText == null, "text", "pictureText"): if($ownText == null, { "type": "string" }, $nullable("string"))
   };
@@ -1247,6 +1249,7 @@
 - contractNumber: the number of the contract or insurance policy the document is about.
 - regularAmount and paymentInterval: what is paid for this contract again and again, such as a premium, a rent or an advance payment, and how often. Of an amount per year and one per payment, the one per payment; of an old and a new one, the new one. Never the amount of a single bill.
 - validFrom: the day from which the regular amount is paid. contractEnd: the day the contract ends for good, not the end of a term that is extended by itself.
+- loanInterest and remainingDebt: only of the statement of a lender for a loan of the recipient: the interest charged for the time in periodFrom and periodUntil, and what is still owed at its end. Not a rate, not what was paid, and not the interest of savings.
 - A value the document does not state is null. Do not guess."""
     + if($kinds.isEmpty(), "", "\n" + """
 - kind: what the document is, one of the kinds below, by its name exactly as listed. After the name follows what belongs to it. null if none fits."""
@@ -3596,6 +3599,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
     contract = $reading["contract"];
     $document.set(`scriniarius:Document#contractNumber`, $contract["contractNumber"]);
     $document.set(`scriniarius:Document#regularAmount`, $contract["regularAmount"]);
+    $document.set(`scriniarius:Document#loanInterest`, $contract["loanInterest"]);
+    $document.set(`scriniarius:Document#remainingDebt`, $contract["remainingDebt"]);
     $document.set(`scriniarius:Document#paymentInterval`, switch($contract["paymentInterval"]) {
       "monthly": `scriniarius:PaymentInterval#monthly`;
       "quarterly": `scriniarius:PaymentInterval#quarterly`;

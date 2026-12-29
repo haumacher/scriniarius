@@ -1,5 +1,5 @@
 ---
-description: Open items - what Scriniarius cannot decide itself about payments and statements, assigning payments, the invoice of a payment, a payment for several contracts, another amount than a contract expects, a new contract or a change of one in a letter, advance payments that differ from the bill, a possible duplicate, a statement that is not booked, a document without a parser.
+description: Open items - what Scriniarius cannot decide itself about payments and statements, assigning payments, the invoice of a payment, a payment for several contracts, another amount than a contract expects, a new contract or a change of one in a letter, advance payments that differ from the bill, the statement of a loan that differs, a possible duplicate, a statement that is not booked, a document without a parser.
 order: 47
 ---
 
@@ -83,6 +83,18 @@ If the new amount was already debited, the item says so, and your answer holds f
 An annual bill deducts other advance payments than you have paid according to your statements. Compare it with the payments of the contract, and ask
 the sender if something is missing. *Settled* removes the item; the bill still says how much differs. If you correct the bill or a payment and it
 then agrees, the item goes by itself.
+
+## Statement of a loan differs
+
+The bank states another interest or another remaining debt of a [loan](doc:contracts#loans) than calculated. You see both, the difference
+and, if it can be told, the likely cause: a payment that is missing here, or another interest rate. If you correct the rate or the payment
+and it then agrees, the item goes by itself, and the interest is booked.
+
+- *Take over what the bank says*: its interest is booked. What is still missing to its remaining debt is a correction with a line of its own
+  on the account of the loan.
+- *Leave it*: nothing is booked, and the calculation goes on. The document still says what differs.
+
+If several statements of a loan differ, you are asked about the oldest first.
 
 ## Possible duplicate
 

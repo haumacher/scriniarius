@@ -18,7 +18,7 @@ Setzen Sie beim Anlegen einer [Akte](doc:dossiers#eine-akte-anlegen) den Haken b
 
 - *Währung* ist ein Kürzel wie EUR. Eine Zahlung bleibt innerhalb einer Währung.
 - *Hat einen Saldo* ist für ein Bankkonto: das Geld, das Sie haben. Lassen Sie es bei einem Konto leer, das sammelt, was
-  etwas kostet, etwa „Reparaturen“.
+  etwas kostet, etwa „Reparaturen“. Bei einem [Darlehen](doc:contracts#darlehen) ist es von selbst gesetzt: das Geld, das Sie schulden.
 - *IBAN* ist die Ihres Bankkontos. An ihr finden die [Auszüge der Bank](doc:statements) ihr Konto.
 - *Inhaber* sind die Personen, denen das Konto gehört.
 

@@ -68,6 +68,13 @@ public class AccountFunctions extends TLScriptFunctions {
 	 * lines have no <code>computed</code>.
 	 * </p>
 	 *
+	 * <p>
+	 * On the account of a loan, <code>"debt"</code> is the remaining debt that is entered. What was paid until that day comes
+	 * before it and has no <code>balance</code>. There and on the account of its interest, <code>"interest"</code> is the interest
+	 * of the days <code>from</code> to <code>to</code> as it is calculated until the lender states it, and
+	 * <code>"correction"</code> is what the debt a statement states differs by.
+	 * </p>
+	 *
 	 * @param account
 	 *        The account. Without one, there are no lines.
 	 */
@@ -101,7 +108,7 @@ public class AccountFunctions extends TLScriptFunctions {
 	private static void addTo(Map<String, Object> row, AccountSheet.Line line) {
 		row.put("date", line.date());
 		row.put("amount", Double.valueOf(Cents.toAmount(line.amount())));
-		row.put("balance", Double.valueOf(Cents.toAmount(line.balance())));
+		row.put("balance", line.isCounted() ? Double.valueOf(Cents.toAmount(line.balance())) : null);
 		row.put("computed", line.kind() == null ? null : line.kind().scriptName());
 		row.put("from", Days.stored(line.from()));
 		row.put("to", Days.stored(line.to()));
@@ -238,7 +245,8 @@ public class AccountFunctions extends TLScriptFunctions {
 
 	/**
 	 * The balance of an account: the sum of the amounts booked on it. If statements of the bank are booked, it is the last
-	 * balance they state and what was booked since.
+	 * balance they state and what was booked since. That of a loan is what is still owed, as a negative number. The interest of
+	 * a loan that is calculated and not booked yet counts.
 	 *
 	 * @param account
 	 *        The account. Without one, there is no balance.
@@ -268,7 +276,7 @@ public class AccountFunctions extends TLScriptFunctions {
 	}
 
 	private static long balance(TLObject account) {
-		if (BankRecords.bookedOn(account).isEmpty()) {
+		if (BankRecords.bookedOn(account).isEmpty() && !Loans.isTouched(account)) {
 			return Cents.sum(Payments.ofAccount(account));
 		}
 		try (PreloadContext context = new PreloadContext()) {

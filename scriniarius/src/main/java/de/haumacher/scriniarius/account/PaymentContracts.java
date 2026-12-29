@@ -93,7 +93,7 @@ final class PaymentContracts {
 	}
 
 	private PaymentPlan plan(TLObject dossier) {
-		return _plans.computeIfAbsent(dossier, x -> Contracts.plan(Contracts.contract(dossier)));
+		return _plans.computeIfAbsent(dossier, x -> Loans.plan(dossier));
 	}
 
 	/** Three times as long as a payment may be late, as in {@link ContractPayments#ofArea}. */
@@ -103,7 +103,7 @@ final class PaymentContracts {
 
 	private List<ExpectedPayments.Payment<TLObject>> booked(TLObject dossier, TLObject except) {
 		TLObject account = Payments.accountOf(dossier);
-		return _booked.get(dossier).payments().stream().filter(payment -> payment != except && payment.tValid())
+		return _booked.get(dossier).payments().stream().filter(payment -> payment != except && payment.tValid() && !Loans.isInterest(payment))
 			.filter(payment -> Payments.postings(payment).stream().anyMatch(posting -> Payments.account(posting) == account))
 			.map(payment -> ContractPayments.paid(payment, account)).toList();
 	}

@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.top_logic.element.meta.MetaElementUtil;
@@ -41,6 +42,11 @@ import com.top_logic.util.Resources;
  * <p>
  * Without any document of a bank, the balance is the sum of the bookings.
  * </p>
+ *
+ * <p>
+ * The account of a loan begins with the debt that is entered ({@link Kind#DEBT}): what was paid until that day does not count.
+ * There, and on the account of its interest, what is not booked yet is calculated by {@link LoanSheet}.
+ * </p>
  */
 final class AccountSheet {
 
@@ -49,7 +55,7 @@ final class AccountSheet {
 
 	/** What a line is that no booking stands behind. */
 	enum Kind {
-		OPENING, MISSING, DIFFERS;
+		OPENING, MISSING, DIFFERS, DEBT, INTEREST, CORRECTION;
 
 		/** The name in the result of a script. */
 		String scriptName() {
@@ -75,11 +81,16 @@ final class AccountSheet {
 	 * @param kind
 	 *        What a calculated line is, <code>null</code> for a booking.
 	 * @param from
-	 *        For missing documents, the first day no document covers, and in <code>to</code> the last one.
+	 *        For missing documents, the first day no document covers, and in <code>to</code> the last one. For a calculated interest,
+	 *        the days it is for.
 	 * @param amount
 	 *        The amount in cents, and in <code>balance</code> the one of the account after the line.
+	 * @param isCounted
+	 *        Whether the amount counts for the balance. What was paid before the debt of a loan was entered does not.
+	 * @param loan
+	 *        The loan a calculated interest is of, if the account has the interest of several.
 	 */
-	record Line(Entry entry, Date date, Kind kind, LocalDate from, LocalDate to, long amount, long balance) {
+	record Line(Entry entry, Date date, Kind kind, LocalDate from, LocalDate to, long amount, long balance, boolean isCounted, TLObject loan) {
 
 		/** What a calculated line is, in the language of the reader. */
 		String title() {
@@ -87,17 +98,21 @@ final class AccountSheet {
 				case OPENING -> I18NConstants.LINE_OPENING;
 				case DIFFERS -> I18NConstants.LINE_DIFFERS;
 				case MISSING -> I18NConstants.LINE_MISSING;
+				case DEBT -> I18NConstants.LINE_DEBT;
+				case INTEREST -> I18NConstants.LINE_INTEREST;
+				case CORRECTION -> I18NConstants.LINE_CORRECTION;
 			});
 		}
 
-		/** The days a statement is missing of, in the language of the reader. */
+		/** The days a statement is missing of or an interest is for, in the language of the reader. */
 		String days() {
-			if (kind != Kind.MISSING) {
+			if (kind != Kind.MISSING && kind != Kind.INTEREST) {
 				return null;
 			}
 			Resources resources = Resources.getInstance();
 			DateTimeFormatter format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(resources.getLocale());
-			return from.equals(to) ? format.format(from) : resources.getString(I18NConstants.LINE_DAYS__FROM_TO.fill(format.format(from), format.format(to)));
+			String days = from.equals(to) ? format.format(from) : resources.getString(I18NConstants.LINE_DAYS__FROM_TO.fill(format.format(from), format.format(to)));
+			return loan == null ? days : loan.tValueByName("name") + ", " + days;
 		}
 
 		/** All that a calculated line says. */
@@ -192,7 +207,17 @@ final class AccountSheet {
 			.thenComparing(entry -> entry.entry().postings().isEmpty() ? null : entry.entry().postings().get(0).tIdLocal(),
 				Comparator.nullsLast(Comparator.naturalOrder())));
 		AccountSheet sheet = new AccountSheet(statements.values());
-		sheet.calculate(placed);
+		TLObject dossier = account == null ? null : account.tContainer();
+		if (Loans.isLoan(dossier)) {
+			sheet.calculateLoan(placed, dossier);
+			return sheet._lines;
+		}
+		List<TLObject> loans = dossier == null || !statements.isEmpty() ? List.of() : Loans.withInterestOn(dossier);
+		if (loans.isEmpty()) {
+			sheet.calculate(placed);
+		} else {
+			sheet.calculateInterest(placed, loans);
+		}
 		return sheet._lines;
 	}
 
@@ -290,6 +315,55 @@ final class AccountSheet {
 		entries.subList(next, entries.size()).forEach(this::book);
 	}
 
+	private void calculateLoan(List<Placed> entries, TLObject dossier) {
+		LocalDate day = Loans.debtDay(dossier);
+		for (Placed entry : entries) {
+			if (isUntil(entry, day) && !entry.entry().postings().isEmpty()) {
+				_lines.add(new Line(entry.entry(), entry.date(), null, null, null, entry.amount(), 0, false, null));
+			}
+		}
+		calculated(Kind.DEBT, day, null, -Cents.round(((Number) Contracts.contract(dossier).tValueByName(Loans.REMAINING_DEBT)).doubleValue()));
+		List<Placed> later = entries.stream().filter(entry -> !isUntil(entry, day) || entry.entry().postings().isEmpty()).toList();
+		List<TLObject> payments = entries.stream().filter(entry -> !entry.entry().postings().isEmpty()).map(entry -> entry.entry().payment()).toList();
+		// Of a day, first what was paid, then the interest.
+		Map<Boolean, List<Placed>> parts = later.stream().collect(Collectors.partitioningBy(entry -> Boolean.valueOf(Loans.isInterest(entry.entry().payment()))));
+		List<Runnable> lines = new ArrayList<>();
+		List<LocalDate> days = new ArrayList<>();
+		parts.get(Boolean.FALSE).forEach(entry -> add(lines, days, entry.day(), () -> book(entry)));
+		parts.get(Boolean.TRUE).forEach(entry -> add(lines, days, entry.day(), () -> book(entry)));
+		Loans.notBooked(dossier, payments).forEach(change -> add(lines, days, change.day(), () -> calculated(change, -change.cents(), null)));
+		lines.forEach(Runnable::run);
+	}
+
+	private void calculateInterest(List<Placed> entries, List<TLObject> loans) {
+		List<Runnable> lines = new ArrayList<>();
+		List<LocalDate> days = new ArrayList<>();
+		entries.forEach(entry -> add(lines, days, entry.day(), () -> book(entry)));
+		List<TLObject> payments = entries.stream().map(entry -> entry.entry().payment()).toList();
+		for (TLObject loan : loans) {
+			Loans.notBooked(loan, payments).stream().filter(change -> change.kind() == LoanSheet.Kind.INTEREST)
+				.forEach(change -> add(lines, days, change.day(), () -> calculated(change, change.cents(), loans.size() > 1 ? loan : null)));
+		}
+		lines.forEach(Runnable::run);
+	}
+
+	/** Adds a line behind all others until its day. What has no day comes last. */
+	private static void add(List<Runnable> lines, List<LocalDate> days, LocalDate day, Runnable line) {
+		int place = lines.size();
+		while (place > 0 && day != null && (days.get(place - 1) == null || days.get(place - 1).isAfter(day))) {
+			place--;
+		}
+		lines.add(place, line);
+		days.add(place, day);
+	}
+
+	private void calculated(LoanSheet.Change change, long amount, TLObject loan) {
+		_balance += amount;
+		boolean isInterest = change.kind() == LoanSheet.Kind.INTEREST;
+		_lines.add(new Line(null, Days.stored(change.day()), isInterest ? Kind.INTEREST : Kind.CORRECTION, isInterest ? change.from() : null, isInterest ? change.day() : null,
+			amount, _balance, true, loan));
+	}
+
 	private static boolean isUntil(Placed entry, LocalDate day) {
 		return entry.day() != null && !entry.day().isAfter(day);
 	}
@@ -304,12 +378,12 @@ final class AccountSheet {
 
 	private void book(Placed entry) {
 		_balance += entry.amount();
-		_lines.add(new Line(entry.entry(), entry.date(), null, null, null, entry.amount(), _balance));
+		_lines.add(new Line(entry.entry(), entry.date(), null, null, null, entry.amount(), _balance, true, null));
 	}
 
 	private void calculated(Kind kind, LocalDate day, LocalDate from, long amount) {
 		_balance += amount;
-		_lines.add(new Line(null, Days.stored(day), kind, from, from == null ? null : day, amount, _balance));
+		_lines.add(new Line(null, Days.stored(day), kind, from, from == null ? null : day, amount, _balance, true, null));
 	}
 
 	/** The first and the last of the given days no document covers, <code>null</code> if all are covered. */

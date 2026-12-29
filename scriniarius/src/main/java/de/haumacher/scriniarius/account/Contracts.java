@@ -76,11 +76,14 @@ final class Contracts {
 			Days.of(contract.tValueByName(END)));
 	}
 
-	/** Refuses a contract on the account of a bank. */
+	/** Refuses a contract on the account of a bank, and one or an IBAN on that of the interest of a loan. */
 	static void checkAccount(TLObject dossier) {
 		TLObject account = Payments.accountOf(dossier);
 		if (contract(dossier) != null && account != null && account.tValueByName(BankRecords.IBAN) != null) {
 			throw new TopLogicException(I18NConstants.ERROR_CONTRACT_WITH_IBAN__DOSSIER.fill(dossier));
+		}
+		if ((contract(dossier) != null || account != null && account.tValueByName(BankRecords.IBAN) != null) && !Loans.withInterestOn(dossier).isEmpty()) {
+			throw new TopLogicException(I18NConstants.ERROR_HAS_LOAN_INTEREST__DOSSIER.fill(dossier));
 		}
 	}
 

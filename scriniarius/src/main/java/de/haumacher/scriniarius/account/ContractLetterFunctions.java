@@ -29,6 +29,7 @@ import de.haumacher.scriniarius.account.ContractLetters.Change;
 import de.haumacher.scriniarius.account.ContractLetters.Letter;
 import de.haumacher.scriniarius.account.ContractLetters.Missing;
 import de.haumacher.scriniarius.account.ContractPayments.Advance;
+import de.haumacher.scriniarius.account.LoanSheet.Statement;
 import de.haumacher.scriniarius.account.PaymentPlan.Interval;
 
 /**
@@ -54,6 +55,7 @@ public class ContractLetterFunctions extends TLScriptFunctions {
 	 * <code>currency</code>, the <code>interval</code>, the <code>date</code> of the first payment, the <code>end</code>, and the
 	 * <code>name</code> and the <code>parent</code> of the dossier. What the document does not say is missing. The first payment is
 	 * the earliest open one with this amount to the partner, if it is before the day the document states.
+	 * If the document is the statement of a loan, <code>debt</code> is what is owed on the day <code>debtDay</code>.
 	 * <code>documents</code> are all letters about this contract, the newest first. <code>asked</code> tells whether it is an open
 	 * item. If there is such a contract already, <code>contract</code> is its dossier.
 	 * </p>
@@ -95,6 +97,9 @@ public class ContractLetterFunctions extends TLScriptFunctions {
 		result.put("currency", OpenInvoices.currency(source));
 		result.put("interval", letter.interval() == null ? null : interval(letter.interval()));
 		result.put("date", Days.stored(from == null ? letter.day() : from));
+		Statement<TLObject> statement = Loans.statement(source);
+		result.put("debt", statement == null ? null : amount(statement.debt()));
+		result.put("debtDay", statement == null ? null : Days.stored(statement.to()));
 		result.put("end", Days.stored(missing == null ? letter.end() : missing.end()));
 		result.put("name", ContractFunctions.contractName(partner, number));
 		result.put("parent", Payments.objects(document.tValueByName(Payments.DOSSIERS)).stream().filter(dossier -> Contracts.contract(dossier) == null)

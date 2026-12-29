@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	A contract can be a loan: it has a remaining debt on a day, an interest rate, and a dossier for the interest. A document can
+	state the interest and the remaining debt of a loan. The contracts and documents there are have none of it.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Loans"
+		module="scriniarius"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_27736_Upgrade_layout"
+			module="tl-monitoring"
+		/>
+		<dependency name="Ticket_30712_delete_reindexing"
+			module="tl-layout-view"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-auth-pac4j"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-core"
+		/>
+		<dependency name="Remembered_devices"
+			module="scriniarius-remember"
+		/>
+		<dependency name="Files_taken"
+			module="scriniarius-mail"
+		/>
+		<dependency name="Access_of_scanner"
+			module="scriniarius-sftp"
+		/>
+		<dependency name="Ticket_30367_remove_agent_access_tokens"
+			module="tl-layout-view-agent"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-a2a"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-mcp-server"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-views"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-passkey"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-selfservice"
+		/>
+		<dependency name="Contracts_from_documents"
+			module="scriniarius"
+		/>
+	</dependencies>
+	<processors>
+		<create-property name="scriniarius:Contract#remainingDebt"
+			type="tl.core:Double"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+				</change-handlers>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+				</constraints>
+				<format>
+					<decimal pattern="#,##0.00"/>
+				</format>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Contract#debtDay"
+			type="tl.core:Date"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+				</change-handlers>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+				</constraints>
+			</annotations>
+		</create-property>
+		<create-reference name="scriniarius:Contract#interest"
+			type="scriniarius:Dossier"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+				</change-handlers>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+					<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+				</constraints>
+				<options>
+					<options-by-expression function="self -> scriniariusInterestDossiers($self.container())"/>
+				</options>
+			</annotations>
+		</create-reference>
+		<create-property name="scriniarius:ContractStep#interestRate"
+			type="tl.core:Double"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+				</change-handlers>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+				</constraints>
+				<format>
+					<decimal pattern="#,##0.00##"/>
+				</format>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Document#loanInterest"
+			type="tl.core:Double"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.LetterKeeper"/>
+				</change-handlers>
+				<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Document#remainingDebt"
+			type="tl.core:Double"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.LetterKeeper"/>
+				</change-handlers>
+				<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+			</annotations>
+		</create-property>
+		<create-reference name="scriniarius:Document#loanStatement"
+			type="scriniarius:LetterState"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-reference>
+		<add-annotations name="scriniarius:Account#hasBalance">
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.AccountKeeper"/>
+				</change-handlers>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:Contract">
+			<annotations>
+				<main-properties properties="partner,number,start,end,steps,remainingDebt,debtDay,interest"/>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:ContractStep">
+			<annotations>
+				<main-properties properties="from,amount,interval,interestRate"/>
+			</annotations>
+		</add-annotations>
+		<reorder-part name="scriniarius:Document#loanInterest"
+			before="invoiceData"
+		/>
+		<reorder-part name="scriniarius:Document#remainingDebt"
+			before="invoiceData"
+		/>
+		<reorder-part name="scriniarius:Document#loanStatement"
+			before="invoiceData"
+		/>
+	</processors>
+</migration>

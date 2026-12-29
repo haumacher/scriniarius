@@ -27,7 +27,7 @@ import com.top_logic.util.error.TopLogicException;
  * <li>A payment that stays open is booked on the same line again when the documents that state it are: it remembers them.
  * The documents wait for an account then.</li>
  * <li>The currency of an account stays once something is booked on it, or a contract states amounts in it.</li>
- * <li>The account of a contract stays as long as the contract, and is none of a bank.</li>
+ * <li>The account of a contract stays as long as the contract, and is none of a bank. That of a loan has a balance: the debt.</li>
  * <li>The IBAN is stored in capitals without blanks. The documents of the area that wait for it are booked in the same
  * change.</li>
  * <li>When an account comes, gets an IBAN or goes, the open payments of the area are compared with the marks again, see
@@ -106,6 +106,13 @@ public class AccountKeeper implements TLLifecycleHandler, TLChangeHandler {
 			}
 			if (object.tContainer() != null && Contracts.contract(object.tContainer()) != null) {
 				throw new TopLogicException(I18NConstants.ERROR_CURRENCY_OF_CONTRACT__ACCOUNT.fill(object));
+			}
+			if (object.tContainer() != null && !Loans.withInterestOn(object.tContainer()).isEmpty()) {
+				throw new TopLogicException(I18NConstants.ERROR_CURRENCY_OF_INTEREST__ACCOUNT.fill(object));
+			}
+		} else if (attribute.getName().equals(Loans.HAS_BALANCE)) {
+			if (!Boolean.TRUE.equals(newValue) && Loans.isLoan(object.tContainer())) {
+				throw new TopLogicException(I18NConstants.ERROR_BALANCE_OF_LOAN__DOSSIER.fill(object.tContainer()));
 			}
 		} else if (attribute.getName().equals(BankRecords.IBAN)) {
 			if (object.tContainer() != null) {

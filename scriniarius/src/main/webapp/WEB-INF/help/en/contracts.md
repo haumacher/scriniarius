@@ -1,5 +1,5 @@
 ---
-description: Contracts - what is to be paid again and again, which payments are expected and which did not come, creating a contract from a letter or a payment, a debit for several contracts, another amount than usual, a new amount in a letter, the annual bill and the advance payments, ending a contract.
+description: Contracts - what is to be paid again and again, which payments are expected and which did not come, creating a contract from a letter or a payment, a debit for several contracts, another amount than usual, a new amount in a letter, the annual bill and the advance payments, loans with remaining debt and interest, ending a contract.
 order: 47
 ---
 
@@ -80,6 +80,35 @@ an [open item](doc:open-items#advance-payments-differ-from-the-bill), too.
 
 If you have paid too much, the document is a *Credit*: nothing is to be paid. When the money comes, it is booked on the contract, which has then
 cost less, and the bill says *Refunded on*.
+
+## Loans
+
+A loan is a contract on which something is still owed. Tick *Loan* when you create it, and enter three things from the last statement of
+your bank: the *Remaining debt*, its day, and the interest rate. In a contract you have, enter them with *Edit contract*, the rate at the
+first of its amounts.
+
+The balance of its account is now what you still owe, with a minus sign. Payments until the day of the remaining debt are contained in it:
+they are listed before it and do not count again. Only what you pay after that day reduces the debt. An additional repayment does so, too,
+and nobody asks about it.
+
+**Interest** is what the loan costs you. It increases the debt and is an expense in a dossier *Interest* below the loan. You can rename that
+dossier, or choose another one with *Edit contract*. If you delete it, the debt stays right, but the interest is no expense anywhere until
+you choose a new one.
+
+As long as your bank has not stated the interest, Scriniarius calculates it for each month. The lines say *Interest, calculated*, and
+nothing of them is booked. It is calculated only as far as your [statements](doc:statements) tell what was paid.
+
+**The yearly statement** states the interest of the year and the remaining debt at its end. Both are read from the document; you can also
+enter them there, under *Contract*, together with the number of the loan and the *Period*. If they agree with the calculation to the
+rounding, the interest is booked by itself in place of the calculated one. If they differ, nothing is booked, and you are
+[asked](doc:open-items#statement-of-a-loan-differs). If your statements do not reach the end of that time yet, the document says that it
+waits for them.
+
+A new interest rate is entered with *New amount*, also if the amount stays the same. It holds from the month of the first payment on.
+
+When the debt is nearly paid off, the last payment that is expected is only the rest. After it, nothing is expected any more.
+
+*No longer a contract* and an empty remaining debt end the loan: the interest that is calculated or booked goes, the payments stay.
 
 ## Ending a contract
 

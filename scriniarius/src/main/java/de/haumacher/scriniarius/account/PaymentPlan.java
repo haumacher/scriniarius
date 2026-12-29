@@ -21,8 +21,10 @@ import java.util.List;
  *        The steps in their order.
  * @param end
  *        The last day of the contract, <code>null</code> without one.
+ * @param last
+ *        The last payment, <code>null</code> if it is not known: that of a loan is the rest of the debt. Nothing is due after it.
  */
-record PaymentPlan(List<Step> steps, LocalDate end) {
+record PaymentPlan(List<Step> steps, LocalDate end, Due last) {
 
 	/** How often money is due. The names are those of the classifiers of the model. */
 	enum Interval {
@@ -76,18 +78,35 @@ record PaymentPlan(List<Step> steps, LocalDate end) {
 		steps = steps.stream().sorted(Comparator.comparing(Step::from)).toList();
 	}
 
+	PaymentPlan(List<Step> steps, LocalDate end) {
+		this(steps, end, null);
+	}
+
+	/** The same until the given last payment. */
+	PaymentPlan endingWith(Due due) {
+		return new PaymentPlan(steps, end, due);
+	}
+
+	private Due due(LocalDate day, Step step) {
+		if (last != null && !day.isBefore(last.day())) {
+			return day.equals(last.day()) ? last : null;
+		}
+		return end != null && day.isAfter(end) ? null : new Due(day, step.cents(), step.interval());
+	}
+
 	/** The days until the given one, that included. */
-	List<Due> until(LocalDate last) {
+	List<Due> until(LocalDate until) {
 		List<Due> result = new ArrayList<>();
 		for (int n = 0; n < steps.size(); n++) {
 			Step step = steps.get(n);
 			LocalDate next = n + 1 < steps.size() ? steps.get(n + 1).from() : null;
 			for (int count = 0;; count++) {
 				LocalDate day = day(step, count);
-				if (day.isAfter(last) || end != null && day.isAfter(end) || next != null && !day.isBefore(next)) {
+				Due due = day.isAfter(until) || next != null && !day.isBefore(next) ? null : due(day, step);
+				if (due == null) {
 					break;
 				}
-				result.add(new Due(day, step.cents(), step.interval()));
+				result.add(due);
 			}
 		}
 		return result;
@@ -104,7 +123,7 @@ record PaymentPlan(List<Step> steps, LocalDate end) {
 			}
 			LocalDate found = day(step, count);
 			if (next == null || found.isBefore(next)) {
-				return end != null && found.isAfter(end) ? null : new Due(found, step.cents(), step.interval());
+				return due(found, step);
 			}
 		}
 		return null;

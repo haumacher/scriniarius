@@ -78,6 +78,9 @@ public class PaymentKeeper implements TLLifecycleHandler, TLChangeHandler {
 			return;
 		}
 		TLObject payment = Payments.isPayment(object) ? object : object.tContainer();
+		if (payment != null && payment.tValid()) {
+			Loans.checkInterest(payment);
+		}
 		if (attribute.getName().equals(Payments.POSTINGS)) {
 			for (Object element : (Collection<?>) oldValue) {
 				TLObject posting = (TLObject) element;

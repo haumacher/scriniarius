@@ -10,9 +10,18 @@
 			init="$dossier.get(`scriniarius:Dossier#contract`).get(`scriniarius:Contract#steps`).lastElement().get(`scriniarius:ContractStep#interval`)"
 			inputs="dossier"
 		/>
+		<derived-channel name="isLoan"
+			expr="$dossier.get(`scriniarius:Dossier#contract`).get(`scriniarius:Contract#remainingDebt`) != null"
+			inputs="dossier"
+		/>
+		<!-- The rate that holds by now: a new amount often comes with another one. -->
+		<channel name="rate"
+			init="$dossier.get(`scriniarius:Dossier#contract`).get(`scriniarius:Contract#steps`).map(s -> $s.get(`scriniarius:ContractStep#interestRate`)).filter(r -> $r != null).lastElement()"
+			inputs="dossier"
+		/>
 		<derived-channel name="refusal"
-			expr="scriniariusAddAmountRefusal($dossier, $amount, $from)"
-			inputs="dossier, amount, from"
+			expr="scriniariusAddAmountRefusal($dossier, $amount, $from, if($isLoan, $rate, null))"
+			inputs="dossier, amount, from, isLoan, rate"
 			observed-types="scriniarius:Contract"
 		/>
 		<!-- Once all is entered, the reason stands in the dialog: a phone has no tooltip for the button. -->
@@ -68,6 +77,27 @@
 					</value-input>
 				</fields>
 				<visible-if
+					expr="$isLoan"
+					input="isLoan"
+				>
+					<fields max-columns="1">
+						<value-input
+							type="tl.core:Double"
+							value="rate"
+						>
+							<label>
+								<en>Interest rate in % per year</en>
+								<de>Zinssatz in % pro Jahr</de>
+							</label>
+							<annotations>
+								<format>
+									<decimal pattern="#,##0.00##"/>
+								</format>
+							</annotations>
+						</value-input>
+					</fields>
+				</visible-if>
+				<visible-if
 					expr="$problem != null"
 					input="problem"
 				>
@@ -92,7 +122,7 @@
 			<button appearance="primary">
 				<action class="com.top_logic.layout.view.command.GenericViewCommand"
 					image="css:bi bi-check-lg"
-					inputs="dossier, amount, from, interval, refusal"
+					inputs="dossier, amount, from, interval, isLoan, rate, refusal"
 				>
 					<label>
 						<en>Apply</en>
@@ -106,7 +136,7 @@
 							<en>Gave a contract a new amount.</en>
 							<de>Vertrag einen neuen Betrag gegeben.</de>
 						</commitMessage>
-						<execute-script function="scriniariusAddAmount($dossier, $amount, $from, $interval)"/>
+						<execute-script function="scriniariusAddAmount($dossier, $amount, $from, $interval, if($isLoan, $rate, null))"/>
 						<with-result>
 							<close-dialog/>
 						</with-result>

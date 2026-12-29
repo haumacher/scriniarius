@@ -191,6 +191,29 @@ enum OpenItemKind {
 		}
 	},
 
+	/**
+	 * A statement of a lender with another interest or another remaining debt than calculated ({@link Loans}). The object is the
+	 * document. Of each loan there is one at most, and only loans a document states something about are calculated.
+	 */
+	LOAN_DIFFERS("loanDiffers", I18NConstants.OPEN_LOAN_DIFFERS) {
+		@Override
+		List<TLObject> find() {
+			return List.of();
+		}
+
+		@Override
+		List<TLObject> ofArea(PreloadContext context, List<TLObject> found, TLObject area) {
+			return Loans.asked(area);
+		}
+
+		@Override
+		OpenItem describe(TLObject document, PaymentMarks marks) {
+			TLObject loan = Loans.loanOf(document);
+			TLObject account = Payments.accountOf(loan);
+			return ofDocument(this, document, LoanFunctions.differences(Loans.compared(document, loan), account.tValueByName(Payments.CURRENCY)), account);
+		}
+	},
+
 	/** A line of a document of a bank that may be one of several payments that are there. */
 	UNDECIDED_LINE("undecidedLine", I18NConstants.OPEN_UNDECIDED_LINE) {
 		@Override

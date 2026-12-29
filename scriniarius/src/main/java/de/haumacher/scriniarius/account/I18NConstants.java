@@ -1017,6 +1017,276 @@ public class I18NConstants extends I18NConstantsBase {
 	 */
 	public static ResKey2 ADVANCE_INSTEAD__PAID_AMOUNT;
 
+	/**
+	 * @en Remaining debt as entered
+	 * @de Eingetragene Restschuld
+	 */
+	public static ResKey LINE_DEBT;
+
+	/**
+	 * @en Interest, calculated
+	 * @de Zinsen, berechnet
+	 */
+	public static ResKey LINE_INTEREST;
+
+	/**
+	 * @en Correction to the remaining debt of the lender
+	 * @de Korrektur auf die Restschuld der Bank
+	 */
+	public static ResKey LINE_CORRECTION;
+
+	/**
+	 * @en until {0}, contained in the remaining debt
+	 * @de bis {0}, in der Restschuld enthalten
+	 */
+	public static ResKey1 PLAN_BEFORE_DEBT__DAY;
+
+	/**
+	 * @en Interest
+	 * @de Zinsen
+	 */
+	public static ResKey LOAN_INTEREST_DOSSIER;
+
+	/**
+	 * @en Interest {0} to {1}
+	 * @de Zinsen {0} bis {1}
+	 */
+	public static ResKey2 LOAN_INTEREST__FROM_TO;
+
+	/**
+	 * @en paid off, {0} too much
+	 * @de abbezahlt, {0} zu viel
+	 */
+	public static ResKey1 LOAN_OVERPAID__AMOUNT;
+
+	/**
+	 * @en {0} % interest
+	 * @de {0} % Zinsen
+	 */
+	public static ResKey1 LOAN_RATE__PERCENT;
+
+	/**
+	 * @en remaining debt {0}, with interest until {1}
+	 * @de Restschuld {0}, mit Zinsen bis {1}
+	 */
+	public static ResKey2 LOAN_DEBT__AMOUNT_DAY;
+
+	/**
+	 * @en paid off
+	 * @de abbezahlt
+	 */
+	public static ResKey LOAN_PAID;
+
+	/**
+	 * @en The interest is part of the remaining debt, but it is no expense anywhere: the dossier for it is missing. Choose one with "Edit contract".
+	 * @de Die Zinsen stecken in der Restschuld, sind aber nirgends eine Ausgabe: Die Akte dafür fehlt. Wählen Sie eine mit „Vertrag bearbeiten“.
+	 */
+	public static ResKey LOAN_WITHOUT_INTEREST;
+
+	/**
+	 * @en Enter the remaining debt and the day on which it was owed, or neither if the contract is no loan.
+	 * @de Geben Sie die Restschuld und den Tag ein, an dem sie bestand, oder keines von beiden, wenn der Vertrag kein Darlehen ist.
+	 */
+	public static ResKey ERROR_LOAN_DEBT_AND_DAY;
+
+	/**
+	 * @en Enter a remaining debt above zero.
+	 * @de Geben Sie eine Restschuld über null ein.
+	 */
+	public static ResKey ERROR_LOAN_DEBT;
+
+	/**
+	 * @en A loan needs an interest rate with its first amount. Enter 0 if there is no interest.
+	 * @de Ein Darlehen braucht beim ersten Betrag einen Zinssatz. Geben Sie 0 ein, wenn keine Zinsen anfallen.
+	 */
+	public static ResKey ERROR_LOAN_RATE;
+
+	/**
+	 * @en Enter an interest rate between 0 and 100 percent.
+	 * @de Geben Sie einen Zinssatz zwischen 0 und 100 Prozent ein.
+	 */
+	public static ResKey ERROR_NO_RATE;
+
+	/**
+	 * @en The interest cannot be booked on "{0}": it is a contract or a bank account.
+	 * @de Die Zinsen lassen sich nicht auf „{0}“ buchen: Das ist ein Vertrag oder ein Bankkonto.
+	 */
+	public static ResKey1 ERROR_LOAN_INTEREST_PLACE__DOSSIER;
+
+	/**
+	 * @en The interest of a loan is booked on "{0}". It can be neither a contract nor a bank account.
+	 * @de Auf „{0}“ werden die Zinsen eines Darlehens gebucht. Das kann weder ein Vertrag noch ein Bankkonto sein.
+	 */
+	public static ResKey1 ERROR_HAS_LOAN_INTEREST__DOSSIER;
+
+	/**
+	 * @en The currency of "{0}" cannot be changed: it is that of the loan whose interest is booked there.
+	 * @de Die Währung von „{0}“ lässt sich nicht ändern: Es ist die des Darlehens, dessen Zinsen dort gebucht werden.
+	 */
+	public static ResKey1 ERROR_CURRENCY_OF_INTEREST__ACCOUNT;
+
+	/**
+	 * @en "{0}" is a loan, and its balance is the remaining debt. Remove the remaining debt from the contract first.
+	 * @de „{0}“ ist ein Darlehen, und sein Saldo ist die Restschuld. Entfernen Sie zuerst die Restschuld aus dem Vertrag.
+	 */
+	public static ResKey1 ERROR_BALANCE_OF_LOAN__DOSSIER;
+
+	/**
+	 * @en This is the interest of the loan "{0}". Where it is booked is chosen with "Edit contract" there.
+	 * @de Das sind die Zinsen des Darlehens „{0}“. Wohin sie gebucht werden, wählen Sie dort mit „Vertrag bearbeiten“.
+	 */
+	public static ResKey1 ERROR_INTEREST_OF_LOAN__DOSSIER;
+
+	/**
+	 * @en Statement of a loan differs
+	 * @de Darlehensauszug weicht ab
+	 */
+	public static ResKey OPEN_LOAN_DIFFERS;
+
+	/**
+	 * @en The interest and the remaining debt agree with the calculation. The interest is booked.
+	 * @de Zinsen und Restschuld stimmen mit der Berechnung überein. Die Zinsen sind gebucht.
+	 */
+	public static ResKey STATEMENT_BOOKED;
+
+	/**
+	 * @en The remaining debt agrees with the calculation. The interest since the day of the debt that is entered is booked.
+	 * @de Die Restschuld stimmt mit der Berechnung überein. Gebucht sind die Zinsen seit dem Tag der eingetragenen Restschuld.
+	 */
+	public static ResKey STATEMENT_DEBT_AGREES;
+
+	/**
+	 * @en Interest and remaining debt are taken over as the lender states them.
+	 * @de Zinsen und Restschuld sind übernommen, wie die Bank sie nennt.
+	 */
+	public static ResKey STATEMENT_TAKEN;
+
+	/**
+	 * @en interest {0} instead of {1}
+	 * @de Zinsen {0} statt {1}
+	 */
+	public static ResKey2 STATEMENT_INTEREST__STATED_CALCULATED;
+
+	/**
+	 * @en remaining debt {0} instead of {1}
+	 * @de Restschuld {0} statt {1}
+	 */
+	public static ResKey2 STATEMENT_DEBT__STATED_CALCULATED;
+
+	/**
+	 * @en The lender states something else than calculated: {0}.
+	 * @de Die Bank nennt etwas anderes als berechnet: {0}.
+	 */
+	public static ResKey1 STATEMENT_DIFFERS__DIFFERENCES;
+
+	/**
+	 * @en The lender states something else than calculated: {0}. The calculation is kept, nothing is booked.
+	 * @de Die Bank nennt etwas anderes als berechnet: {0}. Es bleibt bei der Berechnung, gebucht ist nichts.
+	 */
+	public static ResKey1 STATEMENT_LEFT__DIFFERENCES;
+
+	/**
+	 * @en It will be compared with the loan when the bank statements until {0} are there.
+	 * @de Der Vergleich mit dem Darlehen wartet auf die Kontoauszüge bis {0}.
+	 */
+	public static ResKey1 STATEMENT_WAITS__DAY;
+
+	/**
+	 * @en The interest of this time is known from "{0}".
+	 * @de Die Zinsen dieses Zeitraums sind aus „{0}“ bekannt.
+	 */
+	public static ResKey1 STATEMENT_COVERED__DOCUMENT;
+
+	/**
+	 * @en The interest of this time is known from another document.
+	 * @de Die Zinsen dieses Zeitraums sind aus einem anderen Dokument bekannt.
+	 */
+	public static ResKey STATEMENT_COVERED;
+
+	/**
+	 * @en The remaining debt of the loan is entered for {0}. What was before is not compared.
+	 * @de Die Restschuld des Darlehens ist für den {0} eingetragen. Was davor war, wird nicht verglichen.
+	 */
+	public static ResKey1 STATEMENT_BEFORE__DAY;
+
+	/**
+	 * @en On {0}, {1} were owed, but {2} are entered as the remaining debt of the loan.
+	 * @de Am {0} waren es noch {1}, beim Darlehen ist aber eine Restschuld von {2} eingetragen.
+	 */
+	public static ResKey3 STATEMENT_OTHER_DEBT__DAY_STATED_ENTERED;
+
+	/**
+	 * @en To compare it with the loan, this is missing: {0}.
+	 * @de Zum Vergleich mit dem Darlehen fehlt: {0}.
+	 */
+	public static ResKey1 STATEMENT_LACKS__NAMES;
+
+	/**
+	 * @en No loan of this correspondent with this number is entered.
+	 * @de Es ist kein Darlehen dieses Korrespondenten mit dieser Nummer eingetragen.
+	 */
+	public static ResKey STATEMENT_NO_LOAN;
+
+	/**
+	 * @en "{0}" is a loan in another currency.
+	 * @de „{0}“ ist ein Darlehen in einer anderen Währung.
+	 */
+	public static ResKey1 STATEMENT_CURRENCY__DOSSIER;
+
+	/**
+	 * @en According to the lender, one more payment of {0} was made. It may be missing on the loan here.
+	 * @de Bei der Bank ist eine Zahlung von {0} mehr eingegangen. Vielleicht fehlt sie hier beim Darlehen.
+	 */
+	public static ResKey1 CAUSE_ONE_MORE__AMOUNT;
+
+	/**
+	 * @en According to the lender, {0} more payments of {1} were made. They may be missing on the loan here.
+	 * @de Bei der Bank sind {0} Zahlungen von je {1} mehr eingegangen. Vielleicht fehlen sie hier beim Darlehen.
+	 */
+	public static ResKey2 CAUSE_MORE__NUMBER_AMOUNT;
+
+	/**
+	 * @en According to the lender, one payment of {0} less was made than is booked here.
+	 * @de Bei der Bank ist eine Zahlung von {0} weniger eingegangen, als hier gebucht ist.
+	 */
+	public static ResKey1 CAUSE_ONE_LESS__AMOUNT;
+
+	/**
+	 * @en According to the lender, {0} payments of {1} less were made than are booked here.
+	 * @de Bei der Bank sind {0} Zahlungen von je {1} weniger eingegangen, als hier gebucht sind.
+	 */
+	public static ResKey2 CAUSE_LESS__NUMBER_AMOUNT;
+
+	/**
+	 * @en According to the lender, {0} more were paid than is booked here.
+	 * @de Bei der Bank sind {0} mehr eingegangen, als hier gebucht ist.
+	 */
+	public static ResKey1 CAUSE_PAID_MORE__AMOUNT;
+
+	/**
+	 * @en According to the lender, {0} less were paid than is booked here.
+	 * @de Bei der Bank sind {0} weniger eingegangen, als hier gebucht ist.
+	 */
+	public static ResKey1 CAUSE_PAID_LESS__AMOUNT;
+
+	/**
+	 * @en With an interest rate of {0} % instead of {1} %, both would agree.
+	 * @de Mit einem Zinssatz von {0} % statt {1} % würde beides stimmen.
+	 */
+	public static ResKey2 CAUSE_RATE__PERCENT_ENTERED;
+
+	/**
+	 * @en Interest: {0} from the bank, {1} calculated, difference {2}
+	 * @de Zinsen: {0} laut Bank, {1} berechnet, Unterschied {2}
+	 */
+	public static ResKey3 COMPARED_INTEREST__STATED_CALCULATED_DIFFERENCE;
+
+	/**
+	 * @en Remaining debt: {0} from the bank, {1} calculated, difference {2}
+	 * @de Restschuld: {0} laut Bank, {1} berechnet, Unterschied {2}
+	 */
+	public static ResKey3 COMPARED_DEBT__STATED_CALCULATED_DIFFERENCE;
+
 	static {
 		initConstants(I18NConstants.class);
 	}

@@ -8,6 +8,7 @@ import java.util.Date;
 import java.util.List;
 
 import com.top_logic.knowledge.service.CommitActions;
+import com.top_logic.knowledge.service.event.Modification;
 import com.top_logic.model.TLObject;
 import com.top_logic.model.TLStructuredTypePart;
 import com.top_logic.model.annotate.TLChangeHandler;
@@ -23,6 +24,9 @@ import com.top_logic.util.error.TopLogicException;
  * <li>A contract that is taken out of its dossier is deleted: nobody could see it any more. The account and what is booked on
  * it stays.</li>
  * <li>Its amounts are in the order of their days.</li>
+ * <li>A contract that becomes a loan by its remaining debt shows it as the balance of its account, and gets a dossier below its own
+ * for the interest, unless one is chosen. One that stops being a loan, or that is no contract any more, has neither; the dossier for
+ * the interest stays.</li>
  * <li>When a contract comes or goes, or its partner, its number, its end or what is to be paid change, the open payments of the
  * area are compared with it, as with a mark, and those booked on other contracts of the partner that do not fit there, see
  * {@link AutomaticAssignment#contractChanged}.</li>
@@ -42,6 +46,7 @@ public class ContractKeeper implements TLLifecycleHandler, TLChangeHandler {
 		Contracts.checkAccount(dossier);
 		trimNumber(contract);
 		sort(contract);
+		loanChanged(contract);
 		compare(dossier, commitActions);
 	}
 
@@ -64,10 +69,48 @@ public class ContractKeeper implements TLLifecycleHandler, TLChangeHandler {
 					compare(object.tContainer().tContainer(), commitActions);
 				}
 			}
+			case Loans.INTEREST_RATE -> {
+				// What is owed is calculated again at the end of the commit, see LoanStatements.
+			}
+			case Loans.REMAINING_DEBT, Loans.DEBT_DAY, Loans.INTEREST -> loanChanged(object);
 			default -> {
 				trimNumber(object);
 				compare(object.tContainer(), commitActions);
 			}
+		}
+	}
+
+	@Override
+	public Modification deleting(TLObject contract, CommitActions commitActions) {
+		TLObject account = Loans.isLoan(contract.tContainer()) ? Payments.accountOf(contract.tContainer()) : null;
+		// What is left on the account is no debt any more, but what was paid.
+		return account == null ? Modification.NONE : () -> {
+			if (account.tValid()) {
+				BankRecords.update(account, Loans.HAS_BALANCE, Boolean.FALSE);
+			}
+		};
+	}
+
+	private static void loanChanged(TLObject contract) {
+		TLObject dossier = contract.tValid() ? contract.tContainer() : null;
+		if (dossier == null || !dossier.tValid() || Payments.accountOf(dossier) == null) {
+			return;
+		}
+		boolean wasLoan = Payments.committed(contract, Loans.REMAINING_DEBT) != null && Payments.committed(contract, Loans.DEBT_DAY) != null;
+		if (Loans.isLoan(dossier)) {
+			BankRecords.update(Payments.accountOf(dossier), Loans.HAS_BALANCE, Boolean.TRUE);
+			TLObject interest = (TLObject) contract.tValueByName(Loans.INTEREST);
+			// Whoever deletes the dossier or takes it out does not want to have another one.
+			if (interest == null && !wasLoan) {
+				interest = Loans.createInterestDossier(dossier);
+				contract.tUpdateByName(Loans.INTEREST, interest);
+			}
+			if (interest != null && Payments.accountOf(interest) == null) {
+				Payments.createAccount(interest, Payments.accountOf(dossier).tValueByName(Payments.CURRENCY));
+			}
+		} else if (wasLoan) {
+			BankRecords.update(Payments.accountOf(dossier), Loans.HAS_BALANCE, Boolean.FALSE);
+			BankRecords.update(contract, Loans.INTEREST, null);
 		}
 	}
 

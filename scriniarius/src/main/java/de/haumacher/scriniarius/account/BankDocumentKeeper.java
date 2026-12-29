@@ -29,7 +29,8 @@ public class BankDocumentKeeper implements TLLifecycleHandler, TLChangeHandler {
 
 	@Override
 	public Modification deleting(TLObject document, CommitActions commitActions) {
-		return BankRecords.part(document) == null ? Modification.NONE : BankRecords.losing(document);
+		// The statement of a lender is no document a parser reads, but its interest is booked like a line of one.
+		return BankRecords.part(document) == null && document.tValueByName(Loans.LOAN_STATEMENT) == null ? Modification.NONE : BankRecords.losing(document);
 	}
 
 	@Override

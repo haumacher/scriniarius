@@ -115,6 +115,11 @@ public final class BankImport {
 		return result == null ? null : book(document, result);
 	}
 
+	/** Whether the payment is the interest a statement of a lender has brought. It follows from all statements of the loan. */
+	public static boolean isLoanInterest(TLObject payment) {
+		return Loans.isInterest(payment);
+	}
+
 	/**
 	 * Whether the payment, as it was before it was deleted, has gone because the documents that stated it, or its account,
 	 * were deleted.

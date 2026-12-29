@@ -342,7 +342,7 @@ entries: scriniariusDistinctNames($dossier.recursion(d -> $d.get(`scriniarius:Do
 					fixed-columns="1"
 					inputs="rows, index"
 					observed-types="scriniarius:Payment"
-					row-role="{ computed = $index[$row]['line']['computed']; if($computed == 'missing' or $computed == 'differs' or $computed == 'failed', 'error', if($computed == 'expected' or $computed == 'unclear', 'info', null)); }"
+					row-role="{ computed = $index[$row]['line']['computed']; if($computed == 'missing' or $computed == 'differs' or $computed == 'failed', 'error', if($computed == 'expected' or $computed == 'unclear' or $computed == 'interest', 'info', null)); }"
 					selection="picked"
 					selection-mode="multi"
 					types="scriniarius:Payment"
@@ -357,7 +357,7 @@ entries: scriniariusDistinctNames($dossier.recursion(d -> $d.get(`scriniarius:Do
 						<computed-column name="amount"
 							inputs="index"
 							type="tl.core:Double"
-							width="88"
+							width="118"
 						>
 							<label>
 								<en>Amount</en>
@@ -386,7 +386,7 @@ entries: scriniariusDistinctNames($dossier.recursion(d -> $d.get(`scriniarius:Do
 							exists-if="$hasAccount"
 							inputs="index, hasAccount"
 							type="tl.core:Double"
-							width="98"
+							width="118"
 						>
 							<label>
 								<en>Balance</en>

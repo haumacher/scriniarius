@@ -125,8 +125,8 @@ final class ContractPayments {
 			MetaElementUtil.reversePreloadAttribute(context, postings, Payments.postingsPart());
 			List<TLObject> payments = postings.stream().map(TLObject::tContainer).filter(Objects::nonNull).distinct().toList();
 			preload(context, payments);
-			Result<TLObject> result = ExpectedPayments.compare(Contracts.plan(Contracts.contract(dossier)),
-				payments.stream().map(payment -> paid(payment, account)).toList(), List.of(), List.of(), Days.of(new Date()));
+			Result<TLObject> result = ExpectedPayments.compare(Loans.plan(dossier),
+				paid(payments, account), List.of(), List.of(), Days.of(new Date()));
 			return Stream.concat(result.differing().stream().map(Difference::payment), result.further().stream())
 				.filter(payment -> payment.tValueByName(Payments.INVOICE) == null).toList();
 		}
@@ -307,7 +307,7 @@ final class ContractPayments {
 			for (Bill bill : bills) {
 				TLObject account = Payments.accountOf(bill.dossier());
 				List<TLObject> own = booked.getOrDefault(account, List.of());
-				long paid = AdvancePayments.paid(payments.compare(bill.dossier(), own), own.stream().map(payment -> paid(payment, account)).toList(), bill.period(), bill.cents());
+				long paid = AdvancePayments.paid(payments.compare(bill.dossier(), own), paid(own, account), bill.period(), bill.cents());
 				Collection<CoveredDays> known = payments.known(own, account);
 				LocalDate last = BankDays.plus(bill.period().last(), ExpectedPayments.LATE_BANK_DAYS);
 				result.add(new Advance(bill, paid, !known.isEmpty() && known.stream().allMatch(days -> days.covers(BankDays.onOrAfter(bill.period().first()), last))));
@@ -383,8 +383,12 @@ final class ContractPayments {
 	private Result<TLObject> compare(TLObject dossier, List<TLObject> payments) {
 		TLObject contract = Contracts.contract(dossier);
 		TLObject account = Payments.accountOf(dossier);
-		List<Payment<TLObject>> booked = payments.stream().map(payment -> paid(payment, account)).toList();
-		return ExpectedPayments.compare(Contracts.plan(contract), booked, open(contract, account), known(payments, account), _today);
+		return ExpectedPayments.compare(Loans.plan(dossier), paid(payments, account), open(contract, account), known(payments, account), _today);
+	}
+
+	/** What was paid on the account of a contract. The interest of a loan is booked there, but nobody has paid it. */
+	private static List<Payment<TLObject>> paid(List<TLObject> payments, TLObject account) {
+		return payments.stream().filter(payment -> !Loans.isInterest(payment)).map(payment -> paid(payment, account)).toList();
 	}
 
 	/** What was paid with the payment on the account of a contract. */

@@ -33,6 +33,8 @@ a contract.
   documents by itself, shows what is expected next, also among the dates, and which payment the statements of the bank lack.
   A payment for several contracts is split by itself if the amounts add up. If a contract is paid with another amount, you are asked once. A letter
   proposes a new contract, a new amount or the end of one, and the advance payments an annual bill deducts are compared with what was paid.
+  A loan is a contract with a remaining debt: its account shows what you still owe, and the interest is calculated until the yearly statement of
+  the bank is there.
 - **Let the statements of your bank book themselves.** Payments come from account statements (PDF) and exports (CSV) of the banks it
   knows, each once, and a missing statement is pointed out. What needs a decision is listed in one place, with the answers beside it.
   Say once that payments to a shop always belong to an account, and the next ones are assigned by themselves.

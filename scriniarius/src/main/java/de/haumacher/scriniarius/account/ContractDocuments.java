@@ -84,6 +84,11 @@ final class ContractDocuments {
 
 	private static final String FILING_STATE = "filingState";
 
+	/** The order in which documents of the same day hold: what came last, comes first. */
+	static final Comparator<TLObject> NEWEST_FIRST =
+		Comparator.comparing((TLObject document) -> (Date) document.tValueByName(ADDED), Comparator.nullsFirst(Comparator.naturalOrder()))
+			.thenComparing(TLObject::tIdLocal).reversed();
+
 	/**
 	 * What the letters of an area say.
 	 *
@@ -171,15 +176,8 @@ final class ContractDocuments {
 			if (documents.isEmpty()) {
 				return new Found(new ContractLetters<>(List.of(), List.of()), Map.of(), Map.of());
 			}
-			for (String attribute : List.of(ADDED, OpenInvoices.DOCUMENT_DATE, PaymentMarks.CORRESPONDENT, CONTRACT_NUMBER, REGULAR_AMOUNT, OpenInvoices.CURRENCY, PAYMENT_INTERVAL,
-				VALID_FROM, CONTRACT_END, Payments.DOSSIERS, CONTRACT_LETTER)) {
-				MetaElementUtil.preloadAttribute(context, documents, attribute);
-			}
-			// Of the same day, what came last holds.
-			List<Letter<TLObject>> letters = documents.stream()
-				.sorted(Comparator.comparing((TLObject document) -> (Date) document.tValueByName(ADDED), Comparator.nullsFirst(Comparator.naturalOrder()))
-					.thenComparing(TLObject::tIdLocal).reversed())
-				.map(ContractDocuments::letter).toList();
+			preload(context, documents);
+			List<Letter<TLObject>> letters = documents.stream().sorted(NEWEST_FIRST).map(ContractDocuments::letter).toList();
 			List<Contract<TLObject>> contracts = ContractPayments.contracts(context, area).stream().filter(dossier -> Payments.accountOf(dossier) != null)
 				.map(ContractDocuments::contract).toList();
 			ContractLetters<TLObject> compared = new ContractLetters<>(letters, contracts);
@@ -190,13 +188,21 @@ final class ContractDocuments {
 	}
 
 	/** The documents of the area. A duplicate says nothing that is not known. */
-	private static List<TLObject> ofArea(PreloadContext context, Collection<TLObject> documents, TLObject area) {
+	static List<TLObject> ofArea(PreloadContext context, Collection<TLObject> documents, TLObject area) {
 		List<TLObject> all = documents.stream().filter(TLObject::tValid).toList();
 		MetaElementUtil.preloadAttribute(context, all, Payments.AREA);
 		List<TLObject> result = all.stream().filter(document -> document.tValueByName(Payments.AREA) == area).toList();
 		MetaElementUtil.preloadAttribute(context, result, FILING_STATE);
 		Object duplicate = TLModelUtil.resolveQualifiedName("scriniarius:FilingState#duplicate");
 		return result.stream().filter(document -> document.tValueByName(FILING_STATE) != duplicate).toList();
+	}
+
+	/** Loads at once what {@link #letter} asks for. */
+	static void preload(PreloadContext context, List<TLObject> documents) {
+		for (String attribute : List.of(ADDED, OpenInvoices.DOCUMENT_DATE, PaymentMarks.CORRESPONDENT, CONTRACT_NUMBER, REGULAR_AMOUNT, OpenInvoices.CURRENCY, PAYMENT_INTERVAL,
+			VALID_FROM, CONTRACT_END, Payments.DOSSIERS, CONTRACT_LETTER)) {
+			MetaElementUtil.preloadAttribute(context, documents, attribute);
+		}
 	}
 
 	/** What the document says about a contract. */

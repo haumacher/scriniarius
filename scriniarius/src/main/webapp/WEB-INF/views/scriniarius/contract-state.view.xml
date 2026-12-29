@@ -16,6 +16,11 @@
 			expr="$state['text']"
 			inputs="state"
 		/>
+		<!-- What is missing for a loan. -->
+		<derived-channel name="loanHint"
+			expr="$state['loanHint']"
+			inputs="state"
+		/>
 		<derived-channel name="failed"
 			expr="$state['failedText']"
 			inputs="state"
@@ -28,6 +33,15 @@
 		<inset inset-size="compact">
 			<stack gap="compact">
 				<text input="text"/>
+				<visible-if
+					expr="$loanHint != null"
+					input="loanHint"
+				>
+					<text
+						input="loanHint"
+						tone="helper"
+					/>
+				</visible-if>
 				<visible-if
 					expr="$failed != null"
 					input="failed"

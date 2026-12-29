@@ -58,7 +58,8 @@ public class OpenItemFunctions extends TLScriptFunctions {
 	 * document that seems to be one of a bank but that no parser can read. <code>"contractDiffers"</code> is a contract that was
 	 * paid with another amount than it expects (<code>scriniariusContractDifference</code>), <code>"contractChange"</code> one that
 	 * costs something else or ends, as a letter says (<code>scriniariusContractChange</code>). <code>"newContract"</code> is a letter
-	 * about a contract that is not entered (<code>scriniariusLetterContract</code>), and <code>"billDiffers"</code> a bill that deducts
+	 * about a contract that is not entered (<code>scriniariusLetterContract</code>), <code>"loanDiffers"</code> the
+	 * statement of a lender that differs from what is calculated for a loan (<code>scriniariusLoanStatement</code>), and <code>"billDiffers"</code> a bill that deducts
 	 * other advance payments than were paid (<code>scriniariusBillAdvances</code>). <code>object</code> is what is open:
 	 * the payment, the line, the document or the dossier of the contract, which has the first of these payments as
 	 * <code>payment</code>. <code>what</code> names the kind in the language of the user. <code>text</code>,

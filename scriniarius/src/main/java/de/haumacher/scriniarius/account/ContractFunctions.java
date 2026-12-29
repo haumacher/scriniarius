@@ -3,6 +3,8 @@
  */
 package de.haumacher.scriniarius.account;
 
+import java.math.BigDecimal;
+import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -103,6 +105,12 @@ public class ContractFunctions extends TLScriptFunctions {
 	 * contract.
 	 * </p>
 	 *
+	 * <p>
+	 * Of a loan, <code>debt</code> is what is owed with the interest until the day <code>debtDay</code>, <code>interestRate</code>
+	 * the percentage per year, and <code>interest</code> the dossier the interest is an expense of. If there is none,
+	 * <code>loanHint</code> says what that means.
+	 * </p>
+	 *
 	 * @param dossier
 	 *        The dossier.
 	 * @param today
@@ -116,7 +124,7 @@ public class ContractFunctions extends TLScriptFunctions {
 		}
 		TLObject contract = Contracts.contract(dossier);
 		LocalDate day = day(today);
-		PaymentPlan plan = Contracts.plan(contract);
+		PaymentPlan plan = Loans.plan(dossier);
 		Result<TLObject> compared = ContractPayments.of(dossier, day);
 		Day<TLObject> next = compared.next();
 		Step step = plan.stepOn(plan.end() != null && plan.end().isBefore(day) ? plan.end() : day);
@@ -140,6 +148,9 @@ public class ContractFunctions extends TLScriptFunctions {
 		if (step != null) {
 			parts.add(interval(step.interval()).fill(money(step.cents(), result.get("currency"))));
 		}
+		if (Loans.isLoan(dossier)) {
+			parts.addAll(describeLoan(result, dossier, day));
+		}
 		if (next != null && next.due().day().isBefore(day)) {
 			parts.add(I18NConstants.CONTRACT_WAITING__DAY.fill(Days.text(next.due().day())));
 		} else if (next != null) {
@@ -152,8 +163,33 @@ public class ContractFunctions extends TLScriptFunctions {
 		}
 		String missing = compared.failed().stream().map(failed -> Days.text(failed.due().day())).collect(Collectors.joining(", "));
 		result.put("failedText", missing.isEmpty() ? null : string(I18NConstants.CONTRACT_FAILED__DAYS.fill(missing)));
+		result.put("loanHint", Loans.isLoan(dossier) && Loans.interestDossier(dossier) == null ? string(I18NConstants.LOAN_WITHOUT_INTEREST) : null);
 		result.put("text", parts.stream().map(ContractFunctions::string).collect(Collectors.joining(" · ")));
 		return result;
+	}
+
+	/** What a loan is about: the rate and what is owed. */
+	private static List<ResKey> describeLoan(Map<String, Object> result, TLObject dossier, LocalDate today) {
+		LoanSheet<TLObject> sheet = Loans.sheet(dossier);
+		BigDecimal rate = sheet.percentOn(today);
+		long debt = sheet.debt();
+		result.put("debt", amount(debt));
+		result.put("debtDay", Days.stored(sheet.until()));
+		result.put("interestRate", Double.valueOf(rate.doubleValue()));
+		result.put("interest", Loans.interestDossier(dossier));
+		if (debt < 0) {
+			return List.of(I18NConstants.LOAN_OVERPAID__AMOUNT.fill(money(-debt, result.get("currency"))));
+		}
+		return debt == 0 ? List.of(I18NConstants.LOAN_PAID) : List.of(I18NConstants.LOAN_RATE__PERCENT.fill(percent(rate)),
+			I18NConstants.LOAN_DEBT__AMOUNT_DAY.fill(money(debt, result.get("currency")), Days.text(sheet.until())));
+	}
+
+	/** A rate as the user reads it, with two decimals or as many as it has. */
+	static String percent(BigDecimal rate) {
+		NumberFormat format = NumberFormat.getNumberInstance(Resources.getInstance().getLocale());
+		format.setMinimumFractionDigits(2);
+		format.setMaximumFractionDigits(4);
+		return format.format(rate);
 	}
 
 	/** What the amount of a contract is called that is paid that often. */
@@ -247,8 +283,8 @@ public class ContractFunctions extends TLScriptFunctions {
 		}
 		for (Map<String, Object> line : lines) {
 			TLObject payment = (TLObject) line.get("payment");
-			if (payment != null && Boolean.TRUE.equals(line.get("booked"))) {
-				line.put("plan", string(plan(line, paid.get(payment))));
+			if (payment != null && Boolean.TRUE.equals(line.get("booked")) && !Loans.isInterest(payment)) {
+				line.put("plan", string(line.get("balance") == null ? I18NConstants.PLAN_BEFORE_DEBT__DAY.fill(Days.text(Loans.debtDay(dossier))) : plan(line, paid.get(payment))));
 			}
 		}
 		List<List<Day<TLObject>>> groups = new ArrayList<>();

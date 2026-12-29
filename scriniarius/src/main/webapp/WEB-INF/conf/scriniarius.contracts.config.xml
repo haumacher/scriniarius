@@ -24,12 +24,29 @@
 	compares the advance payments a bill deducts with the payments (de.haumacher.scriniarius.account.ContractDocuments). All three
 	are computed; what is stored is only that a person has answered (Document#contractLetter, Document#advancePayments).
 
+	A contract with a remaining debt is a loan. Its account shows what is owed; the interest is calculated and not stored until a
+	statement of the lender agrees with it or is taken over (de.haumacher.scriniarius.account.Loans, LoanSheet). scriniariusLoanStatement
+	compares such a document (Document#loanInterest, remainingDebt), scriniariusTakeLoanStatement and scriniariusLeaveLoanStatement
+	are the answers, which leave a trace only in Document#loanStatement. The service below books and takes away what follows.
+
 	What must hold for every way of changing data is in the model (ContractKeeper, ContractCheck, AccountKeeper), not here.
 -->
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"
 >
 	<services>
+		<config service-class="com.top_logic.basic.module.ModuleSystem">
+			<instance>
+				<modules>
+					<module key="de.haumacher.scriniarius.account.LoanStatements$Module" value="true"/>
+				</modules>
+			</instance>
+		</config>
+
+		<config service-class="de.haumacher.scriniarius.account.LoanStatements">
+			<instance class="de.haumacher.scriniarius.account.LoanStatements"/>
+		</config>
+
 		<config service-class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
 			<instance class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
 				<scripts>
@@ -39,8 +56,8 @@
 							<de>Was ein Dokument über einen Vertrag sagt, so wie es im Text steht</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Of what the language model says about a contract, what can be right: its number and the amount paid again and again must be in the text. A dictionary with <code>contractNumber</code>, <code>regularAmount</code>, <code>paymentInterval</code> (<code>"monthly"</code>, <code>"quarterly"</code>, <code>"halfYearly"</code> or <code>"yearly"</code>, only with an amount), <code>validFrom</code> and <code>contractEnd</code>, both written YYYY-MM-DD. Nothing is calculated.</p>]]></en>
-							<de><![CDATA[<p>Von dem, was das Sprachmodell über einen Vertrag sagt, das, was stimmen kann: Seine Nummer und der Betrag, der immer wieder gezahlt wird, müssen im Text stehen. Ein Wörterbuch mit <code>contractNumber</code>, <code>regularAmount</code>, <code>paymentInterval</code> (<code>"monthly"</code>, <code>"quarterly"</code>, <code>"halfYearly"</code> oder <code>"yearly"</code>, nur mit einem Betrag), <code>validFrom</code> und <code>contractEnd</code>, beide in der Form JJJJ-MM-TT. Berechnet wird nichts.</p>]]></de>
+							<en><![CDATA[<p>Of what the language model says about a contract, what can be right: its number and the amount paid again and again must be in the text. A dictionary with <code>contractNumber</code>, <code>regularAmount</code>, <code>paymentInterval</code> (<code>"monthly"</code>, <code>"quarterly"</code>, <code>"halfYearly"</code> or <code>"yearly"</code>, only with an amount), <code>validFrom</code> and <code>contractEnd</code>, both written YYYY-MM-DD, and <code>loanInterest</code> and <code>remainingDebt</code> of the statement of a loan, without a sign. Nothing is calculated.</p>]]></en>
+							<de><![CDATA[<p>Von dem, was das Sprachmodell über einen Vertrag sagt, das, was stimmen kann: Seine Nummer und der Betrag, der immer wieder gezahlt wird, müssen im Text stehen. Ein Wörterbuch mit <code>contractNumber</code>, <code>regularAmount</code>, <code>paymentInterval</code> (<code>"monthly"</code>, <code>"quarterly"</code>, <code>"halfYearly"</code> oder <code>"yearly"</code>, nur mit einem Betrag), <code>validFrom</code> und <code>contractEnd</code>, beide in der Form JJJJ-MM-TT, dazu <code>loanInterest</code> und <code>remainingDebt</code> aus dem Auszug eines Darlehens, ohne Vorzeichen. Berechnet wird nichts.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="text"
@@ -65,12 +82,19 @@
   regular = $described["regularAmount"];
   interval = scriniariusStated($described["paymentInterval"]);
   amount = if($regular > 0 && scriniariusHasAmount($text, $regular), $regular, null);
+  // Lenders write what is owed with a minus sign or without one.
+  positive = stated -> {
+    value = if($stated != null && $stated < 0, -$stated, $stated);
+    if($value != null && scriniariusHasAmount($text, $value), $value, null);
+  };
   {
     "contractNumber": if($number == null || $number.length() > 200 || !scriniariusHasNumber($text, $number), null, $number.trim()),
     "regularAmount": $amount,
     "paymentInterval": if($amount != null && ["monthly", "quarterly", "halfYearly", "yearly"].containsElement($interval), $interval, null),
     "validFrom": scriniariusStatedDate($described["validFrom"], false),
-    "contractEnd": scriniariusStatedDate($described["contractEnd"], false)
+    "contractEnd": scriniariusStatedDate($described["contractEnd"], false),
+    "loanInterest": $positive($described["loanInterest"]),
+    "remainingDebt": $positive($described["remainingDebt"])
   };
 }]]></implementation>
 					</configured-script>
@@ -144,6 +168,30 @@
 									<de><![CDATA[Die Nummer des Vertrags. Ein Partner mit einem Namen aus weniger als drei Buchstaben braucht eine.]]></de>
 								</description>
 							</parameter>
+							<parameter name="debt"
+								type="tl.core:Double"
+							>
+								<description>
+									<en><![CDATA[Makes the contract a loan: what is still owed at the end of <code>debtDay</code>, without a sign.]]></en>
+									<de><![CDATA[Macht den Vertrag zu einem Darlehen: was am Ende von <code>debtDay</code> noch geschuldet ist, ohne Vorzeichen.]]></de>
+								</description>
+							</parameter>
+							<parameter name="debtDay"
+								type="tl.core:Date"
+							>
+								<description>
+									<en><![CDATA[The day of the remaining debt. What was paid until that day is contained in it and is not counted against it.]]></en>
+									<de><![CDATA[Der Tag der Restschuld. Was bis zu diesem Tag gezahlt wurde, ist darin enthalten und wird nicht mehr abgezogen.]]></de>
+								</description>
+							</parameter>
+							<parameter name="rate"
+								type="tl.core:Double"
+							>
+								<description>
+									<en><![CDATA[The interest rate of a loan in percent per year, e.g. 3.5. 0 if there is no interest.]]></en>
+									<de><![CDATA[Der Zinssatz eines Darlehens in Prozent pro Jahr, zum Beispiel 3.5. 0, wenn keine Zinsen anfallen.]]></de>
+								</description>
+							</parameter>
 						</parameters>
 						<implementation><![CDATA[switch {
   $dossier != null && $dossier.get(`scriniarius:Dossier#contract`) != null: #('The dossier is a contract already.'@en, 'Die Akte ist schon ein Vertrag.'@de);
@@ -155,6 +203,7 @@
   $from == null: #('Enter the day of the first payment.'@en, 'Geben Sie den Tag der ersten Zahlung ein.'@de);
   $end != null && $start != null && $end < $start: #('The contract ends before it begins.'@en, 'Der Vertrag endet, bevor er beginnt.'@de);
   $end != null && $end < $from: #('The contract ends before the first payment.'@en, 'Der Vertrag endet vor der ersten Zahlung.'@de);
+  scriniariusLoanProblem($debt, $debtDay, $rate) != null: scriniariusLoanProblem($debt, $debtDay, $rate);
   default: null;
 }]]></implementation>
 					</configured-script>
@@ -187,14 +236,61 @@
 }]]></implementation>
 					</configured-script>
 
+					<configured-script name="scriniariusLoanProblem">
+						<label>
+							<en>Why something is no loan</en>
+							<de>Warum etwas kein Darlehen ist</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The reason why a contract cannot be a loan with these values, or nothing. Without all of them, it is none, and there is no reason.</p>]]></en>
+							<de><![CDATA[<p>Der Grund, warum ein Vertrag mit diesen Werten kein Darlehen sein kann, oder nichts. Ohne jeden davon ist er keines, und es gibt keinen Grund.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="debt"
+								type="tl.core:Double"
+							>
+								<description>
+									<en><![CDATA[Makes the contract a loan: what is still owed at the end of <code>debtDay</code>, without a sign.]]></en>
+									<de><![CDATA[Macht den Vertrag zu einem Darlehen: was am Ende von <code>debtDay</code> noch geschuldet ist, ohne Vorzeichen.]]></de>
+								</description>
+							</parameter>
+							<parameter name="debtDay"
+								type="tl.core:Date"
+							>
+								<description>
+									<en><![CDATA[The day of the remaining debt. What was paid until that day is contained in it and is not counted against it.]]></en>
+									<de><![CDATA[Der Tag der Restschuld. Was bis zu diesem Tag gezahlt wurde, ist darin enthalten und wird nicht mehr abgezogen.]]></de>
+								</description>
+							</parameter>
+							<parameter name="rate"
+								type="tl.core:Double"
+							>
+								<description>
+									<en><![CDATA[The interest rate of a loan in percent per year, e.g. 3.5. 0 if there is no interest.]]></en>
+									<de><![CDATA[Der Zinssatz eines Darlehens in Prozent pro Jahr, zum Beispiel 3.5. 0, wenn keine Zinsen anfallen.]]></de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[switch {
+  $debt == null && $debtDay == null && $rate == null: null;
+  $debt == null: #('Enter the remaining debt of the loan.'@en, 'Geben Sie die Restschuld des Darlehens ein.'@de);
+  !scriniariusIsAmount($debt): #('An amount has at most two decimals.'@en, 'Ein Betrag hat höchstens zwei Nachkommastellen.'@de);
+  $debt <= 0: #('Enter a remaining debt above zero.'@en, 'Geben Sie eine Restschuld über null ein.'@de);
+  $debtDay == null: #('Enter the day on which the remaining debt was owed.'@en, 'Geben Sie den Tag ein, an dem die Restschuld bestand.'@de);
+  $rate == null: #('Enter the interest rate of the loan, or 0 if there is no interest.'@en, 'Geben Sie den Zinssatz des Darlehens ein, oder 0, wenn keine Zinsen anfallen.'@de);
+  $rate < 0 || $rate > 100: #('Enter an interest rate between 0 and 100 percent.'@en, 'Geben Sie einen Zinssatz zwischen 0 und 100 Prozent ein.'@de);
+  default: null;
+}]]></implementation>
+					</configured-script>
+
 					<configured-script name="scriniariusAddContract">
 						<label>
 							<en>Make a dossier a contract</en>
 							<de>Akte zu einem Vertrag machen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Says that the dossier is a contract, for which payments are expected. It gets an account if it has none. Partner and number are a mark of the dossier: open payments that fit are assigned to its account, and so are later ones; documents that fit follow with <code>scriniariusPlaceAll</code> in a transaction of its own. The answer is the dossier.</p>]]></en>
-							<de><![CDATA[<p>Sagt, dass die Akte ein Vertrag ist, für den Zahlungen erwartet werden. Hat sie kein Konto, bekommt sie eines. Partner und Nummer sind ein Kennzeichen der Akte: Offene Zahlungen, die passen, werden ihrem Konto zugeordnet, spätere ebenso; passende Dokumente folgen mit <code>scriniariusPlaceAll</code> in einer eigenen Transaktion. Die Antwort ist die Akte.</p>]]></de>
+							<en><![CDATA[<p>Says that the dossier is a contract, for which payments are expected. It gets an account if it has none. Partner and number are a mark of the dossier: open payments that fit are assigned to its account, and so are later ones; documents that fit follow with <code>scriniariusPlaceAll</code> in a transaction of its own. With a remaining debt, the contract is a loan: its account shows what is still owed, and the dossier gets one below it for the interest. The answer is the dossier.</p>]]></en>
+							<de><![CDATA[<p>Sagt, dass die Akte ein Vertrag ist, für den Zahlungen erwartet werden. Hat sie kein Konto, bekommt sie eines. Partner und Nummer sind ein Kennzeichen der Akte: Offene Zahlungen, die passen, werden ihrem Konto zugeordnet, spätere ebenso; passende Dokumente folgen mit <code>scriniariusPlaceAll</code> in einer eigenen Transaktion. Mit einer Restschuld wird der Vertrag ein Darlehen: Sein Konto zeigt, was noch geschuldet ist, und unter der Akte entsteht eine für die Zinsen. Die Antwort ist die Akte.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="dossier"
@@ -281,10 +377,34 @@
 									<de>Der Brief, nach dem der Vertrag angelegt wird. Er und die anderen Briefe zum selben Vertrag (scriniariusLetterContract) kommen in die Akte und verlassen die darüber.</de>
 								</description>
 							</parameter>
+							<parameter name="debt"
+								type="tl.core:Double"
+							>
+								<description>
+									<en><![CDATA[Makes the contract a loan: what is still owed at the end of <code>debtDay</code>, without a sign.]]></en>
+									<de><![CDATA[Macht den Vertrag zu einem Darlehen: was am Ende von <code>debtDay</code> noch geschuldet ist, ohne Vorzeichen.]]></de>
+								</description>
+							</parameter>
+							<parameter name="debtDay"
+								type="tl.core:Date"
+							>
+								<description>
+									<en><![CDATA[The day of the remaining debt. What was paid until that day is contained in it and is not counted against it.]]></en>
+									<de><![CDATA[Der Tag der Restschuld. Was bis zu diesem Tag gezahlt wurde, ist darin enthalten und wird nicht mehr abgezogen.]]></de>
+								</description>
+							</parameter>
+							<parameter name="rate"
+								type="tl.core:Double"
+							>
+								<description>
+									<en><![CDATA[The interest rate of a loan in percent per year, e.g. 3.5. 0 if there is no interest.]]></en>
+									<de><![CDATA[Der Zinssatz eines Darlehens in Prozent pro Jahr, zum Beispiel 3.5. 0, wenn keine Zinsen anfallen.]]></de>
+								</description>
+							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
   if($dossier == null, throw(#('Choose a dossier.'@en, 'Wählen Sie eine Akte.'@de)));
-  refusal = scriniariusContractRefusal($dossier, $partner, $amount, $from, $start, $end, $number);
+  refusal = scriniariusContractRefusal($dossier, $partner, $amount, $from, $start, $end, $number, $debt, $debtDay, $rate);
   if($refusal != null, throw($refusal));
   area = $dossier.get(`scriniarius:Dossier#area`);
   // Asked for before there is the contract: then they are letters about this one.
@@ -303,6 +423,11 @@
     ..set(`scriniarius:ContractStep#from`, $from)
     ..set(`scriniarius:ContractStep#amount`, $amount)
     ..set(`scriniarius:ContractStep#interval`, if($interval == null, `scriniarius:PaymentInterval#monthly`, $interval)));
+  if($debt != null, {
+    $contract.set(`scriniarius:Contract#remainingDebt`, $debt);
+    $contract.set(`scriniarius:Contract#debtDay`, $debtDay);
+    $contract.get(`scriniarius:Contract#steps`).firstElement().set(`scriniarius:ContractStep#interestRate`, $rate);
+  });
   $dossier.set(`scriniarius:Dossier#contract`, $contract);
   // One of another amount that is for this contract by its partner and number gets there by itself. It may be for more than this contract.
   if($payment != null && (scriniariusSumOfAmounts([scriniariusOpenAmount($payment), -$amount]) == 0 || !scriniariusPaymentDossiers($payment).containsElement($dossier)),
@@ -428,15 +553,39 @@
 									<de>Der Brief, nach dem der Vertrag angelegt wird. Er und die anderen Briefe zum selben Vertrag (scriniariusLetterContract) kommen in die Akte und verlassen die darüber.</de>
 								</description>
 							</parameter>
+							<parameter name="debt"
+								type="tl.core:Double"
+							>
+								<description>
+									<en><![CDATA[Makes the contract a loan: what is still owed at the end of <code>debtDay</code>, without a sign.]]></en>
+									<de><![CDATA[Macht den Vertrag zu einem Darlehen: was am Ende von <code>debtDay</code> noch geschuldet ist, ohne Vorzeichen.]]></de>
+								</description>
+							</parameter>
+							<parameter name="debtDay"
+								type="tl.core:Date"
+							>
+								<description>
+									<en><![CDATA[The day of the remaining debt. What was paid until that day is contained in it and is not counted against it.]]></en>
+									<de><![CDATA[Der Tag der Restschuld. Was bis zu diesem Tag gezahlt wurde, ist darin enthalten und wird nicht mehr abgezogen.]]></de>
+								</description>
+							</parameter>
+							<parameter name="rate"
+								type="tl.core:Double"
+							>
+								<description>
+									<en><![CDATA[The interest rate of a loan in percent per year, e.g. 3.5. 0 if there is no interest.]]></en>
+									<de><![CDATA[Der Zinssatz eines Darlehens in Prozent pro Jahr, zum Beispiel 3.5. 0, wenn keine Zinsen anfallen.]]></de>
+								</description>
+							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
-  refusal = scriniariusContractRefusal(null, $partner, $amount, $from, $start, $end, $number);
+  refusal = scriniariusContractRefusal(null, $partner, $amount, $from, $start, $end, $number, $debt, $debtDay, $rate);
   if($refusal != null, throw($refusal));
   dossier = new(`scriniarius:Dossier`);
   $dossier.set(`scriniarius:Dossier#area`, $area);
   $dossier.set(`scriniarius:Dossier#parent`, $parent);
   $dossier.set(`scriniarius:Dossier#name`, if($name == null || $name.trim().isEmpty(), scriniariusContractName($partner, $number), $name.trim()));
-  scriniariusAddContract($dossier, $partner, $number, $amount, $interval, $from, $start, $end, $payment, $document);
+  scriniariusAddContract($dossier, $partner, $number, $amount, $interval, $from, $start, $end, $payment, $document, $debt, $debtDay, $rate);
 }]]></implementation>
 					</configured-script>
 
@@ -477,6 +626,14 @@
 									<de><![CDATA[Der Tag der ersten Zahlung. Von ihm aus werden die weiteren Tage gezählt.]]></de>
 								</description>
 							</parameter>
+							<parameter name="rate"
+								type="tl.core:Double"
+							>
+								<description>
+									<en><![CDATA[The interest rate of a loan in percent per year from then on. Without it, the rate stays.]]></en>
+									<de><![CDATA[Der Zinssatz eines Darlehens in Prozent pro Jahr ab dann. Ohne Angabe bleibt der Zinssatz.]]></de>
+								</description>
+							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
   contract = $dossier.get(`scriniarius:Dossier#contract`);
@@ -486,6 +643,8 @@
     scriniariusContractAmountProblem($amount) != null: scriniariusContractAmountProblem($amount);
     $from == null: #('Enter the day of the first payment of the new amount.'@en, 'Geben Sie den Tag der ersten Zahlung mit dem neuen Betrag ein.'@de);
     $contract.get(`scriniarius:Contract#end`) != null && $contract.get(`scriniarius:Contract#end`) < $from: #('The contract has ended by then.'@en, 'Der Vertrag ist dann schon beendet.'@de);
+    $rate != null && $contract.get(`scriniarius:Contract#remainingDebt`) == null: #('The contract is no loan and has no interest rate.'@en, 'Der Vertrag ist kein Darlehen und hat keinen Zinssatz.'@de);
+    $rate != null && ($rate < 0 || $rate > 100): #('Enter an interest rate between 0 and 100 percent.'@en, 'Geben Sie einen Zinssatz zwischen 0 und 100 Prozent ein.'@de);
     default: null;
   };
 }]]></implementation>
@@ -536,9 +695,17 @@
 									<de><![CDATA[Wie oft gezahlt wird, zum Beispiel <code>`scriniarius:PaymentInterval#quarterly`</code>. Ohne Angabe monatlich.]]></de>
 								</description>
 							</parameter>
+							<parameter name="rate"
+								type="tl.core:Double"
+							>
+								<description>
+									<en><![CDATA[The interest rate of a loan in percent per year from then on. Without it, the rate stays.]]></en>
+									<de><![CDATA[Der Zinssatz eines Darlehens in Prozent pro Jahr ab dann. Ohne Angabe bleibt der Zinssatz.]]></de>
+								</description>
+							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
-  refusal = scriniariusAddAmountRefusal($dossier, $amount, $from);
+  refusal = scriniariusAddAmountRefusal($dossier, $amount, $from, $rate);
   if($refusal != null, throw($refusal));
   contract = $dossier.get(`scriniarius:Dossier#contract`);
   steps = $contract.get(`scriniarius:Contract#steps`);
@@ -551,6 +718,7 @@
     $before != null: $before.get(`scriniarius:ContractStep#interval`);
     default: $steps.firstElement().get(`scriniarius:ContractStep#interval`);
   });
+  if($rate != null, $step.set(`scriniarius:ContractStep#interestRate`, $rate));
   if($same == null, $contract.add(`scriniarius:Contract#steps`, $step));
   $dossier;
 }]]></implementation>
@@ -934,6 +1102,87 @@
   if($document.get(`scriniarius:Document#advancePayments`) != `scriniarius:LetterState#compared`,
     throw(#('Nothing is asked about the advance payments of the document.'@en, 'Zu den Abschlägen des Dokuments ist nichts gefragt.'@de)));
   $document.set(`scriniarius:Document#advancePayments`, `scriniarius:LetterState#settled`);
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusLoanStatementRefusal">
+						<label>
+							<en>Why the statement of a loan cannot be answered</en>
+							<de>Warum der Auszug eines Darlehens nicht beantwortet werden kann</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The reason why neither <code>scriniariusTakeLoanStatement</code> nor <code>scriniariusLeaveLoanStatement</code> is possible for a document, or nothing if they are.</p>]]></en>
+							<de><![CDATA[<p>Der Grund, aus dem weder <code>scriniariusTakeLoanStatement</code> noch <code>scriniariusLeaveLoanStatement</code> für ein Dokument möglich ist, oder nichts, wenn es geht.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[switch {
+  $document == null || scriniariusLoanStatement($document)['state'] != "differs": #('The document says nothing about a loan that differs from the calculation.'@en, 'Das Dokument sagt über kein Darlehen etwas, das von der Berechnung abweicht.'@de);
+  !canWrite($document): #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de);
+  default: null;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusTakeLoanStatement">
+						<label>
+							<en>Take over what the lender says about a loan</en>
+							<de>Übernehmen, was die Bank zu einem Darlehen sagt</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The answer to the statement of a lender that differs from the calculation (<code>"loanDiffers"</code> of <code>scriniariusOpenItems</code>): the interest it states is booked, and what is still missing to the remaining debt it states is a correction with a line of its own on the account of the loan. The calculation goes on from there.</p>]]></en>
+							<de><![CDATA[<p>Die Antwort auf den Auszug einer Bank, der von der Berechnung abweicht (<code>"loanDiffers"</code> von <code>scriniariusOpenItems</code>): Die Zinsen, die er nennt, werden gebucht, und was dann noch zur genannten Restschuld fehlt, ist eine Korrektur mit eigener Zeile auf dem Konto des Darlehens. Von dort an wird weitergerechnet.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  refusal = scriniariusLoanStatementRefusal($document);
+  if($refusal != null, throw($refusal));
+  $document.set(`scriniarius:Document#loanStatement`, `scriniarius:LetterState#settled`);
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusLeaveLoanStatement">
+						<label>
+							<en>Leave a loan as it is calculated</en>
+							<de>Ein Darlehen lassen, wie es berechnet ist</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The other answer to the statement of a lender that differs from the calculation: nothing is booked, and nobody is asked about it again. The page of the document still says what differs. If it agrees later, since a payment or the rate was corrected, it is booked all the same.</p>]]></en>
+							<de><![CDATA[<p>Die andere Antwort auf den Auszug einer Bank, der von der Berechnung abweicht: Gebucht wird nichts, und es wird nicht noch einmal gefragt. Am Dokument steht weiterhin, was abweicht. Stimmt es später, weil eine Zahlung oder der Zinssatz berichtigt wurde, wird es trotzdem gebucht.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  refusal = scriniariusLoanStatementRefusal($document);
+  if($refusal != null, throw($refusal));
+  $document.set(`scriniarius:Document#loanStatement`, `scriniarius:LetterState#declined`);
 }]]></implementation>
 					</configured-script>
 				</scripts>

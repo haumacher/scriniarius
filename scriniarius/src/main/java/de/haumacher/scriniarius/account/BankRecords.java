@@ -198,7 +198,7 @@ final class BankRecords {
 			List<TLObject> payments = postings.stream().filter(posting -> posting.tValid() && !Payments.isAssigned(posting)).map(TLObject::tContainer)
 				.filter(Objects::nonNull).distinct().toList();
 			PaymentMarks.preload(context, payments);
-			return payments.stream().filter(payment -> wanted.contains(Long.valueOf(Payments.total(payment)))).toList();
+			return payments.stream().filter(payment -> wanted.contains(Long.valueOf(Payments.total(payment))) && !Loans.isInterest(payment)).toList();
 		}
 	}
 

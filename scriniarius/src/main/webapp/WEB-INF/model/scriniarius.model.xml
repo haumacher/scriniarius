@@ -383,7 +383,10 @@
 				<classifier name="compared"/>
 				<!-- A person has decided what follows from it. -->
 				<classifier name="settled"/>
-				<!-- A person has decided that there will be no contract. Later letters about the same one do not ask again. -->
+				<!--
+					A person has decided that there will be no contract. Later letters about the same one do not ask again. Of the
+					statement of a loan: it is not taken over.
+				-->
 				<classifier name="declined"/>
 				<!-- It has its values from an earlier version: nobody is asked about it. -->
 				<classifier name="former"/>
@@ -1415,6 +1418,39 @@
 						</annotations>
 					</reference>
 					<!--
+						What the yearly statement of a lender says about a loan: the interest of the time in "period", and what is still owed at
+						its end. It is compared with what is calculated (LetterKeeper, Loans), and booked if it agrees.
+					-->
+					<property name="loanInterest"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.LetterKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
+					<property name="remainingDebt"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.LetterKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
+					<!-- Whether a person is asked if the statement of the loan differs. -->
+					<reference name="loanStatement"
+						type="LetterState"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+					<!--
 						What the data of the electronic invoice in the file says, as it was when the document was read or got another file
 						(scriniariusInvoiceData). The values of the document are compared with it.
 					-->
@@ -1748,7 +1784,13 @@
 					<!-- Whether the sum of the account is something one has or owes, as with a bank account, and not only what was spent. -->
 					<property name="hasBalance"
 						type="tl.core:Boolean"
-					/>
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.AccountKeeper"/>
+							</change-handlers>
+						</annotations>
+					</property>
 					<!--
 						The IBAN of a bank account, in capitals without blanks. The statements that state it are booked here. No other
 						account of the area has it.
@@ -1795,7 +1837,7 @@
 					<lifecycle-handlers>
 						<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
 					</lifecycle-handlers>
-					<main-properties properties="partner,number,start,end,steps"/>
+					<main-properties properties="partner,number,start,end,steps,remainingDebt,debtDay,interest"/>
 				</annotations>
 				<attributes>
 					<!-- Empty if the correspondent was deleted. Then the number alone is the mark. -->
@@ -1868,13 +1910,64 @@
 							</constraints>
 						</annotations>
 					</reference>
+					<!--
+						What is owed at the end of a day: that makes the contract a loan (de.haumacher.scriniarius.account.Loans). Its
+						account has a balance, which begins with it. Payments until that day are not counted against it.
+					-->
+					<property name="remainingDebt"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+							</constraints>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<property name="debtDay"
+						type="tl.core:Date"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+							</constraints>
+						</annotations>
+					</property>
+					<!--
+						The dossier with the account on which the interest of the loan is an expense. ContractKeeper creates one below the
+						loan. Without one, the interest increases the debt but is no expense anywhere.
+					-->
+					<reference name="interest"
+						type="Dossier"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+								<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+							</constraints>
+							<options>
+								<options-by-expression function="self -> scriniariusInterestDossiers($self.container())"/>
+							</options>
+						</annotations>
+					</reference>
 				</attributes>
 			</class>
 
 			<!-- An amount of a contract from a day on, in the currency of its account. -->
 			<class name="ContractStep">
 				<annotations>
-					<main-properties properties="from,amount,interval"/>
+					<main-properties properties="from,amount,interval,interestRate"/>
 				</annotations>
 				<attributes>
 					<!-- The day of the first payment. The others are counted from it. -->
@@ -1920,6 +2013,25 @@
 							</default-value>
 						</annotations>
 					</reference>
+					<!--
+						The interest of a loan in percent per year, from the month of the day on. Without one, that of the step before
+						holds.
+					-->
+					<property name="interestRate"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+							</constraints>
+							<format>
+								<decimal pattern="#,##0.00##"/>
+							</format>
+						</annotations>
+					</property>
 				</attributes>
 			</class>
 

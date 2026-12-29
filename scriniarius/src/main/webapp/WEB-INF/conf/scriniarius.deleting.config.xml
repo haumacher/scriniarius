@@ -119,6 +119,8 @@
       [
         $question(#('Delete the dossier "{0}"?'@en, 'Akte „{0}“ löschen?'@de)),
         if($object.get(`scriniarius:Dossier#contract`) == null, null, #('No payments are expected for the contract any more.'@en, 'Für den Vertrag werden keine Zahlungen mehr erwartet.'@de).localize()),
+        $effect(#('Loans whose interest is an expense here. It is none any more then: {0}'@en, 'Darlehen, deren Zinsen hier eine Ausgabe sind. Dann sind sie keine mehr: {0}'@de),
+          $object.referers(`scriniarius:Contract#interest`).size()),
         $effect(#('Documents that leave it: {0}'@en, 'Dokumente, die sie verlassen: {0}'@de), $documents.size()),
         $effect(#('Of these, in no other dossier and then in the inbox: {0}'@en, 'Davon in keiner anderen Akte und dann im Eingang: {0}'@de),
           $documents.filter(d -> $d.get(`scriniarius:Document#dossiers`).size() == 1).size())

@@ -18,7 +18,7 @@ Tick *With account* when you create a [dossier](doc:dossiers#creating-a-dossier)
 
 - *Currency* is a code such as EUR. A payment stays within one currency.
 - *Has a balance* is for a bank account: the money you have. Leave it empty for an account that collects what something
-  costs, such as "Repairs".
+  costs, such as "Repairs". For a [loan](doc:contracts#loans), it is set by itself: the money you owe.
 - *IBAN* is the one of your bank account. The [statements of the bank](doc:statements) find their account by it.
 - *Holders* are the persons the account belongs to.
 
