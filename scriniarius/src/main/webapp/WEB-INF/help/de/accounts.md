@@ -1,5 +1,5 @@
 ---
-description: Konten und Zahlungen von Akten - einer Akte ein Konto geben, eine Zahlung eintragen, sie einem Konto zuordnen, sie auf mehrere aufteilen, offene Zahlungen, die Rechnung zu einer Zahlung, Zahlungen und Konten löschen.
+description: Konten und Zahlungen von Akten - einer Akte ein Konto geben, eine Zahlung eintragen, sie einem Konto zuordnen, sie auf mehrere aufteilen, offene Zahlungen, die Rechnung zu einer Zahlung, was eine Akte in jedem Jahr gekostet hat, Zahlungen und Konten löschen.
 order: 45
 ---
 
@@ -137,6 +137,28 @@ oder wählen Sie mit *Bearbeiten* unter *Weitere Akten*. Die Akte führt sie mit
 
 Wird „Reparaturen“ zu lang, legen Sie die Unterakten „Dach“ und „Heizung“ mit je einem Konto an. Wählen Sie in „Reparaturen“ die Zahlungen
 aus und ordnen Sie sie einem der beiden zu. Ihre Rechnungen bleiben verknüpft.
+
+## Was eine Akte gekostet hat
+
+Eine Akte mit Konten in ihren Unterakten, etwa „Haus“, hat eine *Auswertung*: eine Zeile für jede Akte direkt darunter, mit allem, was sie enthält,
+und eine Spalte für jedes Jahr. Hat die Akte selbst ein Konto, steht die Auswertung neben ihren *Zahlungen*. Was direkt in ihr gebucht ist, hat dort
+eine eigene Zeile.
+
+Ein Klick auf eine Zahl zeigt die Zahlungen, aus denen sie besteht, und von dort jede Zahlung. Auf dem Handy wählen Sie das Jahr und tippen eine Zeile an.
+
+- **Jede Zahlung zählt einmal,** auch wenn sie oder ihre Rechnung in mehreren Akten liegt. Sie zählt dort, wo sie gebucht ist. Liegt sie nur
+  in einer Akte, zählt sie dort mit ihrem ganzen Betrag.
+- **Ausgaben und Einnahmen** stehen beide ohne Vorzeichen da und haben je eine Summe. Eine Erstattung vermindert die Ausgaben.
+- **Stand am Ende des Jahres** ist, was Bankkonten, [Darlehen](doc:contracts#darlehen) und [Wertpapiere](doc:portfolio) haben oder schulden. Das ist keine Ausgabe
+  und in keiner Summe enthalten. Ist der Kurs eines Wertpapiers nicht bekannt, bleibt der Betrag leer, und ein Hinweis sagt, warum.
+- **Darlehen:** Die Raten sind keine Ausgabe, die Zinsen schon. Was die Bank noch nicht genannt hat, ist berechnet; der Hinweis sagt es.
+- **Unerklärt,** in Rot, ist, was auf einem Bankkonto fehlt, weil ein Auszug fehlt. Es ist in keiner Summe enthalten. Laden Sie den
+  [Auszug](doc:statements) hoch, dann ist es weg.
+- **Das laufende Jahr** sagt, bis zu welchem Tag etwas bekannt ist. Zahlungen, die nur erwartet werden, zählen nicht.
+
+Eine Akte ohne Konten darunter zeigt die Zahlungen, die in ihr liegen oder deren Rechnung in ihr liegt, mit der Summe jedes Jahres.
+
+Sie können auch den Assistenten Albert fragen: „Was haben wir 2025 für Strom bezahlt?“
 
 ## Löschen
 

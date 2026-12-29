@@ -13,6 +13,9 @@
 	from its bookings and the holdings documents state (SecuritySheet, Holdings), and so are the gains of the years and what each sale
 	has brought (YearlyGains, SecurityLots). None of it is stored.
 
+	What a dossier with all below it has cost in each year is calculated, too (Evaluations). A payment counts once in it, whatever leads there:
+	DossierYears has the rules. scriniariusEvaluation (EvaluationFunctions) gives the page, the assistant and MCP the same numbers.
+
 	The functions below change payments with the rights of the caller. What must hold whoever changes them - one area,
 	one currency, whole cents, the state, the place of the invoice - is not checked here but by the model
 	(de.haumacher.scriniarius.account.PaymentKeeper and AccountKeeper). Lines, balances and open payments are read by

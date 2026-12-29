@@ -491,7 +491,7 @@ public class PortfolioFunctions extends TLScriptFunctions {
 	private static final int NAMED = 3;
 
 	/** Why the gain is not known, or which days it is of, <code>null</code> for a whole year with a gain. */
-	private static String note(Year<TLObject> year, boolean isPortfolio) {
+	static String note(Year<TLObject> year, boolean isPortfolio) {
 		Resources resources = Resources.getInstance();
 		if (year.problems().isEmpty()) {
 			ResKey until = year.until() == null ? null : year.pricesFrom() == null || year.pricesFrom().equals(year.until()) ? I18NConstants.GAIN_UNTIL__DAY.fill(Days.text(year.until()))
@@ -504,7 +504,7 @@ public class PortfolioFunctions extends TLScriptFunctions {
 	}
 
 	/** What the problems, all of one kind, are. */
-	private static String text(List<Problem<TLObject>> problems, boolean isPortfolio) {
+	static String text(List<Problem<TLObject>> problems, boolean isPortfolio) {
 		Resources resources = Resources.getInstance();
 		String days = problems.stream().map(problem -> Days.text(problem.day())).distinct().collect(Collectors.joining(", "));
 		String years = problems.stream().map(problem -> problem.day().getYear()).distinct().sorted().map(String::valueOf).collect(Collectors.joining(", "));

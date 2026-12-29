@@ -99,7 +99,7 @@ public class AccountFunctions extends TLScriptFunctions {
 	}
 
 	/** The lines of the account, one for each posting. */
-	private static List<AccountSheet.Line> lines(PreloadContext context, TLObject account) {
+	static List<AccountSheet.Line> lines(PreloadContext context, TLObject account) {
 		List<TLObject> postings = Payments.ofAccount(account);
 		MetaElementUtil.reversePreloadAttribute(context, postings, Payments.postingsPart());
 		return AccountSheet.lines(context, account, postings.stream().filter(posting -> posting.tContainer() != null)
@@ -119,8 +119,8 @@ public class AccountFunctions extends TLScriptFunctions {
 	}
 
 	/**
-	 * The payments the page of a dossier lists: those booked on its account and those that belong to it without an amount,
-	 * the last one first.
+	 * The payments the page of a dossier lists: those booked on its account and those that belong to it without an amount, themselves
+	 * or by their invoice, the last one first.
 	 *
 	 * <p>
 	 * Each line is a dictionary with <code>payment</code>, <code>date</code>, <code>amount</code>, <code>whole</code>,
@@ -166,7 +166,7 @@ public class AccountFunctions extends TLScriptFunctions {
 					payments.add(posting.tContainer());
 				}
 			}
-			payments.addAll(Payments.inDossier(dossier));
+			payments.addAll(Evaluations.linked(List.of(dossier)));
 			List<TLObject> all = new ArrayList<>(payments);
 			MetaElementUtil.preloadAttribute(context, all, Payments.POSTINGS);
 			List<AccountSheet.Entry> entries = all.stream().map(payment -> new AccountSheet.Entry(payment, account == null ? List.of()
@@ -193,7 +193,8 @@ public class AccountFunctions extends TLScriptFunctions {
 		return result;
 	}
 
-	private static void describe(Map<String, Object> row, AccountSheet.Entry entry, TLObject account) {
+	/** Tells about the payment of an entry in a line of the account, or without one, of what is not booked. */
+	static void describe(Map<String, Object> row, AccountSheet.Entry entry, TLObject account) {
 		TLObject payment = entry.payment();
 		Set<TLObject> others = new LinkedHashSet<>();
 		for (TLObject posting : Payments.postings(payment)) {

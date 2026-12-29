@@ -1,5 +1,5 @@
 ---
-description: Accounts and payments of dossiers - giving a dossier an account, entering a payment, assigning it to an account, splitting it over several, open payments, the invoice of a payment, and deleting payments and accounts.
+description: Accounts and payments of dossiers - giving a dossier an account, entering a payment, assigning it to an account, splitting it over several, open payments, the invoice of a payment, what a dossier has cost in each year, and deleting payments and accounts.
 order: 45
 ---
 
@@ -136,6 +136,28 @@ or choose *Further dossiers* with *Edit*. The dossier lists it with its whole am
 
 If "Repairs" gets too long, create the sub-dossiers "Roof" and "Heating" with an account each. Select the payments in "Repairs" and assign
 them to one of the two. Their invoices stay linked.
+
+## What a dossier has cost
+
+A dossier with accounts below it, such as "House", has an *Evaluation*: a line for each dossier directly below, with everything it contains, and a
+column for each year. If the dossier has an account itself, you find the evaluation beside its *Payments*; what is booked in it directly has a line of
+its own.
+
+A click on a number shows the payments it consists of, and from there each payment. On a phone, choose the year and tap a line.
+
+- **Each payment counts once,** also if it is in several dossiers or its invoice is. It counts where it is booked. If it is only in a dossier, it
+  counts there with its whole amount.
+- **Expenses and income** are both shown without a sign and have a sum each. A refund reduces the expenses.
+- **Balance at the end of the year** is what bank accounts, [loans](doc:contracts#loans) and [securities](doc:portfolio) have or owe. It is no expense and in no
+  sum. If the price of a security is not known, the amount is empty and a note says why.
+- **Loans:** the instalments are no expense, the interest is. What the bank has not stated yet is calculated, and the note says so.
+- **Unexplained,** in red, is what is missing on a bank account because a statement is missing. It is in no sum. Upload the
+  [statement](doc:statements), and it is gone.
+- **The current year** says until which day something is known. Payments that are only expected do not count.
+
+A dossier with no accounts below shows the payments that are in it, or whose invoice is, with the sum of each year.
+
+You can also ask the assistant Albert: "What did we pay for electricity in 2025?"
 
 ## Deleting
 

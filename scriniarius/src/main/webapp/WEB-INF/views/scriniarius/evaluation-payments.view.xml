@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The payments that make a number of evaluation.view.xml, the last one first. They add up to it, and the title shows their sum. The amount of a payment is the part of it that counts.
+
+	"number" is what a click on the number has written: a dictionary with the dossier, the part, the line, the year and the currency. The rows are made as those of payment-list.view.xml: payments, and
+	transient lines for interest that is calculated and for a missing statement, which do not open.
+-->
+<view help="accounts">
+	<channels>
+		<channel name="number"/>
+		<channel name="opened"/>
+		<derived-channel name="open"
+			expr="$opened"
+			inputs="opened"
+			reverse="if($value != null and $value.instanceOf(`scriniarius:Payment`), $value, null)"
+		/>
+		<derived-channel name="lines"
+			inputs="number"
+			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:Account, scriniarius:Dossier, scriniarius:Document, scriniarius:BankDocument, scriniarius:StatedPosition, scriniarius:Contract, scriniarius:ContractStep"
+		>
+			<expr><![CDATA[if($number == null, [], scriniariusEvaluationPayments($number['dossier'], $number['part'], $number['row'], $number['year'], $number['currency']).map(line -> {
+	row = if($line['payment'] != null, $line['payment'], {
+		calculated = new(`scriniarius:AccountLine`, transient: true);
+		$calculated.set(`scriniarius:AccountLine#date`, $line['date']);
+		$calculated.set(`scriniarius:AccountLine#payee`, $line['title']);
+		$calculated.set(`scriniarius:AccountLine#purpose`, $line['days']);
+		$calculated;
+	});
+	{ 'row': $row, 'line': $line };
+}))]]></expr>
+		</derived-channel>
+		<!-- Before "index", as in payment-list.view.xml. -->
+		<derived-channel name="rows"
+			expr="$lines.map(entry -> $entry['row'])"
+			inputs="lines"
+		/>
+		<derived-channel name="index"
+			expr="$lines.indexBy(entry -> $entry['row'])"
+			inputs="lines"
+		/>
+		<derived-channel name="hasSplit"
+			expr="!$lines.filter(entry -> $entry['line']['amount'] != $entry['line']['whole']).isEmpty()"
+			inputs="lines"
+		/>
+		<derived-channel name="title"
+			expr="$number['title']"
+			inputs="number"
+		/>
+		<derived-channel name="sum"
+			expr="if($lines.isEmpty(), null, #('Total: {0}'@en, 'Summe: {0}'@de).fill(scriniariusMoney($lines.map(entry -> $entry['line']['amount']).sum().round(2), $number['currency'])))"
+			inputs="lines, number"
+		/>
+	</channels>
+	<panel fill="true"
+		maximizable="true"
+		minimizable="true"
+	>
+		<title-content>
+			<text input="title"/>
+			<text input="sum"
+				tone="secondary"
+			/>
+		</title-content>
+		<display-switch>
+			<regular>
+				<table filter-bar="true"
+					fixed-columns="1"
+					inputs="rows, index"
+					observed-types="scriniarius:Payment"
+					row-role="{ computed = $index[$row]['line']['computed']; if($computed == 'missing' or $computed == 'differs', 'error', if($computed == 'interest', 'info', null)); }"
+					types="scriniarius:Payment"
+				>
+					<columns>
+						<column attribute="date"
+							width="108"
+						/>
+						<column attribute="payee"
+							width="200"
+						/>
+						<computed-column name="amount"
+							inputs="index"
+							type="tl.core:Double"
+							width="118"
+						>
+							<label>
+								<en>Amount</en>
+								<de>Betrag</de>
+							</label>
+							<value>$index[$row]['line']['amount']</value>
+							<annotations>
+								<format>
+									<decimal pattern="#,##0.00"/>
+								</format>
+							</annotations>
+						</computed-column>
+						<computed-column name="whole"
+							exists-if="$hasSplit"
+							inputs="index, hasSplit"
+							type="tl.core:String"
+							width="120"
+						>
+							<label>
+								<en>Whole</en>
+								<de>Gesamt</de>
+							</label>
+							<value>{ line = $index[$row]['line']; if($line['amount'] == $line['whole'], null, #('of {0}'@en, 'von {0}'@de).fill(scriniariusMoney($line['whole'])).localize()); }</value>
+						</computed-column>
+						<computed-column name="dossier"
+							inputs="index"
+							type="scriniarius:Dossier"
+							width="180"
+						>
+							<label>
+								<en>Dossier</en>
+								<de>Akte</de>
+							</label>
+							<value>$index[$row]['line']['dossier']</value>
+						</computed-column>
+						<!-- The last one gets the room that is left. -->
+						<column attribute="purpose"
+							width="260"
+						/>
+						<column attribute="invoice"
+							visible="false"
+						/>
+						<column attribute="notes"
+							visible="false"
+						/>
+					</columns>
+					<rows>$rows</rows>
+					<on-activate class="com.top_logic.layout.view.command.GenericViewCommand">
+						<label>
+							<en>Open</en>
+							<de>Öffnen</de>
+						</label>
+						<write-channel name="open"/>
+					</on-activate>
+				</table>
+			</regular>
+			<compact>
+				<object-list element-channel="payment"
+					gap="compact"
+					inputs="rows, index"
+					items="$rows"
+				>
+					<item>
+						<view-ref view="scriniarius/payment-entry.view.xml">
+							<bind channel="payment"
+								to="payment"
+							/>
+							<bind channel="index"
+								to="index"
+							/>
+						</view-ref>
+					</item>
+					<empty-text>
+						<en>No payments.</en>
+						<de>Keine Zahlungen.</de>
+					</empty-text>
+					<on-activate class="com.top_logic.layout.view.command.GenericViewCommand">
+						<label>
+							<en>Open</en>
+							<de>Öffnen</de>
+						</label>
+						<executability>
+							<visible-if expr="$element.instanceOf(`scriniarius:Payment`)"/>
+						</executability>
+						<write-channel name="opened"/>
+					</on-activate>
+				</object-list>
+			</compact>
+		</display-switch>
+	</panel>
+</view>

@@ -260,7 +260,8 @@ final class Loans {
 		return days == null ? new KnownDays(List.of(), day.withDayOfMonth(day.lengthOfMonth())) : new KnownDays(List.of(days), null);
 	}
 
-	private static CoveredDays covered(PreloadContext context, TLObject account) {
+	/** The days of an account of a bank that its statements cover. */
+	static CoveredDays covered(PreloadContext context, TLObject account) {
 		List<TLObject> parts = BankRecords.bookedOn(account);
 		AccountSheet.preload(context, parts);
 		return AccountSheet.covered(parts);

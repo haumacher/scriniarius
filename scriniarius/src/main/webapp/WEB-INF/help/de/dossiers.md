@@ -43,6 +43,7 @@ zeigt der Baum einen Ordner.
 
 Mit dem Haken bei *Mit Konto* führt die Akte auch Zahlungen, etwa was die Reparaturen am Haus gekostet haben. Wählen Sie sie aus, sehen Sie
 dann zuerst ihre Zahlungen; *Dokumente* über der Liste führt zu den Dokumenten. Siehe [Konten und Zahlungen](doc:accounts).
+Eine Akte mit Konten in ihren Unterakten zeigt, [was sie alle zusammen gekostet haben](doc:accounts#was-eine-akte-gekostet-hat), Jahr für Jahr.
 
 Für etwas, das immer wieder zu zahlen ist, wie Strom oder eine Versicherung, drücken Sie *Neuer Vertrag*. Siehe [Verträge](doc:contracts).
 

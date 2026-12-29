@@ -52,6 +52,14 @@ public final class TypeQueries {
 		return links(reference, destination -> inLiteralSet(destination, targets.stream().map(TLObject::tHandle).toList()));
 	}
 
+	/**
+	 * The given objects of the type, for {@link #sourcesOf}. For hundreds of them, that is faster than {@link #sourcesOfAny}: the database looks up each reference in the set instead of
+	 * comparing it with one object after the other.
+	 */
+	public static SetExpression only(TLClass type, Collection<TLObject> objects) {
+		return filter(allOf(table(type).getName()), inLiteralSet(identifier(), objects.stream().map(TLObject::tIdLocal).toList()));
+	}
+
 	/** What refers with the given reference to any object of the given set. */
 	public static SetExpression sourcesOf(TLStructuredTypePart reference, SetExpression targets) {
 		return links(reference, destination -> inSet(destination, targets));

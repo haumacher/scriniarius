@@ -1647,6 +1647,60 @@ public class I18NConstants extends I18NConstantsBase {
 	 */
 	public static ResKey2 GAIN_MORE__NAMES_NUMBER;
 
+	/**
+	 * @en Expenses
+	 * @de Ausgaben
+	 */
+	public static ResKey EVALUATION_EXPENSES;
+
+	/**
+	 * @en Income
+	 * @de Einnahmen
+	 */
+	public static ResKey EVALUATION_INCOME;
+
+	/**
+	 * @en Income minus expenses
+	 * @de Einnahmen minus Ausgaben
+	 */
+	public static ResKey EVALUATION_DIFFERENCE;
+
+	/**
+	 * @en Unexplained
+	 * @de Unerklärt
+	 */
+	public static ResKey EVALUATION_UNEXPLAINED;
+
+	/**
+	 * @en directly in "{0}"
+	 * @de direkt in „{0}“
+	 */
+	public static ResKey1 EVALUATION_DIRECTLY__DOSSIER;
+
+	/**
+	 * @en calculated
+	 * @de berechnet
+	 */
+	public static ResKey EVALUATION_CALCULATED;
+
+	/**
+	 * @en {0} of it calculated
+	 * @de davon {0} berechnet
+	 */
+	public static ResKey1 EVALUATION_CALCULATED__AMOUNT;
+
+	/**
+	 * @en {0} until {1}
+	 * @de {0} bis {1}
+	 */
+	public static ResKey2 EVALUATION_YEAR__UNTIL;
+
+	/**
+	 * @en Not known at the end of {0}
+	 * @de Am Ende von {0} nicht bekannt
+	 */
+	public static ResKey1 EVALUATION_UNKNOWN__YEARS;
+
 	static {
 		initConstants(I18NConstants.class);
 	}
