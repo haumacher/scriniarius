@@ -137,7 +137,7 @@
 				>
 					<columns>
 						<column attribute="date"
-							width="122"
+							width="108"
 						/>
 						<column attribute="payee"
 							width="122"
@@ -177,7 +177,7 @@
 							exists-if="$hasSplit"
 							inputs="index, hasSplit"
 							type="tl.core:String"
-							width="85"
+							width="108"
 						>
 							<label>
 								<en>Whole</en>

@@ -91,7 +91,7 @@
 				>
 					<label>
 						<en>Payee or payer</en>
-						<de>Empfänger oder Auftraggeber</de>
+						<de>Empfänger oder Zahler</de>
 					</label>
 				</value-input>
 				<value-input
