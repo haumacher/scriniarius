@@ -528,7 +528,7 @@ final class AutomaticAssignment {
 		if (balance.isPaid() && !balance.marked()) {
 			return;
 		}
-		List<TLObject> assigned = withTotals(balance.settling()).stream()
+		List<TLObject> assigned = withTotals(OpenInvoices.settling(invoice)).stream()
 			.filter(payment -> payment.tValueByName(Payments.AREA) == _area && payment.tValueByName(Payments.INVOICE) == null && !Payments.assigned(payment).isEmpty()
 				&& Payments.open(payment) == 0)
 			.toList();
@@ -563,7 +563,7 @@ final class AutomaticAssignment {
 		try (PreloadContext context = new PreloadContext()) {
 			OpenInvoices.preload(context, invoices);
 			OpenInvoices.preloadPayments(context, invoices);
-			return invoices.stream().flatMap(invoice -> OpenInvoices.balance(invoice).settling().stream()).collect(Collectors.toSet());
+			return invoices.stream().flatMap(invoice -> OpenInvoices.settling(invoice).stream()).collect(Collectors.toSet());
 		}
 	}
 

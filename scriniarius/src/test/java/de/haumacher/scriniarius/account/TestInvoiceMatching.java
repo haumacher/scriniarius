@@ -49,6 +49,8 @@ public class TestInvoiceMatching extends TestCase {
 
 		boolean _isExpected = true;
 
+		boolean _isCredit;
+
 		long _amount = 12000;
 
 		Discount _discount;
@@ -106,6 +108,12 @@ public class TestInvoiceMatching extends TestCase {
 			return this;
 		}
 
+		Sample credit() {
+			_isCredit = true;
+			_isExpected = false;
+			return this;
+		}
+
 		Sample receipt() {
 			_isExpected = false;
 			return this;
@@ -114,7 +122,7 @@ public class TestInvoiceMatching extends TestCase {
 		void as(String name) {
 			InvoiceBalance balance = new InvoiceBalance(_amount, _parts, _discount, _waived, _marked);
 			_invoices.add(new Invoice<>(name, _day, _due, _number == null ? List.of() : List.of(_number), _name == null ? List.of() : List.of(PayeeNames.name(_name)),
-				_isDebited, _isExpected, () -> balance));
+				_isDebited, _isExpected, _isCredit, () -> balance));
 		}
 
 	}
@@ -190,6 +198,35 @@ public class TestInvoiceMatching extends TestCase {
 		invoice().as("b");
 		payment("one number, two senders", "2026-03-10", 12000, ROOFER, "RE-2026-0117");
 		check("one number, two senders MATCH b");
+	}
+
+	/** Money that comes in is for a credit, and only for one. */
+	public void testCredit() {
+		invoice().credit().as("a");
+		payment("number and amount", "2026-03-10", -12000, ROOFER, "Erstattung RE-2026-0117");
+		payment("spent", "2026-03-10", 12000, ROOFER, "RE-2026-0117");
+		check("number and amount MATCH a", "spent NONE");
+
+		invoice().credit().as("a");
+		payment("payee and amount", "2026-03-10", -12000, ROOFER, "Erstattung");
+		check("payee and amount MATCH a");
+
+		invoice().credit().as("a");
+		payment("number, other amount", "2026-03-10", -8000, ROOFER, "RE-2026-0117");
+		check("number, other amount DIFFERS a");
+
+		invoice().credit().as("a");
+		payment("payee, other amount", "2026-03-10", -8000, ROOFER, "Erstattung");
+		check("payee, other amount NONE");
+
+		invoice().as("a");
+		payment("came in for an invoice", "2026-03-10", -12000, ROOFER, "RE-2026-0117");
+		check("came in for an invoice NONE");
+
+		invoice().credit().as("a");
+		invoice().number("RE-2026-0118").as("b");
+		payment("both", "2026-03-10", -12000, ROOFER, "RE-2026-0117 RE-2026-0118");
+		check("both MATCH a");
 	}
 
 	public void testShortNumber() {

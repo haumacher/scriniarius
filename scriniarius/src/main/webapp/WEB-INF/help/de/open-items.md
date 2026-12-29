@@ -1,11 +1,11 @@
 ---
-description: Offene Punkte - was Scriniarius bei Zahlungen und Auszügen nicht selbst entscheiden kann, Zahlungen zuordnen, die Rechnung zu einer Zahlung, eine Zahlung für mehrere Verträge, ein anderer Betrag als im Vertrag, ein mögliches Doppel, ein Auszug, der nicht gebucht ist, ein Dokument ohne Parser.
+description: Offene Punkte - was Scriniarius bei Zahlungen und Auszügen nicht selbst entscheiden kann, Zahlungen zuordnen, die Rechnung zu einer Zahlung, eine Zahlung für mehrere Verträge, ein anderer Betrag als im Vertrag, ein neuer oder geänderter Vertrag in einem Brief, Abschläge, die von der Rechnung abweichen, ein mögliches Doppel, ein Auszug, der nicht gebucht ist, ein Dokument ohne Parser.
 order: 47
 ---
 
 # Offene Punkte
 
-Hier steht alles, was bei [Zahlungen](doc:accounts) und [Auszügen der Bank](doc:statements) noch Ihre Antwort braucht. Die Zahl in der Navigation
+Hier steht alles, was bei [Zahlungen](doc:accounts), [Auszügen der Bank](doc:statements) und [Verträgen](doc:contracts) noch Ihre Antwort braucht. Die Zahl in der Navigation
 sagt, wie viel es im gewählten Bereich ist. Die Seite erscheint, sobald der Bereich ein Konto oder einen offenen Punkt hat.
 
 Wählen Sie links einen Punkt aus, dann stehen rechts die Antworten. Danach ist der nächste ausgewählt. Auf dem Handy tippen Sie den Punkt an.
@@ -58,6 +58,31 @@ Ein Vertrag wurde mit einem anderen Betrag bezahlt, als er erwartet. Gebucht ist
 
 Gefragt wird nach der ersten dieser Zahlungen. Hatten spätere denselben Betrag, erledigt *Neuer Betrag* sie mit. Nach Zahlungen, die älter als ein halbes
 Jahr sind, bei einem jährlichen Vertrag älter als zwei Jahre, werden Sie nicht gefragt. Sie stehen auf der Seite des Vertrags.
+
+## Neuer Vertrag?
+
+In einem Brief steht, was Sie immer wieder zu zahlen haben, und diesen Vertrag gibt es noch nicht. Mehrere Briefe zum selben Vertrag sind ein
+Punkt mit den Werten des neuesten.
+
+- *Anlegen* öffnet den Dialog mit dem, was im Brief steht. Prüfen Sie es und drücken Sie dort *Anlegen*. Die Briefe liegen dann in der Akte des
+  Vertrags, und Zahlungen und weitere Briefe folgen von selbst. Vorher wird nichts angelegt.
+- *Kein Vertrag*: Es ändert sich nichts. Spätere Briefe zu diesem Vertrag fragen nicht noch einmal. Möchten Sie ihn doch, wählen Sie *Vertrag aus
+  diesem Dokument anlegen* im Menü *Mehr* eines Briefs.
+
+## Änderung eines Vertrags
+
+Ein Brief zu einem Ihrer [Verträge](doc:contracts) nennt einen anderen Betrag oder das Ende.
+
+- *Übernehmen*: Der Vertrag erwartet ab dem angezeigten Tag den neuen Betrag, oder nach seinem Ende nichts mehr. Bis dahin bleibt alles, wie es ist.
+- *Nein*: Der Vertrag bleibt, wie er ist. Ein weiterer Brief, der dasselbe sagt, fragt nicht noch einmal.
+
+Wurde der neue Betrag schon abgebucht, steht das dabei, und Ihre Antwort gilt auch für diese Zahlung.
+
+## Abschläge weichen von der Rechnung ab
+
+Eine Jahresrechnung zieht andere Abschläge ab, als Sie laut Ihren Auszügen gezahlt haben. Vergleichen Sie sie mit den Zahlungen des Vertrags, und
+fragen Sie den Absender, wenn etwas fehlt. *Erledigt* entfernt den Punkt; an der Rechnung steht weiterhin, wie viel abweicht. Berichtigen Sie die
+Rechnung oder eine Zahlung und stimmt es dann, verschwindet der Punkt von selbst.
 
 ## Mögliches Doppel
 

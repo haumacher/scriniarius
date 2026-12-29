@@ -327,8 +327,11 @@
       currency = $document.get(`scriniarius:Document#currency`);
       unit = $entry.get(`scriniarius:DocumentValue#unit`);
       moves = $entry.get(`scriniarius:DocumentValue#number`) != null && ($unit == null || $currency == null || $unit == $currency);
-      if($moves && $document.get(`scriniarius:Document#invoiceTotal`) == null,
-        $document.set(`scriniarius:Document#invoiceTotal`, $entry.get(`scriniarius:DocumentValue#number`)));
+      if($moves && $document.get(`scriniarius:Document#invoiceTotal`) == null, {
+        $document.set(`scriniarius:Document#invoiceTotal`, $entry.get(`scriniarius:DocumentValue#number`));
+        /* Nobody is asked about the bills there are, see Contracts_from_documents. */
+        $document.set(`scriniarius:Document#advancePayments`, `scriniarius:LetterState#former`);
+      });
       !$moves;
     });
     if($left.isEmpty(), $value.delete());

@@ -1145,8 +1145,8 @@
 							<de>Dokument beschreiben</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The first step of the filing: lets the language model read the file of a document, with no list of the archive but the kinds. The result is a dictionary describing the document: its title, date, period (<code>scriniariusPeriod</code>), kind, sender (who it comes from, as written on it) and the address of the sender, recipient (whom it is addressed to, as written on it), amount, currency, numbers, dates, how an invoice is paid (<code>payment</code>, see <code>scriniariusStatedPayment</code>), a summary and its text. The kind is the name of one of the kinds of the archive (<code>scriniarius:Kind</code>), or nothing if none fits; <code>values</code> are the values of this kind the document states (<code>scriniariusStatedValues</code>). The text of a PDF file that has text on every page is taken from the file (<code>scriniariusOwnText</code>), and the model only adds what is in the pictures; the text of any other file is copied by the model. <code>unread</code> are the dates that could not be read, each with its <code>name</code> and a <code>text</code>. Nothing is stored; <code>scriniariusAssign</code> decides from this description where the document belongs.</p>]]></en>
-							<de><![CDATA[<p>Der erste Schritt der Ablage: Lässt das Sprachmodell die Datei eines Dokuments lesen, mit keiner Liste aus dem Archiv außer den Arten. Das Ergebnis ist ein Wörterbuch, das das Dokument beschreibt: Titel, Datum, Zeitraum (<code>scriniariusPeriod</code>), Art, Absender (von wem es kommt, so wie es auf dem Dokument steht) und dessen Anschrift, Empfänger (an wen es gerichtet ist, so wie es auf dem Dokument steht), Betrag, Währung, Nummern, Termine, wie eine Rechnung bezahlt wird (<code>payment</code>, siehe <code>scriniariusStatedPayment</code>), eine Zusammenfassung und den Text. Die Art ist der Name einer der Arten des Archivs (<code>scriniarius:Kind</code>) oder leer, wenn keine passt; <code>values</code> sind die Werte dieser Art, die das Dokument nennt (<code>scriniariusStatedValues</code>). Der Text einer PDF-Datei, die auf jeder Seite Text hat, wird der Datei entnommen (<code>scriniariusOwnText</code>), und das Modell ergänzt nur, was in den Bildern steht; den Text jeder anderen Datei schreibt das Modell ab. <code>unread</code> sind die Datumsangaben, die sich nicht lesen ließen, jede mit ihrem <code>name</code> und einem <code>text</code>. Gespeichert wird nichts; <code>scriniariusAssign</code> entscheidet anhand dieser Beschreibung, wohin das Dokument gehört.</p>]]></de>
+							<en><![CDATA[<p>The first step of the filing: lets the language model read the file of a document, with no list of the archive but the kinds. The result is a dictionary describing the document: its title, date, period (<code>scriniariusPeriod</code>), kind, sender (who it comes from, as written on it) and the address of the sender, recipient (whom it is addressed to, as written on it), amount, currency, numbers, dates, how an invoice is paid (<code>payment</code>, see <code>scriniariusStatedPayment</code>), what it says about a contract (<code>contract</code>, see <code>scriniariusStatedContract</code>), a summary and its text. The kind is the name of one of the kinds of the archive (<code>scriniarius:Kind</code>), or nothing if none fits; <code>values</code> are the values of this kind the document states (<code>scriniariusStatedValues</code>). The text of a PDF file that has text on every page is taken from the file (<code>scriniariusOwnText</code>), and the model only adds what is in the pictures; the text of any other file is copied by the model. <code>unread</code> are the dates that could not be read, each with its <code>name</code> and a <code>text</code>. Nothing is stored; <code>scriniariusAssign</code> decides from this description where the document belongs.</p>]]></en>
+							<de><![CDATA[<p>Der erste Schritt der Ablage: Lässt das Sprachmodell die Datei eines Dokuments lesen, mit keiner Liste aus dem Archiv außer den Arten. Das Ergebnis ist ein Wörterbuch, das das Dokument beschreibt: Titel, Datum, Zeitraum (<code>scriniariusPeriod</code>), Art, Absender (von wem es kommt, so wie es auf dem Dokument steht) und dessen Anschrift, Empfänger (an wen es gerichtet ist, so wie es auf dem Dokument steht), Betrag, Währung, Nummern, Termine, wie eine Rechnung bezahlt wird (<code>payment</code>, siehe <code>scriniariusStatedPayment</code>), was es über einen Vertrag sagt (<code>contract</code>, siehe <code>scriniariusStatedContract</code>), eine Zusammenfassung und den Text. Die Art ist der Name einer der Arten des Archivs (<code>scriniarius:Kind</code>) oder leer, wenn keine passt; <code>values</code> sind die Werte dieser Art, die das Dokument nennt (<code>scriniariusStatedValues</code>). Der Text einer PDF-Datei, die auf jeder Seite Text hat, wird der Datei entnommen (<code>scriniariusOwnText</code>), und das Modell ergänzt nur, was in den Bildern steht; den Text jeder anderen Datei schreibt das Modell ab. <code>unread</code> sind die Datumsangaben, die sich nicht lesen ließen, jede mit ihrem <code>name</code> und einem <code>text</code>. Gespeichert wird nichts; <code>scriniariusAssign</code> entscheidet anhand dieser Beschreibung, wohin das Dokument gehört.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -1210,6 +1210,12 @@
     "discountPercent": $nullable("number"),
     "discountUntil": $day,
     "discountDays": $nullable("number"),
+    "credit": $nullable("boolean"),
+    "contractNumber": $nullable("string"),
+    "regularAmount": $nullable("number"),
+    "paymentInterval": { "type": ["string", "null"], "enum": ["monthly", "quarterly", "halfYearly", "yearly", null] },
+    "validFrom": $day,
+    "contractEnd": $day,
     "summary": { "type": "string" },
     if($ownText == null, "text", "pictureText"): if($ownText == null, { "type": "string" }, $nullable("string"))
   };
@@ -1237,6 +1243,10 @@
 - invoiceNumber: the number the sender has given this invoice, as it is written. Not the number of a customer, an order or a contract.
 - paymentMethod: how an invoice is paid. transfer: the recipient has to pay it. directDebit: the sender collects the amount from an account. alreadyPaid: it was paid by card, in cash, online or in advance. null if the document does not say, or if there is nothing to pay.
 - discountPercent: the percentage that may be deducted when paying early (German: Skonto). discountUntil: the last day for it, if the document states that day. discountDays: the number of days for it, if the document states that instead. Of several such discounts, the first. Never write a reduced amount.
+- credit: true if the sender owes the recipient the amount, as in a credit note or a bill for which too much was paid in advance.
+- contractNumber: the number of the contract or insurance policy the document is about.
+- regularAmount and paymentInterval: what is paid for this contract again and again, such as a premium, a rent or an advance payment, and how often. Of an amount per year and one per payment, the one per payment; of an old and a new one, the new one. Never the amount of a single bill.
+- validFrom: the day from which the regular amount is paid. contractEnd: the day the contract ends for good, not the end of a term that is extended by itself.
 - A value the document does not state is null. Do not guess."""
     + if($kinds.isEmpty(), "", "\n" + """
 - kind: what the document is, one of the kinds below, by its name exactly as listed. After the name follows what belongs to it. null if none fits."""
@@ -1301,7 +1311,9 @@
     { "name": "cancellationDate", "label": #('Cancel by'@en, 'Kündigen bis'@de) },
     { "name": "expiryDate", "label": #('Expires'@en, 'Läuft ab'@de) },
     { "name": "keepUntil", "label": #('Keep until'@en, 'Aufbewahren bis'@de) },
-    { "name": "discountUntil", "label": #('Discount until'@en, 'Skonto bis'@de) }
+    { "name": "discountUntil", "label": #('Discount until'@en, 'Skonto bis'@de) },
+    { "name": "validFrom", "label": #('Valid from'@en, 'Gültig ab'@de) },
+    { "name": "contractEnd", "label": #('Contract ends'@en, 'Vertrag endet'@de) }
   ].filter(entry -> $stated($entry["name"]) != null && $date($entry["name"]) == null)
     .map(entry -> { "name": $entry["name"], "text": toString($entry["label"]) + ": " + $stated($entry["name"]) });
   {
@@ -1313,7 +1325,8 @@
     "sender": $stated("sender"),
     "senderAddress": $stated("senderAddress"),
     "recipient": if($recipient == null || $recipient.length() > 200, null, $recipient),
-    "amount": $described["amount"],
+    /* A credit is told by the payment, see scriniariusStatedPayment. */
+    "amount": if($described["amount"] < 0, -$described["amount"], $described["amount"]),
     "currency": $stated("currency"),
     "numbers": scriniariusStatedNumbers($text, $described["numbers"]),
     "dueDate": $date("dueDate"),
@@ -1321,6 +1334,7 @@
     "expiryDate": $date("expiryDate"),
     "keepUntil": $date("keepUntil"),
     "payment": scriniariusStatedPayment($text, $described, $date("documentDate")),
+    "contract": scriniariusStatedContract($text, $described),
     "summary": $stated("summary"),
     "text": $text,
     "unread": $unread
@@ -2411,6 +2425,7 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
     currency = $short($invoice["currency"]);
     customer = if($invoice["selfBilled"] || $buyer == null, null, $short($buyer["number"]));
     number = $short($invoice["number"]);
+    payable = if($due == null || $due == 0 && $gross != null, $gross, $due);
     {
       "sender": $partyName($issuer),
       "recipient": $partyName(if($invoice["selfBilled"], $invoice["seller"], $buyer)),
@@ -2419,7 +2434,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
           if($home == null || $address["country"] == $home, null, invoiceCountry($address["country"]))])
           .filter(line -> $line != null).join("\n")),
       "documentDate": $invoice["issueDate"],
-      "amount": if($due == null || $due == 0 && $gross != null, $gross, $due),
+      "amount": if($payable < 0, -$payable, $payable),
+      "credit": $payable != null && $payable != 0 && ($invoice["creditNote"] || $payable < 0),
       "currency": if($currency == null || regex("^[A-Z]{3}$").regexSearch($currency).isEmpty(), null, $currency),
       "dueDate": $invoice["payment"]["dueDate"],
       "payment": scriniariusInvoicePayment($invoice),
@@ -2534,9 +2550,11 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
         "invoiceNumber": $any("invoiceNumber"),
         "paymentMethod": $any("paymentMethod"),
         "discountPercent": $discount["discountPercent"],
-        "discountUntil": $discount["discountUntil"]
+        "discountUntil": $discount["discountUntil"],
+        "credit": if($invoice["amount"] != null, $invoice["credit"], $read["credit"])
       };
     },
+    "contract": $description["contract"],
     "summary": $description["summary"],
     "text": $description["text"],
     "unread": $description["unread"].filter(entry -> $invoice[$entry["name"]] == null)
@@ -2706,6 +2724,7 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
       "expiryDate": $description["expiryDate"],
       "keepUntil": $description["keepUntil"],
       "payment": $description["payment"],
+      "contract": $description["contract"],
       "summary": $description["summary"],
       "text": $description["text"],
       "invoice": $invoice != null,
@@ -3570,6 +3589,22 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
     });
     $document.set(`scriniarius:Document#discountPercent`, $payment["discountPercent"]);
     $document.set(`scriniarius:Document#discountUntil`, $day($payment["discountUntil"]));
+    $document.set(`scriniarius:Document#credit`, if($payment["credit"] == true, true, null));
+  });
+  /* What it says about a contract, too. */
+  if($reading.keySet().containsElement("contract"), {
+    contract = $reading["contract"];
+    $document.set(`scriniarius:Document#contractNumber`, $contract["contractNumber"]);
+    $document.set(`scriniarius:Document#regularAmount`, $contract["regularAmount"]);
+    $document.set(`scriniarius:Document#paymentInterval`, switch($contract["paymentInterval"]) {
+      "monthly": `scriniarius:PaymentInterval#monthly`;
+      "quarterly": `scriniarius:PaymentInterval#quarterly`;
+      "halfYearly": `scriniarius:PaymentInterval#halfYearly`;
+      "yearly": `scriniarius:PaymentInterval#yearly`;
+      default: null;
+    });
+    $document.set(`scriniarius:Document#validFrom`, $day($contract["validFrom"]));
+    $document.set(`scriniarius:Document#contractEnd`, $day($contract["contractEnd"]));
   });
   $document.set(`scriniarius:Document#summary`, $reading["summary"]);
   $document.set(`scriniarius:Document#fullText`, $reading["text"]);

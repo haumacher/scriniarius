@@ -1,11 +1,11 @@
 ---
-description: Open items - what Scriniarius cannot decide itself about payments and statements, assigning payments, the invoice of a payment, a payment for several contracts, another amount than a contract expects, a possible duplicate, a statement that is not booked, a document without a parser.
+description: Open items - what Scriniarius cannot decide itself about payments and statements, assigning payments, the invoice of a payment, a payment for several contracts, another amount than a contract expects, a new contract or a change of one in a letter, advance payments that differ from the bill, a possible duplicate, a statement that is not booked, a document without a parser.
 order: 47
 ---
 
 # Open items
 
-Here you find everything about [payments](doc:accounts) and [statements of a bank](doc:statements) that needs your answer. The number in the
+Here you find everything about [payments](doc:accounts), [statements of a bank](doc:statements) and [contracts](doc:contracts) that needs your answer. The number in the
 navigation says how much it is in the chosen area. The page appears as soon as the area has an account or an open item.
 
 Select an item on the left, and the answers are on the right. Afterwards, the next one is selected. On a phone, tap the item. If it is settled
@@ -58,6 +58,31 @@ A contract was paid with another amount than it expects. The payment is booked t
 
 You are asked about the first of these payments. If later ones had the same amount, *New amount* settles them, too. You are not asked about payments that
 are older than half a year, or two years with a yearly contract. They are on the page of the contract.
+
+## New contract?
+
+A letter says what you have to pay again and again, and there is no such contract yet. Several letters about the same contract are one item with
+the values of the newest.
+
+- *Create* opens the dialog with what is in the letter. Check it and press *Create* there. The letters are then in the dossier of the
+  contract, and payments and further letters follow by themselves. Before that, nothing is created.
+- *No contract*: nothing changes. Later letters about this contract do not ask again. If you want it after all, choose *Create contract from this
+  document* in the menu *More* of a letter.
+
+## Change of a contract
+
+A letter about one of your [contracts](doc:contracts) says another amount or its end.
+
+- *Take over*: the contract expects the new amount from the day on that is shown, or nothing after its end. Until then, all stays as it is.
+- *No*: the contract stays as it is. Another letter that says the same does not ask again.
+
+If the new amount was already debited, the item says so, and your answer holds for this payment, too.
+
+## Advance payments differ from the bill
+
+An annual bill deducts other advance payments than you have paid according to your statements. Compare it with the payments of the contract, and ask
+the sender if something is missing. *Settled* removes the item; the bill still says how much differs. If you correct the bill or a payment and it
+then agrees, the item goes by itself.
 
 ## Possible duplicate
 

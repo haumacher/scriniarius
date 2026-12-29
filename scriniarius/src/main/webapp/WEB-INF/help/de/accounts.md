@@ -99,7 +99,7 @@ den Kennzeichen vor. Was Sie selbst zugeordnet haben, bleibt, wo es ist.
 - **Teilzahlungen:** Eine Rechnung kann mehrere Zahlungen haben. Am Dokument steht, was noch offen ist.
 - **Andere Akte:** Verschieben Sie die Rechnung, geht die Zahlung mit. Nehmen Sie sie aus der Akte heraus, ist die Zahlung wieder offen und
   behält ihre Rechnung.
-- **Geld, das Sie bekommen,** wird nie von selbst mit einer Rechnung verbunden.
+- **Geld, das Sie bekommen,** wird von selbst nur mit einem Guthaben verbunden. Am Dokument steht dann *Erstattet am*.
 
 Eine geöffnete Zahlung führt mit einem Link zu ihrer *Rechnung*, und am Dokument stehen unter *Bezahlt durch* die Zahlungen dazu. Sie können die
 Rechnung auch mit *Bearbeiten* an der Zahlung wählen. Ist etwas unklar, [werden Sie gefragt](doc:open-items#rechnung-zu-einer-zahlung).

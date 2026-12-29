@@ -6,18 +6,29 @@
 
 	- For the open payment in the "payment" channel, partner, number, amount and first day are filled in from it, and it is
 	  assigned to the contract.
+	- For the document in the "document" channel, all that is filled in from it, and it is put into the dossier with the other
+	  letters about the same contract.
 	- With a dossier in the "dossier" channel, that one becomes a contract.
 -->
 <view help="contracts">
 	<channels>
 		<channel name="area"/>
-		<channel name="parent"/>
+		<channel name="document"/>
+		<!-- What the document says, see new-contract.view.xml. -->
+		<derived-channel name="letter"
+			expr="if($document == null, null, scriniariusLetterContract($document))"
+			inputs="document"
+		/>
+		<channel name="parent"
+			init="$letter['parent']"
+			inputs="letter"
+		/>
 		<channel name="dossier"/>
 		<channel name="payment"/>
 		<channel name="selection"/>
 		<derived-channel name="proposal"
-			expr="if($payment == null, null, scriniariusContractProposal($payment))"
-			inputs="payment"
+			expr="if($payment == null, $letter, scriniariusContractProposal($payment))"
+			inputs="payment, letter"
 		/>
 		<channel name="partner"
 			init="$proposal['partner']"
@@ -32,7 +43,8 @@
 			inputs="proposal"
 		/>
 		<channel name="interval"
-			init="`scriniarius:PaymentInterval#monthly`"
+			init="if($proposal['interval'] == null, `scriniarius:PaymentInterval#monthly`, $proposal['interval'])"
+			inputs="proposal"
 		/>
 		<channel name="from"
 			init="$proposal['date']"
@@ -42,7 +54,10 @@
 			init="$from"
 			inputs="from"
 		/>
-		<channel name="end"/>
+		<channel name="end"
+			init="$proposal['end']"
+			inputs="proposal"
+		/>
 		<!-- A new partner or number proposes a new name. -->
 		<channel name="name"
 			init="scriniariusContractName($partner, $number)"
@@ -213,7 +228,7 @@
 			<button appearance="primary">
 				<action class="com.top_logic.layout.view.command.GenericViewCommand"
 					image="css:bi bi-check-lg"
-					inputs="area, parent, dossier, payment, name, partner, number, amount, interval, from, start, end, refusal"
+					inputs="area, parent, dossier, payment, document, name, partner, number, amount, interval, from, start, end, refusal"
 				>
 					<label>
 						<en>Create</en>
@@ -228,8 +243,8 @@
 							<de>Vertrag angelegt.</de>
 						</commitMessage>
 						<execute-script><function><![CDATA[if($dossier == null,
-	scriniariusCreateContract(area: $area, parent: $parent, name: $name, partner: $partner, number: $number, amount: $amount, interval: $interval, from: $from, start: $start, end: $end, payment: $payment),
-	scriniariusAddContract(dossier: $dossier, partner: $partner, number: $number, amount: $amount, interval: $interval, from: $from, start: $start, end: $end, payment: $payment))]]></function></execute-script>
+	scriniariusCreateContract(area: $area, parent: $parent, name: $name, partner: $partner, number: $number, amount: $amount, interval: $interval, from: $from, start: $start, end: $end, payment: $payment, document: $document),
+	scriniariusAddContract(dossier: $dossier, partner: $partner, number: $number, amount: $amount, interval: $interval, from: $from, start: $start, end: $end, payment: $payment, document: $document))]]></function></execute-script>
 						<with-result as="contract">
 							<!-- In a transaction of its own: the filing knows only the marks that are stored. -->
 							<with-transaction>
@@ -237,7 +252,7 @@
 									<en>Filed the documents that fit the contract.</en>
 									<de>Zum Vertrag passende Dokumente abgelegt.</de>
 								</commitMessage>
-								<execute-script function="scriniariusPlaceAll(scriniariusInbox($contract.get(`scriniarius:Dossier#area`)))"/>
+								<execute-script function="scriniariusFileForContract($contract)"/>
 							</with-transaction>
 							<execute-script function="$contract">
 								<with-result>

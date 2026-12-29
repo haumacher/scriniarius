@@ -526,6 +526,14 @@ public class TestDeletedDocuments extends BasicTestCase {
 			  $document.set(`scriniarius:Document#amount`, 12.5);
 			  $document.set(`scriniarius:Document#currency`, "EUR");
 			  $document.set(`scriniarius:Document#invoiceTotal`, 312.5);
+			  $document.set(`scriniarius:Document#credit`, true);
+			  $document.set(`scriniarius:Document#contractNumber`, "V 4711");
+			  $document.set(`scriniarius:Document#regularAmount`, 26);
+			  $document.set(`scriniarius:Document#paymentInterval`, `scriniarius:PaymentInterval#monthly`);
+			  $document.set(`scriniarius:Document#validFrom`, $day("2026-06-01"));
+			  $document.set(`scriniarius:Document#contractEnd`, $day("2099-06-30"));
+			  $document.set(`scriniarius:Document#contractLetter`, `scriniarius:LetterState#declined`);
+			  $document.set(`scriniarius:Document#advancePayments`, `scriniarius:LetterState#settled`);
 			  $document.set(`scriniarius:Document#invoiceNumber`, "RE-0815");
 			  $document.set(`scriniarius:Document#paymentMethod`, `scriniarius:PaymentMethod#transfer`);
 			  $document.set(`scriniarius:Document#discountPercent`, 2);

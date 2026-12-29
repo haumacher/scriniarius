@@ -100,6 +100,30 @@ enum OpenItemKind {
 	},
 
 	/**
+	 * A contract that costs something else from a day on or ends, as a letter says ({@link ContractDocuments}). The object is the
+	 * dossier of the contract. It comes before the next kind: if it was paid with the new amount already, that is one question.
+	 */
+	CONTRACT_CHANGE("contractChange", I18NConstants.OPEN_CONTRACT_CHANGE) {
+		@Override
+		List<TLObject> find() {
+			return List.of();
+		}
+
+		@Override
+		List<TLObject> ofArea(PreloadContext context, List<TLObject> found, TLObject area) {
+			return List.copyOf(ContractDocuments.of(area).changes().keySet());
+		}
+
+		@Override
+		OpenItem describe(TLObject dossier, PaymentMarks marks) {
+			ContractLetters.Change<TLObject> change = ContractDocuments.of(Contracts.area(dossier)).changes().get(dossier);
+			return new OpenItem(this, dossier, (String) dossier.tValueByName("name"), ContractLetterFunctions.text(dossier, change), List.of(),
+				change.due() == null ? null : Long.valueOf(-change.due().cents()), Payments.accountOf(dossier),
+				ofDocument(this, change.letters().get(0), null, null).date(), change.letters().get(0));
+		}
+	},
+
+	/**
 	 * A contract that was paid with another amount than its plan says. The object is the dossier of the contract, so that there
 	 * is one item for each, however many payments differ. It is not taken from an index: the payments of the last time are
 	 * compared with the plans, see {@link ContractPayments#differing}.
@@ -123,6 +147,47 @@ enum OpenItemKind {
 				Resources.getInstance().getString(I18NConstants.AMOUNT_INSTEAD__PAID_EXPECTED.fill(PaymentContractFunctions.money(difference.cents(), dossier),
 					PaymentContractFunctions.money(difference.due().cents(), dossier))),
 				List.of(), Long.valueOf(-difference.cents()), origin(payment), (Date) payment.tValueByName(Payments.DATE), null, payment);
+		}
+	},
+
+	/** A letter about a contract that is not entered. The object is the newest letter that says what is to be paid. */
+	NEW_CONTRACT("newContract", I18NConstants.OPEN_NEW_CONTRACT) {
+		@Override
+		List<TLObject> find() {
+			return List.of();
+		}
+
+		@Override
+		List<TLObject> ofArea(PreloadContext context, List<TLObject> found, TLObject area) {
+			return List.copyOf(ContractDocuments.of(area).missing().keySet());
+		}
+
+		@Override
+		OpenItem describe(TLObject document, PaymentMarks marks) {
+			ContractLetters.Missing<TLObject> missing = ContractDocuments.of((TLObject) document.tValueByName(Payments.AREA)).missing().get(document);
+			return new OpenItem(this, document, PaymentMarks.names(missing.letter().partner()).get(0), ContractLetterFunctions.summary(missing), List.of(), null, null,
+				ofDocument(this, document, null, null).date(), document);
+		}
+	},
+
+	/** A bill that deducts other advance payments than were paid on its contract, as statements show. */
+	BILL_DIFFERS("billDiffers", I18NConstants.OPEN_BILL_DIFFERS) {
+		@Override
+		List<TLObject> find() {
+			return List.of();
+		}
+
+		@Override
+		List<TLObject> ofArea(PreloadContext context, List<TLObject> found, TLObject area) {
+			return List.copyOf(ContractDocuments.differing(area).keySet());
+		}
+
+		@Override
+		OpenItem describe(TLObject document, PaymentMarks marks) {
+			ContractPayments.Advance advance = ContractDocuments.differing((TLObject) document.tValueByName(Payments.AREA)).get(document);
+			TLObject dossier = advance.bill().dossier();
+			return ofDocument(this, document, Resources.getInstance().getString(I18NConstants.ADVANCE_INSTEAD__PAID_AMOUNT.fill(PaymentContractFunctions.money(advance.paid(), dossier),
+				PaymentContractFunctions.money(advance.bill().cents(), dossier))), Payments.accountOf(dossier));
 		}
 	},
 

@@ -98,7 +98,7 @@ before the marks. What you have assigned yourself stays where it is.
 - **Part payments:** an invoice can have several payments. The document says what is still open.
 - **Another dossier:** if you move the invoice, the payment goes along. If you take it out of the dossier, the payment is open again and keeps
   its invoice.
-- **Money you receive** is never linked with an invoice by itself.
+- **Money you receive** is linked by itself only with a credit, which then says *Refunded on*.
 
 An opened payment links to its *Invoice*, and the document shows with *Paid by* the payments it belongs to. You can also choose the invoice
 with *Edit* at the payment. If something is not clear, [you are asked](doc:open-items#invoice-of-a-payment).

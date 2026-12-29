@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The bill in the "document" channel deducts other advance payments than were paid on its contract, according to complete
+	statements (scriniariusBillAdvances). That is for a person to clear up with the sender; what is left to do here is to say so.
+-->
+<view>
+	<channels>
+		<channel name="document"/>
+		<derived-channel name="advances"
+			expr="if($document == null, null, scriniariusBillAdvances($document))"
+			inputs="document"
+			observed-types="scriniarius:Document, scriniarius:Dossier, scriniarius:Contract, scriniarius:ContractStep, scriniarius:Payment, scriniarius:Posting, scriniarius:BankDocument"
+		/>
+		<derived-channel name="text"
+			expr="$advances['text']"
+			inputs="advances"
+		/>
+		<derived-channel name="dossier"
+			expr="$advances['dossier']"
+			inputs="advances"
+		/>
+		<derived-channel name="refusal"
+			expr="if($document == null or canWrite($document), null, #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de))"
+			inputs="document"
+		/>
+		<derived-channel name="problem"
+			expr="if($refusal == null, null, $refusal.localize())"
+			inputs="refusal"
+		/>
+	</channels>
+	<panel
+		fill="true"
+		with-inset="true"
+	>
+		<title>
+			<en>Advance payments differ from the bill</en>
+			<de>Abschläge weichen von der Rechnung ab</de>
+		</title>
+		<stack gap="default">
+			<text input="text"/>
+			<text>
+				<label>
+					<en>Compare the bill with the payments of the contract. A payment may be missing on the bill, or be booked somewhere else.</en>
+					<de>Vergleichen Sie die Rechnung mit den Zahlungen des Vertrags. Vielleicht fehlt eine Zahlung auf der Rechnung, oder sie ist woanders gebucht.</de>
+				</label>
+			</text>
+			<stack
+				direction="row"
+				gap="compact"
+				wrap="true"
+			>
+				<button>
+					<action class="com.top_logic.layout.view.command.GenericViewCommand"
+						image="css:bi bi-check-lg"
+						inputs="document, refusal"
+					>
+						<label>
+							<en>Settled</en>
+							<de>Erledigt</de>
+						</label>
+						<tooltip>
+							<en>The item goes. The bill still says how much differs.</en>
+							<de>Der Punkt verschwindet. An der Rechnung steht weiterhin, wie viel abweicht.</de>
+						</tooltip>
+						<executability>
+							<disabled-if expr="$refusal"/>
+						</executability>
+						<with-transaction>
+							<commitMessage>
+								<en>Settled that advance payments differ from a bill.</en>
+								<de>Abweichende Abschläge einer Rechnung erledigt.</de>
+							</commitMessage>
+							<execute-script function="scriniariusSettleBill($document)"/>
+						</with-transaction>
+					</action>
+				</button>
+			</stack>
+			<visible-if
+				expr="$problem != null"
+				input="problem"
+			>
+				<text
+					input="problem"
+					tone="error"
+				/>
+			</visible-if>
+			<fields max-columns="1">
+				<value-input
+					readonly="true"
+					type="scriniarius:Document"
+					value="document"
+				>
+					<label>
+						<en>Bill</en>
+						<de>Rechnung</de>
+					</label>
+				</value-input>
+				<value-input
+					readonly="true"
+					type="scriniarius:Dossier"
+					value="dossier"
+				>
+					<label>
+						<en>Contract</en>
+						<de>Vertrag</de>
+					</label>
+				</value-input>
+			</fields>
+		</stack>
+	</panel>
+</view>

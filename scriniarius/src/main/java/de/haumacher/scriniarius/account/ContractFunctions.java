@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import com.top_logic.basic.config.annotation.Label;
@@ -137,7 +138,7 @@ public class ContractFunctions extends TLScriptFunctions {
 			parts.add(ResKey.text((String) result.get("number")));
 		}
 		if (step != null) {
-			parts.add(interval(step).fill(money(step.cents(), result.get("currency"))));
+			parts.add(interval(step.interval()).fill(money(step.cents(), result.get("currency"))));
 		}
 		if (next != null && next.due().day().isBefore(day)) {
 			parts.add(I18NConstants.CONTRACT_WAITING__DAY.fill(Days.text(next.due().day())));
@@ -155,8 +156,9 @@ public class ContractFunctions extends TLScriptFunctions {
 		return result;
 	}
 
-	private static ResKey1 interval(Step step) {
-		return switch (step.interval()) {
+	/** What the amount of a contract is called that is paid that often. */
+	static ResKey1 interval(PaymentPlan.Interval interval) {
+		return switch (interval) {
 			case MONTHLY -> I18NConstants.CONTRACT_MONTHLY__AMOUNT;
 			case QUARTERLY -> I18NConstants.CONTRACT_QUARTERLY__AMOUNT;
 			case HALF_YEARLY -> I18NConstants.CONTRACT_HALF_YEARLY__AMOUNT;
@@ -193,22 +195,23 @@ public class ContractFunctions extends TLScriptFunctions {
 		result.put("number", number);
 		result.put("amount", amount(Payments.open(payment)));
 		result.put("currency", Payments.account(Payments.postings(payment).get(0)).tValueByName(Payments.CURRENCY));
-		result.put("date", first(area, payment, partner, number).tValueByName(Payments.DATE));
+		result.put("date", first(area, Payments.open(payment), partner, number).orElse(payment).tValueByName(Payments.DATE));
 		result.put("name", contractName(partner, number));
 		return result;
 	}
 
-	private static TLObject first(TLObject area, TLObject payment, String partner, String number) {
+	/** The first open payment of this amount to the partner that names the number, if there is one. */
+	static Optional<TLObject> first(TLObject area, long cents, String partner, String number) {
 		if (partner == null) {
-			return payment;
+			return Optional.empty();
 		}
 		List<TLObject> open = AccountFunctions.openPayments(area, false);
 		try (PreloadContext context = new PreloadContext()) {
 			PaymentMarks.preload(context, open);
-			return open.stream().filter(other -> Payments.assigned(other).isEmpty() && Payments.open(other) == Payments.open(payment))
+			return open.stream().filter(other -> Payments.assigned(other).isEmpty() && Payments.open(other) == cents)
 				.filter(other -> PayeeNames.occurs(partner, (String) other.tValueByName(BankRecords.PAYEE)))
 				.filter(other -> number == null || MarkFunctions.hasNumber(PaymentMarks.text(other), number))
-				.min(Comparator.comparing(other -> (Date) other.tValueByName(Payments.DATE))).orElse(payment);
+				.min(Comparator.comparing(other -> (Date) other.tValueByName(Payments.DATE)));
 		}
 	}
 

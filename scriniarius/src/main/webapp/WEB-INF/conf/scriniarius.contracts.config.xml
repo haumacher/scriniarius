@@ -18,6 +18,12 @@
 	expects, scriniariusContractDifference says so, and scriniariusTakeNewAmount and scriniariusKeepAmount are the answers. Of
 	these, only the second leaves a trace of its own (Payment#onlyOnce).
 
+	Letters about contracts say what is to be paid, and from when on (Document#contractNumber, regularAmount and the attributes after it,
+	filled in by the reading). Nothing is changed by that alone. scriniariusLetterContract has the contract a letter is about if
+	none is entered, scriniariusContractChange what letters say about one that is entered differently, and scriniariusBillAdvances
+	compares the advance payments a bill deducts with the payments (de.haumacher.scriniarius.account.ContractDocuments). All three
+	are computed; what is stored is only that a person has answered (Document#contractLetter, Document#advancePayments).
+
 	What must hold for every way of changing data is in the model (ContractKeeper, ContractCheck, AccountKeeper), not here.
 -->
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
@@ -27,6 +33,48 @@
 		<config service-class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
 			<instance class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
 				<scripts>
+					<configured-script name="scriniariusStatedContract">
+						<label>
+							<en>What a document says about a contract, as the text states it</en>
+							<de>Was ein Dokument über einen Vertrag sagt, so wie es im Text steht</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Of what the language model says about a contract, what can be right: its number and the amount paid again and again must be in the text. A dictionary with <code>contractNumber</code>, <code>regularAmount</code>, <code>paymentInterval</code> (<code>"monthly"</code>, <code>"quarterly"</code>, <code>"halfYearly"</code> or <code>"yearly"</code>, only with an amount), <code>validFrom</code> and <code>contractEnd</code>, both written YYYY-MM-DD. Nothing is calculated.</p>]]></en>
+							<de><![CDATA[<p>Von dem, was das Sprachmodell über einen Vertrag sagt, das, was stimmen kann: Seine Nummer und der Betrag, der immer wieder gezahlt wird, müssen im Text stehen. Ein Wörterbuch mit <code>contractNumber</code>, <code>regularAmount</code>, <code>paymentInterval</code> (<code>"monthly"</code>, <code>"quarterly"</code>, <code>"halfYearly"</code> oder <code>"yearly"</code>, nur mit einem Betrag), <code>validFrom</code> und <code>contractEnd</code>, beide in der Form JJJJ-MM-TT. Berechnet wird nichts.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="text"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The text of the document.</en>
+									<de>Der Text des Dokuments.</de>
+								</description>
+							</parameter>
+							<parameter name="described"
+								mandatory="true"
+							>
+								<description>
+									<en>The answer of the language model.</en>
+									<de>Die Antwort des Sprachmodells.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  number = scriniariusStated($described["contractNumber"]);
+  regular = $described["regularAmount"];
+  interval = scriniariusStated($described["paymentInterval"]);
+  amount = if($regular > 0 && scriniariusHasAmount($text, $regular), $regular, null);
+  {
+    "contractNumber": if($number == null || $number.length() > 200 || !scriniariusHasNumber($text, $number), null, $number.trim()),
+    "regularAmount": $amount,
+    "paymentInterval": if($amount != null && ["monthly", "quarterly", "halfYearly", "yearly"].containsElement($interval), $interval, null),
+    "validFrom": scriniariusStatedDate($described["validFrom"], false),
+    "contractEnd": scriniariusStatedDate($described["contractEnd"], false)
+  };
+}]]></implementation>
+					</configured-script>
+
 					<configured-script name="scriniariusContractRefusal">
 						<label>
 							<en>Why a contract cannot be created</en>
@@ -225,14 +273,24 @@
 									<de><![CDATA[Eine offene Zahlung, für die der Vertrag angelegt wird. Sie wird ihm zugeordnet.]]></de>
 								</description>
 							</parameter>
+							<parameter name="document"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The letter the contract is entered from. It and the other letters about the same contract (scriniariusLetterContract) are put into the dossier, out of those above it.</en>
+									<de>Der Brief, nach dem der Vertrag angelegt wird. Er und die anderen Briefe zum selben Vertrag (scriniariusLetterContract) kommen in die Akte und verlassen die darüber.</de>
+								</description>
+							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
   if($dossier == null, throw(#('Choose a dossier.'@en, 'Wählen Sie eine Akte.'@de)));
   refusal = scriniariusContractRefusal($dossier, $partner, $amount, $from, $start, $end, $number);
   if($refusal != null, throw($refusal));
   area = $dossier.get(`scriniarius:Dossier#area`);
+  // Asked for before there is the contract: then they are letters about this one.
+  letters = if($document == null, [], scriniariusLetterContract($document)['documents']);
   if($dossier.get(`scriniarius:Dossier#account`) == null,
-    scriniariusAddAccount($dossier, if($payment == null, null, $payment.get(`scriniarius:Payment#postings`).firstElement().get(`scriniarius:Posting#account`).get(`scriniarius:Account#currency`))));
+    scriniariusAddAccount($dossier, if($payment == null, if($document == null, null, $document.get(`scriniarius:Document#currency`)), $payment.get(`scriniarius:Payment#postings`).firstElement().get(`scriniarius:Posting#account`).get(`scriniarius:Account#currency`))));
   known = scriniariusPayeeCorrespondent($area, $partner);
   contract = new(`scriniarius:Contract`, $dossier);
   $contract.set(`scriniarius:Contract#partner`, if($known != null, $known, new(`scriniarius:Correspondent`)
@@ -249,6 +307,13 @@
   // One of another amount that is for this contract by its partner and number gets there by itself. It may be for more than this contract.
   if($payment != null && (scriniariusSumOfAmounts([scriniariusOpenAmount($payment), -$amount]) == 0 || !scriniariusPaymentDossiers($payment).containsElement($dossier)),
     scriniariusAssignPayment($payment, $dossier.get(`scriniarius:Dossier#account`)));
+  above = $dossier.recursion(d -> $d.get(`scriniarius:Dossier#parent`)).toSet();
+  $letters.filter(d -> canWrite($d)).foreach(d -> {
+    $d.set(`scriniarius:Document#dossiers`, concat($d.get(`scriniarius:Document#dossiers`).filter(other -> !$above.containsElement($other)), [$dossier]).toSet());
+    // A person has decided on them.
+    $d.set(`scriniarius:Document#filedDossiers`, []);
+    $d.set(`scriniarius:Document#contractLetter`, `scriniarius:LetterState#settled`);
+  });
   $dossier;
 }]]></implementation>
 					</configured-script>
@@ -355,6 +420,14 @@
 									<de><![CDATA[Eine offene Zahlung, für die der Vertrag angelegt wird. Sie wird ihm zugeordnet.]]></de>
 								</description>
 							</parameter>
+							<parameter name="document"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The letter the contract is entered from. It and the other letters about the same contract (scriniariusLetterContract) are put into the dossier, out of those above it.</en>
+									<de>Der Brief, nach dem der Vertrag angelegt wird. Er und die anderen Briefe zum selben Vertrag (scriniariusLetterContract) kommen in die Akte und verlassen die darüber.</de>
+								</description>
+							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
   refusal = scriniariusContractRefusal(null, $partner, $amount, $from, $start, $end, $number);
@@ -363,7 +436,7 @@
   $dossier.set(`scriniarius:Dossier#area`, $area);
   $dossier.set(`scriniarius:Dossier#parent`, $parent);
   $dossier.set(`scriniarius:Dossier#name`, if($name == null || $name.trim().isEmpty(), scriniariusContractName($partner, $number), $name.trim()));
-  scriniariusAddContract($dossier, $partner, $number, $amount, $interval, $from, $start, $end, $payment);
+  scriniariusAddContract($dossier, $partner, $number, $amount, $interval, $from, $start, $end, $payment, $document);
 }]]></implementation>
 					</configured-script>
 
@@ -622,6 +695,245 @@
   if($contract == null, throw(#('The dossier is no contract.'@en, 'Die Akte ist kein Vertrag.'@de)));
   $contract.delete();
   $dossier;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusFileForContract">
+						<label>
+							<en>File the documents that fit a contract</en>
+							<de>Dokumente ablegen, die zu einem Vertrag passen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>After a contract was entered: files what is in the inbox of its area again, and moves the documents of its partner that name it here from where they were filed by themselves. A document a person has put somewhere stays there. It must run in a transaction after the one that has created the contract: the filing knows only the marks that are stored.</p>]]></en>
+							<de><![CDATA[<p>Nachdem ein Vertrag angelegt ist: legt den Eingang seines Bereichs erneut ab und holt die Dokumente seines Partners, die ihn nennen, von dort hierher, wo sie von selbst abgelegt wurden. Ein Dokument, das eine Person irgendwohin gelegt hat, bleibt dort. Das braucht eine Transaktion nach der, die den Vertrag angelegt hat: Die Ablage kennt nur gespeicherte Kennzeichen.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="dossier"
+								mandatory="true"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en>The dossier of the contract.</en>
+									<de>Die Akte des Vertrags.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  area = $dossier.get(`scriniarius:Dossier#area`);
+  partner = $dossier.get(`scriniarius:Dossier#contract`).get(`scriniarius:Contract#partner`);
+  ofPartner = if($partner == null, [], $partner.referers(`scriniarius:Document#correspondent`)
+    .filter(d -> !$d.get(`scriniarius:Document#filedDossiers`).isEmpty() && !$d.get(`scriniarius:Document#dossiers`).containsElement($dossier))
+    .filter(d -> scriniariusMatching($d).containsElement($dossier)));
+  scriniariusPlaceAll(concat(scriniariusInbox($area), $ofPartner).toSet());
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusDocumentContractRefusal">
+						<label>
+							<en>Why no contract can be created from a document</en>
+							<de>Warum aus einem Dokument kein Vertrag angelegt werden kann</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The reason why no contract can be created from a document, or nothing if it is possible, for example since there is one already.</p>]]></en>
+							<de><![CDATA[<p>Der Grund, aus dem aus einem Dokument kein Vertrag angelegt werden kann, etwa weil es ihn schon gibt, oder nichts, wenn es geht.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  contract = scriniariusLetterContract($document)['contract'];
+  switch {
+    !canWrite($document): #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de);
+    $document.get(`scriniarius:Document#area`) == null: #('The document belongs to no area.'@en, 'Das Dokument gehört zu keinem Bereich.'@de);
+    $contract != null: #('There is this contract already: "{0}".'@en, 'Diesen Vertrag gibt es schon: „{0}“.'@de).fill($contract.get(`scriniarius:Dossier#path`));
+    default: null;
+  };
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusNoContractRefusal">
+						<label>
+							<en>Why a letter cannot be left without contract</en>
+							<de>Warum ein Brief nicht ohne Vertrag bleiben kann</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The reason why <code>scriniariusNoContract</code> is not possible for a document, or nothing if it is.</p>]]></en>
+							<de><![CDATA[<p>Der Grund, aus dem <code>scriniariusNoContract</code> für ein Dokument nicht möglich ist, oder nichts, wenn es geht.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  contract = scriniariusLetterContract($document);
+  switch {
+    $contract == null || $contract['asked'] != true: #('It is not asked whether there is to be a contract for the document.'@en, 'Ob es zu dem Dokument einen Vertrag geben soll, ist nicht gefragt.'@de);
+    !$contract['documents'].filter(d -> !canWrite($d)).isEmpty(): #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de);
+    default: null;
+  };
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusNoContract">
+						<label>
+							<en>Decide that a letter is about no contract to be entered</en>
+							<de>Entscheiden, dass zu einem Brief kein Vertrag angelegt wird</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Settles the open item of a letter about a contract that is not entered (<code>"newContract"</code> of <code>scriniariusOpenItems</code>). Later letters about the same contract do not ask again. The documents stay where they are.</p>]]></en>
+							<de><![CDATA[<p>Erledigt den offenen Punkt eines Briefs über einen Vertrag, der nicht angelegt ist (<code>"newContract"</code> von <code>scriniariusOpenItems</code>). Spätere Briefe zum selben Vertrag fragen nicht noch einmal. Die Dokumente bleiben, wo sie sind.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  refusal = scriniariusNoContractRefusal($document);
+  if($refusal != null, throw($refusal));
+  scriniariusLetterContract($document)['documents'].foreach(d -> $d.set(`scriniarius:Document#contractLetter`, `scriniarius:LetterState#declined`));
+  $document;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusContractChangeRefusal">
+						<label>
+							<en>Why a change of a contract cannot be answered</en>
+							<de>Warum eine Vertragsänderung nicht beantwortet werden kann</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The reason why neither <code>scriniariusTakeContractChange</code> nor <code>scriniariusKeepContract</code> is possible for a contract, or nothing if they are.</p>]]></en>
+							<de><![CDATA[<p>Der Grund, aus dem weder <code>scriniariusTakeContractChange</code> noch <code>scriniariusKeepContract</code> für einen Vertrag möglich ist, oder nichts, wenn es geht.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="dossier"
+								mandatory="true"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en>The dossier of the contract.</en>
+									<de>Die Akte des Vertrags.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  change = if($dossier == null, null, scriniariusContractChange($dossier));
+  switch {
+    $change == null: #('No letter says anything new about the contract.'@en, 'Kein Brief sagt etwas Neues über den Vertrag.'@de);
+    !canWrite($dossier.get(`scriniarius:Dossier#contract`)): #('You may not change the contract.'@en, 'Sie dürfen den Vertrag nicht ändern.'@de);
+    !$change['documents'].filter(d -> !canWrite($d)).isEmpty(): #('You may not change the letter.'@en, 'Sie dürfen den Brief nicht ändern.'@de);
+    default: null;
+  };
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusTakeContractChange">
+						<label>
+							<en>Take over the change a letter states</en>
+							<de>Die Änderung aus einem Brief übernehmen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Enters what a letter says about a contract (<code>scriniariusContractChange</code>): the new amount from its day on, before which the old one stays, and the end.</p>]]></en>
+							<de><![CDATA[<p>Trägt ein, was ein Brief über einen Vertrag sagt (<code>scriniariusContractChange</code>): den neuen Betrag ab seinem Tag, vor dem der alte bleibt, und das Ende.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="dossier"
+								mandatory="true"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en>The dossier of the contract.</en>
+									<de>Die Akte des Vertrags.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  refusal = scriniariusContractChangeRefusal($dossier);
+  if($refusal != null, throw($refusal));
+  change = scriniariusContractChange($dossier);
+  if($change['amount'] != null, scriniariusAddAmount($dossier, $change['amount'], $change['due'], $change['interval']));
+  if($change['end'] != null, $dossier.get(`scriniarius:Dossier#contract`).set(`scriniarius:Contract#end`, $change['end']));
+  $change['documents'].foreach(d -> $d.set(`scriniarius:Document#contractLetter`, `scriniarius:LetterState#settled`));
+  $dossier;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusKeepContract">
+						<label>
+							<en>Leave a contract as it is despite a letter</en>
+							<de>Einen Vertrag trotz eines Briefs lassen, wie er ist</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Says that what a letter states about a contract (<code>scriniariusContractChange</code>) is not to be entered. Another letter that says the same does not ask again. If the contract was paid with that amount already, that was only once.</p>]]></en>
+							<de><![CDATA[<p>Hält fest, dass nicht eingetragen wird, was ein Brief über einen Vertrag sagt (<code>scriniariusContractChange</code>). Ein weiterer Brief, der dasselbe sagt, fragt nicht noch einmal. Wurde der Vertrag schon mit diesem Betrag bezahlt, war das nur dieses Mal.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="dossier"
+								mandatory="true"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en>The dossier of the contract.</en>
+									<de>Die Akte des Vertrags.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  refusal = scriniariusContractChangeRefusal($dossier);
+  if($refusal != null, throw($refusal));
+  change = scriniariusContractChange($dossier);
+  if($change['payment'] != null && canWrite($change['payment']), scriniariusKeepAmount($dossier, $change['payment']));
+  $change['documents'].foreach(d -> $d.set(`scriniarius:Document#contractLetter`, `scriniarius:LetterState#settled`));
+  $dossier;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusSettleBill">
+						<label>
+							<en>Settle that advance payments differ from a bill</en>
+							<de>Erledigen, dass Abschläge von einer Rechnung abweichen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Settles the open item of a bill that deducts other advance payments than were paid (<code>"billDiffers"</code> of <code>scriniariusOpenItems</code>), for example since the sender was asked. The page of the bill still says it.</p>]]></en>
+							<de><![CDATA[<p>Erledigt den offenen Punkt einer Rechnung, die andere Abschläge abzieht, als gezahlt wurden (<code>"billDiffers"</code> von <code>scriniariusOpenItems</code>), etwa weil der Absender gefragt ist. An der Rechnung steht es weiterhin.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  if(!canWrite($document), throw(#('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de)));
+  if($document.get(`scriniarius:Document#advancePayments`) != `scriniarius:LetterState#compared`,
+    throw(#('Nothing is asked about the advance payments of the document.'@en, 'Zu den Abschlägen des Dokuments ist nichts gefragt.'@de)));
+  $document.set(`scriniarius:Document#advancePayments`, `scriniarius:LetterState#settled`);
 }]]></implementation>
 					</configured-script>
 				</scripts>

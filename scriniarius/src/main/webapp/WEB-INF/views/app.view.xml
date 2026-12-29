@@ -50,9 +50,9 @@
 		<derived-channel name="openCount"
 			expr="scriniariusOpenItemCount($area)"
 			inputs="area"
-			observed-types="scriniarius:Payment, scriniarius:BankDocument, scriniarius:UndecidedLine, scriniarius:Document, scriniarius:Contract, scriniarius:ContractStep"
+			observed-types="scriniarius:Payment, scriniarius:BankDocument, scriniarius:UndecidedLine, scriniarius:Document, scriniarius:Dossier, scriniarius:Contract, scriniarius:ContractStep"
 		/>
-		<!-- Whoever has no account and nothing to decide does not see the item. -->
+		<!-- Whoever has no account and nothing to decide does not see the item. A letter about a contract is something to decide without any account. -->
 		<derived-channel name="hasOpenPage"
 			expr="$area != null and ($openCount > 0 or !$area.referers(`scriniarius:Account#area`).isEmpty())"
 			inputs="area, openCount"

@@ -1,5 +1,5 @@
 ---
-description: Verträge - was immer wieder zu zahlen ist, welche Zahlungen erwartet werden und welche ausgeblieben sind, einen Vertrag anlegen, eine Abbuchung für mehrere Verträge, ein anderer Betrag als sonst, einen neuen Betrag eintragen, einen Vertrag beenden.
+description: Verträge - was immer wieder zu zahlen ist, welche Zahlungen erwartet werden und welche ausgeblieben sind, einen Vertrag aus einem Brief oder einer Zahlung anlegen, eine Abbuchung für mehrere Verträge, ein anderer Betrag als sonst, ein neuer Betrag im Brief, die Jahresrechnung und die Abschläge, einen Vertrag beenden.
 order: 47
 ---
 
@@ -13,7 +13,12 @@ im Baum, wo Sie ihn haben möchten.
 
 ## Einen Vertrag anlegen
 
-Am schnellsten geht es an einer offenen Zahlung: Öffnen Sie sie und drücken Sie *Neuer Vertrag*. Partner, Nummer, Betrag und der erste Tag sind
+Steht in einem Brief, was Sie immer wieder zu zahlen haben, und gibt es diesen Vertrag noch nicht, werden Sie unter den
+[offenen Punkten](doc:open-items#neuer-vertrag) gefragt. *Anlegen* füllt aus, was im Brief steht, und der Brief kommt in die Akte des Vertrags.
+Das geht auch mit jedem anderen Dokument: *Vertrag aus diesem Dokument anlegen* in seinem Menü *Mehr*. Briefe, die gelesen wurden, bevor es das gab,
+fragen nicht von selbst.
+
+Von der Bank aus geht es am schnellsten an einer offenen Zahlung: Öffnen Sie sie und drücken Sie *Neuer Vertrag*. Partner, Nummer, Betrag und der erste Tag sind
 ausgefüllt. Prüfen Sie sie, wählen Sie die *Übergeordnete Akte* und drücken Sie *Anlegen*. Die anderen offenen Zahlungen, die dazugehören, folgen
 von selbst.
 
@@ -61,12 +66,25 @@ werden Sie unter den [offenen Punkten](doc:open-items#betrag-weicht-vom-vertrag-
 
 ## Ein neuer Betrag
 
-Wird der Vertrag teurer, wählen Sie im Menü *Mehr* den Befehl *Neuer Betrag* und geben Sie an, ab wann er gilt. Bis dahin bleibt der alte. Einen
+Wird der Vertrag teurer, wählen Sie im Menü *Mehr* den Befehl *Neuer Betrag* und geben Sie an, ab wann er gilt. Bis dahin bleibt der alte.
+Kündigt ein Brief den neuen Betrag an, werden Sie [gefragt](doc:open-items#änderung-eines-vertrags) und drücken nur *Übernehmen*. Einen
 falschen Betrag berichtigen Sie mit *Vertrag bearbeiten*.
+
+## Die Jahresrechnung
+
+Eine Jahresrechnung zieht ab, was Sie im Voraus gezahlt haben. Zu zahlen ist nur der Rest, und nur er ist eine offene Rechnung. Zahlen Sie ihn, wird er
+beim Vertrag als Nachzahlung gebucht.
+
+Liegt die Rechnung in der Akte des Vertrags und nennt sie ihren Zeitraum, vergleicht Scriniarius das, was sie abzieht, mit dem, was Sie in dieser
+Zeit gezahlt haben. Am Dokument steht, ob das stimmt oder wie viel es abweicht. Weicht es ab und sind alle Auszüge dieser Zeit da, ist
+es auch ein [offener Punkt](doc:open-items#abschläge-weichen-von-der-rechnung-ab).
+
+Haben Sie zu viel gezahlt, ist es ein *Guthaben*: Zu zahlen ist nichts. Kommt das Geld, wird es beim Vertrag gebucht, der dann weniger
+gekostet hat, und an der Rechnung steht *Erstattet am*.
 
 ## Einen Vertrag beenden
 
-Wählen Sie *Vertrag bearbeiten* und tragen Sie das *Ende* ein. Danach wird nichts mehr erwartet. Die letzte Abbuchung darf bis zu 14 Tage später
+Bestätigt ein Brief das Ende, werden Sie [gefragt](doc:open-items#änderung-eines-vertrags). Sonst wählen Sie *Vertrag bearbeiten* und tragen Sie das *Ende* ein. Danach wird nichts mehr erwartet. Die letzte Abbuchung darf bis zu 14 Tage später
 kommen. Eine noch spätere wird nicht mehr von selbst gebucht, sondern steht unter den [offenen Punkten](doc:open-items). Dokumente, etwa die
 Schlussrechnung, werden weiterhin hier abgelegt.
 

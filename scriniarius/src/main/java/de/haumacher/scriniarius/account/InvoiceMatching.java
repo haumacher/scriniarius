@@ -39,8 +39,12 @@ import de.haumacher.scriniarius.filing.MarkFunctions;
  * </table>
  *
  * <p>
- * If two payments fit one invoice and no other, a person decides, too. Money that came in never pays an invoice: whether a
- * document is a credit note is not known.
+ * If two payments fit one invoice and no other, a person decides, too.
+ * </p>
+ *
+ * <p>
+ * Money that came in never pays an invoice, but may be what a credit promises, and money that was spent never is. Whether a
+ * credit was paid out with another amount is asked only if its number is named: whoever sends credits may send other money, too.
  * </p>
  *
  * @param <P>
@@ -113,11 +117,13 @@ final class InvoiceMatching<P, I> {
 	 * @param isExpected
 	 *        Whether it says that somebody still has to pay it. A till receipt does not: another payment to the same shop is
 	 *        no reason to ask.
+	 * @param isCredit
+	 *        Whether its amount is money that is to come in.
 	 * @param balance
-	 *        What was paid for it. Asked for only if something else fits.
+	 *        What was paid for it, of a credit what came in. Asked for only if something else fits.
 	 */
 	record Invoice<I>(I object, LocalDate day, LocalDate due, List<String> numbers, List<PayeeNames.Name> names, boolean isDebited,
-		boolean isExpected, Supplier<InvoiceBalance> balance) {
+		boolean isExpected, boolean isCredit, Supplier<InvoiceBalance> balance) {
 		// Pure value.
 	}
 
@@ -176,7 +182,7 @@ final class InvoiceMatching<P, I> {
 		}
 
 		void pay(Payment<?, I> payment) {
-			_balance = balance().with(new Part(payment.day(), payment.cents()));
+			_balance = balance().with(new Part(payment.day(), Math.abs(payment.cents())));
 		}
 
 	}
@@ -267,7 +273,7 @@ final class InvoiceMatching<P, I> {
 	}
 
 	private Decision<I> decide(Payment<P, I> payment) {
-		if (payment.cents() <= 0) {
+		if (payment.cents() == 0) {
 			return none();
 		}
 		List<Candidate<I>> candidates = candidates(payment);
@@ -306,7 +312,7 @@ final class InvoiceMatching<P, I> {
 
 	/** The invoices whose number the payment names, or whose correspondent is its payee, whatever was paid for them. */
 	Set<I> recognized(Payment<P, I> payment) {
-		return payment.cents() <= 0 ? Set.of()
+		return payment.cents() == 0 ? Set.of()
 			: recognize(payment).stream().map(recognized -> recognized.slot()._invoice.object()).collect(Collectors.toCollection(LinkedHashSet::new));
 	}
 
@@ -329,7 +335,7 @@ final class InvoiceMatching<P, I> {
 		List<Recognized<I>> result = new ArrayList<>();
 		for (Slot<I> slot : found) {
 			Invoice<I> invoice = slot._invoice;
-			if (payment.rejected().contains(invoice.object())) {
+			if (invoice.isCredit() != payment.cents() < 0 || payment.rejected().contains(invoice.object())) {
 				continue;
 			}
 			boolean isPayee = ofPayee.contains(slot);
@@ -350,7 +356,7 @@ final class InvoiceMatching<P, I> {
 		for (Recognized<I> recognized : recognize(payment)) {
 			Slot<I> slot = recognized.slot();
 			Invoice<I> invoice = slot._invoice;
-			boolean fits = slot.balance().isSettledBy(payment.cents(), payment.day());
+			boolean fits = slot.balance().isSettledBy(Math.abs(payment.cents()), payment.day());
 			if (recognized.number() != null || fits || invoice.isExpected() && !slot.balance().isPaid() && !payment.day().isBefore(invoice.day())) {
 				result.add(new Candidate<>(invoice.object(), recognized.number(), recognized.isPayee(), fits));
 			}

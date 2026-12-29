@@ -939,6 +939,84 @@ public class I18NConstants extends I18NConstantsBase {
 	 */
 	public static ResKey ERROR_PARTNER_NEEDS_NUMBER;
 
+	/**
+	 * @en Refunded on {0}
+	 * @de Erstattet am {0}
+	 */
+	public static ResKey1 INVOICE_REFUNDED__DAY;
+
+	/**
+	 * @en Partly refunded, {0} still to come
+	 * @de Teilweise erstattet, {0} stehen aus
+	 */
+	public static ResKey1 INVOICE_PARTLY_REFUNDED__REST;
+
+	/**
+	 * @en New contract?
+	 * @de Neuer Vertrag?
+	 */
+	public static ResKey OPEN_NEW_CONTRACT;
+
+	/**
+	 * @en Change of a contract
+	 * @de Änderung eines Vertrags
+	 */
+	public static ResKey OPEN_CONTRACT_CHANGE;
+
+	/**
+	 * @en Advance payments differ from the bill
+	 * @de Abschläge weichen von der Rechnung ab
+	 */
+	public static ResKey OPEN_BILL_DIFFERS;
+
+	/**
+	 * @en New amount from {0}: {1}. Until then, {2}.
+	 * @de Neuer Betrag ab {0}: {1}. Bis dahin {2}.
+	 */
+	public static ResKey3 CONTRACT_NEW_AMOUNT__DAY_AMOUNT_PLANNED;
+
+	/**
+	 * @en Ends on {0}.
+	 * @de Endet am {0}.
+	 */
+	public static ResKey1 CONTRACT_NEW_END__DAY;
+
+	/**
+	 * @en On {0}, {1} were paid already.
+	 * @de Am {0} wurden schon {1} gezahlt.
+	 */
+	public static ResKey2 CONTRACT_PAID_ALREADY__DAY_AMOUNT;
+
+	/**
+	 * @en Advance payments {0}, all of them paid
+	 * @de Abschläge {0}, stimmt
+	 */
+	public static ResKey1 ADVANCE_AGREES__AMOUNT;
+
+	/**
+	 * @en The bill deducts {0} for advance payments. {1} were paid, which is {2} less.
+	 * @de Die Rechnung zieht {0} Abschläge ab. Gezahlt wurden {1}, also {2} weniger.
+	 */
+	public static ResKey3 ADVANCE_LESS__AMOUNT_PAID_REST;
+
+	/**
+	 * @en The bill deducts {0} for advance payments. {1} were paid, which is {2} more.
+	 * @de Die Rechnung zieht {0} Abschläge ab. Gezahlt wurden {1}, also {2} mehr.
+	 */
+	public static ResKey3 ADVANCE_MORE__AMOUNT_PAID_OVER;
+
+	/**
+	 * @en The statements for {0} are not complete yet.
+	 * @de Die Auszüge für {0} sind noch nicht vollständig.
+	 */
+	public static ResKey1 ADVANCE_WAITING__PERIOD;
+
+	/**
+	 * @en {0} paid, {1} on the bill
+	 * @de {0} gezahlt, {1} laut Rechnung
+	 */
+	public static ResKey2 ADVANCE_INSTEAD__PAID_AMOUNT;
+
 	static {
 		initConstants(I18NConstants.class);
 	}

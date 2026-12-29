@@ -362,6 +362,7 @@ final class FilingFixture {
 	 * where it was.
 	 */
 	static void formerKinds() {
+		String sumInsured = "<object type=\"scriniarius:KindValue\">\n\t\t\t\t<attribute name=\"name\" value='#(\"Versicherungssumme\"";
 		try (InputStream in = FileManager.getInstance().getData(InitialDataSetup.DATA_PATH + KINDS).getStream()) {
 			String former = new String(in.readAllBytes(), StandardCharsets.UTF_8).replaceFirst("<attribute name=\"values\">", """
 				<attribute name="values">
@@ -369,7 +370,18 @@ final class FilingFixture {
 						<attribute name="name" value='#("Rechnungssumme"@de, "Invoice total"@en)'/>
 						<attribute name="explanation" value='#("Die ganze Summe der Rechnung, wenn sie vom zu zahlenden Betrag abweicht, z. B. bei einer Jahresabrechnung vor Abzug der Abschläge."@de, "The whole total of the invoice if it differs from the amount to pay, e.g. of an annual bill before the advance payments are deducted."@en)'/>
 						<attribute name="type"><model-ref name="scriniarius:ValueType#money"/></attribute>
-					</object>""");
+					</object>""").replace(sumInsured, """
+					<object type="scriniarius:KindValue">
+						<attribute name="name" value='#("Beitrag"@de, "Premium"@en)'/>
+						<attribute name="explanation" value='#("Der Beitrag je Zahlung."@de, "The premium of one payment."@en)'/>
+						<attribute name="type"><model-ref name="scriniarius:ValueType#money"/></attribute>
+					</object>
+					<object type="scriniarius:KindValue">
+						<attribute name="name" value='#("Zahlungsweise"@de, "Payment interval"@en)'/>
+						<attribute name="explanation" value='#("monatlich, vierteljährlich, halbjährlich oder jährlich."@de, "monthly, quarterly, half-yearly or yearly."@en)'/>
+						<attribute name="type"><model-ref name="scriniarius:ValueType#text"/></attribute>
+					</object>
+					""" + sumInsured);
 			kinds(BinaryDataFactory.createBinaryData(former.getBytes(StandardCharsets.UTF_8), "text/xml", KINDS));
 		} catch (IOException ex) {
 			throw new AssertionError(ex);

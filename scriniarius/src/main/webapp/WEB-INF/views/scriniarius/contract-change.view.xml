@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	A letter says something new about the contract in the "dossier" channel: another amount from a day on, or its end
+	(scriniariusContractChange), and the two answers. If it was paid with the new amount already, this is the only item.
+-->
+<view>
+	<channels>
+		<channel name="dossier"/>
+		<derived-channel name="change"
+			expr="if($dossier == null, null, scriniariusContractChange($dossier))"
+			inputs="dossier"
+			observed-types="scriniarius:Document, scriniarius:Dossier, scriniarius:Contract, scriniarius:ContractStep, scriniarius:Payment, scriniarius:Posting, scriniarius:BankDocument"
+		/>
+		<derived-channel name="text"
+			expr="$change['text']"
+			inputs="change"
+		/>
+		<derived-channel name="letters"
+			expr="if($change == null, [], $change['documents'])"
+			inputs="change"
+		/>
+		<derived-channel name="payment"
+			expr="$change['payment']"
+			inputs="change"
+		/>
+		<derived-channel name="isAmount"
+			expr="$change['amount'] != null"
+			inputs="change"
+		/>
+		<derived-channel name="refusal"
+			expr="if($change == null, null, scriniariusContractChangeRefusal($dossier))"
+			inputs="dossier, change"
+		/>
+		<derived-channel name="problem"
+			expr="if($refusal == null, null, $refusal.localize())"
+			inputs="refusal"
+		/>
+	</channels>
+	<panel
+		fill="true"
+		with-inset="true"
+	>
+		<title>
+			<en>Change of a contract</en>
+			<de>Änderung eines Vertrags</de>
+		</title>
+		<stack gap="default">
+			<text input="text"/>
+			<visible-if
+				expr="$isAmount"
+				input="isAmount"
+			>
+				<text tone="secondary">
+					<label>
+						<en>A letter says so. If you take it over, the contract expects the new amount from that day on.</en>
+						<de>Das steht in einem Brief. Wenn Sie es übernehmen, erwartet der Vertrag ab diesem Tag den neuen Betrag.</de>
+					</label>
+				</text>
+			</visible-if>
+			<visible-if
+				expr="!$isAmount"
+				input="isAmount"
+			>
+				<text tone="secondary">
+					<label>
+						<en>A letter says so. If you take it over, the contract expects no payments after that day.</en>
+						<de>Das steht in einem Brief. Wenn Sie es übernehmen, erwartet der Vertrag nach diesem Tag keine Zahlungen mehr.</de>
+					</label>
+				</text>
+			</visible-if>
+			<stack
+				direction="row"
+				gap="compact"
+				wrap="true"
+			>
+				<button appearance="primary">
+					<action class="com.top_logic.layout.view.command.GenericViewCommand"
+						image="css:bi bi-check-lg"
+						inputs="dossier, refusal"
+					>
+						<label>
+							<en>Take over</en>
+							<de>Übernehmen</de>
+						</label>
+						<tooltip>
+							<en>Change the contract as the letter says</en>
+							<de>Den Vertrag so ändern, wie es im Brief steht</de>
+						</tooltip>
+						<executability>
+							<disabled-if expr="$refusal"/>
+						</executability>
+						<with-transaction>
+							<commitMessage>
+								<en>Changed a contract as a letter says.</en>
+								<de>Vertrag nach einem Brief geändert.</de>
+							</commitMessage>
+							<execute-script function="scriniariusTakeContractChange($dossier)"/>
+						</with-transaction>
+					</action>
+				</button>
+				<button>
+					<action class="com.top_logic.layout.view.command.GenericViewCommand"
+						image="css:bi bi-x-lg"
+						inputs="dossier, refusal"
+					>
+						<label>
+							<en>No</en>
+							<de>Nein</de>
+						</label>
+						<tooltip>
+							<en>The contract stays as it is, and letters that say the same do not ask again</en>
+							<de>Der Vertrag bleibt, wie er ist, und Briefe, die dasselbe sagen, fragen nicht noch einmal</de>
+						</tooltip>
+						<executability>
+							<disabled-if expr="$refusal"/>
+						</executability>
+						<with-transaction>
+							<commitMessage>
+								<en>Left a contract as it is despite a letter.</en>
+								<de>Vertrag trotz eines Briefs gelassen, wie er ist.</de>
+							</commitMessage>
+							<execute-script function="scriniariusKeepContract($dossier)"/>
+						</with-transaction>
+					</action>
+				</button>
+			</stack>
+			<visible-if
+				expr="$problem != null"
+				input="problem"
+			>
+				<text
+					input="problem"
+					tone="error"
+				/>
+			</visible-if>
+			<fields max-columns="1">
+				<value-input
+					readonly="true"
+					type="scriniarius:Dossier"
+					value="dossier"
+				>
+					<label>
+						<en>Contract</en>
+						<de>Vertrag</de>
+					</label>
+				</value-input>
+				<value-input
+					multiple="true"
+					readonly="true"
+					type="scriniarius:Document"
+					value="letters"
+				>
+					<label>
+						<en>Letters</en>
+						<de>Briefe</de>
+					</label>
+				</value-input>
+				<visible-if
+					expr="$payment != null"
+					input="payment"
+				>
+					<value-input
+						readonly="true"
+						type="scriniarius:Payment"
+						value="payment"
+					>
+						<label>
+							<en>Payment</en>
+							<de>Zahlung</de>
+						</label>
+					</value-input>
+				</visible-if>
+			</fields>
+		</stack>
+	</panel>
+</view>

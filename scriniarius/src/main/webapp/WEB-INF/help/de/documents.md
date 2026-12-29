@@ -109,6 +109,14 @@ Bei einer Rechnung stehen beim Betrag auch *Rechnungsnummer* und *Zahlungsart*, 
 *Rechnungssumme* ist die ganze Summe, wenn sie vom Betrag abweicht, etwa bei einer Jahresabrechnung vor Abzug der Abschläge. An diesen Angaben findet
 die Rechnung [ihre Zahlung](doc:accounts#die-rechnung). Berichtigen Sie sie mit *Bearbeiten*, wird neu gesucht.
 
+*Guthaben* sagt, dass der Betrag nicht zu zahlen ist, sondern zu Ihnen zurückkommt.
+
+## Angaben zu einem Vertrag
+
+Steht in einem Brief, was immer wieder zu zahlen ist, finden Sie es unter *Vertrag*: die *Vertragsnummer*, den *Regelmäßigen Betrag* und
+den *Rhythmus*, ab wann das gilt, und das Ende des Vertrags. Wurde etwas falsch gelesen oder fehlt es, tragen Sie es mit *Bearbeiten* ein. Danach richtet
+sich, ob Sie nach einem [neuen Vertrag](doc:open-items#neuer-vertrag) oder der [Änderung eines Vertrags](doc:open-items#änderung-eines-vertrags) gefragt werden.
+
 ## Die Werte eines Dokuments
 
 Unter *Werte*, bei den Terminen, steht, was das Dokument außer seinem Betrag nennt, etwa den Vertragswert und den Rückkaufswert einer

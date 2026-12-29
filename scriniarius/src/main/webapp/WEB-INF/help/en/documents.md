@@ -102,6 +102,14 @@ Beside the amount, an invoice has its *Invoice number* and *Payment by*, if the 
 *Invoice total* is the whole total if it differs from the amount, e.g. of an annual bill before the advance payments are deducted. By these, the
 invoice finds [its payment](doc:accounts#the-invoice). If you correct them with *Edit*, it is looked for again.
 
+*Credit* says that the amount is not to be paid but comes back to you.
+
+## What is stated about a contract
+
+If a letter says what is to be paid again and again, it stands under *Contract*: the *Number of the contract*, the *Regular amount* and its
+*Interval*, from when on it holds, and the end of the contract. If something was read wrongly or is missing, enter it with *Edit*. By this, you are asked for
+a [new contract](doc:open-items#new-contract) or a [change of one](doc:open-items#change-of-a-contract).
+
 ## The values of a document
 
 *Values* below the dates lists what the document states besides its amount, such as the contract value and the surrender value of an

@@ -1,5 +1,5 @@
 ---
-description: Contracts - what is to be paid again and again, which payments are expected and which did not come, creating a contract, a debit for several contracts, another amount than usual, entering a new amount, ending a contract.
+description: Contracts - what is to be paid again and again, which payments are expected and which did not come, creating a contract from a letter or a payment, a debit for several contracts, another amount than usual, a new amount in a letter, the annual bill and the advance payments, ending a contract.
 order: 47
 ---
 
@@ -13,7 +13,12 @@ where you want it.
 
 ## Creating a contract
 
-The quickest way is an open payment: open it and press *New contract*. Partner, number, amount and the first day are filled in. Check them,
+When a letter says what you have to pay again and again and there is no such contract, you are asked under
+[open items](doc:open-items#new-contract). *Create* fills in what is in the letter, and the letter is put into the dossier of the contract.
+You can do the same with every other document: *Create contract from this document* in its menu *More*. Letters read before this existed
+do not ask by themselves.
+
+From the bank, the quickest way is an open payment: open it and press *New contract*. Partner, number, amount and the first day are filled in. Check them,
 choose the *Superordinate dossier* and press *Create*. The other open payments that belong to it follow by themselves.
 
 Without a payment, press *New contract* above the tree of dossiers. A dossier you have becomes a contract with *Make it a contract* in the
@@ -60,12 +65,25 @@ under [open items](doc:open-items#amount-differs-from-the-contract) whether that
 
 ## A new amount
 
-When the contract gets more expensive, choose *New amount* in the menu *More* and say from when on it holds. Until then, the old one stays. You
+When the contract gets more expensive, choose *New amount* in the menu *More* and say from when on it holds. Until then, the old one stays. If
+a letter announces the new amount, you are [asked](doc:open-items#change-of-a-contract) and only have to press *Take over*. You
 correct a wrong amount with *Edit contract*.
+
+## The annual bill
+
+An annual bill deducts what you have paid in advance. Only the rest is to be paid, and only the rest is an open invoice. When you pay it, it is
+booked on the contract as an additional payment.
+
+If the bill lies in the dossier of the contract and states its period, Scriniarius compares what it deducts with what you have paid in that
+time. The document says whether that agrees or how much it differs. If it differs and all statements of that time are there, it is
+an [open item](doc:open-items#advance-payments-differ-from-the-bill), too.
+
+If you have paid too much, the document is a *Credit*: nothing is to be paid. When the money comes, it is booked on the contract, which has then
+cost less, and the bill says *Refunded on*.
 
 ## Ending a contract
 
-Choose *Edit contract* and enter the *End*. Nothing is expected after it. The last debit may come up to 14 days later. One that comes later still
+If a letter confirms the end, you are [asked](doc:open-items#change-of-a-contract). Otherwise, choose *Edit contract* and enter the *End*. Nothing is expected after it. The last debit may come up to 14 days later. One that comes later still
 is not booked by itself, but is among the [open items](doc:open-items). Documents, such as the final bill, are still filed here.
 
 *No longer a contract* makes it an ordinary dossier again. Its account and the payments stay.

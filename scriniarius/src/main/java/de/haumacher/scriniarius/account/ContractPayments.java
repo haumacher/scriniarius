@@ -260,8 +260,64 @@ final class ContractPayments {
 		return result;
 	}
 
+	/**
+	 * A bill that deducts what was paid in advance on a contract.
+	 *
+	 * @param cents
+	 *        What it deducts.
+	 */
+	record Bill(TLObject document, TLObject dossier, AdvancePayments.Period period, long cents) {
+		// Pure value.
+	}
+
+	/**
+	 * What was paid in advance according to the account of the contract.
+	 *
+	 * @param isKnown
+	 *        Whether statements tell of all payments of the period.
+	 */
+	record Advance(Bill bill, long paid, boolean isKnown) {
+
+		boolean agrees() {
+			return paid == bill.cents();
+		}
+
+	}
+
+	/**
+	 * Compares bills with what was paid on their contracts, all of one area.
+	 *
+	 * <p>
+	 * The payments of all these contracts are read at once, and only those since a year before the first period: a payment may be
+	 * that late.
+	 * </p>
+	 */
+	static List<Advance> advances(TLObject area, Collection<Bill> bills, LocalDate today) {
+		if (bills.isEmpty()) {
+			return List.of();
+		}
+		try (PreloadContext context = new PreloadContext()) {
+			List<TLObject> dossiers = bills.stream().map(Bill::dossier).distinct().toList();
+			preloadPlans(context, dossiers);
+			ContractPayments payments = new ContractPayments(context, area, today);
+			LocalDate since = bills.stream().map(bill -> bill.period().first()).min(Comparator.naturalOrder()).orElseThrow().minusYears(1);
+			List<TLObject> accounts = dossiers.stream().map(Payments::accountOf).toList();
+			Map<TLObject, List<TLObject>> booked = byAccount(context, accounts, Payments.since(accounts, since));
+			List<Advance> result = new ArrayList<>();
+			for (Bill bill : bills) {
+				TLObject account = Payments.accountOf(bill.dossier());
+				List<TLObject> own = booked.getOrDefault(account, List.of());
+				long paid = AdvancePayments.paid(payments.compare(bill.dossier(), own), own.stream().map(payment -> paid(payment, account)).toList(), bill.period(), bill.cents());
+				Collection<CoveredDays> known = payments.known(own, account);
+				LocalDate last = BankDays.plus(bill.period().last(), ExpectedPayments.LATE_BANK_DAYS);
+				result.add(new Advance(bill, paid, !known.isEmpty() && known.stream().allMatch(days -> days.covers(BankDays.onOrAfter(bill.period().first()), last))));
+			}
+			return result;
+		}
+	}
+
 	/** The dossiers of the area that are a contract. */
-	private static List<TLObject> contracts(PreloadContext context, TLObject area) {
+	static List<TLObject> contracts(PreloadContext context, TLObject area) {
 		List<TLObject> all = Payments.objects(area.tReferers((TLReference) TLModelUtil.resolveQualifiedName("scriniarius:Dossier#area")));
 		MetaElementUtil.preloadAttribute(context, all, Contracts.CONTRACT);
 		List<TLObject> dossiers = all.stream().filter(dossier -> Contracts.contract(dossier) != null).toList();
@@ -328,7 +384,7 @@ final class ContractPayments {
 		TLObject contract = Contracts.contract(dossier);
 		TLObject account = Payments.accountOf(dossier);
 		List<Payment<TLObject>> booked = payments.stream().map(payment -> paid(payment, account)).toList();
-		return ExpectedPayments.compare(Contracts.plan(contract), booked, open(contract, account), known(payments), _today);
+		return ExpectedPayments.compare(Contracts.plan(contract), booked, open(contract, account), known(payments, account), _today);
 	}
 
 	/** What was paid with the payment on the account of a contract. */
@@ -338,9 +394,12 @@ final class ContractPayments {
 			payment.tValueByName(Payments.INVOICE) != null);
 	}
 
-	/** The days known of the accounts that have to tell whether a payment came. */
-	private Collection<CoveredDays> known(List<TLObject> payments) {
-		TLObject last = payments.stream().max(Comparator.comparing((TLObject payment) -> Days.of(payment.tValueByName(Payments.DATE))).thenComparing(TLObject::tIdLocal))
+	/**
+	 * The days known of the accounts that have to tell whether a payment came: the one the contract was paid from last. Money that
+	 * came back may have gone to another one.
+	 */
+	private Collection<CoveredDays> known(List<TLObject> payments, TLObject account) {
+		TLObject last = payments.stream().filter(payment -> paid(payment, account).cents() > 0).max(Comparator.comparing((TLObject payment) -> Days.of(payment.tValueByName(Payments.DATE))).thenComparing(TLObject::tIdLocal))
 			.orElse(null);
 		if (last == null) {
 			return _covered.values();

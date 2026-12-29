@@ -7,6 +7,9 @@
 	not clear, scriniariusPaymentInvoices has the question, and the functions here are the answers. Where a payment is booked
 	is not said here: it follows from the dossiers of its invoice, whoever changes them (PaymentKeeper).
 
+	A credit (Document#credit) has the amount that comes back, without a sign. Nobody has to pay it, and only incoming payments are
+	matched with it.
+
 	Whether an invoice is paid is computed from its payments (scriniariusInvoiceState). Only what a person has said is stored:
 	that it is paid (Document#markedPaid), that a rest is waived (Document#waived), and that a payment is not for it
 	(Payment#notInvoices).
@@ -36,8 +39,8 @@
 							<de>Wie eine Rechnung bezahlt wird, so wie es der Text sagt</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Of what the language model says about the payment of an invoice, what can be right: the number and the total must be in the text, the total only if it is not the amount to pay, and a discount needs a percentage in the text and a last day. If the document states a number of days, the day is calculated from its date. A dictionary with <code>invoiceTotal</code>, <code>invoiceNumber</code>, <code>paymentMethod</code> (<code>"transfer"</code>, <code>"directDebit"</code> or <code>"alreadyPaid"</code>), <code>discountPercent</code> and <code>discountUntil</code> written YYYY-MM-DD.</p>]]></en>
-							<de><![CDATA[<p>Von dem, was das Sprachmodell über die Bezahlung einer Rechnung sagt, das, was stimmen kann: Nummer und Summe müssen im Text stehen, die Summe zählt nur, wenn sie nicht der zu zahlende Betrag ist, und ein Skonto braucht einen Prozentsatz im Text und einen letzten Tag. Nennt das Dokument eine Anzahl von Tagen, wird der Tag aus seinem Datum berechnet. Ein Wörterbuch mit <code>invoiceTotal</code>, <code>invoiceNumber</code>, <code>paymentMethod</code> (<code>"transfer"</code>, <code>"directDebit"</code> oder <code>"alreadyPaid"</code>), <code>discountPercent</code> und <code>discountUntil</code> in der Form JJJJ-MM-TT.</p>]]></de>
+							<en><![CDATA[<p>Of what the language model says about the payment of an invoice, what can be right: the number and the total must be in the text, the total only if it is not the amount to pay, and a discount needs a percentage in the text and a last day. If the document states a number of days, the day is calculated from its date. A dictionary with <code>invoiceTotal</code>, <code>invoiceNumber</code>, <code>paymentMethod</code> (<code>"transfer"</code>, <code>"directDebit"</code> or <code>"alreadyPaid"</code>), <code>discountPercent</code>, <code>discountUntil</code> written YYYY-MM-DD and <code>credit</code>: whether the amount is money for the recipient, by its sign or since the document says so.</p>]]></en>
+							<de><![CDATA[<p>Von dem, was das Sprachmodell über die Bezahlung einer Rechnung sagt, das, was stimmen kann: Nummer und Summe müssen im Text stehen, die Summe zählt nur, wenn sie nicht der zu zahlende Betrag ist, und ein Skonto braucht einen Prozentsatz im Text und einen letzten Tag. Nennt das Dokument eine Anzahl von Tagen, wird der Tag aus seinem Datum berechnet. Ein Wörterbuch mit <code>invoiceTotal</code>, <code>invoiceNumber</code>, <code>paymentMethod</code> (<code>"transfer"</code>, <code>"directDebit"</code> oder <code>"alreadyPaid"</code>), <code>discountPercent</code>, <code>discountUntil</code> in der Form JJJJ-MM-TT und <code>credit</code>: ob der Empfänger den Betrag bekommt, nach dem Vorzeichen oder weil das Dokument es sagt.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="text"
@@ -72,13 +75,15 @@
   method = scriniariusStated($described["paymentMethod"]);
   until = scriniariusStatedDate($described["discountUntil"], false);
   last = if($until != null, $until, scriniariusDaysAfter($documentDate, $described["discountDays"]));
+  amount = $described["amount"];
   isDiscount = $percent != null && $percent > 0 && $percent < 100 && $last != null && scriniariusHasAmount($text, $percent);
   {
-    "invoiceTotal": if($total == $described["amount"] || !scriniariusHasAmount($text, $total), null, $total),
+    "invoiceTotal": if($total == $amount || !scriniariusHasAmount($text, $total), null, $total),
     "invoiceNumber": if($number == null || $number.length() > 200 || !scriniariusHasNumber($text, $number), null, $number.trim()),
     "paymentMethod": if(["transfer", "directDebit", "alreadyPaid"].containsElement($method), $method, null),
     "discountPercent": if($isDiscount, $percent, null),
-    "discountUntil": if($isDiscount, $last, null)
+    "discountUntil": if($isDiscount, $last, null),
+    "credit": $amount < 0 || $amount > 0 && $described["credit"] == true
   };
 }]]></implementation>
 					</configured-script>
@@ -89,8 +94,8 @@
 							<de>Wie eine elektronische Rechnung bezahlt wird</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>What the data of an electronic invoice says about its payment, as the dictionary of <code>scriniariusStatedPayment</code>. The discount is read from the form German invoices use for it (<code>#SKONTO#TAGE=10#PROZENT=2.00#</code>), of several the first.</p>]]></en>
-							<de><![CDATA[<p>Was die Daten einer elektronischen Rechnung über ihre Bezahlung sagen, als Wörterbuch von <code>scriniariusStatedPayment</code>. Das Skonto wird in der Form gelesen, die deutsche Rechnungen dafür nutzen (<code>#SKONTO#TAGE=10#PROZENT=2.00#</code>), von mehreren das erste.</p>]]></de>
+							<en><![CDATA[<p>What the data of an electronic invoice says about its payment, as the dictionary of <code>scriniariusStatedPayment</code> without <code>credit</code>. The discount is read from the form German invoices use for it (<code>#SKONTO#TAGE=10#PROZENT=2.00#</code>), of several the first.</p>]]></en>
+							<de><![CDATA[<p>Was die Daten einer elektronischen Rechnung über ihre Bezahlung sagen, als Wörterbuch von <code>scriniariusStatedPayment</code> ohne <code>credit</code>. Das Skonto wird in der Form gelesen, die deutsche Rechnungen dafür nutzen (<code>#SKONTO#TAGE=10#PROZENT=2.00#</code>), von mehreren das erste.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="invoice"
@@ -117,7 +122,7 @@
   percent = if($last == null, null, $numeral("$2"));
   isDiscount = $percent != null && $percent > 0;
   {
-    "invoiceTotal": if($due == null || $due == 0 || $due == $gross, null, $gross),
+    "invoiceTotal": if($invoice["creditNote"] || $due == null || $due == 0 || $due == $gross, null, $gross),
     "invoiceNumber": if($number == null || $number.trim().isEmpty() || $number.length() > 200, null, $number.trim()),
     /* Codes of UNTDID 4461. An amount that is debited later is due. */
     "paymentMethod": switch {

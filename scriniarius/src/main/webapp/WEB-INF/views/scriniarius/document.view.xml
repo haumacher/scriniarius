@@ -4,7 +4,7 @@
 	The document in the "document" channel: its describing attributes in a form beside the preview
 	of its file - a picture in the image element, a PDF file in the PDF viewer - with the commands
 	acting on it: downloading the file and the original it was made of, scanning a further page, deciding that it is no duplicate, having it read and filed
-	again, having a parser written for it, turning, moving, deleting and splitting its pages, moving it to another area, deleting it.
+	again, having a parser written for it, entering the contract it is about, turning, moving, deleting and splitting its pages, moving it to another area, deleting it.
 
 	The form begins with what tells documents apart, what they cost and when something is due. A field
 	without a value is shown while editing only, except those whose gap says that something is missing
@@ -65,14 +65,36 @@
 			inputs="document"
 			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:Document"
 		/>
-		<derived-channel name="paymentText"
-			expr="$paymentState['text']"
+		<!-- What comes back for a credit is not called paid. -->
+		<derived-channel name="refundText"
+			expr="if(['refunded', 'partlyRefunded'].containsElement($paymentState['state']), $paymentState['text'], null)"
 			inputs="paymentState"
+		/>
+		<derived-channel name="paidText"
+			expr="if($refundText == null, $paymentState['text'], null)"
+			inputs="paymentState, refundText"
+		/>
+		<!-- What was paid in advance for the bill. -->
+		<derived-channel name="advances"
+			expr="if($document == null, null, scriniariusBillAdvances($document)['text'])"
+			inputs="document"
+			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:BankDocument, scriniarius:Dossier, scriniarius:Contract, scriniarius:Document"
+		/>
+		<!-- Whether the document says something about a contract, or somebody can enter it. -->
+		<derived-channel name="hasContract"
+			expr="$document != null and ($editing == true or $document.get(`scriniarius:Document#contractNumber`) != null or $document.get(`scriniarius:Document#regularAmount`) != null or $document.get(`scriniarius:Document#validFrom`) != null or $document.get(`scriniarius:Document#contractEnd`) != null)"
+			inputs="document, editing"
+			observed-types="scriniarius:Document"
 		/>
 		<derived-channel name="payments"
 			expr="if($document == null, [], $document.referers(`scriniarius:Payment#invoice`).toList())"
 			inputs="document"
 			observed-types="scriniarius:Payment, scriniarius:Document"
+		/>
+		<derived-channel name="paidFor"
+			expr="if($payments.isEmpty(), null, if($document.get(`scriniarius:Document#credit`) == true, 'credit', 'invoice'))"
+			inputs="document, payments"
+			observed-types="scriniarius:Document"
 		/>
 	</channels>
 	<split-panel
@@ -585,6 +607,40 @@
 						</generic-command>
 						<generic-command
 							clique="more"
+							image="css:bi bi-file-earmark-text"
+							inputs="document"
+							observed-types="scriniarius:Document, scriniarius:Dossier, scriniarius:Contract"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Create contract from this document</en>
+								<de>Vertrag aus diesem Dokument anlegen</de>
+							</label>
+							<tooltip>
+								<en>Create a contract with what the document says about it, and put the document into its dossier</en>
+								<de>Einen Vertrag mit dem anlegen, was das Dokument über ihn sagt, und das Dokument in seine Akte legen</de>
+							</tooltip>
+							<executability>
+								<null-input-disabled/>
+								<disabled-if expr="scriniariusDocumentContractRefusal($document)"/>
+							</executability>
+							<execute-script function="$document.get(`scriniarius:Document#area`)">
+								<with-result>
+									<open-dialog
+										bind-input-to="area"
+										close-on-backdrop="false"
+										dialog-view="scriniarius/create-contract.view.xml"
+									>
+										<bind
+											channel="document"
+											to="document"
+										/>
+									</open-dialog>
+								</with-result>
+							</execute-script>
+						</generic-command>
+						<generic-command
+							clique="more"
 							image="css:bi bi-trash"
 							inputs="document"
 							placement="TOOLBAR"
@@ -675,6 +731,7 @@
 						</view-ref>
 						<field attribute="amount"/>
 						<field attribute="currency"/>
+						<field attribute="credit"/>
 						<field attribute="invoiceTotal"/>
 						<field attribute="invoiceNumber"/>
 						<field attribute="dueDate"/>
@@ -684,13 +741,13 @@
 						<field attribute="invoiceNote"/>
 						<!-- Computed from the payments, whose changes the attribute of the document would not show. -->
 						<visible-if
-							expr="$paymentText != null"
-							input="paymentText"
+							expr="$paidText != null"
+							input="paidText"
 						>
 							<value-input
 								readonly="true"
 								type="tl.core:String"
-								value="paymentText"
+								value="paidText"
 							>
 								<label>
 									<en>Paid</en>
@@ -698,10 +755,47 @@
 								</label>
 							</value-input>
 						</visible-if>
+						<visible-if
+							expr="$refundText != null"
+							input="refundText"
+						>
+							<value-input
+								readonly="true"
+								type="tl.core:String"
+								value="refundText"
+							>
+								<label>
+									<en>Refund</en>
+									<de>Erstattung</de>
+								</label>
+							</value-input>
+						</visible-if>
+						<visible-if
+							expr="$advances != null"
+							input="advances"
+						>
+							<text input="advances"/>
+						</visible-if>
 						<!-- The payments this document is the invoice of, as links. -->
 						<visible-if
-							expr="!$payments.isEmpty()"
-							input="payments"
+							expr="$paidFor == 'credit'"
+							input="paidFor"
+						>
+							<value-input
+								multiple="true"
+								readonly="true"
+								type="scriniarius:Payment"
+								value="payments"
+							>
+								<label>
+									<en>Refunded by</en>
+									<de>Erstattet durch</de>
+								</label>
+							</value-input>
+						</visible-if>
+						<visible-if
+							expr="$paidFor == 'invoice'"
+							input="paidFor"
 						>
 							<value-input
 								multiple="true"
@@ -737,6 +831,23 @@
 						<field attribute="numbers"/>
 						<field attribute="persons"/>
 						<field attribute="duplicateOf"/>
+						<!-- A group of its own at the end: what follows a group looks like a part of it. -->
+						<visible-if
+							expr="$hasContract"
+							input="hasContract"
+						>
+							<group border="subtle">
+								<label>
+									<en>Contract</en>
+									<de>Vertrag</de>
+								</label>
+								<field attribute="contractNumber"/>
+								<field attribute="regularAmount"/>
+								<field attribute="paymentInterval"/>
+								<field attribute="validFrom"/>
+								<field attribute="contractEnd"/>
+							</group>
+						</visible-if>
 						<group
 							border="subtle"
 							collapsed="true"

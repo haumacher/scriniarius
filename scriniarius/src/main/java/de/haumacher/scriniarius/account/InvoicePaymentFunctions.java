@@ -52,13 +52,14 @@ public class InvoicePaymentFunctions extends TLScriptFunctions {
 	 * <p>
 	 * A dictionary. <code>state</code> is <code>"open"</code>, <code>"directDebit"</code> if it will be debited,
 	 * <code>"partlyPaid"</code>, <code>"paid"</code>, <code>"overpaid"</code> if more was paid than it asks for,
-	 * <code>"alreadyPaid"</code> if the invoice itself says so, or <code>"markedPaid"</code> if a person has said so.
+	 * <code>"alreadyPaid"</code> if the invoice itself says so, or <code>"markedPaid"</code> if a person has said so. A credit is
+	 * <code>"refunded"</code> or <code>"partlyRefunded"</code> as soon as money has come in for it.
 	 * <code>text</code> says it in the language of the user. <code>rest</code> is what is left to pay, <code>paid</code> what
 	 * was paid, <code>date</code> the day of the last payment and <code>payments</code> are the payments.
 	 * </p>
 	 *
 	 * <p>
-	 * There is no answer for a document nobody has to pay: one without an amount, a credit note or a
+	 * There is no answer for a document nobody has to pay: one without an amount, a credit nothing came in for yet, a
 	 * duplicate, and one that names neither a due date, a number of the invoice nor how to pay.
 	 * </p>
 	 *
@@ -102,6 +103,13 @@ public class InvoicePaymentFunctions extends TLScriptFunctions {
 			return null;
 		}
 		InvoiceBalance balance = OpenInvoices.balance(document);
+		if (OpenInvoices.isCredit(document)) {
+			LocalDate last = balance.lastDay();
+			// Nothing is to be done about it: it is no open invoice.
+			return balance.paid() <= 0 ? null
+				: balance.paid() >= balance.amount() ? new State("refunded", I18NConstants.INVOICE_REFUNDED__DAY.fill(Days.text(last)), 0, last, balance)
+					: new State("partlyRefunded", I18NConstants.INVOICE_PARTLY_REFUNDED__REST.fill(money(document, balance.rest())), balance.rest(), last, balance);
+		}
 		if (balance.paid() > 0) {
 			LocalDate day = balance.lastDay();
 			if (balance.over() > 0) {
@@ -191,6 +199,9 @@ public class InvoicePaymentFunctions extends TLScriptFunctions {
 		if (BankFunctions.isHidden(document, usesSecurity) || OpenInvoices.isMethod(document, "directDebit") || OpenInvoices.isMethod(document, "alreadyPaid")) {
 			return false;
 		}
+		if (OpenInvoices.isCredit(document)) {
+			return false;
+		}
 		// What has no amount may still have to be answered until that day.
 		return !(document.tValueByName(OpenInvoices.AMOUNT) instanceof Number amount && amount.doubleValue() > 0) || !OpenInvoices.balance(document).isPaid();
 	}
@@ -249,7 +260,7 @@ public class InvoicePaymentFunctions extends TLScriptFunctions {
 	private static long left(TLObject payment, TLObject invoice) {
 		InvoiceBalance balance = OpenInvoices.balance(invoice);
 		if (payment.tValueByName(Payments.INVOICE) != invoice) {
-			balance = balance.with(new Part(Days.of(payment.tValueByName(Payments.DATE)), Payments.total(payment)));
+			balance = balance.with(new Part(Days.of(payment.tValueByName(Payments.DATE)), OpenInvoices.signed(invoice, Payments.total(payment))));
 		}
 		return balance.isPaid() && balance.over() == 0 && balance.waived() == 0 && !balance.marked() ? 0 : balance.amount() - balance.paid();
 	}

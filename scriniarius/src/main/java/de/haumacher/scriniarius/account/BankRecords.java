@@ -178,7 +178,7 @@ final class BankRecords {
 	}
 
 	/**
-	 * The payments of all areas that have spent one of the given amounts.
+	 * The payments of all areas that have spent one of the given amounts. A negative one came in.
 	 *
 	 * <p>
 	 * The database selects the lines of the accounts the money came from by their amount. It does not know those of the
@@ -187,7 +187,7 @@ final class BankRecords {
 	 */
 	static List<TLObject> withTotals(Collection<Long> cents) {
 		Set<Long> wanted = Set.copyOf(cents);
-		List<Double> amounts = wanted.stream().filter(amount -> amount.longValue() > 0).map(amount -> Double.valueOf(-Cents.toAmount(amount.longValue()))).toList();
+		List<Double> amounts = wanted.stream().filter(amount -> amount.longValue() != 0).map(amount -> Double.valueOf(-Cents.toAmount(amount.longValue()))).toList();
 		List<TLObject> postings = new ArrayList<>();
 		for (int start = 0; start < amounts.size(); start += CHUNK) {
 			postings.addAll(PersistencyLayer.getKnowledgeBase().search(queryResolved(filter(TypeQueries.allOfType(type("Posting")),

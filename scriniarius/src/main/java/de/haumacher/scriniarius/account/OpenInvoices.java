@@ -33,7 +33,8 @@ import de.haumacher.scriniarius.account.InvoiceMatching.Invoice;
 import de.haumacher.scriniarius.filing.TypeQueries;
 
 /**
- * What the documents of an archive say as invoices: anything with an amount to pay may be one, whatever its kind is called.
+ * What the documents of an archive say as invoices: anything with an amount to pay may be one, whatever its kind is called. A
+ * credit is one whose amount is to come in.
  */
 final class OpenInvoices {
 
@@ -57,31 +58,28 @@ final class OpenInvoices {
 
 	static final String WAIVED = "waived";
 
+	static final String CREDIT = "credit";
+
 	private static final String CORRESPONDENT = "correspondent";
 
 	private static final String FILING_STATE = "filingState";
 
 	private static final String NUMBERS = "numbers";
 
-	private static final String INVOICE_DATA = "invoiceData";
-
 	/** What is read of each document of a query. */
 	private static final List<String> VALUES = List.of(Payments.AREA, AMOUNT, CURRENCY, DOCUMENT_DATE, DUE_DATE, INVOICE_NUMBER, METHOD, DISCOUNT_PERCENT,
-		DISCOUNT_UNTIL, MARKED_PAID, WAIVED, CORRESPONDENT, FILING_STATE, INVOICE_DATA, NUMBERS);
+		DISCOUNT_UNTIL, MARKED_PAID, WAIVED, CORRESPONDENT, FILING_STATE, CREDIT, NUMBERS);
 
 	/** How the number of an invoice is called on a document of a former version, as in <code>scriniariusWithInvoice</code>. */
 	private static final Pattern CALLED_INVOICE =
 		Pattern.compile("^((rechnungs?|invoice|re?)[-. ]*(nr|no|nummer|number)\\b.*|rechnung|invoice)$", Pattern.CASE_INSENSITIVE);
-
-	/** The number of a credit note in the data of an electronic invoice, see <code>scriniariusInvoiceValues</code>. */
-	private static final String CREDIT_NOTE = "\"creditNote\"";
 
 	private OpenInvoices() {
 		// Static utility.
 	}
 
 	/**
-	 * The documents of the area that ask for money and are of the given time.
+	 * The documents of the area that ask for money or promise it and are of the given time.
 	 *
 	 * <p>
 	 * The database selects them by area, amount and date. It does not know what the running transaction has created or
@@ -140,16 +138,17 @@ final class OpenInvoices {
 	}
 
 	/**
-	 * Whether the document asks for money, as far as that is known: a duplicate does not. One that waits for the reading does as
+	 * Whether the document asks for money or promises it, as far as that is known: a duplicate does not. One that waits for the reading does as
 	 * soon as somebody has entered its amount. Without a language model it waits forever.
 	 */
 	static boolean isInvoice(TLObject document, TLObject area) {
 		return document.tValid() && document.tValueByName(Payments.AREA) == area && document.tValueByName(AMOUNT) instanceof Number amount
-			&& amount.doubleValue() > 0 && document.tValueByName(FILING_STATE) != state("duplicate") && !isCreditNote(document);
+			&& amount.doubleValue() > 0 && document.tValueByName(FILING_STATE) != state("duplicate");
 	}
 
-	private static boolean isCreditNote(TLObject document) {
-		return document.tValueByName(INVOICE_DATA) instanceof String data && data.contains(CREDIT_NOTE);
+	/** Whether the amount is money for the recipient of the document. */
+	static boolean isCredit(TLObject document) {
+		return Boolean.TRUE.equals(document.tValueByName(CREDIT));
 	}
 
 	private static Object state(String name) {
@@ -168,7 +167,7 @@ final class OpenInvoices {
 			result.add(new Invoice<>(document, Days.of(document.tValueByName(DOCUMENT_DATE)), Days.of(document.tValueByName(DUE_DATE)), numbers(document),
 				correspondent == null ? List.of()
 					: names.computeIfAbsent(correspondent, key -> PaymentMarks.names(key).stream().map(PayeeNames::name).toList()),
-				isMethod(document, "directDebit"), isExpected(document), () -> balance(document)));
+				!isCredit(document) && isMethod(document, "directDebit"), !isCredit(document) && isExpected(document), isCredit(document), () -> balance(document)));
 		}
 		return result;
 	}
@@ -198,6 +197,7 @@ final class OpenInvoices {
 			&& (document.tValueByName(METHOD) != null || document.tValueByName(DUE_DATE) != null || !numbers(document).isEmpty());
 	}
 
+	/** What was paid for the invoice, or came in for the credit. */
 	static InvoiceBalance balance(TLObject document) {
 		long amount = cents(document.tValueByName(AMOUNT));
 		List<Part> parts = Payments.ofInvoice(document).stream().filter(TLObject::tValid)
@@ -212,16 +212,26 @@ final class OpenInvoices {
 		return amount instanceof Number number ? Cents.round(number.doubleValue()) : 0;
 	}
 
+	/** The totals of a payment that settles the invoice, negative for a credit. */
+	static List<Long> settling(TLObject document) {
+		return balance(document).settling().stream().filter(cents -> cents.longValue() > 0).map(cents -> Long.valueOf(signed(document, cents.longValue()))).toList();
+	}
+
+	/** What a payment pays of the document: money that comes in pays a credit. */
+	static long signed(TLObject document, long spent) {
+		return isCredit(document) ? -spent : spent;
+	}
+
 	/** What the payment pays of the invoice: of one that is split and more than the invoice, the part in its dossiers. */
 	private static long paidBy(TLObject payment, TLObject document, long amount) {
-		long total = Payments.total(payment);
+		long total = signed(document, Payments.total(payment));
 		if (total <= amount || Payments.assigned(payment).size() < 2) {
 			return total;
 		}
 		Set<TLObject> dossiers = Set.copyOf(Payments.objects(document.tValueByName(Payments.DOSSIERS)));
 		long part = Payments.assigned(payment).stream()
 			.filter(posting -> Payments.account(posting) != null && dossiers.contains(Payments.account(posting).tContainer())).mapToLong(Cents::ofPosting).sum();
-		return part == 0 ? total : part;
+		return part == 0 ? total : signed(document, part);
 	}
 
 }

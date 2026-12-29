@@ -374,6 +374,21 @@
 				<classifier name="yearly"/>
 			</enum>
 
+			<!--
+				Whether a person is still to be asked about what a document says of a contract, see
+				de.haumacher.scriniarius.account.ContractDocuments. A document without one was read before this was asked for.
+			-->
+			<enum name="LetterState">
+				<!-- It is compared with the contracts. If all agrees, nobody is asked. -->
+				<classifier name="compared"/>
+				<!-- A person has decided what follows from it. -->
+				<classifier name="settled"/>
+				<!-- A person has decided that there will be no contract. Later letters about the same one do not ask again. -->
+				<classifier name="declined"/>
+				<!-- It has its values from an earlier version: nobody is asked about it. -->
+				<classifier name="former"/>
+			</enum>
+
 			<!-- What a document of a bank is: the names of the parsers, see de.haumacher.scriniarius.bank.parser.result.DocumentKind. -->
 			<enum name="BankDocumentKind">
 				<classifier name="accountStatement"/>
@@ -887,6 +902,7 @@
 						<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
 						<handler class="de.haumacher.scriniarius.deleted.DeletionKeeper"/>
 						<handler class="de.haumacher.scriniarius.account.BankDocumentKeeper"/>
+						<handler class="de.haumacher.scriniarius.account.LetterKeeper"/>
 						<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
 						<!-- The change handler of the filing state sees no new document. -->
 						<script>
@@ -1200,6 +1216,8 @@
 					>
 						<annotations>
 							<change-handlers>
+								<!-- First: it makes a credit of a negative amount. -->
+								<handler class="de.haumacher.scriniarius.account.LetterKeeper"/>
 								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
 							</change-handlers>
 							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
@@ -1212,7 +1230,7 @@
 							<change-handlers>
 								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
 							</change-handlers>
-							<dynamic-visibility mode-selector="document -> attribute -> editMode -> if($document.get(`scriniarius:Document#amount`) == null and !$editMode, 'hidden', scriniariusFieldMode($document, $attribute, $editMode))"/>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> if($document.get(`scriniarius:Document#amount`) == null and $document.get(`scriniarius:Document#regularAmount`) == null and !$editMode, 'hidden', scriniariusFieldMode($document, $attribute, $editMode))"/>
 						</annotations>
 					</property>
 					<!-- The whole total if it differs from the amount to pay, e.g. before the advance payments of a year are deducted. -->
@@ -1220,7 +1238,22 @@
 						type="tl.core:Double"
 					>
 						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.LetterKeeper"/>
+							</change-handlers>
 							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
+					<!-- The amount is money for the recipient: a credit note, or an annual bill for which more was paid than it asks for. -->
+					<property name="credit"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> if(!$editMode and $document.get($attribute) != true, 'hidden', null)"/>
+							<fulltext-relevant value="false"/>
 						</annotations>
 					</property>
 					<property name="dueDate"
@@ -1308,6 +1341,79 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</property>
+					<!--
+						What a letter says about a contract: which one, what is to be paid each time from which day on, and that it ends.
+						Contracts are compared with it (LetterKeeper, ContractDocuments).
+					-->
+					<property name="contractNumber"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.LetterKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
+					<property name="regularAmount"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.LetterKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
+					<reference name="paymentInterval"
+						type="PaymentInterval"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.LetterKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+							<fulltext-relevant value="false"/>
+						</annotations>
+					</reference>
+					<property name="validFrom"
+						type="tl.core:Date"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.LetterKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
+					<property name="contractEnd"
+						type="tl.core:Date"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.LetterKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
+					<!-- Whether a person is asked about these values. -->
+					<reference name="contractLetter"
+						type="LetterState"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+					<!-- Whether a person is asked if other advance payments were made than the bill deducts. -->
+					<reference name="advancePayments"
+						type="LetterState"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
 					<!--
 						What the data of the electronic invoice in the file says, as it was when the document was read or got another file
 						(scriniariusInvoiceData). The values of the document are compared with it.

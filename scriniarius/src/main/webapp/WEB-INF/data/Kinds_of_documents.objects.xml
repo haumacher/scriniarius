@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
-<!-- The kinds of documents an installation starts with. An older one gets the same from the migrations Kinds_of_documents, Titles_by_pattern, Values_of_kinds, Reading_bank_documents and Invoices_and_payments. -->
+<!-- The kinds of documents an installation starts with. An older one gets the same from the migrations Kinds_of_documents, Titles_by_pattern, Values_of_kinds, Reading_bank_documents, Invoices_and_payments and Contracts_from_documents. -->
 <objects>
 	<object id="invoice" type="scriniarius:Kind">
 		<attribute name="name" value='#("Rechnung"@de, "Invoice"@en)'/>
@@ -30,16 +30,6 @@
 		<attribute name="explanation" value='#("Weist einen Versicherungsvertrag und seine Beiträge aus, auch als Nachtrag bei einer Änderung."@de, "States an insurance contract and its premiums, also as a supplement after a change."@en)'/>
 		<attribute name="icon" value="css:bi bi-shield-check"/>
 		<attribute name="values">
-			<object type="scriniarius:KindValue">
-				<attribute name="name" value='#("Beitrag"@de, "Premium"@en)'/>
-				<attribute name="explanation" value='#("Der Beitrag je Zahlung."@de, "The premium of one payment."@en)'/>
-				<attribute name="type"><model-ref name="scriniarius:ValueType#money"/></attribute>
-			</object>
-			<object type="scriniarius:KindValue">
-				<attribute name="name" value='#("Zahlungsweise"@de, "Payment interval"@en)'/>
-				<attribute name="explanation" value='#("monatlich, vierteljährlich, halbjährlich oder jährlich."@de, "monthly, quarterly, half-yearly or yearly."@en)'/>
-				<attribute name="type"><model-ref name="scriniarius:ValueType#text"/></attribute>
-			</object>
 			<object type="scriniarius:KindValue">
 				<attribute name="name" value='#("Versicherungssumme"@de, "Sum insured"@en)'/>
 				<attribute name="explanation" value='#("Die vereinbarte Versicherungssumme."@de, "The sum insured."@en)'/>
