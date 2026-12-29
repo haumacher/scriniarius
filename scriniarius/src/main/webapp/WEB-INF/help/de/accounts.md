@@ -17,8 +17,8 @@ Setzen Sie beim Anlegen einer [Akte](doc:dossiers#eine-akte-anlegen) den Haken b
 *Mehr* den Befehl *Akte bearbeiten*, drücken *Bearbeiten*, setzen den Haken und drücken *Speichern*.
 
 - *Währung* ist ein Kürzel wie EUR. Eine Zahlung bleibt innerhalb einer Währung.
-- *Hat einen Saldo* ist für ein Bankkonto: das Geld, das Sie haben. Lassen Sie es bei einem Konto leer, das sammelt, was
-  etwas kostet, etwa „Reparaturen“. Bei einem [Darlehen](doc:contracts#darlehen) ist es von selbst gesetzt: das Geld, das Sie schulden.
+- *Hat einen Saldo* ist für ein Bankkonto: das Geld, das Sie haben. Es ist auch für Geld, das Sie verliehen haben, etwa „Geliehen an Toni“:
+  Das ist keine Ausgabe, und der Saldo sagt, was noch zurückkommt. Lassen Sie es bei einem Konto leer, das sammelt, was etwas kostet, etwa „Reparaturen“. Bei einem [Darlehen](doc:contracts#darlehen) ist es von selbst gesetzt: das Geld, das Sie schulden.
 - *IBAN* ist die Ihres Bankkontos. An ihr finden die [Auszüge der Bank](doc:statements) ihr Konto.
 - *Inhaber* sind die Personen, denen das Konto gehört.
 
@@ -49,7 +49,8 @@ Eine Zahlung ist *Offen*, solange ein Teil von ihr nicht zugeordnet ist. Die Lis
 Die offenen Zahlungen aller Konten eines Bereichs stehen unter [Offene Punkte](doc:open-items).
 
 Wählen Sie eine oder mehrere Zahlungen, drücken Sie *Konto zuordnen* und wählen Sie das Konto. Mit der Maus ziehen Sie sie stattdessen im
-Baum auf die Akte. *Zuordnung entfernen* macht sie wieder offen.
+Baum auf die Akte. *Zuordnung entfernen* macht sie wieder offen. Steht in der Auswahl kein passendes Konto, legen Sie zuerst eine Akte
+[mit Konto](#einer-akte-ein-konto-geben) an, etwa „Lebensmittel“.
 
 Auf der Seite des Kontos, dem eine Zahlung zugeordnet ist, ändern beide Befehle nur den Teil, der dort liegt. Auf der Seite des Bankkontos
 ändern sie die ganze Zahlung. Ist sie aufgeteilt, werden Sie vorher gefragt.
@@ -130,8 +131,9 @@ ausgegeben oder noch im Portemonnaie.
 
 ## Eine Zahlung in weiteren Akten
 
-Eine Zahlung kann auch in einer Akte liegen, ohne dass ihr Betrag dort zählt, etwa im Steuerjahr. Ziehen Sie sie auf eine Akte ohne Konto,
-oder wählen Sie mit *Bearbeiten* unter *Weitere Akten*. Die Akte führt sie mit ihrem ganzen Betrag auf.
+Eine Zahlung kann auch in einer Akte liegen, ohne dort gebucht zu sein, etwa im Steuerjahr. Ziehen Sie sie auf eine Akte ohne Konto,
+oder wählen Sie mit *Bearbeiten* unter *Weitere Akten*. Die Akte führt sie mit ihrem ganzen Betrag auf, und eine
+ohne Konto zählt jedes Jahr zusammen. Gebucht bleibt die Zahlung, wo sie war.
 
 ## Ein Konto unterteilen
 

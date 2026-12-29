@@ -17,8 +17,8 @@ Tick *With account* when you create a [dossier](doc:dossiers#creating-a-dossier)
 *More*, press *Edit*, tick it and press *Save*.
 
 - *Currency* is a code such as EUR. A payment stays within one currency.
-- *Has a balance* is for a bank account: the money you have. Leave it empty for an account that collects what something
-  costs, such as "Repairs". For a [loan](doc:contracts#loans), it is set by itself: the money you owe.
+- *Has a balance* is for a bank account: the money you have. It is also for money you have lent, such as "Lent to Toni": it is no
+  expense, and the balance says what is still to come back. Leave it empty for an account that collects what something costs, such as "Repairs". For a [loan](doc:contracts#loans), it is set by itself: the money you owe.
 - *IBAN* is the one of your bank account. The [statements of the bank](doc:statements) find their account by it.
 - *Holders* are the persons the account belongs to.
 
@@ -49,7 +49,8 @@ A payment is *Open* as long as a part of it is not assigned. The list of the ban
 open payments of all accounts of an area are in the [open items](doc:open-items).
 
 Select one or several payments, press *Assign to an account* and choose the account. With the mouse, drag them onto the dossier in the
-tree instead. *Remove assignment* makes them open again.
+tree instead. *Remove assignment* makes them open again. If the list has no account that fits, create a dossier [with an
+account](#giving-a-dossier-an-account) first, such as "Groceries".
 
 On the page of the account a payment is assigned to, both commands change only the part that is on it. On the page of the bank account,
 they change the whole payment. If it is split, you are asked first.
@@ -129,8 +130,9 @@ it is still in your purse.
 
 ## A payment in further dossiers
 
-A payment can also be in a dossier without its amount counting there, such as the tax year. Drag it onto a dossier that has no account,
-or choose *Further dossiers* with *Edit*. The dossier lists it with its whole amount.
+A payment can also be in a dossier without being booked there, such as the tax year. Drag it onto a dossier that has no account,
+or choose *Further dossiers* with *Edit*. The dossier lists it with its whole amount, and one without an account
+adds up each year. The payment stays booked where it was.
 
 ## Dividing an account
 

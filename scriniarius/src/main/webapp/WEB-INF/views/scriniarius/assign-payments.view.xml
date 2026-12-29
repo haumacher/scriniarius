@@ -12,6 +12,17 @@
 		<channel name="payments"/>
 		<channel name="from"/>
 		<channel name="dossier"/>
+		<!-- After assigning, the next payment of the list is selected: whoever adds another one shall see that it is two. -->
+		<derived-channel name="several"
+			expr="if($payments.size() &gt; 1, #('{0} payments are assigned.'@en, '{0} Zahlungen werden zugeordnet.'@de).fill($payments.size()), null)"
+			inputs="payments"
+		/>
+		<!-- The only account is the one of the bank, so there is nothing to choose yet. -->
+		<derived-channel name="isOnlyAccount"
+			expr="!$payments.isEmpty() and scriniariusAccountDossiers($payments.firstElement().get(`scriniarius:Payment#area`), []).size() &lt; 2"
+			inputs="payments"
+			observed-types="scriniarius:Dossier"
+		/>
 		<derived-channel name="refusal"
 			expr="scriniariusMovePaymentsRefusal($payments, $dossier, $from)"
 			inputs="payments, dossier, from"
@@ -58,6 +69,23 @@
 		</title>
 		<inset>
 			<stack gap="default">
+				<visible-if
+					expr="$several != null"
+					input="several"
+				>
+					<text input="several"/>
+				</visible-if>
+				<visible-if
+					expr="$isOnlyAccount"
+					input="isOnlyAccount"
+				>
+					<text>
+						<label>
+							<en>There is no other account yet. First create a dossier with an account on the page "Dossiers", such as "Groceries".</en>
+							<de>Es gibt noch kein anderes Konto. Legen Sie zuerst auf der Seite „Akten“ eine Akte mit Konto an, etwa „Lebensmittel“.</de>
+						</label>
+					</text>
+				</visible-if>
 				<value-input
 					mandatory="true"
 					type="scriniarius:Dossier"
