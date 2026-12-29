@@ -59,6 +59,17 @@ The limits are constants of the classes named here:
 `ParseResult.parserVersion()` is `sha256:` and the hash of the text of the script (independent of the line
 separator): every change of a script is a new version.
 
+## Written parsers
+
+Beside the shipped scripts there are those the language model has written on request and an administrator has released
+(`scriniarius:Parser`, `WrittenParser`). They are tried only if no shipped script fits a file, so a script shipped by an
+update for the same documents takes their place by itself. They have the same limits, and a script never changes: a better
+one is a new parser. `ParserDrafter` has it written: it sends the text runs of the document, this file from "What a script
+is" to "Tests", and `EXAMPLES.md`, and corrects the answer with what running it reports, in at most 8 rounds. What a draft
+has to fulfill beyond its own checks is decided by `ScriptReview`: something to book, balances that add up, checks with
+fixed names, no fixed positions, no value of the document, and a signature that names the bank. So **a change of the guide
+or of the examples changes what the language model writes**; the examples are run by the tests.
+
 ## What a result says about the document
 
 | Document type | `kind` | `account` | `subject` | `date` | `period` | balances |

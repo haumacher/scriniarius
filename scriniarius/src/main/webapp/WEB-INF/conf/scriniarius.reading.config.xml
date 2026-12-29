@@ -11,7 +11,10 @@
 	Every document is first tried with the parsers for documents of a bank (scriniariusReadByParser). If one fits, the
 	language model is not asked for anything, and what the document states is booked. While the model does not
 	answer, the waiting documents are tried with the parsers only: a statement does not wait behind letters. One that
-	no parser fits is not tried again before the next start.
+	no parser fits is not tried again before there are other parsers.
+
+	A document that was read without a parser, although it seems to need one, is read again as soon as one fits: after the
+	release of a written parser, or after an update that ships one.
 
 	A file the application cannot read (scriniariusCanRead) never waits: the model files such a document as
 	soon as it becomes pending. "read" and "store" do so with one that a former version has left waiting.
@@ -50,8 +53,19 @@
 		<config service-class="com.top_logic.basic.module.ModuleSystem">
 			<instance>
 				<modules>
+					<module key="de.haumacher.scriniarius.filing.ParserService$Module" value="true"/>
 					<module key="de.haumacher.scriniarius.filing.ReadingService$Module" value="true"/>
 				</modules>
+			</instance>
+		</config>
+
+		<!--
+			Has the language model write the parsers somebody has asked for (scriniariusWriteParser), in the background, one
+			after the other. "ask" is a single question with all messages so far, without tools.
+		-->
+		<config service-class="de.haumacher.scriniarius.filing.ParserService">
+			<instance class="de.haumacher.scriniarius.filing.ParserService">
+				<ask><![CDATA[messages -> try({ "answer": aiChat($messages, maxTokens: scriniariusMaxOutputTokens()) }, message -> { "error": $message })]]></ask>
 			</instance>
 		</config>
 

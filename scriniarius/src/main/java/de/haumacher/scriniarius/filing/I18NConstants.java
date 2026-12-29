@@ -48,6 +48,18 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey ERROR_NOT_STORED;
 
 	/**
+	 * @en A parser fits the document now: it is read again.
+	 * @de Zu dem Dokument passt jetzt ein Parser: Es wird erneut gelesen.
+	 */
+	public static ResKey TX_READ_AGAIN;
+
+	/**
+	 * @en Writing a parser for a document.
+	 * @de Parser für ein Dokument wird geschrieben.
+	 */
+	public static ResKey TX_WRITING_PARSER;
+
+	/**
 	 * @en Took the text of the files.
 	 * @de Text der Dateien übernommen.
 	 */

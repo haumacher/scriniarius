@@ -52,8 +52,8 @@
 							<de>Entscheiden, dass ein Dokument keinen Parser braucht</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Settles the open item of a document that no parser can read (<code>"noParser"</code> of <code>scriniariusOpenItems</code>): no parser is to be written for it. The document stays as it is. It is asked again when the document is read again or gets another file.</p>]]></en>
-							<de><![CDATA[<p>Erledigt den offenen Punkt eines Dokuments, das kein Parser lesen kann (<code>"noParser"</code> von <code>scriniariusOpenItems</code>): Für es soll kein Parser geschrieben werden. Das Dokument bleibt, wie es ist. Gefragt wird erneut, wenn es noch einmal gelesen wird oder eine andere Datei bekommt.</p>]]></de>
+							<en><![CDATA[<p>Settles the open item of a document that no parser can read (<code>"noParser"</code> of <code>scriniariusOpenItems</code>): no parser is to be written for it, and one that is being written is given up. The document stays as it is. It is asked again when the document is read again or gets another file.</p>]]></en>
+							<de><![CDATA[<p>Erledigt den offenen Punkt eines Dokuments, das kein Parser lesen kann (<code>"noParser"</code> von <code>scriniariusOpenItems</code>): Für es soll kein Parser geschrieben werden, und einer, der gerade entsteht, wird verworfen. Das Dokument bleibt, wie es ist. Gefragt wird erneut, wenn es noch einmal gelesen wird oder eine andere Datei bekommt.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -70,6 +70,7 @@
   if(!canWrite($document), throw(#('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de)));
   if($document.get(`scriniarius:Document#parserState`) != `scriniarius:ParserState#missing`,
     throw(#('It is not asked whether the document needs a parser.'@en, 'Ob das Dokument einen Parser braucht, ist nicht gefragt.'@de)));
+  scriniariusWithdrawParser($document);
   $document.set(`scriniarius:Document#parserState`, `scriniarius:ParserState#declined`);
 }]]></implementation>
 					</configured-script>

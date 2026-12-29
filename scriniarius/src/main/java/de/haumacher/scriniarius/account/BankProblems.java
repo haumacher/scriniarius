@@ -41,6 +41,7 @@ final class BankProblems {
 		Map.entry("closing amount = closing bookings", I18NConstants.CHECK_BALANCES),
 		Map.entry(DocumentChecks.BALANCES, I18NConstants.CHECK_BALANCES),
 		Map.entry(DocumentChecks.SNAPSHOTS, I18NConstants.CHECK_BALANCES),
+		Map.entry(Parsers.KIND_CHECK, I18NConstants.CHECK_KIND),
 		Map.entry("amounts in EUR", I18NConstants.CHECK_CURRENCY),
 		Map.entry("foreign currency lines converted", I18NConstants.CHECK_CONVERSION),
 		Map.entry("amounts readable", I18NConstants.CHECK_READABLE),
@@ -91,6 +92,11 @@ final class BankProblems {
 	/** The form the reasons are stored in. */
 	static String stored(List<ResKey> problems) {
 		return problems.isEmpty() ? null : problems.stream().map(ResKey::encode).collect(Collectors.joining("\n"));
+	}
+
+	/** Whether the reason is one of the stored ones. */
+	static boolean names(String stored, ResKey reason) {
+		return stored != null && Stream.of(stored.split("\n")).anyMatch(ResKey.encode(reason)::equals);
 	}
 
 	/** The stored reasons in the language of the reader. */

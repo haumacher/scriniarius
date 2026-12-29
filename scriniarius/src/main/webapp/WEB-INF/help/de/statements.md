@@ -15,7 +15,8 @@ Fügen Sie die Kontoauszüge Ihrer Bank hinzu wie jedes andere Dokument. Was dar
 - Abrechnungen von Wertpapieren. Sie werden erkannt und abgelegt, aber noch nicht gebucht.
 
 Scriniarius kennt noch nicht jede Bank. Einen Auszug, den es nicht kennt, liest das Sprachmodell wie jedes andere Dokument, und seine
-Zahlungen werden nicht gebucht. Er steht dann unter [Offene Punkte](doc:open-items#kein-parser).
+Zahlungen werden nicht gebucht. Er steht dann unter [Offene Punkte](doc:open-items#kein-parser). Dort können Sie einen Parser
+schreiben lassen: Danach kennt Scriniarius die Auszüge dieser Bank.
 
 Für bekannte Auszüge braucht Scriniarius kein Sprachmodell. Es prüft, ob die Beträge zu den Salden des Auszugs passen. Passen sie nicht,
 wird nichts gebucht. Am Dokument und unter [Offene Punkte](doc:open-items#auszug-nicht-gebucht) steht, warum.

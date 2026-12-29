@@ -15,7 +15,8 @@ any typing.
 - Settlements of securities. They are recognized and filed, but not booked yet.
 
 Scriniarius does not know every bank yet. A statement it does not know is read by the language model like any other document, and its
-payments are not booked. You find it in the [open items](doc:open-items#no-parser) then.
+payments are not booked. You find it in the [open items](doc:open-items#no-parser) then, where you can have a
+parser written for it: afterwards Scriniarius knows the statements of this bank.
 
 For statements it knows, Scriniarius needs no language model. It checks whether the amounts fit the balances of the statement. If they do
 not, nothing is booked. The document and the [open items](doc:open-items#statement-not-booked) say why.

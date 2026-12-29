@@ -65,6 +65,7 @@ import com.top_logic.tool.boundsec.wrap.Group;
 import com.top_logic.util.TLContextManager;
 import com.top_logic.util.model.ModelService;
 
+import de.haumacher.scriniarius.filing.ParserService;
 import de.haumacher.scriniarius.filing.ReadingService;
 import de.haumacher.scriniarius.filing.TextService;
 
@@ -157,6 +158,16 @@ final class FilingFixture {
 	/** As {@link #startReading()}, for the texts of the files. */
 	static void startTexts() throws Exception {
 		start(TextService.Module.INSTANCE);
+	}
+
+	/** As {@link #startReading()}, for the writing of parsers. */
+	static void startParsers() throws Exception {
+		start(ParserService.Module.INSTANCE);
+	}
+
+	/** As {@link #stopReading()}, for the writing of parsers. */
+	static void stopParsers() throws InterruptedException {
+		stop(ParserService.Module.INSTANCE, ParserService.THREAD);
 	}
 
 	private static void start(BasicRuntimeModule<?> module) throws Exception {
@@ -320,11 +331,12 @@ final class FilingFixture {
 		}
 	}
 
-	/** Deletes every document, dossier, correspondent, tag, kind and area, and creates the area {@link #AREA}. */
+	/** Deletes every document, parser, dossier, correspondent, tag, kind and area, and creates the area {@link #AREA}. */
 	static void clearArchive() {
 		change(root(), """
 			{
 			  all(`scriniarius:Document`).delete();
+			  all(`scriniarius:Parser`).delete();
 			  all(`scriniarius:Dossier`).delete();
 			  all(`scriniarius:Correspondent`).delete();
 			  all(`scriniarius:Tag`).delete();

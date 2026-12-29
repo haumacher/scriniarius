@@ -303,7 +303,7 @@ public class DocumentParser {
 	 * The version identifier of a script text: its SHA-256 hash, independent of the line separator
 	 * the file was checked out with.
 	 */
-	static String version(String script) {
+	public static String version(String script) {
 		try {
 			byte[] hash = MessageDigest.getInstance("SHA-256")
 				.digest(script.replace("\r\n", "\n").getBytes(StandardCharsets.UTF_8));

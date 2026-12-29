@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import com.top_logic.base.administration.MaintenanceWindowManager;
 import com.top_logic.basic.Logger;
@@ -42,6 +43,7 @@ import com.top_logic.model.search.expr.query.QueryExecutor;
 import com.top_logic.util.Resources;
 import com.top_logic.util.model.ModelService;
 
+import de.haumacher.scriniarius.account.Parsers;
 import de.haumacher.scriniarius.invoice.Invoices;
 import de.haumacher.scriniarius.office.OfficeConverter;
 import de.haumacher.scriniarius.office.OfficeFailure;
@@ -80,7 +82,7 @@ import de.haumacher.scriniarius.office.OfficeFailure;
  * <p>
  * A document of a bank is read by a parser, without the language model. While the model does not answer, each waiting
  * document is therefore tried with the parsers, so that a statement does not wait behind the documents only the model can
- * read.
+ * read. A document that was read when there was no parser for it is queued again once there is one.
  * </p>
  *
  * <p>
@@ -241,6 +243,9 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		/** Read the document if that needs no language model, which does not answer now. */
 		PARSE,
 
+		/** Have the document read again if a parser fits it now, although none did when it was read. */
+		RETRY,
+
 		/** Only make the PDF file of the document, which cannot be read now. */
 		CONVERT,
 
@@ -324,10 +329,13 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 	private final Outage _conversion = new Outage(CONVERSION_PROBLEM);
 
 	/**
-	 * The waiting documents that only the language model can read, with the state of the file that was tried. After a start, which may
-	 * bring further parsers, they are tried again.
+	 * The waiting documents that only the language model can read, with the state of the file that was tried and the written
+	 * parsers in use. After a start, which may bring further shipped ones, they are tried again.
 	 */
 	private final Map<TLObject, List<Object>> _onlyForModel = new HashMap<>();
+
+	/** As {@link #_onlyForModel}, for the documents that were read without a parser that fits. */
+	private final Map<TLObject, List<Object>> _withoutParser = new HashMap<>();
 
 	private QueryExecutor _read;
 
@@ -382,6 +390,9 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 			case PARSE:
 				parse(step.document());
 				return 0;
+			case RETRY:
+				retry(step.document());
+				return 0;
 			case CONVERT:
 				convert(step.document());
 				return 0;
@@ -422,9 +433,21 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 				idle = Math.min(idle, conversionPause);
 			}
 		}
+		Object parsers = Parsers.stamp();
+		if (!halted) {
+			// Only what a person has not decided yet and what has failed. Each is tried once.
+			Set<TLObject> unread = Parsers.unread();
+			_withoutParser.keySet().retainAll(unread);
+			for (TLObject document : unread) {
+				List<Object> tried = file(document, parsers);
+				if (!tried.equals(_withoutParser.put(document, tried))) {
+					return new Step(Kind.RETRY, document, 0);
+				}
+			}
+		}
 		_onlyForModel.keySet().retainAll(waiting);
 		if (!halted && silent) {
-			List<TLObject> untried = waiting.stream().filter(document -> !file(document).equals(_onlyForModel.get(document))).toList();
+			List<TLObject> untried = waiting.stream().filter(document -> !file(document, parsers).equals(_onlyForModel.get(document))).toList();
 			if (!untried.isEmpty()) {
 				return new Step(Kind.PARSE, Collections.min(untried, QUEUE), 0);
 			}
@@ -462,7 +485,7 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		if (account == null) {
 			return;
 		}
-		List<Object> file = asRoot(() -> file(document));
+		List<Object> file = asRoot(() -> file(document, Parsers.stamp()));
 		Object reading = null;
 		try {
 			reading = inContext(account, () -> readByParserScript().execute(document));
@@ -480,9 +503,26 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		}
 	}
 
-	/** What changes with the file of a document. The files themselves are not compared, that would load them. */
-	private static List<Object> file(TLObject document) {
-		return Arrays.asList(document.tValueByName("fingerprint"), document.tValueByName("fileChanged"));
+	/** Queues a document that was read without a parser if one fits it now. */
+	private void retry(TLObject document) {
+		boolean fits = asRoot(() -> Boolean.valueOf(document.tValid() && Parsers.fits(document))).booleanValue();
+		if (!fits || stopped()) {
+			return;
+		}
+		changing(administrator(), () -> {
+			if (document.tValid()) {
+				inTransaction(I18NConstants.TX_READ_AGAIN, () -> Parsers.queue(document));
+			}
+			return null;
+		});
+	}
+
+	/**
+	 * What decides whether a parser fits a document: its file and the parsers. The files themselves are not compared, that
+	 * would load them.
+	 */
+	private static List<Object> file(TLObject document, Object parsers) {
+		return Arrays.asList(document.tValueByName("fingerprint"), document.tValueByName("fileChanged"), parsers);
 	}
 
 	private void read(TLObject document) {

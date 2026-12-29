@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -80,7 +81,17 @@ public final class BankDocuments {
 	 *         script fits.
 	 */
 	public static ParseResult read(BinaryData file) {
-		return read(file, ParserScripts.INSTANCE, signatures());
+		return read(file, List.of());
+	}
+
+	/**
+	 * Like {@link #read(BinaryData)}, with further parsers.
+	 *
+	 * @param written
+	 *        The parsers that are not shipped with the application. They are tried only if no shipped one fits.
+	 */
+	public static ParseResult read(BinaryData file, List<WrittenParser> written) {
+		return readWith(file, written.isEmpty() ? List.of(shipped()) : List.of(shipped(), further(written)));
 	}
 
 	/**
@@ -92,11 +103,18 @@ public final class BankDocuments {
 	 *
 	 * @param file
 	 *        The file. Only its content counts, not its name and its content type.
+	 * @param written
+	 *        The parsers that are not shipped with the application.
 	 */
-	public static boolean mayBe(BinaryData file) {
+	public static boolean mayBe(BinaryData file, List<WrittenParser> written) {
 		try {
 			byte[] content = content(file);
-			return content != null && !candidates(signatures(), content).isEmpty();
+			if (content == null) {
+				return false;
+			}
+			Map<String, DocumentSignature> signatures = new TreeMap<>(further(written).signatures());
+			signatures.putAll(shipped().signatures());
+			return !candidates(signatures, content).isEmpty();
 		} catch (IOException ex) {
 			Logger.info("A file is not looked at as a document of a bank: " + ex.getMessage(), BankDocuments.class);
 			return false;
@@ -122,18 +140,44 @@ public final class BankDocuments {
 	/** Like {@link #read(BinaryData)}, with other scripts for a test. */
 	static ParseResult read(BinaryData file, DocumentParser.ScriptSource scripts,
 			Map<String, DocumentSignature> signatures) {
+		return readWith(file, List.of(new Parsers(signatures, scripts, false)));
+	}
+
+	/** Parsers that are tried together: if several of them fit, none is taken. */
+	private record Parsers(Map<String, DocumentSignature> signatures, DocumentParser.ScriptSource scripts, boolean isWritten) {
+		// Pure data.
+	}
+
+	private static Parsers shipped() {
+		return new Parsers(Signatures.SHIPPED, ParserScripts.INSTANCE, false);
+	}
+
+	private static Parsers further(List<WrittenParser> written) {
+		Map<String, DocumentSignature> signatures = new TreeMap<>();
+		Map<String, String> scripts = new HashMap<>();
+		for (WrittenParser parser : written) {
+			try {
+				signatures.put(parser.documentType(), DocumentSignature.parse(parser.signature()));
+				scripts.put(parser.documentType(), parser.script());
+			} catch (IllegalArgumentException ex) {
+				Logger.error("Documents of the type " + parser.documentType() + " are not recognized: " + ex.getMessage(), BankDocuments.class);
+			}
+		}
+		return new Parsers(signatures, scripts::get, true);
+	}
+
+	/** Reads the file with the first of the groups of parsers one of which fits. */
+	private static ParseResult readWith(BinaryData file, List<Parsers> groups) {
 		try {
 			byte[] content = content(file);
 			if (content == null) {
 				return null;
 			}
 			if (!DocumentText.looksLikePdf(content, null)) {
-				List<String> types = candidates(signatures, false, beginning(content));
-				return types.isEmpty() ? null : parse(types, DocumentText.ofText(content), scripts);
+				return parse(groups, false, beginning(content), () -> DocumentText.ofText(content));
 			}
 			try (PdfPages pages = PdfPages.open(content)) {
-				List<String> types = candidates(signatures, true, text(pages.first(SIGNATURE_PAGES)));
-				return types.isEmpty() ? null : parse(types, DocumentText.of(pages.all()), scripts);
+				return parse(groups, true, text(pages.first(SIGNATURE_PAGES)), () -> DocumentText.of(pages.all()));
 			}
 		} catch (IOException ex) {
 			Logger.info("A file is not looked at as a document of a bank: " + ex.getMessage(), BankDocuments.class);
@@ -185,32 +229,78 @@ public final class BankDocuments {
 			.toList();
 	}
 
-	private static ParseResult parse(List<String> types, DocumentText text, DocumentParser.ScriptSource scripts) {
-		DocumentParser parser = new DocumentParser(scripts);
+	/** Opens the whole document. */
+	private interface Opening {
+		DocumentText open() throws IOException;
+	}
+
+	private static ParseResult parse(List<Parsers> groups, boolean pdf, String beginning, Opening document) throws IOException {
+		DocumentText text = null;
+		for (Parsers parsers : groups) {
+			List<String> types = candidates(parsers.signatures(), pdf, beginning);
+			if (types.isEmpty()) {
+				continue;
+			}
+			if (text == null) {
+				text = document.open();
+			}
+			List<ParseResult> results = parse(types, text, parsers);
+			if (results.size() > 1) {
+				Logger.warn("Several parsers fit a document, none is taken: "
+					+ results.stream().map(ParseResult::documentType).collect(Collectors.joining(", ")), BankDocuments.class);
+				return null;
+			}
+			if (!results.isEmpty()) {
+				return results.get(0);
+			}
+		}
+		return null;
+	}
+
+	private static List<ParseResult> parse(List<String> types, DocumentText text, Parsers parsers) {
+		DocumentParser parser = new DocumentParser(parsers.scripts());
 		List<ParseResult> results = new ArrayList<>();
 		for (String type : types) {
 			try {
-				results.add(parser.parse(type, text));
+				ParseResult result = parser.parse(type, text);
+				results.add(parsers.isWritten() ? WrittenParser.checked(text, result) : result);
 			} catch (DocumentParseException ex) {
 				if (ex.getReason() == Reason.EVALUATION_FAILED) {
 					// The message may quote the document.
 					Logger.info("A document looks like " + type + ", but the parser does not fit it.", BankDocuments.class);
 				} else {
-					Logger.error("The parser for " + type + " is broken: " + ex.getReason(), ex, BankDocuments.class);
+					// The message about a malformed result may, too.
+					Logger.error("The parser for " + type + " is broken: " + ex.getReason(),
+						ex.getReason() == Reason.MALFORMED_RESULT ? null : ex, BankDocuments.class);
 				}
 			}
 		}
-		if (results.size() > 1) {
-			Logger.warn("Several parsers fit a document, none is taken: "
-				+ results.stream().map(ParseResult::documentType).collect(Collectors.joining(", ")), BankDocuments.class);
-			return null;
-		}
-		return results.isEmpty() ? null : results.get(0);
+		return results;
 	}
 
-	/** The signatures of the shipped scripts by document type. */
-	private static Map<String, DocumentSignature> signatures() {
-		return Signatures.SHIPPED;
+	/** Whether the given parser alone reads the file, whatever its checks say. */
+	public static boolean fits(BinaryData file, WrittenParser parser) {
+		return readWith(file, List.of(further(List.of(parser)))) != null;
+	}
+
+	/** The text at the beginning of a document that signatures are compared with. */
+	static String beginning(BinaryData file) throws IOException {
+		byte[] content = content(file);
+		if (content == null) {
+			return "";
+		}
+		if (!DocumentText.looksLikePdf(content, null)) {
+			return beginning(content);
+		}
+		try (PdfPages pages = PdfPages.open(content)) {
+			return text(pages.first(SIGNATURE_PAGES));
+		}
+	}
+
+	/** The whole document, <code>null</code> if it is neither a PDF nor a text file. */
+	static DocumentText open(BinaryData file) throws IOException {
+		byte[] content = content(file);
+		return content == null ? null : DocumentText.read(content, null);
 	}
 
 	/** Read once: the files change with the application only. */

@@ -254,6 +254,162 @@ public class I18NConstants extends I18NConstantsBase {
 	 */
 	public static ResKey OPEN_NO_PARSER;
 
+	/**
+	 * @en An administrator has not released documents of this kind for the parser yet.
+	 * @de Dokumente dieser Art hat ein Administrator für den Parser noch nicht freigegeben.
+	 */
+	public static ResKey CHECK_KIND;
+
+	/**
+	 * @en Only administrators create, change and release parsers.
+	 * @de Nur Administratoren legen Parser an, ändern sie und geben sie frei.
+	 */
+	public static ResKey ERROR_PARSER_ADMINISTRATORS;
+
+	/**
+	 * @en A parser cannot be changed. Have a new one written instead.
+	 * @de Ein Parser lässt sich nicht ändern. Lassen Sie stattdessen einen neuen schreiben.
+	 */
+	public static ResKey ERROR_PARSER_FIXED;
+
+	/**
+	 * @en There is already a parser "{0}".
+	 * @de Einen Parser „{0}“ gibt es schon.
+	 */
+	public static ResKey1 ERROR_PARSER_EXISTS__TYPE;
+
+	/**
+	 * @en The parser cannot be checked any more, since the document it was written for is not there.
+	 * @de Der Parser lässt sich nicht mehr prüfen, weil es das Dokument nicht mehr gibt, für das er geschrieben wurde.
+	 */
+	public static ResKey ERROR_NO_SAMPLE;
+
+	/**
+	 * @en The parser does not pass the checks with the document it was written for. Have it written again.
+	 * @de Der Parser besteht die Prüfungen an dem Dokument nicht, für das er geschrieben wurde. Lassen Sie ihn neu schreiben.
+	 */
+	public static ResKey ERROR_PARSER_NOT_PASSED;
+
+	/**
+	 * @en The parser also fits documents that "{0}" reads. Have it written again.
+	 * @de Der Parser passt auch zu Dokumenten, die „{0}“ liest. Lassen Sie ihn neu schreiben.
+	 */
+	public static ResKey1 ERROR_PARSER_FITS_OTHER__TYPE;
+
+	/**
+	 * @en All documents of this kind are released already.
+	 * @de Alle Dokumente dieser Art sind bereits freigegeben.
+	 */
+	public static ResKey ERROR_KIND_RELEASED;
+
+	/**
+	 * @en The document has no file.
+	 * @de Das Dokument hat keine Datei.
+	 */
+	public static ResKey REFUSED_NO_FILE;
+
+	/**
+	 * @en A parser reads PDF files with text and tables in the format CSV only.
+	 * @de Ein Parser liest nur PDF-Dateien mit Text und Tabellen im Format CSV.
+	 */
+	public static ResKey REFUSED_FORMAT;
+
+	/**
+	 * @en The document is a scan. A parser needs a file as the bank provides it, with a text of its own.
+	 * @de Das Dokument ist ein Scan. Ein Parser braucht die Datei, wie die Bank sie bereitstellt, mit eigenem Text.
+	 */
+	public static ResKey REFUSED_SCAN;
+
+	/**
+	 * @en No language model is set up, so that nobody can write a parser. An administrator can set one up.
+	 * @de Es ist kein Sprachmodell eingerichtet, das einen Parser schreiben könnte. Ein Administrator kann eines einrichten.
+	 */
+	public static ResKey REFUSED_NO_MODEL;
+
+	/**
+	 * @en A parser reads the document already.
+	 * @de Das Dokument liest bereits ein Parser.
+	 */
+	public static ResKey REFUSED_READ;
+
+	/**
+	 * @en The document is being read. Try it when that is done.
+	 * @de Das Dokument wird gerade gelesen. Versuchen Sie es danach.
+	 */
+	public static ResKey REFUSED_QUEUED;
+
+	/**
+	 * @en A parser is already being written for the document.
+	 * @de Für das Dokument wird bereits ein Parser geschrieben.
+	 */
+	public static ResKey REFUSED_RUNNING;
+
+	/**
+	 * @en A parser is written already and waits for its release by an administrator.
+	 * @de Ein Parser ist bereits geschrieben und wartet auf die Freigabe durch einen Administrator.
+	 */
+	public static ResKey REFUSED_WRITTEN;
+
+	/**
+	 * @en The parser is begun as soon as the ones requested before are done. You can leave this page.
+	 * @de Der Parser wird begonnen, sobald die früher angeforderten fertig sind. Sie können diese Seite verlassen.
+	 */
+	public static ResKey PARSER_WAITING;
+
+	/**
+	 * @en The language model is writing a parser: attempt {0} of at most {1}. This can take several minutes. You can leave this page.
+	 * @de Das Sprachmodell schreibt einen Parser: Versuch {0} von höchstens {1}. Das kann einige Minuten dauern. Sie können diese Seite verlassen.
+	 */
+	public static ResKey2 PARSER_WRITING__ROUND_ROUNDS;
+
+	/**
+	 * @en Waits for release by an administrator. Until then, nothing is booked with it.
+	 * @de Wartet auf die Freigabe durch einen Administrator. Bis dahin wird damit nichts gebucht.
+	 */
+	public static ResKey PARSER_WRITTEN;
+
+	/**
+	 * @en The parser is released, and the document is read again.
+	 * @de Der Parser ist freigegeben, und das Dokument wird erneut gelesen.
+	 */
+	public static ResKey PARSER_RELEASED;
+
+	/**
+	 * @en The parser that was written is not used: an administrator has switched it off or deleted it.
+	 * @de Der geschriebene Parser wird nicht verwendet: Ein Administrator hat ihn abgeschaltet oder gelöscht.
+	 */
+	public static ResKey PARSER_DISCARDED;
+
+	/**
+	 * @en The file cannot be opened.
+	 * @de Die Datei lässt sich nicht öffnen.
+	 */
+	public static ResKey NO_PARSER_UNREADABLE;
+
+	/**
+	 * @en The document is too long for the language model.
+	 * @de Das Dokument ist zu lang für das Sprachmodell.
+	 */
+	public static ResKey NO_PARSER_TOO_LONG;
+
+	/**
+	 * @en The language model did not answer.
+	 * @de Das Sprachmodell hat nicht geantwortet.
+	 */
+	public static ResKey NO_PARSER_MODEL;
+
+	/**
+	 * @en The language model has written no parser that passes the checks.
+	 * @de Das Sprachmodell hat keinen Parser geschrieben, der die Prüfungen besteht.
+	 */
+	public static ResKey NO_PARSER_NOT_PASSED;
+
+	/**
+	 * @en Writing the parser failed. The log of the application tells why.
+	 * @de Beim Schreiben des Parsers ist ein Fehler aufgetreten. Den Grund nennt das Protokoll der Anwendung.
+	 */
+	public static ResKey NO_PARSER_ERROR;
+
 	static {
 		initConstants(I18NConstants.class);
 	}

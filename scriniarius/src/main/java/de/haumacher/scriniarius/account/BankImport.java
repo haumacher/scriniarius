@@ -32,7 +32,6 @@ import com.top_logic.model.util.TLModelUtil;
 import com.top_logic.util.error.TopLogicException;
 
 import de.haumacher.scriniarius.account.BookingTexts.Agreement;
-import de.haumacher.scriniarius.bank.parser.BankDocuments;
 import de.haumacher.scriniarius.bank.parser.result.AccountRef;
 import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
@@ -96,10 +95,14 @@ public final class BankImport {
 
 	/** What the document states, <code>null</code> if it is none of a bank. */
 	static ParseResult read(TLObject document) {
-		// The PDF of a text file is made by the archive.
+		BinaryData file = file(document);
+		return file == null ? null : Parsers.read(file);
+	}
+
+	/** The file the parsers read: as it was received, since the PDF of a text file is made by the archive. */
+	static BinaryData file(TLObject document) {
 		Object original = document.tValueByName("original");
-		BinaryData file = (BinaryData) (original == null ? document.tValueByName("file") : original);
-		return file == null ? null : BankDocuments.read(file);
+		return (BinaryData) (original == null ? document.tValueByName("file") : original);
 	}
 
 	/**
@@ -342,7 +345,7 @@ public final class BankImport {
 		return (TLObject) TLModelUtil.resolveQualifiedName("scriniarius:BankDocumentKind#" + Character.toLowerCase(name.charAt(0)) + name.substring(1));
 	}
 
-	private static String stated(AccountRef account) {
+	static String stated(AccountRef account) {
 		return switch (account) {
 			case AccountRef.Iban iban -> iban.iban();
 			case AccountRef.Depot depot -> depot.depot();

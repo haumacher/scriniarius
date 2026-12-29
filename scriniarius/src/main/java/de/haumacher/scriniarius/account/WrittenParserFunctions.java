@@ -1,0 +1,257 @@
+/*
+ * Copyright (c) 2026 Bernhard Haumacher
+ */
+package de.haumacher.scriniarius.account;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import com.top_logic.basic.config.annotation.Label;
+import com.top_logic.basic.config.annotation.Mandatory;
+import com.top_logic.model.TLClass;
+import com.top_logic.model.TLObject;
+import com.top_logic.model.impl.TransientObjectFactory;
+import com.top_logic.model.search.expr.config.operations.ScriptPrefix;
+import com.top_logic.model.search.expr.config.operations.SideEffectFree;
+import com.top_logic.model.search.expr.config.operations.TLScriptFunctions;
+import com.top_logic.model.search.expr.config.operations.UsesSecurity;
+import com.top_logic.model.util.TLModelUtil;
+import com.top_logic.util.error.TopLogicException;
+
+import de.haumacher.scriniarius.bank.parser.ParserScripts;
+import de.haumacher.scriniarius.bank.parser.result.ParseResult;
+
+/**
+ * Functions for TL-Script about parsers the language model writes for documents of banks ({@link Parsers}).
+ *
+ * <p>
+ * The parsers themselves are visible to administrators only. What a user learns about one is told here, and only to
+ * somebody who may see the document.
+ * </p>
+ */
+@ScriptPrefix("scriniarius")
+public class WrittenParserFunctions extends TLScriptFunctions {
+
+	/**
+	 * Why the language model cannot write a parser for a document.
+	 *
+	 * @param document
+	 *        The document.
+	 * @return The reason in the language of the user, nothing if it can.
+	 */
+	@Label("Why no parser can be written")
+	@SideEffectFree
+	public static String parserRefusal(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		return BankFunctions.isHidden(document, usesSecurity) ? null : Parsers.text(ParserRequests.refusal(document));
+	}
+
+	/**
+	 * Has the language model write a parser for a document of a bank that no parser can read.
+	 *
+	 * <p>
+	 * This is done in the background after the commit and may take several minutes; <code>scriniariusParserProgress</code>
+	 * tells how far it is. The parser is a draft: it is used for nothing until an administrator releases it. Then the
+	 * document is read again, and with it all others the parser fits. The call fails with a message if no parser can be
+	 * written (<code>scriniariusParserRefusal</code>).
+	 * </p>
+	 *
+	 * @param document
+	 *        The document.
+	 * @param remark
+	 *        What the language model is to do better than in the former parser for the document.
+	 */
+	@Label("Have a parser written")
+	public static void writeParser(@Mandatory TLObject document, String remark, @UsesSecurity boolean usesSecurity) {
+		if (document == null) {
+			return;
+		}
+		BankFunctions.checkMayChange(document, usesSecurity);
+		var refusal = ParserRequests.refusal(document);
+		if (refusal != null) {
+			throw new TopLogicException(refusal);
+		}
+		ParserRequests.create(document, remark);
+	}
+
+	/**
+	 * What has become of the parser somebody has asked for.
+	 *
+	 * @param document
+	 *        The document.
+	 * @return Nothing if nobody has asked for one. Otherwise a dictionary with the <code>text</code> that says it in the
+	 *         language of the user, whether it is <code>running</code>, whether it has <code>failed</code>, whether there is a
+	 *         parser that <code>waits</code> for its release, and for an administrator this <code>parser</code>.
+	 */
+	@Label("Progress of a parser")
+	@SideEffectFree
+	public static Map<String, Object> parserProgress(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		String text = BankFunctions.isHidden(document, usesSecurity) ? null : ParserRequests.progress(document);
+		if (text == null) {
+			return null;
+		}
+		TLObject request = ParserRequests.of(document);
+		TLObject draft = ParserRequests.isRunning(request) ? null : Parsers.draftOf(document);
+		Map<String, Object> result = new LinkedHashMap<>();
+		result.put("text", text);
+		result.put("running", Boolean.valueOf(ParserRequests.isRunning(request)));
+		result.put("failed", Boolean.valueOf(ParserRequests.isFailed(request)));
+		result.put("waits", Boolean.valueOf(draft != null && !ParserRequests.isFailed(request)));
+		result.put("parser", draft != null && Parsers.isKeeper() ? draft : null);
+		return result;
+	}
+
+	/**
+	 * What a written parser reads in the document it was written for. Nothing is stored of it.
+	 *
+	 * @param document
+	 *        The document.
+	 * @param parser
+	 *        The parser. Without one, it is the one that waits for its release. Only administrators can name one.
+	 * @return Nothing for a document the current user may not see, without such a parser, and if the parser does not fit it
+	 *         any more. Otherwise a dictionary with <code>kind</code>, <code>bank</code>, the <code>account</code> as stated,
+	 *         the period <code>from</code> and <code>to</code>, the balances <code>opening</code> and <code>closing</code>, and
+	 *         the <code>lines</code> as transient objects of the type <code>scriniarius:UndecidedLine</code>.
+	 */
+	@Label("What a parser reads")
+	@SideEffectFree
+	public static Map<String, Object> parserResult(@Mandatory TLObject document, TLObject parser, @UsesSecurity boolean usesSecurity) {
+		if (BankFunctions.isHidden(document, usesSecurity) || parser != null && !Parsers.isKeeper()) {
+			return null;
+		}
+		TLObject read = parser == null ? Parsers.draftOf(document) : parser;
+		ParseResult result = read == null || read.tTransient() ? null : ParserRequests.result(document, read);
+		if (result == null) {
+			return null;
+		}
+		Coverage coverage = Coverage.of(result);
+		Map<String, Object> values = new LinkedHashMap<>();
+		values.put("kind", Parsers.text(result.kind().label()));
+		values.put("bank", result.bank());
+		values.put("account", BankImport.stated(result.account()));
+		values.put("from", Days.stored(coverage.from()));
+		values.put("to", Days.stored(coverage.to()));
+		values.put("opening", amount(coverage.opening()));
+		values.put("closing", amount(coverage.closing()));
+		values.put("lines", lines(result));
+		return values;
+	}
+
+	private static Double amount(Coverage.Balance balance) {
+		return balance == null ? null : Double.valueOf(Cents.toAmount(balance.cents()));
+	}
+
+	private static List<TLObject> lines(ParseResult result) {
+		List<TLObject> lines = new ArrayList<>();
+		if (!BankDescription.isAccount(result.kind())) {
+			return lines;
+		}
+		for (BankLine line : BankLine.of(result)) {
+			TLObject copy = TransientObjectFactory.INSTANCE.createObject((TLClass) TLModelUtil.findType("scriniarius:UndecidedLine"));
+			copy.tUpdateByName(Payments.DATE, Days.stored(line.day()));
+			copy.tUpdateByName(Payments.AMOUNT, Double.valueOf(Cents.toAmount(line.amount())));
+			copy.tUpdateByName("counterparty", line.posting().counterparty());
+			copy.tUpdateByName(BankRecords.PURPOSE, line.posting().purpose());
+			lines.add(copy);
+		}
+		return lines;
+	}
+
+	/**
+	 * The parsers for documents of banks: those of the application and those the language model has written.
+	 *
+	 * @return Objects of the type <code>scriniarius:Parser</code>, transient ones without a script for those of the
+	 *         application. Nothing for anybody but administrators.
+	 */
+	@Label("Parsers")
+	@SideEffectFree
+	public static List<TLObject> parsers() {
+		if (!Parsers.isKeeper()) {
+			return List.of();
+		}
+		List<TLObject> result = new ArrayList<>(Parsers.all());
+		for (String type : ParserScripts.documentTypes()) {
+			TLObject shipped = TransientObjectFactory.INSTANCE.createObject((TLClass) TLModelUtil.findType(Parsers.TYPE));
+			shipped.tUpdateByName(Parsers.DOCUMENT_TYPE, type);
+			shipped.tUpdateByName(Parsers.STATE, Parsers.state(Parsers.ACTIVE));
+			result.add(shipped);
+		}
+		return result;
+	}
+
+	/**
+	 * Whether a parser comes with the application, so that nobody can change anything about it.
+	 *
+	 * @param parser
+	 *        One of <code>scriniariusParsers</code>.
+	 */
+	@Label("Whether a parser comes with the application")
+	@SideEffectFree
+	public static boolean isShippedParser(@Mandatory TLObject parser) {
+		return parser != null && parser.tTransient();
+	}
+
+	/**
+	 * Whether a document is not booked for the only reason that an administrator has not released documents of its kind for
+	 * the parser that has read it.
+	 *
+	 * @param document
+	 *        The document.
+	 * @return <code>true</code> only for a user who can release them with <code>scriniariusReleaseKind</code>.
+	 */
+	@Label("Whether a kind of document can be released")
+	@SideEffectFree
+	public static boolean canReleaseKind(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		return !BankFunctions.isHidden(document, usesSecurity) && Parsers.isKeeper() && Parsers.unreleased(document) != null;
+	}
+
+	/**
+	 * Releases documents of the kind of the given one for the parser that has read it. They are read again and booked. Only
+	 * administrators can do that.
+	 *
+	 * @param document
+	 *        A document that is not booked since its kind is not released.
+	 */
+	@Label("Release a kind of document")
+	public static void releaseKind(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		if (!Parsers.isKeeper()) {
+			throw new TopLogicException(I18NConstants.ERROR_PARSER_ADMINISTRATORS);
+		}
+		BankFunctions.checkMayChange(document, usesSecurity);
+		TLObject parser = Parsers.unreleased(document);
+		ParseResult result = parser == null ? null : BankImport.read(document);
+		if (result == null) {
+			throw new TopLogicException(I18NConstants.ERROR_KIND_RELEASED);
+		}
+		Parsers.releaseKinds(parser, result);
+	}
+
+	/**
+	 * Notes that a parser has read a document: it needs none any more, and a request for one goes.
+	 *
+	 * @param document
+	 *        The document.
+	 */
+	@Label("A parser has read the document")
+	public static void parserFound(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		BankFunctions.checkMayChange(document, usesSecurity);
+		ParserRequests.settle(document);
+	}
+
+	/**
+	 * Takes back the request for a parser, also while it is being written.
+	 *
+	 * @param document
+	 *        The document.
+	 */
+	@Label("Take back the request for a parser")
+	public static void withdrawParser(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		BankFunctions.checkMayChange(document, usesSecurity);
+		TLObject request = ParserRequests.of(document);
+		if (request != null) {
+			ParserRequests.remove(request);
+		}
+	}
+
+}

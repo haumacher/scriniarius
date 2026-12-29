@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	What no-parser.view.xml says of the document in the "document" channel: how far its parser is, and what the one that
+	waits for its release reads.
+-->
+<view>
+	<channels>
+		<channel name="document"/>
+		<derived-channel name="progress"
+			expr="if($document == null, null, scriniariusParserProgress($document))"
+			inputs="document"
+			observed-types="scriniarius:Document, scriniarius:ParserRequest, scriniarius:Parser"
+		/>
+	</channels>
+	<stack>
+		<alert
+			inputs="progress"
+			severity="info"
+			visible-if="$progress == null"
+		>
+			<title>
+				<en>Scriniarius does not know documents of this form.</en>
+				<de>Scriniarius kennt Dokumente dieser Form nicht.</de>
+			</title>
+			<message>
+				<en>The document looks like one of a bank. As no parser can read it, no payments are booked from it.</en>
+				<de>Das Dokument sieht aus wie eines von einer Bank. Weil kein Parser es lesen kann, werden daraus keine Zahlungen gebucht.</de>
+			</message>
+		</alert>
+		<view-ref view="scriniarius/parser-progress.view.xml">
+			<bind
+				channel="document"
+				to="document"
+			/>
+		</view-ref>
+		<form
+			input="document"
+			mode-switch="false"
+			with-inset="true"
+		>
+			<value-input
+				readonly="true"
+				type="scriniarius:Document"
+				value="document"
+			>
+				<label>
+					<en>Document</en>
+					<de>Dokument</de>
+				</label>
+			</value-input>
+			<!-- Afterwards, what the parser reads is what matters. -->
+			<visible-if
+				expr="$progress == null or !$progress['waits']"
+				input="progress"
+			>
+				<field attribute="kind"/>
+				<field attribute="correspondent"/>
+				<field attribute="documentDate"/>
+			</visible-if>
+		</form>
+		<!-- What the parser that waits for its release reads. -->
+		<inset>
+			<view-ref view="scriniarius/parser-result.view.xml">
+				<bind
+					channel="document"
+					to="document"
+				/>
+			</view-ref>
+		</inset>
+	</stack>
+</view>

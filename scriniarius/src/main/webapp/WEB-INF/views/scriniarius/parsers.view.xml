@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The parsers for documents of banks, for administrators: those of the application, about which nothing can be changed, and
+	those the language model has written, which are used for nothing until they are released here.
+-->
+<view help="admin/access-control/parsers">
+	<channels>
+		<channel name="selected"/>
+		<derived-channel name="parsers"
+			expr="scriniariusParsers()"
+			observed-types="scriniarius:Parser"
+		/>
+		<derived-channel name="written"
+			expr="$selected != null and !scriniariusIsShippedParser($selected)"
+			inputs="selected"
+			observed-types="scriniarius:Parser"
+		/>
+		<derived-channel name="sample"
+			expr="if($written, $selected.get(`scriniarius:Parser#sample`), null)"
+			inputs="selected, written"
+			observed-types="scriniarius:Parser, scriniarius:Document"
+		/>
+	</channels>
+	<adaptive-detail selection="selected">
+		<home-label>
+			<en>Parsers</en>
+			<de>Parser</de>
+		</home-label>
+		<selector size="45">
+			<panel>
+				<title>
+					<en>Parsers</en>
+					<de>Parser</de>
+				</title>
+				<table
+					inputs="parsers"
+					selection="selected"
+					types="scriniarius:Parser"
+				>
+					<columns>
+						<column attribute="documentType"
+							sort="ASC"
+							width="210"
+						/>
+						<computed-column name="origin"
+							width="120"
+						>
+							<label>
+								<en>Origin</en>
+								<de>Herkunft</de>
+							</label>
+							<value>if(scriniariusIsShippedParser($row), #('Application'@en, 'Anwendung'@de), #('Language model'@en, 'Sprachmodell'@de))</value>
+						</computed-column>
+						<column attribute="state"
+							width="170"
+						/>
+						<column attribute="requestedBy"/>
+						<column attribute="requestedAt"/>
+					</columns>
+					<rows>$parsers</rows>
+				</table>
+			</panel>
+		</selector>
+		<detail>
+			<panel>
+				<title>
+					<en>Parser</en>
+					<de>Parser</de>
+				</title>
+				<commands>
+					<generic-command
+						image="css:bi bi-check-lg"
+						inputs="selected, written"
+						placement="TOOLBAR"
+					>
+						<label>
+							<en>Release</en>
+							<de>Freigeben</de>
+						</label>
+						<tooltip>
+							<en>From now on, documents are read and booked with this parser, in all areas, also those that lack a parser now</en>
+							<de>Ab jetzt werden Dokumente mit diesem Parser gelesen und gebucht, in allen Bereichen, auch die, denen bisher ein Parser fehlt</de>
+						</tooltip>
+						<executability>
+							<visible-if expr="$written and $selected.get(`scriniarius:Parser#state`) != `scriniarius:ParserReleaseState#active`"/>
+						</executability>
+						<with-transaction>
+							<commitMessage>
+								<en>Released a parser.</en>
+								<de>Parser freigegeben.</de>
+							</commitMessage>
+							<execute-script function="$selected.set(`scriniarius:Parser#state`, `scriniarius:ParserReleaseState#active`)"/>
+						</with-transaction>
+					</generic-command>
+					<generic-command
+						image="css:bi bi-power"
+						inputs="selected, written"
+						placement="TOOLBAR"
+					>
+						<label>
+							<en>Switch off</en>
+							<de>Abschalten</de>
+						</label>
+						<tooltip>
+							<en>No further document is read with this parser. What is booked stays.</en>
+							<de>Es wird kein weiteres Dokument mit diesem Parser gelesen. Was gebucht ist, bleibt.</de>
+						</tooltip>
+						<executability>
+							<visible-if expr="$written and $selected.get(`scriniarius:Parser#state`) == `scriniarius:ParserReleaseState#active`"/>
+						</executability>
+						<with-transaction>
+							<commitMessage>
+								<en>Switched off a parser.</en>
+								<de>Parser abgeschaltet.</de>
+							</commitMessage>
+							<execute-script function="$selected.set(`scriniarius:Parser#state`, `scriniarius:ParserReleaseState#off`)"/>
+						</with-transaction>
+					</generic-command>
+					<generic-command
+						image="css:bi bi-arrow-repeat"
+						inputs="sample, written"
+						observed-types="scriniarius:Document, scriniarius:ParserRequest, scriniarius:Parser"
+						placement="TOOLBAR"
+					>
+						<label>
+							<en>Write again</en>
+							<de>Neu schreiben</de>
+						</label>
+						<tooltip>
+							<en>Have the language model write the parser again, with a remark of what should be better</en>
+							<de>Das Sprachmodell den Parser neu schreiben lassen, mit einer Bemerkung, was besser werden soll</de>
+						</tooltip>
+						<executability>
+							<visible-if expr="$written"/>
+							<disabled-if expr="if($sample == null, #('The document the parser was written for is not there any more.'@en, 'Das Dokument, für das der Parser geschrieben wurde, gibt es nicht mehr.'@de), scriniariusParserRefusal($sample))"/>
+						</executability>
+						<execute-script function="$sample">
+							<with-result>
+								<open-dialog
+									bind-input-to="model"
+									dialog-view="scriniarius/rewrite-parser.view.xml"
+								/>
+							</with-result>
+						</execute-script>
+					</generic-command>
+					<generic-command
+						image="css:bi bi-trash"
+						inputs="selected, written"
+						placement="TOOLBAR"
+					>
+						<label>
+							<en>Delete</en>
+							<de>Löschen</de>
+						</label>
+						<executability>
+							<visible-if expr="$written"/>
+						</executability>
+						<confirm expr="#('Delete the parser &quot;{0}&quot;? What is booked stays, but no further document is read with it.'@en, 'Parser „{0}“ löschen? Was gebucht ist, bleibt, aber es wird kein weiteres Dokument damit gelesen.'@de).fill($selected)"/>
+						<delete-object/>
+						<write-channel
+							clear="true"
+							name="selected"
+						/>
+					</generic-command>
+				</commands>
+				<view-ref view="scriniarius/parser-progress.view.xml">
+					<bind
+						channel="document"
+						to="sample"
+					/>
+				</view-ref>
+				<alert
+					inputs="selected, written"
+					severity="info"
+					visible-if="$selected != null and !$written"
+				>
+					<title>
+						<en>This parser belongs to the application.</en>
+						<de>Dieser Parser gehört zur Anwendung.</de>
+					</title>
+					<message>
+						<en>It cannot be changed. If a parser written by the language model fits the same document, this one is used.</en>
+						<de>Er lässt sich nicht ändern. Passt zum selben Dokument auch ein vom Sprachmodell geschriebener Parser, wird dieser hier verwendet.</de>
+					</message>
+				</alert>
+				<visible-if
+					expr="$written"
+					input="written"
+				>
+					<stack>
+						<form
+							input="selected"
+							mode-switch="false"
+							with-inset="true"
+						>
+							<field attribute="documentType"/>
+							<field attribute="state"/>
+							<field attribute="requestedBy"/>
+							<field attribute="requestedAt"/>
+							<field attribute="releasedBy"/>
+							<field attribute="releasedAt"/>
+							<field attribute="checks"/>
+							<field attribute="sample"/>
+						</form>
+						<!-- Nothing for somebody who may not see the document. -->
+						<inset>
+							<view-ref view="scriniarius/parser-result.view.xml">
+								<bind
+									channel="document"
+									to="sample"
+								/>
+								<bind
+									channel="parser"
+									to="selected"
+								/>
+							</view-ref>
+						</inset>
+						<form
+							input="selected"
+							mode-switch="false"
+							with-inset="true"
+						>
+							<field attribute="signature"/>
+							<field attribute="script"/>
+						</form>
+					</stack>
+				</visible-if>
+			</panel>
+		</detail>
+	</adaptive-detail>
+</view>

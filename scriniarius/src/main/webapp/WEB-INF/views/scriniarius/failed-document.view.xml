@@ -15,6 +15,32 @@
 			<de>Auszug nicht gebucht</de>
 		</title>
 		<commands>
+			<!-- The only thing missing is that an administrator has seen a document of this kind. -->
+			<generic-command
+				image="css:bi bi-check-lg"
+				inputs="document"
+				observed-types="scriniarius:Document, scriniarius:Parser"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Release kind</en>
+					<de>Art freigeben</de>
+				</label>
+				<tooltip>
+					<en>From now on, the parser that has read the document also books documents of this kind, in all areas</en>
+					<de>Ab jetzt bucht der Parser, der das Dokument gelesen hat, auch Dokumente dieser Art, in allen Bereichen</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$document != null and scriniariusCanReleaseKind($document)"/>
+				</executability>
+				<with-transaction>
+					<commitMessage>
+						<en>Released a kind of document for a parser.</en>
+						<de>Art von Dokument für einen Parser freigegeben.</de>
+					</commitMessage>
+					<execute-script function="scriniariusReleaseKind($document)"/>
+				</with-transaction>
+			</generic-command>
 			<generic-command
 				image="css:bi bi-eyeglasses"
 				inputs="document"
@@ -42,6 +68,12 @@
 			</generic-command>
 		</commands>
 		<view-ref view="scriniarius/bank-document-reason.view.xml">
+			<bind
+				channel="document"
+				to="document"
+			/>
+		</view-ref>
+		<view-ref view="scriniarius/parser-progress.view.xml">
 			<bind
 				channel="document"
 				to="document"

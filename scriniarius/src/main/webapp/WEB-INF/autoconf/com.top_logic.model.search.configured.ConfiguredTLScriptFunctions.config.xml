@@ -3526,7 +3526,7 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
   statement = $reading["statement"];
   if($statement == null, scriniariusBankDocumentUnread($document, false), scriniariusImportBankDocument($document, $statement));
   /* A reading from the stored text leaves this as it is, too. */
-  if($statement != null, $document.set(`scriniarius:Document#parserState`, null),
+  if($statement != null, scriniariusParserFound($document),
     if($reading.keySet().containsElement("kind"), scriniariusAskForParser($document)));
   scriniariusPlace($document);
   $document.set(`scriniarius:Document#filingMessage`, $reading["hint"]);

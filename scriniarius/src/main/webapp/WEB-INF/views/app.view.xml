@@ -58,6 +58,11 @@
 			inputs="area, openCount"
 			observed-types="scriniarius:Account"
 		/>
+		<!-- The number of parsers that wait for their release, the badge of the administration. Only administrators get any. -->
+		<derived-channel name="waitingParsers"
+			expr="scriniariusParsers().filter(parser -> $parser.get(`scriniarius:Parser#state`) == `scriniarius:ParserReleaseState#draft`).size()"
+			observed-types="scriniarius:Parser"
+		/>
 		<!-- The open chat with Albert, which stays when the page changes. -->
 		<channel name="chatSession"
 			init="chatNew()"
@@ -332,6 +337,14 @@
 						/>
 					</view-ref>
 				</nav-item>
+			</section>
+			<section id="system"
+				config:operation="update"
+			>
+				<nav-item id="administration"
+					badge="waitingParsers"
+					config:operation="update"
+				/>
 			</section>
 		</items>
 	</sidebar>

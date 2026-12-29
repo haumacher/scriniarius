@@ -72,7 +72,7 @@ class Restoring {
 	/** What belongs to the archive of an area. */
 	private static final Set<String> RESTORABLE =
 		Set.of("scriniarius:Document", "scriniarius:DocumentNumber", "scriniarius:DocumentValue", "scriniarius:Dossier",
-			"scriniarius:Account", "scriniarius:Mark", "scriniarius:Correspondent", "scriniarius:Tag");
+			"scriniarius:Account", "scriniarius:ParserRequest", "scriniarius:Mark", "scriniarius:Correspondent", "scriniarius:Tag");
 
 	/** What is stored about the content of a document of a bank. */
 	private static final Set<String> STATED =

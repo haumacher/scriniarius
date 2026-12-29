@@ -41,8 +41,14 @@ final class ParserNeed {
 		return state.tReferers(reference).stream().map(TLObject.class::cast).toList();
 	}
 
-	/** Whether the document is still one a parser should read: a person may have given it another kind since. */
+	/**
+	 * Whether the document is still one a parser should read: a person may have given it another kind since. One somebody has
+	 * asked for a parser for is one in any case.
+	 */
 	static boolean isNeeded(TLObject document) {
+		if (document.tValueByName(ParserRequests.PARSER_REQUEST) != null) {
+			return true;
+		}
 		TLObject kind = (TLObject) document.tValueByName("kind");
 		if (kind != null && kind.tValueByName("name") instanceof ResKey name
 			&& KINDS.contains(Resources.getInstance(Locale.ENGLISH).getString(name).strip().toLowerCase(Locale.ROOT))) {
@@ -51,7 +57,7 @@ final class ParserNeed {
 		return document.tValueByName("file") instanceof BinaryData file && isTable(file);
 	}
 
-	private static boolean isTable(BinaryData file) {
+	static boolean isTable(BinaryData file) {
 		String type = file.getContentType();
 		String name = file.getName();
 		return type != null && type.toLowerCase(Locale.ROOT).startsWith(TABLE) || name != null && name.strip().toLowerCase(Locale.ROOT).endsWith(".csv");

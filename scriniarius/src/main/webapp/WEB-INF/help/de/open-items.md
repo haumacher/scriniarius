@@ -39,6 +39,17 @@ Ein Auszug, dessen Konto es noch nicht gibt, steht nicht hier, sondern im [Einga
 ## Kein Parser
 
 Das Dokument ist ein Auszug, eine Wertpapierabrechnung oder eine Tabelle im Format CSV, aber Scriniarius kennt die Form nicht. Es wird abgelegt wie jedes andere, nur Zahlungen werden
-nicht daraus gebucht. Mit *Braucht keinen Parser* ist der Punkt erledigt. Wird das Dokument erneut gelesen oder seine Datei ersetzt, kommt er wieder.
+nicht daraus gebucht. Es gibt zwei Antworten:
+
+- *Parser schreiben lassen*: Das Sprachmodell schreibt einen Parser, der dieses Dokument und andere derselben Form lesen kann. Das dauert einige
+  Minuten. Sie können die Seite inzwischen verlassen.
+- *Braucht keinen Parser*: Der Punkt ist erledigt. Wird das Dokument erneut gelesen oder seine Datei ersetzt, kommt er wieder.
+
+Ist der Parser geschrieben, sehen Sie, was er liest: den Zeitraum, die Salden und die Zahlungen. Vergleichen Sie das mit dem Dokument. Gebucht
+wird erst, wenn ein [Administrator](doc:admin/access-control/parsers) den Parser freigibt. Dann wird das Dokument von selbst erneut gelesen,
+ebenso andere derselben Form.
+
+Gibt es am Ende keinen Parser, steht am Punkt der Grund, und *Erneut versuchen* beginnt von vorn. Das Dokument braucht einen eigenen Text; ein Scan
+genügt nicht. Einen Parser schreiben lassen können Sie auch an jedem Dokument, im Menü *Mehr*.
 
 Dokumente, die gelesen wurden, bevor es diese Seite gab, stehen hier nicht. Lesen Sie eines erneut, wenn Sie es hier haben möchten.

@@ -14,6 +14,7 @@ import com.top_logic.element.meta.AttributeOperations;
 import com.top_logic.element.meta.kbbased.WrapperMetaAttributeUtil;
 import com.top_logic.knowledge.search.Expression;
 import com.top_logic.knowledge.search.SetExpression;
+import com.top_logic.knowledge.service.BasicTypes;
 import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.service.db2.DBKnowledgeAssociation;
 import com.top_logic.model.TLClass;
@@ -48,6 +49,11 @@ public final class TypeQueries {
 			link = and(link, eqBinary(reference(table, DBKnowledgeAssociation.REFERENCE_DEST_NAME), literal(target.tHandle())));
 		}
 		return map(filter(allOf(table), link), reference(table, DBKnowledgeAssociation.REFERENCE_SOURCE_NAME));
+	}
+
+	/** The revision that has created an object of the type, to order a query by it. */
+	public static Expression createRevision(TLClass type) {
+		return attribute(table(type).getName(), BasicTypes.REV_CREATE_ATTRIBUTE_NAME);
 	}
 
 	private static MOClass table(TLClass type) {

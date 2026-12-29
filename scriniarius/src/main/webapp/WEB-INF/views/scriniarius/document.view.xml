@@ -4,7 +4,7 @@
 	The document in the "document" channel: its describing attributes in a form beside the preview
 	of its file - a picture in the image element, a PDF file in the PDF viewer - with the commands
 	acting on it: downloading the file and the original it was made of, scanning a further page, deciding that it is no duplicate, having it read and filed
-	again, turning, moving, deleting and splitting its pages, moving it to another area, deleting it.
+	again, having a parser written for it, turning, moving, deleting and splitting its pages, moving it to another area, deleting it.
 
 	The form begins with what tells documents apart, what they cost and when something is due. A field
 	without a value is shown while editing only, except those whose gap says that something is missing
@@ -17,6 +17,11 @@
 		/>
 		<channel name="editing"/>
 		<channel name="scanning"/>
+		<derived-channel name="progress"
+			expr="if($document == null, null, scriniariusParserProgress($document))"
+			inputs="document"
+			observed-types="scriniarius:Document, scriniarius:ParserRequest, scriniarius:Parser"
+		/>
 		<!-- The marks the document offers for a dossier, shown by found-marks.view.xml. -->
 		<channel name="markSearch"/>
 		<!-- The file and the pictures of its pages, shown by edit-pages.view.xml. -->
@@ -392,6 +397,33 @@
 						</generic-command>
 						<generic-command
 							clique="more"
+							image="css:bi bi-braces"
+							inputs="document, progress"
+							observed-types="scriniarius:Document, scriniarius:ParserRequest, scriniarius:Parser"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Have a parser written</en>
+								<de>Parser schreiben lassen</de>
+							</label>
+							<tooltip>
+								<en>The language model writes a parser that can read this document and others of the same form. An administrator has to release it.</en>
+								<de>Das Sprachmodell schreibt einen Parser, der dieses Dokument und andere derselben Form lesen kann. Ein Administrator muss ihn freigeben.</de>
+							</tooltip>
+							<executability>
+								<visible-if expr="$document != null"/>
+								<disabled-if expr="if(canWrite($document), scriniariusParserRefusal($document), #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de))"/>
+							</executability>
+							<with-transaction>
+								<commitMessage>
+									<en>Asked for a parser.</en>
+									<de>Parser angefordert.</de>
+								</commitMessage>
+								<execute-script function="scriniariusWriteParser($document)"/>
+							</with-transaction>
+						</generic-command>
+						<generic-command
+							clique="more"
 							image="css:bi bi-files"
 							inputs="document, editing"
 							placement="TOOLBAR"
@@ -521,6 +553,12 @@
 							</with-transaction>
 						</on-dismiss>
 					</alert>
+					<view-ref view="scriniarius/parser-progress.view.xml">
+						<bind
+							channel="document"
+							to="document"
+						/>
+					</view-ref>
 					<view-ref view="scriniarius/bank-document-reason.view.xml">
 						<bind
 							channel="document"

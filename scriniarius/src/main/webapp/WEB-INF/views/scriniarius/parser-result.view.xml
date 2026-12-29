@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	What the parser in the "parser" channel reads in the document in the "document" channel, as it does it now: nothing of it
+	is stored. Without a parser, it is the one that waits for its release. Whoever may not see the document sees nothing of
+	it (scriniariusParserResult).
+-->
+<view>
+	<channels>
+		<channel name="document"/>
+		<channel name="parser"/>
+		<derived-channel name="result"
+			expr="if($document == null, null, scriniariusParserResult($document, $parser))"
+			inputs="document, parser"
+			observed-types="scriniarius:ParserRequest, scriniarius:Parser"
+		/>
+		<derived-channel name="statement"
+			expr="[$result['bank'], $result['kind']].filter(text -> $text != null).join(', ')"
+			inputs="result"
+		/>
+		<derived-channel name="account"
+			expr="$result['account']"
+			inputs="result"
+		/>
+		<derived-channel name="period"
+			expr="[$result['from'], $result['to']].filter(day -> $day != null).map(day -> label($day)).join(' – ')"
+			inputs="result"
+		/>
+		<derived-channel name="balances"
+			expr="[$result['opening'], $result['closing']].map(balance -> if($balance == null, '–', scriniariusMoney($balance))).join(' → ')"
+			inputs="result"
+		/>
+		<derived-channel name="lines"
+			expr="if($result == null, [], $result['lines'])"
+			inputs="result"
+		/>
+	</channels>
+	<visible-if
+		expr="$result != null"
+		input="result"
+	>
+		<stack gap="default">
+			<fields>
+				<value-input
+					readonly="true"
+					type="tl.core:String"
+					value="statement"
+				>
+					<label>
+						<en>Read as</en>
+						<de>Gelesen als</de>
+					</label>
+				</value-input>
+				<value-input
+					readonly="true"
+					type="tl.core:String"
+					value="account"
+				>
+					<label>
+						<en>Stated account</en>
+						<de>Angegebenes Konto</de>
+					</label>
+				</value-input>
+				<value-input
+					readonly="true"
+					type="tl.core:String"
+					value="period"
+				>
+					<label>
+						<en>Covers</en>
+						<de>Umfasst</de>
+					</label>
+				</value-input>
+				<value-input
+					readonly="true"
+					type="tl.core:String"
+					value="balances"
+				>
+					<label>
+						<en>Balance before and after</en>
+						<de>Saldo davor und danach</de>
+					</label>
+				</value-input>
+			</fields>
+			<!-- The entries are copies. -->
+			<object-list
+				element-channel="line"
+				gap="compact"
+				inputs="lines"
+				items="$lines"
+			>
+				<item>
+					<stack gap="compact">
+						<text
+							input="line"
+							value="[$line.get(`scriniarius:UndecidedLine#date`), $line.get(`scriniarius:UndecidedLine#counterparty`), scriniariusMoney($line.get(`scriniarius:UndecidedLine#amount`))].filter(text -> $text != null).map(text -> label($text)).join(' · ')"
+						/>
+						<text
+							input="line"
+							tone="helper"
+							value="$line.get(`scriniarius:UndecidedLine#purpose`)"
+						/>
+					</stack>
+				</item>
+				<empty-text>
+					<en>The parser reads no bookings.</en>
+					<de>Der Parser liest keine Buchungen.</de>
+				</empty-text>
+			</object-list>
+		</stack>
+	</visible-if>
+</view>

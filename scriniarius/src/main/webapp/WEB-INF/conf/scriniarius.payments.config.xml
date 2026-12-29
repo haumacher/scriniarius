@@ -45,7 +45,7 @@
 							</parameter>
 						</parameters>
 						<implementation><![CDATA[if($amount == null, null,
-  [numberFormat("#,##0.00").format($amount), $currency].filter(text -> $text != null).join(" "))]]></implementation>
+  [numberFormat("#,##0.00").format($amount), $currency].filter(text -> $text != null).join(" "))]]></implementation>
 					</configured-script>
 
 					<configured-script name="scriniariusAmountProblem">

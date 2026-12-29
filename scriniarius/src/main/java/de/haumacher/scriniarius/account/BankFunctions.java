@@ -29,7 +29,6 @@ import com.top_logic.tool.boundsec.simple.SimpleBoundCommandGroup;
 import com.top_logic.util.TLContext;
 import com.top_logic.util.error.TopLogicException;
 
-import de.haumacher.scriniarius.bank.parser.BankDocuments;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 
 /**
@@ -69,7 +68,7 @@ public class BankFunctions extends TLScriptFunctions {
 	@Label("Whether a file may be a document of a bank")
 	@SideEffectFree
 	public static boolean mayBeOfBank(@Mandatory BinaryData file) {
-		return file != null && BankDocuments.mayBe(file);
+		return file != null && Parsers.mayBe(file);
 	}
 
 	/**
@@ -269,7 +268,7 @@ public class BankFunctions extends TLScriptFunctions {
 			.map(BankRecords::document).allMatch(documents::contains);
 	}
 
-	private static void checkMayChange(TLObject document, boolean usesSecurity) {
+	static void checkMayChange(TLObject document, boolean usesSecurity) {
 		Person user = TLContext.currentUser();
 		// Without a user, the application itself is at work.
 		if (usesSecurity && user != null && !ModelAccessRights.getInstance().isAllowed(user, document, SimpleBoundCommandGroup.WRITE)) {
@@ -277,7 +276,7 @@ public class BankFunctions extends TLScriptFunctions {
 		}
 	}
 
-	private static boolean isHidden(TLObject object, boolean usesSecurity) {
+	static boolean isHidden(TLObject object, boolean usesSecurity) {
 		return object == null || (usesSecurity && SearchExpression.filterSecurity(object) == null);
 	}
 
