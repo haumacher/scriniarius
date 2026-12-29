@@ -104,6 +104,8 @@ public class TestUpdate extends TestCase {
 		File log = DIRECTORY.resolve(name + ".log").toFile();
 		Path output = DIRECTORY.resolve(name + ".txt");
 		List<String> command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+			// A day is stored as the time it begins at: the zone of the computer the database was made on.
+			"-Duser.timezone=Europe/Berlin",
 			"-Djava.awt.headless=true", "-Djava.io.tmpdir=" + System.getProperty("java.io.tmpdir"),
 			"-cp", System.getProperty("java.class.path"), StartedApplication.class.getName(),
 			output.toString(), FILES.resolve("content.tlscript").toAbsolutePath().toString()));

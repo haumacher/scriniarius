@@ -51,7 +51,7 @@ public class TestKinds extends BasicTestCase {
 		read(document(), Locale.ENGLISH);
 
 		String asked = describe().systemPrompt();
-		assertTrue(asked, asked.contains("\n  - Receipt: Confirms a payment, a purchase or a delivery: till receipt, delivery note, donation receipt.\n"));
+		assertTrue(asked, asked.contains("\n  - Receipt: Confirms a payment, a purchase or a delivery: till receipt, delivery note, donation receipt. Not the invoice.\n"));
 		assertFalse("Only in one language: " + asked, asked.contains("Beleg"));
 		assertTrue("In the part that is the same for all documents: " + asked, asked.indexOf("- Receipt: ") < asked.indexOf("Today is "));
 		List<?> names = offered();
