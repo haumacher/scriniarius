@@ -1,0 +1,614 @@
+/*
+ * Parser for the document type "ING:Kontoauszug": the periodic statement of an account of
+ * ING-DiBa as PDF ("Kontoauszug", "Quartals-Kontoauszug <year>", ...), as the bank sends it for a
+ * savings account ("Extra-Konto"). The script reads the family of this layout, not one document:
+ * it is liberal in reading and strict in checking. What it cannot read as a booking never becomes
+ * one silently: the check "opening balance + bookings = closing balance" fails for every booking
+ * that was lost, read twice or read with a wrong sign. Only a document that is no such statement at
+ * all does not fit.
+ *
+ * All labels are found tolerant of upper and lower case, of white space and of a colon, printed as
+ * one run or word by word (bankLabels). The words the script looks for are the lists at its head.
+ *
+ * The statement
+ *  - The first page with a table has the header above the table: "Alter Saldo" and "Neuer Saldo"
+ *    (mandatory, each with its amount on the line of the label, optionally with a date "vom
+ *    <date>"), "Datum" (the date of the statement), "Auszugsnummer", "Seite <n> von <m>". Header
+ *    blocks repeated on the following pages are not read.
+ *  - A line "<kind of account> Nummer <account number>" above the table names the account; the
+ *    kind is free text. A line with a title follows ("... Kontoauszug ...").
+ *  - A period "<date> bis <date>" or "<date> - <date>" above the table is read, if printed.
+ *
+ * The account
+ *  - An IBAN printed on the first page (anywhere) that ends with the account number is the account.
+ *    Without account number: the first IBAN with correct check digits above the table.
+ *  - Otherwise the IBAN is computed by the standard rule from the bank code ("Bankleitzahl" or
+ *    "BLZ", anywhere on the first page) and the account number.
+ *  - A statement with neither does not fit; the message names the missing identity.
+ *
+ * The table
+ *  - Every page with a header row (a date column "Valuta" and/or "Buchung", a text column
+ *    "Vorgang", an amount column "Euro", or their alternatives, on one line) contributes rows.
+ *    The columns are taken from the header row of each page, so a page may be shifted. Pages
+ *    without header row (legal notes) are ignored.
+ *  - The table ends with the line "Neuer Saldo" on whichever page it is; on the other pages it
+ *    reaches to the small print of the footer (runs clearly smaller than the header row), or to
+ *    the end of the page.
+ *  - A booking starts with a line that has a date in the leftmost date column. The lines below
+ *    without such a date continue it, also across a page break (the first lines of the next page).
+ *  - Dates and texts are left-aligned: a run belongs to the column it starts in. Amounts are
+ *    right-aligned below the header of their column.
+ *  - A line without date whose text starts with a carry-over word ("Übertrag", ...) is a
+ *    carry-over and no part of a booking, if it has an amount or stands above the first or below
+ *    the last booking of its page. If it has an amount, the check "carry-over = running sum"
+ *    compares it with the sum of the bookings so far, or the balance. A line of the purpose of the
+ *    last booking of a page that starts with such a word is taken for a carry-over (its text is
+ *    in the field "carryOvers").
+ *  - A line that starts in the date column with another text (a note, the footer) and the lines
+ *    below it are no part of the table.
+ *  - Only the first line of a booking has an amount; words of a long line of the purpose that
+ *    reach into the amount column are part of the purpose.
+ *  - Dates: dd.MM.yyyy, dd.MM.yy and dd.MM.; a missing year is the one that puts the date into
+ *    the year before the end of the period (or the date of the statement). With one date column,
+ *    its date is booking date and value date at once.
+ *  - Amounts: bankSignedAmount - a minus before or behind the number or "S" for a debit, nothing,
+ *    a plus or "H" for a credit, thousands separators. A booking without readable amount fails the
+ *    check "amounts readable" and counts as 0.
+ *  - First line of a booking: if the document prints texts as runs with spaces (some first line
+ *    of the table has such a run), the first run is the booking text and the rest of the line the
+ *    counterparty. Otherwise (everything word by word) the longest known booking text the line
+ *    starts with is the booking text and the rest the counterparty; a line starting with none is
+ *    the booking text as a whole. The lines below the first one are the purpose, verbatim; a
+ *    counterparty that wraps cannot be told apart from the purpose and is its first line.
+ *  - Labelled tokens of the purpose ("Mandat:", "Referenz:", "Gläubiger-ID:") are read per line.
+ *
+ * Result: one transaction per booking with ONE posting on the account of the statement. What the
+ * statement says about the booking are entries of the posting: "valueDate" and "bookingDate" (each
+ * only if its column is printed; the date of the transaction is the booking date, else the value
+ * date), "counterparty", "purpose" (verbatim), "bookingText", the labelled tokens "reference",
+ * "mandateReference" and "creditorId", "sourceLineHash" and "sourceLine" (1 = the first booking).
+ * The description is the title built as in "ING:Umsatzanzeige".
+ *  - "sourceLineHash": bankKeyRows over the seven entries of "ING:Umsatzanzeige" in the same order,
+ *    scoped by the IBAN: booking date and value date as day numbers (so a date without year is
+ *    the same line only in the same year; empty if the column is not printed), no counterparty,
+ *    the first line as printed, the purpose with its lines, the amount as printed, "Euro". The key
+ *    does not depend on how the first line is split. It is NOT the key of the booking in a CSV
+ *    export.
+ *  - Snapshots: the new balance at the date printed with it, else the end of the period, else the
+ *    date of the statement. The old balance at the date printed with it, else the day before the
+ *    period, else the day before the earliest booking (not printed, derived); a statement with
+ *    neither proposes the new balance only.
+ *  - The optional section about the closing of the account ("Abschlussbetrag") is compared with
+ *    the bookings "Abschluss".
+ *
+ * Result structure and functions: see ../README.md.
+ */
+doc -> {
+	// The words of this kind of statement; alternatives for the same thing.
+	oldBalanceLabels = ["Alter Saldo", "Saldo alt", "Anfangssaldo", "Alter Kontostand"];
+	newBalanceLabels = ["Neuer Saldo", "Saldo neu", "Endsaldo", "Neuer Kontostand"];
+	dateLabels = ["Auszugsdatum", "Datum"];
+	numberLabels = ["Auszugsnummer", "Auszug Nr.", "Auszug-Nr.", "Auszug"];
+	pageLabels = ["Seite", "Blatt"];
+	bookingDateHeaders = ["Buchung", "Buchungstag", "Buchungsdatum"];
+	valueDateHeaders = ["Valuta", "Wertstellung"];
+	textHeaders = ["Vorgang", "Buchungstext", "Verwendungszweck", "Erläuterung"];
+	amountHeaders = ["Euro", "EUR", "Betrag"];
+	carryOverWords = ["Übertrag", "Saldo Übertrag", "Zwischensaldo", "Zwischensumme"];
+	closingAmountLabels = ["Abschlussbetrag"];
+	closingBookingTexts = ["Abschluss"];
+	euroUnits = ["Euro", "EUR", "€"];
+	// Lines above the table with a number that is not the one of the account.
+	otherNumberWords = ["Auszug", "Kunde", "Depot", "Telefon", "Steuer", "Seite", "Blatt"];
+	purposeLabels = ["Mandat:", "Referenz:", "Gläubiger-ID:"];
+	// Booking text of the bank -> kind of transaction. Compared tolerant of case
+	// and punctuation; a text that goes on behind a key has the kind of the longest key it starts
+	// with (bankFindEntry). The same table as in "ING:Umsatzanzeige": keep them equal.
+	kinds = {
+		"Gutschrift": "Credit",
+		"Lastschrift": "DirectDebit",
+		"Lastschrifteinzug": "DirectDebit",
+		"Überweisung": "Transfer",
+		"Echtzeitüberweisung": "Transfer",
+		"Dauerauftrag": "StandingOrder",
+		"Terminüberweisung": "StandingOrder",
+		"Entgelt": "Fee",
+		"Abschluss": "Interest",
+		"Zinsen": "Interest",
+		"Bargeldauszahlung": "Cash"
+	};
+	// Further booking texts, to find the booking text in a first line printed word by word.
+	bookingTexts = concat($kinds.keySet().toList(), ["Umbuchung", "Zins//Dividende WP", "Zins / Dividende WP"]);
+	// The entries that define a line, as in "ING:Umsatzanzeige".
+	keyColumns = ["bookingDate", "valueDate", "counterparty", "bookingText", "purpose", "amount", "currency"];
+	// Separator that keeps the runs of a line of a cell apart; no text of a PDF contains it.
+	runSeparator = "\t";
+	datePattern = "\\d{1,2}\\.\\d{1,2}\\.(?:\\d{4}|\\d{2})?";
+	epoch = "01.01.1970".bankDate();
+
+	spaces = text -> regex("\\s+").regexReplace($text, " ").trim();
+	lower = text -> $text.toLowerCase();
+	lineOf = page -> label -> $page.bankRegion(top: $label.bankTop() - 3, bottom: $label.bankBottom() + 3);
+	// The text behind a label on its line.
+	valueOf = page -> labels -> label -> $label == null ? "" : regex("^(?i)(?:" + $labels.join("|") + ")\\s*:?\\s*")
+		.regexReplace($spaces($page
+			.bankRegion(left: $label.bankLeft() - 1, top: $label.bankTop() - 3, bottom: $label.bankBottom() + 3)
+			.bankText()), "");
+	// The header row of the table of a page: the first line with a date, a text and an amount header.
+	headerRowOf = page -> $page
+		.bankRegion()
+		.bankLabels(concat($bookingDateHeaders, $valueDateHeaders))
+		.filter(label -> $lineOf($page, $label).bankFindLabel($textHeaders) != null
+			&& $lineOf($page, $label).bankFindLabel($amountHeaders) != null)
+		.firstElement();
+
+	// A statement has an opening balance and a table.
+	pages = $doc.bankPages();
+	bankRequire(
+		$pages.filter(page -> $page.bankRegion().bankFindLabel($oldBalanceLabels) != null),
+		"the opening balance of a statement (label '" + $oldBalanceLabels.join("' / '") + "')");
+	tablePages = $pages.filter(page -> $headerRowOf($page) != null);
+	first = bankRequire($tablePages, "the header row of the table of a statement (a line with '"
+		+ concat($bookingDateHeaders, $valueDateHeaders).join("' / '") + "', '" + $textHeaders.join("' / '")
+		+ "' and '" + $amountHeaders.join("' / '") + "')").firstElement();
+
+	// The header above the table of the first page.
+	top = $first.bankRegion(bottom: $headerRowOf($first).bankTop() - 2);
+	topText = $top.bankText();
+	balanceOf = labels -> {
+		text = $valueOf($first, $labels, $top.bankLabel($labels));
+		amount = regex("^(?:vom|zum|per|am)?\\s*:?\\s*")
+			.regexReplace($spaces(regex($datePattern).regexReplace($text, " ")), "")
+			.bankSignedAmount();
+		{
+			"amount": $amount["amount"],
+			"currency": $amount["currency"],
+			"date": $text.bankDates().firstElement()
+		}
+	};
+	openingBalance = $balanceOf($oldBalanceLabels);
+	closingBalance = $balanceOf($newBalanceLabels);
+	periodHits = regex("(" + $datePattern + ")\\s*(?:bis|-|–)\\s*(" + $datePattern + ")").regexSearch($topText);
+	periodEndPrinted = $periodHits.isEmpty() ? null : $periodHits.regexGroup(2).firstElement().bankDates().firstElement();
+	statementDatePrinted = $valueOf($first, $dateLabels, $top.bankFindLabel($dateLabels)).bankDates().firstElement();
+	statementDate = bankRequire(
+		[$statementDatePrinted, $closingBalance["date"], $periodEndPrinted].filter(date -> $date != null),
+		"the date of the statement (label '" + $dateLabels.join("' / '")
+			+ "', a date with the new balance, or a period)").firstElement();
+	periodEnd = $periodHits.isEmpty()
+		? null
+		: $periodHits.regexGroup(2).firstElement().bankDates($statementDate).firstElement();
+	// Half a year before the end: the closest day to it lies in the year up to the end.
+	dateReference = ($periodEnd == null ? $statementDate : $periodEnd).bankAddDays(-182);
+	periodStart = $periodEnd == null
+		? null
+		: $periodHits.regexGroup(1).firstElement().bankDates($dateReference).firstElement();
+	hasPeriod = $periodStart != null && $periodEnd != null;
+	statementNumber = $valueOf($first, $numberLabels, $top.bankFindLabel($numberLabels));
+
+	// The page numbers "<n> von <m>" of all pages.
+	pageNumbers = $pages
+		.map(page -> {
+			label = $page.bankRegion().bankFindLabel($pageLabels);
+			hits = regex("^(\\d+)\\s*(?:von|/)\\s*(\\d+)").regexSearch($valueOf($page, $pageLabels, $label));
+			$hits.isEmpty() ? null : {
+				"number": $hits.regexGroup(1).firstElement().bankDecimal(),
+				"of": $hits.regexGroup(2).firstElement().bankDecimal()
+			}
+		})
+		.filter(entry -> $entry != null);
+	pageTotal = $pageNumbers.isEmpty() ? null : $pageNumbers.firstElement()["of"];
+	pagesFound = $pageNumbers.map(entry -> $entry["number"]);
+	pagesMissing = $pageTotal == null
+		? []
+		: count(1, $pageTotal + 1).filter(number -> $pagesFound.filter(found -> $found == $number).isEmpty());
+	// Only the first page is numbered: then the file must have as many pages as it says.
+	pagesComplete = $pageTotal == null
+		|| $pagesMissing.isEmpty()
+		|| ($pagesFound.size() == 1 && $pagesFound.firstElement() == 1 && $pages.size() >= $pageTotal);
+
+	// The account: kind and number, the IBAN printed or computed.
+	accountPattern = regex("^(.*?)\\s*\\b(?:Kontonummer|Konto-Nr\\.?|Konto Nr\\.?|Nummer|Nr\\.)\\s*:?\\s*(\\d(?: ?\\d){3,11})$");
+	accountLine = $topText
+		.bankLines()
+		.filter(line -> !$accountPattern.regexSearch($line).isEmpty()
+			&& $otherNumberWords.filter(word -> $line.stringContains($word)).isEmpty())
+		.firstElement();
+	accountTypes = $accountLine == null ? [] : $accountPattern.regexSearch($accountLine).regexGroup(1);
+	accountType = $accountTypes.isEmpty() || $accountTypes.firstElement() == null ? "" : $accountTypes.firstElement();
+	accountNumber = $accountLine == null
+		? ""
+		: regex(" ").regexReplace($accountPattern.regexSearch($accountLine).regexGroup(2).firstElement(), "");
+	firstText = $first.bankRegion().bankText();
+	ibansOfAccount = $accountNumber == ""
+		? $topText.bankIbans().filter(candidate -> $candidate.bankIbanValid())
+		: $firstText.bankIbans().filter(candidate -> $candidate.stringEndsWith($accountNumber));
+	bankCodeHits = regex("(?:Bankleitzahl|BLZ)\\s*:?\\s*(\\d(?: ?\\d){7})(?! ?\\d)").regexSearch($firstText);
+	bankCode = $bankCodeHits.isEmpty() ? "" : regex(" ").regexReplace($bankCodeHits.regexGroup(1).firstElement(), "");
+	ibanPrinted = !$ibansOfAccount.isEmpty();
+	iban = bankRequire(
+		$ibanPrinted
+			? $ibansOfAccount.firstElement()
+			: ($bankCode != "" && $accountNumber != "" ? bankGermanIban($bankCode, $accountNumber) : null),
+		"the identity of the account: an IBAN, or a bank code ('Bankleitzahl' / 'BLZ') together with the "
+			+ "account number ('<kind of account> Nummer <number>')");
+	titleLine = $topText
+		.bankLines()
+		.filter(line -> $line.stringContains("kontoauszug") && $line != $accountLine)
+		.lastElement();
+
+	// The tables of all pages, line by line.
+	tables = count(0, $pages.size())
+		.filter(index -> $headerRowOf($pages[$index]) != null)
+		.map(index -> {
+			page = $pages[$index];
+			line = $lineOf($page, $headerRowOf($page));
+			bookingHeader = $line.bankFindLabel($bookingDateHeaders);
+			valueHeader = $line.bankFindLabel($valueDateHeaders);
+			textHeader = $line.bankLabel($textHeaders);
+			amountHeader = $line.bankLabel($amountHeaders);
+			// The leftmost date column starts a row.
+			keyColumn = $bookingHeader != null && ($valueHeader == null || $bookingHeader.bankLeft() < $valueHeader.bankLeft())
+				? "bookingDate"
+				: "valueDate";
+			endLabel = $page.bankRegion(top: $textHeader.bankBottom() + 2).bankFindLabel($newBalanceLabels);
+			amountLeft = $amountHeader.bankRight() - 100;
+			// A column that is not printed lies beyond the page.
+			beyond = $page.bankPageWidth() + 1000;
+			// Without closing line the table reaches to the small print of the footer, or the end of the page.
+			smallPrint = $page
+				.bankRegion(top: $textHeader.bankBottom() + 2)
+				.bankFindSmallRun(($textHeader.bankBottom() - $textHeader.bankTop()) * 0.8);
+			tableBottom = $endLabel != null
+				? $endLabel.bankTop() - 3
+				: ($smallPrint == null ? $page.bankPageHeight() : $smallPrint.bankTop() - 1);
+			// Dates and texts are left-aligned: a run belongs to the column it starts in.
+			printed = $page
+				.bankRegion(top: $textHeader.bankBottom() + 2, bottom: max($tableBottom, $textHeader.bankBottom() + 3))
+				.bankTable({
+					"bookingDate": $bookingHeader == null ? $beyond : $bookingHeader.bankLeft() - 2,
+					"valueDate": $valueHeader == null ? $beyond + 1 : $valueHeader.bankLeft() - 2,
+					"text": $textHeader.bankLeft() - 2,
+					"amount": $amountLeft
+				}, null, $runSeparator, ["bookingDate", "valueDate", "text"]);
+			lines = count(0, $printed.size()).map(number -> {
+				row = $printed[$number];
+				{
+					"page": $index,
+					"line": $number,
+					"key": $row[$keyColumn],
+					"bookingDate": $row["bookingDate"],
+					"valueDate": $row["valueDate"],
+					"text": $row["text"],
+					"amount": $row["amount"]
+				}
+			});
+			// The lines that start a booking; a carry-over stands above the first or below the last one,
+			// or has an amount, which a line of a purpose has not.
+			starts = $lines
+				.filter(row -> $row["key"] != null && $row["key"].bankFindDate($dateReference) != null)
+				.map(row -> $row["line"]);
+			isCarryOver = row -> $row["key"] == null && $row["text"] != null
+				&& !$carryOverWords
+					.filter(word -> $lower($spaces($row["text"])).stringStartsWith($lower($word)))
+					.isEmpty()
+				&& ($row["amount"] != null || $starts.isEmpty() || $row["line"] < $starts.min()
+					|| $row["line"] > $starts.max());
+			{
+				"page": $index,
+				// The unit the header of the amount column names: "Euro", "Betrag (EUR)" -> "EUR", "Betrag" -> none.
+				"amountUnit": $spaces(regex("(?i)betrag|\\bin\\b|[():]").regexReplace($page
+					.bankRegion(left: $amountHeader.bankLeft() - 1, top: $amountHeader.bankTop() - 3,
+						bottom: $amountHeader.bankBottom() + 3)
+					.bankText(), " ")),
+				"carryOvers": $lines.filter(row -> $isCarryOver($row)),
+				// Rows of the page: bookings, and lines above the first one that continue a booking.
+				"rows": $lines
+					.filter(row -> !$isCarryOver($row))
+					// Only the first line of a booking has an amount: words of a long line of the purpose
+					// that reach into the amount column are part of the purpose.
+					.map(row -> $row["key"] != null || $row["amount"] == null ? $row : {
+						"page": $row["page"],
+						"key": null,
+						"bookingDate": null,
+						"valueDate": null,
+						"text": [$row["text"], $row["amount"]].filter(text -> $text != null).join($runSeparator),
+						"amount": null
+					})
+					.bankMergeRows("key")
+					.filter(row -> $row["key"] == null || $row["key"].bankFindDate($dateReference) != null),
+				"tableBalance": $endLabel == null ? null : $page
+					.bankRegion(left: $amountLeft, top: $endLabel.bankTop() - 3, bottom: $endLabel.bankBottom() + 3)
+					.bankText(),
+				"closingAmount": $endLabel == null ? null : {
+					label = $page.bankRegion(top: $endLabel.bankBottom() + 1).bankFindLabel($closingAmountLabels);
+					$label == null ? null : $page
+						.bankRegion(left: $amountLeft, top: $label.bankTop() - 3, bottom: $label.bankBottom() + 3)
+						.bankText()
+				}
+			}
+		});
+
+	// The bookings: the rows of all pages, a row without date continuing the one before it.
+	raw = $tables
+		.flatMap(table -> $table["rows"])
+		.bankMergeRows("key")
+		.filter(row -> $row["key"] != null)
+		.map(row -> {
+			lines = $row["text"] == null ? [] : $row["text"].bankLines();
+			{
+				"page": $row["page"],
+				"bookingDate": $row["bookingDate"] == null ? null : $row["bookingDate"].bankFindDate($dateReference),
+				"valueDate": $row["valueDate"] == null ? null : $row["valueDate"].bankFindDate($dateReference),
+				"firstRuns": $lines.isEmpty() ? [] : $lines[0].split($runSeparator),
+				"purposeLines": $lines.isEmpty() ? [] : $lines.subList(1).map(line -> $line.split($runSeparator).join(" ")),
+				"amountText": $row["amount"] == null ? "" : $spaces($row["amount"]),
+				"amount": $row["amount"] == null ? null : $row["amount"].bankFindSignedAmount()
+			}
+		});
+	// Whether the document prints texts as runs with spaces, so that the runs of a line mean something.
+	runsMeanParts = !$raw
+		.filter(row -> !$row["firstRuns"].filter(run -> $run.stringContains(" ")).isEmpty())
+		.isEmpty();
+	rows = $raw
+		.map(row -> {
+			firstLine = $row["firstRuns"].join(" ");
+			known = $bookingTexts
+				.filter(text -> $firstLine == $text || $firstLine.stringStartsWith($text + " "))
+				.sort(comparator(text -> $text.length()))
+				.lastElement();
+			bookingText = $runsMeanParts
+				? ($row["firstRuns"].isEmpty() ? "" : $row["firstRuns"][0])
+				: ($known == null ? $firstLine : $known);
+			counterparty = $firstLine.length() > $bookingText.length()
+				? $firstLine.subString($bookingText.length()).trim()
+				: "";
+			purpose = $row["purposeLines"].join("\n");
+			labelled = $purpose.bankFields($purposeLabels);
+			// One date column: its date is booking date and value date.
+			bookingDate = $row["bookingDate"] == null ? $row["valueDate"] : $row["bookingDate"];
+			{
+				"page": $row["page"],
+				// The date of the transaction; with one date column, its date.
+				"date": $bookingDate,
+				// As printed: nothing for a column the statement does not have.
+				"bookingDate": $row["bookingDate"],
+				"valueDate": $row["valueDate"],
+				"counterparty": $counterparty,
+				"bookingText": $bookingText,
+				// Verbatim, with its line breaks.
+				"purpose": $purpose,
+				"reference": $labelled["Referenz:"],
+				"mandateReference": $labelled["Mandat:"],
+				"creditorId": $labelled["Gläubiger-ID:"],
+				"amount": $row["amount"] == null ? 0 : $row["amount"]["amount"],
+				"amountCurrency": $row["amount"] == null ? null : $row["amount"]["currency"],
+				"amountReadable": $row["amount"] != null,
+				"keyBookingDate": $row["bookingDate"] == null ? "" : bankDays($epoch, $row["bookingDate"]),
+				"keyValueDate": $row["valueDate"] == null ? "" : bankDays($epoch, $row["valueDate"]),
+				"keyFirstLine": $firstLine,
+				"keyAmount": $row["amountText"]
+			}
+		});
+	keys = $rows
+		.map(row -> {
+			"bookingDate": $row["keyBookingDate"],
+			"valueDate": $row["keyValueDate"],
+			"counterparty": "",
+			"bookingText": $row["keyFirstLine"],
+			"purpose": $row["purpose"],
+			"amount": $row["keyAmount"],
+			"currency": "Euro"
+		})
+		.bankKeyRows($keyColumns, $iban)
+		// 1 = the oldest line: a statement lists its bookings from the oldest to the newest.
+		.bankNumberRows(false);
+
+	// The sums the checks compare.
+	sumOf = list -> $list.isEmpty() ? 0 : round($list.map(row -> $row["amount"]).sum(), 2);
+	near = left -> right -> $left - $right < 0.005 && $right - $left < 0.005;
+	total = $sumOf($rows);
+	unreadable = $rows.filter(row -> !$row["amountReadable"]);
+	tableBalanceTexts = $tables.map(table -> $table["tableBalance"]).filter(text -> $text != null);
+	tableBalance = $tableBalanceTexts.isEmpty() ? null : $tableBalanceTexts.firstElement().bankFindSignedAmount();
+	closingAmountTexts = $tables.map(table -> $table["closingAmount"]).filter(text -> $text != null);
+	closingAmount = $closingAmountTexts.isEmpty() ? null : $closingAmountTexts.firstElement().bankFindSignedAmount();
+	closingBookings = $rows.filter(row -> $closingBookingTexts.containsElement($row["bookingText"]));
+	// A carry-over is the sum, or the balance, of the bookings up to the page before or up to its page.
+	carryOvers = $tables.flatMap(table -> $table["carryOvers"]).map(row -> {
+		before = $sumOf($rows.filter(booking -> $booking["page"] < $row["page"]));
+		including = $sumOf($rows.filter(booking -> $booking["page"] <= $row["page"]));
+		amount = $row["amount"] == null ? null : $row["amount"].bankFindSignedAmount();
+		{
+			"text": $spaces($row["text"]),
+			"printed": $row["amount"] == null ? null : $spaces($row["amount"]),
+			"amount": $amount == null ? null : $amount["amount"],
+			"expected": round($openingBalance["amount"] + $including, 2),
+			"passed": $row["amount"] == null || ($amount != null
+				&& !([$before, $including, $openingBalance["amount"] + $before, $openingBalance["amount"] + $including]
+					.filter(expected -> $near($amount["amount"], $expected))
+					.isEmpty()))
+		}
+	});
+	carryOverAmounts = $carryOvers.filter(entry -> $entry["printed"] != null);
+	wrongCarryOvers = $carryOvers.filter(entry -> !$entry["passed"]);
+	foreign = concat(
+			[$openingBalance["currency"], $closingBalance["currency"]],
+			$rows.map(row -> $row["amountCurrency"]),
+			$tables.map(table -> $table["amountUnit"]))
+		.filter(unit -> $unit != null && $unit != ""
+			&& $euroUnits.filter(known -> $lower($known) == $lower($unit)).isEmpty());
+
+	// The period of the bookings and the dates of the two balances.
+	offsets = $rows.map(row -> bankDays($statementDate, $row["date"]));
+	outside = $hasPeriod
+		? $rows.filter(row -> bankDays($periodStart, $row["date"]) < 0 || bankDays($row["date"], $periodEnd) < 0)
+		: $rows.filter(row -> bankDays($row["date"], $statementDate) < 0);
+	openingDate = $openingBalance["date"] != null
+		? $openingBalance["date"]
+		: ($hasPeriod
+			? $periodStart.bankAddDays(-1)
+			: ($rows.isEmpty() ? null : $statementDate.bankAddDays($offsets.min() - 1)));
+	closingDate = $closingBalance["date"] != null
+		? $closingBalance["date"]
+		: ($hasPeriod ? $periodEnd : $statementDate);
+
+	// The time the statement covers: the printed one, else from the day after the old balance, if that is
+	// printed with a date, to the new balance. Otherwise the statement does not tell where it begins.
+	coveredTo = $hasPeriod ? $periodEnd : $closingDate;
+	coveredFrom = $hasPeriod
+		? $periodStart
+		: ($openingBalance["date"] == null ? null : $openingBalance["date"].bankAddDays(1));
+
+	{
+		"kind": "AccountStatement",
+		"bank": "ING",
+		"account": {"iban": $iban},
+		"date": $coveredTo,
+		"period": {
+			"from": $coveredFrom == null || bankDays($coveredFrom, $coveredTo) < 0 ? null : $coveredFrom,
+			"to": $coveredTo,
+			"stated": $hasPeriod
+		},
+		"fields": {
+			"statementDate": $statementDate,
+			"statementNumber": $statementNumber,
+			"title": $titleLine == null ? "" : $titleLine,
+			"accountType": $accountType,
+			"accountNumber": $accountNumber,
+			"bankCode": $bankCode,
+			"iban": $iban,
+			"ibanPrinted": $ibanPrinted,
+			"periodStart": $periodStart,
+			"periodEnd": $periodEnd,
+			"openingBalance": $openingBalance["amount"],
+			"openingBalanceDate": $openingDate,
+			"closingBalance": $closingBalance["amount"],
+			"closingBalanceDate": $closingDate,
+			"closingAmount": $closingAmount == null ? null : $closingAmount["amount"],
+			"pageCount": $pageTotal,
+			"tablePages": $tables.size(),
+			"carryOvers": $carryOvers.map(entry -> $entry["text"]),
+			"rowCount": $rows.size(),
+			"bookings": $rows.map(row -> {
+				"bookingDate": $row["bookingDate"],
+				"valueDate": $row["valueDate"],
+				"counterparty": $row["counterparty"],
+				"bookingText": $row["bookingText"],
+				"purpose": $row["purpose"],
+				"reference": $row["reference"],
+				"mandateReference": $row["mandateReference"],
+				"creditorId": $row["creditorId"],
+				"amount": $row["amount"]
+			})
+		},
+		"transactions": count(0, $rows.size()).map(index -> {
+			row = $rows[$index];
+			{
+				"executedAt": $row["date"],
+				"kind": $kinds.bankFindEntry($row["bookingText"]),
+				"description": [$row["counterparty"], $spaces($row["purpose"])]
+					.filter(text -> $text != "")
+					.join(": "),
+				"postings": [
+					{
+						"account": {"iban": $iban},
+						"amount": $row["amount"],
+						"value": $row["amount"],
+						"bookingDate": $row["bookingDate"],
+						"valueDate": $row["valueDate"],
+						"counterparty": $row["counterparty"],
+						"purpose": $row["purpose"],
+						"bookingText": $row["bookingText"],
+						"reference": $row["reference"],
+						"mandateReference": $row["mandateReference"],
+						"creditorId": $row["creditorId"],
+						"sourceLineHash": $keys[$index]["rowKey"],
+						"sourceLine": $keys[$index]["rowNumber"]
+					}
+				]
+			}
+		}),
+		"snapshots": concat(
+			$openingDate == null
+				? []
+				: [{"account": {"iban": $iban}, "snapshotDate": $openingDate, "totalValue": $openingBalance["amount"], "role": "opening"}],
+			[{"account": {"iban": $iban}, "snapshotDate": $closingDate, "totalValue": $closingBalance["amount"], "role": "closing"}]
+		),
+		"checks": [
+			bankCheck(
+				"amounts in EUR",
+				$foreign.isEmpty(),
+				$foreign.isEmpty() ? "all amounts in Euro" : "other currencies: " + $foreign.toSet().join(", ")
+			),
+			bankCheck(
+				"IBAN check digits",
+				$iban.bankIbanValid(),
+				"IBAN " + $iban + ($ibanPrinted ? " (printed)" : " (computed from bank code and account number)")
+			),
+			bankCheck(
+				"all pages present",
+				$pagesComplete,
+				$pageTotal == null
+					? "no page numbers printed"
+					: ($pagesComplete
+						? "page(s) " + $pagesFound.join(", ") + " of " + $pageTotal
+						: "missing page(s) " + $pagesMissing.join(", ") + " of " + $pageTotal)
+			),
+			bankCheck(
+				"amounts readable",
+				$unreadable.isEmpty(),
+				$unreadable.isEmpty()
+					? $rows.size() + " booking(s) with an amount"
+					: "no amount read: " + $unreadable
+						.map(row -> $row["keyFirstLine"] + " '" + $row["keyAmount"] + "'")
+						.join("; ")
+			),
+			bankCheck(
+				"bookings within the period",
+				$outside.isEmpty(),
+				$hasPeriod
+					? $outside.size() + " of " + $rows.size() + " booking(s) outside the printed period"
+					: "no period printed; " + $outside.size() + " of " + $rows.size()
+						+ " booking(s) after the date of the statement"
+			),
+			bankCheckNear(
+				"opening balance + bookings = closing balance",
+				"old balance + sum of " + $rows.size() + " booking(s)", round($openingBalance["amount"] + $total, 2),
+				"new balance", $closingBalance["amount"],
+				0.005
+			),
+			$tableBalanceTexts.isEmpty()
+				? bankCheck("closing balance of the table = closing balance of the header", true,
+					"no closing balance below the table")
+				: ($tableBalance == null
+					? bankCheck("closing balance of the table = closing balance of the header", false,
+						"no amount read: '" + $spaces($tableBalanceTexts.firstElement()) + "'")
+					: bankCheckNear(
+						"closing balance of the table = closing balance of the header",
+						"new balance below the table", $tableBalance["amount"],
+						"new balance of the header", $closingBalance["amount"],
+						0.005)),
+			bankCheck(
+				"carry-over = running sum",
+				$wrongCarryOvers.isEmpty(),
+				$wrongCarryOvers.isEmpty()
+					? $carryOverAmounts.size() + " carry-over(s) with an amount"
+					: $wrongCarryOvers
+						.map(entry -> $entry["text"] + " " + $entry["printed"] + ", expected the sum or balance "
+							+ $entry["expected"])
+						.join("; ")
+			),
+			$closingAmountTexts.isEmpty()
+				? bankCheck("closing amount = closing bookings", true, "no section about the closing of the account")
+				: ($closingAmount == null
+					? bankCheck("closing amount = closing bookings", false,
+						"no amount read: '" + $spaces($closingAmountTexts.firstElement()) + "'")
+					: bankCheckNear(
+						"closing amount = closing bookings",
+						"closing amount", $closingAmount["amount"],
+						"sum of " + $closingBookings.size() + " closing booking(s)", $sumOf($closingBookings),
+						0.005))
+		]
+	}
+}

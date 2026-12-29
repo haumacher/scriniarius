@@ -1,0 +1,333 @@
+/*
+ * Parser for the document type "ING:Umsatzanzeige": the export of the turnovers of a current
+ * account of ING-DiBa as CSV file. The bank writes two layouts; the header row of the table says
+ * which one a file has (not its name).
+ *
+ * Layout "Konto" (seven columns): a block of key/value lines ("Umsatzanzeige vom" with the time of
+ * the export, "Kunde", "Konto" with "<kind of account>: <account number>", "Zeitraum: <from> -
+ * <to>" in a single cell, "Kontosaldo" with amount and currency), the header row "Buchung",
+ * "Valuta", "Auftraggeber/Empfänger", "Buchungstext", "Verwendungszweck", "Betrag", "Währung" and
+ * one line per turnover, the newest first. Every cell in double quotes, the texts padded with
+ * spaces.
+ *
+ * Layout "IBAN" (ten columns): key/value lines "Umsatzanzeige" with "Datei erstellt am: <date
+ * time>", "IBAN" in printed groups, "Kontoname", "Bank", "Kunde", "Zeitraum" with "<from> - <to>",
+ * "Saldo" with amount and currency, "Sortierung" ("Datum absteigend": the newest line first), a
+ * line of free text, the header row "Buchung", "Wertstellungsdatum", "Auftraggeber/Empfänger",
+ * "Buchungstext", "Verwendungszweck", "Referenz", "Saldo", "Währung", "Betrag", "Währung" (the
+ * first "Währung" is the one of the running balance "Saldo", the second one that of "Betrag") and
+ * one line per turnover.
+ *
+ * Amounts are German decimals with the sign of the account: negative for money leaving the account.
+ *
+ * Separator and charset are found out from the file (bankCsvDetect): the charset is UTF-8 if the
+ * file is valid UTF-8 (with or without byte order mark) and ISO-8859-15, what the bank writes,
+ * otherwise; the separator is the first of semicolon, tab and comma with which a line is the header
+ * row of one of the layouts. Cells may be quoted. No damaged text is repaired: a file whose header
+ * row is found with no separator does not fit.
+ *
+ * Result: one transaction per line with ONE posting on the current account. The other side is
+ * deliberately not proposed: the booking step books such a transaction as unbalanced, to be
+ * categorized later. Everything the line says is an entry of that posting.
+ *  - Lossless: every column of a line is an entry of the posting with the text of its cell (without
+ *    the padding around the cell, everything inside as written): "Buchung" -> bookingDate, "Valuta" /
+ *    "Wertstellungsdatum" -> valueDate, "Auftraggeber/Empfänger" -> counterparty, "Buchungstext" ->
+ *    bookingText, "Verwendungszweck" -> purpose (with its line breaks and inner spacing), "Betrag"
+ *    -> amount and value; layout "IBAN" also "Referenz" -> reference and "Saldo" -> statedBalance.
+ *    The currency columns are not stored: the check "amounts in EUR" stops a file with another one.
+ *  - Title: the description of the transaction is counterparty and purpose joined by ": ", the
+ *    purpose with each run of white space as one space. It is a title only; nothing of the line is
+ *    in the description alone.
+ *  - Account: the layout "IBAN" states the IBAN. The layout "Konto" names the account by its number
+ *    only; there the IBAN is computed from the bank code of ING-DiBa (50010517) and the account
+ *    number by the standard rule.
+ *  - Identity: "sourceLineHash" of the posting is the row key of bankKeyRows over the seven columns both layouts
+ *    have, in this order: booking date, value date, counterparty, booking text, purpose, amount,
+ *    currency of the amount; each as the text of the cell, scoped by the IBAN. A line has the same
+ *    key in every export containing it, whatever the layout, as long as the bank writes these cells
+ *    with the same text. The reference and the running balance are not part of the key. Lines that
+ *    are equal in the seven columns are counted; see bankKeyRows in ../README.md.
+ *  - Position: "sourceLine" of the posting numbers the lines from the oldest (1) to the newest. The
+ *    bank lists the newest line first; the layout "IBAN" states its sorting and is numbered the
+ *    other way round for "Datum aufsteigend". The number orders the lines of a day and is
+ *    comparable within one file only.
+ *  - Kind: the column "Buchungstext" is mapped to a transaction kind where its text names one (see
+ *    "kinds" below); any other text leaves the kind empty. The posting has no memo: that is a
+ *    text of the user.
+ *  - "Referenz" (layout "IBAN", empty in most lines) is the reference of the posting, "Saldo" its
+ *    stated balance; the layout "Konto" has neither, so its postings lack both entries.
+ *  - Balance: the stated balance ("Kontosaldo", "Saldo") is proposed as snapshot of the account at
+ *    the day the file was created, if the exported period ends on that day; for an export of an
+ *    earlier period it is a field only. The same rule for both layouts.
+ *  - Checks of the layout "IBAN": the check digits of the IBAN; the sorting is a known one ("Datum
+ *    absteigend" or "Datum aufsteigend"; with any other value the check fails and nothing is
+ *    booked); the running balance of each line is the one of the next older line plus its amount
+ *    (lines of the same day in the order of the file); the stated balance is the running balance
+ *    of the newest line. The layout "Konto" states no balance per line, so there the balance is
+ *    only compared with the booked postings by the snapshot reconciliation of the booking step.
+ *
+ * Result structure and functions: see ../README.md.
+ */
+doc -> {
+	layouts = {
+		"Konto": ["Buchung", "Valuta", "Auftraggeber/Empfänger", "Buchungstext", "Verwendungszweck", "Betrag",
+			"Währung"],
+		"IBAN": ["Buchung", "Wertstellungsdatum", "Auftraggeber/Empfänger", "Buchungstext", "Verwendungszweck",
+			"Referenz", "Saldo", "Währung", "Betrag"]
+	};
+	// The columns that define a line, the same in both layouts.
+	keyColumns = ["bookingDate", "valueDate", "counterparty", "bookingText", "purpose", "amount", "currency"];
+	// Booking text of the bank -> kind of transaction.
+	// Compared tolerant of case and punctuation; a text that goes on behind a key ("Gutschrift aus
+	// Dauerauftrag") has the kind of the longest key it starts with (bankFindEntry). The same table as
+	// in "ING:Kontoauszug": keep them equal.
+	kinds = {
+		"Gutschrift": "Credit",
+		"Lastschrift": "DirectDebit",
+		"Lastschrifteinzug": "DirectDebit",
+		"Überweisung": "Transfer",
+		"Echtzeitüberweisung": "Transfer",
+		"Dauerauftrag": "StandingOrder",
+		"Terminüberweisung": "StandingOrder",
+		"Entgelt": "Fee",
+		"Abschluss": "Interest",
+		"Zinsen": "Interest",
+		"Bargeldauszahlung": "Cash"
+	};
+
+	// Charset and separator are found out from the file: UTF-8 if it is valid UTF-8, ISO-8859-15
+	// otherwise; the separator (semicolon, tab or comma) with which a line is the header row.
+	found = $doc.bankCsvDetect($layouts);
+	csv = $found["csv"];
+	withIban = $found["layout"] == "IBAN";
+	columns = $layouts[$found["layout"]];
+	header = $csv.bankCsvFields($columns);
+
+	exported = $header.bankField($withIban ? "Umsatzanzeige" : "Umsatzanzeige vom").firstElement();
+	exportDate = $exported.bankDate();
+	account = $withIban ? [] : $header.bankField("Konto").firstElement().split(":");
+	iban = $withIban
+		? $header.bankField("IBAN").firstElement().bankIban()
+		: bankGermanIban("50010517", $account.lastElement());
+	periodText = $header.bankField("Zeitraum").firstElement();
+	period = $periodText.split(" - ");
+	periodStart = $period[0].bankDate();
+	periodEnd = $period[1].bankDate();
+	balance = $header.bankField($withIban ? "Saldo" : "Kontosaldo");
+	balanceAmount = $balance[0].bankDecimal();
+	balanceCurrency = $balance[1];
+	balanceIsCurrent = bankDays($periodEnd, $exportDate) == 0;
+	sorting = $withIban ? $header.bankField("Sortierung").firstElement() : "";
+
+	valueDateColumn = $withIban ? "Wertstellungsdatum" : "Valuta";
+	// The second column "Währung" of the layout "IBAN" is the currency of the amount.
+	currencyColumn = $withIban ? "Währung#2" : "Währung";
+
+	unordered = $csv
+		.bankCsvTable($columns)
+		.map(row -> {
+			"bookingDate": $row["Buchung"],
+			"valueDate": $row[$valueDateColumn],
+			"counterparty": $row["Auftraggeber/Empfänger"],
+			"bookingText": $row["Buchungstext"],
+			"purpose": $row["Verwendungszweck"],
+			"amount": $row["Betrag"],
+			"currency": $row[$currencyColumn],
+			"reference": $withIban ? $row["Referenz"] : "",
+			"runningBalance": $withIban ? $row["Saldo"] : "",
+			"runningCurrency": $withIban ? $row["Währung"] : ""
+		})
+		.bankKeyRows($keyColumns, $iban)
+		.map(row -> {
+			"key": $row["rowKey"],
+			"date": $row["bookingDate"],
+			"bookingDate": $row["bookingDate"].bankDate(),
+			"valueDate": $row["valueDate"].bankDate(),
+			"counterparty": $row["counterparty"],
+			"bookingText": $row["bookingText"],
+			// As the bank wrote it: the purpose may be a sequence of lines of fixed width.
+			"purpose": $row["purpose"],
+			// For the title only: each run of white space as one space.
+			"purposeTitle": regex("\\s+").regexReplace($row["purpose"], " "),
+			"reference": $row["reference"],
+			"amount": $row["amount"].bankDecimal(),
+			"currency": $row["currency"],
+			"runningBalance": $withIban ? $row["runningBalance"].bankDecimal() : 0,
+			"runningCurrency": $row["runningCurrency"]
+		});
+
+	// The order of the lines: from the dates; where they do not tell (one day only), from the running
+	// balance; then from what the file says; the bank lists the newest line first.
+	near = left -> right -> $left - $right < 0.005 && $right - $left < 0.005;
+	brokenIn = list -> $list.bankPairs().filter(pair ->
+		!$near($pair[1]["runningBalance"] - $pair[0]["runningBalance"], $pair[1]["amount"]));
+	span = $unordered.size() < 2
+		? 0
+		: bankDays($unordered.firstElement()["bookingDate"], $unordered.lastElement()["bookingDate"]);
+	balanceTells = $withIban && $span == 0 && $unordered.size() > 1
+		&& $brokenIn($unordered).isEmpty() != $brokenIn($unordered.reverse()).isEmpty();
+	newestFirst = $span != 0
+		? $span < 0
+		: ($balanceTells ? !$brokenIn($unordered).isEmpty() : $sorting != "Datum aufsteigend");
+	orderSource = $span != 0
+		? "by the dates of the lines"
+		: ($balanceTells
+			? "by the running balance"
+			: ($sorting == "Datum absteigend" || $sorting == "Datum aufsteigend" ? "as the file says" : "assumed"));
+	// 1 = the oldest line.
+	rows = count(0, $unordered.size()).map(index -> {
+		row = $unordered[$index];
+		{
+			"key": $row["key"],
+			"line": $newestFirst ? $unordered.size() - $index : $index + 1,
+			"date": $row["date"],
+			"bookingDate": $row["bookingDate"],
+			"valueDate": $row["valueDate"],
+			"counterparty": $row["counterparty"],
+			"bookingText": $row["bookingText"],
+			"purpose": $row["purpose"],
+			"purposeTitle": $row["purposeTitle"],
+			"reference": $row["reference"],
+			"amount": $row["amount"],
+			"currency": $row["currency"],
+			"runningBalance": $row["runningBalance"],
+			"runningCurrency": $row["runningCurrency"]
+		}
+	});
+	chronological = $newestFirst ? $rows.reverse() : $rows;
+	// Lines that are older than the line before them.
+	unsorted = $chronological.bankPairs().filter(pair -> bankDays($pair[0]["bookingDate"], $pair[1]["bookingDate"]) < 0);
+	broken = $brokenIn($chronological);
+
+	outside = $rows.filter(row -> bankDays($periodStart, $row["bookingDate"]) < 0
+		|| bankDays($row["bookingDate"], $periodEnd) < 0);
+	foreign = concat(
+			$rows.map(row -> $row["currency"]),
+			$withIban ? $rows.map(row -> $row["runningCurrency"]) : [],
+			$balanceCurrency)
+		.filter(currency -> $currency != "EUR");
+
+	// The date the stated balance holds at: the day of the export, if the period reaches it (as
+	// before); else the day of the newest line, if its running balance is the stated balance (then
+	// nothing was booked since). Otherwise the balance is a field only.
+	confirmed = $withIban && !$rows.isEmpty()
+		&& $near($balanceAmount, $chronological.lastElement()["runningBalance"]);
+	balanceDate = $balanceIsCurrent
+		? $exportDate
+		: ($confirmed ? $chronological.lastElement()["bookingDate"] : null);
+	ibanChecks = !$withIban ? [] : [
+		bankCheck(
+			"IBAN check digits",
+			$iban.bankIbanValid(),
+			"IBAN " + $iban
+		),
+		bankCheck(
+			"sorting",
+			$unsorted.isEmpty(),
+			$unsorted.isEmpty()
+				? ($newestFirst ? "newest line first" : "oldest line first") + " (" + $orderSource + ")"
+					+ ($sorting == "" ? "" : "; the file says '" + $sorting + "'")
+				: "the lines are not sorted by date: " + $unsorted.size() + " line(s) older than the line before"
+		),
+		bankCheck(
+			"running balance",
+			$broken.isEmpty(),
+			$broken.isEmpty()
+				? "the balance of " + $rows.size() + " line(s) follows from the line before"
+				: $broken
+					.map(pair -> $pair[1]["date"] + ": balance " + $pair[1]["runningBalance"] + ", expected "
+						+ round($pair[0]["runningBalance"] + $pair[1]["amount"], 2))
+					.join("; ")
+		),
+		$rows.isEmpty()
+			? bankCheck("balance of the newest line", true, "no lines")
+			: bankCheckNear(
+				"balance of the newest line",
+				"Saldo", $balanceAmount,
+				"balance of the line of " + $chronological.lastElement()["date"],
+				$chronological.lastElement()["runningBalance"],
+				0.005)
+	];
+
+	// The file has no lines of the days after the export, whatever period was asked for.
+	coveredTo = bankDays($periodEnd, $exportDate) < 0 ? $exportDate : $periodEnd;
+
+	{
+		"kind": "AccountExport",
+		"bank": "ING",
+		"account": {"iban": $iban},
+		"date": $coveredTo,
+		"period": {
+			"from": bankDays($periodStart, $coveredTo) < 0 ? null : $periodStart,
+			"to": $coveredTo,
+			"stated": true
+		},
+		"fields": $withIban
+			? {
+				"exportedAt": $exported.bankFindDateTime(),
+				"customer": $header.bankField("Kunde").firstElement(),
+				"accountName": $header.bankField("Kontoname").firstElement(),
+				"bank": $header.bankField("Bank").firstElement(),
+				"sorting": $sorting,
+				"iban": $iban,
+				"periodStart": $periodStart,
+				"periodEnd": $periodEnd,
+				"balance": $balanceAmount,
+				"balanceCurrency": $balanceCurrency,
+				"balanceDate": $balanceDate == null ? $exportDate : $balanceDate,
+				"rowCount": $rows.size()
+			}
+			: {
+				"exportedAt": $exported.bankFindDateTime(),
+				"customer": $header.bankField("Kunde").firstElement(),
+				"accountType": $account.firstElement(),
+				"accountNumber": $account.lastElement(),
+				"iban": $iban,
+				"periodStart": $periodStart,
+				"periodEnd": $periodEnd,
+				"balance": $balanceAmount,
+				"balanceCurrency": $balanceCurrency,
+				"balanceDate": $balanceDate == null ? $exportDate : $balanceDate,
+				"rowCount": $rows.size()
+			},
+		"transactions": $rows.map(row -> {
+			"executedAt": $row["bookingDate"],
+			"kind": $kinds.bankFindEntry($row["bookingText"]),
+			"description": [$row["counterparty"], $row["purposeTitle"]].filter(text -> $text != "").join(": "),
+			"postings": [
+				{
+					"account": {"iban": $iban},
+					"amount": $row["amount"],
+					"value": $row["amount"],
+					"bookingDate": $row["bookingDate"],
+					"valueDate": $row["valueDate"],
+					"counterparty": $row["counterparty"],
+					"purpose": $row["purpose"],
+					"bookingText": $row["bookingText"],
+					"reference": $withIban ? $row["reference"] : null,
+					"statedBalance": $withIban ? $row["runningBalance"] : null,
+					"sourceLineHash": $row["key"],
+					"sourceLine": $row["line"]
+				}
+			]
+		}),
+		"snapshots": $balanceDate != null
+			? [{"account": {"iban": $iban}, "snapshotDate": $balanceDate, "totalValue": $balanceAmount, "role": "closing"}]
+			: [],
+		"checks": concat(
+			[
+				bankCheck(
+					"amounts in EUR",
+					$foreign.isEmpty(),
+					$foreign.isEmpty() ? "all amounts in EUR" : "other currencies: " + $foreign.toSet().join(", ")
+				),
+				bankCheck(
+					"bookings within the period",
+					$outside.isEmpty(),
+					$outside.size() + " of " + $rows.size() + " booking(s) outside " + $periodText
+				)
+			],
+			$ibanChecks
+		)
+	}
+}

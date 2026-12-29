@@ -1,0 +1,316 @@
+/*
+ * Parser for the document type "PayPal:Aktivitaeten": the export of the activities of a PayPal
+ * account as CSV file, as the German web site writes it ("Aktivitäten" / "Kontoauszug" download).
+ *
+ * Layout: no block before the table. One header row, one line per movement. The columns are read
+ * by their names, in any order; the export lets the user choose columns, so only four are required:
+ * "Datum", "Währung", "Netto", "Transaktionscode". Read if present: "Uhrzeit", "Zeitzone",
+ * "Beschreibung", "Brutto", "Entgelt", "Guthaben", "Absender E-Mail-Adresse", "Name", "Name der
+ * Bank", "Bankkonto", "Versand- und Bearbeitungsgebühr", "Umsatzsteuer", "Rechnungsnummer",
+ * "Zugehöriger Transaktionscode". Any other column is ignored. Dates are written dd.MM.yyyy, numbers
+ * as German decimals. An export of the English web site (other column names, other date and number
+ * formats) is not read: it does not fit, and the reason names the required columns.
+ *
+ * Separator and charset: the site writes commas, every cell quoted, UTF-8 with a byte order mark.
+ * A file that went through a spreadsheet is also read with semicolons or tabs, and in ISO-8859-15;
+ * bankCsvLayout takes the first reading in which a line has the required columns.
+ *
+ * Nothing in the file names the PayPal account. The postings are on "the account of the document":
+ * the account the file was uploaded into or the user assigned ({"document": true}).
+ *
+ * Order: the site lists the lines in the order of time, the oldest or the newest first. The script
+ * derives it from date and time of the first and the last line; if they are equal, from the
+ * direction in which the balances follow; lines of one second whose balances follow in both
+ * directions (a purchase and its funding alone in a file) are taken in the order of the file.
+ * "sourceLine" numbers the lines from the oldest (1).
+ *
+ * Result: one transaction per line in EUR with the posting on the PayPal account. The other side
+ * (what was bought, the bank account of a funding) is not in the file: every transaction is marked
+ * as incomplete and booked as unbalanced, to be categorized later.
+ *  - Amount: "Netto" is what the line changes the balance by; it is amount and value of the posting,
+ *    so that the account follows "Guthaben" line by line.
+ *  - Fee: for a line whose "Brutto" differs from "Netto", the difference (Brutto - Netto, the
+ *    "Entgelt") is a second posting on the category "fee" (an expense). The open side of such a
+ *    transaction is the gross amount.
+ *  - Lossless: "Transaktionscode" -> reference, "Zugehöriger Transaktionscode" -> relatedReference,
+ *    "Rechnungsnummer" -> invoiceNumber, "Absender E-Mail-Adresse" -> counterpartyEmail, "Name" ->
+ *    counterparty, "Bankkonto" -> counterpartyAccount (the bank account of a funding line),
+ *    "Guthaben" -> statedBalance, "Datum" -> bookingDate, "Datum" + "Uhrzeit" -> executionTime (the
+ *    local time as written; the "Zeitzone" it is in is a field of the document), "Beschreibung" ->
+ *    bookingText. "Name der Bank" and the amounts of "Versand- und Bearbeitungsgebühr" and
+ *    "Umsatzsteuer" that are not zero have no attribute of their own; they are the lines of
+ *    "purpose" (the bank name as it is, the two amounts with their label).
+ *  - Identity: "sourceLineHash" is "PayPal:" + the transaction code. The code is unique at PayPal, so
+ *    no text is hashed; the prefix keeps it apart from the keys of every other format (those are 64
+ *    hexadecimal digits), and the booking step looks a key up per account.
+ *  - Kind: a funding from or a withdrawal to the bank account ("Bankgutschrift ...", "... Abbuchung
+ *    ...") is a Transfer; any other description leaves the kind empty.
+ *  - Funding: a line "Bankgutschrift auf PayPal-Konto" is the PayPal half of a transfer from the
+ *    bank account; its other half arrives with the statement of the bank. It stays a transaction of
+ *    its own; relatedReference and counterpartyAccount are what a later merge needs.
+ *
+ * Other currencies: the account of the document is kept in EUR. PayPal writes a payment in another
+ * currency as three lines: the payment in that currency, and two conversion lines that name the
+ * payment in "Zugehöriger Transaktionscode" - one in that currency (it brings the foreign balance
+ * back to zero) and one in EUR (what the EUR balance really changed by). The EUR line is booked,
+ * with originalAmount / originalCurrency / exchangeRate from the foreign conversion line and, where
+ * it has none of its own, counterparty, e-mail address and invoice number of the payment. The lines
+ * in the other currency are not booked. A line in another currency that is not converted this way
+ * (a balance held in that currency) cannot be valued in EUR from the file: the check "foreign
+ * currency lines converted" fails and nothing of the file is booked.
+ *
+ * Checks: "transaction codes unique"; "gross, fee and net" (Brutto and Entgelt give Netto, for the
+ * lines that state all three); "running balance" (per currency, in the order of time: the balance of
+ * a line is the one of the line before plus its net amount); "lines in order of time"; "foreign
+ * currency lines converted".
+ *
+ * Result structure and functions: see ../README.md.
+ */
+doc -> {
+	required = ["Datum", "Währung", "Netto", "Transaktionscode"];
+	readings = [
+		{"charset": "UTF-8", "separator": ","},
+		{"charset": "UTF-8", "separator": ";"},
+		{"charset": "UTF-8", "separator": "\t"},
+		{"charset": "ISO-8859-15", "separator": ","},
+		{"charset": "ISO-8859-15", "separator": ";"},
+		{"charset": "ISO-8859-15", "separator": "\t"}
+	];
+	found = $doc.bankCsvLayout($readings, {"Aktivitaeten": $required});
+
+	// A column the export does not have, or an empty cell.
+	text = value -> $value == null ? "" : $value;
+	list = value -> $value == null ? [] : $value;
+
+	raw = $found["csv"]
+		.bankCsvTable($required)
+		.map(row -> {
+			date = $row["Datum"].bankDate();
+			// The day as a number that grows with time (yyyyMMdd), from the cells of the date.
+			day = $row["Datum"].trim().split(".");
+			dayNumber = $day[2].bankDecimal() * 10000 + $day[1].bankDecimal() * 100 + $day[0].bankDecimal();
+			time = $text($row["Uhrzeit"]);
+			clock = $time == "" ? [] : $time.split(":");
+			seconds = $clock.size() < 2 ? 0
+				: $clock[0].bankDecimal() * 3600 + $clock[1].bankDecimal() * 60
+					+ ($clock.size() > 2 ? $clock[2].bankDecimal() : 0);
+			net = $row["Netto"].bankDecimal();
+			grossText = $text($row["Brutto"]);
+			feeText = $text($row["Entgelt"]);
+			fee = $feeText == "" ? 0 : $feeText.bankDecimal();
+			// Without "Brutto": PayPal writes a fee as negative amount.
+			gross = $grossText == "" ? $net - $fee : $grossText.bankDecimal();
+			balanceText = $text($row["Guthaben"]);
+			shippingText = $text($row["Versand- und Bearbeitungsgebühr"]);
+			vatText = $text($row["Umsatzsteuer"]);
+			{
+				"code": $row["Transaktionscode"],
+				"related": $text($row["Zugehöriger Transaktionscode"]),
+				"date": $date,
+				"dateText": $row["Datum"],
+				"time": $time,
+				// Orders the lines by day and time of day (a day has less than 100000 seconds).
+				"stamp": $dayNumber * 100000 + $seconds,
+				"zone": $text($row["Zeitzone"]),
+				"description": $text($row["Beschreibung"]),
+				"currency": $row["Währung"],
+				"net": $net,
+				"gross": $gross,
+				"fee": $fee,
+				"stated": $grossText != "" && $feeText != "",
+				"hasBalance": $balanceText != "",
+				"balance": $balanceText == "" ? 0 : $balanceText.bankDecimal(),
+				"email": $text($row["Absender E-Mail-Adresse"]),
+				"name": $text($row["Name"]),
+				"bank": $text($row["Name der Bank"]),
+				"bankAccount": $text($row["Bankkonto"]),
+				"shipping": $shippingText == "" || $shippingText.bankDecimal() == 0 ? "" : $shippingText,
+				"vat": $vatText == "" || $vatText.bankDecimal() == 0 ? "" : $vatText,
+				"invoice": $text($row["Rechnungsnummer"])
+			}
+		});
+
+	// The order of the file: by the time of its first and last line, or else by the balances.
+	follows = pair -> {
+		difference = $pair[1]["balance"] - $pair[0]["balance"] - $pair[1]["net"];
+		$difference < 0.005 && $difference > -0.005
+	};
+	leading = $raw.isEmpty() ? [] : $raw.filter(row -> $row["hasBalance"]
+		&& $row["currency"] == $raw.firstElement()["currency"]);
+	forwardBreaks = $leading.bankPairs().filter(pair -> !$follows($pair)).size();
+	backwardBreaks = $leading.reverse().bankPairs().filter(pair -> !$follows($pair)).size();
+	newestFirst = $raw.size() < 2 ? false
+		: ($raw.firstElement()["stamp"] != $raw.lastElement()["stamp"]
+			? $raw.firstElement()["stamp"] > $raw.lastElement()["stamp"]
+			: $backwardBreaks < $forwardBreaks);
+
+	rows = $raw.bankNumberRows($newestFirst);
+	chronological = $newestFirst ? $rows.reverse() : $rows;
+
+	// The lines by currency. Only the lines in EUR are booked.
+	eur = $chronological.filter(row -> $row["currency"] == "EUR");
+	foreign = $chronological.filter(row -> $row["currency"] != "EUR");
+	byCode = $chronological.groupBy(row -> $row["code"]);
+	foreignByCode = $foreign.groupBy(row -> $row["code"]);
+	foreignByRelated = $foreign.filter(row -> $row["related"] != "").groupBy(row -> $row["related"]);
+	// The codes the conversion lines in EUR belong to.
+	converted = $eur.map(row -> $row["related"]).filter(code -> $code != "").toSet();
+	unconverted = $foreign.filter(row -> !$converted.containsElement($row["code"])
+		&& !$converted.containsElement($row["related"]));
+	// A conversion brings the foreign balance back to zero.
+	unsettled = $converted.toList().filter(code -> {
+		sum = concat($list($foreignByCode[$code]), $list($foreignByRelated[$code])).map(row -> $row["net"]).sum();
+		$sum > 0.005 || $sum < -0.005
+	});
+
+	duplicates = $byCode.values().filter(group -> $group.size() > 1);
+	withoutCode = $rows.filter(row -> $row["code"] == "");
+	inexact = $rows.filter(row -> {
+		// PayPal writes a fee as negative amount; a positive one is read as well.
+		minus = $row["gross"] + $row["fee"] - $row["net"];
+		plus = $row["gross"] - $row["fee"] - $row["net"];
+		$row["stated"] && ($minus > 0.005 || $minus < -0.005) && ($plus > 0.005 || $plus < -0.005)
+	});
+	broken = $chronological.map(row -> $row["currency"]).toSet().toList().flatMap(currency ->
+		$chronological
+			.filter(row -> $row["currency"] == $currency && $row["hasBalance"])
+			.bankPairs()
+			.filter(pair -> !$follows($pair)));
+	// An hour of tolerance: the local time of the lines repeats when the clocks are set back.
+	disordered = $chronological.bankPairs().filter(pair -> $pair[1]["stamp"] < $pair[0]["stamp"] - 3600);
+
+	{
+		"kind": "AccountExport",
+		"bank": "PayPal",
+		"account": {"document": true},
+		"date": $chronological.isEmpty() ? null : $chronological.lastElement()["date"],
+		"period": $chronological.isEmpty() ? null : {
+			// The file does not name the period it was asked for: the days of its lines.
+			"from": $chronological.firstElement()["date"],
+			"to": $chronological.lastElement()["date"],
+			"stated": false
+		},
+		"fields": {
+			"charset": $found["charset"],
+			"separator": $found["separator"],
+			"rowCount": $rows.size(),
+			"bookedRows": $eur.size(),
+			"currencies": $chronological.map(row -> $row["currency"]).toSet().toList(),
+			"timeZones": $chronological.map(row -> $row["zone"]).filter(zone -> $zone != "").toSet().toList(),
+			"newestFirst": $newestFirst,
+			"periodStart": $chronological.isEmpty() ? null : $chronological.firstElement()["date"],
+			"periodEnd": $chronological.isEmpty() ? null : $chronological.lastElement()["date"],
+			"balance": $eur.filter(row -> $row["hasBalance"]).isEmpty() ? null
+				: $eur.filter(row -> $row["hasBalance"]).lastElement()["balance"],
+			"balanceCurrency": "EUR"
+		},
+		"transactions": $eur.map(row -> {
+			// A conversion line: the payment it belongs to and the amount in the other currency.
+			exchanged = $row["related"] == "" ? [] : $list($foreignByRelated[$row["related"]]);
+			partners = $row["related"] == "" ? []
+				: concat($exchanged, $list($foreignByCode[$row["related"]]));
+			payment = $partners.isEmpty() ? null : $list($byCode[$row["related"]]).firstElement();
+			original = $partners.isEmpty() ? null
+				: ($exchanged.isEmpty() ? $partners.firstElement()["net"]
+					: 0 - $exchanged.map(other -> $other["net"]).sum());
+			name = $row["name"] != "" || $payment == null ? $row["name"] : $payment["name"];
+			email = $row["email"] != "" || $payment == null ? $row["email"] : $payment["email"];
+			invoice = $row["invoice"] != "" || $payment == null ? $row["invoice"] : $payment["invoice"];
+			cost = round($row["gross"] - $row["net"], 2);
+			// Both amounts have the same sign; the rate is EUR per unit of the other currency.
+			rate = $original == null || $original == 0 ? null : $row["net"] / $original;
+			main = {
+				"account": {"document": true},
+				"amount": $row["net"],
+				"value": $row["net"],
+				"bookingDate": $row["date"],
+				"executionTime": $row["time"] == "" ? null : ($row["dateText"] + " " + $row["time"]).bankFindDateTime(),
+				"counterparty": $name,
+				"counterpartyEmail": $email,
+				"counterpartyAccount": $row["bankAccount"],
+				"purpose": [
+						$row["bank"],
+						$row["shipping"] == "" ? "" : "Versand- und Bearbeitungsgebühr: " + $row["shipping"],
+						$row["vat"] == "" ? "" : "Umsatzsteuer: " + $row["vat"]
+					].filter(line -> $line != "").join("\n"),
+				"bookingText": $row["description"],
+				"reference": $row["code"],
+				"relatedReference": $row["related"],
+				"invoiceNumber": $invoice,
+				"statedBalance": $row["hasBalance"] ? $row["balance"] : null,
+				"originalAmount": $original,
+				"originalCurrency": $partners.isEmpty() ? null : $partners.firstElement()["currency"],
+				"exchangeRate": $rate == null ? null : round($rate < 0 ? 0 - $rate : $rate, 6),
+				"sourceLineHash": "PayPal:" + $row["code"],
+				"sourceLine": $row["rowNumber"]
+			};
+			{
+				"executedAt": $row["date"],
+				"kind": $row["description"].stringStartsWith("Bankgutschrift")
+					|| $row["description"].stringContains("Abbuchung") ? "Transfer" : null,
+				"description": $name != "" ? $name : $row["description"],
+				"incomplete": true,
+				"postings": $cost == 0 ? [$main] : [
+					$main,
+					{
+						"account": {"category": "fee", "label": "Entgelt", "accountType": "Expense"},
+						"amount": $cost,
+						"value": $cost
+					}
+				]
+			}
+		}),
+		"checks": [
+			bankCheck(
+				"transaction codes unique",
+				$duplicates.isEmpty() && $withoutCode.isEmpty(),
+				$duplicates.isEmpty() && $withoutCode.isEmpty()
+					? $rows.size() + " line(s), each with a code of its own"
+					: $duplicates.size() + " code(s) occur several times, " + $withoutCode.size() + " line(s) have none"
+			),
+			bankCheck(
+				"gross, fee and net",
+				$inexact.isEmpty(),
+				$inexact.isEmpty()
+					? "Brutto and Entgelt give Netto in every line"
+					: $inexact
+						.map(row -> $row["dateText"] + ": Brutto " + $row["gross"] + ", Entgelt " + $row["fee"]
+							+ ", Netto " + $row["net"])
+						.join("; ")
+			),
+			bankCheck(
+				"running balance",
+				$broken.isEmpty(),
+				$broken.isEmpty()
+					? "the balance of every line follows from the line before"
+					: $broken
+						.map(pair -> $pair[1]["dateText"] + " " + $pair[1]["time"] + ": balance " + $pair[1]["balance"]
+							+ " " + $pair[1]["currency"] + ", expected " + round($pair[0]["balance"] + $pair[1]["net"], 2))
+						.join("; ")
+			),
+			bankCheck(
+				"lines in order of time",
+				$disordered.isEmpty(),
+				$disordered.isEmpty()
+					? ($newestFirst ? "the newest line first" : "the oldest line first")
+					: $disordered
+						.map(pair -> $pair[1]["dateText"] + " " + $pair[1]["time"] + " follows " + $pair[0]["dateText"]
+							+ " " + $pair[0]["time"])
+						.join("; ")
+			),
+			bankCheck(
+				"foreign currency lines converted",
+				$unconverted.isEmpty() && $unsettled.isEmpty(),
+				$foreign.isEmpty() ? "all lines in EUR"
+					: ($unconverted.isEmpty() && $unsettled.isEmpty()
+						? $foreign.size() + " line(s) in " + $foreign.map(row -> $row["currency"]).toSet().join(", ")
+							+ ", each converted to EUR by a conversion line"
+						: $unconverted.size() + " line(s) in "
+							+ $unconverted.map(row -> $row["currency"]).toSet().join(", ")
+							+ " without a conversion line in EUR, " + $unsettled.size()
+							+ " conversion(s) that do not settle the foreign amount; the account is kept in EUR, so"
+							+ " nothing was booked")
+			)
+		]
+	}
+}

@@ -1,0 +1,208 @@
+/*
+ * Parser for the document type "ING:Bestandsdetails": the detail view of one security of a depot
+ * of ING-DiBa, printed from the web banking, one page.
+ *
+ * The document states the holding of ONE security and the total value of the whole depot. The
+ * result is therefore a snapshot of the position of that security in the depot (account
+ * {depot, isin, ...}, total value = market value of the position), not of the depot: the other
+ * positions of the depot are not in the document. The total value of the depot is the field
+ * "depotTotalValue". The turnovers listed below the details are data for the fields only; nothing
+ * is booked from a holdings view.
+ *
+ * Layout: the title "Bestandsdetails", below it the holder and the date and time of the view. A
+ * line with the kind of depot on the left and "Gesamtwert" on the right, below it the depot number
+ * and the total value of the depot. The section "Details": labels in the left column, values in the
+ * right column; the value of "Wertpapier" spans several lines (name, a link, "ISIN ... / WKN ...")
+ * and its first line is printed slightly above its label, "Kurs / Kurswert" has a second line naming
+ * the source of the price. The section "Umsätze": a table with a header row and one line per
+ * turnover, number and unit as separate runs, down to a footnote starting with "*".
+ *
+ * Result structure and functions: see ../README.md.
+ *
+ * The script reads the family of this view: the labels are found tolerant of case, spacing and a
+ * colon; the positions come from the labels, so the view may be shifted; the rows "Altbestand",
+ * "Einstandskurs / Einstandswert" and "Gewinn / Verlust", the table of the turnovers and the
+ * footnote below it are optional (their fields are empty and their checks pass as not stated). The
+ * view shows one security; a document with several positions is another document type.
+ */
+doc -> {
+	page = $doc.bankPage(0);
+
+	// A label found tolerant of its printing (case, spacing, a colon); if it is missing, the failure
+	// names the exact text.
+	labelOn = text -> after -> {
+		found = $page.bankRegion(top: $after == null ? null : $after.bankBottom()).bankFindLabel([$text]);
+		$found != null ? $found : $page.bankAnchor($text, $after)
+	};
+	plain = text -> regex("\\s*:\\s*$").regexReplace(regex("\\s+").regexReplace($text, " "), "").toLowerCase();
+
+	// Anchors. The table of the turnovers and the footnote below it are optional.
+	title = $labelOn("Bestandsdetails", null);
+	total = $labelOn("Gesamtwert", $title);
+	details = $labelOn("Details", $total);
+	isinLine = $page.bankAnchorPrefix("ISIN ", $details);
+	turnovers = $page.bankRegion(top: $details.bankBottom()).bankFindLabel(["Umsätze"]);
+	dateHeader = $turnovers == null ? null : $labelOn("Datum", $turnovers);
+	footnote = $turnovers == null ? null : $page.bankFindAnchorPrefix("*", $dateHeader);
+
+	// Holder and time of the view between the title and the depot line.
+	head = $page
+		.bankRegion(top: $title.bankBottom() + 2, bottom: $total.bankTop() - 5)
+		.bankText();
+
+	// The depot: its kind left of "Gesamtwert", number and total value on the line below, the
+	// number in the left half of the page and the value in the right one.
+	depotType = $page
+		.bankRegion(top: $total.bankTop() - 3, bottom: $total.bankBottom() + 3, right: $total.bankLeft() - 5)
+		.bankText();
+	depotLine = $page.bankRegion(top: $total.bankBottom() + 3, bottom: $details.bankTop() - 5);
+	middle = $page.bankPageWidth() / 2;
+	depot = $depotLine.bankColumn(right: $middle).bankText();
+	depotTotal = $depotLine.bankColumn(left: $middle).bankText().bankAmount();
+
+	// The details: a row per label, the lines without label continue the value above.
+	detailRows = $page
+		.bankRegion(top: $details.bankBottom() + 5, bottom: $turnovers == null ? null : $turnovers.bankTop() - 5)
+		.bankTable({"label": $details.bankLeft() - 2, "value": $isinLine.bankLeft() - 2}, "label");
+	detail = label -> $detailRows
+		.filter(row -> $row["label"] != null && $plain($row["label"]) == $plain($label))
+		.map(row -> $row["value"])
+		.bankLines()
+		.join("\n");
+	firstLine = label -> $detail($label).bankLines().firstElement();
+
+	securityLines = $detail("Wertpapier").bankLines();
+	securityName = $securityLines.firstElement();
+	security = $securityLines.filter(line -> $line.stringStartsWith("ISIN ")).firstElement().bankIsinWkn();
+	quantity = bankRequire($firstLine("Bestand"), "the quantity of the position (label 'Bestand')").bankAmount();
+	pricePair = bankRequire($firstLine("Kurs / Kurswert"), "price and value of the position (label 'Kurs / Kurswert')")
+		.split(" / ");
+	price = $pricePair[0].bankAmount();
+	value = $pricePair[1].bankAmount();
+	// What a view may leave out: the old quantity, the cost and the gain.
+	none = {"amount": null, "unit": "EUR"};
+	oldQuantity = $firstLine("Altbestand") == null ? $none : $firstLine("Altbestand").bankAmount();
+	costText = $firstLine("Einstandskurs / Einstandswert");
+	costPair = $costText == null ? [] : $costText.split(" / ");
+	costPrice = $costText == null ? $none : $costPair[0].bankAmount();
+	costValue = $costText == null ? $none : $costPair[1].bankAmount();
+	gainText = $firstLine("Gewinn / Verlust");
+	gain = $gainText == null ? $none : regex("\\s*\\(.*$").regexReplace($gainText, "").bankAmount();
+	gainPercent = $gainText == null || !$gainText.stringContains("(")
+		? null
+		: regex("^.*\\(|\\s*%\\s*\\)\\s*$").regexReplace($gainText, "").bankDecimal();
+
+	// The turnovers of the position.
+	turnoverRows = $turnovers == null ? [] : [$page
+			.bankRegion(top: $turnovers.bankBottom(), bottom: $footnote == null ? null : $footnote.bankTop() - 3)]
+		.bankRoleTable({"date": [], "text": [], "quantity": [], "price": [], "value": []})["rows"]
+		// A line of the table starts with a date; anything else below it is no turnover.
+		.filter(row -> $row["date"] != null && $row["date"].bankFindDate() != null)
+		.map(row -> {
+			rowQuantity = $row.bankField("quantity").bankAmount();
+			rowPrice = $row.bankField("price").bankAmount();
+			rowTotal = $row.bankField("value").bankAmount();
+			{
+				"date": $row.bankField("date").bankDate(),
+				"type": $row.bankField("text"),
+				"quantity": $rowQuantity["amount"],
+				"quantityUnit": $rowQuantity["unit"],
+				"price": $rowPrice["amount"],
+				"priceCurrency": $rowPrice["unit"],
+				"total": $rowTotal["amount"],
+				"totalCurrency": $rowTotal["unit"]
+			}
+		});
+
+	snapshotDate = $head.bankDate();
+
+	{
+		"kind": "Holding",
+		"bank": "ING",
+		"account": {"depot": $depot},
+		"subject": $securityName,
+		"date": $snapshotDate,
+		"fields": {
+			"holder": $head.bankLines().firstElement(),
+			"snapshotAt": $head.bankFindDateTime(),
+			"depotType": $depotType,
+			"depotId": $depot,
+			"depotTotalValue": $depotTotal["amount"],
+			"isin": $security["isin"],
+			"wkn": $security["wkn"],
+			"securityName": $securityName,
+			"quantity": $quantity["amount"],
+			"quantityUnit": $quantity["unit"],
+			"oldQuantity": $oldQuantity["amount"],
+			"costPrice": $costPrice["amount"],
+			"costValue": $costValue["amount"],
+			"price": $price["amount"],
+			"priceSource": $detail("Kurs / Kurswert").bankLines().subList(1).join(" "),
+			"value": $value["amount"],
+			"gain": $gain["amount"],
+			"gainPercent": $gainPercent,
+			"turnovers": $turnoverRows
+		},
+		"snapshots": [
+			{
+				"account": {
+					"depot": $depot,
+					"isin": $security["isin"],
+					"wkn": $security["wkn"],
+					"name": $securityName
+				},
+				"snapshotDate": $snapshotDate,
+				"totalValue": $value["amount"],
+				"positions": [
+					{
+						"isin": $security["isin"],
+						"wkn": $security["wkn"],
+						"name": $securityName,
+						"quantity": $quantity["amount"],
+						"price": $price["amount"],
+						"value": $value["amount"]
+					}
+				]
+			}
+		],
+		"checks": [
+			bankCheck(
+				"amounts in EUR",
+				[$depotTotal, $costPrice, $costValue, $price, $value, $gain]
+					.filter(money -> $money["unit"] != "EUR")
+					.isEmpty(),
+				"price in " + $price["unit"] + ", value in " + $value["unit"] + ", cost in " + $costValue["unit"]
+					+ ", gain in " + $gain["unit"] + ", depot total in " + $depotTotal["unit"]
+			),
+			bankCheck("ISIN check digit", $security["isin"].bankIsinValid(), "ISIN " + $security["isin"]),
+			bankCheckNear(
+				"quantity * price = value",
+				"quantity * price", round($quantity["amount"] * $price["amount"], 2),
+				"value", $value["amount"],
+				0.01
+			),
+			// The cost price is printed rounded to three decimals.
+			$costText == null
+				? bankCheck("quantity * cost price = cost value", true, "no cost stated")
+				: bankCheckNear(
+					"quantity * cost price = cost value",
+					"quantity * cost price", round($quantity["amount"] * $costPrice["amount"], 2),
+					"cost value", $costValue["amount"],
+					round(0.01 + $quantity["amount"] * 0.0005, 2)
+				),
+			$costText == null || $gainText == null
+				? bankCheck("value - cost value = gain", true, "no cost or no gain stated")
+				: bankCheckNear(
+					"value - cost value = gain",
+					"value - cost value", round($value["amount"] - $costValue["amount"], 2),
+					"gain", $gain["amount"],
+					0.01
+				),
+			bankCheck(
+				"position value within depot total",
+				$value["amount"] <= $depotTotal["amount"],
+				"value " + $value["amount"] + ", depot total " + $depotTotal["amount"]
+			)
+		]
+	}
+}

@@ -10,7 +10,7 @@ package de.haumacher.scriniarius.pages;
  * This is no {@link java.io.IOException}, since PDFBox goes on after some of these.
  * </p>
  */
-final class OutOfTime extends RuntimeException {
+public final class OutOfTime extends RuntimeException {
 
 	private OutOfTime() {
 		super("The page takes too long.");
@@ -22,7 +22,7 @@ final class OutOfTime extends RuntimeException {
 	 * @param deadline
 	 *        By {@link System#nanoTime()}.
 	 */
-	static void check(long deadline) {
+	public static void check(long deadline) {
 		if (System.nanoTime() - deadline > 0 || Thread.currentThread().isInterrupted()) {
 			throw new OutOfTime();
 		}

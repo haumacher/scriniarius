@@ -1,0 +1,151 @@
+/*
+ * Parser for the document type "ING:Depotbewertung": the valuation of a depot exported from the web
+ * banking of ING-DiBa (CSV, file name "Depotbewertung_<depot>_<date>.csv").
+ *
+ * The result is a snapshot of the depot at the day of the export with all positions, and - other
+ * than the annual statement - with what each position cost as the bank knows it ("Einstandswert" ->
+ * "costValue"). Taken over as opening balance, that cost is the cost basis of the gains.
+ *
+ * Layout: the line "Depotbewertung vom <date> <time>", the holders ("Kunde"), "Depotnummer", and the
+ * table: "ISIN", "Wertpapiername", "Stück/Nominale", "Einheitskennzeichen", "Einstandskurs",
+ * "Einstandswert", "Schlusskurs", "Schlusskursdatum", "Handelsplatz", "Kurswert", "Gewinn/Verlust",
+ * "Gewinn/Verlust (%)"; the column behind an amount is its currency ("Währung"). The last line has
+ * no ISIN and the total ("Depot-Gesamtwert"). What the bank does not know is "n.a.".
+ *
+ * Reading rules:
+ *  - Read by column names; only ISIN, name, quantity and market value are required. Charset and
+ *    separator are found out from the file.
+ *  - Market values and costs must be in EUR ("amounts in EUR"); a price in another currency is a
+ *    field only.
+ *  - "quantity * price = value" is compared for positions counted in pieces with a price in EUR.
+ *    "cost" compares quantity * cost price (printed with two decimals) with the cost, "gain" the
+ *    market value minus the cost with the stated gain.
+ *  - A line without ISIN that is not the total fails "all lines read".
+ *  - The second holder stands on a line without label and is not read.
+ *
+ * Result structure and functions: see ../README.md.
+ */
+doc -> {
+	columns = ["ISIN", "Wertpapiername", "Stück/Nominale", "Kurswert"];
+	layout = $doc.bankCsvDetect({"valuation": $columns}, [";", "\t", ","], "ISO-8859-15");
+	head = $layout["csv"].bankCsvFields($columns);
+	rows = $layout["csv"].bankCsvTable($columns);
+
+	// The line "Depotbewertung vom 01.02.2030 16:30:00" is split at its first colon.
+	titleKeys = $head.keySet().toList().filter(key -> $key.stringStartsWith("Depotbewertung"));
+	titleKey = bankRequire($titleKeys, "the line 'Depotbewertung vom <date>'").firstElement();
+	title = concat([$titleKey], $head[$titleKey]).join(":");
+	snapshotDate = $title.bankDate();
+	depot = bankRequire($head["Depotnummer"], "the number of the depot (label 'Depotnummer')").firstElement();
+
+	numberOf = text -> $text == null || regex("[0-9]").regexSearch($text).isEmpty()
+		? null
+		: regex("[^0-9.,+-]").regexReplace($text, "").bankDecimal();
+	// The currency of an amount: the column behind it.
+	names = $rows.isEmpty() ? [] : $rows.firstElement().keySet().toList();
+	currencyOf = row -> column -> {
+		index = $names.elementIndex($column);
+		next = $index < 0 || $index + 1 >= $names.size() ? "" : $names[$index + 1];
+		$next.stringStartsWith("Währung") ? $row[$next] : "EUR"
+	};
+	isTotal = row -> !$row.values().toList().filter(cell -> $cell.toLowerCase().stringContains("gesamtwert")).isEmpty();
+
+	securityRows = $rows.filter(row -> $row["ISIN"] != "");
+	totalRows = $rows.filter(row -> $row["ISIN"] == "" && $isTotal($row));
+	unread = $rows.size() - $securityRows.size() - $totalRows.size();
+	total = $totalRows.isEmpty() ? null : $numberOf($totalRows.firstElement()["Kurswert"]);
+
+	positions = $securityRows.map(row -> {
+		"isin": $row["ISIN"],
+		"name": $row["Wertpapiername"],
+		"quantity": $row["Stück/Nominale"].bankDecimal(),
+		"quantityUnit": $row["Einheitskennzeichen"],
+		"costPrice": $numberOf($row["Einstandskurs"]),
+		"costValue": $numberOf($row["Einstandswert"]),
+		"costCurrency": $currencyOf($row, "Einstandswert"),
+		"price": $numberOf($row["Schlusskurs"]),
+		"priceCurrency": $currencyOf($row, "Schlusskurs"),
+		"priceDate": $row["Schlusskursdatum"],
+		"tradingVenue": $row["Handelsplatz"],
+		"value": $numberOf($row["Kurswert"]),
+		"valueCurrency": $currencyOf($row, "Kurswert"),
+		"gain": $numberOf($row["Gewinn/Verlust"]),
+		"gainPercent": $numberOf($row["Gewinn/Verlust (%)"])
+	});
+	inPieces = position -> $position["quantityUnit"] == null || $position["quantityUnit"].stringStartsWith("St");
+	priceInEur = position -> $position["priceCurrency"] == "EUR" && $inPieces($position) ? $position["price"] : null;
+	foreign = $positions.filter(position -> ($position["value"] != null && $position["valueCurrency"] != "EUR")
+		|| ($position["costValue"] != null && $position["costCurrency"] != "EUR"));
+	// The positions whose difference exceeds their tolerance, as text.
+	exceeding = difference -> tolerance -> $positions
+		.filter(position -> {
+			value = $difference($position);
+			$value != null && ($value > $tolerance($position) + 0.000001 || -$value > $tolerance($position) + 0.000001)
+		})
+		.map(position -> $position["isin"] + " (" + round($difference($position), 2) + ")");
+	wrongValues = $exceeding(
+		position -> $priceInEur($position) == null || $position["value"] == null
+			? null
+			: $position["quantity"] * $position["price"] - $position["value"],
+		// The price has up to three decimals.
+		position -> 0.01 + $position["quantity"] * 0.0005);
+	wrongCosts = $exceeding(
+		position -> !$inPieces($position) || $position["costPrice"] == null || $position["costValue"] == null
+			? null
+			: $position["quantity"] * $position["costPrice"] - $position["costValue"],
+		position -> 0.01 + $position["quantity"] * 0.005);
+	wrongGains = $exceeding(
+		position -> $position["gain"] == null || $position["costValue"] == null || $position["value"] == null
+			? null
+			: $position["value"] - $position["costValue"] - $position["gain"],
+		position -> 0.01);
+	invalidIsins = $positions.filter(position -> !$position["isin"].bankIsinValid());
+	listed = list -> $list.isEmpty() ? "no difference" : "differing: " + $list.join(", ");
+
+	{
+		"kind": "DepotValuation",
+		"bank": "ING",
+		"account": {"depot": $depot},
+		"date": $snapshotDate,
+		"fields": {
+			"valuationAt": $title.bankFindDateTime(),
+			"depotId": $depot,
+			"depotHolders": $head["Kunde"],
+			"totalValue": $total,
+			"positions": $positions
+		},
+		"snapshots": [
+			{
+				"account": {"depot": $depot},
+				"snapshotDate": $snapshotDate,
+				"totalValue": $total,
+				"positions": $positions.map(position -> {
+					"isin": $position["isin"],
+					"name": $position["name"],
+					"quantity": $position["quantity"],
+					"price": $priceInEur($position),
+					"value": $position["value"],
+					"costValue": $position["costValue"]
+				})
+			}
+		],
+		"checks": [
+			bankCheck("amounts in EUR", $foreign.isEmpty(),
+				$foreign.isEmpty() ? "all values in EUR" : "in another currency: " + $foreign.map(position -> $position["isin"]).join(", ")),
+			bankCheck("ISIN check digits", $invalidIsins.isEmpty(),
+				$invalidIsins.isEmpty()
+					? $positions.size() + " ISIN(s) valid"
+					: "invalid: " + $invalidIsins.map(position -> $position["isin"]).join(", ")),
+			bankCheck("all lines read", $unread == 0, $unread + " line(s) without ISIN that are not the total"),
+			bankCheck("quantity * price = value", $wrongValues.isEmpty(), $listed($wrongValues)),
+			bankCheck("cost", $wrongCosts.isEmpty(), $listed($wrongCosts)),
+			bankCheck("gain", $wrongGains.isEmpty(), $listed($wrongGains)),
+			$total == null
+				? bankCheck("sum of position values = total value", true, "no total stated")
+				: bankCheckNear("sum of position values = total value",
+					"sum of position values",
+					$positions.isEmpty() ? 0 : round($positions.map(position -> $position["value"] == null ? 0 : $position["value"]).sum(), 2),
+					"total value", $total, 0.01)
+		]
+	}
+}

@@ -1,0 +1,79 @@
+/*
+ * Parser for the document type "ING:Orderstreichung": the confirmation of ING-DiBa that an order was
+ * deleted before it was executed ("Order Streichung - Kauf", file name "Loeschungsmitteilung").
+ *
+ * Nothing moved, so the result has no transaction and no snapshot: the document is filed at its
+ * depot with the data of the order as fields, and nothing is booked.
+ *
+ * Layout: the depot header on the upper right, the title ("Order Streichung - <order type>"), one
+ * field per line ("Bestätigung für Auftragsnr.", "Datum"), the sentence that the order was deleted,
+ * and the order ("ISIN (WKN)", "Wertpapierbezeichnung" on several lines, "Nominale", "Limit",
+ * "Gültig bis", "Handelsplatz"). Everything but number, ISIN and quantity is optional.
+ *
+ * The check "order was deleted" fails if the letter does not say so: a confirmation of something
+ * else (an order that was accepted, changed or partly executed) is no document of this kind.
+ *
+ * Result structure and functions: see ../README.md.
+ */
+doc -> {
+	fieldOf = fields -> labels -> $labels.map(label -> $fields[$label]).filter(value -> $value != null).firstElement();
+	unitAmount = text -> $text == null || $text.trim() == ""
+		? null
+		: (regex("^[+-]?\\s*[0-9]").regexSearch($text.trim()).isEmpty() ? $text.bankQuantity() : $text.bankAmount());
+
+	page = $doc.bankPage(0);
+	title = $page.bankRegion().bankLabel(["Order Streichung", "Orderstreichung", "Order Löschung", "Orderlöschung"]);
+	holder = $page.bankRegion(bottom: $title.bankTop()).bankLabel(["Depotinhaber"]);
+	header = $page
+		.bankRegion(left: $holder.bankLeft() - 5, top: $holder.bankTop() - 5, bottom: $title.bankTop() - 10)
+		.bankText()
+		.bankFields(["Depotinhaber:", "Depotinhaber", "Direkt-Depot Nr.:", "Direkt-Depot Nr.", "Datum:", "Datum",
+			"Seite:", "Seite"], ["Depotinhaber:", "Depotinhaber"]);
+	depot = bankRequire($fieldOf($header, ["Direkt-Depot Nr.:", "Direkt-Depot Nr."]),
+		"the number of the depot (label 'Direkt-Depot Nr.')");
+
+	text = $page.bankRegion(top: $title.bankTop() - 3).bankText();
+	lines = $text.bankLines();
+	main = $text.bankFields(["Bestätigung für Auftragsnr.", "Datum", "ISIN (WKN)", "Wertpapierbezeichnung", "Nominale",
+		"Limit", "Gültig bis", "Handelsplatz"], ["Wertpapierbezeichnung"]);
+	security = $main.bankField("ISIN (WKN)").bankIsinWkn();
+	quantity = $unitAmount($main.bankField("Nominale"));
+	// A limit may be a word ("billigst").
+	limitText = $main["Limit"];
+	limit = $limitText == null || regex("[0-9]").regexSearch($limitText).isEmpty() ? null : $unitAmount($limitText);
+	sentences = $lines.filter(line -> !regex("gelöscht|gestrichen").regexSearch($line.toLowerCase()).isEmpty());
+	orderDates = $sentences.isEmpty() ? [] : $sentences.firstElement().bankDates($header.bankField(
+		$header["Datum:"] != null ? "Datum:" : "Datum").bankDate());
+
+	{
+		"kind": "OrderCancellation",
+		"bank": "ING",
+		"account": {"depot": $depot},
+		"subject": $main["Wertpapierbezeichnung"] == null ? null : $main["Wertpapierbezeichnung"].bankLines().join(" "),
+		"date": bankRequire($fieldOf($header, ["Datum:", "Datum"]), "the date of the document (label 'Datum')").bankDate(),
+		"fields": {
+			"documentDate": bankRequire($fieldOf($header, ["Datum:", "Datum"]), "the date of the document (label 'Datum')").bankDate(),
+			"title": $lines.firstElement(),
+			"orderNumber": $main.bankField("Bestätigung für Auftragsnr."),
+			"deletedAt": $main["Datum"] == null ? null : $main["Datum"].bankDate(),
+			"orderedAt": $orderDates.isEmpty() ? null : $orderDates.firstElement(),
+			"isin": $security["isin"],
+			"wkn": $security["wkn"],
+			"securityName": $main["Wertpapierbezeichnung"] == null ? null : $main["Wertpapierbezeichnung"].bankLines().join(" "),
+			"quantity": $quantity["amount"],
+			"quantityUnit": $quantity["unit"],
+			"limitText": $limitText,
+			"limit": $limit == null ? null : $limit["amount"],
+			"limitCurrency": $limit == null ? null : $limit["unit"],
+			"validUntil": $main["Gültig bis"] == null ? null : $main["Gültig bis"].bankDate(),
+			"tradingVenue": $main["Handelsplatz"],
+			"depotId": $depot,
+			"depotHolders": bankRequire($fieldOf($header, ["Depotinhaber:", "Depotinhaber"]), "the holders of the depot").bankLines()
+		},
+		"checks": [
+			bankCheck("order was deleted", !$sentences.isEmpty(),
+				$sentences.isEmpty() ? "the document does not say that the order was deleted" : $sentences.firstElement()),
+			bankCheck("ISIN check digit", $security["isin"].bankIsinValid(), "ISIN " + $security["isin"])
+		]
+	}
+}

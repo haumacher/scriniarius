@@ -1,0 +1,339 @@
+/*
+ * Parser for the document type "ING:Wertpapierabrechnung": the settlement of a securities order
+ * of ING-DiBa. Buys ("Kauf", "Kauf aus Sparplan") and sells ("Verkauf ...") are booked; any other
+ * order type is reported by the check "order type is known" and therefore not booked.
+ *
+ * Layout: a depot header on the upper right (labels with or without colon, values right of them,
+ * the holders on several lines), next to the address block on the left. Below it the main block
+ * from the title "Wertpapierabrechnung" down to "Valuta": one field per line, the label in the left
+ * column, the value right of it (currency or unit and the right-aligned number as separate runs).
+ * The main block may continue on the following pages. Below it free text notes, which are optional;
+ * nothing of the notes or of the footer is needed to read the settlement.
+ *
+ * The script reads the main block by its labels, not by positions:
+ *  - "Nominale": "Stück <number>" for shares (also fractions), "<currency> <number>" for a bond.
+ *    "Kurs": "<currency> <number>", or "% <number>" for a bond. The check "quantity * price = gross
+ *    value" accepts the price per unit and the price in percent of the nominal value.
+ *  - "Ausführungstag" with a date, or "Ausführungstag / -zeit" with date and time.
+ *  - Every line with an amount ("<label> <currency> <number>") between "Kurswert" and the end
+ *    amount is read, whatever its label: the label decides the category of its posting (see
+ *    "categories": taxes -> "tax", accrued interest -> "interest", anything else, known or not, ->
+ *    "fee"), and the label is the memo. Lines that are sums ("Zwischensumme") are no postings. The
+ *    check "gross value + adjustments = end amount" decides whether all lines were understood.
+ *  - Signs: in a buy every line counts as printed (a discount is negative). In a sell, costs and
+ *    taxes reduce and accrued interest increases the amount, whether the document prints them
+ *    unsigned or with their sign; the reading that explains the end amount is taken.
+ *  - Foreign currency: if "Kurswert" is not in EUR, the exchange rate ("Devisenkurs",
+ *    "Umrechnungskurs", "Wechselkurs": the last number of that line, units of the foreign currency
+ *    per EUR) and, if printed, the gross value in EUR (a further line "Kurswert ..." in EUR) are
+ *    read; without such a line the gross value in EUR is the foreign one divided by the rate. The
+ *    posting of the security gets "originalAmount", "originalCurrency" and "exchangeRate". The end
+ *    amount must be in EUR: it is what is booked (check "amounts in EUR").
+ *  - The end amount is debited ("Endbetrag zu Ihren Lasten") or credited ("... Gunsten").
+ *  - The gain a sale states (optional, "statedGain" of the posting of the security): a line anywhere
+ *    from the title page on that names it ("Veräußerungsgewinn", "Veräußerungsverlust",
+ *    "Veräußerungsergebnis", "Gewinn/Verlust", "Kursgewinn", "Kursverlust") and ends with a number,
+ *    optionally followed by EUR (a line naming another currency is not read). A minus before or behind the number, or a label naming a loss
+ *    only, makes it negative. Several such lines with different amounts are not read: the document
+ *    then does not say which one is the gain of the sale. No sample of a sale was available when
+ *    this was written; the booking step only compares the value, it decides nothing.
+ *
+ * Result: one balanced transaction. What the document says about the trade is on the posting of the
+ * security: the order number as reference, the price (if in EUR), the trading venue and, where the
+ * document prints a time, the execution time. A sell has a negative amount and value there.
+ * A sale that states its gain has it there as "statedGain".
+ * "Valuta" is the value date of the posting on the settlement account: it is the day the money
+ * moves there, the date a statement of that account shows for the same movement. The security and
+ * the fees get none.
+ *
+ * Result structure and functions: see ../README.md.
+ */
+doc -> {
+	// Label of an amount line (its start, compared without case) -> category of its posting.
+	categories = {
+		"kapitalertragsteuer": "tax",
+		"kapitalertragssteuer": "tax",
+		"solidaritätszuschlag": "tax",
+		"kirchensteuer": "tax",
+		"quellensteuer": "tax",
+		"stückzinsen": "interest"
+	};
+	// Categories that increase the amount of a sell instead of reducing it.
+	incomeCategories = ["interest"];
+	// Lines with an amount that are sums of other lines, or the gross value again.
+	sumLabels = ["Zwischensumme", "Kurswert", "Ausmachender Betrag"];
+	rateLabels = ["Devisenkurs", "Umrechnungskurs", "Wechselkurs"];
+	amountLine = regex("^(.*?)\\s+([A-Z]{3})\\s+([+-]?\\s*[0-9.]+(?:,[0-9]+)?)$");
+	startsWithOne = text -> labels -> !$labels
+		.filter(label -> $text.toLowerCase().stringStartsWith($label.toLowerCase()))
+		.isEmpty();
+	// The value of the first of several labels a dictionary of fields has.
+	fieldOf = fields -> labels -> $labels.map(label -> $fields[$label]).filter(value -> $value != null).firstElement();
+
+	// The page with the title, and the depot header on it.
+	pages = $doc.bankPages();
+	titlePages = $pages.filter(page -> $page.bankFindAnchor("Wertpapierabrechnung") != null);
+	page = $titlePages.isEmpty() ? $doc.bankPage(0) : $titlePages.firstElement();
+	title = $page.bankAnchor("Wertpapierabrechnung");
+	holder = $page.bankRegion(bottom: $title.bankTop()).bankLabel(["Depotinhaber"]);
+	headerLabels = ["Depotinhaber:", "Depotinhaber", "Direkt-Depot Nr.:", "Direkt-Depot Nr.", "Depot Nr.:", "Depot Nr.",
+		"Depotnummer:", "Depotnummer", "Datum:", "Datum", "Seite:", "Seite"];
+	header = $page
+		.bankRegion(left: $holder.bankLeft() - 5, top: $holder.bankTop() - 5, bottom: $title.bankTop() - 10)
+		.bankText()
+		.bankFields($headerLabels, ["Depotinhaber:", "Depotinhaber"]);
+	depot = bankRequire(
+		$fieldOf($header, ["Direkt-Depot Nr.:", "Direkt-Depot Nr.", "Depot Nr.:", "Depot Nr.", "Depotnummer:", "Depotnummer"]),
+		"the number of the depot (label 'Direkt-Depot Nr.')");
+
+	// The main block: from the title to "Valuta", on this page or continued on the following ones.
+	titleIndex = $pages.elementIndex($page);
+	blockPages = count($titleIndex, $pages.size()).map(index -> {
+		current = $pages[$index];
+		start = $index == $titleIndex ? $title.bankTop() - 5 : 0;
+		end = $current.bankRegion(top: $start).bankFindLabel(["Valuta"]);
+		{
+			"index": $index,
+			"page": $current,
+			"end": $end,
+			"text": $current
+				.bankRegion(top: $start, bottom: $end == null ? null : $end.bankBottom() + 2)
+				.bankText()
+		}
+	});
+	endPages = $blockPages.filter(entry -> $entry["end"] != null);
+	lastPage = bankRequire($endPages, "the end of the main block (label 'Valuta')").firstElement();
+	mainText = $blockPages
+		.filter(entry -> $entry["index"] <= $lastPage["index"])
+		.map(entry -> $entry["text"])
+		.join("\n");
+	main = $mainText.bankFields([
+		"Wertpapierabrechnung", "Ordernummer", "ISIN (WKN)", "Wertpapierbezeichnung", "Nominale", "Kurs",
+		"Handelsplatz", "Ausführungstag", "Ausführungstag / -zeit", "Kurswert", "Zwischensumme",
+		"Endbetrag zu Ihren Lasten", "Endbetrag zu Ihren Gunsten", "Abrechnungs-IBAN", "Abrechnungskonto", "Valuta"
+	], ["Wertpapierbezeichnung"]);
+
+	// The notes below the main block, if there are any; down to the footer, if it is the known one.
+	valuta = $lastPage["end"];
+	footer = $lastPage["page"].bankFindAnchor("Bei", $valuta);
+	notesTop = $valuta.bankBottom() + 2;
+	notes = $notesTop + 1 >= $lastPage["page"].bankPageHeight() ? [] : $lastPage["page"]
+		.bankRegion(top: $notesTop, bottom: $footer == null ? null : max($footer.bankTop() - 5, $notesTop + 1))
+		.bankText()
+		.bankLines();
+
+	// Values.
+	orderType = $main.bankField("Wertpapierabrechnung");
+	sell = $orderType.stringStartsWith("Verkauf");
+
+	// The gain a sale states, if exactly one amount is named as such.
+	gainLine = regex("(?iu)(veräußerungsgewinn|veräußerungsverlust|veräußerungsergebnis|gewinn\\s*/\\s*-?\\s*verlust|kursgewinn|kursverlust).*?([+-])?\\s*([0-9][0-9.]*,[0-9]+)\\s*(-)?\\s*(?:EUR|€)?\\s*$");
+	otherCurrency = regex("\\b(?!EUR\\b)[A-Z]{3}\\b");
+	statedGains = !$sell ? [] : $pages.subList($titleIndex)
+		.flatMap(current -> $current.bankRegion().bankText().bankLines())
+		.filter(line -> !$gainLine.regexSearch($line).isEmpty() && $otherCurrency.regexSearch($line).isEmpty())
+		.map(line -> {
+			hit = $gainLine.regexSearch($line);
+			label = $hit.regexGroup(1).firstElement().toLowerCase();
+			sign = $hit.regexGroup(2).firstElement();
+			number = $hit.regexGroup(3).firstElement().bankDecimal();
+			negative = $sign == "-" || $hit.regexGroup(4).firstElement() == "-"
+				|| ($sign != "+" && $label.stringContains("verlust") && !$label.stringContains("gewinn"));
+			$negative ? -$number : $number
+		})
+		.toSet().toList();
+	statedGain = $statedGains.size() == 1 ? $statedGains.firstElement() : null;
+	security = $main.bankField("ISIN (WKN)").bankIsinWkn();
+	securityName = $main.bankField("Wertpapierbezeichnung").bankLines().join(" ");
+	quantity = $main.bankField("Nominale").bankQuantity();
+	price = $main.bankField("Kurs").bankQuantity();
+	execution = $main["Ausführungstag / -zeit"] != null
+		? $main["Ausführungstag / -zeit"]
+		: $main.bankField("Ausführungstag");
+	executionDate = $execution.bankDate();
+	valueDate = $main.bankField("Valuta").bankDate();
+	// The settlement account: the IBAN, or (before SEPA) the account number, completed with the bank
+	// code of the footer.
+	accountText = $main["Abrechnungs-IBAN"] != null ? $main["Abrechnungs-IBAN"] : $main["Abrechnungskonto"];
+	accountIbans = $accountText == null ? [] : $accountText.bankIbans();
+	accountNumber = $accountText == null ? "" : regex("\\D").regexReplace($accountText, "");
+	bankCodeHits = regex("(?:Bankleitzahl|BLZ)\\s*:?\\s*(\\d(?: ?\\d){7})(?! ?\\d)")
+		.regexSearch($pages.map(current -> $current.bankRegion().bankText()).join("\n"));
+	iban = $main["Abrechnungs-IBAN"] != null || $accountText == null
+		? $main.bankField("Abrechnungs-IBAN").bankIban()
+		: (!$accountIbans.isEmpty()
+			? $accountIbans.firstElement()
+			: bankGermanIban(
+				regex(" ").regexReplace(bankRequire($bankCodeHits.regexGroup(1),
+					"the bank code of the settlement account (label 'Bankleitzahl' or 'BLZ')").firstElement(), ""),
+				bankRequire($accountNumber, "the number of the settlement account (label 'Abrechnungskonto')")));
+
+	// The end amount is either debited ("Lasten") or credited ("Gunsten").
+	debit = $main["Endbetrag zu Ihren Lasten"] != null;
+	net = ($debit ? $main["Endbetrag zu Ihren Lasten"] : $main.bankField("Endbetrag zu Ihren Gunsten")).bankMoney();
+	cash = $debit ? -$net["amount"] : $net["amount"];
+
+	// The lines from the gross value to the end amount.
+	lines = $mainText.bankLines();
+	grossLines = $lines.filter(line -> $line.stringStartsWith("Kurswert"));
+	endLines = $lines.filter(line -> $line.stringStartsWith("Endbetrag"));
+	between = $grossLines.isEmpty() || $endLines.isEmpty()
+		? []
+		: $lines.subList($lines.elementIndex($grossLines.firstElement()) + 1, $lines.elementIndex($endLines.firstElement()));
+	// The first line "Kurswert" is the gross value as traded; a later one may state it in EUR.
+	original = bankRequire($grossLines, "the gross value (label 'Kurswert')").firstElement().subString(8).trim().bankMoney();
+	foreign = $original["currency"] != "EUR";
+	rateLines = $between.filter(line -> $startsWithOne($line, $rateLabels));
+	rateTexts = $rateLines.isEmpty() ? [] : regex("([0-9.]+,[0-9]+)\\s*$").regexSearch($rateLines.firstElement()).regexGroup(1);
+	rate = $rateTexts.isEmpty() ? null : $rateTexts.firstElement().bankDecimal();
+	amounts = $between
+		.filter(line -> !$startsWithOne($line, $rateLabels) && !$amountLine.regexSearch($line).isEmpty())
+		.map(line -> {
+			hit = $amountLine.regexSearch($line);
+			label = $hit.regexGroup(1).firstElement();
+			currency = $hit.regexGroup(2).firstElement();
+			printed = $hit.regexGroup(3).firstElement().bankDecimal();
+			known = $categories.keySet().toList().filter(start -> $label.toLowerCase().stringStartsWith($start));
+			{
+				"label": $label,
+				"currency": $currency,
+				"printed": $printed,
+				// In EUR: a line in the foreign currency by the exchange rate.
+				"amount": $currency == "EUR" || $rate == null ? $printed : round($printed / $rate, 2),
+				"category": $known.isEmpty() ? "fee" : $categories[$known.firstElement()],
+				"isSum": $startsWithOne($label, $sumLabels)
+			}
+		});
+	// The gross value in EUR: as printed, or the line "Kurswert ..." in EUR, or by the exchange rate.
+	grossInEur = $amounts.filter(a -> $a["isSum"] && $a["currency"] == "EUR" && $a["label"].stringStartsWith("Kurswert"));
+	gross = !$foreign
+		? $original["amount"]
+		: (!$grossInEur.isEmpty()
+			? $grossInEur.firstElement()["printed"]
+			: ($rate == null ? $original["amount"] : round($original["amount"] / $rate, 2)));
+	securityValue = $sell ? -$gross : $gross;
+	adjustments = $amounts.filter(a -> !$a["isSum"]);
+	// What the postings of the adjustments must sum up to.
+	target = -($securityValue + $cash);
+	sumOf = list -> $list.isEmpty() ? 0 : $list.map(a -> $a["amount"]).sum();
+	unsigned = $sumOf($adjustments.filter(a -> !$incomeCategories.containsElement($a["category"])))
+		- $sumOf($adjustments.filter(a -> $incomeCategories.containsElement($a["category"])));
+	near = left -> right -> $left - $right < 0.011 && $right - $left < 0.011;
+	// A sell prints its deductions with their sign, if only that explains the end amount.
+	signedSell = $sell && !$near($unsigned, $target) && $near(-$sumOf($adjustments), $target);
+	postingValue = a -> !$sell
+		? $a["amount"]
+		: ($signedSell || $incomeCategories.containsElement($a["category"]) ? -$a["amount"] : $a["amount"]);
+	adjustmentSum = $adjustments.isEmpty() ? 0 : $adjustments.map(a -> $postingValue($a)).sum();
+	percent = $price["unit"] == "%";
+	product = $quantity["amount"] * $price["amount"] / ($percent ? 100 : 1);
+	currencies = concat($net["currency"], $adjustments.map(a -> $a["currency"]), $original["currency"],
+		$percent ? [] : [$price["unit"]]).toSet().toList();
+	convertible = $net["currency"] == "EUR"
+		&& ($currencies.filter(currency -> $currency != "EUR").isEmpty() || $rate != null || !$grossInEur.isEmpty());
+
+	{
+		"kind": $sell ? "Sale" : "Purchase",
+		"bank": "ING",
+		"account": {"depot": $depot},
+		"subject": $securityName,
+		"date": bankRequire($fieldOf($header, ["Datum:", "Datum"]), "the date of the document (label 'Datum')").bankDate(),
+		"fields": {
+			"documentDate": bankRequire($fieldOf($header, ["Datum:", "Datum"]), "the date of the document (label 'Datum')").bankDate(),
+			"orderType": $orderType,
+			"orderNumber": $main.bankField("Ordernummer"),
+			"isin": $security["isin"],
+			"wkn": $security["wkn"],
+			"securityName": $securityName,
+			"quantity": $quantity["amount"],
+			"quantityUnit": $quantity["unit"],
+			"price": $price["amount"],
+			"priceCurrency": $price["unit"],
+			"tradingVenue": $main.bankField("Handelsplatz"),
+			"executionDate": $executionDate,
+			"executionTime": $execution.bankFindDateTime(),
+			"grossValue": $original["amount"],
+			"netTotal": $net["amount"],
+			"netDirection": $debit ? "Lasten" : "Gunsten",
+			"settlementIban": $iban,
+			"valueDate": $valueDate,
+			"depotId": $depot,
+			"depotHolders": bankRequire($fieldOf($header, ["Depotinhaber:", "Depotinhaber"]), "the holders of the depot").bankLines(),
+			"adjustments": $adjustments.map(a -> {"label": $a["label"], "amount": $a["printed"]}),
+			"notes": $notes
+		},
+		"transactions": [
+			{
+				"executedAt": $executionDate,
+				"kind": $sell ? "Sell" : "Buy",
+				"description": $orderType + " " + $securityName,
+				"postings": concat(
+					// The security: amount in shares (or nominal value), value in EUR; negative for a sell.
+					[{
+						"account": {
+							"depot": $depot,
+							"isin": $security["isin"],
+							"wkn": $security["wkn"],
+							"name": $securityName
+						},
+						"amount": $sell ? -$quantity["amount"] : $quantity["amount"],
+						"value": $securityValue,
+						"reference": $main.bankField("Ordernummer"),
+						"price": $price["unit"] == "EUR" ? $price["amount"] : null,
+						"tradingVenue": $main.bankField("Handelsplatz"),
+						"executionTime": $execution.bankFindDateTime(),
+						"originalAmount": $foreign ? $original["amount"] : null,
+						"originalCurrency": $foreign ? $original["currency"] : null,
+						"exchangeRate": $foreign ? $rate : null,
+						"statedGain": $statedGain
+					}],
+					// Fees, taxes and accrued interest (positive: paid) and discounts (negative).
+					$adjustments.map(a -> {
+						"account": {"category": $a["category"], "label": $a["label"]},
+						"amount": $postingValue($a),
+						"value": $postingValue($a),
+						"memo": $a["label"]
+					}),
+					// The end amount on the settlement account.
+					[{
+						"account": {"iban": $iban},
+						"amount": $cash,
+						"value": $cash,
+						"valueDate": $valueDate
+					}]
+				)
+			}
+		],
+		"checks": [
+			bankCheck(
+				"order type is known",
+				$orderType.stringStartsWith("Kauf") || $sell,
+				"order type '" + $orderType + "'"
+			),
+			bankCheck(
+				"amounts in EUR",
+				$convertible,
+				"price in " + $price["unit"] + ", gross value in " + $original["currency"]
+					+ ", end amount in " + $net["currency"]
+					+ ($foreign ? ($rate == null ? ", no exchange rate" : ", exchange rate " + $rate) : "")
+			),
+			bankCheckNear(
+				"quantity * price = gross value",
+				"quantity * price", round($product, 2),
+				"gross value", $original["amount"],
+				0.01
+			),
+			$sell
+				? bankCheckNear(
+					"gross value + adjustments = end amount",
+					"gross value - adjustments", round($gross - $adjustmentSum, 2),
+					"end amount", $net["amount"],
+					0.01)
+				: bankCheckNear(
+					"gross value + adjustments = end amount",
+					"gross value + adjustments", round($gross + $adjustmentSum, 2),
+					"end amount", $net["amount"],
+					0.01)
+		]
+	}
+}
