@@ -126,6 +126,8 @@
 		<!-- A document dropped on a dossier: that dossier, whether the document leaves the one shown, and the marks it offers. -->
 		<channel name="dropDossier"/>
 		<channel name="dropLeave"/>
+		<!-- Payments dropped on a dossier that may learn their payee. -->
+		<channel name="dropPayments"/>
 		<channel name="markSearch"/>
 		<!-- Which of the two the list beside the tree shows. -->
 		<derived-channel name="list"
@@ -426,7 +428,10 @@ $draft;
 								</with-result>
 							</execute-script>
 						</drop>
-						<!-- Payments go to the account of the dossier. One without account gets them in addition. -->
+						<!--
+							Payments go to the account of the dossier. One without account gets them in addition. If the dossier
+							can learn the payee, the dialog that asks opens. Else there is nothing to ask.
+						-->
 						<drop
 							accept="payment"
 							as="payments"
@@ -438,14 +443,47 @@ $draft;
 	scriniariusMovePaymentsRefusal(scriniariusChosen($payments, $list['displayed']), $place, $list['dossier']))]]></refuse-if>
 							<execute-script function="scriniariusChosen($payments, $list['displayed'])">
 								<with-result as="shown">
-									<confirm expr="if($place.get(`scriniarius:Dossier#account`) == null, null, scriniariusSplitsLost($shown, $list['dossier']))"/>
-									<with-transaction>
-										<commitMessage>
-											<en>Assigned payments to a dossier.</en>
-											<de>Zahlungen einer Akte zugeordnet.</de>
-										</commitMessage>
-										<execute-script function="scriniariusMovePayments($shown, $place, $list['dossier'])"/>
-									</with-transaction>
+									<if test="scriniariusPayeeQuestion($shown, $place)['text'] != null">
+										<then>
+											<execute-script function="$shown">
+												<with-result>
+													<write-channel name="dropPayments"/>
+												</with-result>
+											</execute-script>
+											<execute-script function="$place">
+												<with-result>
+													<write-channel name="dropDossier"/>
+												</with-result>
+											</execute-script>
+											<open-dialog
+												close-on-backdrop="false"
+												dialog-view="scriniarius/assign-payments.view.xml"
+											>
+												<bind
+													channel="payments"
+													to="dropPayments"
+												/>
+												<bind
+													channel="dossier"
+													to="dropDossier"
+												/>
+												<bind
+													channel="from"
+													to="dossier"
+												/>
+											</open-dialog>
+										</then>
+										<else>
+											<confirm expr="if($place.get(`scriniarius:Dossier#account`) == null, null, scriniariusSplitsLost($shown, $list['dossier']))"/>
+											<with-transaction>
+												<commitMessage>
+													<en>Assigned payments to a dossier.</en>
+													<de>Zahlungen einer Akte zugeordnet.</de>
+												</commitMessage>
+												<execute-script function="scriniariusMovePayments($shown, $place, $list['dossier'])"/>
+											</with-transaction>
+										</else>
+									</if>
 								</with-result>
 							</execute-script>
 						</drop>

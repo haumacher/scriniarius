@@ -54,6 +54,23 @@ Baum auf die Akte. *Zuordnung entfernen* macht sie wieder offen.
 Auf der Seite des Kontos, dem eine Zahlung zugeordnet ist, ändern beide Befehle nur den Teil, der dort liegt. Auf der Seite des Bankkontos
 ändern sie die ganze Zahlung. Ist sie aufgeteilt, werden Sie vorher gefragt.
 
+## Zahlungen von selbst zuordnen
+
+Ordnen Sie eine Zahlung zu, fragt Scriniarius im selben Dialog, ob Zahlungen an diesen Empfänger immer auf dieses Konto gehören.
+Mit *Ja, immer* sehen Sie, auf wie viele andere offene Zahlungen das passt. Sie werden gleich mit zugeordnet, neue später von selbst.
+
+- *Name enthält* ist der Teil des Empfängers, auf den es ankommt. Er muss als ganzes Wort vorkommen; Groß- und Kleinschreibung
+  spielt keine Rolle.
+- Ohne den Haken wird nichts gemerkt, und die Frage kommt beim nächsten Mal wieder.
+- Gemerkt wird ein [Kennzeichen](doc:dossiers#kennzeichen) der Akte. Auch Dokumente dieses Korrespondenten kommen dann dorthin.
+  Soll das nicht mehr gelten, entfernen Sie das Kennzeichen mit *Akte bearbeiten*. Zugeordnete Zahlungen bleiben, wo sie sind.
+
+Kennzeichen, die Sie selbst eintragen, wirken genauso: ein Korrespondent auf den Empfänger, eine Nummer auf den Verwendungszweck und die
+Referenzen der Bank. Passen mehrere Konten, [entscheiden Sie](doc:open-items#zahlung-ohne-zuordnung).
+
+An der Zahlung steht, warum sie dort ist, etwa *Automatisch zugeordnet: Lebensmittel, wegen Supermarkt Musterkorb*. Stimmt es nicht, ordnen
+Sie sie anders zu oder entfernen Sie die Zuordnung. Was Sie entschieden haben, ändert Scriniarius nicht mehr.
+
 ## Eine Zahlung aufteilen
 
 Oft ist eine Zahlung für mehreres: 50 € von den 80 € für die Reparaturen, 30 € für den Gartenstuhl.

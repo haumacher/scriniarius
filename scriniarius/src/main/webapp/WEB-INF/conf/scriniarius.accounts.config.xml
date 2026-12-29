@@ -22,7 +22,11 @@
 	Document#bankDocument. The balances it states are fixed points of the account: the opening balance, missing statements
 	and differences are calculated from them when the lines are read, and never booked (AccountSheet).
 
-	A transfer between two accounts whose statements are both booked is there as two open payments. Assigning one of them to
+	A payment finds its account by the marks of the dossiers, by which the filing finds the dossiers of documents, or by the
+	IBAN of another account of the area. This happens in the commit that brings the payment or changes the marks, and never
+	to a payment a person has decided about (AutomaticAssignment, PaymentMarks).
+
+	A transfer for which no statement names the IBAN of the other account is there as two open payments. Assigning one of them to
 	the account of the other makes them one payment. Assigned to something else, it gives the line of the other account back
 	as an open payment: what a bank states never goes away with an assignment (Transfers).
 -->

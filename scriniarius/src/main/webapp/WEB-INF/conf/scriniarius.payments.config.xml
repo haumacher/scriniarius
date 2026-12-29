@@ -7,6 +7,10 @@
 	changing something: the choices, the reason why something is not possible, and what the dialog "Split payment" does
 	with its rows. These are plain values until "Apply": nothing is stored before.
 
+	Who assigns payments to an account can have the application learn the payee: it adds a mark to the dossier
+	(scriniariusLearnPayee). What fits a mark is decided by de.haumacher.scriniarius.account.PaymentMarks, and assigned
+	whenever a payment comes or a mark changes (AutomaticAssignment there).
+
 	The lines of the list are read by scriniariusPaymentLines (de.haumacher.scriniarius.account.AccountFunctions).
 -->
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
@@ -394,6 +398,54 @@
     $payment.add(`scriniarius:Payment#dossiers`, $dossier),
     scriniariusAssignPayment($payment, $account, if(scriniariusIsAssignedTo($payment, $leaving), $leaving, null))));
   $payments.size();
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusLearnPayee">
+						<label>
+							<en>Always assign payments to a payee to an account</en>
+							<de>Zahlungen an einen Empfänger immer einem Konto zuordnen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Adds a mark to the dossier: the correspondent with the given name, which is created if the area has none. With that, all open payments that fit are assigned to the account of the dossier, unless a person has decided about them, and so are later ones. Documents of the correspondent belong into the dossier, too; those of the inbox follow with <code>scriniariusPlaceAll</code> in a transaction of its own. The name has to occur in the payee as whole words; <code>scriniariusPayeeQuestion</code> proposes one, <code>scriniariusPayeeEffect</code> tells how many payments it fits. Removing the mark from the dossier ends it. The answer is the mark.</p>]]></en>
+							<de><![CDATA[<p>Ergänzt die Akte um ein Kennzeichen: den Korrespondenten mit dem angegebenen Namen, der angelegt wird, wenn der Bereich keinen hat. Damit werden alle offenen Zahlungen, die passen, dem Konto der Akte zugeordnet, außer wenn eine Person über sie entschieden hat, und spätere ebenso. Auch Dokumente des Korrespondenten gehören dann in die Akte; die des Eingangs folgen mit <code>scriniariusPlaceAll</code> in einer eigenen Transaktion. Der Name muss im Empfänger als ganzes Wort vorkommen; <code>scriniariusPayeeQuestion</code> schlägt einen vor, <code>scriniariusPayeeEffect</code> sagt, auf wie viele Zahlungen er passt. Wird das Kennzeichen aus der Akte entfernt, ist es damit vorbei. Die Antwort ist das Kennzeichen.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="dossier"
+								mandatory="true"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en>The dossier with the account.</en>
+									<de>Die Akte mit dem Konto.</de>
+								</description>
+							</parameter>
+							<parameter name="text"
+								mandatory="true"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The name of the payee, without what differs from one payment to the next.</en>
+									<de>Der Name des Empfängers, ohne das, was von Zahlung zu Zahlung verschieden ist.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  if($dossier == null, throw(#('Choose an account.'@en, 'Wählen Sie ein Konto.'@de)));
+  refusal = scriniariusPayeeRefusal($text);
+  if($refusal != null, throw($refusal));
+  area = $dossier.get(`scriniarius:Dossier#area`);
+  known = scriniariusPayeeCorrespondent($area, $text);
+  correspondent = if($known != null, $known, new(`scriniarius:Correspondent`)
+    ..set(`scriniarius:Correspondent#area`, $area)
+    ..set(`scriniarius:Correspondent#name`, $text.trim()));
+  present = $dossier.get(`scriniarius:Dossier#marks`)
+    .filter(m -> $m.get(`scriniarius:Mark#number`) == null && $m.get(`scriniarius:Mark#correspondent`) == $correspondent).firstElement();
+  if($present != null, $present, {
+    mark = new(`scriniarius:Mark`, $dossier)..set(`scriniarius:Mark#correspondent`, $correspondent);
+    $dossier.add(`scriniarius:Dossier#marks`, $mark);
+    $mark;
+  });
 }]]></implementation>
 					</configured-script>
 

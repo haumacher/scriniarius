@@ -21,6 +21,11 @@
 			inputs="selected, written"
 			observed-types="scriniarius:Parser, scriniarius:Document"
 		/>
+		<derived-channel name="checks"
+			expr="if($written, scriniariusParserChecks($selected), null)"
+			inputs="selected, written"
+			observed-types="scriniarius:Parser"
+		/>
 	</channels>
 	<adaptive-detail selection="selected">
 		<home-label>
@@ -200,7 +205,20 @@
 							<field attribute="requestedAt"/>
 							<field attribute="releasedBy"/>
 							<field attribute="releasedAt"/>
-							<field attribute="checks"/>
+							<!-- The names of the checks in the language of the user. -->
+							<value-input
+								readonly="true"
+								type="tl.core:Text"
+								value="checks"
+							>
+								<label>
+									<en>Passed checks</en>
+									<de>Bestandene Prüfungen</de>
+								</label>
+								<annotations>
+									<multi-line/>
+								</annotations>
+							</value-input>
 							<field attribute="sample"/>
 						</form>
 						<!-- Nothing for somebody who may not see the document. -->

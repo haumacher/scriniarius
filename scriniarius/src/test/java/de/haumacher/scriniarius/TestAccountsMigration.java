@@ -14,9 +14,10 @@ import test.com.top_logic.basic.BasicTestCase;
 import com.top_logic.basic.sql.PooledConnection;
 
 /**
- * The migrations that create accounts and payments ({@code Accounts_and_payments.migration.xml}) and what the documents
- * of a bank state ({@code Bank_documents.migration.xml}, {@code Reading_bank_documents.migration.xml}): they make of the former model the one a new installation has, and
- * a repetition changes nothing.
+ * The migrations that create accounts and payments ({@code Accounts_and_payments.migration.xml}), what the documents
+ * of a bank state ({@code Bank_documents.migration.xml}, {@code Reading_bank_documents.migration.xml}) and how payments find
+ * their account ({@code Marks_of_payments.migration.xml}): they make of the former model the one a new installation has, and a
+ * repetition changes nothing.
  */
 public class TestAccountsMigration extends BasicTestCase {
 
@@ -86,7 +87,7 @@ public class TestAccountsMigration extends BasicTestCase {
 	}
 
 	private static void migrate(PooledConnection connection) {
-		for (String name : List.of("Accounts_and_payments", "Bank_documents", "Reading_bank_documents")) {
+		for (String name : List.of("Accounts_and_payments", "Bank_documents", "Reading_bank_documents", "Marks_of_payments")) {
 			TestKindsMigration.run(connection, migration(name).getProcessors());
 		}
 	}

@@ -64,8 +64,9 @@ Rolle. Die *Bezeichnung* ist für Sie, etwa „Zähler“.
   Dokumente mit dieser Adresse.
 - **Die unterste Akte zählt.** Ein Dokument, das zu „Haus“ und zu „Haus / Strom“ passt, kommt in „Haus / Strom“.
 - **Eine Akte ohne Kennzeichen** bekommt nur, was Sie selbst hineinlegen.
+- **Hat die Akte ein Konto,** kommen auch [passende Zahlungen](doc:accounts#zahlungen-von-selbst-zuordnen) darauf.
 
-Sie finden die Kennzeichen mit *Akte bearbeiten* im Menü *Mehr* über den Dokumenten. Wählen Sie nach einer Änderung *Alle erneut
+Sie finden die Kennzeichen mit *Akte bearbeiten* im Menü *Mehr* über den Dokumenten oder Zahlungen. Wählen Sie nach einer Änderung *Alle erneut
 ablegen*, dort, in den Unterakten und im Eingang.
 
 ## Ein Dokument in mehreren Akten

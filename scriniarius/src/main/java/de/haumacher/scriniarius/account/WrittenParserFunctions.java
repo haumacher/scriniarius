@@ -48,6 +48,19 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 	}
 
 	/**
+	 * The checks that passed when a written parser was run on the document it was written for, one in each line, in the
+	 * language of the user. What the parser calls its own checks stays as it is.
+	 *
+	 * @param parser
+	 *        The parser.
+	 */
+	@Label("Passed checks of a parser")
+	@SideEffectFree
+	public static String parserChecks(@Mandatory TLObject parser, @UsesSecurity boolean usesSecurity) {
+		return BankFunctions.isHidden(parser, usesSecurity) ? null : BankProblems.passed((String) parser.tValueByName(Parsers.CHECKS));
+	}
+
+	/**
 	 * Has the language model write a parser for a document of a bank that no parser can read.
 	 *
 	 * <p>

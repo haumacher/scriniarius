@@ -62,8 +62,9 @@ number must be written in the document; spaces, hyphens and slashes in it do not
   with that address.
 - **The lowest dossier counts.** A document that fits "House" and "House / Electricity" goes into "House / Electricity".
 - **A dossier without marks** gets only what you put into it yourself.
+- **If the dossier has an account,** [payments that fit](doc:accounts#assigning-payments-by-themselves) are assigned to it, too.
 
-You find the marks with *Edit dossier* in the menu *More* above the documents. After a change, choose *File all again* there,
+You find the marks with *Edit dossier* in the menu *More* above the documents or payments. After a change, choose *File all again* there,
 in the sub-dossiers and in the inbox.
 
 ## A document in several dossiers

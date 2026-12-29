@@ -40,8 +40,10 @@ public class BankDocumentKeeper implements TLLifecycleHandler, TLChangeHandler {
 		}
 		if (attribute.getName().equals(Payments.AREA)) {
 			BankImport.moved(document);
+			AutomaticAssignment.compareAgain((TLObject) document.tValueByName(Payments.AREA), commitActions);
 		} else if (BankRecords.isWaiting(part) && part.tValueByName(BankRecords.STATED_ACCOUNT) == null) {
 			BankImport.run(document);
+			AutomaticAssignment.compareAgain((TLObject) document.tValueByName(Payments.AREA), commitActions);
 		}
 	}
 

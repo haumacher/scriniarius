@@ -166,6 +166,54 @@
 					dialog-view="scriniarius/dossier.view.xml"
 				/>
 			</generic-command>
+			<!-- The same commands for the dossier as document-list.view.xml has. -->
+			<generic-command
+				clique="more"
+				image="css:bi bi-file-earmark-zip"
+				inputs="dossier"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Export as ZIP</en>
+					<de>Als ZIP exportieren</de>
+				</label>
+				<executability>
+					<visible-if expr="$dossier != null"/>
+				</executability>
+				<execute-script><function><![CDATA[zipArchive(
+name: $dossier.get(`scriniarius:Dossier#name`) + ".zip",
+entries: scriniariusDistinctNames($dossier.recursion(d -> $d.get(`scriniarius:Dossier#children`))
+	.map(d -> $d.get(`scriniarius:Dossier#documents`))
+	.flatten()
+	.toSet()
+	.map(d -> scriniariusShownFile($d))
+	.filter(f -> $f != null)))]]></function>
+					<with-result>
+						<download/>
+					</with-result>
+				</execute-script>
+			</generic-command>
+			<generic-command
+				clique="more"
+				image="css:bi bi-trash"
+				inputs="dossier"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Delete dossier</en>
+					<de>Akte löschen</de>
+				</label>
+				<executability>
+					<visible-if expr="$dossier != null"/>
+					<disabled-if expr="if($dossier.get(`scriniarius:Dossier#children`).isEmpty(), null, #('The dossier has sub-dossiers.'@en, 'Die Akte hat Unterakten.'@de))"/>
+				</executability>
+				<confirm expr="scriniariusDeleteQuestion($dossier)"/>
+				<delete-object/>
+				<write-channel
+					clear="true"
+					name="dossier"
+				/>
+			</generic-command>
 		</commands>
 		<display-switch>
 			<regular>

@@ -55,8 +55,39 @@ final class BankProblems {
 		Map.entry("transaction codes unique", I18NConstants.CHECK_CODES),
 		Map.entry("gross, fee and net", I18NConstants.CHECK_FEES));
 
+	/** What a check says if it passed, by what it says if it failed. */
+	private static final Map<ResKey, ResKey> PASSED = Map.ofEntries(
+		Map.entry(I18NConstants.CHECK_BALANCES, I18NConstants.PASSED_BALANCES),
+		Map.entry(I18NConstants.CHECK_CURRENCY, I18NConstants.PASSED_CURRENCY),
+		Map.entry(I18NConstants.CHECK_CONVERSION, I18NConstants.PASSED_CONVERSION),
+		Map.entry(I18NConstants.CHECK_NUMBERS, I18NConstants.PASSED_NUMBERS),
+		Map.entry(I18NConstants.CHECK_READABLE, I18NConstants.PASSED_READABLE),
+		Map.entry(I18NConstants.CHECK_IDENTIFIERS, I18NConstants.PASSED_IDENTIFIERS),
+		Map.entry(I18NConstants.CHECK_PAGES, I18NConstants.PASSED_PAGES),
+		Map.entry(I18NConstants.CHECK_PERIOD, I18NConstants.PASSED_PERIOD),
+		Map.entry(I18NConstants.CHECK_ORDER, I18NConstants.PASSED_ORDER),
+		Map.entry(I18NConstants.CHECK_CODES, I18NConstants.PASSED_CODES),
+		Map.entry(I18NConstants.CHECK_FEES, I18NConstants.PASSED_FEES));
+
 	private BankProblems() {
 		// Static utility.
+	}
+
+	/**
+	 * The names of checks that passed, one in each line, in the language of the reader. What a written parser calls its own
+	 * checks stays as it is.
+	 */
+	static String passed(String names) {
+		return names == null ? null : Stream.of(names.split("\n")).map(name -> {
+			ResKey text = passedCheck(name);
+			return text == null ? name : Resources.getInstance().getString(text);
+		}).distinct().collect(Collectors.joining("\n"));
+	}
+
+	/** What the check says if it passed, <code>null</code> for one of a written parser. */
+	static ResKey passedCheck(String name) {
+		ResKey failed = CHECKS.get(name);
+		return failed == null ? null : PASSED.get(failed);
 	}
 
 	/** The failed checks of the document. */

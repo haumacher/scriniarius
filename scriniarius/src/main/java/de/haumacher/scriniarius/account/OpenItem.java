@@ -4,6 +4,7 @@
 package de.haumacher.scriniarius.account;
 
 import java.util.Date;
+import java.util.List;
 
 import com.top_logic.model.TLObject;
 
@@ -16,6 +17,8 @@ import com.top_logic.model.TLObject;
  *        Whom or what it is about: a payee, the title of a document.
  * @param details
  *        More about it: the purpose, the reason. May be <code>null</code>.
+ * @param choices
+ *        For a payment, the dossiers with an account it belongs to by their marks, if there are several. Otherwise empty.
  * @param cents
  *        The amount in question, negative for what was spent. May be <code>null</code>.
  * @param account
@@ -23,6 +26,6 @@ import com.top_logic.model.TLObject;
  * @param document
  *        The document it comes from. May be <code>null</code>.
  */
-record OpenItem(OpenItemKind kind, TLObject object, String text, String details, Long cents, TLObject account, Date date, TLObject document) {
+record OpenItem(OpenItemKind kind, TLObject object, String text, String details, List<TLObject> choices, Long cents, TLObject account, Date date, TLObject document) {
 	// Pure data.
 }

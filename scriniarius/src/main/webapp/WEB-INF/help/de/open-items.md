@@ -19,6 +19,9 @@ Noch steht nicht fest, wofür die Zahlung ist. Drücken Sie *Konto zuordnen* ode
 Nach dem ersten Auszug sind es viele. Wählen Sie mehrere aus und ordnen Sie sie auf einmal zu. Sortieren Sie die Liste nach *Wer oder was*,
 dann stehen die Zahlungen an denselben Empfänger beieinander.
 
+Passen die [Kennzeichen](doc:dossiers#kennzeichen) mehrerer Akten, steht in der Liste zum Beispiel *Reparaturen oder Dach?*. An der Zahlung drücken Sie die
+richtige. Wie Zahlungen von selbst auf ihr Konto kommen, steht unter [Konten und Zahlungen](doc:accounts#zahlungen-von-selbst-zuordnen).
+
 ## Mögliches Doppel
 
 Eine Zeile des Auszugs kann eine Zahlung sein, die es schon gibt, und mehrere kommen infrage. Die Zeile steht neben diesen Zahlungen.

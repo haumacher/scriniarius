@@ -44,24 +44,21 @@ enum OpenItemKind {
 
 		@Override
 		void preload(PreloadContext context, List<TLObject> items) {
-			for (String attribute : List.of(Payments.POSTINGS, Payments.DATE, BankRecords.PAYEE, BankRecords.PURPOSE)) {
-				MetaElementUtil.preloadAttribute(context, items, attribute);
-			}
-			List<TLObject> postings = items.stream().flatMap(payment -> Payments.postings(payment).stream()).toList();
-			for (String attribute : List.of(Payments.ACCOUNT, Payments.AMOUNT, Payments.ASSIGNED)) {
-				MetaElementUtil.preloadAttribute(context, postings, attribute);
-			}
+			MetaElementUtil.preloadAttribute(context, items, Payments.DATE);
+			PaymentMarks.preload(context, items);
 		}
 
 		@Override
-		OpenItem describe(TLObject payment) {
+		OpenItem describe(TLObject payment, PaymentMarks marks) {
 			List<TLObject> postings = Payments.postings(payment);
 			TLObject first = postings.stream().filter(posting -> !Payments.isAssigned(posting)).findFirst().orElse(postings.isEmpty() ? null : postings.get(0));
 			TLObject account = first == null ? null : Payments.account(first);
 			String payee = (String) payment.tValueByName(BankRecords.PAYEE);
 			String purpose = (String) payment.tValueByName(BankRecords.PURPOSE);
+			// Of a payment that is split in part, the rest rarely belongs where the marks say.
+			List<TLObject> choices = Payments.assigned(payment).isEmpty() ? PaymentMarkFunctions.sorted(marks.match(payment)) : List.of();
 			// As the page of the account shows it: what was spent is negative.
-			return new OpenItem(this, payment, payee == null ? purpose : payee, payee == null ? null : purpose,
+			return new OpenItem(this, payment, payee == null ? purpose : payee, payee == null ? null : purpose, choices.size() > 1 ? choices : List.of(),
 				Long.valueOf(-Payments.open(payment)), account, (Date) payment.tValueByName(Payments.DATE), null);
 		}
 	},
@@ -80,11 +77,11 @@ enum OpenItemKind {
 		}
 
 		@Override
-		OpenItem describe(TLObject line) {
+		OpenItem describe(TLObject line, PaymentMarks marks) {
 			TLObject part = line.tContainer();
 			String payee = (String) line.tValueByName("counterparty");
 			String purpose = (String) line.tValueByName(BankRecords.PURPOSE);
-			return new OpenItem(this, line, payee == null ? purpose : payee, payee == null ? null : purpose,
+			return new OpenItem(this, line, payee == null ? purpose : payee, payee == null ? null : purpose, List.of(),
 				Long.valueOf(Cents.of(((Number) line.tValueByName(Payments.AMOUNT)).doubleValue())),
 				(TLObject) part.tValueByName(Payments.ACCOUNT), (Date) line.tValueByName(Payments.DATE), part.tContainer());
 		}
@@ -103,7 +100,7 @@ enum OpenItemKind {
 		}
 
 		@Override
-		OpenItem describe(TLObject document) {
+		OpenItem describe(TLObject document, PaymentMarks marks) {
 			TLObject part = BankRecords.part(document);
 			return ofDocument(this, document, BankProblems.text((String) part.tValueByName("problem")), (TLObject) part.tValueByName(Payments.ACCOUNT));
 		}
@@ -122,7 +119,7 @@ enum OpenItemKind {
 		}
 
 		@Override
-		OpenItem describe(TLObject document) {
+		OpenItem describe(TLObject document, PaymentMarks marks) {
 			return ofDocument(this, document, null, null);
 		}
 	};
@@ -157,13 +154,18 @@ enum OpenItemKind {
 	/** The items of the area among what {@link #find()} has found. */
 	abstract List<TLObject> ofArea(PreloadContext context, List<TLObject> found, TLObject area);
 
-	/** Loads at once what {@link #describe(TLObject)} asks for. A kind that has but a few items need not do that. */
+	/** Loads at once what {@link #describe(TLObject, PaymentMarks)} asks for. A kind that has but a few items need not do that. */
 	void preload(PreloadContext context, List<TLObject> items) {
 		// Nothing by default.
 	}
 
-	/** What the list shows of an item. */
-	abstract OpenItem describe(TLObject item);
+	/**
+	 * What the list shows of an item.
+	 *
+	 * @param marks
+	 *        The marks of the area, <code>null</code> if none of the items is a payment.
+	 */
+	abstract OpenItem describe(TLObject item, PaymentMarks marks);
 
 	private static List<TLObject> inArea(PreloadContext context, Collection<TLObject> objects, TLObject area) {
 		List<TLObject> all = List.copyOf(objects);
@@ -186,7 +188,7 @@ enum OpenItemKind {
 
 	private static OpenItem ofDocument(OpenItemKind kind, TLObject document, String details, TLObject account) {
 		Date date = (Date) document.tValueByName("documentDate");
-		return new OpenItem(kind, document, (String) document.tValueByName("name"), details, null, account,
+		return new OpenItem(kind, document, (String) document.tValueByName("name"), details, List.of(), null, account,
 			date == null ? (Date) document.tValueByName("added") : date, document);
 	}
 

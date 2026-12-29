@@ -42,7 +42,7 @@ final class Payments {
 	/** Whether a posting says what the payment is for, so that assigning the payment replaces it. */
 	static final String ASSIGNED = "assigned";
 
-	private static final String INVOICE = "invoice";
+	static final String INVOICE = "invoice";
 
 	private static final String PARENT = "parent";
 

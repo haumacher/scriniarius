@@ -7,6 +7,8 @@
 	The amount is that of the payment, without a sign. It is not an attribute: saving it changes the postings
 	(scriniariusChangePayment). To which accounts it goes is changed by the commands.
 
+	If the application has assigned it by itself, it says why. If it is open and the marks of dossiers fit, these are offered.
+
 	What a bank states about it stands below, once for each account whose documents state it, with these documents as
 	links. The amount of such a payment is that of the statement and cannot be changed here.
 -->
@@ -51,6 +53,17 @@
 		scriniariusMoney(if(scriniariusPaymentTotal($payment) < 0, -$open, $open), $payment.get(`scriniarius:Payment#postings`).firstElement().get(`scriniarius:Posting#account`).get(`scriniarius:Account#currency`))));
 }]]></expr>
 		</derived-channel>
+		<derived-channel name="because"
+			expr="scriniariusAssignedBecause($payment)"
+			inputs="payment"
+			observed-types="scriniarius:Posting, scriniarius:Payment"
+		/>
+		<!-- A payment that is split in part is completed by the dialogs. -->
+		<derived-channel name="choices"
+			expr="if($payment == null or scriniariusOpenAmount($payment) == 0 or !$payment.get(`scriniarius:Payment#postings`).filter(p -> $p.get(`scriniarius:Posting#assigned`) == true).isEmpty(), [], scriniariusPaymentDossiers($payment))"
+			inputs="payment"
+			observed-types="scriniarius:Posting, scriniarius:Payment, scriniarius:Dossier, scriniarius:Mark, scriniarius:Correspondent, scriniarius:Account"
+		/>
 	</channels>
 	<panel
 		fill="true"
@@ -163,6 +176,44 @@
 				/>
 			</generic-command>
 		</commands>
+		<visible-if
+			expr="!$choices.isEmpty()"
+			input="choices"
+		>
+			<inset>
+				<stack gap="compact">
+					<text>
+						<label>
+							<en>The marks fit. Where does it belong?</en>
+							<de>Die Kennzeichen passen. Wohin gehört sie?</de>
+						</label>
+					</text>
+					<object-list
+						element-channel="choice"
+						gap="compact"
+						inputs="choices"
+						items="$choices"
+					>
+						<item>
+							<view-ref view="scriniarius/payment-choice.view.xml">
+								<bind
+									channel="payment"
+									to="payment"
+								/>
+								<bind
+									channel="dossier"
+									to="choice"
+								/>
+								<bind
+									channel="editing"
+									to="editing"
+								/>
+							</view-ref>
+						</item>
+					</object-list>
+				</stack>
+			</inset>
+		</visible-if>
 		<form
 			editMode="editing"
 			input="payment"
@@ -264,6 +315,15 @@
 					<column attribute="amount"/>
 				</columns>
 			</attribute-table>
+			<visible-if
+				expr="$because != null"
+				input="because"
+			>
+				<text
+					input="because"
+					tone="secondary"
+				/>
+			</visible-if>
 			<visible-if
 				expr="$left != null"
 				input="left"

@@ -60,8 +60,9 @@ states, unchanged.
 
 ## Transfers between your own accounts
 
-If you transfer money from the current account to the savings account, the amount is on the statements of both. At first, these are two open
-payments. Assign one of them to the other account, and they become one.
+If you transfer money from the current account to the savings account, the amount is on the statements of both. If one of the
+statements names the IBAN of the other account, they become one payment by themselves. Otherwise these are two open payments at first. Assign one
+of them to the other account, and they become one.
 
 ## Deleting a statement
 

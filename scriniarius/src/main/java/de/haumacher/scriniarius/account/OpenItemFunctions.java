@@ -10,6 +10,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.top_logic.basic.config.annotation.Label;
 import com.top_logic.basic.config.annotation.Mandatory;
@@ -54,7 +56,8 @@ public class OpenItemFunctions extends TLScriptFunctions {
 	 * document that seems to be one of a bank but that no parser can read. <code>object</code> is what is open: the payment, the
 	 * line or the document. <code>what</code> names the kind in the language of the user. <code>text</code>,
 	 * <code>details</code>, <code>amount</code> (negative for what was spent), <code>currency</code>, <code>date</code>,
-	 * <code>account</code> and <code>document</code> tell more, as far as it is known.
+	 * <code>account</code> and <code>document</code> tell more, as far as it is known. If the marks of several dossiers fit a
+	 * payment, these are its <code>choices</code>, and <code>details</code> names them.
 	 * </p>
 	 *
 	 * <p>
@@ -73,13 +76,21 @@ public class OpenItemFunctions extends TLScriptFunctions {
 		Map<OpenItemKind, List<TLObject>> byKind = new LinkedHashMap<>();
 		found(area).forEach((object, kind) -> byKind.computeIfAbsent(kind, key -> new ArrayList<>()).add(object));
 		List<OpenItem> items = new ArrayList<>();
+		PaymentMarks marks = byKind.containsKey(OpenItemKind.PAYMENT) ? PaymentMarks.of(area) : null;
 		try (PreloadContext context = new PreloadContext()) {
 			byKind.forEach((kind, objects) -> {
 				kind.preload(context, objects);
-				objects.forEach(object -> items.add(kind.describe(object)));
+				objects.forEach(object -> items.add(kind.describe(object, marks)));
 			});
 		}
 		return items.stream().sorted(NEWEST_FIRST).map(OpenItemFunctions::toMap).toList();
+	}
+
+	/** "Repairs or Roof?" */
+	private static String which(List<TLObject> dossiers) {
+		List<String> names = dossiers.stream().map(MetaLabelProvider.INSTANCE::getLabel).toList();
+		return Resources.getInstance().getString(I18NConstants.WHICH_ACCOUNT__SOME_LAST.fill(
+			String.join(", ", names.subList(0, names.size() - 1)), names.get(names.size() - 1)));
 	}
 
 	private static Map<String, Object> toMap(OpenItem item) {
@@ -89,7 +100,9 @@ public class OpenItemFunctions extends TLScriptFunctions {
 		result.put("what", Resources.getInstance().getString(item.kind().label()));
 		// A payment may have neither payee nor purpose.
 		result.put("text", item.text() == null ? MetaLabelProvider.INSTANCE.getLabel(item.object()) : item.text());
-		result.put("details", item.details());
+		result.put("details", item.choices().isEmpty() ? item.details()
+			: Stream.of(which(item.choices()), item.details()).filter(text -> text != null).collect(Collectors.joining(" \u00b7 ")));
+		result.put("choices", item.choices());
 		result.put("amount", item.cents() == null ? null : Double.valueOf(Cents.toAmount(item.cents().longValue())));
 		result.put("currency", item.account() == null ? null : item.account().tValueByName(Payments.CURRENCY));
 		result.put("date", item.date());

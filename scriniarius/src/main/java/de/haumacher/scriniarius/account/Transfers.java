@@ -63,6 +63,8 @@ final class Transfers {
 		TLObject payment = BankRecords.create("Payment", null);
 		payment.tUpdateByName(Payments.AREA, former.tValueByName(Payments.AREA));
 		payment.tUpdateByName(BankRecords.FROM_DOCUMENT, Boolean.TRUE);
+		// Who has taken it out does not want to have it assigned there again.
+		payment.tUpdateByName(AutomaticAssignment.DECIDED, Boolean.TRUE);
 		BankRecords.update(posting, Payments.ASSIGNED, Boolean.FALSE);
 		payment.tUpdateByName(Payments.POSTINGS, List.of(posting));
 		BankValues.takeOver(payment, posting, former.tValueByName(Payments.DATE));
@@ -129,8 +131,10 @@ final class Transfers {
 	 *        Whether to refuse the change if it is not clear which one is the other half. Otherwise, nothing is joined then.
 	 * @param commit
 	 *        The commit that calls the handler, see {@link Candidates}.
+	 * @return Whether that was clear for each account.
 	 */
-	static void join(TLObject payment, boolean mayRefuse, CommitActions commit) {
+	static boolean join(TLObject payment, boolean mayRefuse, CommitActions commit) {
+		boolean isClear = true;
 		for (TLObject assigned : Payments.assigned(payment)) {
 			TLObject account = Payments.account(assigned);
 			if (!isNew(assigned)) {
@@ -145,11 +149,16 @@ final class Transfers {
 			int decision = HandMatching.assign(entries(made), entries(halves))[made.indexOf(assigned)];
 			if (decision >= 0) {
 				join(payment, assigned, halves.get(decision));
-			} else if (decision == LineMatching.UNDECIDED && mayRefuse) {
+			} else if (decision == LineMatching.UNDECIDED) {
+				if (!mayRefuse) {
+					isClear = false;
+					continue;
+				}
 				throw new TopLogicException(I18NConstants.ERROR_WHICH_HALF__ACCOUNT_PAYMENT_CHOICES_FROM.fill(account, payment,
 					halves.stream().map(Transfers::describe).collect(Collectors.joining(", ")), origin(payment)));
 			}
 		}
+		return isClear;
 	}
 
 	/**

@@ -33,4 +33,14 @@ public class TestBankProblems extends TestCase {
 		assertEquals("Checks without a text.", Set.of(), names);
 	}
 
+	/** Each check a parser may name has a text for having passed, too, unless it can only fail. */
+	public void testPassedChecks() {
+		for (String name : BankProblems.CHECKS.keySet()) {
+			assertEquals(name, name.equals(Parsers.KIND_CHECK), BankProblems.passedCheck(name) == null);
+		}
+		assertNull("What a parser calls its own check stays.", BankProblems.passedCheck("sum of the tips"));
+		assertEquals("sum of the tips\nand another", BankProblems.passed("sum of the tips\nand another"));
+		assertNull(BankProblems.passed(null));
+	}
+
 }

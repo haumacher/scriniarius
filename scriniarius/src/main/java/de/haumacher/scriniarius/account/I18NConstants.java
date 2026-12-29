@@ -410,6 +410,126 @@ public class I18NConstants extends I18NConstantsBase {
 	 */
 	public static ResKey NO_PARSER_ERROR;
 
+	/**
+	 * @en Automatically assigned: {0}, because of {1}
+	 * @de Automatisch zugeordnet: {0}, wegen {1}
+	 */
+	public static ResKey2 ASSIGNED_BY_ITSELF__ACCOUNT_REASON;
+
+	/**
+	 * @en Such payments cannot always be assigned here: none of the marks of the dossier "{0}" above it fits them.
+	 * @de Solche Zahlungen lassen sich hier nicht immer zuordnen: Keines der Kennzeichen der Akte „{0}“ darüber passt auf sie.
+	 */
+	public static ResKey1 PAYEE_BLOCKED__DOSSIER;
+
+	/**
+	 * @en Enter at least three letters.
+	 * @de Geben Sie mindestens drei Buchstaben ein.
+	 */
+	public static ResKey ERROR_PAYEE_TOO_SHORT;
+
+	/**
+	 * @en "{0}" does not occur as whole words in "{1}".
+	 * @de „{0}“ kommt in „{1}“ nicht als ganzes Wort vor.
+	 */
+	public static ResKey2 ERROR_NOT_IN_PAYEE__TEXT_PAYEE;
+
+	/**
+	 * @en Fits no other open payment.
+	 * @de Passt auf keine weitere offene Zahlung.
+	 */
+	public static ResKey PAYEE_FITS_NONE;
+
+	/**
+	 * @en Fits 1 other open payment.
+	 * @de Passt auf 1 weitere offene Zahlung.
+	 */
+	public static ResKey PAYEE_FITS_ONE;
+
+	/**
+	 * @en Fits {0} other open payments.
+	 * @de Passt auf {0} weitere offene Zahlungen.
+	 */
+	public static ResKey1 PAYEE_FITS__NUMBER;
+
+	/**
+	 * @en {0} Staying open, since another account fits, too: {1}
+	 * @de {0} Offen bleiben, weil auch ein anderes Konto passt: {1}
+	 */
+	public static ResKey2 PAYEE_UNCLEAR__FITTING_NUMBER;
+
+	/**
+	 * @en {0} or {1}?
+	 * @de {0} oder {1}?
+	 */
+	public static ResKey2 WHICH_ACCOUNT__SOME_LAST;
+
+	/**
+	 * @en The balances follow from the lines
+	 * @de Die Salden ergeben sich aus den Zeilen
+	 */
+	public static ResKey PASSED_BALANCES;
+
+	/**
+	 * @en All amounts are in EUR
+	 * @de Alle Beträge sind in EUR
+	 */
+	public static ResKey PASSED_CURRENCY;
+
+	/**
+	 * @en Payments in another currency are converted into EUR
+	 * @de Zahlungen in anderer Währung sind in EUR umgerechnet
+	 */
+	public static ResKey PASSED_CONVERSION;
+
+	/**
+	 * @en The amounts read are in the document
+	 * @de Die gelesenen Beträge stehen im Dokument
+	 */
+	public static ResKey PASSED_NUMBERS;
+
+	/**
+	 * @en The amounts of all lines can be read
+	 * @de Die Beträge aller Zeilen sind lesbar
+	 */
+	public static ResKey PASSED_READABLE;
+
+	/**
+	 * @en The check digits of the numbers of accounts and securities are right
+	 * @de Die Prüfziffern der Konto- und Wertpapiernummern stimmen
+	 */
+	public static ResKey PASSED_IDENTIFIERS;
+
+	/**
+	 * @en All pages are there
+	 * @de Alle Seiten sind vorhanden
+	 */
+	public static ResKey PASSED_PAGES;
+
+	/**
+	 * @en All lines are within the time the document covers
+	 * @de Alle Zeilen liegen im Zeitraum des Dokuments
+	 */
+	public static ResKey PASSED_PERIOD;
+
+	/**
+	 * @en The lines are in the order of their days
+	 * @de Die Zeilen stehen in der Reihenfolge ihrer Tage
+	 */
+	public static ResKey PASSED_ORDER;
+
+	/**
+	 * @en Each line has a transaction code of its own
+	 * @de Jede Zeile hat einen eigenen Transaktionscode
+	 */
+	public static ResKey PASSED_CODES;
+
+	/**
+	 * @en Gross amount, fee and net amount fit together
+	 * @de Brutto, Entgelt und Netto passen zusammen
+	 */
+	public static ResKey PASSED_FEES;
+
 	static {
 		initConstants(I18NConstants.class);
 	}

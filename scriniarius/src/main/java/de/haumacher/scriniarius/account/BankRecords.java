@@ -61,6 +61,8 @@ final class BankRecords {
 
 	static final String PURPOSE = "purpose";
 
+	static final String COUNTERPARTY_ACCOUNT = "counterpartyAccount";
+
 	static final String BOOKING_DATE = "bookingDate";
 
 	static final String VALUE_DATE = "valueDate";

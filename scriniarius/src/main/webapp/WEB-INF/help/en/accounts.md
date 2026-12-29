@@ -54,6 +54,22 @@ tree instead. *Remove assignment* makes them open again.
 On the page of the account a payment is assigned to, both commands change only the part that is on it. On the page of the bank account,
 they change the whole payment. If it is split, you are asked first.
 
+## Assigning payments by themselves
+
+When you assign a payment, Scriniarius asks in the same dialog whether payments to this payee always belong to this account. With
+*Yes, always* you see how many other open payments that fits. They are assigned at once, and new ones by themselves later.
+
+- *Name contains* is the part of the payee that matters. It has to occur as whole words, in capitals or not.
+- Without the check mark nothing is remembered, and the question comes again the next time.
+- What is remembered is a [mark](doc:dossiers#marks) of the dossier. Documents of this correspondent are filed there, too. To
+  end it, remove the mark with *Edit dossier*. Payments that are assigned stay where they are.
+
+Marks you enter yourself work the same way: a correspondent fits the payee, a number the purpose and the references of the bank. If several
+accounts fit, [you decide](doc:open-items#payment-without-assignment).
+
+The payment tells why it is there, such as *Automatically assigned: Groceries, because of Example Market*. If that is wrong, assign it to another
+account or remove the assignment. What you have decided, Scriniarius does not change again.
+
 ## Splitting a payment
 
 One payment is often for several things: 50 € of the 80 € for the repairs, 30 € for the garden chair.

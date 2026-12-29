@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- A dossier whose marks fit the open payment in the "payment" channel: one click assigns it to its account. -->
+<view>
+	<channels>
+		<channel name="payment"/>
+		<channel name="dossier"/>
+		<channel name="editing"/>
+	</channels>
+	<stack direction="row">
+		<button>
+			<action class="com.top_logic.layout.view.command.GenericViewCommand"
+				image="css:bi bi-folder-check"
+				inputs="payment, dossier, editing"
+			>
+				<label>
+					<en>Assign</en>
+					<de>Zuordnen</de>
+				</label>
+				<label-expr>$dossier.get(`scriniarius:Dossier#path`)</label-expr>
+				<executability>
+					<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+					<disabled-if expr="if($payment == null or $dossier == null, null, scriniariusMovePaymentsRefusal([$payment], $dossier, null))"/>
+				</executability>
+				<with-transaction>
+					<commitMessage>
+						<en>Assigned a payment to an account.</en>
+						<de>Zahlung einem Konto zugeordnet.</de>
+					</commitMessage>
+					<execute-script function="scriniariusMovePayments([$payment], $dossier, null)"/>
+				</with-transaction>
+			</action>
+		</button>
+	</stack>
+</view>

@@ -19,6 +19,9 @@ It is not known yet what the payment is for. Press *Assign to an account* or [*S
 After the first statement, there are many. Select several and assign them at once. Sort the list by *Who or what*, and the payments to the
 same payee are next to each other.
 
+If the [marks](doc:dossiers#marks) of several dossiers fit, the list says, for example, *Repairs or Roof?*. Press the right one at the
+payment. How payments get to their account by themselves is described in [Accounts and payments](doc:accounts#assigning-payments-by-themselves).
+
 ## Possible duplicate
 
 A line of the statement may be a payment that is there already, and there are several it may be. The line is shown beside these payments.

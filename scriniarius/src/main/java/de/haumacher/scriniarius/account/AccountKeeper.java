@@ -4,7 +4,9 @@
 package de.haumacher.scriniarius.account;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import com.top_logic.knowledge.service.CommitActions;
 import com.top_logic.knowledge.service.event.Modification;
@@ -27,6 +29,8 @@ import com.top_logic.util.error.TopLogicException;
  * <li>The currency of an account stays once something is booked on it.</li>
  * <li>The IBAN is stored in capitals without blanks. The documents of the area that wait for it are booked in the same
  * change.</li>
+ * <li>When an account comes, gets an IBAN or goes, the open payments of the area are compared with the marks again, see
+ * {@link AutomaticAssignment}.</li>
  * </ul>
  */
 public class AccountKeeper implements TLLifecycleHandler, TLChangeHandler {
@@ -36,10 +40,10 @@ public class AccountKeeper implements TLLifecycleHandler, TLChangeHandler {
 		if (account.tContainer() == null) {
 			throw new TopLogicException(I18NConstants.ERROR_ACCOUNT_ALONE);
 		}
-		ibanChanged(account);
+		ibanChanged(account, commitActions);
 	}
 
-	private static void ibanChanged(TLObject account) {
+	private static void ibanChanged(TLObject account, CommitActions commit) {
 		BankRecords.update(account, BankRecords.IBAN, IbanCheck.normalize(account.tValueByName(BankRecords.IBAN)));
 		TLObject area = (TLObject) account.tValueByName(Payments.AREA);
 		if (area != null && account.tValueByName(BankRecords.IBAN) != null) {
@@ -47,6 +51,7 @@ public class AccountKeeper implements TLLifecycleHandler, TLChangeHandler {
 			area.tTouch();
 		}
 		BankImport.bookWaiting(account);
+		AutomaticAssignment.compareAgain(area, commit);
 	}
 
 	/** A line of a document that is lost with its posting. */
@@ -71,9 +76,11 @@ public class AccountKeeper implements TLLifecycleHandler, TLChangeHandler {
 		}
 		List<TLObject> payments;
 		List<Line> lines = new ArrayList<>();
+		Set<TLObject> assigned = new HashSet<>();
 		try (PreloadContext context = new PreloadContext()) {
 			BankRecords.preloadSources(context, postings);
 			payments = postings.stream().map(TLObject::tContainer).filter(x -> x != null).distinct().toList();
+			payments.stream().filter(payment -> !Payments.assigned(payment).isEmpty()).forEach(assigned::add);
 			for (TLObject posting : postings) {
 				if (posting.tContainer() != null) {
 					BankRecords.sources(posting).forEach(source -> lines.add(new Line(posting.tContainer(), BankRecords.document(source),
@@ -83,6 +90,7 @@ public class AccountKeeper implements TLLifecycleHandler, TLChangeHandler {
 		}
 		return () -> {
 			payments.stream().filter(TLObject::tValid).forEach(Payments::settle);
+			payments.stream().filter(TLObject::tValid).forEach(payment -> AutomaticAssignment.accountLost(payment, assigned.contains(payment)));
 			lines.forEach(Line::remember);
 			documents.stream().filter(TLObject::tValid).forEach(BankImport::accountLost);
 		};
@@ -95,9 +103,13 @@ public class AccountKeeper implements TLLifecycleHandler, TLChangeHandler {
 				throw new TopLogicException(I18NConstants.ERROR_CURRENCY_FIXED__ACCOUNT.fill(object));
 			}
 		} else if (attribute.getName().equals(BankRecords.IBAN)) {
-			ibanChanged(object);
-		} else if (oldValue instanceof TLObject account && account.tValid() && account.tContainer() == null) {
-			account.tDelete();
+			ibanChanged(object, commitActions);
+		} else if (oldValue instanceof TLObject account) {
+			if (account.tValid() && account.tContainer() == null) {
+				account.tDelete();
+			}
+			// Another one that fits a payment, too, may be the only one now.
+			AutomaticAssignment.compareAgain((TLObject) object.tValueByName(Payments.AREA), commitActions);
 		}
 	}
 

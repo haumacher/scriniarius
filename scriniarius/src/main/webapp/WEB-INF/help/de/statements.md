@@ -59,8 +59,9 @@ was die Bank angibt.
 
 ## Überträge zwischen eigenen Konten
 
-Überweisen Sie vom Girokonto auf das Sparkonto, steht der Betrag auf den Auszügen beider Konten. Zuerst sind das zwei offene Zahlungen. Ordnen
-Sie eine von ihnen dem anderen Konto zu, dann werden sie zu einer.
+Überweisen Sie vom Girokonto auf das Sparkonto, steht der Betrag auf den Auszügen beider Konten. Nennt einer der Auszüge die IBAN des anderen
+Kontos, wird daraus von selbst eine Zahlung. Sonst sind es zuerst zwei offene Zahlungen. Ordnen Sie eine von ihnen dem anderen Konto zu, dann
+werden sie zu einer.
 
 ## Einen Auszug löschen
 

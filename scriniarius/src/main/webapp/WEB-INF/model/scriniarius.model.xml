@@ -504,6 +504,9 @@
 						type="Dossier"
 					>
 						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.MarkKeeper"/>
+							</change-handlers>
 							<constraints>
 								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
 							</constraints>
@@ -552,6 +555,9 @@
 						type="Mark"
 					>
 						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.MarkKeeper"/>
+							</change-handlers>
 							<fulltext-relevant value="false"/>
 						</annotations>
 					</reference>
@@ -595,7 +601,7 @@
 
 			<!--
 				What a document has to have to belong to a dossier: a number it states, a correspondent,
-				or both.
+				or both. A payment that has it is booked on the account of the dossier (MarkKeeper, PaymentMarks).
 			-->
 			<class name="Mark">
 				<annotations>
@@ -609,12 +615,21 @@
 					<!-- As it is written on a document; spaces, hyphens and slashes in it do not matter. -->
 					<property name="number"
 						type="tl.core:String"
-					/>
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.MarkKeeper"/>
+							</change-handlers>
+						</annotations>
+					</property>
 					<reference name="correspondent"
 						kind="forwards"
 						type="Correspondent"
 					>
 						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.MarkKeeper"/>
+							</change-handlers>
 							<options>
 								<options-by-expression function="self -> { area = $self.container().get(`scriniarius:Dossier#area`); all(`scriniarius:Correspondent`).filter(x -> $area == null || $x.get(`scriniarius:Correspondent#area`) == $area).sort((x -> $x.get(`scriniarius:Correspondent#name`)).comparator()); }"/>
 							</options>
@@ -723,6 +738,7 @@
 						<annotations>
 							<change-handlers>
 								<handler class="de.haumacher.scriniarius.area.OtherNames"/>
+								<handler class="de.haumacher.scriniarius.account.MarkKeeper"/>
 							</change-handlers>
 							<constraints>
 								<constraint class="de.haumacher.scriniarius.area.OtherNames"/>
@@ -738,6 +754,7 @@
 						<annotations>
 							<change-handlers>
 								<handler class="de.haumacher.scriniarius.area.OtherNames"/>
+								<handler class="de.haumacher.scriniarius.account.MarkKeeper"/>
 							</change-handlers>
 							<constraints>
 								<constraint class="de.haumacher.scriniarius.area.OtherNames"/>
@@ -1572,10 +1589,22 @@
 					<!-- Who was paid, or who has paid. -->
 					<property name="payee"
 						type="tl.core:String"
-					/>
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+							</change-handlers>
+						</annotations>
+					</property>
 					<property name="purpose"
 						type="tl.core:String"
-					/>
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+							</change-handlers>
+						</annotations>
+					</property>
 					<property name="notes"
 						type="tl.core:Text"
 					/>
@@ -1651,6 +1680,26 @@
 							</options>
 						</annotations>
 					</reference>
+					<!--
+						By what the application has assigned it by itself, e.g. the name of a correspondent (PaymentMarks). A text, since the
+						mark may be gone. Empty if a person has assigned it.
+					-->
+					<property name="assignedBecause"
+						type="tl.core:String"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- Whether a person has assigned it, split it or taken back its assignment. The application does not assign it by itself then. -->
+					<property name="decided"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
 					<!-- Whether a document of a bank has brought it. Then it goes when no document states it any more. -->
 					<property name="fromDocument"
 						type="tl.core:Boolean"
