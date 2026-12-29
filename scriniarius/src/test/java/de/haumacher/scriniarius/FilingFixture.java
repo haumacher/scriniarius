@@ -312,7 +312,7 @@ final class FilingFixture {
 		}
 	}
 
-	private static QueryExecutor compile(String script) {
+	static QueryExecutor compile(String script) {
 		try {
 			return QueryExecutor.compile(ExprFormat.INSTANCE.getValue("script", script));
 		} catch (ConfigurationException ex) {

@@ -54,8 +54,18 @@ final class BankValues {
 	/** The values of a new posting and its payment. */
 	static void initialize(TLObject payment, TLObject posting, BankLine line) {
 		merge(posting, line, true);
+		takeOver(payment, posting, Days.stored(line.day()));
+	}
+
+	/**
+	 * Gives a new payment what the bank states about its posting.
+	 *
+	 * @param date
+	 *        The date if the bank states none.
+	 */
+	static void takeOver(TLObject payment, TLObject posting, Object date) {
 		Taken taken = taken(posting);
-		payment.tUpdateByName(Payments.DATE, Days.stored(line.day()));
+		payment.tUpdateByName(Payments.DATE, taken.date() == null ? date : taken.date());
 		payment.tUpdateByName(BankRecords.PAYEE, taken.payee());
 		payment.tUpdateByName(BankRecords.PURPOSE, taken.purpose());
 	}
@@ -69,7 +79,7 @@ final class BankValues {
 	static void add(TLObject posting, BankLine line, boolean anew) {
 		Taken before = taken(posting);
 		merge(posting, line, anew);
-		follow(posting.tContainer(), before, taken(posting));
+		follow(posting, before, taken(posting));
 	}
 
 	/**
@@ -95,7 +105,7 @@ final class BankValues {
 		}
 		ATTRIBUTES.forEach(name -> BankRecords.update(posting, name, values.get(name)));
 		if (!lines.isEmpty()) {
-			follow(posting.tContainer(), before, taken(posting));
+			follow(posting, before, taken(posting));
 		}
 	}
 
@@ -154,7 +164,12 @@ final class BankValues {
 			oneLine(posting.tValueByName("counterparty")), purpose == null ? oneLine(posting.tValueByName("bookingText")) : purpose);
 	}
 
-	private static void follow(TLObject payment, Taken before, Taken now) {
+	private static void follow(TLObject posting, Taken before, Taken now) {
+		if (Payments.isAssigned(posting)) {
+			// The payment tells what the account the money came from states.
+			return;
+		}
+		TLObject payment = posting.tContainer();
 		follow(payment, Payments.DATE, before.date(), now.date());
 		follow(payment, BankRecords.PAYEE, before.payee(), now.payee());
 		follow(payment, BankRecords.PURPOSE, before.purpose(), now.purpose());

@@ -41,6 +41,11 @@ public class AccountKeeper implements TLLifecycleHandler, TLChangeHandler {
 
 	private static void ibanChanged(TLObject account) {
 		BankRecords.update(account, BankRecords.IBAN, IbanCheck.normalize(account.tValueByName(BankRecords.IBAN)));
+		TLObject area = (TLObject) account.tValueByName(Payments.AREA);
+		if (area != null && account.tValueByName(BankRecords.IBAN) != null) {
+			// A document that is booked at the same time does not find the account, see BankImport.
+			area.tTouch();
+		}
 		BankImport.bookWaiting(account);
 	}
 

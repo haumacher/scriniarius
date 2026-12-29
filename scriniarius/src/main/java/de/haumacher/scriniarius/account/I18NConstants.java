@@ -177,6 +177,18 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey1 CHECK_FAILED__NAME;
 
 	/**
+	 * @en A document of the bank states this line of the account "{0}". Its amount and its account stay.
+	 * @de Diese Zeile des Kontos „{0}“ steht in einem Dokument der Bank. Ihr Betrag und ihr Konto bleiben.
+	 */
+	public static ResKey1 ERROR_STATED__ACCOUNT;
+
+	/**
+	 * @en It is not clear which payment on the account "{0}" is the other half of "{1}": {2}. Assign the right one of them to the account "{3}" instead, or give both the same payee and purpose.
+	 * @de Es ist nicht klar, welche Zahlung auf dem Konto „{0}“ die andere Hälfte von „{1}“ ist: {2}. Ordnen Sie stattdessen die richtige davon dem Konto „{3}“ zu, oder geben Sie beiden denselben Empfänger und Zweck.
+	 */
+	public static ResKey4 ERROR_WHICH_HALF__ACCOUNT_PAYMENT_CHOICES_FROM;
+
+	/**
 	 * @en Opening balance
 	 * @de Anfangssaldo
 	 */

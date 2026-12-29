@@ -15,7 +15,7 @@ import de.haumacher.scriniarius.account.BookingTexts.Agreement;
  *
  * <p>
  * A line and a booking of the same account and the same amount are the same if they are not too far apart
- * ({@link #MAX_DISTANCE}). A booking belongs to one line only. The nearest day wins, among those the texts that fit best.
+ * ({@link Entry#reach()}). A booking belongs to one line only. The nearest day wins, among those the texts that fit best.
  * Where that leaves a choice that makes a difference, nothing is guessed: the lines are {@link LineMatching#UNDECIDED
  * undecided}. It makes none if the lines are the same and take all the bookings, or the bookings are the same and there are
  * enough of them for all the lines.
@@ -35,10 +35,12 @@ final class HandMatching {
 	 *
 	 * @param epochDay
 	 *        The day.
+	 * @param reach
+	 *        For a booking, how many days its line may be away.
 	 * @param identity
 	 *        What is the same for two that are interchangeable.
 	 */
-	record Entry(long epochDay, String party, String purpose, String identity) {
+	record Entry(long epochDay, int reach, String party, String purpose, String identity) {
 		// Pure value.
 	}
 
@@ -85,7 +87,7 @@ final class HandMatching {
 
 	private static int rank(Entry line, Entry booking) {
 		long distance = Math.abs(line.epochDay() - booking.epochDay());
-		if (distance > MAX_DISTANCE) {
+		if (distance > booking.reach()) {
 			return -1;
 		}
 		Agreement texts = BookingTexts.compare(line.party(), line.purpose(), booking.party(), booking.purpose());

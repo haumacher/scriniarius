@@ -511,6 +511,52 @@ public class TestBankImport extends BasicTestCase {
 		assertEquals("The other statement still has it.", 1, count("Payment"));
 	}
 
+	/** A document that overlaps arrives while the account is deleted. With the new account, no line is booked twice. */
+	public void testAccountDeletedAndOverlap() {
+		TLObject document = add(_anna, _area, january());
+		TLObject rent = payment("Erika Beispiel Hausverwaltung");
+		change(_anna, "p -> to -> scriniariusAssignPayment($p, $to)", rent, _repairs);
+		change(_anna, "a -> $a.delete()", _current);
+		// It ends before the statement, so it is booked first.
+		TLObject export = add(_anna, _area, export("25.01.", "01.01.", "24.01.", "2300", SALARY, RENT));
+
+		_current = accountOf("Current account", IBAN);
+		assertEquals(List.of("booked", "booked"), List.of(state(document), state(export)));
+		assertEquals(2, count("Payment"));
+		assertEquals("assigned", stateOf(rent));
+		assertEquals(700.0, balance(_repairs));
+		assertEquals(JANUARY, lines(_current));
+	}
+
+	/** Both statements are there before the transfer is assigned: the two halves become one payment. */
+	public void testTransferAssignedLater() {
+		add(_anna, _area, statement("01.01.", "31.01.", "1000", line("10.01.", "Erika Mustermann", "Savings", "-200")));
+		change(_anna, "a -> x -> $a.set(`scriniarius:Account#iban`, $x)", _repairs, OTHER_IBAN);
+		add(_anna, _area, pdf("2233445577", "01.01.", "31.01.", "0", "200", line("11.01.", "Erika Mustermann", "Savings", "200")));
+		assertEquals(2, count("Payment"));
+
+		TLObject out = (TLObject) eval(root(), "a -> $a.referers(`scriniarius:Posting#account`).singleElement().container()", _current);
+		change(_anna, "p -> to -> scriniariusAssignPayment($p, $to)", out, _repairs);
+		assertEquals(1, count("Payment"));
+		assertEquals(200.0, balance(_repairs));
+		assertEquals("2031-01-11 Erika Mustermann 200.00 = 200.00", lines(_repairs));
+	}
+
+	/** What the bank states on the other account stays there, also if the transfer is assigned to something else. */
+	public void testTransferAssignedAgain() {
+		add(_anna, _area, statement("01.01.", "31.01.", "1000", line("10.01.", "Erika Mustermann", "Savings", "-200")));
+		change(_anna, "a -> x -> $a.set(`scriniarius:Account#iban`, $x)", _repairs, OTHER_IBAN);
+		TLObject transfer = payment("Erika Mustermann");
+		change(_anna, "p -> to -> scriniariusAssignPayment($p, $to)", transfer, _repairs);
+		add(_anna, _area, pdf("2233445577", "01.01.", "31.01.", "0", "200", line("11.01.", "Erika Mustermann", "Savings", "200")));
+
+		TLObject other = accountOf("Plain", null);
+		change(_anna, "p -> to -> scriniariusAssignPayment($p, $to)", transfer, other);
+		assertEquals(2, count("Payment"));
+		assertEquals("2031-01-11 Erika Mustermann 200.00 = 200.00", lines(_repairs));
+		assertEquals(200.0, balance(other));
+	}
+
 	/** The question about a document that is none of a bank is short. */
 	public void testQuestion() {
 		TLObject document = document(_area, january());

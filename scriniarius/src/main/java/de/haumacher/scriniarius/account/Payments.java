@@ -40,7 +40,7 @@ final class Payments {
 	static final String DATE = "date";
 
 	/** Whether a posting says what the payment is for, so that assigning the payment replaces it. */
-	private static final String ASSIGNED = "assigned";
+	static final String ASSIGNED = "assigned";
 
 	private static final String INVOICE = "invoice";
 
@@ -129,6 +129,7 @@ final class Payments {
 	 * <ul>
 	 * <li>Without any posting, it is deleted.</li>
 	 * <li>Of postings that a script has made without saying which are assigned, the first is where the money comes from.</li>
+	 * <li>If only a line a bank states is left, the money comes from its account: the other one was deleted.</li>
 	 * <li>A posting goes along with the invoice to another dossier ({@link #followInvoice}).</li>
 	 * <li>The invoice is in a dossier whose account the payment is assigned to ({@link #bringInvoice}).</li>
 	 * <li>The payment is open as long as its postings do not add up to zero.</li>
@@ -147,6 +148,9 @@ final class Payments {
 		if (postings.size() > 1 && postings.stream().noneMatch(Payments::isAssigned)) {
 			postings.stream().skip(1).forEach(posting -> posting.tUpdateByName(ASSIGNED, Boolean.TRUE));
 		}
+		if (postings.size() == 1 && isAssigned(postings.get(0)) && Transfers.isStated(postings.get(0))) {
+			postings.get(0).tUpdateByName(ASSIGNED, Boolean.FALSE);
+		}
 		TLObject invoice = (TLObject) payment.tValueByName(INVOICE);
 		// One that moves to another area is taken out of the payment by AreaKeeper, any other is refused.
 		if (invoice != null && invoice.tValueByName(AREA) == payment.tValueByName(AREA)) {
@@ -161,13 +165,14 @@ final class Payments {
 
 	/**
 	 * Moves what is assigned to the accounts of the dossiers the invoice has left to the account of the one it has
-	 * entered. If there is no such account, or more than one, it is not assigned any more.
+	 * entered. If there is no such account, or more than one, it is not assigned any more. What a bank states about an
+	 * account stays there.
 	 */
 	private static void followInvoice(TLObject payment, TLObject invoice) {
 		Set<TLObject> present = new LinkedHashSet<>(objects(invoice.tValueByName(DOSSIERS)));
 		Set<TLObject> before = new HashSet<>(objects(committed(invoice, DOSSIERS)));
 		List<TLObject> moving = assigned(payment).stream()
-			.filter(posting -> before.contains(dossier(posting)) && !present.contains(dossier(posting))).toList();
+			.filter(posting -> !Transfers.isStated(posting) && before.contains(dossier(posting)) && !present.contains(dossier(posting))).toList();
 		if (moving.isEmpty()) {
 			return;
 		}
@@ -182,7 +187,7 @@ final class Payments {
 		}
 		for (TLObject posting : moving) {
 			TLObject same = target == null ? null
-				: assigned(payment).stream().filter(other -> other != posting && account(other) == target).findFirst().orElse(null);
+				: assigned(payment).stream().filter(other -> other != posting && account(other) == target && !Transfers.isStated(other)).findFirst().orElse(null);
 			if (target != null && same == null) {
 				posting.tUpdateByName(ACCOUNT, target);
 			} else {
@@ -259,7 +264,7 @@ final class Payments {
 	}
 
 	/** The value before the running transaction, <code>null</code> for a new object. */
-	private static Object committed(TLObject object, String attribute) {
+	static Object committed(TLObject object, String attribute) {
 		if (object.tHandle().getState() == State.NEW) {
 			return null;
 		}

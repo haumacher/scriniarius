@@ -27,7 +27,7 @@ public class TestHandMatching extends TestCase {
 	private static List<Entry> entries(String text) {
 		return text.isEmpty() ? List.of() : Stream.of(text.split(", ")).map(entry -> {
 			String[] parts = entry.split(" ", 2);
-			return new Entry(Long.parseLong(parts[0]), parts[1], null, parts[1]);
+			return new Entry(Long.parseLong(parts[0]), HandMatching.MAX_DISTANCE, parts[1], null, parts[1]);
 		}).toList();
 	}
 

@@ -21,6 +21,10 @@
 	states it: a line several documents state is booked once (BankImport). What is stored about the document itself is in
 	Document#bankDocument. The balances it states are fixed points of the account: the opening balance, missing statements
 	and differences are calculated from them when the lines are read, and never booked (AccountSheet).
+
+	A transfer between two accounts whose statements are both booked is there as two open payments. Assigning one of them to
+	the account of the other makes them one payment. Assigned to something else, it gives the line of the other account back
+	as an open payment: what a bank states never goes away with an assignment (Transfers).
 -->
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"
@@ -264,12 +268,24 @@
   former = $postings.filter(p -> $p.get(`scriniarius:Posting#assigned`));
   accounts = $parts.map(part -> $part["account"]).toSet().toList();
   present = $accounts.map(account -> {
-    amount = scriniariusSumOfAmounts($parts.filter(part -> $part["account"] == $account).map(part -> $part["amount"]));
-    same = $former.filter(p -> $p.get(`scriniarius:Posting#account`) == $account).firstElement();
-    if($same == null, scriniariusNewPosting($payment, $account, $amount, true), $same..set(`scriniarius:Posting#amount`, $amount));
-  });
+    amounts = $parts.filter(part -> $part["account"] == $account).map(part -> $part["amount"]);
+    total = scriniariusSumOfAmounts($amounts);
+    on = $former.filter(p -> $p.get(`scriniarius:Posting#account`) == $account);
+    /* What the bank has stated keeps its amount: a further part on the account is a posting of its own. */
+    stated = $on.filter(p -> !$p.get(`scriniarius:Posting#sources`).isEmpty())
+      .filter(p -> $p.get(`scriniarius:Posting#amount`) == $total || $amounts.containsElement($p.get(`scriniarius:Posting#amount`))).firstElement();
+    amount = if($stated == null, $total, scriniariusSumOfAmounts([$total, -$stated.get(`scriniarius:Posting#amount`)]));
+    same = $on.filter(p -> $p.get(`scriniarius:Posting#sources`).isEmpty()).firstElement();
+    booked = switch {
+      $amount == 0: null;
+      $same == null: scriniariusNewPosting($payment, $account, $amount, true);
+      default: $same..set(`scriniarius:Posting#amount`, $amount);
+    };
+    [$stated, $booked].filter(p -> $p != null);
+  }).flatten();
   $payment.set(`scriniarius:Payment#postings`, concat($source, $present));
-  $former.filter(p -> !$present.containsElement($p)).foreach(p -> $p.delete());
+  /* A line the bank states becomes an open payment of its own with the commit. */
+  $former.filter(p -> !$present.containsElement($p) && $p.get(`scriniarius:Posting#sources`).isEmpty()).foreach(p -> $p.delete());
   $payment;
 }]]></implementation>
 					</configured-script>
