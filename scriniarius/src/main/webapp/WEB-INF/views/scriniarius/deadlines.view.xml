@@ -63,7 +63,7 @@
 							<table
 								filter-bar="true"
 								inputs="area"
-								observed-types="scriniarius:Document"
+								observed-types="scriniarius:Document, scriniarius:Payment"
 								selection="document"
 								types="scriniarius:Document"
 							>

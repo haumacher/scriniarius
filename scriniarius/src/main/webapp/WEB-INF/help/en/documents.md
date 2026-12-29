@@ -96,6 +96,12 @@ meter, the invoice. They are read with the document. *New dossier* and *Assign t
 If a number is missing or was read wrongly, enter it with *Edit*. The filing finds a document by the numbers in this list as well
 as by its text.
 
+## What is stated about the payment
+
+Beside the amount, an invoice has its *Invoice number* and *Payment by*, if the document states them, and for a discount the percentage and its last day.
+*Invoice total* is the whole total if it differs from the amount, e.g. of an annual bill before the advance payments are deducted. By these, the
+invoice finds [its payment](doc:accounts#the-invoice). If you correct them with *Edit*, it is looked for again.
+
 ## The values of a document
 
 *Values* below the dates lists what the document states besides its amount, such as the contract value and the surrender value of an
@@ -173,7 +179,7 @@ Choose *Deleted documents* in the menu *More* above the documents, on the page *
 documents of the area, the last one first, and who deleted them and when. It does not matter where a document was deleted: here, in
 the [file manager](doc:file-manager) or by [Albert](doc:albert). Everybody who has access to the area sees them.
 
-Select a document and press *Restore*. It comes back with its file, its dossiers, its correspondent and its tags.
+Select a document and press *Restore*. It comes back with its file, its dossiers, its correspondent and its tags. The payments of an invoice find it again.
 
 - **You have 90 days.** After that, a deleted document disappears from the list within a week and is gone for good. Your
   administrator can set another period.

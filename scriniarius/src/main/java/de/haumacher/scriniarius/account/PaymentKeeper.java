@@ -31,7 +31,11 @@ public class PaymentKeeper implements TLLifecycleHandler, TLChangeHandler {
 				Payments.settle(object);
 				if (object.tValid()) {
 					AutomaticAssignment.remember(object);
-					AutomaticAssignment.compare(object, commitActions);
+					if (object.tValueByName(Payments.INVOICE) == null) {
+						AutomaticAssignment.compare(object, commitActions);
+					} else {
+						AutomaticAssignment.invoiceChosen(object, null, commitActions);
+					}
 				}
 			}
 		} else if (object.tContainer() == null) {
@@ -56,11 +60,12 @@ public class PaymentKeeper implements TLLifecycleHandler, TLChangeHandler {
 					// It was the other half of a transfer.
 					continue;
 				}
+				boolean wasAssigned = !Payments.assigned(payment).isEmpty();
 				Payments.settle(payment);
 				// The document can be filed whatever its payments are.
 				Transfers.join(payment, false, commitActions);
 				if (payment.tValid()) {
-					AutomaticAssignment.remember(payment);
+					AutomaticAssignment.followed(payment, wasAssigned, commitActions);
 				}
 			}
 			return;
@@ -86,6 +91,10 @@ public class PaymentKeeper implements TLLifecycleHandler, TLChangeHandler {
 				}
 			}
 		}
+		if (attribute.getName().equals(Payments.INVOICE) && oldValue instanceof TLObject invoice && !invoice.tValid()) {
+			// The invoice was deleted. The payment stays as it is, so that it gets the invoice back when that is restored.
+			return;
+		}
 		// Another handler may have deleted it since.
 		if (payment != null && payment.tValid()) {
 			Transfers.reserve(payment);
@@ -93,6 +102,11 @@ public class PaymentKeeper implements TLLifecycleHandler, TLChangeHandler {
 			Payments.settle(payment);
 			if (payment.tValid()) {
 				AutomaticAssignment.remember(payment);
+				if (attribute.getName().equals(Payments.INVOICE)) {
+					AutomaticAssignment.invoiceChosen(payment, (TLObject) oldValue, commitActions);
+					// What is left of the invoice may fit another payment now.
+					AutomaticAssignment.compareAll((TLObject) payment.tValueByName(Payments.AREA), commitActions);
+				}
 				AutomaticAssignment.compare(payment, commitActions);
 			}
 		}

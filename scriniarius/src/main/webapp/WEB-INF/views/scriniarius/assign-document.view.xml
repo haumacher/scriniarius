@@ -49,6 +49,12 @@
 	$model.get(`scriniarius:Document#dossiers`).filter(d -> $d != $dossier && ($below == null || $below.containsElement($d)));
 }]]></expr>
 		</derived-channel>
+		<!-- What becomes of the payments of invoices that leave their dossiers. -->
+		<derived-channel name="opened"
+			expr="if($dossier == null or $leave != true, null, scriniariusOpenedText(scriniariusPaymentsOpened([$model], $former, [$dossier])))"
+			inputs="model, dossier, former, leave"
+			observed-types="scriniarius:Document, scriniarius:Payment, scriniarius:Account"
+		/>
 	</channels>
 	<window width="720px">
 		<title>
@@ -99,6 +105,12 @@
 							</label>
 						</value-input>
 					</fields>
+				</visible-if>
+				<visible-if
+					expr="$opened != null"
+					input="opened"
+				>
+					<text input="opened"/>
 				</visible-if>
 				<visible-if
 					expr="$offerText != null"

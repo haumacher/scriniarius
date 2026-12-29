@@ -16,14 +16,24 @@ import com.top_logic.basic.sql.PooledConnection;
 /**
  * The migrations that create accounts and payments ({@code Accounts_and_payments.migration.xml}), what the documents
  * of a bank state ({@code Bank_documents.migration.xml}, {@code Reading_bank_documents.migration.xml}) and how payments find
- * their account ({@code Marks_of_payments.migration.xml}): they make of the former model the one a new installation has, and a
+ * their account ({@code Marks_of_payments.migration.xml}) and their invoice ({@code Invoices_and_payments.migration.xml}): they make of the former model the one a new installation has, and a
  * repetition changes nothing.
  */
 public class TestAccountsMigration extends BasicTestCase {
 
-	private static final String TYPES = "Account|AccountLine|Payment|Posting|PaymentState|PostingSource|BankDocument|UndecidedLine|BankDocumentKind|BankDocumentState|Dossier|Document";
+	private static final String TYPES = "Account|AccountLine|Payment|Posting|PaymentState|PostingSource|BankDocument|UndecidedLine|BankDocumentKind|BankDocumentState|Dossier|Document|PaymentMethod";
 
 	private static final String FORMER = """
+		<delete-property name="scriniarius:Document#invoiceTotal"/>
+		<delete-property name="scriniarius:Document#invoiceNumber"/>
+		<delete-property name="scriniarius:Document#discountPercent"/>
+		<delete-property name="scriniarius:Document#discountUntil"/>
+		<delete-property name="scriniarius:Document#paymentStatus"/>
+		<delete-property name="scriniarius:Document#markedPaid"/>
+		<delete-property name="scriniarius:Document#waived"/>
+		<delete-reference name="scriniarius:Document#paymentMethod"/>
+		<delete-enumeration name="scriniarius:PaymentMethod"/>
+		<delete-reference name="scriniarius:Payment#notInvoices"/>
 		<delete-class name="scriniarius:AccountLine"/>
 		<delete-reference name="scriniarius:Document#bankDocument"/>
 		<delete-reference name="scriniarius:Payment#formerSources"/>
@@ -74,7 +84,7 @@ public class TestAccountsMigration extends BasicTestCase {
 		inFormer(connection -> {
 			migrate(connection);
 			List<String> model = model(connection, TYPES);
-			assertEquals(12, model.size());
+			assertEquals(13, model.size());
 
 			TestKindsMigration.run(connection, processors(FORMER));
 			assertEquals(2, model(connection, TYPES).size());
@@ -87,7 +97,7 @@ public class TestAccountsMigration extends BasicTestCase {
 	}
 
 	private static void migrate(PooledConnection connection) {
-		for (String name : List.of("Accounts_and_payments", "Bank_documents", "Reading_bank_documents", "Marks_of_payments")) {
+		for (String name : List.of("Accounts_and_payments", "Bank_documents", "Reading_bank_documents", "Marks_of_payments", "Invoices_and_payments")) {
 			TestKindsMigration.run(connection, migration(name).getProcessors());
 		}
 	}

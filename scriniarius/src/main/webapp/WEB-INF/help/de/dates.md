@@ -17,6 +17,9 @@ Die Seite *Termine* zeigt die Dokumente des [Bereichs](doc:areas), bei denen ein
 *Nächster Termin* ist der früheste der vier, der noch nicht vorbei ist. Sind alle Termine eines Dokuments vorbei, steht es nicht
 mehr in der Liste. Im Archiv bleibt es natürlich.
 
+Eine Rechnung steht nur da, solange [etwas zu zahlen ist](doc:accounts#ist-die-rechnung-bezahlt). Ist sie bezahlt oder wird sie abgebucht,
+fehlt ihre Fälligkeit hier.
+
 ## Woher die Termine kommen
 
 Die [Ablage](doc:filing) entnimmt sie dem, was im Dokument steht. Sie rät nicht: Nennt ein Schreiben keine Kündigungsfrist, bleibt

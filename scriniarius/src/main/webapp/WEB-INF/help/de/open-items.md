@@ -1,5 +1,5 @@
 ---
-description: Offene Punkte - was Scriniarius bei Zahlungen und Auszügen nicht selbst entscheiden kann, Zahlungen zuordnen, ein mögliches Doppel, ein Auszug, der nicht gebucht ist, ein Dokument ohne Parser.
+description: Offene Punkte - was Scriniarius bei Zahlungen und Auszügen nicht selbst entscheiden kann, Zahlungen zuordnen, die Rechnung zu einer Zahlung, ein mögliches Doppel, ein Auszug, der nicht gebucht ist, ein Dokument ohne Parser.
 order: 47
 ---
 
@@ -21,6 +21,25 @@ dann stehen die Zahlungen an denselben Empfänger beieinander.
 
 Passen die [Kennzeichen](doc:dossiers#kennzeichen) mehrerer Akten, steht in der Liste zum Beispiel *Reparaturen oder Dach?*. An der Zahlung drücken Sie die
 richtige. Wie Zahlungen von selbst auf ihr Konto kommen, steht unter [Konten und Zahlungen](doc:accounts#zahlungen-von-selbst-zuordnen).
+
+## Rechnung zu einer Zahlung
+
+Passt eine Zahlung zu mehreren Rechnungen, oder passen mehrere Zahlungen zu einer, stehen die Rechnungen an der Zahlung. Drücken Sie bei der richtigen
+*Gehört zu dieser Rechnung*.
+
+*Zahlung weicht von Rechnung ab* heißt: Nummer oder Empfänger passen, der Betrag nicht. Es gibt drei Antworten:
+
+- *Bezahlt, Rest erlassen*: Die Rechnung ist damit erledigt, etwa weil Sie wegen eines Mangels weniger bezahlt haben.
+- *Rest noch offen*: Es war eine Teilzahlung.
+- *Gehören nicht zusammen*: Sie werden nach diesen beiden nicht noch einmal gefragt.
+
+Wurde zu viel bezahlt, drücken Sie *Gehört zu dieser Rechnung* oder *Gehören nicht zusammen*. Am Dokument steht, wie viel es zu viel war.
+
+Ist die Rechnung bekannt, aber noch kein Konto für die Zahlung, sagt der Punkt, was fehlt:
+
+- **Die Rechnung liegt im Eingang.** Legen Sie sie in eine Akte mit Konto, dann wird die Zahlung von selbst gebucht.
+- **Ihre Akte hat kein Konto.** *Konto anlegen* gibt ihr eins. Oder legen Sie die Rechnung auch in eine andere Akte.
+- **Mehrere ihrer Akten haben ein Konto.** Drücken Sie das richtige, oder *Aufteilen*.
 
 ## Mögliches Doppel
 

@@ -54,6 +54,12 @@
 			expr="if($effect == null, null, #('Documents that are assigned: {0}'@en, 'Dokumente, die zugeordnet werden: {0}'@de).fill($effect['number']))"
 			inputs="effect"
 		/>
+		<!-- What becomes of the payments of invoices that leave their dossiers. -->
+		<derived-channel name="opened"
+			expr="if($dossier == null or $leave != true, null, scriniariusOpenedText(scriniariusPaymentsOpened($documents, $former, [$dossier])))"
+			inputs="documents, dossier, former, leave"
+			observed-types="scriniarius:Document, scriniarius:Payment, scriniarius:Account"
+		/>
 	</channels>
 	<window width="560px">
 		<title>
@@ -89,6 +95,12 @@
 							<de>Aus den bisherigen Akten herausnehmen</de>
 						</label>
 					</value-input>
+				</visible-if>
+				<visible-if
+					expr="$opened != null"
+					input="opened"
+				>
+					<text input="opened"/>
 				</visible-if>
 				<visible-if
 					expr="$offerText != null"

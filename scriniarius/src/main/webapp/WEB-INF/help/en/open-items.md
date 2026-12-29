@@ -1,5 +1,5 @@
 ---
-description: Open items - what Scriniarius cannot decide itself about payments and statements, assigning payments, a possible duplicate, a statement that is not booked, a document without a parser.
+description: Open items - what Scriniarius cannot decide itself about payments and statements, assigning payments, the invoice of a payment, a possible duplicate, a statement that is not booked, a document without a parser.
 order: 47
 ---
 
@@ -21,6 +21,25 @@ same payee are next to each other.
 
 If the [marks](doc:dossiers#marks) of several dossiers fit, the list says, for example, *Repairs or Roof?*. Press the right one at the
 payment. How payments get to their account by themselves is described in [Accounts and payments](doc:accounts#assigning-payments-by-themselves).
+
+## Invoice of a payment
+
+If a payment fits several invoices, or several payments fit one, the invoices are shown at the payment. Press *It is for this invoice* at the right
+one.
+
+*Payment differs from invoice* means: the number or the payee fits, the amount does not. There are three answers:
+
+- *Paid, waive the rest*: the invoice is settled, for example since you have paid less because of a defect.
+- *Rest still open*: it was a part payment.
+- *Do not belong together*: you are not asked about these two again.
+
+If too much was paid, press *It is for this invoice* or *Do not belong together*. The document says how much it was too much.
+
+If the invoice is known but there is no account for the payment yet, the item says what is missing:
+
+- **The invoice is in the inbox.** Put it into a dossier with an account, and the payment is booked by itself.
+- **Its dossier has no account.** *Create an account* gives it one. Or put the invoice into another dossier, too.
+- **Several of its dossiers have an account.** Press the right one, or *Split*.
 
 ## Possible duplicate
 

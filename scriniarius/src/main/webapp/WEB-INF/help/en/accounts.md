@@ -87,8 +87,26 @@ If you change the amount of a split payment, its parts stay as they are. The dif
 
 ## The invoice
 
-An open payment links to its *Invoice*, and the document shows with *Paid by* the payments it belongs to. You choose the invoice with
-*Edit* at the payment.
+Invoice and payment find each other by themselves, whichever is there first. The invoice is recognized by its number in the purpose or by the
+payee, and the amount has to be right. The payment is then booked on the account of the [dossier](doc:dossiers) the invoice is in. This goes
+before the marks. What you have assigned yourself stays where it is.
+
+- **Discount:** if the invoice grants a discount and the payment is in time, the reduced amount counts as paid completely.
+- **Part payments:** an invoice can have several payments. The document says what is still open.
+- **Another dossier:** if you move the invoice, the payment goes along. If you take it out of the dossier, the payment is open again and keeps
+  its invoice.
+- **Money you receive** is never linked with an invoice by itself.
+
+An opened payment links to its *Invoice*, and the document shows with *Paid by* the payments it belongs to. You can also choose the invoice
+with *Edit* at the payment. If something is not clear, [you are asked](doc:open-items#invoice-of-a-payment).
+
+### Is the invoice paid?
+
+The document says so with *Paid*, and the lists in the column *Paid*: *Open*, *Rest open* with the amount, *Paid on* with the day, or *Will be
+debited*. It follows from the payments.
+
+If the payment is not in Scriniarius, for example since somebody else has paid, choose *Mark as paid* in the menu *More* of the document.
+*Not paid after all* takes that back, and also a rest you have waived.
 
 ## A payment in further dossiers
 

@@ -14,6 +14,7 @@ Schreiben Sie, wie Sie einen Menschen fragen würden, und drücken Sie die Einga
 
 - „Wann kann ich das kündigen?“, wenn ein Vertrag ausgewählt ist
 - „Was haben wir letztes Jahr für Strom bezahlt?“
+- „Welche Rechnungen sind noch nicht bezahlt?“
 - „Welche Versicherungen laufen nächstes Jahr ab?“
 
 Albert erfährt, was Sie geöffnet haben: das ausgewählte Dokument, sonst die ausgewählte Akte, den Korrespondenten, das Schlagwort

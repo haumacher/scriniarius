@@ -44,6 +44,9 @@ final class Payments {
 
 	static final String INVOICE = "invoice";
 
+	/** The documents a person has said the payment is not for. */
+	static final String NOT_INVOICES = "notInvoices";
+
 	private static final String PARENT = "parent";
 
 	private static final String FILING_STATE = "filingState";
@@ -115,6 +118,14 @@ final class Payments {
 		return referers((TLObject) TLModelUtil.resolveQualifiedName(OPEN), part(PAYMENT_TYPE, STATE));
 	}
 
+	static TLReference accountArea() {
+		return part(ACCOUNT_TYPE, AREA);
+	}
+
+	static TLReference invoicePart() {
+		return part(PAYMENT_TYPE, INVOICE);
+	}
+
 	static TLReference postingsPart() {
 		return part(PAYMENT_TYPE, POSTINGS);
 	}
@@ -171,13 +182,8 @@ final class Payments {
 	private static void followInvoice(TLObject payment, TLObject invoice) {
 		Set<TLObject> present = new LinkedHashSet<>(objects(invoice.tValueByName(DOSSIERS)));
 		Set<TLObject> before = new HashSet<>(objects(committed(invoice, DOSSIERS)));
-		List<TLObject> moving = assigned(payment).stream()
-			.filter(posting -> !Transfers.isStated(posting) && before.contains(dossier(posting)) && !present.contains(dossier(posting))).toList();
+		List<TLObject> moving = moving(payment, before, present);
 		if (moving.isEmpty()) {
-			return;
-		}
-		if (before.containsAll(present) && assigned(payment).stream().anyMatch(posting -> present.contains(dossier(posting)))) {
-			// It still is where another part of the payment is assigned to, and has entered no other dossier.
 			return;
 		}
 		TLObject target = target(payment, moving, present, before);
@@ -199,8 +205,36 @@ final class Payments {
 		}
 	}
 
+	/** What is assigned to dossiers the invoice leaves. */
+	private static List<TLObject> moving(TLObject payment, Collection<TLObject> before, Collection<TLObject> present) {
+		List<TLObject> assigned = assigned(payment);
+		if (before.containsAll(present) && assigned.stream().anyMatch(posting -> present.contains(dossier(posting)))) {
+			// It still is where another part of the payment is assigned to, and has entered no other dossier.
+			return List.of();
+		}
+		return assigned.stream()
+			.filter(posting -> !Transfers.isStated(posting) && before.contains(dossier(posting)) && !present.contains(dossier(posting))).toList();
+	}
+
+	/** Whether the payment, or a part of it, is open when its invoice changes its dossiers like this. */
+	static boolean opensWith(TLObject payment, Collection<TLObject> before, Collection<TLObject> present) {
+		List<TLObject> moving = moving(payment, before, present);
+		return !moving.isEmpty() && moving.size() < postings(payment).size()
+			&& targets(payment, moving, new LinkedHashSet<>(present), new HashSet<>(before)).size() != 1;
+	}
+
 	/** The account the postings move to, <code>null</code> if there is not exactly one. */
 	private static TLObject target(TLObject payment, List<TLObject> moving, Set<TLObject> present, Set<TLObject> before) {
+		List<TLObject> candidates = targets(payment, moving, present, before);
+		if (candidates.size() != 1) {
+			return null;
+		}
+		TLObject dossier = candidates.get(0);
+		TLObject account = accountOf(dossier);
+		return account == null ? createAccount(dossier, account(moving.get(0))) : account;
+	}
+
+	private static List<TLObject> targets(TLObject payment, List<TLObject> moving, Set<TLObject> present, Set<TLObject> before) {
 		List<TLObject> origins = moving.stream().map(Payments::account).toList();
 		Set<TLObject> sources = new HashSet<>();
 		postings(payment).stream().filter(posting -> !isAssigned(posting)).forEach(posting -> sources.add(account(posting)));
@@ -211,12 +245,7 @@ final class Payments {
 		if (candidates.isEmpty()) {
 			candidates = present.stream().filter(dossier -> accountOf(dossier) != null && !sources.contains(accountOf(dossier))).toList();
 		}
-		if (candidates.size() != 1) {
-			return null;
-		}
-		TLObject dossier = candidates.get(0);
-		TLObject account = accountOf(dossier);
-		return account == null ? createAccount(dossier, origins.get(0)) : account;
+		return candidates;
 	}
 
 	private static boolean isBelow(TLObject dossier, List<TLObject> accounts) {

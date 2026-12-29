@@ -516,11 +516,22 @@ public class TestDeletedDocuments extends BasicTestCase {
 			  $document.set(`scriniarius:Document#numbers`, ["4711", "0815", "2"].map(n -> new(`scriniarius:DocumentNumber`, $document)
 			    ..set(`scriniarius:DocumentNumber#label`, "Meter")..set(`scriniarius:DocumentNumber#number`, $n)));
 			  $document.set(`scriniarius:Document#numbersRead`, true);
+			  /* An administrator has added this value. It has the name of an attribute of the document. */
+			  invoice = scriniariusKindNamed("Invoice");
+			  if(scriniariusValueNamed($invoice, "Invoice total") == null, $invoice.add(`scriniarius:Kind#values`, new(`scriniarius:KindValue`, $invoice)
+			    ..set(`scriniarius:KindValue#name`, #('Rechnungssumme'@de, 'Invoice total'@en))..set(`scriniarius:KindValue#type`, `scriniarius:ValueType#money`)));
 			  $document.set(`scriniarius:Document#values`, [["Invoice total", 312.5, "EUR"], ["Consumption", 2314, "kWh"]].map(v -> new(`scriniarius:DocumentValue`, $document)
 			    ..set(`scriniarius:DocumentValue#definition`, scriniariusValueNamed(scriniariusKindNamed("Invoice"), $v[0]))
 			    ..set(`scriniarius:DocumentValue#number`, $v[1])..set(`scriniarius:DocumentValue#unit`, $v[2])));
 			  $document.set(`scriniarius:Document#amount`, 12.5);
 			  $document.set(`scriniarius:Document#currency`, "EUR");
+			  $document.set(`scriniarius:Document#invoiceTotal`, 312.5);
+			  $document.set(`scriniarius:Document#invoiceNumber`, "RE-0815");
+			  $document.set(`scriniarius:Document#paymentMethod`, `scriniarius:PaymentMethod#transfer`);
+			  $document.set(`scriniarius:Document#discountPercent`, 2);
+			  $document.set(`scriniarius:Document#discountUntil`, $day("2026-06-02"));
+			  $document.set(`scriniarius:Document#markedPaid`, true);
+			  $document.set(`scriniarius:Document#waived`, 2.5);
 			  $document.set(`scriniarius:Document#persons`, scriniariusMembers());
 			  $document.set(`scriniarius:Document#duplicateOf`, $first);
 			  $document.set(`scriniarius:Document#notDuplicate`, true);

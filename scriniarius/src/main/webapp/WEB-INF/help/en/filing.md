@@ -84,7 +84,7 @@ A statement Scriniarius knows is named by its time, such as `Account statement J
 ### Values of an electronic invoice
 
 An [electronic invoice](doc:adding#electronic-invoices) contains its values as data, so they need not be read from the pages. Date,
-amount, currency, due date, sender, recipient, invoice number and customer number come from there. What the data does not say, and
+amount, currency, due date, way of payment, discount, sender, recipient, invoice number and customer number come from there. What the data does not say, and
 everything else, such as title, summary and tags, comes from the language model.
 
 - The field *Electronic invoice* of the document names the values that come from the data. A value you change is no longer named there.

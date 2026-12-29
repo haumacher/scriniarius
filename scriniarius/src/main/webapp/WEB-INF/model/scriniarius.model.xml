@@ -359,6 +359,13 @@
 				</classifier>
 			</enum>
 
+			<!-- How an invoice is paid, as it says itself. Only a transfer is something to do. -->
+			<enum name="PaymentMethod">
+				<classifier name="transfer"/>
+				<classifier name="directDebit"/>
+				<classifier name="alreadyPaid"/>
+			</enum>
+
 			<!-- What a document of a bank is: the names of the parsers, see de.haumacher.scriniarius.bank.parser.result.DocumentKind. -->
 			<enum name="BankDocumentKind">
 				<classifier name="accountStatement"/>
@@ -860,6 +867,7 @@
 						<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
 						<handler class="de.haumacher.scriniarius.deleted.DeletionKeeper"/>
 						<handler class="de.haumacher.scriniarius.account.BankDocumentKeeper"/>
+						<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
 						<!-- The change handler of the filing state sees no new document. -->
 						<script>
 							<created><![CDATA[document -> if($document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`,
@@ -893,6 +901,7 @@
 							<change-handlers>
 								<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
 								<handler class="de.haumacher.scriniarius.account.BankDocumentKeeper"/>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
 							</change-handlers>
 							<fulltext-relevant value="false"/>
 							<visibility value="hidden"/>
@@ -995,7 +1004,13 @@
 					</property>
 					<property name="documentDate"
 						type="tl.core:Date"
-					/>
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+							</change-handlers>
+						</annotations>
+					</property>
 					<!-- Empty if none fits. A kind that is deleted leaves its documents without one. -->
 					<reference name="kind"
 						kind="forwards"
@@ -1013,6 +1028,9 @@
 						type="Correspondent"
 					>
 						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+							</change-handlers>
 							<constraints>
 								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
 							</constraints>
@@ -1121,6 +1139,7 @@
 								</handler>
 								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
 								<handler class="de.haumacher.scriniarius.account.BankDocumentKeeper"/>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
 							</change-handlers>
 							<constraints>
 								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
@@ -1160,6 +1179,9 @@
 						type="tl.core:Double"
 					>
 						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+							</change-handlers>
 							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
 						</annotations>
 					</property>
@@ -1167,14 +1189,103 @@
 						type="tl.core:String"
 					>
 						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+							</change-handlers>
 							<dynamic-visibility mode-selector="document -> attribute -> editMode -> if($document.get(`scriniarius:Document#amount`) == null and !$editMode, 'hidden', scriniariusFieldMode($document, $attribute, $editMode))"/>
+						</annotations>
+					</property>
+					<!-- The whole total if it differs from the amount to pay, e.g. before the advance payments of a year are deducted. -->
+					<property name="invoiceTotal"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
 						</annotations>
 					</property>
 					<property name="dueDate"
 						type="tl.core:Date"
 					>
 						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+							</change-handlers>
 							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
+					<!-- By which a payment is known to be for this invoice. A document read by a former version has it among its numbers only (OpenInvoices). -->
+					<property name="invoiceNumber"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
+					<reference name="paymentMethod"
+						type="PaymentMethod"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+							<fulltext-relevant value="false"/>
+						</annotations>
+					</reference>
+					<!-- The discount for paying until the day below. What is left to pay then is calculated, never read. -->
+					<property name="discountPercent"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
+					<property name="discountUntil"
+						type="tl.core:Date"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
+					<!-- Whether it is paid, when and what is left: follows from its payments. Empty for a document nobody has to pay. -->
+					<property name="paymentStatus"
+						type="tl.core:String"
+					>
+						<annotations>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> if($editMode, 'hidden', scriniariusFieldMode($document, $attribute, false))"/>
+							<fulltext-relevant value="false"/>
+							<storage-algorithm>
+								<query>
+									<expr>document -> scriniariusInvoiceStatus($document)</expr>
+								</query>
+							</storage-algorithm>
+						</annotations>
+					</property>
+					<!-- A person says that it is paid, though no payment here says so. -->
+					<property name="markedPaid"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- What a person has said need not be paid besides the payments there are. -->
+					<property name="waived"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
 						</annotations>
 					</property>
 					<!--
@@ -1281,22 +1392,14 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</property>
-					<!-- The earliest of the dates above that is not in the past. -->
+					<!-- The earliest of the dates above that is not in the past. That of a payment counts while somebody has to pay. -->
 					<property name="nextDate"
 						type="tl.core:Date"
 					>
 						<annotations>
 							<storage-algorithm>
 								<query>
-									<expr><![CDATA[d -> {
-	today = today();
-	[
-		$d.get(`scriniarius:Document#dueDate`),
-		$d.get(`scriniarius:Document#cancellationDate`),
-		$d.get(`scriniarius:Document#expiryDate`),
-		$d.get(`scriniarius:Document#keepUntil`)
-	].filter(x -> $x != null && $x >= $today).sort().firstElement();
-}]]></expr>
+									<expr>document -> scriniariusNextDate($document)</expr>
 								</query>
 							</storage-algorithm>
 						</annotations>
@@ -1379,6 +1482,7 @@
   if(!scriniariusCanRead($document), scriniariusStoreUnread($document),
     if($before != `scriniarius:FilingState#reading`, $document.set(`scriniarius:Document#queuedAt`, now()))))]]></changed>
 								</handler>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
 							</change-handlers>
 							<fulltext-relevant value="false"/>
 							<visibility value="read-only"/>
@@ -1700,6 +1804,30 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</property>
+					<!-- Whether the application has booked it where its invoice is. Then it is booked again when the invoice moves. -->
+					<property name="byInvoice"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- Documents a person has said it does not pay. They are never proposed for it again. -->
+					<reference name="notInvoices"
+						multiple="true"
+						type="Document"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
+							</constraints>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
 					<!-- Whether a document of a bank has brought it. Then it goes when no document states it any more. -->
 					<property name="fromDocument"
 						type="tl.core:Boolean"

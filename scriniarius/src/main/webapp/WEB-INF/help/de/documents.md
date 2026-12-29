@@ -103,6 +103,12 @@ Vertrags, eines Zählers, der Rechnung. Sie werden beim Einlesen erfasst. *Neue 
 Fehlt eine Nummer oder wurde sie falsch gelesen, tragen Sie sie mit *Bearbeiten* ein. Die Ablage findet ein Dokument über die
 Nummern dieser Liste ebenso wie über seinen Text.
 
+## Angaben zur Zahlung
+
+Bei einer Rechnung stehen beim Betrag auch *Rechnungsnummer* und *Zahlungsart*, wenn das Dokument sie nennt, und bei Skonto der Prozentsatz und der letzte Tag dafür.
+*Rechnungssumme* ist die ganze Summe, wenn sie vom Betrag abweicht, etwa bei einer Jahresabrechnung vor Abzug der Abschläge. An diesen Angaben findet
+die Rechnung [ihre Zahlung](doc:accounts#die-rechnung). Berichtigen Sie sie mit *Bearbeiten*, wird neu gesucht.
+
 ## Die Werte eines Dokuments
 
 Unter *Werte*, bei den Terminen, steht, was das Dokument außer seinem Betrag nennt, etwa den Vertragswert und den Rückkaufswert einer
@@ -178,7 +184,8 @@ Beide Befehle stehen im Menü *Mehr* des Dokuments.
 - *In anderen Bereich verschieben* bringt es in einen anderen [Bereich](doc:areas). Den Befehl gibt es, wenn Sie auf mehrere
   Bereiche Zugriff haben.
 - *Dokument löschen* löscht das Dokument samt Datei, aus allen Akten. Das geschieht **sofort und ohne Rückfrage**, aber Sie
-  können es [wiederherstellen](#wiederherstellen). Nur bei einem Auszug, dessen Zahlungen gebucht sind, werden Sie [gefragt](doc:statements#einen-auszug-löschen). Soll ein Dokument nur aus einer Akte heraus, entfernen Sie diese Akte mit
+  können es [wiederherstellen](#wiederherstellen). Nur bei einem Auszug, dessen Zahlungen gebucht sind, werden Sie [gefragt](doc:statements#einen-auszug-löschen), und bei einer
+  Rechnung, zu der es Zahlungen gibt: Die Zahlungen bleiben gebucht und haben dann keine Rechnung mehr. Soll ein Dokument nur aus einer Akte heraus, entfernen Sie diese Akte mit
   *Bearbeiten*.
 
 ## Wiederherstellen
@@ -188,7 +195,7 @@ Dokumente des Bereichs, das letzte zuerst, und wer sie wann gelöscht hat. Wo ei
 [Dateimanager](doc:file-manager) oder durch [Albert](doc:albert). Alle, die Zugriff auf den Bereich haben, sehen sie.
 
 Wählen Sie ein Dokument aus und drücken Sie *Wiederherstellen*. Es kommt mit seiner Datei, seinen Akten, seinem Korrespondenten und
-seinen Schlagwörtern zurück.
+seinen Schlagwörtern zurück. Die Zahlungen einer Rechnung finden sie wieder.
 
 - **Sie haben 90 Tage Zeit.** Danach verschwindet ein gelöschtes Dokument innerhalb einer Woche aus der Liste und ist
   endgültig weg. Ihr Administrator kann eine andere Frist einstellen.

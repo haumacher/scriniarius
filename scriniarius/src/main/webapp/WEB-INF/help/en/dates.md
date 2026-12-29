@@ -17,6 +17,9 @@ The page *Dates* lists the documents of the [area](doc:areas) that have a date a
 *Next date* is the nearest of the four that is not over yet. When all dates of a document are over, it is no longer in the
 list. It stays in the archive, of course.
 
+An invoice is only there as long as [something is to be paid](doc:accounts#is-the-invoice-paid). If it is paid or will be debited, its due date is
+not listed here.
+
 ## Where the dates come from
 
 The [filing](doc:filing) takes them from what is written in the document. It does not guess: if a letter names no notice

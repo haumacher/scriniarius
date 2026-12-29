@@ -85,8 +85,10 @@ final class PaymentMarks {
 	 *        The dossiers with an account it fits, each with the reason. If there are several, a person has to decide.
 	 * @param further
 	 *        The dossiers without account it fits besides.
+	 * @param isTransfer
+	 *        Whether the bank states another account of the area as the other side.
 	 */
-	record Match(Map<TLObject, String> dossiers, List<TLObject> further) {
+	record Match(Map<TLObject, String> dossiers, List<TLObject> further, boolean isTransfer) {
 
 		/** The only dossier with an account that fits, <code>null</code> if there is none or if there are several. */
 		TLObject dossier() {
@@ -180,7 +182,7 @@ final class PaymentMarks {
 	Match match(TLObject payment) {
 		List<TLObject> sources = sources(payment);
 		if (sources.isEmpty()) {
-			return new Match(Map.of(), List.of());
+			return new Match(Map.of(), List.of(), false);
 		}
 		Set<TLObject> from = sources.stream().map(Payments::account).collect(Collectors.toSet());
 		Object currency = from.iterator().next().tValueByName(Payments.CURRENCY);
@@ -189,7 +191,7 @@ final class PaymentMarks {
 
 		Dossier own = ownAccount(payment, sources, isBookable);
 		if (own != null) {
-			return new Match(Map.of(own.object(), "IBAN " + own.iban()), List.of());
+			return new Match(Map.of(own.object(), "IBAN " + own.iban()), List.of(), true);
 		}
 		Map<TLObject, Mark> fitting = fitting(payment, sources);
 		List<Dossier> found = fitting.keySet().stream().map(_dossiers::get)
@@ -200,7 +202,7 @@ final class PaymentMarks {
 			.map(Dossier::object).filter(dossier -> !aboveBooked.contains(dossier)).toList();
 		Map<TLObject, String> dossiers = new LinkedHashMap<>();
 		booked.forEach(dossier -> dossiers.put(dossier.object(), fitting.get(dossier.object()).text()));
-		return new Match(dossiers, further);
+		return new Match(dossiers, further, false);
 	}
 
 	/** The postings of the accounts the money comes from. */
@@ -208,11 +210,20 @@ final class PaymentMarks {
 		return Payments.postings(payment).stream().filter(posting -> !Payments.isAssigned(posting) && Payments.account(posting) != null).toList();
 	}
 
-	/** The dossiers one of whose marks fits, with that mark, whatever those above ask for. */
-	private Map<TLObject, Mark> fitting(TLObject payment, List<TLObject> sources) {
-		String text = Stream.concat(Stream.of((String) payment.tValueByName(BankRecords.PURPOSE)),
+	/** Everything a number may stand in, in lines. */
+	static String text(TLObject payment) {
+		return text(payment, sources(payment));
+	}
+
+	private static String text(TLObject payment, List<TLObject> sources) {
+		return Stream.concat(Stream.of((String) payment.tValueByName(BankRecords.PURPOSE)),
 			sources.stream().flatMap(posting -> TEXTS.stream().map(name -> (String) posting.tValueByName(name)))).filter(Objects::nonNull).distinct()
 			.collect(Collectors.joining("\n"));
+	}
+
+	/** The dossiers one of whose marks fits, with that mark, whatever those above ask for. */
+	private Map<TLObject, Mark> fitting(TLObject payment, List<TLObject> sources) {
+		String text = text(payment, sources);
 		Set<String> numbers = _numbers.isEmpty() || text.isEmpty() ? Set.of() : MarkFunctions.numbersIn(text, _numbers);
 		String payee = (String) payment.tValueByName(BankRecords.PAYEE);
 		List<String> words = PayeeNames.words(payee);

@@ -33,6 +33,7 @@ The document leaves its dossiers and loses its correspondent and its tags, since
 [filed](doc:filing) again in the other area. If that area has the same file already, the document is not
 moved, and a message says so.
 
-The payments of a [statement of a bank](doc:statements#moving-a-statement-to-another-area) go along.
+The payments of a [statement of a bank](doc:statements#moving-a-statement-to-another-area) go along. Those for an invoice stay where they
+are booked and have no invoice any more.
 
 Dossiers, correspondents and tags cannot be moved to another area.

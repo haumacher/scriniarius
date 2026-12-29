@@ -38,6 +38,8 @@ import com.top_logic.model.search.expr.config.operations.TLScriptFunctions;
 import com.top_logic.model.search.expr.config.operations.UsesSecurity;
 import com.top_logic.model.util.TLModelUtil;
 
+import de.haumacher.scriniarius.account.InvoicePaymentFunctions;
+
 /**
  * TL-Script functions that let the database select documents of an area, instead of loading all of
  * them.
@@ -80,6 +82,9 @@ public class DocumentQueries extends TLScriptFunctions {
 
 	/** The dates "nextDate" of a document is taken from. */
 	private static final List<String> DATES = List.of("dueDate", "cancellationDate", "expiryDate", "keepUntil");
+
+	/** That of a payment is nothing to do any more once it is paid. */
+	private static final String DUE_DATE = "dueDate";
 
 	/**
 	 * The documents of an area that are in no dossier.
@@ -125,7 +130,8 @@ public class DocumentQueries extends TLScriptFunctions {
 		}
 		return visible(found, area, usesSecurity, DATES,
 			document -> DATES.stream().anyMatch(
-				name -> document.tValueByName(name) instanceof Date date && !date.before(from)));
+				name -> document.tValueByName(name) instanceof Date date && !date.before(from)
+					&& (!name.equals(DUE_DATE) || InvoicePaymentFunctions.isToBePaid(document, false))));
 	}
 
 	/**

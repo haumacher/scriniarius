@@ -88,8 +88,26 @@ Mit *Aufteilen* ändern Sie die Teile auch später. Entfernen Sie Zeilen, bis ei
 
 ## Die Rechnung
 
-Eine geöffnete Zahlung führt mit einem Link zu ihrer *Rechnung*, und am Dokument stehen unter *Bezahlt durch* die Zahlungen dazu. Die Rechnung
-wählen Sie mit *Bearbeiten* an der Zahlung.
+Rechnung und Zahlung finden sich von selbst, egal welche zuerst da ist. Erkannt wird die Rechnung an ihrer Nummer im Verwendungszweck oder am
+Empfänger, und der Betrag muss stimmen. Die Zahlung wird dann auf das Konto der [Akte](doc:dossiers) gebucht, in der die Rechnung liegt. Das geht
+den Kennzeichen vor. Was Sie selbst zugeordnet haben, bleibt, wo es ist.
+
+- **Skonto:** Nennt die Rechnung Skonto und kommt die Zahlung rechtzeitig, zählt der verminderte Betrag als ganz bezahlt.
+- **Teilzahlungen:** Eine Rechnung kann mehrere Zahlungen haben. Am Dokument steht, was noch offen ist.
+- **Andere Akte:** Verschieben Sie die Rechnung, geht die Zahlung mit. Nehmen Sie sie aus der Akte heraus, ist die Zahlung wieder offen und
+  behält ihre Rechnung.
+- **Geld, das Sie bekommen,** wird nie von selbst mit einer Rechnung verbunden.
+
+Eine geöffnete Zahlung führt mit einem Link zu ihrer *Rechnung*, und am Dokument stehen unter *Bezahlt durch* die Zahlungen dazu. Sie können die
+Rechnung auch mit *Bearbeiten* an der Zahlung wählen. Ist etwas unklar, [werden Sie gefragt](doc:open-items#rechnung-zu-einer-zahlung).
+
+### Ist die Rechnung bezahlt?
+
+Das steht am Dokument unter *Bezahlt* und in den Listen in der Spalte *Bezahlt*: *Offen*, *Rest offen* mit dem Betrag, *Bezahlt am* mit dem Tag oder *Wird
+abgebucht*. Es folgt aus den Zahlungen.
+
+Steht die Zahlung nicht in Scriniarius, etwa weil jemand anderes bezahlt hat, wählen Sie im Menü *Mehr* des Dokuments *Als bezahlt markieren*.
+*Doch nicht bezahlt* nimmt das zurück, auch einen Rest, den Sie erlassen haben.
 
 ## Eine Zahlung in weiteren Akten
 

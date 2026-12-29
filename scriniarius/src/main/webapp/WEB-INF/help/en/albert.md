@@ -14,6 +14,7 @@ Write as you would to a person and press Enter:
 
 - "When can I cancel this?" with a contract selected
 - "What did we pay for electricity last year?"
+- "Which invoices are not paid yet?"
 - "Which insurance policies expire next year?"
 
 Albert is told what you have open: the selected document, or else the selected dossier, correspondent, tag or scanner. If

@@ -21,8 +21,8 @@
 							<de>Was aus den Zahlungen von Dokumenten wird</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>What becomes of the payments of documents of a bank that are deleted together or moved to another area together: a text with numbers, a line for each kind of effect. Without any effect, there is no answer.</p>]]></en>
-							<de><![CDATA[<p>Was aus den Zahlungen von Dokumenten einer Bank wird, die zusammen gelöscht oder zusammen in einen anderen Bereich verschoben werden: ein Text mit Anzahlen, eine Zeile je Wirkung. Ohne Wirkung gibt es keine Antwort.</p>]]></de>
+							<en><![CDATA[<p>What becomes of the payments of documents - those a statement has brought, and those of an invoice - that are deleted together or moved to another area together: a text with numbers, a line for each kind of effect. Without any effect, there is no answer.</p>]]></en>
+							<de><![CDATA[<p>Was aus den Zahlungen von Dokumenten wird - denen, die ein Auszug gebracht hat, und denen einer Rechnung -, die zusammen gelöscht oder zusammen in einen anderen Bereich verschoben werden: ein Text mit Anzahlen, eine Zeile je Wirkung. Ohne Wirkung gibt es keine Antwort.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="documents"
@@ -56,6 +56,8 @@
     $assigned == $deleted: #(', all of them are assigned to other accounts'@en, ', alle sind anderen Konten zugeordnet'@de).localize();
     default: #(', {0} of them are assigned to other accounts'@en, ', {0} davon sind anderen Konten zugeordnet'@de).fill($assigned).localize();
   };
+  /* Those of an invoice. A document of a bank is none. */
+  paying = $documents.toSet().toList().flatMap(d -> $d.referers(`scriniarius:Payment#invoice`)).size();
   going = one -> several -> if($deleted == 0, null, $text($one, $several, $deleted) + $part + ".");
   lines = if($moved == true, [
     $going(#('1 payment is deleted here'@en, '1 Zahlung wird hier gelöscht'@de), #('{0} payments are deleted here'@en, '{0} Zahlungen werden hier gelöscht'@de)),
@@ -63,12 +65,16 @@
     $text(#('It is booked again in the other area as soon as an account there has the IBAN of the statement.'@en, 'Sie wird im anderen Bereich neu gebucht, sobald dort ein Konto die IBAN des Auszugs hat.'@de),
       #('They are booked again in the other area as soon as an account there has the IBAN of the statement.'@en, 'Sie werden im anderen Bereich neu gebucht, sobald dort ein Konto die IBAN des Auszugs hat.'@de), $deleted),
     $text(#('1 payment stays here because it is also in another document or was entered by hand.'@en, '1 Zahlung bleibt hier, weil sie auch in einem anderen Dokument steht oder von Hand eingetragen ist.'@de),
-      #('{0} payments stay here because they are also in another document or were entered by hand.'@en, '{0} Zahlungen bleiben hier, weil sie auch in einem anderen Dokument stehen oder von Hand eingetragen sind.'@de), $stay)
+      #('{0} payments stay here because they are also in another document or were entered by hand.'@en, '{0} Zahlungen bleiben hier, weil sie auch in einem anderen Dokument stehen oder von Hand eingetragen sind.'@de), $stay),
+    $text(#('1 payment for it stays here where it is booked, and loses its invoice.'@en, '1 Zahlung dazu bleibt hier, wo sie gebucht ist, und verliert ihre Rechnung.'@de),
+      #('{0} payments stay here where they are booked, and lose their invoice.'@en, '{0} Zahlungen bleiben hier, wo sie gebucht sind, und verlieren ihre Rechnung.'@de), $paying)
   ], [
     $going(#('1 payment is deleted as well'@en, '1 Zahlung wird mit gelöscht'@de), #('{0} payments are deleted as well'@en, '{0} Zahlungen werden mit gelöscht'@de)),
     if($assigned == 0, null, if($assigned == 1, #('Restoring does not bring this assignment back.'@en, 'Diese Zuordnung kommt beim Wiederherstellen nicht zurück.'@de), #('Restoring does not bring these assignments back.'@en, 'Diese Zuordnungen kommen beim Wiederherstellen nicht zurück.'@de)).localize()),
     $text(#('1 payment stays because it is also in another document or was entered by hand.'@en, '1 Zahlung bleibt, weil sie auch in einem anderen Dokument steht oder von Hand eingetragen ist.'@de),
-      #('{0} payments stay because they are also in another document or were entered by hand.'@en, '{0} Zahlungen bleiben, weil sie auch in einem anderen Dokument stehen oder von Hand eingetragen sind.'@de), $stay)
+      #('{0} payments stay because they are also in another document or were entered by hand.'@en, '{0} Zahlungen bleiben, weil sie auch in einem anderen Dokument stehen oder von Hand eingetragen sind.'@de), $stay),
+    $text(#('1 payment for it stays where it is booked, and loses its invoice until that is restored.'@en, '1 Zahlung dazu bleibt, wo sie gebucht ist, und verliert ihre Rechnung, bis diese wiederhergestellt wird.'@de),
+      #('{0} payments stay where they are booked, and lose their invoice until that is restored.'@en, '{0} Zahlungen bleiben, wo sie gebucht sind, und verlieren ihre Rechnung, bis diese wiederhergestellt wird.'@de), $paying)
   ]).filter(line -> $line != null);
   if($lines.isEmpty(), null, $lines.join("\n"));
 }]]></implementation>

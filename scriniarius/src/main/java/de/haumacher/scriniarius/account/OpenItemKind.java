@@ -13,6 +13,7 @@ import com.top_logic.element.meta.MetaElementUtil;
 import com.top_logic.model.TLObject;
 import com.top_logic.model.export.PreloadContext;
 import com.top_logic.model.util.TLModelUtil;
+import com.top_logic.util.Resources;
 
 /**
  * The kinds of things a person has to decide, listed on the page "Open items".
@@ -50,16 +51,46 @@ enum OpenItemKind {
 
 		@Override
 		OpenItem describe(TLObject payment, PaymentMarks marks) {
+			InvoiceMatching.Decision<TLObject> decision = InvoiceProposals.of((TLObject) payment.tValueByName(Payments.AREA)).get(payment);
+			InvoicePaymentFunctions.Place place = InvoicePaymentFunctions.place(payment);
 			List<TLObject> postings = Payments.postings(payment);
 			TLObject first = postings.stream().filter(posting -> !Payments.isAssigned(posting)).findFirst().orElse(postings.isEmpty() ? null : postings.get(0));
 			TLObject account = first == null ? null : Payments.account(first);
 			String payee = (String) payment.tValueByName(BankRecords.PAYEE);
 			String purpose = (String) payment.tValueByName(BankRecords.PURPOSE);
 			// Of a payment that is split in part, the rest rarely belongs where the marks say.
-			List<TLObject> choices = Payments.assigned(payment).isEmpty() ? PaymentMarkFunctions.sorted(marks.match(payment)) : List.of();
+			List<TLObject> choices = place != null ? place.book() : decision == null && Payments.assigned(payment).isEmpty()
+				? PaymentMarkFunctions.sorted(marks.match(payment)) : List.of();
+			String details = payee == null ? null : purpose;
+			if (decision != null || place != null && place.book().size() < 2) {
+				String invoice = Resources.getInstance().getString(decision != null ? InvoiceProposals.question(decision) : place.message());
+				details = details == null ? invoice : invoice + " \u00b7 " + details;
+			}
+			OpenItemKind kind = decision != null && InvoiceProposals.isDifferent(decision) ? PAYMENT_DIFFERS : this;
 			// As the page of the account shows it: what was spent is negative.
-			return new OpenItem(this, payment, payee == null ? purpose : payee, payee == null ? null : purpose, choices.size() > 1 ? choices : List.of(),
+			return new OpenItem(kind, payment, payee == null ? purpose : payee, details, choices.size() > 1 ? choices : List.of(),
 				Long.valueOf(-Payments.open(payment)), account, (Date) payment.tValueByName(Payments.DATE), null);
+		}
+	},
+
+	/**
+	 * An open payment for an invoice that asks for another amount. It is one of the payments above: whether it differs is found
+	 * out when it is described.
+	 */
+	PAYMENT_DIFFERS("paymentDiffers", I18NConstants.OPEN_PAYMENT_DIFFERS) {
+		@Override
+		List<TLObject> find() {
+			return List.of();
+		}
+
+		@Override
+		List<TLObject> ofArea(PreloadContext context, List<TLObject> found, TLObject area) {
+			return List.of();
+		}
+
+		@Override
+		OpenItem describe(TLObject payment, PaymentMarks marks) {
+			return PAYMENT.describe(payment, marks);
 		}
 	},
 

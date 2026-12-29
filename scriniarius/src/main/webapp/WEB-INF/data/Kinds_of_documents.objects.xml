@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
-<!-- The kinds of documents an installation starts with. An older one gets the same from the migrations Kinds_of_documents, Titles_by_pattern, Values_of_kinds and Reading_bank_documents. -->
+<!-- The kinds of documents an installation starts with. An older one gets the same from the migrations Kinds_of_documents, Titles_by_pattern, Values_of_kinds, Reading_bank_documents and Invoices_and_payments. -->
 <objects>
 	<object id="invoice" type="scriniarius:Kind">
 		<attribute name="name" value='#("Rechnung"@de, "Invoice"@en)'/>
@@ -8,11 +8,6 @@
 		<attribute name="titlePattern" value="{kind} {subject} {period} – {correspondent}"/>
 		<attribute name="icon" value="css:bi bi-receipt"/>
 		<attribute name="values">
-			<object type="scriniarius:KindValue">
-				<attribute name="name" value='#("Rechnungssumme"@de, "Invoice total"@en)'/>
-				<attribute name="explanation" value='#("Die ganze Summe der Rechnung, wenn sie vom zu zahlenden Betrag abweicht, z. B. bei einer Jahresabrechnung vor Abzug der Abschläge."@de, "The whole total of the invoice if it differs from the amount to pay, e.g. of an annual bill before the advance payments are deducted."@en)'/>
-				<attribute name="type"><model-ref name="scriniarius:ValueType#money"/></attribute>
-			</object>
 			<object type="scriniarius:KindValue">
 				<attribute name="name" value='#("Verbrauch"@de, "Consumption"@en)'/>
 				<attribute name="explanation" value='#("Der abgerechnete Verbrauch mit seiner Einheit, z. B. 2314 kWh."@de, "The consumption billed, with its unit, e.g. 2314 kWh."@en)'/>

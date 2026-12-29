@@ -106,14 +106,14 @@ public class TestElectronicInvoices extends BasicTestCase {
 		assertEquals("Summary", get(document, "summary"));
 		assertEquals("2031-12-31", day(document, "keepUntil"));
 		assertEquals("Aus den Daten der Rechnung von Bei Spiel GmbH übernommen: "
-			+ "Datum, Betrag, Währung, Fällig, Rechnungsnummer, Kundennummer.", note(document));
+			+ "Datum, Betrag, Währung, Fällig, Zahlungsart, Rechnungsnummer, Kundennummer.", note(document));
 		assertNull(original(document));
 		assertTrue("The file is as it was.", Arrays.equals(content, bytes(file(document))));
 
 		TLContextManager.inPersonContext(_user, () -> {
 			try {
 				executeInLocale(Locale.ENGLISH, () -> assertEquals("Taken from the data of the invoice by Bei Spiel GmbH: "
-					+ "Date, Amount, Currency, Due, Invoice number, Customer number.",
+					+ "Date, Amount, Currency, Due, Payment by, Invoice number, Customer number.",
 					FilingFixture.evalHere("d -> scriniariusInvoiceNote($d)", document)));
 			} catch (Exception ex) {
 				throw new AssertionError(ex);
@@ -138,6 +138,7 @@ public class TestElectronicInvoices extends BasicTestCase {
 		TLObject document = read(pdf(InvoiceSamples.text(InvoiceSamples.PAID)));
 
 		assertValues(document, "2026-11-10", 238.0, "EUR", "2001-02-02");
+		assertEquals("alreadyPaid", get(document, "paymentMethod") == null ? null : ((TLObject) document.tValueByName("paymentMethod")).tValueByName("name"));
 		assertEquals("Musterring 5\nHalle 2\n1010 Wien\nÖsterreich", correspondent(document, "address"));
 	}
 
@@ -273,11 +274,11 @@ public class TestElectronicInvoices extends BasicTestCase {
 			  $d.set(`scriniarius:Document#dueDate`, null);
 			  $d.get(`scriniarius:Document#numbers`).firstElement().set(`scriniarius:DocumentNumber#number`, "0815");
 			}""", document);
-		assertEquals("Aus den Daten der Rechnung von Bei Spiel GmbH übernommen: Datum, Währung, Kundennummer.", note(document));
+		assertEquals("Aus den Daten der Rechnung von Bei Spiel GmbH übernommen: Datum, Währung, Zahlungsart, Kundennummer.", note(document));
 
 		// Filed again, the values of the person stay.
 		change("d -> scriniariusPlace($d)", document);
-		assertEquals("Aus den Daten der Rechnung von Bei Spiel GmbH übernommen: Datum, Währung, Kundennummer.", note(document));
+		assertEquals("Aus den Daten der Rechnung von Bei Spiel GmbH übernommen: Datum, Währung, Zahlungsart, Kundennummer.", note(document));
 
 		// Read again, all are those of the data.
 		change("d -> scriniariusReadAgain($d)", document);
@@ -292,6 +293,7 @@ public class TestElectronicInvoices extends BasicTestCase {
 			  $d.set(`scriniarius:Document#amount`, null);
 			  $d.set(`scriniarius:Document#currency`, null);
 			  $d.set(`scriniarius:Document#dueDate`, null);
+			  $d.set(`scriniarius:Document#paymentMethod`, null);
 			  $d.set(`scriniarius:Document#numbers`, []);
 			}""", document);
 		assertNull(note(document));

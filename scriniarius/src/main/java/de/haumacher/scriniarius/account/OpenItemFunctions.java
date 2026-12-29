@@ -51,6 +51,8 @@ public class OpenItemFunctions extends TLScriptFunctions {
 	 *
 	 * <p>
 	 * Each item is a dictionary. <code>kind</code> is <code>"payment"</code> for a payment that is not assigned completely,
+	 * <code>"paymentDiffers"</code> for one that seems to be for an invoice with another amount
+	 * (<code>scriniariusPaymentInvoices</code>),
 	 * <code>"undecidedLine"</code> for a line of a document of a bank that may be booked already, <code>"failedDocument"</code>
 	 * for a statement that is not booked since its sums do not add up or for another reason, and <code>"noParser"</code> for a
 	 * document that seems to be one of a bank but that no parser can read. <code>object</code> is what is open: the payment, the

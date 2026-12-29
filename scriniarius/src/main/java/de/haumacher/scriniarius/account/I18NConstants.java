@@ -7,6 +7,7 @@ import com.top_logic.basic.i18n.I18NConstantsBase;
 import com.top_logic.basic.util.ResKey;
 import com.top_logic.basic.util.ResKey1;
 import com.top_logic.basic.util.ResKey2;
+import com.top_logic.basic.util.ResKey3;
 import com.top_logic.basic.util.ResKey4;
 
 /**
@@ -529,6 +530,132 @@ public class I18NConstants extends I18NConstantsBase {
 	 * @de Brutto, Entgelt und Netto passen zusammen
 	 */
 	public static ResKey PASSED_FEES;
+
+	/**
+	 * @en Open
+	 * @de Offen
+	 */
+	public static ResKey INVOICE_OPEN;
+
+	/**
+	 * @en Will be debited
+	 * @de Wird abgebucht
+	 */
+	public static ResKey INVOICE_DEBITED;
+
+	/**
+	 * @en Paid, as the invoice says
+	 * @de Laut Rechnung schon bezahlt
+	 */
+	public static ResKey INVOICE_ALREADY_PAID;
+
+	/**
+	 * @en Marked as paid
+	 * @de Als bezahlt markiert
+	 */
+	public static ResKey INVOICE_MARKED_PAID;
+
+	/**
+	 * @en Paid on {0}
+	 * @de Bezahlt am {0}
+	 */
+	public static ResKey1 INVOICE_PAID__DAY;
+
+	/**
+	 * @en Rest open: {0}
+	 * @de Rest offen: {0}
+	 */
+	public static ResKey1 INVOICE_PARTLY_PAID__REST;
+
+	/**
+	 * @en Paid, {0} too much
+	 * @de Bezahlt, {0} zu viel
+	 */
+	public static ResKey1 INVOICE_OVERPAID__AMOUNT;
+
+	/**
+	 * @en The amount fits: {0}
+	 * @de Der Betrag passt: {0}
+	 */
+	public static ResKey1 INVOICE_FITS__AMOUNT;
+
+	/**
+	 * @en The invoice is {0}, so {1} would be left
+	 * @de Die Rechnung lautet auf {0}, es fehlen also {1}
+	 */
+	public static ResKey2 INVOICE_LESS__AMOUNT_REST;
+
+	/**
+	 * @en The invoice is {0}, so {1} would be too much
+	 * @de Die Rechnung lautet auf {0}, das sind also {1} zu viel
+	 */
+	public static ResKey2 INVOICE_MORE__AMOUNT_OVER;
+
+	/**
+	 * @en It is for the invoice "{0}". It is booked as soon as that is in a dossier with an account.
+	 * @de Sie gehört zur Rechnung „{0}“. Sie wird gebucht, sobald diese in einer Akte mit Konto liegt.
+	 */
+	public static ResKey1 INVOICE_NOT_FILED__INVOICE;
+
+	/**
+	 * @en It is for the invoice "{0}". There is no account for it in the dossier: {1}.
+	 * @de Sie gehört zur Rechnung „{0}“. In deren Akte gibt es kein Konto dafür: {1}.
+	 */
+	public static ResKey2 INVOICE_WITHOUT_ACCOUNT__INVOICE_DOSSIERS;
+
+	/**
+	 * @en It is for the invoice "{0}" in the dossier "{1}".
+	 * @de Sie gehört zur Rechnung „{0}“ in der Akte „{1}“.
+	 */
+	public static ResKey2 INVOICE_IN__INVOICE_DOSSIERS;
+
+	/**
+	 * @en It is for the invoice "{0}". Several of its dossiers have an account: {1}. Where does it belong?
+	 * @de Sie gehört zur Rechnung „{0}“. Mehrere ihrer Akten haben ein Konto: {1}. Wohin gehört sie?
+	 */
+	public static ResKey2 INVOICE_SEVERAL_ACCOUNTS__INVOICE_DOSSIERS;
+
+	/**
+	 * @en This invoice fits. Is the payment for it?
+	 * @de Diese Rechnung passt. Gehört die Zahlung dazu?
+	 */
+	public static ResKey ASK_INVOICE;
+
+	/**
+	 * @en Several invoices fit. Which one is the payment for?
+	 * @de Mehrere Rechnungen passen. Zu welcher gehört die Zahlung?
+	 */
+	public static ResKey ASK_WHICH_INVOICE;
+
+	/**
+	 * @en This invoice fits, but another payment fits it, too. Is this one for it?
+	 * @de Diese Rechnung passt, aber auch eine andere Zahlung passt dazu. Gehört diese hier dazu?
+	 */
+	public static ResKey ASK_INVOICE_SHARED;
+
+	/**
+	 * @en The payment seems to be for this invoice, but the amount differs.
+	 * @de Die Zahlung gehört wohl zu dieser Rechnung, aber der Betrag weicht ab.
+	 */
+	public static ResKey ASK_INVOICE_DIFFERS;
+
+	/**
+	 * @en The payment seems to be for one of these invoices, but the amount differs.
+	 * @de Die Zahlung gehört wohl zu einer dieser Rechnungen, aber der Betrag weicht ab.
+	 */
+	public static ResKey ASK_INVOICES_DIFFER;
+
+	/**
+	 * @en Payment differs from invoice
+	 * @de Zahlung weicht von Rechnung ab
+	 */
+	public static ResKey OPEN_PAYMENT_DIFFERS;
+
+	/**
+	 * @en Automatically assigned: {0}, since it pays the invoice "{1}", because of {2}
+	 * @de Automatisch zugeordnet: {0}, weil sie die Rechnung „{1}“ bezahlt, wegen {2}
+	 */
+	public static ResKey3 ASSIGNED_BY_INVOICE__ACCOUNT_INVOICE_REASON;
 
 	static {
 		initConstants(I18NConstants.class);

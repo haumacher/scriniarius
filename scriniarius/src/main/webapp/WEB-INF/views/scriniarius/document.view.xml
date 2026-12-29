@@ -60,6 +60,15 @@
 			inputs="document"
 			observed-types="scriniarius:Document"
 		/>
+		<derived-channel name="paymentState"
+			expr="if($document == null, null, scriniariusInvoiceState($document))"
+			inputs="document"
+			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:Document"
+		/>
+		<derived-channel name="paymentText"
+			expr="$paymentState['text']"
+			inputs="paymentState"
+		/>
 		<derived-channel name="payments"
 			expr="if($document == null, [], $document.referers(`scriniarius:Payment#invoice`).toList())"
 			inputs="document"
@@ -496,6 +505,58 @@
 						</generic-command>
 						<generic-command
 							clique="more"
+							image="css:bi bi-check2-circle"
+							inputs="document, paymentState, editing"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Mark as paid</en>
+								<de>Als bezahlt markieren</de>
+							</label>
+							<tooltip>
+								<en>For an invoice whose payment is not here, e.g. since somebody else has paid it</en>
+								<de>Für eine Rechnung, deren Zahlung hier nicht steht, zum Beispiel weil jemand anderes sie bezahlt hat</de>
+							</tooltip>
+							<executability>
+								<visible-if expr="$paymentState['state'] == 'open' or $paymentState['state'] == 'partlyPaid' or $paymentState['state'] == 'directDebit'"/>
+								<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), if($document == null or canWrite($document), null, #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de)))"/>
+							</executability>
+							<with-transaction>
+								<commitMessage>
+									<en>Marked an invoice as paid.</en>
+									<de>Rechnung als bezahlt markiert.</de>
+								</commitMessage>
+								<execute-script function="scriniariusMarkInvoicePaid($document, true)"/>
+							</with-transaction>
+						</generic-command>
+						<generic-command
+							clique="more"
+							image="css:bi bi-arrow-counterclockwise"
+							inputs="document, editing"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Not paid after all</en>
+								<de>Doch nicht bezahlt</de>
+							</label>
+							<tooltip>
+								<en>Take back that the invoice was marked as paid or its rest waived</en>
+								<de>Zurücknehmen, dass die Rechnung als bezahlt markiert oder ihr Rest erlassen wurde</de>
+							</tooltip>
+							<executability>
+								<visible-if expr="$document != null and ($document.get(`scriniarius:Document#markedPaid`) == true or $document.get(`scriniarius:Document#waived`) != null)"/>
+								<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), if($document == null or canWrite($document), null, #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de)))"/>
+							</executability>
+							<with-transaction>
+								<commitMessage>
+									<en>Took back that an invoice is paid.</en>
+									<de>Zurückgenommen, dass eine Rechnung bezahlt ist.</de>
+								</commitMessage>
+								<execute-script function="scriniariusMarkInvoicePaid($document, false)"/>
+							</with-transaction>
+						</generic-command>
+						<generic-command
+							clique="more"
 							image="css:bi bi-trash"
 							inputs="document"
 							placement="TOOLBAR"
@@ -586,8 +647,29 @@
 						</view-ref>
 						<field attribute="amount"/>
 						<field attribute="currency"/>
+						<field attribute="invoiceTotal"/>
+						<field attribute="invoiceNumber"/>
 						<field attribute="dueDate"/>
+						<field attribute="paymentMethod"/>
+						<field attribute="discountPercent"/>
+						<field attribute="discountUntil"/>
 						<field attribute="invoiceNote"/>
+						<!-- Computed from the payments, whose changes the attribute of the document would not show. -->
+						<visible-if
+							expr="$paymentText != null"
+							input="paymentText"
+						>
+							<value-input
+								readonly="true"
+								type="tl.core:String"
+								value="paymentText"
+							>
+								<label>
+									<en>Paid</en>
+									<de>Bezahlt</de>
+								</label>
+							</value-input>
+						</visible-if>
 						<!-- The payments this document is the invoice of, as links. -->
 						<visible-if
 							expr="!$payments.isEmpty()"

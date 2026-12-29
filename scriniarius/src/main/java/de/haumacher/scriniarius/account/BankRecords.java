@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -174,6 +175,25 @@ final class BankRecords {
 		return result.stream().filter(TLObject::tValid)
 			.filter(posting -> Payments.account(posting) == account && wanted.contains(posting.tValueByName(Payments.AMOUNT)))
 			.sorted((a, b) -> a.tIdLocal().compareTo(b.tIdLocal())).toList();
+	}
+
+	/**
+	 * The payments of all areas that have spent one of the given amounts.
+	 *
+	 * <p>
+	 * The database selects the lines of the accounts the money came from by their amount. It does not know those of the
+	 * running transaction.
+	 * </p>
+	 */
+	static List<TLObject> withTotals(Collection<Long> cents) {
+		List<Double> amounts = cents.stream().filter(amount -> amount.longValue() > 0).map(amount -> Double.valueOf(-Cents.toAmount(amount.longValue()))).toList();
+		if (amounts.isEmpty()) {
+			return List.of();
+		}
+		List<TLObject> postings = PersistencyLayer.getKnowledgeBase().search(queryResolved(
+			filter(TypeQueries.allOfType(type("Posting")), inLiteralSet(flex(MOPrimitive.DOUBLE, Payments.AMOUNT), amounts)), TLObject.class));
+		return postings.stream().filter(posting -> posting.tValid() && !Payments.isAssigned(posting)).map(TLObject::tContainer).filter(Objects::nonNull).distinct()
+			.filter(payment -> cents.contains(Long.valueOf(Payments.total(payment)))).toList();
 	}
 
 	/** Loads the sources of the postings with their documents and lines, and the payments of the postings. */

@@ -74,7 +74,8 @@ Ein bekannter Auszug heißt nach seiner Zeit, etwa `Kontoauszug Januar 2031`.
 ### Werte einer elektronischen Rechnung
 
 Eine [elektronische Rechnung](doc:adding#elektronische-rechnungen) enthält ihre Werte als Daten, sie müssen also nicht von den Seiten
-abgelesen werden. Datum, Betrag, Währung, Fälligkeit, Absender, Empfänger, Rechnungsnummer und Kundennummer kommen von dort. Was die
+abgelesen werden. Datum, Betrag, Währung, Fälligkeit, Zahlungsart, Skonto, Absender,
+Empfänger, Rechnungsnummer und Kundennummer kommen von dort. Was die
 Daten nicht nennen, und alles andere, etwa Titel, Zusammenfassung und Schlagwörter, kommt vom Sprachmodell.
 
 - Das Feld *Elektronische Rechnung* am Dokument nennt die Werte, die aus den Daten stammen. Ein Wert, den Sie ändern, wird dort nicht

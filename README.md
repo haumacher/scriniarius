@@ -36,6 +36,8 @@ a contract.
   read again.
 - **Get a deleted document back.** Whoever has access to the area sees its deleted documents and restores them with
   their files, dossiers and tags.
+- **See which invoices are paid.** A payment finds its invoice by the number or the payee and the amount, and is booked where the invoice is filed.
+  Discounts and part payments are taken into account; if the amount differs, you are asked.
 - **Not miss a date.** Payments due, notice periods and expiring documents are listed in one place.
 - **Keep things apart.** The archive consists of areas, one for the family and one for the company, say.
   An area is open to everyone or to its members only.

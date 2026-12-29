@@ -55,7 +55,11 @@ public class PaymentMarkFunctions extends TLScriptFunctions {
 	}
 
 	static List<TLObject> sorted(PaymentMarks.Match match) {
-		return match.dossiers().keySet().stream().sorted((a, b) -> path(a).compareTo(path(b))).toList();
+		return byPath(match.dossiers().keySet());
+	}
+
+	static List<TLObject> byPath(Collection<TLObject> dossiers) {
+		return dossiers.stream().sorted((a, b) -> path(a).compareTo(path(b))).toList();
 	}
 
 	private static String path(TLObject dossier) {
@@ -75,9 +79,16 @@ public class PaymentMarkFunctions extends TLScriptFunctions {
 		if (BankFunctions.isHidden(payment, usesSecurity) || payment.tValueByName(AutomaticAssignment.BECAUSE) == null) {
 			return null;
 		}
-		return I18NConstants.ASSIGNED_BY_ITSELF__ACCOUNT_REASON.fill(
-			Payments.assigned(payment).stream().map(posting -> MetaLabelProvider.INSTANCE.getLabel(Payments.account(posting))).collect(Collectors.joining(", ")),
-			payment.tValueByName(AutomaticAssignment.BECAUSE));
+		String accounts =
+			Payments.assigned(payment).stream().map(posting -> MetaLabelProvider.INSTANCE.getLabel(Payments.account(posting))).collect(Collectors.joining(", "));
+		TLObject invoice = (TLObject) payment.tValueByName(Payments.INVOICE);
+		if (accounts.isEmpty()) {
+			return null;
+		}
+		return Boolean.TRUE.equals(payment.tValueByName(AutomaticAssignment.BY_INVOICE)) && invoice != null
+			? I18NConstants.ASSIGNED_BY_INVOICE__ACCOUNT_INVOICE_REASON.fill(accounts, MetaLabelProvider.INSTANCE.getLabel(invoice),
+				payment.tValueByName(AutomaticAssignment.BECAUSE))
+			: I18NConstants.ASSIGNED_BY_ITSELF__ACCOUNT_REASON.fill(accounts, payment.tValueByName(AutomaticAssignment.BECAUSE));
 	}
 
 	/**

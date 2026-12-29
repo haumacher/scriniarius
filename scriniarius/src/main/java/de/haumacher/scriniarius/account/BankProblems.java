@@ -113,7 +113,7 @@ final class BankProblems {
 	}
 
 	/** The amount as the reader writes it. */
-	private static ResKey money(long cents) {
+	static ResKey money(long cents) {
 		ResKey.Builder result = ResKey.builder();
 		ResourcesModule.getInstance().getSupportedLocales().forEach(locale -> result.add(locale,
 			new DecimalFormat("#,##0.00", DecimalFormatSymbols.getInstance(locale)).format(Cents.toAmount(cents))));

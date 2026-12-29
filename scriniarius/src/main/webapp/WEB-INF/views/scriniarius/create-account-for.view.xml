@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- A dossier of the invoice of the open payment in the "payment" channel: one click gives it an account and books the payment. -->
+<view>
+	<channels>
+		<channel name="payment"/>
+		<channel name="dossier"/>
+		<channel name="editing"/>
+	</channels>
+	<stack direction="row">
+		<button>
+			<action class="com.top_logic.layout.view.command.GenericViewCommand"
+				image="css:bi bi-folder-plus"
+				inputs="payment, dossier, editing"
+			>
+				<label>
+					<en>Create account</en>
+					<de>Konto anlegen</de>
+				</label>
+				<label-expr>#('Create an account in "{0}"'@en, 'Konto in „{0}“ anlegen'@de).fill($dossier.get(`scriniarius:Dossier#path`))</label-expr>
+				<executability>
+					<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+					<disabled-if expr="if($dossier == null or canWrite($dossier), null, #('You may not change the dossier.'@en, 'Sie dürfen die Akte nicht ändern.'@de))"/>
+				</executability>
+				<with-transaction>
+					<commitMessage>
+						<en>Gave a dossier an account for a payment.</en>
+						<de>Akte ein Konto für eine Zahlung gegeben.</de>
+					</commitMessage>
+					<execute-script function="scriniariusAddAccountFor($payment, $dossier)"/>
+				</with-transaction>
+			</action>
+		</button>
+	</stack>
+</view>

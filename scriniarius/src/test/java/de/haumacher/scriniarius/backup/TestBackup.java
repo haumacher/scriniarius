@@ -367,8 +367,13 @@ public class TestBackup extends BasicTestCase {
 		Scheduler scheduler = Scheduler.getSchedulerInstance();
 		scheduler.addTask(task);
 		try {
-			scheduler.startTask(task);
 			long end = System.currentTimeMillis() + 60_000;
+			// The thread of the scheduler may be the one that gives the task its log.
+			while (task.getLog() == null) {
+				assertTrue("The task has a log.", System.currentTimeMillis() < end);
+				Thread.sleep(20);
+			}
+			scheduler.startTask(task);
 			while (true) {
 				HistoryUtils.updateSessionRevision();
 				TaskResult result = task.getLog().getCurrentResult();

@@ -338,7 +338,7 @@ $draft;
 									<if test="$place.instanceOf(`scriniarius:Area`)">
 										<then>
 											<!-- One document is refused above if it is there already. -->
-											<confirm expr="{ message = scriniariusTakeOutEffect($shown)['message']; if($message == null, null, #('Put these documents back into the inbox: {0}'@en, 'Diese Dokumente zurück in den Eingang legen: {0}'@de).fill(scriniariusTakeOutEffect($shown)['number']).localize() + '\n' + $message); }"/>
+											<confirm expr="{ message = scriniariusTakeOutMessage($shown); if($message == null, null, #('Put these documents back into the inbox: {0}'@en, 'Diese Dokumente zurück in den Eingang legen: {0}'@de).fill(scriniariusTakeOutEffect($shown)['number']).localize() + '\n' + $message); }"/>
 											<with-transaction>
 												<commitMessage>
 													<en>Put documents back into the inbox.</en>

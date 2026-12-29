@@ -14,7 +14,7 @@
 		<derived-channel name="documents"
 			expr="scriniariusDatesAhead($area, today())"
 			inputs="area"
-			observed-types="scriniarius:Document"
+			observed-types="scriniarius:Document, scriniarius:Payment"
 		/>
 	</channels>
 	<view-ref view="scriniarius/document-entries.view.xml">

@@ -7,7 +7,8 @@
 	The amount is that of the payment, without a sign. It is not an attribute: saving it changes the postings
 	(scriniariusChangePayment). To which accounts it goes is changed by the commands.
 
-	If the application has assigned it by itself, it says why. If it is open and the marks of dossiers fit, these are offered.
+	If the application has assigned it by itself, it says why. If it is open, there may be a question: which invoice it is for,
+	also when the amount differs, where the invoice it has can be booked, or which of the dossiers whose marks fit is right.
 
 	What a bank states about it stands below, once for each account whose documents state it, with these documents as
 	links. The amount of such a payment is that of the statement and cannot be changed here.
@@ -58,10 +59,46 @@
 			inputs="payment"
 			observed-types="scriniarius:Posting, scriniarius:Payment"
 		/>
+		<!-- The invoices it may be for. -->
+		<derived-channel name="asked"
+			expr="if($payment == null, null, scriniariusPaymentInvoices($payment))"
+			inputs="payment"
+			observed-types="scriniarius:Posting, scriniarius:Payment, scriniarius:Dossier, scriniarius:Mark, scriniarius:Correspondent, scriniarius:Account, scriniarius:Document"
+		/>
+		<derived-channel name="question"
+			expr="$asked['message']"
+			inputs="asked"
+		/>
+		<derived-channel name="invoices"
+			expr="if($asked == null, [], $asked['invoices'].map(e -> $e['invoice']))"
+			inputs="asked"
+		/>
+		<!-- Where it can be booked with the invoice it has. -->
+		<derived-channel name="place"
+			expr="if($payment == null, null, scriniariusInvoicePlace($payment))"
+			inputs="payment"
+			observed-types="scriniarius:Posting, scriniarius:Payment, scriniarius:Dossier, scriniarius:Mark, scriniarius:Correspondent, scriniarius:Account, scriniarius:Document"
+		/>
+		<derived-channel name="placeText"
+			expr="$place['message']"
+			inputs="place"
+		/>
+		<derived-channel name="placeInvoice"
+			expr="$place['invoice']"
+			inputs="place"
+		/>
+		<derived-channel name="book"
+			expr="if($place == null, [], $place['book'])"
+			inputs="place"
+		/>
+		<derived-channel name="create"
+			expr="if($place == null, [], $place['create'])"
+			inputs="place"
+		/>
 		<!-- A payment that is split in part is completed by the dialogs. -->
 		<derived-channel name="choices"
-			expr="if($payment == null or scriniariusOpenAmount($payment) == 0 or !$payment.get(`scriniarius:Payment#postings`).filter(p -> $p.get(`scriniarius:Posting#assigned`) == true).isEmpty(), [], scriniariusPaymentDossiers($payment))"
-			inputs="payment"
+			expr="if($payment == null or scriniariusOpenAmount($payment) == 0 or $asked != null or $place != null or !$payment.get(`scriniarius:Payment#postings`).filter(p -> $p.get(`scriniarius:Posting#assigned`) == true).isEmpty(), [], scriniariusPaymentDossiers($payment))"
+			inputs="payment, asked, place"
 			observed-types="scriniarius:Posting, scriniarius:Payment, scriniarius:Dossier, scriniarius:Mark, scriniarius:Correspondent, scriniarius:Account"
 		/>
 	</channels>
@@ -176,6 +213,131 @@
 				/>
 			</generic-command>
 		</commands>
+		<visible-if
+			expr="$asked != null"
+			input="asked"
+		>
+			<inset>
+				<stack gap="default">
+					<text input="question"/>
+					<object-list
+						element-channel="invoice"
+						gap="default"
+						inputs="invoices"
+						items="$invoices"
+					>
+						<item>
+							<view-ref view="scriniarius/payment-invoice.view.xml">
+								<bind
+									channel="payment"
+									to="payment"
+								/>
+								<bind
+									channel="invoice"
+									to="invoice"
+								/>
+								<bind
+									channel="asked"
+									to="asked"
+								/>
+								<bind
+									channel="editing"
+									to="editing"
+								/>
+							</view-ref>
+						</item>
+					</object-list>
+				</stack>
+			</inset>
+		</visible-if>
+		<visible-if
+			expr="$place != null"
+			input="place"
+		>
+			<inset>
+				<stack gap="compact">
+					<text input="placeText"/>
+					<object-list
+						element-channel="choice"
+						gap="compact"
+						inputs="book"
+						items="$book"
+					>
+						<item>
+							<view-ref view="scriniarius/payment-choice.view.xml">
+								<bind
+									channel="payment"
+									to="payment"
+								/>
+								<bind
+									channel="dossier"
+									to="choice"
+								/>
+								<bind
+									channel="editing"
+									to="editing"
+								/>
+							</view-ref>
+						</item>
+					</object-list>
+					<object-list
+						element-channel="choice"
+						gap="compact"
+						inputs="create"
+						items="$create"
+					>
+						<item>
+							<view-ref view="scriniarius/create-account-for.view.xml">
+								<bind
+									channel="payment"
+									to="payment"
+								/>
+								<bind
+									channel="dossier"
+									to="choice"
+								/>
+								<bind
+									channel="editing"
+									to="editing"
+								/>
+							</view-ref>
+						</item>
+					</object-list>
+					<visible-if
+						expr="$book.isEmpty()"
+						input="book"
+					>
+						<stack direction="row">
+							<button>
+								<action class="com.top_logic.layout.view.command.GenericViewCommand"
+									image="css:bi bi-folder-symlink"
+									inputs="placeInvoice, create, editing"
+								>
+									<label>
+										<en>File the invoice</en>
+										<de>Rechnung ablegen</de>
+									</label>
+									<label-expr>if($create.isEmpty(), #('Put the invoice into a dossier'@en, 'Rechnung in eine Akte legen'@de), #('Also put the invoice into another dossier'@en, 'Rechnung auch in eine andere Akte legen'@de))</label-expr>
+									<executability>
+										<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+										<disabled-if expr="if($placeInvoice == null or canWrite($placeInvoice), null, #('You may not change the invoice.'@en, 'Sie dürfen die Rechnung nicht ändern.'@de))"/>
+									</executability>
+									<open-dialog
+										close-on-backdrop="false"
+										dialog-view="scriniarius/file-invoice.view.xml"
+									>
+										<bind
+											channel="invoice"
+											to="placeInvoice"
+										/>
+									</open-dialog>
+								</action>
+							</button>
+						</stack>
+					</visible-if>
+				</stack>
+			</inset>
+		</visible-if>
 		<visible-if
 			expr="!$choices.isEmpty()"
 			input="choices"

@@ -67,7 +67,7 @@ public class TestKindValues extends BasicTestCase {
 		assertTrue(asked, asked.contains("\n- values: "));
 		assertTrue("In the part that is the same for all documents: " + asked, asked.indexOf("- Costs (money)") < asked.indexOf("Today is "));
 		assertTrue(asked, asked.contains("A balance, contributions paid so far, a sum insured or costs already deducted are no amount."));
-		assertEquals(19, offered().size());
+		assertEquals(18, offered().size());
 		assertTrue(((List<?>) describe().responseFormat().schema().get("required")).contains("values"));
 		assertEquals("In one request, as before.", 1,
 			ScriptedProvider.requests().stream().filter(request -> request.systemPrompt().startsWith("Read the attached document")).count());
