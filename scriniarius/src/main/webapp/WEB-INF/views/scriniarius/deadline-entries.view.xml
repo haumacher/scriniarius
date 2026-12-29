@@ -1,34 +1,82 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	The documents of the area with a date ahead on a phone, for deadlines.view.xml: computes them only there, since
-	in a wide window the table does.
+	The dates of deadlines.view.xml on a phone: computes them only there, since in a wide window the table does. A list draws
+	all its entries, so it shows 200 at most.
 -->
 <view>
 	<channels>
 		<channel name="area"/>
 		<channel name="selection"/>
-		<channel name="list"
-			init="'dates'"
-		/>
-		<derived-channel name="documents"
-			expr="scriniariusDatesAhead($area, today())"
+		<!-- The nearest first, each with its texts: the lines of a list see their object only. -->
+		<derived-channel name="entries"
 			inputs="area"
-			observed-types="scriniarius:Document"
+			observed-types="scriniarius:Document, scriniarius:Payment, scriniarius:Posting, scriniarius:Dossier, scriniarius:Contract, scriniarius:ContractStep, scriniarius:BankDocument"
+		>
+			<expr><![CDATA[concat(
+	scriniariusExpectedPayments($area, today()).map(e -> {
+		'object': $e['dossier'], 'date': $e['date'], 'title': $e['text'], 'failed': $e['state'] == 'failed',
+		'line': [label($e['date']), label($e['dossier'])].join(' · '), 'amount': scriniariusMoney($e['amount'], $e['currency'])
+	}),
+	scriniariusEntries(scriniariusDatesAhead($area, today()), 'dates', 200).map(d -> {
+		'object': $d, 'date': $d.get(`scriniarius:Document#nextDate`), 'title': $d.get(`scriniarius:Document#name`), 'failed': false,
+		'line': scriniariusEntryLine($d, $d.get(`scriniarius:Document#nextDate`)), 'amount': scriniariusAmount($d)
+	})).sort((e -> $e['date']).comparator())]]></expr>
+		</derived-channel>
+		<derived-channel name="index"
+			expr="$entries.indexBy(e -> $e['object'])"
+			inputs="entries"
+		/>
+		<derived-channel name="more"
+			expr="$entries.size() > 200"
+			inputs="entries"
 		/>
 	</channels>
-	<view-ref view="scriniarius/document-entries.view.xml">
-		<bind
-			channel="documents"
-			to="documents"
-		/>
-		<bind
-			channel="list"
-			to="list"
-		/>
-		<bind
-			channel="selection"
-			to="selection"
-		/>
-	</view-ref>
+	<stack gap="compact">
+		<visible-if
+			expr="$more"
+			input="more"
+		>
+			<inset inset-size="compact">
+				<text tone="helper">
+					<label>
+						<en>Only the first 200 dates are shown.</en>
+						<de>Nur die ersten 200 Termine werden angezeigt.</de>
+					</label>
+				</text>
+			</inset>
+		</visible-if>
+		<panel fill="true">
+			<object-list
+				element-channel="entry"
+				gap="compact"
+				inputs="entries"
+				items="$entries.subList(0, min($entries.size(), 200)).map(e -> $e['object'])"
+			>
+				<item>
+					<view-ref view="scriniarius/deadline-entry.view.xml">
+						<bind
+							channel="object"
+							to="entry"
+						/>
+						<bind
+							channel="index"
+							to="index"
+						/>
+					</view-ref>
+				</item>
+				<empty-text>
+					<en>No dates.</en>
+					<de>Keine Termine.</de>
+				</empty-text>
+				<on-activate class="com.top_logic.layout.view.command.GenericViewCommand">
+					<label>
+						<en>Open</en>
+						<de>Öffnen</de>
+					</label>
+					<write-channel name="selection"/>
+				</on-activate>
+			</object-list>
+		</panel>
+	</stack>
 </view>

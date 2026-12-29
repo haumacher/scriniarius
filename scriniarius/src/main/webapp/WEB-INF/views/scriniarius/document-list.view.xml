@@ -371,6 +371,111 @@
 			</generic-command>
 			<generic-command
 				clique="more"
+				image="css:bi bi-file-earmark-text"
+				inputs="dossier"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Make it a contract</en>
+					<de>Zum Vertrag machen</de>
+				</label>
+				<tooltip>
+					<en>Say what is to be paid for it again and again, and see which payments are expected</en>
+					<de>Angeben, was dafür immer wieder zu zahlen ist, und sehen, welche Zahlungen erwartet werden</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$dossier != null and $dossier.get(`scriniarius:Dossier#contract`) == null and $dossier.get(`scriniarius:Dossier#portfolio`) == null and !scriniariusIsSecurity($dossier)"/>
+					<disabled-if expr="if($dossier.get(`scriniarius:Dossier#account`).get(`scriniarius:Account#iban`) == null, null, #('The dossier is a bank account. Create a dossier of its own for the contract.'@en, 'Die Akte ist ein Bankkonto. Legen Sie für den Vertrag eine eigene Akte an.'@de))"/>
+				</executability>
+				<execute-script function="$dossier.get(`scriniarius:Dossier#area`)">
+					<with-result>
+						<open-dialog
+							bind-input-to="area"
+							close-on-backdrop="false"
+							dialog-view="scriniarius/create-contract.view.xml"
+						>
+							<bind
+								channel="dossier"
+								to="dossier"
+							/>
+						</open-dialog>
+					</with-result>
+				</execute-script>
+			</generic-command>
+			<generic-command
+				clique="more"
+				image="css:bi bi-pencil-square"
+				inputs="dossier"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Edit contract</en>
+					<de>Vertrag bearbeiten</de>
+				</label>
+				<tooltip>
+					<en>Change partner, number or amounts, or enter the end</en>
+					<de>Partner, Nummer oder Beträge ändern oder das Ende eintragen</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$dossier != null and $dossier.get(`scriniarius:Dossier#contract`) != null"/>
+				</executability>
+				<execute-script function="$dossier.get(`scriniarius:Dossier#contract`)">
+					<with-result>
+						<open-dialog
+							bind-input-to="model"
+							close-on-backdrop="false"
+							dialog-view="scriniarius/edit-contract.view.xml"
+						/>
+					</with-result>
+				</execute-script>
+			</generic-command>
+			<generic-command
+				clique="more"
+				image="css:bi bi-graph-up-arrow"
+				inputs="dossier"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>New amount</en>
+					<de>Neuer Betrag</de>
+				</label>
+				<tooltip>
+					<en>Say what is paid from a day on</en>
+					<de>Angeben, was ab einem Tag gezahlt wird</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$dossier != null and $dossier.get(`scriniarius:Dossier#contract`) != null"/>
+				</executability>
+				<open-dialog
+					bind-input-to="dossier"
+					close-on-backdrop="false"
+					dialog-view="scriniarius/new-amount.view.xml"
+				/>
+			</generic-command>
+			<generic-command
+				clique="more"
+				image="css:bi bi-file-earmark-x"
+				inputs="dossier"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>No longer a contract</en>
+					<de>Kein Vertrag mehr</de>
+				</label>
+				<executability>
+					<visible-if expr="$dossier != null and $dossier.get(`scriniarius:Dossier#contract`) != null"/>
+				</executability>
+				<confirm expr="#('No payments are expected for &quot;{0}&quot; any more, and its partner and number no longer find payments and documents. The account and what is booked on it stays. Continue?'@en, 'Für „{0}“ werden keine Zahlungen mehr erwartet, und Partner und Nummer finden keine Zahlungen und Dokumente mehr. Das Konto und was darauf gebucht ist, bleibt. Fortfahren?'@de).fill($dossier)"/>
+				<with-transaction>
+					<commitMessage>
+						<en>Removed a contract.</en>
+						<de>Vertrag entfernt.</de>
+					</commitMessage>
+					<execute-script function="scriniariusRemoveContract($dossier)"/>
+				</with-transaction>
+			</generic-command>
+			<generic-command
+				clique="more"
 				image="css:bi bi-file-earmark-zip"
 				inputs="dossier"
 				placement="TOOLBAR"

@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- The dialog showing the contract in the "model" channel, where it is edited: also its end, and each of its amounts. -->
+<view help="contracts">
+	<channels>
+		<channel name="model"/>
+	</channels>
+	<window width="720px">
+		<title>
+			<en>Contract</en>
+			<de>Vertrag</de>
+		</title>
+		<form
+			initial-edit-mode="true"
+			input="model"
+			mode-switch="false"
+			with-inset="true"
+		>
+			<field attribute="partner"/>
+			<field attribute="number"/>
+			<field attribute="start"/>
+			<field attribute="end"/>
+			<field attribute="steps"/>
+			<!-- With these, the contract is a loan. Its rate is that of the amounts. -->
+			<group border="subtle">
+				<label>
+					<en>Loan</en>
+					<de>Darlehen</de>
+				</label>
+				<field attribute="remainingDebt"/>
+				<field attribute="debtDay"/>
+				<field attribute="interest"/>
+			</group>
+			<commands>
+				<generic-command
+					image="css:bi bi-check-lg"
+					inputs="model"
+					placement="BUTTON_BAR"
+				>
+					<label>
+						<en>Save</en>
+						<de>Speichern</de>
+					</label>
+					<with-transaction>
+						<commitMessage>
+							<en>Changed a contract.</en>
+							<de>Vertrag geändert.</de>
+						</commitMessage>
+						<store-form-state/>
+						<execute-script function="$model.container()"/>
+						<with-result as="contract">
+							<!-- In a transaction of its own: the filing knows only the marks that are stored. -->
+							<with-transaction>
+								<commitMessage>
+									<en>Filed the documents that fit the contract.</en>
+									<de>Zum Vertrag passende Dokumente abgelegt.</de>
+								</commitMessage>
+								<execute-script function="scriniariusPlaceAll(scriniariusInbox($contract.get(`scriniarius:Dossier#area`)))"/>
+							</with-transaction>
+							<close-dialog/>
+						</with-result>
+					</with-transaction>
+				</generic-command>
+			</commands>
+		</form>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

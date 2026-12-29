@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	Whether a parser is to be written for a document that none can read is stored at the document. No document gets a value
+	here: one that was read before is no open item, or an archive would begin with hundreds of them.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Open_items"
+		module="scriniarius"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_27736_Upgrade_layout"
+			module="tl-monitoring"
+		/>
+		<dependency name="Ticket_30712_delete_reindexing"
+			module="tl-layout-view"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-auth-pac4j"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-core"
+		/>
+		<dependency name="Remembered_devices"
+			module="scriniarius-remember"
+		/>
+		<dependency name="Files_taken"
+			module="scriniarius-mail"
+		/>
+		<dependency name="Access_of_scanner"
+			module="scriniarius-sftp"
+		/>
+		<dependency name="Ticket_30367_remove_agent_access_tokens"
+			module="tl-layout-view-agent"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-a2a"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-mcp-server"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-views"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-passkey"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-selfservice"
+		/>
+		<dependency name="Reading_bank_documents"
+			module="scriniarius"
+		/>
+	</dependencies>
+	<processors>
+		<create-enumeration name="scriniarius:ParserState"/>
+		<create-classifier name="scriniarius:ParserState#missing"/>
+		<create-classifier name="scriniarius:ParserState#declined"/>
+		<create-reference name="scriniarius:Document#parserState"
+			type="scriniarius:ParserState"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-reference>
+		<reorder-part name="scriniarius:Document#parserState"
+			before="dossiers"
+		/>
+	</processors>
+</migration>

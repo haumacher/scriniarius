@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog that has the parser for the document in the "model" channel written again, with a remark for the language model.
+	The new one is a draft, too. It replaces a former draft; a parser in use stays until the new one is released.
+-->
+<view>
+	<channels>
+		<channel name="model"/>
+		<channel name="remark"/>
+	</channels>
+	<window width="480px">
+		<title>
+			<en>Write again</en>
+			<de>Neu schreiben</de>
+		</title>
+		<inset>
+			<stack gap="default">
+				<text>
+					<label>
+						<en>The language model gets the former parser, the document and your remark. The new parser waits for its release, too.</en>
+						<de>Das Sprachmodell bekommt den bisherigen Parser, das Dokument und Ihre Bemerkung. Auch der neue Parser wartet auf seine Freigabe.</de>
+					</label>
+				</text>
+				<value-input
+					type="tl.core:Text"
+					value="remark"
+				>
+					<label>
+						<en>What should be better?</en>
+						<de>Was soll besser werden?</de>
+					</label>
+				</value-input>
+			</stack>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button appearance="primary">
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-arrow-repeat"
+					inputs="model, remark"
+				>
+					<label>
+						<en>Write again</en>
+						<de>Neu schreiben</de>
+					</label>
+					<with-transaction>
+						<commitMessage>
+							<en>Had a parser written again.</en>
+							<de>Parser neu schreiben lassen.</de>
+						</commitMessage>
+						<execute-script function="scriniariusWriteParser($model, $remark)"/>
+						<with-result as="done">
+							<close-dialog/>
+						</with-result>
+					</with-transaction>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

@@ -4,6 +4,8 @@
 package de.haumacher.scriniarius;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
@@ -32,6 +34,8 @@ import com.top_logic.basic.FileManager;
 import com.top_logic.basic.config.ConfigurationException;
 import com.top_logic.basic.config.PolymorphicConfiguration;
 import com.top_logic.basic.config.SimpleInstantiationContext;
+import com.top_logic.basic.io.binary.BinaryData;
+import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.basic.io.FileUtilities;
 import com.top_logic.basic.module.BasicRuntimeModule;
 import com.top_logic.basic.module.ModuleUtil;
@@ -65,6 +69,9 @@ import com.top_logic.tool.boundsec.wrap.Group;
 import com.top_logic.util.TLContextManager;
 import com.top_logic.util.model.ModelService;
 
+import de.haumacher.scriniarius.account.ChangedDocuments;
+import de.haumacher.scriniarius.account.LoanStatements;
+import de.haumacher.scriniarius.filing.ParserService;
 import de.haumacher.scriniarius.filing.ReadingService;
 import de.haumacher.scriniarius.filing.TextService;
 
@@ -120,6 +127,8 @@ final class FilingFixture {
 		Test services = PersonManagerSetup.createPersonManagerSetup(
 			ServiceTestSetup.createSetup(ServiceTestSetup.createSetup(tests, further),
 				ModelService.Module.INSTANCE,
+				ChangedDocuments.Module.INSTANCE,
+				LoanStatements.Module.INSTANCE,
 				AiToolAccessService.Module.INSTANCE,
 				AgentRuntimeService.Module.INSTANCE,
 				SearchIndexService.Module.INSTANCE,
@@ -157,6 +166,16 @@ final class FilingFixture {
 	/** As {@link #startReading()}, for the texts of the files. */
 	static void startTexts() throws Exception {
 		start(TextService.Module.INSTANCE);
+	}
+
+	/** As {@link #startReading()}, for the writing of parsers. */
+	static void startParsers() throws Exception {
+		start(ParserService.Module.INSTANCE);
+	}
+
+	/** As {@link #stopReading()}, for the writing of parsers. */
+	static void stopParsers() throws InterruptedException {
+		stop(ParserService.Module.INSTANCE, ParserService.THREAD);
 	}
 
 	private static void start(BasicRuntimeModule<?> module) throws Exception {
@@ -312,7 +331,7 @@ final class FilingFixture {
 		}
 	}
 
-	private static QueryExecutor compile(String script) {
+	static QueryExecutor compile(String script) {
 		try {
 			return QueryExecutor.compile(ExprFormat.INSTANCE.getValue("script", script));
 		} catch (ConfigurationException ex) {
@@ -320,11 +339,12 @@ final class FilingFixture {
 		}
 	}
 
-	/** Deletes every document, dossier, correspondent, tag, kind and area, and creates the area {@link #AREA}. */
+	/** Deletes every document, parser, dossier, correspondent, tag, kind and area, and creates the area {@link #AREA}. */
 	static void clearArchive() {
 		change(root(), """
 			{
 			  all(`scriniarius:Document`).delete();
+			  all(`scriniarius:Parser`).delete();
 			  all(`scriniarius:Dossier`).delete();
 			  all(`scriniarius:Correspondent`).delete();
 			  all(`scriniarius:Tag`).delete();
@@ -336,13 +356,48 @@ final class FilingFixture {
 
 	/** Creates the kinds of documents a new installation starts with. */
 	static void kinds() {
+		kinds(FileManager.getInstance().getData(InitialDataSetup.DATA_PATH + KINDS));
+	}
+
+	/**
+	 * As {@link #kinds()}, with the value of the kind "Invoice" that is an attribute of every document now, as the first one,
+	 * where it was.
+	 */
+	static void formerKinds() {
+		String sumInsured = "<object type=\"scriniarius:KindValue\">\n\t\t\t\t<attribute name=\"name\" value='#(\"Versicherungssumme\"";
+		try (InputStream in = FileManager.getInstance().getData(InitialDataSetup.DATA_PATH + KINDS).getStream()) {
+			String former = new String(in.readAllBytes(), StandardCharsets.UTF_8).replaceFirst("<attribute name=\"values\">", """
+				<attribute name="values">
+					<object type="scriniarius:KindValue">
+						<attribute name="name" value='#("Rechnungssumme"@de, "Invoice total"@en)'/>
+						<attribute name="explanation" value='#("Die ganze Summe der Rechnung, wenn sie vom zu zahlenden Betrag abweicht, z. B. bei einer Jahresabrechnung vor Abzug der Abschläge."@de, "The whole total of the invoice if it differs from the amount to pay, e.g. of an annual bill before the advance payments are deducted."@en)'/>
+						<attribute name="type"><model-ref name="scriniarius:ValueType#money"/></attribute>
+					</object>""").replace(sumInsured, """
+					<object type="scriniarius:KindValue">
+						<attribute name="name" value='#("Beitrag"@de, "Premium"@en)'/>
+						<attribute name="explanation" value='#("Der Beitrag je Zahlung."@de, "The premium of one payment."@en)'/>
+						<attribute name="type"><model-ref name="scriniarius:ValueType#money"/></attribute>
+					</object>
+					<object type="scriniarius:KindValue">
+						<attribute name="name" value='#("Zahlungsweise"@de, "Payment interval"@en)'/>
+						<attribute name="explanation" value='#("monatlich, vierteljährlich, halbjährlich oder jährlich."@de, "monthly, quarterly, half-yearly or yearly."@en)'/>
+						<attribute name="type"><model-ref name="scriniarius:ValueType#text"/></attribute>
+					</object>
+					""" + sumInsured);
+			kinds(BinaryDataFactory.createBinaryData(former.getBytes(StandardCharsets.UTF_8), "text/xml", KINDS));
+		} catch (IOException ex) {
+			throw new AssertionError(ex);
+		}
+	}
+
+	private static void kinds(BinaryData data) {
 		ThreadContext.inSystemContext(FilingFixture.class, () -> {
 			BufferingProtocol log = new BufferingProtocol();
 			try (Transaction tx = PersistencyLayer.getKnowledgeBase().beginTransaction()) {
 				ModelService model = ModelService.getInstance();
 				XMLInstanceImporter importer = new XMLInstanceImporter(model.getModel(), model.getFactory());
 				importer.setLog(log.asI18NLog(ResourcesModule.getInstance().getLogBundle()));
-				importer.importInstances(XMLInstanceImporter.loadConfig(FileManager.getInstance().getData(InitialDataSetup.DATA_PATH + KINDS)));
+				importer.importInstances(XMLInstanceImporter.loadConfig(data));
 				log.checkErrors();
 				tx.commit();
 			} catch (ConfigurationException ex) {

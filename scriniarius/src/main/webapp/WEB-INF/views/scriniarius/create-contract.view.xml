@@ -1,0 +1,355 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog creating a contract in the area of the "area" channel, below the dossier in "parent". The created dossier is written to
+	"selection".
+
+	- For the open payment in the "payment" channel, partner, number, amount and first day are filled in from it, and it is
+	  assigned to the contract.
+	- For the document in the "document" channel, all that is filled in from it, and it is put into the dossier with the other
+	  letters about the same contract.
+	- With a dossier in the "dossier" channel, that one becomes a contract.
+-->
+<view help="contracts">
+	<channels>
+		<channel name="area"/>
+		<channel name="document"/>
+		<!-- What the document says, see new-contract.view.xml. -->
+		<derived-channel name="letter"
+			expr="if($document == null, null, scriniariusLetterContract($document))"
+			inputs="document"
+		/>
+		<channel name="parent"
+			init="$letter['parent']"
+			inputs="letter"
+		/>
+		<channel name="dossier"/>
+		<channel name="payment"/>
+		<channel name="selection"/>
+		<derived-channel name="proposal"
+			expr="if($payment == null, $letter, scriniariusContractProposal($payment))"
+			inputs="payment, letter"
+		/>
+		<channel name="partner"
+			init="$proposal['partner']"
+			inputs="proposal"
+		/>
+		<channel name="number"
+			init="$proposal['number']"
+			inputs="proposal"
+		/>
+		<channel name="amount"
+			init="$proposal['amount']"
+			inputs="proposal"
+		/>
+		<channel name="interval"
+			init="if($proposal['interval'] == null, `scriniarius:PaymentInterval#monthly`, $proposal['interval'])"
+			inputs="proposal"
+		/>
+		<channel name="from"
+			init="$proposal['date']"
+			inputs="proposal"
+		/>
+		<channel name="start"
+			init="$from"
+			inputs="from"
+		/>
+		<channel name="end"
+			init="$proposal['end']"
+			inputs="proposal"
+		/>
+		<!-- What makes it a loan. -->
+		<channel name="isLoan"
+			init="$proposal['debt'] != null"
+			inputs="proposal"
+		/>
+		<channel name="debt"
+			init="$proposal['debt']"
+			inputs="proposal"
+		/>
+		<channel name="debtDay"
+			init="$proposal['debtDay']"
+			inputs="proposal"
+		/>
+		<channel name="rate"/>
+		<!-- A new partner or number proposes a new name. -->
+		<channel name="name"
+			init="scriniariusContractName($partner, $number)"
+			inputs="partner, number"
+		/>
+		<derived-channel name="refusal"
+			inputs="dossier, partner, amount, from, start, end, number, isLoan, debt, debtDay, rate"
+		>
+			<expr><![CDATA[{
+	refusal = scriniariusContractRefusal($dossier, $partner, $amount, $from, $start, $end, $number, if($isLoan == true, $debt, null), if($isLoan == true, $debtDay, null), if($isLoan == true, $rate, null));
+	if($refusal == null && $isLoan == true && $debt == null, #('Enter the remaining debt of the loan.'@en, 'Geben Sie die Restschuld des Darlehens ein.'@de), $refusal);
+}]]></expr>
+		</derived-channel>
+		<!-- Once all is entered, the reason stands in the dialog: a phone has no tooltip for the button. -->
+		<derived-channel name="problem"
+			expr="if($refusal == null or $partner.isEmpty() or $amount == null or $from == null or $isLoan == true and ($debt == null or $debtDay == null or $rate == null), null, $refusal.localize())"
+			inputs="refusal, partner, amount, from, isLoan, debt, debtDay, rate"
+		/>
+		<derived-channel name="hint"
+			inputs="area, partner, number"
+			observed-types="scriniarius:Correspondent"
+		>
+			<expr><![CDATA[if($area == null || $partner.isEmpty() || $number.isEmpty() && scriniariusPayeeRefusal($partner) != null, null, [
+	if(scriniariusPayeeCorrespondent($area, $partner) == null, #('"{0}" is new and becomes a correspondent.'@en, '„{0}“ ist neu und wird als Korrespondent angelegt.'@de).fill($partner.trim()).localize(), null),
+	if($number.isEmpty(), #('Without a number, all payments to the partner belong to this contract.'@en, 'Ohne Nummer gehören alle Zahlungen an den Partner zu diesem Vertrag.'@de).localize(), null)
+].filter(t -> $t != null).join(' '))]]></expr>
+		</derived-channel>
+	</channels>
+	<window width="560px">
+		<title>
+			<en>New contract</en>
+			<de>Neuer Vertrag</de>
+		</title>
+		<inset>
+			<stack gap="default">
+				<fields max-columns="1">
+					<value-input
+						mandatory="true"
+						type="tl.core:String"
+						value="partner"
+					>
+						<label>
+							<en>Partner</en>
+							<de>Partner</de>
+						</label>
+					</value-input>
+					<value-input
+						type="tl.core:String"
+						value="number"
+					>
+						<label>
+							<en>Number of the contract</en>
+							<de>Vertragsnummer</de>
+						</label>
+					</value-input>
+					<value-input
+						mandatory="true"
+						type="tl.core:Double"
+						value="amount"
+					>
+						<label>
+							<en>Amount</en>
+							<de>Betrag</de>
+						</label>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</value-input>
+					<value-input
+						mandatory="true"
+						option-order="as-given"
+						options="[`scriniarius:PaymentInterval#monthly`, `scriniarius:PaymentInterval#quarterly`, `scriniarius:PaymentInterval#halfYearly`, `scriniarius:PaymentInterval#yearly`]"
+						type="scriniarius:PaymentInterval"
+						value="interval"
+					>
+						<label>
+							<en>Interval</en>
+							<de>Rhythmus</de>
+						</label>
+					</value-input>
+					<value-input
+						mandatory="true"
+						type="tl.core:Date"
+						value="from"
+					>
+						<label>
+							<en>First payment on</en>
+							<de>Erste Zahlung am</de>
+						</label>
+					</value-input>
+					<value-input
+						type="tl.core:Date"
+						value="start"
+					>
+						<label>
+							<en>Start</en>
+							<de>Beginn</de>
+						</label>
+					</value-input>
+					<value-input
+						type="tl.core:Date"
+						value="end"
+					>
+						<label>
+							<en>End</en>
+							<de>Ende</de>
+						</label>
+					</value-input>
+				</fields>
+				<fields max-columns="1">
+					<value-input
+						type="tl.core:Boolean"
+						value="isLoan"
+					>
+						<label>
+							<en>Loan</en>
+							<de>Darlehen</de>
+						</label>
+					</value-input>
+				</fields>
+				<visible-if
+					expr="$isLoan == true"
+					input="isLoan"
+				>
+					<stack gap="default">
+						<fields max-columns="1">
+							<value-input
+								mandatory="true"
+								type="tl.core:Double"
+								value="debt"
+							>
+								<label>
+									<en>Remaining debt</en>
+									<de>Restschuld</de>
+								</label>
+								<annotations>
+									<format>
+										<decimal pattern="#,##0.00"/>
+									</format>
+								</annotations>
+							</value-input>
+							<value-input
+								mandatory="true"
+								type="tl.core:Date"
+								value="debtDay"
+							>
+								<label>
+									<en>Remaining debt on</en>
+									<de>Restschuld am</de>
+								</label>
+							</value-input>
+							<value-input
+								mandatory="true"
+								type="tl.core:Double"
+								value="rate"
+							>
+								<label>
+									<en>Interest rate in % per year</en>
+									<de>Zinssatz in % pro Jahr</de>
+								</label>
+								<annotations>
+									<format>
+										<decimal pattern="#,##0.00##"/>
+									</format>
+								</annotations>
+							</value-input>
+						</fields>
+						<text tone="helper">
+							<label>
+								<en>Payments until the day of the remaining debt are contained in it. Interest is calculated from the day after it and is an expense in a dossier of its own below the contract.</en>
+								<de>Zahlungen bis zum Tag der Restschuld sind darin enthalten. Zinsen werden ab dem Tag danach berechnet und sind eine Ausgabe in einer eigenen Akte unter dem Vertrag.</de>
+							</label>
+						</text>
+					</stack>
+				</visible-if>
+				<visible-if
+					expr="$dossier == null"
+					input="dossier"
+				>
+					<fields max-columns="1">
+						<value-input
+							type="tl.core:String"
+							value="name"
+						>
+							<label>
+								<en>Name of the dossier</en>
+								<de>Name der Akte</de>
+							</label>
+						</value-input>
+						<value-input
+							type="scriniarius:Dossier"
+							value="parent"
+						>
+							<label>
+								<en>Superordinate dossier</en>
+								<de>Übergeordnete Akte</de>
+							</label>
+							<inputs>
+								<input channel="area"/>
+							</inputs>
+							<options>$area.get(`scriniarius:Area#dossiers`).toList().sort((d -> $d.get(`scriniarius:Dossier#path`)).comparator())</options>
+						</value-input>
+					</fields>
+				</visible-if>
+				<visible-if
+					expr="$problem != null"
+					input="problem"
+				>
+					<text
+						input="problem"
+						tone="error"
+					/>
+				</visible-if>
+				<visible-if
+					expr="!$hint.isEmpty()"
+					input="hint"
+				>
+					<text
+						input="hint"
+						tone="helper"
+					/>
+				</visible-if>
+			</stack>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button appearance="primary">
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-check-lg"
+					inputs="area, parent, dossier, payment, document, name, partner, number, amount, interval, from, start, end, isLoan, debt, debtDay, rate, refusal"
+				>
+					<label>
+						<en>Create</en>
+						<de>Anlegen</de>
+					</label>
+					<executability>
+						<disabled-if expr="$refusal"/>
+					</executability>
+					<with-transaction>
+						<commitMessage>
+							<en>Created a contract.</en>
+							<de>Vertrag angelegt.</de>
+						</commitMessage>
+						<execute-script><function><![CDATA[if($dossier == null,
+	scriniariusCreateContract(area: $area, parent: $parent, name: $name, partner: $partner, number: $number, amount: $amount, interval: $interval, from: $from, start: $start, end: $end, payment: $payment, document: $document,
+		debt: if($isLoan == true, $debt, null), debtDay: if($isLoan == true, $debtDay, null), rate: if($isLoan == true, $rate, null)),
+	scriniariusAddContract(dossier: $dossier, partner: $partner, number: $number, amount: $amount, interval: $interval, from: $from, start: $start, end: $end, payment: $payment, document: $document,
+		debt: if($isLoan == true, $debt, null), debtDay: if($isLoan == true, $debtDay, null), rate: if($isLoan == true, $rate, null)))]]></function></execute-script>
+						<with-result as="contract">
+							<!-- In a transaction of its own: the filing knows only the marks that are stored. -->
+							<with-transaction>
+								<commitMessage>
+									<en>Filed the documents that fit the contract.</en>
+									<de>Zum Vertrag passende Dokumente abgelegt.</de>
+								</commitMessage>
+								<execute-script function="scriniariusFileForContract($contract)"/>
+							</with-transaction>
+							<execute-script function="$contract">
+								<with-result>
+									<write-channel name="selection"/>
+								</with-result>
+							</execute-script>
+							<close-dialog/>
+						</with-result>
+					</with-transaction>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

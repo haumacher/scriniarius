@@ -4,13 +4,40 @@
 	The dialog creating a dossier for the document in the "model" channel: which of its numbers, or its
 	correspondent, are the marks of the dossier. Every document of the inbox with one of them follows.
 
+	For a statement of a bank whose account is not there yet, the dossier gets that account, unless the user takes the
+	box away: name, IBAN and currency are proposed. All statements that wait for this IBAN are booked and follow. The marks are
+	needed only without an account. A statement that names no IBAN offers them all the same: the next one is known by them.
+
+	For a settlement or a statement of a portfolio that is not there yet, the dossier becomes that portfolio in the same way, with its number.
+
 	The opener starts the reading of the numbers on the "search" channel, right after opening the dialog.
 -->
 <view>
 	<channels>
 		<channel name="model"/>
 		<channel name="search"/>
-		<channel name="name"/>
+		<!-- What the statement needs; nothing for any other document. -->
+		<derived-channel name="proposal"
+			expr="scriniariusAccountProposal($model)"
+			inputs="model"
+		/>
+		<!-- The same for a document about securities. -->
+		<derived-channel name="depot"
+			expr="scriniariusPortfolioProposal($model)"
+			inputs="model"
+		/>
+		<channel name="name"
+			init="if($proposal != null, $proposal['name'], $depot['name'])"
+			inputs="proposal, depot"
+		/>
+		<channel name="isPortfolio"
+			init="$depot != null"
+			inputs="depot"
+		/>
+		<channel name="number"
+			init="$depot['number']"
+			inputs="depot"
+		/>
 		<channel name="parent"/>
 		<!-- A new reading leaves nothing chosen. -->
 		<channel name="chosen"
@@ -19,6 +46,31 @@
 		/>
 		<channel name="sameSender"
 			init="false"
+		/>
+		<channel name="withAccount"
+			init="$proposal != null"
+			inputs="proposal"
+		/>
+		<channel name="currency"
+			init="$proposal['currency']"
+			inputs="proposal"
+		/>
+		<channel name="hasBalance"
+			init="true"
+		/>
+		<channel name="iban"
+			init="$proposal['iban']"
+			inputs="proposal"
+		/>
+		<channel name="holders"/>
+		<derived-channel name="area"
+			expr="$model.get(`scriniarius:Document#area`)"
+			inputs="model"
+		/>
+		<!-- 'needed', 'offered' or 'none'. -->
+		<derived-channel name="marks"
+			expr="if($isPortfolio == true, 'none', if($withAccount != true, 'needed', if($iban.isEmpty(), 'offered', 'none')))"
+			inputs="withAccount, iban, isPortfolio"
 		/>
 	</channels>
 	<window width="720px">
@@ -53,30 +105,122 @@
 						<options>all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#area`) == $model.get(`scriniarius:Document#area`)).sort((d -> $d.get(`scriniarius:Dossier#path`)).comparator())</options>
 					</value-input>
 				</fields>
-				<text>
-					<label>
-						<en>What does the dossier know its documents by? One of the chosen marks is enough.</en>
-						<de>Woran erkennt die Akte ihre Dokumente? Eines der gewählten Kennzeichen genügt.</de>
-					</label>
-				</text>
-				<view-ref view="scriniarius/found-marks.view.xml">
-					<bind
-						channel="document"
-						to="model"
-					/>
-					<bind
-						channel="search"
-						to="search"
-					/>
-					<bind
-						channel="chosen"
-						to="chosen"
-					/>
-					<bind
-						channel="sameSender"
-						to="sameSender"
-					/>
-				</view-ref>
+				<visible-if
+					expr="$proposal != null"
+					input="proposal"
+				>
+					<fields>
+						<value-input
+							type="tl.core:Boolean"
+							value="withAccount"
+						>
+							<label>
+								<en>With account</en>
+								<de>Mit Konto</de>
+							</label>
+						</value-input>
+					</fields>
+				</visible-if>
+				<visible-if
+					expr="$withAccount == true"
+					input="withAccount"
+				>
+					<view-ref view="scriniarius/account-settings.view.xml">
+						<bind
+							channel="area"
+							to="area"
+						/>
+						<bind
+							channel="currency"
+							to="currency"
+						/>
+						<bind
+							channel="hasBalance"
+							to="hasBalance"
+						/>
+						<bind
+							channel="iban"
+							to="iban"
+						/>
+						<bind
+							channel="holders"
+							to="holders"
+						/>
+					</view-ref>
+				</visible-if>
+				<visible-if
+					expr="$depot != null"
+					input="depot"
+				>
+					<fields>
+						<value-input
+							type="tl.core:Boolean"
+							value="isPortfolio"
+						>
+							<label>
+								<en>Is a portfolio</en>
+								<de>Ist ein Depot</de>
+							</label>
+						</value-input>
+						<visible-if
+							expr="$isPortfolio == true"
+							input="isPortfolio"
+						>
+							<value-input
+								type="tl.core:String"
+								value="number"
+							>
+								<label>
+									<en>Portfolio number</en>
+									<de>Depotnummer</de>
+								</label>
+							</value-input>
+						</visible-if>
+					</fields>
+				</visible-if>
+				<visible-if
+					expr="$marks != 'none'"
+					input="marks"
+				>
+					<stack gap="default">
+						<switch input="marks">
+							<case test="$marks == 'offered'">
+								<text>
+									<label>
+										<en>The statement names no IBAN. What does the dossier know the next one by?</en>
+										<de>Der Auszug nennt keine IBAN. Woran erkennt die Akte den nächsten?</de>
+									</label>
+								</text>
+							</case>
+							<default>
+								<text>
+									<label>
+										<en>What does the dossier know its documents by? One of the chosen marks is enough.</en>
+										<de>Woran erkennt die Akte ihre Dokumente? Eines der gewählten Kennzeichen genügt.</de>
+									</label>
+								</text>
+							</default>
+						</switch>
+						<view-ref view="scriniarius/found-marks.view.xml">
+							<bind
+								channel="document"
+								to="model"
+							/>
+							<bind
+								channel="search"
+								to="search"
+							/>
+							<bind
+								channel="chosen"
+								to="chosen"
+							/>
+							<bind
+								channel="sameSender"
+								to="sameSender"
+							/>
+						</view-ref>
+					</stack>
+				</visible-if>
 			</stack>
 		</inset>
 		<actions>
@@ -93,21 +237,21 @@
 			<button appearance="primary">
 				<action class="com.top_logic.layout.view.command.GenericViewCommand"
 					image="css:bi bi-check-lg"
-					inputs="model, name, parent, chosen, sameSender"
+					inputs="model, name, parent, marks, chosen, sameSender, withAccount, currency, hasBalance, holders, iban, isPortfolio, number"
 				>
 					<label>
 						<en>Create</en>
 						<de>Anlegen</de>
 					</label>
 					<executability>
-						<disabled-if expr="if($name == null or $name.trim() == '', #('Enter a name.'@en, 'Geben Sie einen Namen ein.'@de), if($chosen.isEmpty(), #('Choose at least one mark.'@en, 'Wählen Sie mindestens ein Kennzeichen.'@de), null))"/>
+						<disabled-if expr="if($name == null or $name.trim() == '', #('Enter a name.'@en, 'Geben Sie einen Namen ein.'@de), if($marks == 'needed' and $chosen.isEmpty(), #('Choose at least one mark.'@en, 'Wählen Sie mindestens ein Kennzeichen.'@de), null))"/>
 					</executability>
 					<with-transaction>
 						<commitMessage>
 							<en>Created a dossier for a document.</en>
 							<de>Akte für ein Dokument angelegt.</de>
 						</commitMessage>
-						<execute-script function="scriniariusDossierFor($model, $name, $parent, $chosen, $sameSender)"/>
+						<execute-script function="{ created = scriniariusSetAccount(scriniariusDossierFor($model, $name, $parent, if($marks == 'none', [], $chosen), $sameSender), $withAccount, $currency, $hasBalance, $holders, $iban); if($isPortfolio == true, scriniariusSetPortfolio($created, $number), $created); }"/>
 						<with-result as="created">
 							<!-- In a transaction of its own: the filing knows only the dossiers that are stored. -->
 							<with-transaction>

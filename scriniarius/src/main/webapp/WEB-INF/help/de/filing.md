@@ -54,11 +54,15 @@ gefunden*, bis Sie sie zuordnen.
 Ein Sprachmodell kann sich irren. Sehen Sie nach, was wichtig ist, vor allem Beträge und Termine, und berichtigen Sie es mit
 *Bearbeiten*.
 
+[Auszüge einer Bank](doc:statements), die Scriniarius kennt, liest es ohne das Sprachmodell. Sie kommen von selbst in die Akte ihres Kontos
+und haben keine Zusammenfassung. Der erste Auszug eines Kontos wartet hier auf *Neue Akte*.
+
 ### Der Titel
 
 Die Dokumente einer Reihe heißen gleich, zum Beispiel `Rechnung Webhosting 08/2026 – Beispiel Hosting GmbH`. Wie, bestimmt das
 [Titelmuster](doc:admin/access-control/kinds#das-titelmuster) der Art: Es setzt den Titel aus Art, Gegenstand, Zeitraum und
 Korrespondent zusammen. Hat die Art kein Muster, oder fehlt dem Dokument der Gegenstand, nach dem das Muster fragt, gibt das Sprachmodell den Titel.
+Ein bekannter Auszug heißt nach seiner Zeit, etwa `Kontoauszug Januar 2031`.
 
 - **Der Gegenstand** ist für alle Dokumente einer Reihe derselbe, etwa *Strom* oder für einen bestimmten Vertrag *Lebensversicherung 12345*. Das
   Sprachmodell sieht dafür die Gegenstände der früheren Dokumente des Korrespondenten. Bei einem Kauf ist es das, was Sie gekauft haben.
@@ -70,7 +74,8 @@ Korrespondent zusammen. Hat die Art kein Muster, oder fehlt dem Dokument der Geg
 ### Werte einer elektronischen Rechnung
 
 Eine [elektronische Rechnung](doc:adding#elektronische-rechnungen) enthält ihre Werte als Daten, sie müssen also nicht von den Seiten
-abgelesen werden. Datum, Betrag, Währung, Fälligkeit, Absender, Empfänger, Rechnungsnummer und Kundennummer kommen von dort. Was die
+abgelesen werden. Datum, Betrag, Währung, Fälligkeit, Zahlungsart, Skonto, Absender,
+Empfänger, Rechnungsnummer und Kundennummer kommen von dort. Was die
 Daten nicht nennen, und alles andere, etwa Titel, Zusammenfassung und Schlagwörter, kommt vom Sprachmodell.
 
 - Das Feld *Elektronische Rechnung* am Dokument nennt die Werte, die aus den Daten stammen. Ein Wert, den Sie ändern, wird dort nicht

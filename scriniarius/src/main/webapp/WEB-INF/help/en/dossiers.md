@@ -39,6 +39,12 @@ documents go along. The dossiers are always sorted by name.
 With *Icon* you give the dossier a sign of its own, such as a lightning bolt for the electricity. It stands before the name in
 the tree. Without an icon, the tree shows a folder.
 
+With *With account*, the dossier also keeps payments, such as what the repairs of the house have cost. Selecting it then shows its payments
+first; *Documents* above the list leads to the documents. See [Accounts and payments](doc:accounts).
+A dossier with accounts below it shows [what all of them have cost](doc:accounts#what-a-dossier-has-cost) in each year.
+
+For what is to be paid again and again, such as electricity or an insurance, press *New contract*. See [Contracts](doc:contracts).
+
 ## Closing a dossier
 
 When a matter is settled, tick *Closed* with *Edit dossier*. Once you select another one, the dossier disappears from
@@ -59,8 +65,9 @@ number must be written in the document; spaces, hyphens and slashes in it do not
   with that address.
 - **The lowest dossier counts.** A document that fits "House" and "House / Electricity" goes into "House / Electricity".
 - **A dossier without marks** gets only what you put into it yourself.
+- **If the dossier has an account,** [payments that fit](doc:accounts#assigning-payments-by-themselves) are assigned to it, too.
 
-You find the marks with *Edit dossier* in the menu *More* above the documents. After a change, choose *File all again* there,
+You find the marks with *Edit dossier* in the menu *More* above the documents or payments. After a change, choose *File all again* there,
 in the sub-dossiers and in the inbox.
 
 ## A document in several dossiers
@@ -91,7 +98,8 @@ the files of all documents of the dossier, those of the sub-dossiers included.
 ## Deleting a dossier
 
 Choose *Delete dossier* in the menu *More* above the documents. You are asked first and see how many
-documents leave the dossier and how many of them go to the inbox. The documents are kept: one that is in no other dossier is in the inbox again. A dossier with sub-dossiers cannot be
+documents leave the dossier and how many of them go to the inbox. The documents are kept: one that is in no other dossier is in the inbox again. If the
+dossier has an [account](doc:accounts#deleting), you also see how many payments are open afterwards. A dossier with sub-dossiers cannot be
 deleted; delete or move those first. The dossier itself cannot be restored, unlike a [document](doc:documents#restoring).
 
 ## In the file manager

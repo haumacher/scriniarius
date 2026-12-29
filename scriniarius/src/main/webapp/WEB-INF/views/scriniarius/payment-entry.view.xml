@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	A payment of the list on a phone: the payee, day and purpose and what it is for, the same on each page; at the right the
+	amount, of a split payment also the whole one, and whether it is open. A line calculated from statements shows its
+	text, its days and the balance after it; a missing statement, a difference and a payment of a contract that did not come are
+	red.
+-->
+<view>
+	<channels>
+		<!-- A payment, or an AccountLine for a calculated line. -->
+		<channel name="payment"/>
+		<!-- The lines of the page by their row, see payment-list.view.xml. -->
+		<channel name="index"/>
+		<derived-channel name="line"
+			expr="$index[$payment]['line']"
+			inputs="index, payment"
+		/>
+		<derived-channel name="wrong"
+			expr="$line['computed'] == 'missing' or $line['computed'] == 'differs' or $line['computed'] == 'failed'"
+			inputs="line"
+		/>
+		<derived-channel name="title"
+			expr="label($payment)"
+			inputs="payment"
+			observed-types="scriniarius:Payment"
+		/>
+		<derived-channel name="details"
+			expr="if($line == null, null, if($line['payment'] == null, [if($line['days'] == null and $line['from'] == $line['to'], label($line['date']), null), $line['days'], $line['plan'], if($line['balance'] == null, null, #('Balance {0}'@en, 'Saldo {0}'@de).fill(scriniariusMoney($line['balance'])).localize())], [label($line['date']), $line['plan'], $line['payment'].get(`scriniarius:Payment#purpose`)]).filter(text -> !$text.isEmpty()).join(' · '))"
+			inputs="line"
+			observed-types="scriniarius:Payment"
+		/>
+		<derived-channel name="accounts"
+			expr="if($line['payment'] == null, null, $line['payment'].get(`scriniarius:Payment#postings`).filter(p -> $p.get(`scriniarius:Posting#assigned`)).map(p -> label($p.get(`scriniarius:Posting#account`))).join(', '))"
+			inputs="line"
+			observed-types="scriniarius:Payment, scriniarius:Posting"
+		/>
+		<derived-channel name="amount"
+			expr="if($line == null, null, if($line['amount'] == $line['whole'], scriniariusMoney($line['amount']), #('{0} (of {1})'@en, '{0} (von {1})'@de).fill(scriniariusMoney($line['amount']), scriniariusMoney($line['whole']))))"
+			inputs="line"
+		/>
+	</channels>
+	<inset inset-size="compact">
+		<stack
+			direction="row"
+			gap="default"
+			justify="space-between"
+		>
+			<stack gap="compact">
+				<switch input="wrong">
+					<case test="$wrong == true">
+						<text
+							input="title"
+							tone="error"
+						/>
+					</case>
+					<default>
+						<text input="title"/>
+					</default>
+				</switch>
+				<text
+					input="details"
+					tone="helper"
+				/>
+				<visible-if
+					expr="!$accounts.isEmpty()"
+					input="accounts"
+				>
+					<text
+						input="accounts"
+						tone="helper"
+					/>
+				</visible-if>
+			</stack>
+			<stack
+				align="end"
+				gap="compact"
+			>
+				<switch input="wrong">
+					<case test="$wrong == true">
+						<text
+							input="amount"
+							tone="error"
+							variant="label"
+						/>
+					</case>
+					<default>
+						<text
+							input="amount"
+							tone="secondary"
+							variant="label"
+						/>
+					</default>
+				</switch>
+				<visible-if
+					expr="$line['open'] == true"
+					input="line"
+				>
+					<text
+						input="line"
+						value="`scriniarius:PaymentState#open`"
+					/>
+				</visible-if>
+			</stack>
+		</stack>
+	</inset>
+</view>

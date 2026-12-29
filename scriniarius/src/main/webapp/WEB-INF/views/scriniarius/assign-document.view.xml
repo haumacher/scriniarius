@@ -26,6 +26,20 @@
 		<channel name="sameSender"
 			init="false"
 		/>
+		<!-- Whether statements among the documents wait for the account of the dossier. -->
+		<derived-channel name="offer"
+			expr="if($dossier == null, null, scriniariusIbanOffer([$model], $dossier))"
+			inputs="model, dossier"
+			observed-types="scriniarius:Document, scriniarius:Account"
+		/>
+		<channel name="takeIban"
+			init="$offer['iban'] != null or $offer['number'] != null"
+			inputs="offer"
+		/>
+		<derived-channel name="offerText"
+			expr="if($offer == null, null, if($offer['message'] != null, $offer['message'], if($offer['number'] != null, #('The portfolio has no number yet. The document is of the portfolio {0}.'@en, 'Das Depot hat noch keine Nummer. Das Dokument ist vom Depot {0}.'@de).fill($offer['number']), #('The account of the dossier has no IBAN yet. The statement is of {0}.'@en, 'Das Konto der Akte hat noch keine IBAN. Der Auszug ist von {0}.'@de).fill($offer['iban']))))"
+			inputs="offer"
+		/>
 		<!-- The dossiers the document can leave. -->
 		<derived-channel name="former"
 			inputs="model, from, dossier"
@@ -35,6 +49,12 @@
 	$model.get(`scriniarius:Document#dossiers`).filter(d -> $d != $dossier && ($below == null || $below.containsElement($d)));
 }]]></expr>
 		</derived-channel>
+		<!-- What becomes of the payments of invoices that leave their dossiers. -->
+		<derived-channel name="opened"
+			expr="if($dossier == null or $leave != true, null, scriniariusOpenedText(scriniariusPaymentsOpened([$model], $former, [$dossier])))"
+			inputs="model, dossier, former, leave"
+			observed-types="scriniarius:Document, scriniarius:Payment, scriniarius:Account"
+		/>
 	</channels>
 	<window width="720px">
 		<title>
@@ -86,9 +106,37 @@
 						</value-input>
 					</fields>
 				</visible-if>
-				<!-- A document without a text offers no marks. -->
 				<visible-if
-					expr="$model != null and $model.get(`scriniarius:Document#fullText`) != null"
+					expr="$opened != null"
+					input="opened"
+				>
+					<text input="opened"/>
+				</visible-if>
+				<visible-if
+					expr="$offerText != null"
+					input="offerText"
+				>
+					<text input="offerText"/>
+				</visible-if>
+				<visible-if
+					expr="$offer['iban'] != null or $offer['number'] != null"
+					input="offer"
+				>
+					<fields>
+						<value-input
+							type="tl.core:Boolean"
+							value="takeIban"
+						>
+							<label>
+								<en>Give it this number and book the document</en>
+								<de>Diese Nummer eintragen und den Auszug buchen</de>
+							</label>
+						</value-input>
+					</fields>
+				</visible-if>
+				<!-- A document that was not read offers no marks. -->
+				<visible-if
+					expr="$model != null and ($model.get(`scriniarius:Document#fullText`) != null or $model.get(`scriniarius:Document#bankDocument`) != null)"
 					input="model"
 				>
 					<stack gap="default">
@@ -134,7 +182,7 @@
 			<button appearance="primary">
 				<action class="com.top_logic.layout.view.command.GenericViewCommand"
 					image="css:bi bi-check-lg"
-					inputs="model, dossier, former, leave, chosen, sameSender"
+					inputs="model, dossier, former, leave, chosen, sameSender, offer, takeIban"
 				>
 					<label>
 						<en>Assign</en>
@@ -148,6 +196,16 @@
 							<en>Assigned a document to a dossier.</en>
 							<de>Dokument einer Akte zugeordnet.</de>
 						</commitMessage>
+						<if test="$takeIban == true and $offer['number'] != null">
+							<then>
+								<execute-script function="scriniariusSetPortfolio($dossier, $offer['number'])"/>
+							</then>
+						</if>
+						<if test="$takeIban == true and $offer['iban'] != null">
+							<then>
+								<execute-script function="$dossier.get(`scriniarius:Dossier#account`).set(`scriniarius:Account#iban`, $offer['iban'])"/>
+							</then>
+						</if>
 						<execute-script function="scriniariusAssignTo($model, $dossier, if($leave == true, $former, []), $chosen, $sameSender)"/>
 						<with-result as="assigned">
 							<!-- In a transaction of its own: the filing knows only the marks that are stored. -->

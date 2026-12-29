@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The document in the "document" channel states another interest or another remaining debt of a loan than calculated
+	(scriniariusLoanStatement): what the lender says, what is calculated, the likely cause, and the two answers. If the rate or a
+	payment is corrected so that both agree, the item goes by itself.
+-->
+<view>
+	<channels>
+		<channel name="document"/>
+		<derived-channel name="statement"
+			expr="if($document == null, null, scriniariusLoanStatement($document))"
+			inputs="document"
+			observed-types="scriniarius:Document, scriniarius:Dossier, scriniarius:Contract, scriniarius:ContractStep, scriniarius:Payment, scriniarius:Posting, scriniarius:BankDocument"
+		/>
+		<derived-channel name="interestText"
+			expr="$statement['interestText']"
+			inputs="statement"
+		/>
+		<derived-channel name="debtText"
+			expr="$statement['debtText']"
+			inputs="statement"
+		/>
+		<derived-channel name="cause"
+			expr="$statement['cause']"
+			inputs="statement"
+		/>
+		<derived-channel name="dossier"
+			expr="$statement['dossier']"
+			inputs="statement"
+		/>
+		<derived-channel name="refusal"
+			expr="if($document == null, null, scriniariusLoanStatementRefusal($document))"
+			inputs="document, statement"
+		/>
+		<derived-channel name="problem"
+			expr="if($refusal == null, null, $refusal.localize())"
+			inputs="refusal"
+		/>
+	</channels>
+	<panel
+		fill="true"
+		with-inset="true"
+	>
+		<title>
+			<en>The statement of the loan differs</en>
+			<de>Der Darlehensauszug weicht ab</de>
+		</title>
+		<stack gap="default">
+			<text input="interestText"/>
+			<text input="debtText"/>
+			<visible-if
+				expr="$cause != null"
+				input="cause"
+			>
+				<text input="cause"/>
+			</visible-if>
+			<text>
+				<label>
+					<en>Correct the interest rate or a payment, and this item goes by itself as soon as both agree.</en>
+					<de>Berichtigen Sie den Zinssatz oder eine Zahlung, dann verschwindet dieser Punkt von selbst, sobald beides übereinstimmt.</de>
+				</label>
+			</text>
+			<stack
+				direction="row"
+				gap="compact"
+				wrap="true"
+			>
+				<button>
+					<action class="com.top_logic.layout.view.command.GenericViewCommand"
+						image="css:bi bi-check-lg"
+						inputs="document, refusal"
+					>
+						<label>
+							<en>Take over what the bank says</en>
+							<de>Übernehmen, was die Bank sagt</de>
+						</label>
+						<tooltip>
+							<en>The interest of the bank is booked. What is still missing to its remaining debt becomes a correction with a line of its own.</en>
+							<de>Die Zinsen der Bank werden gebucht. Was dann noch zu ihrer Restschuld fehlt, wird eine Korrektur mit eigener Zeile.</de>
+						</tooltip>
+						<executability>
+							<disabled-if expr="$refusal"/>
+						</executability>
+						<with-transaction>
+							<commitMessage>
+								<en>Took over the statement of a loan.</en>
+								<de>Auszug eines Darlehens übernommen.</de>
+							</commitMessage>
+							<execute-script function="scriniariusTakeLoanStatement($document)"/>
+						</with-transaction>
+					</action>
+				</button>
+				<button>
+					<action class="com.top_logic.layout.view.command.GenericViewCommand"
+						image="css:bi bi-dash-lg"
+						inputs="document, refusal"
+					>
+						<label>
+							<en>Leave it</en>
+							<de>So lassen</de>
+						</label>
+						<tooltip>
+							<en>The item goes, and nothing is booked. The document still says what differs.</en>
+							<de>Der Punkt verschwindet, gebucht wird nichts. Am Dokument steht weiterhin, was abweicht.</de>
+						</tooltip>
+						<executability>
+							<disabled-if expr="$refusal"/>
+						</executability>
+						<with-transaction>
+							<commitMessage>
+								<en>Left a loan as it is calculated.</en>
+								<de>Darlehen gelassen, wie es berechnet ist.</de>
+							</commitMessage>
+							<execute-script function="scriniariusLeaveLoanStatement($document)"/>
+						</with-transaction>
+					</action>
+				</button>
+			</stack>
+			<visible-if
+				expr="$problem != null"
+				input="problem"
+			>
+				<text
+					input="problem"
+					tone="error"
+				/>
+			</visible-if>
+			<fields max-columns="1">
+				<value-input
+					readonly="true"
+					type="scriniarius:Document"
+					value="document"
+				>
+					<label>
+						<en>Statement</en>
+						<de>Auszug</de>
+					</label>
+				</value-input>
+				<value-input
+					readonly="true"
+					type="scriniarius:Dossier"
+					value="dossier"
+				>
+					<label>
+						<en>Loan</en>
+						<de>Darlehen</de>
+					</label>
+				</value-input>
+			</fields>
+		</stack>
+	</panel>
+</view>

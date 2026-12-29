@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	A section of the form of the document in the "document" channel: what it states as one of a bank, and what has become of
+	it - the time, the balances, the account and how many of its lines are booked. Nothing for any other document. Nobody
+	enters this: the import writes it (BankImport). Why it is not booked stands in bank-document-reason.view.xml.
+-->
+<view>
+	<channels>
+		<channel name="document"/>
+		<derived-channel name="statement"
+			expr="$document.get(`scriniarius:Document#bankDocument`)"
+			inputs="document"
+			observed-types="scriniarius:Document, scriniarius:BankDocument"
+		/>
+		<derived-channel name="state"
+			expr="$statement.get(`scriniarius:BankDocument#state`)"
+			inputs="statement"
+			observed-types="scriniarius:BankDocument"
+		/>
+		<derived-channel name="account"
+			expr="$statement.get(`scriniarius:BankDocument#account`)"
+			inputs="statement"
+			observed-types="scriniarius:BankDocument, scriniarius:Account"
+		/>
+		<derived-channel name="statedAccount"
+			expr="$statement.get(`scriniarius:BankDocument#statedAccount`)"
+			inputs="statement"
+			observed-types="scriniarius:BankDocument"
+		/>
+		<derived-channel name="portfolio"
+			expr="$statement.get(`scriniarius:BankDocument#portfolio`)"
+			inputs="statement"
+			observed-types="scriniarius:BankDocument, scriniarius:Dossier"
+		/>
+		<derived-channel name="hasPositions"
+			expr="$statement != null and !$statement.get(`scriniarius:BankDocument#positions`).isEmpty()"
+			inputs="statement"
+			observed-types="scriniarius:BankDocument"
+		/>
+		<!-- Whether it states the lines of an account, and not something about securities. -->
+		<derived-channel name="ofAccount"
+			expr="{ kind = $statement.get(`scriniarius:BankDocument#kind`); $kind == null or $kind == `scriniarius:BankDocumentKind#accountStatement` or $kind == `scriniarius:BankDocumentKind#accountExport`; }"
+			inputs="statement"
+			observed-types="scriniarius:BankDocument"
+		/>
+		<derived-channel name="booked"
+			expr="if($statement == null, 0, $document.referers(`scriniarius:PostingSource#document`).size())"
+			inputs="document, statement"
+			observed-types="scriniarius:PostingSource"
+		/>
+		<derived-channel name="period"
+			expr="[$statement.get(`scriniarius:BankDocument#from`), $statement.get(`scriniarius:BankDocument#to`)].filter(day -> $day != null).map(day -> label($day)).join(' – ')"
+			inputs="statement"
+			observed-types="scriniarius:BankDocument"
+		/>
+		<!-- An export states the one at its end only. -->
+		<derived-channel name="balances"
+			expr="[$statement.get(`scriniarius:BankDocument#openingBalance`), $statement.get(`scriniarius:BankDocument#closingBalance`)].map(balance -> if($balance == null, '–', scriniariusMoney($balance))).join(' → ')"
+			inputs="statement"
+			observed-types="scriniarius:BankDocument"
+		/>
+	</channels>
+	<visible-if
+		expr="$statement != null"
+		input="statement"
+	>
+		<group border="subtle">
+			<label>
+				<en>Stated by the bank</en>
+				<de>Angaben der Bank</de>
+			</label>
+			<value-input
+				readonly="true"
+				type="scriniarius:BankDocumentState"
+				value="state"
+			>
+				<label>
+					<en>State</en>
+					<de>Zustand</de>
+				</label>
+			</value-input>
+			<switch input="account">
+				<case test="$account != null">
+					<value-input
+						readonly="true"
+						type="scriniarius:Account"
+						value="account"
+					>
+						<label>
+							<en>Account</en>
+							<de>Konto</de>
+						</label>
+					</value-input>
+				</case>
+				<default>
+					<switch input="portfolio">
+						<case test="$portfolio != null">
+							<value-input
+								readonly="true"
+								type="scriniarius:Dossier"
+								value="portfolio"
+							>
+								<label>
+									<en>Portfolio</en>
+									<de>Depot</de>
+								</label>
+							</value-input>
+						</case>
+						<default>
+							<value-input
+								readonly="true"
+								type="tl.core:String"
+								value="statedAccount"
+							>
+								<label>
+									<en>Stated account or portfolio</en>
+									<de>Angegebenes Konto oder Depot</de>
+								</label>
+							</value-input>
+						</default>
+					</switch>
+				</default>
+			</switch>
+			<visible-if
+				expr="$ofAccount"
+				input="ofAccount"
+			>
+				<value-input
+					readonly="true"
+					type="tl.core:String"
+					value="period"
+				>
+					<label>
+						<en>Covers</en>
+						<de>Umfasst</de>
+					</label>
+				</value-input>
+				<value-input
+					readonly="true"
+					type="tl.core:String"
+					value="balances"
+				>
+					<label>
+						<en>Balance before and after</en>
+						<de>Saldo davor und danach</de>
+					</label>
+				</value-input>
+				<value-input
+					readonly="true"
+					type="tl.core:Integer"
+					value="booked"
+				>
+					<label>
+						<en>Lines booked</en>
+						<de>Gebuchte Zeilen</de>
+					</label>
+				</value-input>
+			</visible-if>
+			<visible-if
+				expr="$hasPositions"
+				input="hasPositions"
+			>
+				<form
+					input="statement"
+					mode-switch="false"
+				>
+					<attribute-table
+						attribute="positions"
+						offer-columns="false"
+						readonly="true"
+					>
+						<columns>
+							<column attribute="name"/>
+							<column attribute="quantity"/>
+							<column attribute="price"/>
+							<column attribute="value"/>
+							<column attribute="cost"/>
+						</columns>
+					</attribute-table>
+				</form>
+			</visible-if>
+		</group>
+	</visible-if>
+</view>

@@ -38,7 +38,7 @@ Dazu brauchen Sie ein Token zum Ändern.
 | Ein Dokument in eine Akte kopieren | Es liegt danach in beiden Akten. Es bleibt ein Dokument, es werden nicht zwei. Innerhalb derselben Akte geht das nicht, denn das Archiv hat jedes Dokument nur einmal. |
 | Ein Dokument umbenennen | Sein Titel ändert sich, und [sein Datum](#umbenennen), wenn der neue Name mit einem anderen beginnt. Ein Name mit anderer Endung, etwa `.bak` statt `.pdf`, [ändert nichts](#temporäre-dateien-und-sicherungskopien). |
 | Einen Ordner anlegen oder umbenennen | Sie legen eine Akte an oder benennen sie um. |
-| Ein Dokument löschen | Liegt es noch in anderen Akten, verlässt es nur diese. In seiner letzten Akte oder in *Eingang* wird es gelöscht. In der Anwendung können Sie es 90 Tage lang [wiederherstellen](doc:documents#wiederherstellen), danach ist es endgültig gelöscht. |
+| Ein Dokument löschen | Liegt es noch in anderen Akten, verlässt es nur diese. In seiner letzten Akte oder in *Eingang* wird es gelöscht. In der Anwendung können Sie es 90 Tage lang [wiederherstellen](doc:documents#wiederherstellen), danach ist es endgültig gelöscht. Ein [Auszug](doc:statements#einen-auszug-löschen), dessen Zahlungen gebucht sind, lässt sich nur in der Anwendung löschen. |
 | Einen Ordner löschen | Das geht nur bei einer leeren Akte. |
 
 Von einer Word-Datei, anderen [Office- und Textdateien](doc:adding#office--und-textdateien) und einer [XRechnung](doc:adding#elektronische-rechnungen) sehen Sie die PDF-Datei, die daraus

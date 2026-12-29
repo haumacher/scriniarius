@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- A line of an evaluation on a phone, for one year: what it is for and a note, at the right the number. A sum is emphasized, what is unexplained is red. -->
+<view>
+	<channels>
+		<!-- A dictionary with the "line" and its "cell" of the year, see evaluation.view.xml. -->
+		<channel name="entry"/>
+		<derived-channel name="title"
+			expr="$entry['line']['title']"
+			inputs="entry"
+		/>
+		<derived-channel name="note"
+			expr="if($entry['line']['part'] == 'unexplained', $entry['line']['note'], $entry['cell']['note'])"
+			inputs="entry"
+		/>
+		<derived-channel name="amount"
+			expr="if($entry['cell']['amount'] == null, #('not known'@en, 'unbekannt'@de).localize(), scriniariusMoney($entry['cell']['amount'], $entry['cell']['currency']))"
+			inputs="entry"
+		/>
+		<derived-channel name="kind"
+			expr="if($entry['line']['part'] == 'unexplained', 'unexplained', if($entry['line']['total'] == true, 'total', 'line'))"
+			inputs="entry"
+		/>
+	</channels>
+	<inset inset-size="compact">
+		<stack direction="row"
+			gap="default"
+			justify="space-between"
+		>
+			<stack gap="compact">
+				<switch input="kind">
+					<case test="$kind == 'unexplained'">
+						<text input="title"
+							tone="error"
+						/>
+					</case>
+					<case test="$kind == 'total'">
+						<text input="title"
+							variant="label"
+						/>
+					</case>
+					<default>
+						<text input="title"/>
+					</default>
+				</switch>
+				<text input="note"
+					tone="helper"
+				/>
+			</stack>
+			<switch input="kind">
+				<case test="$kind == 'unexplained'">
+					<text input="amount"
+						tone="error"
+						variant="label"
+					/>
+				</case>
+				<case test="$kind == 'total'">
+					<text input="amount"
+						variant="label"
+					/>
+				</case>
+				<default>
+					<text input="amount"
+						tone="secondary"
+						variant="label"
+					/>
+				</default>
+			</switch>
+		</stack>
+	</inset>
+</view>

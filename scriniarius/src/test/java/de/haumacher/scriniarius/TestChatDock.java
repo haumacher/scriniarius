@@ -40,9 +40,10 @@ public class TestChatDock extends BasicTestCase {
 	/** The pages of the navigation, with the channels of which the first one holding an object is told. */
 	private static final Map<String, String> PAGES = Map.of(
 		"scriniarius/inbox", "document,area",
+		"scriniarius/open-items", "subject,area",
 		"scriniarius/search", "document,area",
-		"scriniarius/deadlines", "document,area",
-		"scriniarius/dossiers", "opened,document,dossier,area",
+		"scriniarius/deadlines", "document,contract,area",
+		"scriniarius/dossiers", "openedPayment,payment,opened,document,dossier,area",
 		"scriniarius/correspondents", "opened,selected,area",
 		"scriniarius/tags", "opened,selected,area",
 		"scan/scanners", "selected,area");
@@ -53,12 +54,18 @@ public class TestChatDock extends BasicTestCase {
 		"mail/edit-mailbox", "mail/mailboxes",
 		"scan/add-page-with", "scan/create-scanner", "scan/create-sftp-access", "scan/find-scanner", "scan/scan-with",
 		"scan/sftp-accesses", "scan/sftp-access-password",
-		"scriniarius/areas", "scriniarius/assign-documents", "scriniarius/connect-assistant", "scriniarius/connect-scanme",
+		"scriniarius/account-settings", "scriniarius/areas", "scriniarius/assign-documents", "scriniarius/assign-payments", "scriniarius/connect-assistant", "scriniarius/connect-scanme",
 		"scriniarius/correspondent", "scriniarius/create-area",
 		"scriniarius/create-correspondent", "scriniarius/create-dossier", "scriniarius/create-tag",
 		"scriniarius/document", "scriniarius/document-list", "scriniarius/document-table", "scriniarius/dossier", "scriniarius/edit-pages",
-		"scriniarius/edited-page", "scriniarius/file-names", "scriniarius/first-steps",
-		"scriniarius/move-document", "scriniarius/move-documents", "scriniarius/no-area", "scriniarius/several-documents",
+		"scriniarius/edited-page", "scriniarius/enter-payment", "scriniarius/file-names", "scriniarius/first-steps",
+		"scriniarius/move-document", "scriniarius/move-documents", "scriniarius/no-area",
+		"scriniarius/contract-state", "scriniarius/create-contract", "scriniarius/deadline-entry", "scriniarius/deadline-table",
+		"scriniarius/edit-contract", "scriniarius/expected-payment", "scriniarius/new-amount",
+		"scriniarius/bank-document", "scriniarius/failed-document", "scriniarius/no-parser", "scriniarius/open-item",
+		"scriniarius/open-item-entry", "scriniarius/open-item-list", "scriniarius/undecided-candidate", "scriniarius/undecided-line",
+		"scriniarius/payment", "scriniarius/payment-entry", "scriniarius/payment-list", "scriniarius/several-documents",
+		"scriniarius/several-payments", "scriniarius/split-payment", "scriniarius/split-row",
 		"scriniarius/tag", "scriniarius/tag-documents");
 
 	/** The assistant is shown in the one dock of the shell only, and told what the page has open. */

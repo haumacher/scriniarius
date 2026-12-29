@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	An invoice the open payment in the "payment" channel may be for, with the answers: it is, with or without a rest that is
+	still to be paid, or it is not. The "asked" channel has the answer of scriniariusPaymentInvoices.
+-->
+<view>
+	<channels>
+		<channel name="payment"/>
+		<channel name="invoice"/>
+		<channel name="asked"/>
+		<channel name="editing"/>
+		<derived-channel name="entry"
+			expr="$asked['invoices'].filter(e -> $e['invoice'] == $invoice).firstElement()"
+			inputs="asked, invoice"
+		/>
+		<derived-channel name="rest"
+			expr="if($entry == null, 0, $entry['rest'])"
+			inputs="entry"
+		/>
+		<derived-channel name="text"
+			expr="$entry['text']"
+			inputs="entry"
+		/>
+	</channels>
+	<stack gap="compact">
+		<fields>
+			<value-input
+				readonly="true"
+				type="scriniarius:Document"
+				value="invoice"
+			>
+				<label>
+					<en>Invoice</en>
+					<de>Rechnung</de>
+				</label>
+			</value-input>
+		</fields>
+		<text
+			input="text"
+			tone="secondary"
+		/>
+		<stack
+			direction="row"
+			gap="compact"
+			wrap="true"
+		>
+			<button>
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-check-lg"
+					inputs="payment, invoice, rest, editing"
+				>
+					<label>
+						<en>Paid</en>
+						<de>Bezahlt</de>
+					</label>
+					<label-expr>if($rest &gt; 0, #('Paid, waive the rest'@en, 'Bezahlt, Rest erlassen'@de), #('It is for this invoice'@en, 'Gehört zu dieser Rechnung'@de))</label-expr>
+					<executability>
+						<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+						<disabled-if expr="if($payment == null or $invoice == null, null, scriniariusPayInvoiceRefusal($payment, $invoice))"/>
+					</executability>
+					<with-transaction>
+						<commitMessage>
+							<en>Assigned a payment to its invoice.</en>
+							<de>Zahlung ihrer Rechnung zugeordnet.</de>
+						</commitMessage>
+						<execute-script function="scriniariusPayInvoice($payment, $invoice, true)"/>
+					</with-transaction>
+				</action>
+			</button>
+			<visible-if
+				expr="$rest &gt; 0"
+				input="rest"
+			>
+				<button>
+					<action class="com.top_logic.layout.view.command.GenericViewCommand"
+						image="css:bi bi-hourglass-split"
+						inputs="payment, invoice, editing"
+					>
+						<label>
+							<en>Rest still open</en>
+							<de>Rest noch offen</de>
+						</label>
+						<executability>
+							<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+							<disabled-if expr="if($payment == null or $invoice == null, null, scriniariusPayInvoiceRefusal($payment, $invoice))"/>
+						</executability>
+						<with-transaction>
+							<commitMessage>
+								<en>Assigned a part payment to its invoice.</en>
+								<de>Teilzahlung ihrer Rechnung zugeordnet.</de>
+							</commitMessage>
+							<execute-script function="scriniariusPayInvoice($payment, $invoice, false)"/>
+						</with-transaction>
+					</action>
+				</button>
+			</visible-if>
+			<button>
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-x-lg"
+					inputs="payment, invoice, editing"
+				>
+					<label>
+						<en>Do not belong together</en>
+						<de>Gehören nicht zusammen</de>
+					</label>
+					<executability>
+						<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+						<disabled-if expr="if($payment == null or $invoice == null, null, scriniariusPayInvoiceRefusal($payment, $invoice))"/>
+					</executability>
+					<with-transaction>
+						<commitMessage>
+							<en>Kept a payment and an invoice apart.</en>
+							<de>Zahlung und Rechnung getrennt.</de>
+						</commitMessage>
+						<execute-script function="scriniariusRejectInvoice($payment, $invoice)"/>
+					</with-transaction>
+				</action>
+			</button>
+		</stack>
+	</stack>
+</view>

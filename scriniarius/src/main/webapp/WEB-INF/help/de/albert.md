@@ -14,6 +14,7 @@ Schreiben Sie, wie Sie einen Menschen fragen würden, und drücken Sie die Einga
 
 - „Wann kann ich das kündigen?“, wenn ein Vertrag ausgewählt ist
 - „Was haben wir letztes Jahr für Strom bezahlt?“
+- „Welche Rechnungen sind noch nicht bezahlt?“
 - „Welche Versicherungen laufen nächstes Jahr ab?“
 
 Albert erfährt, was Sie geöffnet haben: das ausgewählte Dokument, sonst die ausgewählte Akte, den Korrespondenten, das Schlagwort
@@ -31,8 +32,8 @@ Albert sieht, worauf Sie Zugriff haben, in allen Ihren Bereichen, und sonst nich
 
 ## Was Albert ändert
 
-Albert kann auch etwas für Sie ändern, zum Beispiel: „Lege diese drei Rechnungen in die Akte Steuern / 2026.“ Er zeigt Ihnen, was er
-tun will, und wartet auf Ihre Zustimmung, solange der Schalter *Automatisch freigeben* unter dem Text ausgeschaltet ist.
+Albert kann auch etwas für Sie ändern, zum Beispiel: „Lege diese drei Rechnungen in die Akte Steuern / 2026“ oder
+„Diese Rechnung habe ich bar bezahlt“. Er zeigt Ihnen, was er tun will, und wartet auf Ihre Zustimmung, solange der Schalter *Automatisch freigeben* unter dem Text ausgeschaltet ist.
 
 ## Einen Brief schreiben
 

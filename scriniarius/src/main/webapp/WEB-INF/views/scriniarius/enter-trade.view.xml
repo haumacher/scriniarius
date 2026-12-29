@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog entering a purchase, a sale or another change of the units by hand, opened on the page of a security or a portfolio. The
+	money is that of an open payment, or goes through an account; then its amount is asked for.
+-->
+<view help="portfolio">
+	<channels>
+		<channel name="dossier"/>
+		<derived-channel name="isPortfolio"
+			expr="$dossier.get(`scriniarius:Dossier#portfolio`) != null"
+			inputs="dossier"
+		/>
+		<channel name="security"
+			init="if($isPortfolio, null, $dossier)"
+			inputs="dossier, isPortfolio"
+		/>
+		<channel name="kind"
+			init="'purchase'"
+		/>
+		<channel name="quantity"/>
+		<channel name="date"
+			init="today()"
+		/>
+		<!-- Which payment it is depends on the direction. -->
+		<channel name="payment"
+			init="null"
+			inputs="kind"
+		/>
+		<channel name="account"/>
+		<channel name="amount"/>
+		<channel name="fees"/>
+		<channel name="taxes"/>
+		<!-- 'open': the money is to be entered. 'known': it is that of the payment. 'none': no money moves. -->
+		<derived-channel name="money"
+			expr="if($kind != 'purchase' and $kind != 'sale', 'none', if($payment == null, 'open', 'known'))"
+			inputs="kind, payment"
+		/>
+		<derived-channel name="problem"
+			expr="if($security == null, #('Choose the security.'@en, 'Wählen Sie das Wertpapier.'@de), if($quantity == null or $quantity == 0, #('Enter the number of units.'@en, 'Geben Sie die Stückzahl ein.'@de), if($date == null, #('Enter the date.'@en, 'Geben Sie das Datum ein.'@de), if($money != 'open', null, if($account == null, #('Choose the bank account or cash.'@en, 'Wählen Sie Bankkonto oder Kasse.'@de), scriniariusAmountProblem($amount))))))"
+			inputs="security, quantity, date, money, account, amount"
+		/>
+	</channels>
+	<window width="560px">
+		<title>
+			<en>Trade</en>
+			<de>Kauf oder Verkauf</de>
+		</title>
+		<inset>
+			<stack gap="default">
+			<fields max-columns="1">
+				<visible-if
+					expr="$isPortfolio"
+					input="isPortfolio"
+				>
+					<value-input
+						mandatory="true"
+						type="scriniarius:Dossier"
+						value="security"
+					>
+						<label>
+							<en>Security</en>
+							<de>Wertpapier</de>
+						</label>
+						<inputs>
+							<input channel="dossier"/>
+						</inputs>
+						<options>scriniariusHoldings($dossier, true).map(holding -> $holding['dossier'])</options>
+					</value-input>
+				</visible-if>
+				<value-input
+					mandatory="true"
+					option-order="as-given"
+					options="['purchase', 'sale', 'split', 'transferIn', 'transferOut']"
+					type="tl.core:String"
+					value="kind"
+				>
+					<label>
+						<en>What</en>
+						<de>Was</de>
+					</label>
+					<input-control class="com.top_logic.layout.view.form.SelectControlProvider"
+						option-labels="key -> switch { $key == 'purchase': #('Purchase'@en, 'Kauf'@de); $key == 'sale': #('Sale'@en, 'Verkauf'@de); $key == 'split': #('Split: units that came in addition'@en, 'Split: Stücke, die hinzukamen'@de); $key == 'transferIn': #('Transfer in'@en, 'Einbuchung aus einem anderen Depot'@de); default: #('Transfer out'@en, 'Ausbuchung'@de); }"
+					/>
+				</value-input>
+				<value-input
+					mandatory="true"
+					type="tl.core:Double"
+					value="quantity"
+				>
+					<label>
+						<en>Units</en>
+						<de>Stück</de>
+					</label>
+					<annotations>
+						<format>
+							<decimal pattern="#,##0.#####"/>
+						</format>
+					</annotations>
+				</value-input>
+				<value-input
+					mandatory="true"
+					type="tl.core:Date"
+					value="date"
+				>
+					<label>
+						<en>Date</en>
+						<de>Datum</de>
+					</label>
+				</value-input>
+			</fields>
+				<visible-if
+					expr="$money != 'none'"
+					input="money"
+				>
+					<fields max-columns="1">
+						<value-input
+							type="scriniarius:Payment"
+							value="payment"
+						>
+							<label>
+								<en>Payment, if it is already there</en>
+								<de>Zahlung, falls schon vorhanden</de>
+							</label>
+							<inputs>
+								<input channel="dossier"/>
+								<input channel="kind"/>
+							</inputs>
+							<options>scriniariusOpenPayments($dossier.get(`scriniarius:Dossier#area`)).filter(p -> $p.get(`scriniarius:Payment#postings`).size() == 1 and ($kind == 'sale') == (scriniariusPaymentTotal($p) &lt; 0))</options>
+						</value-input>
+					</fields>
+				</visible-if>
+				<visible-if
+					expr="$money == 'open'"
+					input="money"
+				>
+					<fields max-columns="1">
+						<value-input
+							mandatory="true"
+							type="scriniarius:Dossier"
+							value="account"
+						>
+							<label>
+								<en>Bank account or cash</en>
+								<de>Bankkonto oder Kasse</de>
+							</label>
+							<inputs>
+								<input channel="dossier"/>
+							</inputs>
+							<options>scriniariusAccountDossiers($dossier.get(`scriniarius:Dossier#area`), []).filter(d -> !scriniariusIsSecurity($d))</options>
+						</value-input>
+						<value-input
+							mandatory="true"
+							type="tl.core:Double"
+							value="amount"
+						>
+							<label>
+								<en>Amount with all costs</en>
+								<de>Betrag mit allen Kosten</de>
+							</label>
+							<annotations>
+								<format>
+									<decimal pattern="#,##0.00"/>
+								</format>
+							</annotations>
+						</value-input>
+					</fields>
+				</visible-if>
+				<visible-if
+					expr="$money != 'none'"
+					input="money"
+				>
+					<fields max-columns="1">
+						<value-input
+							type="tl.core:Double"
+							value="fees"
+						>
+							<label>
+								<en>Fees in it</en>
+								<de>Darin Gebühren</de>
+							</label>
+							<annotations>
+								<format>
+									<decimal pattern="#,##0.00"/>
+								</format>
+							</annotations>
+						</value-input>
+						<value-input
+							type="tl.core:Double"
+							value="taxes"
+						>
+							<label>
+								<en>Taxes in it</en>
+								<de>Darin Steuern</de>
+							</label>
+							<annotations>
+								<format>
+									<decimal pattern="#,##0.00"/>
+								</format>
+							</annotations>
+						</value-input>
+					</fields>
+				</visible-if>
+			</stack>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button appearance="primary">
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-check-lg"
+					inputs="security, kind, quantity, date, money, payment, account, amount, fees, taxes, problem"
+				>
+					<label>
+						<en>Enter</en>
+						<de>Eintragen</de>
+					</label>
+					<executability>
+						<disabled-if expr="$problem"/>
+					</executability>
+					<with-transaction>
+						<commitMessage>
+							<en>Entered a trade of a security.</en>
+							<de>Umsatz eines Wertpapiers eingetragen.</de>
+						</commitMessage>
+						<execute-script><function><![CDATA[scriniariusAddTrade(
+	security: $security,
+	kind: $kind,
+	quantity: $quantity,
+	date: $date,
+	amount: if($money == 'open', $amount, null),
+	fees: if($money == 'none', null, $fees),
+	taxes: if($money == 'none', null, $taxes),
+	account: if($money == 'open', $account.get(`scriniarius:Dossier#account`), null),
+	payment: if($money == 'known', $payment, null))]]></function></execute-script>
+						<with-result>
+							<close-dialog/>
+						</with-result>
+					</with-transaction>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

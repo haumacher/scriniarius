@@ -1,0 +1,196 @@
+/*
+ * Parser for the document type "ING:Jahresdepotauszug": the annual depot statement of ING-DiBa,
+ * one or more pages. The result is a snapshot of the depot at the statement date with one position
+ * per security and the stated total value.
+ *
+ * Layout: on the first page the depot header on the upper right (labels ending with a colon, the
+ * holders on several lines) next to the address block, the title "Jahresdepotauszug" and a
+ * paragraph of running text naming the statement date ("... zum <date> abgeschlossene
+ * Aufstellung ..."). Then the table with the header row "Depotbestand", "Wertpapier-Informationen",
+ * "Kurs/Dev.kurs", "Kurswert". A position spans several lines: the first one has the quantity with
+ * its unit, the first line of the name, the price and the value (amount and currency in one run,
+ * right-aligned); the following lines have further lines of the name and "ISIN (WKN):" with its
+ * value, all in the column "Wertpapier-Informationen". Price and value may be missing. The table
+ * continues on the following pages below a repeated depot header and header row; a page that is
+ * continued ends with "Übertrag Kurswert", the last one with "Anzahl Posten: <n>" and
+ * "Gesamtkurswert" with the total value.
+ *
+ * The script reads the family of this layout: labels are found tolerant of case, spacing and a
+ * colon; the columns are found by their roles, with headers nobody knows by the content
+ * (bankRoleTable), and the total without its label as the sum of the positions; a position that is
+ * split by a page break is one position (the lines without quantity at the top of the next page
+ * continue it);
+ * the table of a page ends with the closing line, a carry-over or the small print of the footer;
+ * a statement may have one position or none (a snapshot without positions and the stated total).
+ * A statement that states no number of positions is counted by the positions read. The older
+ * printing has the exchange rate ("Dev.kurs", foreign units per EUR, 1,00 for EUR) below the price
+ * and the currency once more before the total value; a price in a foreign currency with a rate is
+ * converted to EUR. The newer printing ("Depotauszug per <date>") heads the table with
+ * "Stücke/Nominale", "Wertpapier-Informationen", "Kurs", "Kurswert" and has "Devisenkurs" in a
+ * second header line below "Kurs"; below the ISIN a position may state "Verwahrart:" and
+ * "Lagerland:".
+ *
+ * Result structure and functions: see ../README.md.
+ */
+doc -> {
+	// A label found tolerant of its printing; if it is missing, the failure names the exact text.
+	labelOn = page -> text -> after -> {
+		found = $page.bankRegion(top: $after == null ? null : $after.bankBottom()).bankFindLabel([$text]);
+		$found != null ? $found : $page.bankAnchor($text, $after)
+	};
+	fieldOf = fields -> labels -> $labels.map(label -> $fields[$label]).filter(value -> $value != null).firstElement();
+	first = $doc.bankPage(0);
+
+	// The depot header, the title and the statement date on the first page.
+	// The annual statement, or one of a shorter period.
+	otherTitle = $first.bankRegion().bankFindLabel(["Jahresdepotauszug", "Quartalsdepotauszug", "Halbjahresdepotauszug",
+		"Depotauszug"]);
+	title = $otherTitle != null ? $otherTitle : $first.bankAnchor("Jahresdepotauszug");
+	holder = $labelOn($first, "Depotinhaber:", null);
+	header = $first
+		.bankRegion(left: $holder.bankLeft() - 5, top: $holder.bankTop() - 5, bottom: $title.bankTop() - 10)
+		.bankText()
+		.bankFields(["Depotinhaber:", "Depotinhaber", "Direkt-Depot Nr.:", "Direkt-Depot Nr.", "Datum:", "Datum",
+			"Seite:", "Seite"], ["Depotinhaber:", "Depotinhaber"]);
+	depot = bankRequire($fieldOf($header, ["Direkt-Depot Nr.:", "Direkt-Depot Nr."]),
+		"the number of the depot (label 'Direkt-Depot Nr.')");
+	// The first date of the title and the paragraph below it.
+	statementDate = $first.bankRegion(top: $title.bankTop() - 3).bankText().bankDate();
+
+	// A position starts with a line that has a quantity; the lines without one continue it, also the
+	// first lines of the next page.
+	table = $doc.bankPages().bankRoleTable({"quantity": [], "security": [], "price": [], "value": []});
+
+	positions = $table["rows"].map(row -> {
+		info = $row.bankField("security");
+		isinFields = $info.bankFields(["ISIN (WKN):", "ISIN (WKN)", "Verwahrart:", "Lagerland:"]);
+		security = regex("^:?\\s*").regexReplace(
+			bankRequire($fieldOf($isinFields, ["ISIN (WKN):", "ISIN (WKN)"]), "the ISIN of the position '" + $info + "'"), "")
+			.bankIsinWkn();
+		quantity = $row.bankField("quantity").bankAmount();
+		priceLines = $row["price"] == null ? [] : $row["price"].bankLines();
+		price = $priceLines.isEmpty() ? null : $priceLines.firstElement().bankAmount();
+		rate = $priceLines.size() < 2 ? null : $priceLines[1].bankDecimal();
+		value = $row["value"] == null ? null : $row["value"].bankAmount();
+		{
+			"isin": $security["isin"],
+			"wkn": $security["wkn"],
+			"name": $info.bankLines().filter(line -> !($line.stringStartsWith("ISIN (WKN)")
+				|| $line.stringStartsWith("Verwahrart:") || $line.stringStartsWith("Lagerland:"))).join(" "),
+			"quantity": $quantity["amount"],
+			"quantityUnit": $quantity["unit"],
+			"price": $price == null ? null : $price["amount"],
+			"priceCurrency": $price == null ? null : $price["unit"],
+			"exchangeRate": $rate,
+			"priceInEur": $price == null
+				? null
+				: ($price["unit"] == "EUR" || $rate == null || $rate == 0 ? $price["amount"] : $price["amount"] / $rate),
+			"value": $value == null ? null : $value["amount"],
+			"valueCurrency": $value == null ? null : $value["unit"]
+		}
+	});
+
+	// The closing line of the table, on the page the table ends on.
+	closingPages = $doc.bankPages().filter(page -> $page.bankRegion().bankFindLabel(["Gesamtkurswert"]) != null);
+	closing = $closingPages.isEmpty() ? $doc.bankPage($doc.bankPageCount() - 1) : $closingPages.firstElement();
+	totalLabel = $closing.bankRegion().bankFindLabel(["Gesamtkurswert"]);
+	countLabel = $closing.bankRegion().bankFindLabel(["Anzahl Posten"]);
+	// With another label, the total is the number below the table that is the sum of the positions.
+	totalText = $totalLabel == null
+		? bankRequire($table["total"], "the total value (label 'Gesamtkurswert', or the sum of the positions)")
+		: $closing
+			.bankRegion(left: $totalLabel.bankRight() + 2, top: $totalLabel.bankTop() - 3, bottom: $totalLabel.bankBottom() + 3)
+			.bankText();
+	// "EUR 1.234,56 EUR": the currency before the amount is the one of the column.
+	total = regex("^\\s*[A-Z]{3}\\s+(?=[0-9+-])").regexReplace($totalText, "").bankAmount();
+	// The stated number of positions; a statement that states none is counted by its positions.
+	statedCountText = $countLabel == null ? "" : regex("^\\D*|(?<=\\d)\\D.*$").regexReplace(
+		$closing
+			.bankRegion(
+				left: $countLabel.bankLeft() - 2, right: $totalLabel == null ? null : $totalLabel.bankLeft() - 2,
+				top: $countLabel.bankTop() - 3, bottom: $countLabel.bankBottom() + 3)
+			.bankText(), "");
+	statedCount = $statedCountText == "" ? $positions.size() : $statedCountText.bankDecimal();
+
+	valued = $positions.filter(position -> $position["value"] != null);
+	// Differences of more than a cent between quantity * price and the value, where both are stated.
+	differences = $positions
+		.filter(position -> $position["price"] != null && $position["value"] != null)
+		.map(position -> {
+			"isin": $position["isin"],
+			"difference": round($position["quantity"] * $position["priceInEur"] - $position["value"], 2)
+		})
+		.filter(entry -> $entry["difference"] > 0.01 || $entry["difference"] < -0.01);
+	invalidIsins = $positions.filter(position -> !$position["isin"].bankIsinValid());
+	foreign = concat(
+		// A price in another currency is read with its exchange rate.
+		$positions.filter(position -> $position["exchangeRate"] == null).map(position -> $position["priceCurrency"]),
+		$positions.map(position -> $position["valueCurrency"]),
+		$total["unit"]
+	).filter(currency -> $currency != null && $currency != "EUR");
+
+	{
+		"kind": "DepotStatement",
+		"bank": "ING",
+		"account": {"depot": $depot},
+		"date": $statementDate,
+		"fields": {
+			"documentDate": bankRequire($fieldOf($header, ["Datum:", "Datum"]), "the date of the document (label 'Datum')").bankDate(),
+			"statementDate": $statementDate,
+			"depotId": $depot,
+			"depotHolders": bankRequire($fieldOf($header, ["Depotinhaber:", "Depotinhaber"]), "the holders of the depot").bankLines(),
+			"positionCount": $statedCount,
+			"totalValue": $total["amount"],
+			"positions": $positions
+		},
+		"snapshots": [
+			{
+				"account": {"depot": $depot},
+				"snapshotDate": $statementDate,
+				"totalValue": $total["amount"],
+				"positions": $positions.map(position -> {
+					"isin": $position["isin"],
+					"wkn": $position["wkn"],
+					"name": $position["name"],
+					"quantity": $position["quantity"],
+					"price": $position["priceInEur"],
+					"value": $position["value"]
+				})
+			}
+		],
+		"checks": [
+			bankCheck(
+				"amounts in EUR",
+				$foreign.isEmpty(),
+				$foreign.isEmpty() ? "all amounts in EUR" : "other currencies: " + $foreign.toSet().join(", ")
+			),
+			bankCheck(
+				"ISIN check digits",
+				$invalidIsins.isEmpty(),
+				$invalidIsins.isEmpty()
+					? $positions.size() + " ISIN(s) valid"
+					: "invalid: " + $invalidIsins.map(position -> $position["isin"]).join(", ")
+			),
+			bankCheckNear(
+				"number of positions = stated number",
+				"positions read", $positions.size(),
+				"stated number", $statedCount,
+				0
+			),
+			bankCheck(
+				"quantity * price = value",
+				$differences.isEmpty(),
+				$differences.isEmpty()
+					? "no difference of more than 0.01"
+					: "differing by more than 0.01: "
+						+ $differences.map(entry -> $entry["isin"] + " (" + $entry["difference"] + ")").join(", ")
+			),
+			bankCheckNear(
+				"sum of position values = total value",
+				"sum of position values", $valued.isEmpty() ? 0 : round($valued.map(position -> $position["value"]).sum(), 2),
+				"total value", $total["amount"],
+				0.01
+			)
+		]
+	}
+}

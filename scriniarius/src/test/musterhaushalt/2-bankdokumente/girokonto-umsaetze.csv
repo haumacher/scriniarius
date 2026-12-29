@@ -1,0 +1,27 @@
+Umsatzanzeige;Datei erstellt am: 15.02.2025 08:30
+
+IBAN;DE17 9990 0002 0000 0002 00
+Kontoname;Girokonto
+Bank;Beispielbank
+Kunde;Anna und Jonas Muster
+Zeitraum;01.01.2025 - 14.02.2025
+Saldo;2.559,91;EUR
+
+Sortierung;Datum absteigend
+
+Muster: Alle Umsätze sind frei erfunden. Aufbau wie ein Export der ING-DiBa, damit Scriniarius ihn lesen kann. Dies ist kein Dokument dieser Bank.
+
+Buchung;Wertstellungsdatum;Auftraggeber/Empfänger;Buchungstext;Verwendungszweck;Referenz;Saldo;Währung;Betrag;Währung
+13.02.2025;13.02.2025;GELDAUTOMAT MUSTERPLATZ;Bargeldauszahlung;Auszahlung mit Karte;;2.559,91;EUR;-200,00;EUR
+10.02.2025;10.02.2025;MUSTERSCHUTZ VERSICHERUNG AG;Lastschrift;Verträge WG 204, ZZ 333;;2.759,91;EUR;-160,00;EUR
+07.02.2025;07.02.2025;SUPERMARKT MUSTERKORB;Lastschrift;Einkauf mit Karte;;2.919,91;EUR;-58,40;EUR
+05.02.2025;05.02.2025;STADTWERKE MUSTERSTADT;Lastschrift;Vertrag 4711, Abschlag Strom Februar 2025;;2.978,31;EUR;-95,00;EUR
+03.02.2025;03.02.2025;BEISPIELBANK BAUFINANZIERUNG;Lastschrift;Darlehen 990088, Rate Februar 2025;;3.073,31;EUR;-900,00;EUR
+30.01.2025;30.01.2025;MUSTER AG;Gehalt/Rente;Gehalt Januar 2025;;3.973,31;EUR;2.500,00;EUR
+24.01.2025;24.01.2025;SUPERMARKT MUSTERKORB;Lastschrift;Einkauf mit Karte;;1.473,31;EUR;-71,15;EUR
+15.01.2025;15.01.2025;GARAGENHOF MUSTERRING;Dauerauftrag;Miete Stellplatz 12, Januar 2025;;1.544,46;EUR;-55,00;EUR
+10.01.2025;10.01.2025;MUSTERSCHUTZ VERSICHERUNG AG;Lastschrift;Verträge WG 204, ZZ 333, PH 118;;1.599,46;EUR;-185,00;EUR
+08.01.2025;08.01.2025;VERSANDHAUS MUSTERPAKET;Lastschrift;Bestellung 302-1187;;1.784,46;EUR;-39,99;EUR
+06.01.2025;06.01.2025;STADTWERKE MUSTERSTADT;Lastschrift;Vertrag 4711, Abschlag Strom Januar 2025;;1.824,45;EUR;-95,00;EUR
+03.01.2025;03.01.2025;SUPERMARKT MUSTERKORB;Lastschrift;Einkauf mit Karte;;1.919,45;EUR;-64,80;EUR
+02.01.2025;02.01.2025;BEISPIELBANK BAUFINANZIERUNG;Lastschrift;Darlehen 990088, Rate Januar 2025;;1.984,25;EUR;-900,00;EUR

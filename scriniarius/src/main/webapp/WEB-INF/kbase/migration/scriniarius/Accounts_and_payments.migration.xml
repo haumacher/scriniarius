@@ -1,0 +1,356 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	A dossier can have an account, and payments are booked on the accounts. No existing object is changed.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Accounts_and_payments"
+		module="scriniarius"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_27736_Upgrade_layout"
+			module="tl-monitoring"
+		/>
+		<dependency name="Ticket_30712_delete_reindexing"
+			module="tl-layout-view"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-auth-pac4j"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-core"
+		/>
+		<dependency name="Remembered_devices"
+			module="scriniarius-remember"
+		/>
+		<dependency name="Files_taken"
+			module="scriniarius-mail"
+		/>
+		<dependency name="Access_of_scanner"
+			module="scriniarius-sftp"
+		/>
+		<dependency name="Ticket_30367_remove_agent_access_tokens"
+			module="tl-layout-view-agent"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-a2a"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-mcp-server"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-views"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-passkey"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-selfservice"
+		/>
+		<dependency name="Values_of_kinds"
+			module="scriniarius"
+		/>
+	</dependencies>
+	<processors>
+		<create-enumeration name="scriniarius:PaymentState"/>
+		<create-classifier name="scriniarius:PaymentState#open">
+			<annotations>
+				<color role="warning"/>
+			</annotations>
+		</create-classifier>
+		<create-classifier name="scriniarius:PaymentState#assigned">
+			<annotations>
+				<color role="success"/>
+			</annotations>
+		</create-classifier>
+		<create-class name="scriniarius:Account"
+			abstract="false"
+			final="false"
+			without-primary-generalization="true"
+		>
+			<annotations>
+				<label>
+					<label-provider get-label="account -> label($account.container())"
+						without-security="true"
+					/>
+				</label>
+				<lifecycle-handlers>
+					<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+					<handler class="de.haumacher.scriniarius.account.AccountKeeper"/>
+				</lifecycle-handlers>
+				<main-properties properties="currency,hasBalance,holders"/>
+			</annotations>
+		</create-class>
+		<add-class-generalizations name="scriniarius:Account">
+			<generalizations>
+				<generalization type="tl.model:TLObject"/>
+			</generalizations>
+		</add-class-generalizations>
+		<create-class name="scriniarius:Payment"
+			abstract="false"
+			final="false"
+			without-primary-generalization="true"
+		>
+			<annotations>
+				<label>
+					<label-provider get-label="payment -> [$payment.get(`scriniarius:Payment#payee`), $payment.get(`scriniarius:Payment#purpose`), $payment.get(`scriniarius:Payment#date`)].filter(x -> $x != null).firstElement()"
+						without-security="true"
+					/>
+				</label>
+				<lifecycle-handlers>
+					<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+					<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+				</lifecycle-handlers>
+				<main-properties properties="date,payee,purpose,openAmount,state"/>
+			</annotations>
+		</create-class>
+		<add-class-generalizations name="scriniarius:Payment">
+			<generalizations>
+				<generalization type="tl.model:TLObject"/>
+			</generalizations>
+		</add-class-generalizations>
+		<create-class name="scriniarius:Posting"
+			abstract="false"
+			final="false"
+			without-primary-generalization="true"
+		>
+			<annotations>
+				<label>
+					<label-provider get-label="posting -> label($posting.get(`scriniarius:Posting#account`))"
+						without-security="true"
+					/>
+				</label>
+				<lifecycle-handlers>
+					<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+				</lifecycle-handlers>
+				<main-properties properties="account,amount"/>
+			</annotations>
+		</create-class>
+		<add-class-generalizations name="scriniarius:Posting">
+			<generalizations>
+				<generalization type="tl.model:TLObject"/>
+			</generalizations>
+		</add-class-generalizations>
+		<create-reference name="scriniarius:Account#area"
+			deletion-policy="veto"
+			mandatory="true"
+			type="scriniarius:Area"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+				</change-handlers>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-reference>
+		<create-property name="scriniarius:Account#currency"
+			mandatory="true"
+			type="tl.core:String"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.AccountKeeper"/>
+				</change-handlers>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.account.CurrencyCheck"/>
+				</constraints>
+				<default-value>
+					<default-by-expression value="context -> 'EUR'"/>
+				</default-value>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Account#hasBalance"
+			type="tl.core:Boolean"
+		/>
+		<create-reference name="scriniarius:Account#holders"
+			multiple="true"
+			type="tl.accounts:Person"
+		>
+			<annotations>
+				<options>
+					<options-by-expression function="self -> { members = $self.get(`scriniarius:Account#area`).get(`scriniarius:Area#members`); if($members.isEmpty(), all(`tl.accounts:Person`), $members).sort(); }"/>
+				</options>
+			</annotations>
+		</create-reference>
+		<create-reference name="scriniarius:Payment#area"
+			deletion-policy="veto"
+			mandatory="true"
+			type="scriniarius:Area"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+				</change-handlers>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-reference>
+		<create-property name="scriniarius:Payment#date"
+			mandatory="true"
+			type="tl.core:Date"
+		/>
+		<create-property name="scriniarius:Payment#payee"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:Payment#purpose"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:Payment#notes"
+			type="tl.core:Text"
+		/>
+		<create-reference name="scriniarius:Payment#postings"
+			composite="true"
+			mandatory="true"
+			multiple="true"
+			ordered="true"
+			type="scriniarius:Posting"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+				</change-handlers>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.account.PostingCheck"/>
+				</constraints>
+			</annotations>
+		</create-reference>
+		<create-property name="scriniarius:Payment#openAmount"
+			type="tl.core:Double"
+		>
+			<annotations>
+				<format>
+					<decimal pattern="#,##0.00"/>
+				</format>
+				<storage-algorithm>
+					<query>
+						<expr>payment -> scriniariusOpenAmount($payment)</expr>
+					</query>
+				</storage-algorithm>
+			</annotations>
+		</create-property>
+		<create-reference name="scriniarius:Payment#state"
+			type="scriniarius:PaymentState"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+				</change-handlers>
+				<visibility value="read-only"/>
+			</annotations>
+		</create-reference>
+		<create-reference name="scriniarius:Payment#invoice"
+			type="scriniarius:Document"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+				</change-handlers>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
+				</constraints>
+				<options>
+					<options-by-expression function="self -> scriniariusInvoiceChoices($self.get(`scriniarius:Payment#area`), concat($self.get(`scriniarius:Payment#postings`).map(p -> $p.get(`scriniarius:Posting#account`).container()), $self.get(`scriniarius:Payment#dossiers`)))"/>
+				</options>
+			</annotations>
+		</create-reference>
+		<create-reference name="scriniarius:Payment#dossiers"
+			multiple="true"
+			type="scriniarius:Dossier"
+		>
+			<annotations>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
+				</constraints>
+				<options>
+					<options-by-expression function="self -> $self.get(`scriniarius:Payment#area`).get(`scriniarius:Area#dossiers`).sort((x -> $x.get(`scriniarius:Dossier#path`)).comparator())"/>
+				</options>
+			</annotations>
+		</create-reference>
+		<create-reference name="scriniarius:Posting#account"
+			deletion-policy="delete-referer"
+			mandatory="true"
+			type="scriniarius:Account"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+				</change-handlers>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.account.PostingCheck"/>
+				</constraints>
+			</annotations>
+		</create-reference>
+		<create-property name="scriniarius:Posting#amount"
+			mandatory="true"
+			type="tl.core:Double"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+				</change-handlers>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.account.AmountCheck"/>
+				</constraints>
+				<format>
+					<decimal pattern="#,##0.00"/>
+				</format>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Posting#assigned"
+			type="tl.core:Boolean"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-reference name="scriniarius:Dossier#account"
+			composite="true"
+			type="scriniarius:Account"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.AccountKeeper"/>
+				</change-handlers>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
+				</constraints>
+				<fulltext-relevant value="false"/>
+			</annotations>
+		</create-reference>
+		<reorder-part name="scriniarius:Dossier#account"
+			before="from"
+		/>
+		<add-annotations name="scriniarius:Document#dossiers">
+			<annotations>
+				<change-handlers>
+					<handler without-security="true">
+						<changed><![CDATA[document -> attribute -> before -> now -> {
+  state = $document.get(`scriniarius:Document#filingState`);
+  /* Not what the transaction left behind: another handler may have filed the document since. */
+  present = $document.get($attribute);
+  if($state == `scriniarius:FilingState#unmatched` && !$present.isEmpty(), $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#filed`));
+  if($state == `scriniarius:FilingState#filed` && $present.isEmpty(), $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#unmatched`));
+}]]></changed>
+					</handler>
+					<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+				</change-handlers>
+			</annotations>
+		</add-annotations>
+	</processors>
+</migration>

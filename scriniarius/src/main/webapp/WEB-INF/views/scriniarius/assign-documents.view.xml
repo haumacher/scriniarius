@@ -16,6 +16,20 @@
 		<channel name="leave"
 			init="false"
 		/>
+		<!-- Whether statements among the documents wait for the account of the dossier. -->
+		<derived-channel name="offer"
+			expr="if($dossier == null, null, scriniariusIbanOffer($documents, $dossier))"
+			inputs="documents, dossier"
+			observed-types="scriniarius:Document, scriniarius:Account"
+		/>
+		<channel name="takeIban"
+			init="$offer['iban'] != null or $offer['number'] != null"
+			inputs="offer"
+		/>
+		<derived-channel name="offerText"
+			expr="if($offer == null, null, if($offer['message'] != null, $offer['message'], if($offer['number'] != null, #('The portfolio has no number yet. The document is of the portfolio {0}.'@en, 'Das Depot hat noch keine Nummer. Das Dokument ist vom Depot {0}.'@de).fill($offer['number']), #('The account of the dossier has no IBAN yet. The statement is of {0}.'@en, 'Das Konto der Akte hat noch keine IBAN. Der Auszug ist von {0}.'@de).fill($offer['iban']))))"
+			inputs="offer"
+		/>
 		<!-- The dossiers the documents can leave. -->
 		<derived-channel name="former"
 			inputs="documents, from, dossier"
@@ -39,6 +53,12 @@
 		<derived-channel name="number"
 			expr="if($effect == null, null, #('Documents that are assigned: {0}'@en, 'Dokumente, die zugeordnet werden: {0}'@de).fill($effect['number']))"
 			inputs="effect"
+		/>
+		<!-- What becomes of the payments of invoices that leave their dossiers. -->
+		<derived-channel name="opened"
+			expr="if($dossier == null or $leave != true, null, scriniariusOpenedText(scriniariusPaymentsOpened($documents, $former, [$dossier])))"
+			inputs="documents, dossier, former, leave"
+			observed-types="scriniarius:Document, scriniarius:Payment, scriniarius:Account"
 		/>
 	</channels>
 	<window width="560px">
@@ -77,6 +97,34 @@
 					</value-input>
 				</visible-if>
 				<visible-if
+					expr="$opened != null"
+					input="opened"
+				>
+					<text input="opened"/>
+				</visible-if>
+				<visible-if
+					expr="$offerText != null"
+					input="offerText"
+				>
+					<text input="offerText"/>
+				</visible-if>
+				<visible-if
+					expr="$offer['iban'] != null or $offer['number'] != null"
+					input="offer"
+				>
+					<fields>
+						<value-input
+							type="tl.core:Boolean"
+							value="takeIban"
+						>
+							<label>
+								<en>Give it this number and book the statement</en>
+								<de>Diese Nummer eintragen und den Auszug buchen</de>
+							</label>
+						</value-input>
+					</fields>
+				</visible-if>
+				<visible-if
 					expr="$number != null"
 					input="number"
 				>
@@ -104,7 +152,7 @@
 			<button appearance="primary">
 				<action class="com.top_logic.layout.view.command.GenericViewCommand"
 					image="css:bi bi-check-lg"
-					inputs="documents, dossier, former, leave, effect"
+					inputs="documents, dossier, former, leave, effect, offer, takeIban"
 				>
 					<label>
 						<en>Assign</en>
@@ -118,6 +166,16 @@
 							<en>Assigned documents to a dossier.</en>
 							<de>Dokumente einer Akte zugeordnet.</de>
 						</commitMessage>
+						<if test="$takeIban == true and $offer['number'] != null">
+							<then>
+								<execute-script function="scriniariusSetPortfolio($dossier, $offer['number'])"/>
+							</then>
+						</if>
+						<if test="$takeIban == true and $offer['iban'] != null">
+							<then>
+								<execute-script function="$dossier.get(`scriniarius:Dossier#account`).set(`scriniarius:Account#iban`, $offer['iban'])"/>
+							</then>
+						</if>
 						<execute-script function="scriniariusAssignAll($documents, $dossier, if($leave == true, $former, []))"/>
 						<with-result as="result">
 							<close-dialog/>

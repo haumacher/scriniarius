@@ -154,6 +154,15 @@ public class TestSftpInbox extends BasicTestCase {
 		super.tearDown();
 	}
 
+	/** A statement of a bank that comes this way is read by its parser. */
+	public void testStatement() throws Exception {
+		start();
+		try (ClientSession session = signIn(HALL, createWithPassword(HALL)); SftpClient sftp = sftp(session)) {
+			put(sftp, "/statement.pdf", BankSamples.someStatement());
+		}
+		BankSamples.assertStatementRead();
+	}
+
 	/**
 	 * With a key of each type and with a password, a PDF becomes a document of the area of the
 	 * access, in whatever folder it is put, and is filed.

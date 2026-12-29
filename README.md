@@ -27,10 +27,29 @@ a contract.
   is none.
 - **Keep matters together.** Dossiers such as "Contracts / Electricity" or "Taxes / 2026" collect what
   belongs together. A document can be in several of them.
+- **Know what it has cost.** Give a dossier an account and enter payments: 80 € from the current account for the
+  repairs of the house, linked with the invoice. One payment can be split over several dossiers.
+  A dossier shows what everything below it has cost in each year, each payment counted once, and a click on a number shows the payments behind it.
+  What bank accounts, loans and securities have at the end of a year stands separately and is never added to the expenses.
+- **Know what is to be paid again and again.** A contract is a dossier with partner, number, amount and interval. It collects its payments and
+  documents by itself, shows what is expected next, also among the dates, and which payment the statements of the bank lack.
+  A payment for several contracts is split by itself if the amounts add up. If a contract is paid with another amount, you are asked once. A letter
+  proposes a new contract, a new amount or the end of one, and the advance payments an annual bill deducts are compared with what was paid.
+  A loan is a contract with a remaining debt: its account shows what you still owe, and the interest is calculated until the yearly statement of
+  the bank is there.
+- **Let the statements of your bank book themselves.** Payments come from account statements (PDF) and exports (CSV) of the banks it
+  knows, each once, and a missing statement is pointed out. What needs a decision is listed in one place, with the answers beside it.
+  Say once that payments to a shop always belong to an account, and the next ones are assigned by themselves.
+- **Know which securities you hold.** A portfolio is a dossier with the number of the bank, and each security a dossier below it. Settlements book
+  purchases, sales and income by themselves and find the debit on the bank account, whichever comes first. If a yearly statement shows other
+  units than are booked, the missing settlement is pointed out. The gain and the return of each year, the purchases your units come from and
+  what each sale has brought are calculated from these documents. Nothing is estimated: a year without a price for its end is empty and says so.
 - **Handle many at once.** Select several documents to assign them to a dossier, to tag, move, export or delete them, or to have them
   read again.
 - **Get a deleted document back.** Whoever has access to the area sees its deleted documents and restores them with
   their files, dossiers and tags.
+- **See which invoices are paid.** A payment finds its invoice by the number or the payee and the amount, and is booked where the invoice is filed.
+  Discounts and part payments are taken into account; if the amount differs, you are asked.
 - **Not miss a date.** Payments due, notice periods and expiring documents are listed in one place.
 - **Keep things apart.** The archive consists of areas, one for the family and one for the company, say.
   An area is open to everyone or to its members only.
@@ -126,6 +145,11 @@ The documents of a series are called alike: a kind can have a *Title pattern* su
 gives "Invoice Web hosting 08/2026 – Example Hosting Ltd.". The language model reads the period and says what the document is about; it is
 told the subjects of the earlier documents of the correspondent for that. Such a title follows when one of these is corrected. A title somebody
 has written stays; if it is emptied, the calculated one is back. Without a pattern, the language model gives the title.
+
+A statement of a bank Scriniarius does not know can be taught to it: *Have a parser written* at the document has the language model write a
+parser, in the background. Fixed checks decide whether it passes, not the model: the bookings have to add up to the balances, and nothing of the
+document may be in the parser. It is used for nothing until an administrator has compared what it reads with the document and released it in
+*Administration - Access control - Parsers*. Then the document is read again, and with it all others the parser fits, in all areas.
 
 The inbox of an area without documents says how to begin, with buttons for scanning, uploading and connecting a phone, and
 whether a language model is missing. Until the area has a dossier, a note there says how to create the first one. With nothing

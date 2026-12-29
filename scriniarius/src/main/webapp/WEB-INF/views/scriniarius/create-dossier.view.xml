@@ -1,10 +1,29 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
-<!-- The dialog creating the dossier drafted in the "model" channel; the created one is written to "selection". -->
+<!-- The dialog creating the dossier drafted in the "model" channel; the created one is written to "selection". With the box "With account", it gets an account, with "Is a portfolio" the number of one. -->
 <view>
 	<channels>
 		<channel name="model"/>
 		<channel name="selection"/>
+		<channel name="withAccount"
+			init="false"
+		/>
+		<channel name="currency"
+			init="'EUR'"
+		/>
+		<channel name="hasBalance"
+			init="false"
+		/>
+		<channel name="iban"/>
+		<channel name="holders"/>
+		<channel name="isPortfolio"
+			init="false"
+		/>
+		<channel name="number"/>
+		<derived-channel name="area"
+			expr="$model.get(`scriniarius:Dossier#area`)"
+			inputs="model"
+		/>
 	</channels>
 	<window width="720px">
 		<title>
@@ -24,26 +43,91 @@
 			<field attribute="from"/>
 			<field attribute="until"/>
 			<field attribute="marks"/>
+			<value-input
+				type="tl.core:Boolean"
+				value="withAccount"
+			>
+				<label>
+					<en>With account</en>
+					<de>Mit Konto</de>
+				</label>
+			</value-input>
+			<visible-if
+				expr="$withAccount == true"
+				input="withAccount"
+			>
+				<view-ref view="scriniarius/account-settings.view.xml">
+					<bind
+						channel="area"
+						to="area"
+					/>
+					<bind
+						channel="currency"
+						to="currency"
+					/>
+					<bind
+						channel="hasBalance"
+						to="hasBalance"
+					/>
+					<bind
+						channel="iban"
+						to="iban"
+					/>
+					<bind
+						channel="holders"
+						to="holders"
+					/>
+				</view-ref>
+			</visible-if>
+			<value-input
+				type="tl.core:Boolean"
+				value="isPortfolio"
+			>
+				<label>
+					<en>Is a portfolio</en>
+					<de>Ist ein Depot</de>
+				</label>
+			</value-input>
+			<visible-if
+				expr="$isPortfolio == true"
+				input="isPortfolio"
+			>
+				<value-input
+					type="tl.core:String"
+					value="number"
+				>
+					<label>
+						<en>Portfolio number</en>
+						<de>Depotnummer</de>
+					</label>
+				</value-input>
+			</visible-if>
 			<commands>
 				<generic-command
 					image="css:bi bi-check-lg"
-					inputs="model"
+					inputs="model, withAccount, currency, hasBalance, holders, iban, isPortfolio, number"
 					placement="BUTTON_BAR"
 				>
 					<label>
 						<en>Create</en>
 						<de>Anlegen</de>
 					</label>
-					<store-form-state>
+					<store-form-state/>
+					<with-transaction>
+						<commitMessage>
+							<en>Created a dossier.</en>
+							<de>Akte angelegt.</de>
+						</commitMessage>
+						<persist-transient>
+							<with-result as="dossier">
+								<execute-script function="{ created = scriniariusSetAccount($dossier, $withAccount, $currency, $hasBalance, $holders, $iban); if($isPortfolio == true, scriniariusSetPortfolio($created, $number), $created); }"/>
+							</with-result>
+						</persist-transient>
 						<with-result>
-							<persist-transient>
-								<with-result>
-									<write-channel name="selection"/>
-									<close-dialog/>
-								</with-result>
-							</persist-transient>
+							<write-channel name="selection"/>
+							<close-dialog/>
 						</with-result>
-					</store-form-state>
+					</with-transaction>
 				</generic-command>
 			</commands>
 		</form>

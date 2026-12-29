@@ -2,25 +2,38 @@
 
 <!--
 	The documents of the area with a date ahead - a payment due, a notice period ending, a validity expiring,
-	a retention period ending - the nearest first, beside the selected one. On a phone, they are a list of
-	entries (deadline-entries.view.xml).
+	a retention period ending - and the payments its contracts expect, the nearest first, beside the selected one. On a phone, they
+	are a list of entries (deadline-entries.view.xml).
+
+	An expected payment is not stored: its row is the dossier of the contract, one for each, with the values of
+	scriniariusExpectedPayments in "expected". Those that did not come have the earliest days and so stand first.
 -->
 <view help="dates">
 	<channels>
 		<!-- The area shown. Another one starts the page over. -->
 		<channel name="area"/>
-		<channel name="document"
+		<!-- A document, or the dossier of a contract. -->
+		<channel name="selected"
 			init="null"
 			inputs="area"
+		/>
+		<derived-channel name="document"
+			expr="if($selected != null and $selected.instanceOf(`scriniarius:Document`), $selected, null)"
+			inputs="selected"
+			reverse="$value"
+		/>
+		<derived-channel name="contract"
+			expr="if($selected != null and $selected.instanceOf(`scriniarius:Dossier`), $selected, null)"
+			inputs="selected"
 		/>
 	</channels>
 	<stack>
 		<!-- What Albert is told the user has open. -->
 		<feed-channel
 			channel="window:pageSelection"
-			inputs="document, area"
+			inputs="document, contract, area"
 		/>
-		<adaptive-detail selection="document">
+		<adaptive-detail selection="selected">
 			<home-label>
 				<en>Dates</en>
 				<de>Termine</de>
@@ -60,31 +73,16 @@
 					</commands>
 					<display-switch>
 						<regular>
-							<table
-								filter-bar="true"
-								inputs="area"
-								observed-types="scriniarius:Document"
-								selection="document"
-								types="scriniarius:Document"
-							>
-								<columns>
-									<column attribute="nextDate"
-										sort="ASC"
-									/>
-									<column attribute="name"
-										width="320"
-									/>
-									<column attribute="correspondent"
-										width="200"
-									/>
-									<column attribute="amount"/>
-									<column attribute="dueDate"/>
-									<column attribute="cancellationDate"/>
-									<column attribute="expiryDate"/>
-									<column attribute="keepUntil"/>
-								</columns>
-								<rows>scriniariusDatesAhead($area, today())</rows>
-							</table>
+							<view-ref view="scriniarius/deadline-table.view.xml">
+								<bind
+									channel="area"
+									to="area"
+								/>
+								<bind
+									channel="selection"
+									to="selected"
+								/>
+							</view-ref>
 						</regular>
 						<compact>
 							<view-ref view="scriniarius/deadline-entries.view.xml">
@@ -94,7 +92,7 @@
 								/>
 								<bind
 									channel="selection"
-									to="document"
+									to="selected"
 								/>
 							</view-ref>
 						</compact>
@@ -102,12 +100,24 @@
 				</panel>
 			</selector>
 			<detail>
-				<view-ref view="scriniarius/document.view.xml">
-					<bind
-						channel="document"
-						to="document"
-					/>
-				</view-ref>
+				<switch input="contract">
+					<case test="$contract != null">
+						<view-ref view="scriniarius/expected-payment.view.xml">
+							<bind
+								channel="dossier"
+								to="contract"
+							/>
+						</view-ref>
+					</case>
+					<default>
+						<view-ref view="scriniarius/document.view.xml">
+							<bind
+								channel="document"
+								to="document"
+							/>
+						</view-ref>
+					</default>
+				</switch>
 			</detail>
 		</adaptive-detail>
 	</stack>

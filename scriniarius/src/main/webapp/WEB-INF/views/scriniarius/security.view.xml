@@ -1,0 +1,354 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The security in the "dossier" channel, what happened last first: purchases and sales with the units, the price of a unit, the money with
+	all costs and the units after it; its income; a split and units that came from elsewhere or went there. On a phone, a list of entries.
+
+	The rows are the payments, as in payment-list.view.xml. Between them are lines calculated from the holdings documents
+	state: what was there before the first booking, and in red where a settlement is missing. Such a line is a transient AccountLine and no
+	payment: "picked", "shown" and "open" leave it out.
+-->
+<view help="portfolio">
+	<channels>
+		<channel name="dossier"/>
+		<channel name="selection"/>
+		<channel name="displayed"/>
+		<channel name="opened"/>
+		<derived-channel name="picked"
+			expr="$selection"
+			inputs="selection"
+			reverse="$value.filter(row -> $row.instanceOf(`scriniarius:Payment`))"
+		/>
+		<derived-channel name="shown"
+			expr="$displayed"
+			inputs="displayed"
+			reverse="$value.filter(row -> $row.instanceOf(`scriniarius:Payment`))"
+		/>
+		<derived-channel name="open"
+			expr="$opened"
+			inputs="opened"
+			reverse="if($value != null and $value.instanceOf(`scriniarius:Payment`), $value, null)"
+		/>
+		<derived-channel name="lines"
+			inputs="dossier"
+			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:Account, scriniarius:Dossier, scriniarius:BankDocument, scriniarius:StatedPosition"
+		>
+			<expr><![CDATA[scriniariusSecurityLines($dossier).map(line -> {
+	row = if($line['payment'] != null, $line['payment'], {
+		calculated = new(`scriniarius:AccountLine`, transient: true);
+		$calculated.set(`scriniarius:AccountLine#date`, $line['date']);
+		$calculated.set(`scriniarius:AccountLine#payee`, $line['what']);
+		$calculated;
+	});
+	{ 'row': $row, 'line': $line };
+})]]></expr>
+		</derived-channel>
+		<!-- Before "index", as in payment-list.view.xml. -->
+		<derived-channel name="rows"
+			expr="$lines.map(entry -> $entry['row'])"
+			inputs="lines"
+		/>
+		<derived-channel name="index"
+			expr="$lines.indexBy(entry -> $entry['row'])"
+			inputs="lines"
+		/>
+		<derived-channel name="hasCost"
+			expr="!$lines.filter(entry -> $entry['line']['cost'] != null).isEmpty()"
+			inputs="lines"
+		/>
+		<!-- Whether a settlement waits for a statement that can still bring its money. -->
+		<derived-channel name="hasWaiting"
+			expr="!$lines.filter(entry -> $entry['line']['moneyMissing'] == true).isEmpty()"
+			inputs="lines"
+		/>
+		<derived-channel name="sum"
+			inputs="dossier, lines"
+			observed-types="scriniarius:Dossier, scriniarius:Account"
+		>
+			<expr><![CDATA[{
+	holding = scriniariusHolding($dossier);
+	if($holding == null, null, if($holding['price'] == null or $holding['quantity'] == 0, #('{0} units'@en, '{0} Stück'@de).fill(numberFormat('#,##0.#####').format($holding['quantity'])),
+		#('{0} units, {1} on {2}'@en, '{0} Stück, {1} am {2}'@de).fill(numberFormat('#,##0.#####').format($holding['quantity']), scriniariusMoney($holding['value'], 'EUR'), label($holding['day']))));
+}]]></expr>
+		</derived-channel>
+		<!-- A security somebody has just created. -->
+		<derived-channel name="hint"
+			expr="if($lines.isEmpty(), #('Nothing yet. Settlements of the bank are booked here as soon as they are added.'@en, 'Noch nichts. Abrechnungen der Bank werden hier gebucht, sobald sie hinzugefügt sind.'@de), null)"
+			inputs="lines"
+		/>
+	</channels>
+	<panel
+		fill="true"
+		maximizable="true"
+		minimizable="true"
+	>
+		<title>
+			<en>Purchases, sales, income</en>
+			<de>Käufe, Verkäufe, Erträge</de>
+		</title>
+		<title-content>
+			<text
+				input="sum"
+				tone="secondary"
+			/>
+		</title-content>
+		<commands>
+			<generic-command
+				image="css:bi bi-plus-lg"
+				inputs="dossier"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Trade</en>
+					<de>Kauf oder Verkauf</de>
+				</label>
+				<tooltip>
+					<en>Enter a purchase or a sale by hand, if there is no settlement that can be read</en>
+					<de>Einen Kauf oder Verkauf von Hand eintragen, wenn es keine lesbare Abrechnung gibt</de>
+				</tooltip>
+				<access>
+					<create type="scriniarius:Payment"/>
+				</access>
+				<executability>
+					<visible-if expr="$dossier != null"/>
+				</executability>
+				<open-dialog
+					close-on-backdrop="false"
+					dialog-view="scriniarius/enter-trade.view.xml"
+				>
+					<bind
+						channel="dossier"
+						to="dossier"
+					/>
+				</open-dialog>
+			</generic-command>
+			<generic-command
+				clique="more"
+				image="css:bi bi-pencil"
+				inputs="dossier"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Edit dossier</en>
+					<de>Akte bearbeiten</de>
+				</label>
+				<executability>
+					<visible-if expr="$dossier != null"/>
+				</executability>
+				<open-dialog
+					bind-input-to="model"
+					dialog-view="scriniarius/dossier.view.xml"
+				/>
+			</generic-command>
+			<generic-command
+				clique="more"
+				image="css:bi bi-trash"
+				inputs="dossier"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Delete dossier</en>
+					<de>Akte löschen</de>
+				</label>
+				<executability>
+					<visible-if expr="$dossier != null"/>
+					<disabled-if expr="if($dossier.get(`scriniarius:Dossier#children`).isEmpty(), null, #('The dossier has sub-dossiers.'@en, 'Die Akte hat Unterakten.'@de))"/>
+				</executability>
+				<confirm expr="scriniariusDeleteQuestion($dossier)"/>
+				<delete-object/>
+				<write-channel
+					clear="true"
+					name="dossier"
+				/>
+			</generic-command>
+		</commands>
+		<visible-if
+			expr="$hint != null"
+			input="hint"
+		>
+			<inset inset-size="compact">
+				<text
+					input="hint"
+					tone="helper"
+				/>
+			</inset>
+		</visible-if>
+		<display-switch>
+			<regular>
+				<table
+					displayed-rows="shown"
+					filter-bar="true"
+					fixed-columns="1"
+					inputs="rows, index"
+					observed-types="scriniarius:Payment"
+					row-role="{ computed = $index[$row]['line']['computed']; if($computed == 'missing', 'error', if($computed == 'opening', 'info', null)); }"
+					selection="picked"
+					selection-mode="multi"
+					types="scriniarius:Payment"
+				>
+					<columns>
+						<computed-column name="date"
+							inputs="index"
+							type="tl.core:Date"
+							width="108"
+						>
+							<label>
+								<en>Date</en>
+								<de>Datum</de>
+							</label>
+							<value>$index[$row]['line']['date']</value>
+						</computed-column>
+						<computed-column name="what"
+							inputs="index"
+							type="tl.core:String"
+							width="180"
+						>
+							<label>
+								<en>What</en>
+								<de>Was</de>
+							</label>
+							<value>$index[$row]['line']['what']</value>
+						</computed-column>
+						<computed-column name="quantity"
+							inputs="index"
+							type="tl.core:Double"
+							width="80"
+						>
+							<label>
+								<en>Units</en>
+								<de>Stück</de>
+							</label>
+							<value>$index[$row]['line']['quantity']</value>
+							<annotations>
+								<format>
+									<decimal pattern="+#,##0.#####;-#,##0.#####"/>
+								</format>
+							</annotations>
+						</computed-column>
+						<computed-column name="price"
+							inputs="index"
+							type="tl.core:Double"
+							width="88"
+						>
+							<label>
+								<en>Price</en>
+								<de>Kurs</de>
+							</label>
+							<value>$index[$row]['line']['price']</value>
+							<annotations>
+								<format>
+									<decimal pattern="#,##0.00###"/>
+								</format>
+							</annotations>
+						</computed-column>
+						<computed-column name="amount"
+							inputs="index"
+							type="tl.core:Double"
+							width="100"
+						>
+							<label>
+								<en>Money</en>
+								<de>Geld</de>
+							</label>
+							<value>$index[$row]['line']['amount']</value>
+							<annotations>
+								<format>
+									<decimal pattern="#,##0.00"/>
+								</format>
+							</annotations>
+						</computed-column>
+						<computed-column name="after"
+							inputs="index"
+							type="tl.core:Double"
+							width="88"
+						>
+							<label>
+								<en>After it</en>
+								<de>Danach</de>
+							</label>
+							<value>$index[$row]['line']['after']</value>
+							<annotations>
+								<format>
+									<decimal pattern="#,##0.#####"/>
+								</format>
+							</annotations>
+						</computed-column>
+						<computed-column name="cost"
+							exists-if="$hasCost"
+							inputs="index, hasCost"
+							type="tl.core:Double"
+							width="118"
+						>
+							<label>
+								<en>Has cost</en>
+								<de>Hat gekostet</de>
+							</label>
+							<value>$index[$row]['line']['cost']</value>
+							<annotations>
+								<format>
+									<decimal pattern="#,##0.00"/>
+								</format>
+							</annotations>
+						</computed-column>
+						<computed-column name="state"
+							exists-if="$hasWaiting"
+							inputs="index, hasWaiting"
+							type="scriniarius:PaymentState"
+							width="180"
+						>
+							<label>
+								<en>State</en>
+								<de>Status</de>
+							</label>
+							<value>if($index[$row]['line']['moneyMissing'] == true, `scriniarius:PaymentState#waiting`, null)</value>
+						</computed-column>
+						<column attribute="notes"
+							width="200"
+						/>
+					</columns>
+					<rows>$rows</rows>
+					<on-activate class="com.top_logic.layout.view.command.GenericViewCommand">
+						<label>
+							<en>Open</en>
+							<de>Öffnen</de>
+						</label>
+						<write-channel name="open"/>
+					</on-activate>
+				</table>
+			</regular>
+			<compact>
+				<panel fill="true">
+					<object-list
+						element-channel="payment"
+						gap="compact"
+						inputs="rows, index"
+						items="$rows"
+					>
+						<item>
+							<view-ref view="scriniarius/security-entry.view.xml">
+								<bind
+									channel="payment"
+									to="payment"
+								/>
+								<bind
+									channel="index"
+									to="index"
+								/>
+							</view-ref>
+						</item>
+						<on-activate class="com.top_logic.layout.view.command.GenericViewCommand">
+							<label>
+								<en>Open</en>
+								<de>Öffnen</de>
+							</label>
+							<executability>
+								<visible-if expr="$element.instanceOf(`scriniarius:Payment`)"/>
+							</executability>
+							<write-channel name="opened"/>
+						</on-activate>
+					</object-list>
+				</panel>
+			</compact>
+		</display-switch>
+	</panel>
+</view>

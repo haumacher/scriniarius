@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The parsers read the documents of a bank: settlements of securities have a kind of their own, and the list of an account
+	has a type for the lines that are calculated.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Reading_bank_documents"
+		module="scriniarius"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_27736_Upgrade_layout"
+			module="tl-monitoring"
+		/>
+		<dependency name="Ticket_30712_delete_reindexing"
+			module="tl-layout-view"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-auth-pac4j"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-core"
+		/>
+		<dependency name="Remembered_devices"
+			module="scriniarius-remember"
+		/>
+		<dependency name="Files_taken"
+			module="scriniarius-mail"
+		/>
+		<dependency name="Access_of_scanner"
+			module="scriniarius-sftp"
+		/>
+		<dependency name="Ticket_30367_remove_agent_access_tokens"
+			module="tl-layout-view-agent"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-a2a"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-mcp-server"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-views"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-passkey"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-selfservice"
+		/>
+		<dependency name="Bank_documents"
+			module="scriniarius"
+		/>
+	</dependencies>
+	<processors>
+		<processor class="de.haumacher.scriniarius.kind.migration.CreateKinds"
+			type="scriniarius:Kind"
+		>
+			<kind icon="css:bi bi-arrow-left-right">
+				<name>
+					<en>Securities settlement</en>
+					<de>Wertpapierabrechnung</de>
+				</name>
+				<explanation>
+					<en>Notice of a bank on a single event in a portfolio: purchase, sale, dividend, distribution or shares that came or went.</en>
+					<de>Mitteilung einer Bank zu einem einzelnen Vorgang im Depot: Kauf, Verkauf, Dividende, Ausschüttung oder Einbuchung von Wertpapieren.</de>
+				</explanation>
+			</kind>
+		</processor>
+		<create-class name="scriniarius:AccountLine"
+			abstract="false"
+			final="false"
+			without-primary-generalization="true"
+		>
+			<annotations>
+				<label>
+					<label-provider get-label="line -> $line.get(`scriniarius:AccountLine#payee`)"
+						without-security="true"
+					/>
+				</label>
+			</annotations>
+		</create-class>
+		<add-class-generalizations name="scriniarius:AccountLine">
+			<generalizations>
+				<generalization type="tl.model:TLObject"/>
+			</generalizations>
+		</add-class-generalizations>
+		<create-property name="scriniarius:AccountLine#date"
+			type="tl.core:Date"
+		/>
+		<create-property name="scriniarius:AccountLine#payee"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:AccountLine#purpose"
+			type="tl.core:String"
+		/>
+	</processors>
+</migration>

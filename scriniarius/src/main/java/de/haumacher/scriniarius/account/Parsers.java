@@ -1,0 +1,377 @@
+/*
+ * Copyright (c) 2026 Bernhard Haumacher
+ */
+package de.haumacher.scriniarius.account;
+
+import static com.top_logic.knowledge.search.ExpressionFactory.*;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import com.top_logic.basic.io.binary.BinaryData;
+import com.top_logic.basic.util.ResKey;
+import com.top_logic.knowledge.search.BranchParam;
+import com.top_logic.knowledge.search.RangeParam;
+import com.top_logic.knowledge.service.PersistencyLayer;
+import com.top_logic.knowledge.wrap.person.Person;
+import com.top_logic.layout.provider.MetaLabelProvider;
+import com.top_logic.model.TLClass;
+import com.top_logic.model.TLObject;
+import com.top_logic.model.TLReference;
+import com.top_logic.model.security.ModelAccessRights;
+import com.top_logic.model.util.TLModelUtil;
+import com.top_logic.util.Resources;
+import com.top_logic.util.TLContext;
+import com.top_logic.util.error.TopLogicException;
+
+import de.haumacher.scriniarius.bank.parser.BankDocuments;
+import de.haumacher.scriniarius.bank.parser.DraftException;
+import de.haumacher.scriniarius.bank.parser.ParserDrafter;
+import de.haumacher.scriniarius.bank.parser.ParserDrafter.Trial;
+import de.haumacher.scriniarius.bank.parser.ParserScripts;
+import de.haumacher.scriniarius.bank.parser.WrittenParser;
+import de.haumacher.scriniarius.bank.parser.result.CheckResult;
+import de.haumacher.scriniarius.bank.parser.result.ParseResult;
+import de.haumacher.scriniarius.filing.TypeQueries;
+
+/**
+ * The parsers a language model has written (<code>scriniarius:Parser</code>), and reading with them.
+ *
+ * <p>
+ * Only an active one is used, and only for a document no shipped parser reads: a parser an update brings for the same
+ * documents replaces a written one by itself. What a written parser reads is booked as anything else, except for a kind of
+ * document nobody has seen when it was released ({@link #kinds(ParseResult)}).
+ * </p>
+ */
+public final class Parsers {
+
+	static final String TYPE = "scriniarius:Parser";
+
+	static final String DOCUMENT_TYPE = "documentType";
+
+	static final String STATE = "state";
+
+	static final String SIGNATURE = "signature";
+
+	static final String SCRIPT = "script";
+
+	static final String CHECKS = "checks";
+
+	static final String RELEASED_KINDS = "releasedKinds";
+
+	static final String SAMPLE = "sample";
+
+	static final String REQUESTED_BY = "requestedBy";
+
+	static final String REQUESTED_AT = "requestedAt";
+
+	static final String RELEASED_BY = "releasedBy";
+
+	static final String RELEASED_AT = "releasedAt";
+
+	static final String DRAFT = "draft";
+
+	static final String ACTIVE = "active";
+
+	static final String OFF = "off";
+
+	/** The check that keeps a document of a kind that is not released from being booked. */
+	static final String KIND_CHECK = "application: kind of document is released";
+
+	/** How many documents of banks are looked at for those a new parser must not fit, the newest ones. */
+	private static final int REGRESSION_LIMIT = 300;
+
+	/** How many of them are tried for each parser that has read them. */
+	private static final int REGRESSION_PER_TYPE = 3;
+
+	private Parsers() {
+		// Static utility.
+	}
+
+	// Reading
+
+	/** What the file states, <code>null</code> if no shipped and no active parser fits it. */
+	static ParseResult read(BinaryData file) {
+		List<TLObject> active = active();
+		ParseResult result = BankDocuments.read(file, active.stream().map(Parsers::toParser).toList());
+		TLObject written = result == null ? null : writer(active, result);
+		if (written == null || releasedKinds(written).containsAll(kinds(result))) {
+			return result;
+		}
+		// Shown to nobody: BankProblems has a text for it.
+		return result.withChecks(List.of(new CheckResult(KIND_CHECK, false, "This kind of document was not released.")));
+	}
+
+	/** Whether the beginning of the file says that one of the parsers in use may fit it. */
+	static boolean mayBe(BinaryData file) {
+		return BankDocuments.mayBe(file, active().stream().map(Parsers::toParser).toList());
+	}
+
+	/** The one of the parsers that has read the document, <code>null</code> if a shipped one has. */
+	private static TLObject writer(List<TLObject> parsers, ParseResult result) {
+		return parsers.stream().filter(parser -> result.documentType().equals(parser.tValueByName(DOCUMENT_TYPE))
+			&& toParser(parser).version().equals(result.parserVersion())).findFirst().orElse(null);
+	}
+
+	/**
+	 * What is released together: the kind of the document, and for lines that no balances prove whether money comes in
+	 * (<code>+</code>) or goes out (<code>-</code>). A parser that was seen to read the one may take the other for it.
+	 */
+	static Set<String> kinds(ParseResult result) {
+		String kind = result.kind().scriptName();
+		if (!BankDescription.isAccount(result.kind()) || result.openingBalance() != null && result.closingBalance() != null) {
+			return Set.of(kind);
+		}
+		Set<String> kinds = new TreeSet<>();
+		for (BankLine line : BankLine.of(result)) {
+			kinds.add(kind + (line.amount() < 0 ? "-" : "+"));
+		}
+		return kinds;
+	}
+
+	static Set<String> releasedKinds(TLObject parser) {
+		String stored = (String) parser.tValueByName(RELEASED_KINDS);
+		return stored == null ? Set.of() : Set.of(stored.split(","));
+	}
+
+	/** Releases what the parser reads in the document, besides what is released already. */
+	static void releaseKinds(TLObject parser, ParseResult result) {
+		Set<String> kinds = new TreeSet<>(releasedKinds(parser));
+		kinds.addAll(kinds(result));
+		BankRecords.update(parser, RELEASED_KINDS, String.join(",", kinds));
+	}
+
+	/** The active parser that has read the document but is not released for its kind, <code>null</code> if that is not so. */
+	static TLObject unreleased(TLObject document) {
+		TLObject part = BankRecords.part(document);
+		if (part == null || !BankProblems.names((String) part.tValueByName("problem"), I18NConstants.CHECK_KIND)) {
+			return null;
+		}
+		Object type = part.tValueByName(DOCUMENT_TYPE);
+		return active().stream().filter(parser -> type.equals(parser.tValueByName(DOCUMENT_TYPE))).findFirst().orElse(null);
+	}
+
+	// Documents to read
+
+	/** Changes when further documents may be read. */
+	public static Object stamp() {
+		return active().stream().map(TLObject::tIdLocal).collect(Collectors.toSet());
+	}
+
+	/**
+	 * The documents of all areas a parser may read now, although none did when they were read: those for which nobody has
+	 * decided that they need none, and those whose reading has failed. Both come from an index.
+	 */
+	public static Set<TLObject> unread() {
+		Set<TLObject> result = new LinkedHashSet<>(ParserNeed.missing());
+		result.addAll(referers(filingState("failed"), "Document", "filingState"));
+		result.removeIf(document -> document.tValueByName("filingState") == filingState("pending")
+			|| document.tValueByName("filingState") == filingState("reading"));
+		return result;
+	}
+
+	/** Whether a parser reads the document, whatever its checks say. */
+	public static boolean fits(TLObject document) {
+		return BankImport.read(document) != null;
+	}
+
+	/** Has the document read again. */
+	public static void queue(TLObject document) {
+		// As scriniariusReadAgain, which also explains why the handler of the state does not do that.
+		document.tUpdateByName("readStoredText", null);
+		Object state = document.tValueByName("filingState");
+		if (state != filingState("pending") && state != filingState("reading")) {
+			document.tUpdateByName("queuedAt", new Date());
+		}
+		document.tUpdateByName("filingState", filingState("pending"));
+	}
+
+	/** Has the documents read again that the parser has read, but that are not booked. */
+	static void queueFailed(TLObject parser) {
+		Object type = parser.tValueByName(DOCUMENT_TYPE);
+		BankRecords.inState("failed").stream().filter(part -> type.equals(part.tValueByName(DOCUMENT_TYPE))).map(TLObject::tContainer)
+			.filter(document -> document != null).forEach(Parsers::queue);
+	}
+
+	static TLObject filingState(String name) {
+		return (TLObject) TLModelUtil.resolveQualifiedName("scriniarius:FilingState#" + name);
+	}
+
+	// The stored parsers
+
+	static List<TLObject> active() {
+		return inState(ACTIVE);
+	}
+
+	/** All stored parsers. There are but a few: each was asked for and written for some minutes. */
+	static List<TLObject> all() {
+		return Stream.of(DRAFT, ACTIVE, OFF).flatMap(state -> inState(state).stream()).toList();
+	}
+
+	private static List<TLObject> inState(String name) {
+		return referers(state(name), "Parser", STATE);
+	}
+
+	static TLObject state(String name) {
+		return (TLObject) TLModelUtil.resolveQualifiedName("scriniarius:ParserReleaseState#" + name);
+	}
+
+	static boolean isIn(TLObject parser, String state) {
+		return parser.tValueByName(STATE) == state(state);
+	}
+
+	/** The parsers written for the document, the newest first. */
+	static List<TLObject> of(TLObject document) {
+		return referers(document, "Parser", SAMPLE).stream()
+			.sorted((a, b) -> Long.compare(created(b), created(a))).toList();
+	}
+
+	private static long created(TLObject parser) {
+		Date time = (Date) parser.tValueByName(REQUESTED_AT);
+		return time == null ? 0 : time.getTime();
+	}
+
+	/** The parser that was written for the document and waits for its release, <code>null</code> if there is none. */
+	static TLObject draftOf(TLObject document) {
+		return of(document).stream().filter(parser -> isIn(parser, DRAFT)).findFirst().orElse(null);
+	}
+
+	static TLObject activeOf(TLObject document) {
+		return of(document).stream().filter(parser -> isIn(parser, ACTIVE)).findFirst().orElse(null);
+	}
+
+	private static List<TLObject> referers(TLObject target, String type, String reference) {
+		TLReference part = (TLReference) ((TLClass) TLModelUtil.findType("scriniarius:" + type)).getPartOrFail(reference);
+		return target.tReferers(part).stream().map(TLObject.class::cast).filter(TLObject::tValid).toList();
+	}
+
+	static WrittenParser toParser(TLObject parser) {
+		return new WrittenParser((String) parser.tValueByName(DOCUMENT_TYPE), (String) parser.tValueByName(SIGNATURE),
+			(String) parser.tValueByName(SCRIPT));
+	}
+
+	/** The document types that are taken: by the shipped parsers and by the stored ones. */
+	static Set<String> usedTypes() {
+		Set<String> result = new HashSet<>(ParserScripts.documentTypes());
+		all().forEach(parser -> result.add((String) parser.tValueByName(DOCUMENT_TYPE)));
+		return result;
+	}
+
+	static boolean isShipped(String documentType) {
+		return ParserScripts.documentTypes().contains(documentType);
+	}
+
+	/** Whether the current user decides on the parsers. The access rules say who that is. */
+	static boolean isKeeper() {
+		Person user = TLContext.currentUser();
+		return user != null && ModelAccessRights.getInstance().isAllowedCreate(user, (TLClass) TLModelUtil.findType(TYPE), (TLObject) null);
+	}
+
+	/** The names a parser written for the document must not have in it: of the persons of the archive, and of its recipient. */
+	static Collection<String> names(TLObject document) {
+		List<String> result = new ArrayList<>();
+		// As many as there are accounts and entered persons.
+		for (TLObject person : PersistencyLayer.getKnowledgeBase()
+			.search(queryResolved(TypeQueries.allOfType((TLClass) TLModelUtil.findType("Contacts:PersonContact")), TLObject.class))) {
+			if (person.tValid()) {
+				result.add(MetaLabelProvider.INSTANCE.getLabel(person));
+			}
+		}
+		if (document.tValueByName("recipient") instanceof String recipient) {
+			result.add(recipient);
+		}
+		return result;
+	}
+
+	/**
+	 * The type of a document of another parser that this one fits, too, <code>null</code> if there is none.
+	 *
+	 * <p>
+	 * Of the newest {@value #REGRESSION_LIMIT} documents of banks, {@value #REGRESSION_PER_TYPE} are tried for each other
+	 * parser. The documents a parser for the same sample has read are left out: this one is to replace it.
+	 * </p>
+	 */
+	static String fitsOther(WrittenParser parser, TLObject sample) {
+		Set<Object> own = of(sample).stream().map(former -> former.tValueByName(DOCUMENT_TYPE)).collect(Collectors.toCollection(HashSet::new));
+		own.add(parser.documentType());
+		TLClass documents = (TLClass) TLModelUtil.findType("scriniarius:BankDocument");
+		Map<String, Integer> tried = new HashMap<>();
+		for (TLObject part : PersistencyLayer.getKnowledgeBase().search(
+			queryResolved(BranchParam.single, RangeParam.head, NO_QUERY_PARAMETERS, TypeQueries.allOfType(documents),
+				orderDesc(TypeQueries.createRevision(documents)), TLObject.class),
+			revisionArgs().setStopRow(REGRESSION_LIMIT))) {
+			String type = part.tValid() ? (String) part.tValueByName(DOCUMENT_TYPE) : null;
+			if (type == null || own.contains(type) || tried.merge(type, Integer.valueOf(1), Integer::sum).intValue() > REGRESSION_PER_TYPE) {
+				continue;
+			}
+			TLObject document = part.tContainer();
+			BinaryData file = document == null || document == sample ? null : BankImport.file(document);
+			if (file != null && BankDocuments.fits(file, parser)) {
+				return type;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Runs the parser on the document it was written for, and checks that it may be used.
+	 *
+	 * @return What it reads.
+	 * @throws TopLogicException
+	 *         If it may not. The message names nothing of the document.
+	 */
+	static ParseResult checkRelease(TLObject parser) {
+		TLObject sample = (TLObject) parser.tValueByName(SAMPLE);
+		BinaryData file = sample == null ? null : BankImport.file(sample);
+		if (file == null) {
+			throw new TopLogicException(I18NConstants.ERROR_NO_SAMPLE);
+		}
+		WrittenParser written = toParser(parser);
+		Trial trial;
+		try {
+			trial = ParserDrafter.run(written, file, names(sample));
+		} catch (DraftException ex) {
+			throw new TopLogicException(I18NConstants.ERROR_PARSER_NOT_PASSED);
+		}
+		if (!trial.isPassed()) {
+			throw new TopLogicException(I18NConstants.ERROR_PARSER_NOT_PASSED);
+		}
+		String other = fitsOther(written, sample);
+		if (other != null) {
+			throw new TopLogicException(I18NConstants.ERROR_PARSER_FITS_OTHER__TYPE.fill(other));
+		}
+		return trial.result();
+	}
+
+	/** Stores a parser that was written for the document, in place of a former draft for it. */
+	static TLObject store(TLObject document, WrittenParser written, ParseResult result, Person requestedBy, Date requestedAt) {
+		of(document).stream().filter(former -> isIn(former, DRAFT)).forEach(TLObject::tDelete);
+		TLObject parser = BankRecords.create("Parser", null);
+		parser.tUpdateByName(DOCUMENT_TYPE, written.documentType());
+		parser.tUpdateByName(SIGNATURE, written.signature());
+		parser.tUpdateByName(SCRIPT, written.script());
+		// Their messages quote the document.
+		parser.tUpdateByName(CHECKS, result.checks().stream().map(CheckResult::name).distinct().collect(Collectors.joining("\n")));
+		parser.tUpdateByName(SAMPLE, document);
+		parser.tUpdateByName(REQUESTED_BY, requestedBy == null ? null : MetaLabelProvider.INSTANCE.getLabel(requestedBy));
+		parser.tUpdateByName(REQUESTED_AT, requestedAt);
+		parser.tUpdateByName(STATE, state(DRAFT));
+		return parser;
+	}
+
+	/** The reason in the language of the user. */
+	static String text(ResKey reason) {
+		return reason == null ? null : Resources.getInstance().getString(reason);
+	}
+
+}

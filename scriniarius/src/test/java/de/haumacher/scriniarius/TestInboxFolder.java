@@ -146,6 +146,15 @@ public class TestInboxFolder extends BasicTestCase {
 		assertLogged(0, "");
 	}
 
+	/** A statement of a bank that comes this way is read by its parser. */
+	public void testStatement() throws Exception {
+		start();
+		awaitExists(folder(HOME));
+		put(folder(HOME).resolve("statement.pdf"), BankSamples.someStatement());
+		awaitGone(folder(HOME).resolve("statement.pdf"));
+		BankSamples.assertStatementRead();
+	}
+
 	/** A file that keeps growing is not taken, however long that takes; then it is taken as a whole. */
 	public void testGrowingFileIsNotTaken() throws Exception {
 		start(_inbox.toString(), LONG_QUIET_TIME);

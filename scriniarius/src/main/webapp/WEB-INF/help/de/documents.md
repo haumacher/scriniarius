@@ -54,11 +54,15 @@ Um die Datei zu ersetzen, drücken Sie *Bearbeiten* und wählen unter *Weiteres*
 haben, bleiben. Lässt sich die neue Datei nicht lesen, entfallen die Zusammenfassung und der Text der alten. Ließ sich nur die alte nicht
 lesen, wird die neue gelesen wie ein neues Dokument.
 
+Ein [Auszug der Bank](doc:statements) zeigt oben die *Angaben der Bank*: welche Tage er umfasst, die Salden, das Konto und wie viele seiner Zeilen gebucht
+sind. Ist er nicht gebucht, steht dort der Grund.
+
 ## Vom Dokument zu Korrespondent, Schlagwörtern und Akten
 
 In einem Dokument sind der Korrespondent, die Schlagwörter und die Akten Links. Klicken Sie darauf, sehen Sie den Korrespondenten mit
 allen seinen Dokumenten, alle Dokumente mit dem Schlagwort oder die Akte. *Duplikat von* bringt Sie zu dem anderen Dokument, in seiner
-Akte oder im Eingang.
+Akte oder im Eingang. *Bezahlt durch* steht da, wenn das Dokument die [Rechnung zu einer Zahlung](doc:accounts#die-rechnung) ist, und führt zu
+der Zahlung.
 
 Auch in den Listen der Dokumente sind diese Namen Links. Um dort ein Dokument auszuwählen, klicken Sie daneben, zum Beispiel auf den
 Titel.
@@ -98,6 +102,20 @@ Vertrags, eines Zählers, der Rechnung. Sie werden beim Einlesen erfasst. *Neue 
 
 Fehlt eine Nummer oder wurde sie falsch gelesen, tragen Sie sie mit *Bearbeiten* ein. Die Ablage findet ein Dokument über die
 Nummern dieser Liste ebenso wie über seinen Text.
+
+## Angaben zur Zahlung
+
+Bei einer Rechnung stehen beim Betrag auch *Rechnungsnummer* und *Zahlungsart*, wenn das Dokument sie nennt, und bei Skonto der Prozentsatz und der letzte Tag dafür.
+*Rechnungssumme* ist die ganze Summe, wenn sie vom Betrag abweicht, etwa bei einer Jahresabrechnung vor Abzug der Abschläge. An diesen Angaben findet
+die Rechnung [ihre Zahlung](doc:accounts#die-rechnung). Berichtigen Sie sie mit *Bearbeiten*, wird neu gesucht.
+
+*Guthaben* sagt, dass der Betrag nicht zu zahlen ist, sondern zu Ihnen zurückkommt.
+
+## Angaben zu einem Vertrag
+
+Steht in einem Brief, was immer wieder zu zahlen ist, finden Sie es unter *Vertrag*: die *Vertragsnummer*, den *Regelmäßigen Betrag* und
+den *Rhythmus*, ab wann das gilt, und das Ende des Vertrags. Wurde etwas falsch gelesen oder fehlt es, tragen Sie es mit *Bearbeiten* ein. Danach richtet
+sich, ob Sie nach einem [neuen Vertrag](doc:open-items#neuer-vertrag) oder der [Änderung eines Vertrags](doc:open-items#änderung-eines-vertrags) gefragt werden.
 
 ## Die Werte eines Dokuments
 
@@ -174,7 +192,8 @@ Beide Befehle stehen im Menü *Mehr* des Dokuments.
 - *In anderen Bereich verschieben* bringt es in einen anderen [Bereich](doc:areas). Den Befehl gibt es, wenn Sie auf mehrere
   Bereiche Zugriff haben.
 - *Dokument löschen* löscht das Dokument samt Datei, aus allen Akten. Das geschieht **sofort und ohne Rückfrage**, aber Sie
-  können es [wiederherstellen](#wiederherstellen). Soll ein Dokument nur aus einer Akte heraus, entfernen Sie diese Akte mit
+  können es [wiederherstellen](#wiederherstellen). Nur bei einem Auszug, dessen Zahlungen gebucht sind, werden Sie [gefragt](doc:statements#einen-auszug-löschen), und bei einer
+  Rechnung, zu der es Zahlungen gibt: Die Zahlungen bleiben gebucht und haben dann keine Rechnung mehr. Soll ein Dokument nur aus einer Akte heraus, entfernen Sie diese Akte mit
   *Bearbeiten*.
 
 ## Wiederherstellen
@@ -184,7 +203,7 @@ Dokumente des Bereichs, das letzte zuerst, und wer sie wann gelöscht hat. Wo ei
 [Dateimanager](doc:file-manager) oder durch [Albert](doc:albert). Alle, die Zugriff auf den Bereich haben, sehen sie.
 
 Wählen Sie ein Dokument aus und drücken Sie *Wiederherstellen*. Es kommt mit seiner Datei, seinen Akten, seinem Korrespondenten und
-seinen Schlagwörtern zurück.
+seinen Schlagwörtern zurück. Die Zahlungen einer Rechnung finden sie wieder.
 
 - **Sie haben 90 Tage Zeit.** Danach verschwindet ein gelöschtes Dokument innerhalb einer Woche aus der Liste und ist
   endgültig weg. Ihr Administrator kann eine andere Frist einstellen.

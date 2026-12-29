@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	A payment remembers the contracts that got another amount with it only once. Open payments are compared with a contract again
+	when its amounts change, and a contract with a partner of a very short name needs a number. No existing object is changed.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Contracts_and_payments"
+		module="scriniarius"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_27736_Upgrade_layout"
+			module="tl-monitoring"
+		/>
+		<dependency name="Ticket_30712_delete_reindexing"
+			module="tl-layout-view"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-auth-pac4j"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-core"
+		/>
+		<dependency name="Remembered_devices"
+			module="scriniarius-remember"
+		/>
+		<dependency name="Files_taken"
+			module="scriniarius-mail"
+		/>
+		<dependency name="Access_of_scanner"
+			module="scriniarius-sftp"
+		/>
+		<dependency name="Ticket_30367_remove_agent_access_tokens"
+			module="tl-layout-view-agent"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-a2a"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-mcp-server"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-views"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-passkey"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-selfservice"
+		/>
+		<dependency name="Contracts"
+			module="scriniarius"
+		/>
+	</dependencies>
+	<processors>
+		<create-reference name="scriniarius:Payment#onlyOnce"
+			multiple="true"
+			type="scriniarius:Dossier"
+		>
+			<annotations>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
+				</constraints>
+				<fulltext-relevant value="false"/>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-reference>
+		<reorder-part name="scriniarius:Payment#onlyOnce"
+			before="fromDocument"
+		/>
+		<add-annotations name="scriniarius:Contract#partner">
+			<annotations>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+					<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+				</constraints>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:Contract#number">
+			<annotations>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+				</constraints>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:ContractStep#amount">
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+				</change-handlers>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:ContractStep#interval">
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+				</change-handlers>
+			</annotations>
+		</add-annotations>
+	</processors>
+</migration>

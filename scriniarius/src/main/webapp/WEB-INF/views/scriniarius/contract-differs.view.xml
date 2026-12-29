@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The contract in the "dossier" channel was paid with another amount than it expects: what was paid and what was due, and the two
+	answers. It is about the first payment nobody has answered yet (scriniariusContractDifference).
+-->
+<view>
+	<channels>
+		<channel name="dossier"/>
+		<derived-channel name="difference"
+			expr="if($dossier == null, null, scriniariusContractDifference($dossier, null))"
+			inputs="dossier"
+			observed-types="scriniarius:Dossier, scriniarius:Contract, scriniarius:ContractStep, scriniarius:Payment, scriniarius:Posting, scriniarius:BankDocument"
+		/>
+		<derived-channel name="payment"
+			expr="$difference['payment']"
+			inputs="difference"
+		/>
+		<derived-channel name="text"
+			expr="$difference['text']"
+			inputs="difference"
+		/>
+		<derived-channel name="purpose"
+			expr="$payment.get(`scriniarius:Payment#purpose`)"
+			inputs="payment"
+		/>
+		<!-- Whether another contract would share the payment: it is not a person who has assigned it. -->
+		<derived-channel name="isForMore"
+			expr="$difference != null and $difference['amount'] > $difference['expected'] and $payment.get(`scriniarius:Payment#assignedBecause`) != null and $payment.get(`scriniarius:Payment#decided`) != true"
+			inputs="difference, payment"
+		/>
+		<derived-channel name="refusal"
+			expr="if($difference == null, null, scriniariusAmountAnswerRefusal($dossier, $payment))"
+			inputs="dossier, payment, difference"
+		/>
+	</channels>
+	<panel
+		fill="true"
+		with-inset="true"
+	>
+		<title>
+			<en>Another amount than usual</en>
+			<de>Anderer Betrag als sonst</de>
+		</title>
+		<stack gap="default">
+			<text input="text"/>
+			<text>
+				<label>
+					<en>Is this what is to be paid from now on, or was it only this time?</en>
+					<de>Ist das von jetzt an zu zahlen, oder war es nur dieses Mal so?</de>
+				</label>
+			</text>
+			<stack
+				direction="row"
+				gap="compact"
+				wrap="true"
+			>
+				<button>
+					<action class="com.top_logic.layout.view.command.GenericViewCommand"
+						image="css:bi bi-arrow-repeat"
+						inputs="dossier, payment, refusal"
+					>
+						<label>
+							<en>New amount</en>
+							<de>Neuer Betrag</de>
+						</label>
+						<tooltip>
+							<en>The contract expects this amount from this payment on</en>
+							<de>Der Vertrag erwartet ab dieser Zahlung diesen Betrag</de>
+						</tooltip>
+						<executability>
+							<disabled-if expr="$refusal"/>
+						</executability>
+						<with-transaction>
+							<commitMessage>
+								<en>Gave a contract a new amount.</en>
+								<de>Vertrag einen neuen Betrag gegeben.</de>
+							</commitMessage>
+							<execute-script function="scriniariusTakeNewAmount($dossier, $payment)"/>
+						</with-transaction>
+					</action>
+				</button>
+				<button>
+					<action class="com.top_logic.layout.view.command.GenericViewCommand"
+						image="css:bi bi-1-circle"
+						inputs="dossier, payment, refusal"
+					>
+						<label>
+							<en>Once only</en>
+							<de>Nur dieses Mal</de>
+						</label>
+						<tooltip>
+							<en>What the contract expects stays as it is</en>
+							<de>Was der Vertrag erwartet, bleibt, wie es ist</de>
+						</tooltip>
+						<executability>
+							<disabled-if expr="$refusal"/>
+						</executability>
+						<with-transaction>
+							<commitMessage>
+								<en>Kept the amount of a contract.</en>
+								<de>Betrag eines Vertrags beibehalten.</de>
+							</commitMessage>
+							<execute-script function="scriniariusKeepAmount($dossier, $payment)"/>
+						</with-transaction>
+					</action>
+				</button>
+			</stack>
+			<visible-if
+				expr="$isForMore"
+				input="isForMore"
+			>
+				<text tone="secondary">
+					<label>
+						<en>If the payment is also for another contract of this partner, create that one instead. The payment is then split by itself.</en>
+						<de>Ist die Zahlung auch für einen anderen Vertrag dieses Partners, legen Sie stattdessen diesen an. Dann wird sie von selbst aufgeteilt.</de>
+					</label>
+				</text>
+			</visible-if>
+			<fields max-columns="1">
+				<value-input
+					readonly="true"
+					type="scriniarius:Dossier"
+					value="dossier"
+				>
+					<label>
+						<en>Contract</en>
+						<de>Vertrag</de>
+					</label>
+				</value-input>
+				<value-input
+					readonly="true"
+					type="scriniarius:Payment"
+					value="payment"
+				>
+					<label>
+						<en>Payment</en>
+						<de>Zahlung</de>
+					</label>
+				</value-input>
+				<value-input
+					readonly="true"
+					type="tl.core:String"
+					value="purpose"
+				>
+					<label>
+						<en>Purpose</en>
+						<de>Verwendungszweck</de>
+					</label>
+				</value-input>
+			</fields>
+		</stack>
+	</panel>
+</view>

@@ -1,15 +1,43 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	Overlay contributing four views to the section "Access control" of the administration (tl-layout-view),
+	Overlay contributing five views to the section "Access control" of the administration (tl-layout-view),
 	after the access tokens: "Scan accesses", what scanners that store their scans over SFTP sign in
 	with, which is there if the application has a port for them (configuration variable %SFTP_PORT%), "Mailboxes",
 	the folders of mailboxes whose attachments become documents, "Areas", the areas of the archive and who has access to
-	each, and "Kinds", the kinds of documents.
+	each, "Kinds", the kinds of documents, and "Parsers", which read the documents of banks. How many written parsers wait for
+	their release stands at that tab, at the section, and at the item of the administration in the sidebar (app.view.xml).
 -->
 <view xmlns:config="http://www.top-logic.com/ns/config/6.0">
+	<channels>
+		<derived-channel name="waitingParsers"
+			expr="scriniariusParsers().filter(parser -> $parser.get(`scriniarius:Parser#state`) == `scriniarius:ParserReleaseState#draft`).size()"
+			observed-types="scriniarius:Parser"
+		/>
+	</channels>
+	<tab-bar config:ref="sections">
+		<tabs>
+			<tab id="access-control"
+				badge="waitingParsers"
+				config:operation="update"
+			/>
+		</tabs>
+	</tab-bar>
 	<tab-bar config:ref="access-control-views">
 		<tabs>
+			<tab id="parsers"
+				badge="waitingParsers"
+				config:operation="add"
+				config:position="after"
+				config:reference="access-tokens"
+			>
+				<label>
+					<en>Parsers</en>
+					<de>Parser</de>
+				</label>
+				<access-control operation="Administration"/>
+				<view-ref view="scriniarius/parsers.view.xml"/>
+			</tab>
 			<tab id="kinds"
 				config:operation="add"
 				config:position="after"

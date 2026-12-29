@@ -33,7 +33,7 @@
 						filter-bar="true"
 						fixed-columns="1"
 						inputs="rows"
-						observed-types="scriniarius:Document"
+						observed-types="scriniarius:Document, scriniarius:Payment"
 						personalization-key="just-added"
 						selection="selection"
 						selection-mode="multi"
@@ -68,7 +68,7 @@
 						filter-bar="true"
 						fixed-columns="2"
 						inputs="rows, list"
-						observed-types="scriniarius:Document"
+						observed-types="scriniarius:Document, scriniarius:Payment"
 						selection="selection"
 						selection-mode="multi"
 						types="scriniarius:Document"
@@ -88,6 +88,7 @@
 								width="200"
 							/>
 							<column attribute="amount"/>
+							<column attribute="paymentStatus"/>
 							<!-- What is in the inbox is in no dossier. -->
 							<column attribute="dossiers"
 								exists-if="$list != 'inbox'"

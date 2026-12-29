@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	What the contract in the "dossier" channel is about, in a line: partner, number, amount, the next payment, the end; and below it
+	the payments that did not come. Nothing for a dossier that is no contract.
+-->
+<view>
+	<channels>
+		<channel name="dossier"/>
+		<derived-channel name="state"
+			expr="if($dossier == null, null, scriniariusContractState($dossier))"
+			inputs="dossier"
+			observed-types="scriniarius:Dossier, scriniarius:Contract, scriniarius:ContractStep, scriniarius:Correspondent, scriniarius:Payment, scriniarius:Posting, scriniarius:BankDocument"
+		/>
+		<derived-channel name="text"
+			expr="$state['text']"
+			inputs="state"
+		/>
+		<!-- What is missing for a loan. -->
+		<derived-channel name="loanHint"
+			expr="$state['loanHint']"
+			inputs="state"
+		/>
+		<derived-channel name="failed"
+			expr="$state['failedText']"
+			inputs="state"
+		/>
+	</channels>
+	<visible-if
+		expr="$state != null"
+		input="state"
+	>
+		<inset inset-size="compact">
+			<stack gap="compact">
+				<text input="text"/>
+				<visible-if
+					expr="$loanHint != null"
+					input="loanHint"
+				>
+					<text
+						input="loanHint"
+						tone="helper"
+					/>
+				</visible-if>
+				<visible-if
+					expr="$failed != null"
+					input="failed"
+				>
+					<text
+						input="failed"
+						tone="error"
+					/>
+				</visible-if>
+			</stack>
+		</inset>
+	</visible-if>
+</view>

@@ -12,6 +12,9 @@
 
 	The kinds of documents are one list for all areas: every user reads them and their values, administrators keep them.
 
+	The parsers a language model has written are read, released, switched off and deleted by administrators only, whatever
+	tool somebody uses. Everybody who may change a document may ask for one.
+
 	Every user works with the scanners, and sees the accounts and the person contacts, to name the
 	persons a document concerns. The remembered area is the user's own. Nothing is granted
 	on an SFTP access and on a mailbox, so that administrators only see and change them. A passkey is seen by the user
@@ -93,6 +96,11 @@
 							<target reference="scriniarius:Dossier#area"/>
 						</access-parent>
 					</class>
+					<class name="scriniarius:Payment">
+						<access-parent>
+							<target reference="scriniarius:Payment#area"/>
+						</access-parent>
+					</class>
 					<class name="scriniarius:Tag">
 						<access-parent>
 							<target reference="scriniarius:Tag#area"/>
@@ -111,6 +119,51 @@
 						<revoke operation="Create"/>
 						<revoke operation="Delete"/>
 					</class>
+					<class name="scriniarius:Account">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
+					<class name="scriniarius:Posting">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
+					<class name="scriniarius:PostingSource">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
+					<class name="scriniarius:BankDocument">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
+					<class name="scriniarius:StatedPosition">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
+					<class name="scriniarius:UndecidedLine">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
+					<class name="scriniarius:Contract">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
+					<class name="scriniarius:Portfolio">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
+					<class name="scriniarius:ContractStep">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
 					<class name="scriniarius:Mark">
 						<access-parent>
 							<container/>
@@ -125,6 +178,18 @@
 						<access-parent>
 							<container/>
 						</access-parent>
+					</class>
+					<class name="scriniarius:ParserRequest">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
+					<!-- Nothing is granted to users: they learn from scriniariusParserProgress what becomes of a parser they have asked for. -->
+					<class name="scriniarius:Parser">
+						<revoke operation="Read"/>
+						<revoke operation="Write"/>
+						<revoke operation="Create"/>
+						<revoke operation="Delete"/>
 					</class>
 					<!-- Who sees and restores deleted documents is checked by the functions that read the entries (DeletedDocuments). -->
 					<class name="scriniarius:DeletedDocument"

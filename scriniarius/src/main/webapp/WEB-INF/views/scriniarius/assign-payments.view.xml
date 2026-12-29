@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog assigning the payments in the "payments" channel to the account of a dossier, chosen by its path. The
+	"from" channel holds the dossier whose page lists them: of a split payment, only the part on its account moves.
+
+	If they all are of one payee the dossier does not know, the user is asked whether payments to this payee always go
+	there. Without a yes nothing is remembered, and the question comes again the next time.
+-->
+<view>
+	<channels>
+		<channel name="payments"/>
+		<channel name="from"/>
+		<channel name="dossier"/>
+		<!-- After assigning, the next payment of the list is selected: whoever adds another one shall see that it is two. -->
+		<derived-channel name="several"
+			expr="if($payments.size() &gt; 1, #('{0} payments are assigned.'@en, '{0} Zahlungen werden zugeordnet.'@de).fill($payments.size()), null)"
+			inputs="payments"
+		/>
+		<!-- The only account is the one of the bank, so there is nothing to choose yet. -->
+		<derived-channel name="isOnlyAccount"
+			expr="!$payments.isEmpty() and scriniariusAccountDossiers($payments.firstElement().get(`scriniarius:Payment#area`), []).size() &lt; 2"
+			inputs="payments"
+			observed-types="scriniarius:Dossier"
+		/>
+		<derived-channel name="refusal"
+			expr="scriniariusMovePaymentsRefusal($payments, $dossier, $from)"
+			inputs="payments, dossier, from"
+			observed-types="scriniarius:Payment"
+		/>
+		<!-- What is to be said before: nothing as long as no account is chosen. -->
+		<derived-channel name="hint"
+			expr="if($dossier == null, null, if($refusal != null, $refusal, scriniariusSplitsLost($payments, $from)))"
+			inputs="payments, dossier, from, refusal"
+			observed-types="scriniarius:Payment"
+		/>
+		<derived-channel name="question"
+			expr="if($dossier == null or $refusal != null, null, scriniariusPayeeQuestion($payments, $dossier))"
+			inputs="payments, dossier, refusal"
+			observed-types="scriniarius:Payment, scriniarius:Mark, scriniarius:Correspondent"
+		/>
+		<derived-channel name="questionText"
+			expr="if($question == null, null, if($question['text'] == null, $question['message'], if(scriniariusPaymentTotal($payments.firstElement()) &lt; 0, #('Always assign payments from &quot;{0}&quot; here?'@en, 'Zahlungen von „{0}“ immer hier zuordnen?'@de), #('Always assign payments to &quot;{0}&quot; here?'@en, 'Zahlungen an „{0}“ immer hier zuordnen?'@de)).fill($question['text'])))"
+			inputs="question, payments"
+		/>
+		<!-- A yes is one for the account it was given for. -->
+		<channel name="learn"
+			init="false"
+			inputs="question"
+		/>
+		<channel name="text"
+			init="$question['text']"
+			inputs="question"
+		/>
+		<derived-channel name="effect"
+			expr="if($learn == true, scriniariusPayeeEffect($payments, $dossier, $text), null)"
+			inputs="payments, dossier, learn, text"
+			observed-types="scriniarius:Payment, scriniarius:Mark, scriniarius:Correspondent"
+		/>
+		<derived-channel name="effectText"
+			expr="if($effect == null, null, if($effect['refusal'] != null, $effect['refusal'], $effect['message']))"
+			inputs="effect"
+		/>
+	</channels>
+	<window width="560px">
+		<title>
+			<en>Assign to an account</en>
+			<de>Konto zuordnen</de>
+		</title>
+		<inset>
+			<stack gap="default">
+				<visible-if
+					expr="$several != null"
+					input="several"
+				>
+					<text input="several"/>
+				</visible-if>
+				<visible-if
+					expr="$isOnlyAccount"
+					input="isOnlyAccount"
+				>
+					<text>
+						<label>
+							<en>There is no other account yet. First create a dossier with an account on the page "Dossiers", such as "Groceries".</en>
+							<de>Es gibt noch kein anderes Konto. Legen Sie zuerst auf der Seite „Akten“ eine Akte mit Konto an, etwa „Lebensmittel“.</de>
+						</label>
+					</text>
+				</visible-if>
+				<value-input
+					mandatory="true"
+					type="scriniarius:Dossier"
+					value="dossier"
+				>
+					<label>
+						<en>Account</en>
+						<de>Konto</de>
+					</label>
+					<inputs>
+						<input channel="payments"/>
+					</inputs>
+					<options>if($payments.isEmpty(), [], scriniariusAccountDossiers($payments.firstElement().get(`scriniarius:Payment#area`), if($payments.size() == 1, scriniariusSources($payments), [])))</options>
+				</value-input>
+				<visible-if
+					expr="$hint != null"
+					input="hint"
+				>
+					<text input="hint"/>
+				</visible-if>
+				<visible-if
+					expr="$questionText != null"
+					input="questionText"
+				>
+					<text input="questionText"/>
+				</visible-if>
+				<visible-if
+					expr="$question['text'] != null"
+					input="question"
+				>
+					<fields>
+						<value-input
+							type="tl.core:Boolean"
+							value="learn"
+						>
+							<label>
+								<en>Yes, always</en>
+								<de>Ja, immer</de>
+							</label>
+						</value-input>
+					</fields>
+				</visible-if>
+				<visible-if
+					expr="$learn == true"
+					input="learn"
+				>
+					<stack gap="default">
+						<value-input
+							mandatory="true"
+							type="tl.core:String"
+							value="text"
+						>
+							<label>
+								<en>Name contains</en>
+								<de>Name enthält</de>
+							</label>
+						</value-input>
+						<text input="effectText"/>
+						<text tone="helper">
+							<label>
+								<en>Documents of this correspondent are filed here, too. You find the mark in the dossier and can remove it there.</en>
+								<de>Auch Dokumente dieses Korrespondenten werden hier abgelegt. Das Kennzeichen steht in der Akte und lässt sich dort entfernen.</de>
+							</label>
+						</text>
+					</stack>
+				</visible-if>
+			</stack>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button appearance="primary">
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-check-lg"
+					inputs="payments, dossier, from, refusal, learn, text, effect"
+				>
+					<label>
+						<en>Assign</en>
+						<de>Zuordnen</de>
+					</label>
+					<executability>
+						<disabled-if expr="$refusal"/>
+						<disabled-if expr="$effect['refusal']"/>
+					</executability>
+					<with-transaction>
+						<commitMessage>
+							<en>Assigned payments to an account.</en>
+							<de>Zahlungen einem Konto zugeordnet.</de>
+						</commitMessage>
+						<execute-script function="scriniariusMovePayments($payments, $dossier, $from)"/>
+						<if test="$learn == true">
+							<then>
+								<execute-script function="scriniariusLearnPayee($dossier, $text)"/>
+							</then>
+						</if>
+						<with-result>
+							<!-- In a transaction of its own: the filing knows only the marks that are stored. -->
+							<if test="$learn == true">
+								<then>
+									<with-transaction>
+										<commitMessage>
+											<en>Filed the documents that fit the new marks.</en>
+											<de>Zu den neuen Kennzeichen passende Dokumente abgelegt.</de>
+										</commitMessage>
+										<execute-script function="scriniariusPlaceAll(scriniariusInbox($dossier.get(`scriniarius:Dossier#area`)))"/>
+									</with-transaction>
+								</then>
+							</if>
+							<close-dialog/>
+						</with-result>
+					</with-transaction>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

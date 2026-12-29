@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- A purchase of which something is left, on a phone: the units, the day and the cost; at the right what they are worth and the difference. -->
+<view>
+	<channels>
+		<channel name="row"/>
+		<derived-channel name="title"
+			expr="if($row == null, null, $row['what'] + ' ' + if($row['bought'] == $row['quantity'], numberFormat('#,##0.#####').format($row['quantity']), #('{0} of {1}'@en, '{0} von {1}'@de).fill(numberFormat('#,##0.#####').format($row['quantity']), numberFormat('#,##0.#####').format($row['bought'])).localize()))"
+			inputs="row"
+		/>
+		<derived-channel name="details"
+			expr="if($row == null, null, [label($row['date']), if($row['unitCost'] == null, null, #('at {0}'@en, 'zu {0}'@de).fill(scriniariusMoney($row['unitCost'])).localize()), if($row['cost'] == null, #('cost not known'@en, 'Kaufpreis nicht bekannt'@de).localize(), #('has cost {0}'@en, 'hat {0} gekostet'@de).fill(scriniariusMoney($row['cost'])).localize())].filter(text -> $text != null).join(' · '))"
+			inputs="row"
+		/>
+		<derived-channel name="right"
+			expr="if($row['value'] == null, null, #('{0}'@en, '{0}'@de).fill(scriniariusMoney($row['value'])).localize())"
+			inputs="row"
+		/>
+		<derived-channel name="below"
+			expr="if($row['difference'] == null, null, numberFormat('+#,##0.00;-#,##0.00').format($row['difference']))"
+			inputs="row"
+		/>
+	</channels>
+	<inset inset-size="compact">
+		<stack direction="row"
+			gap="default"
+			justify="space-between"
+		>
+			<stack gap="compact">
+				<text input="title"/>
+				<text input="details"
+					tone="helper"
+				/>
+			</stack>
+			<stack align="end"
+				gap="compact"
+			>
+				<text input="right"
+					tone="secondary"
+					variant="label"
+				/>
+				<text input="below"
+					tone="helper"
+				/>
+			</stack>
+		</stack>
+	</inset>
+</view>

@@ -1,0 +1,338 @@
+/*
+ * Parser for the document type "ING:Ertragsabrechnung": the settlement of an income of a security
+ * of ING-DiBa - a dividend ("Dividendengutschrift"), a distribution of a fund ("Ertragsgutschrift",
+ * "Ertragsabrechnung", "Ausschüttung", ...) or the interest of a bond ("Zinsgutschrift").
+ *
+ * The script is the sibling of Wertpapierabrechnung.tlscript: the same depot header on the upper
+ * right, and a main block of one field per line from the title down to "Valuta". A dividend without
+ * taxes of the older printing (account number instead of IBAN) was available as sample; taxes,
+ * foreign currency, distributions and interest are ASSUMED from the family. What a real document
+ * prints differently shows as a document that does not fit (naming the label that is missing) or as
+ * a failed check, never as a wrong booking.
+ *
+ * The script reads the main block by its labels, not by positions:
+ *  - The title is the first line of the main block and one of "titles". A title naming a dividend
+ *    gives the kind Dividend and the category "dividend", one naming interest ("Zins...") Interest
+ *    and "interest", every other one Distribution and "distribution".
+ *  - "ISIN (WKN)" and "Wertpapierbezeichnung" as in a settlement of an order.
+ *  - "Nominale" (optional): "Stück <number>", "<number> Stück", or a nominal value in a currency.
+ *  - The income per unit (optional): the first of "perUnitLabels", "<currency> <number>" or
+ *    "<number> <currency>"; a rate in percent is not compared. The check "quantity * income per
+ *    unit = gross amount" compares it where quantity and income per unit are printed in the currency
+ *    of the gross amount.
+ *  - "Ex-Tag" / "Zahltag" (optional, also "Ex-Datum", "Zahlungstag", "Zahlbarkeitstag"): the day of
+ *    the transaction is the payment day, else the value date.
+ *  - The gross amount: the first line starting with one of "grossLabels" that ends with an amount.
+ *  - Every line with an amount ("<label> <currency> <number>", the label may contain a rate in
+ *    percent) between the gross amount and the end amount is read, whatever its label: the label
+ *    decides the category of its posting ("categories": taxes -> "tax", anything else -> "fee") and
+ *    is the memo. Lines that are sums ("sumLabels") are no postings. Deductions reduce the amount,
+ *    whether printed unsigned or with a minus; the reading that explains the end amount is taken
+ *    (so a refunded tax printed with the other sign increases it). The check "gross amount -
+ *    deductions = end amount" decides whether all lines were understood.
+ *  - Foreign currency: if the gross amount is not in EUR, the exchange rate is read from the first
+ *    line starting with one of "rateLabels" (a number in parentheses, else the last number of the
+ *    line; foreign units per EUR). Lines in the foreign currency are divided by it. The gross
+ *    amount in EUR is a further gross line in EUR if printed; otherwise the foreign one divided by
+ *    the rate, and if that explains the end amount up to one cent per converted line, the cent of
+ *    rounding is taken into the gross amount so that the transaction balances. The income posting
+ *    gets "originalAmount", "originalCurrency" and "exchangeRate". The end amount must be in EUR.
+ *  - The end amount: the line containing "zu Ihren Gunsten" (credited) or "zu Ihren Lasten"
+ *    (debited), whatever it starts with ("Endbetrag", "Gesamtbetrag", ...).
+ *  - "Abrechnungs-IBAN" and "Valuta" as in a settlement of an order; the older printing has
+ *    "Abrechnungskonto" with the account number, whose IBAN is computed with the bank code of the
+ *    footer ("BLZ", "Bankleitzahl").
+ *  - A sentence below the main block about a payment from the tax contribution account
+ *    ("Steuerfreie Leistung aus dem steuerlichen Einlagekonto") is the field "taxNote" and part of
+ *    the memo of the income. It stays an income here: for German taxes it reduces the cost of the
+ *    shares instead, which the user decides.
+ *
+ * Result: one balanced transaction that has no posting on the position of the security (the
+ * quantity does not change): the end amount on the settlement account, the gross amount as income
+ * on the category (account type Income), and the taxes on the category "tax". The income and the
+ * deductions name the security ("instrument"), and the result names the depot as the account of the
+ * document: together they say which position the income is for.
+ *
+ * Result structure and functions: see ../README.md.
+ */
+doc -> {
+	titles = ["Dividendengutschrift", "Dividendenabrechnung", "Dividendenzahlung", "Dividende",
+		"Ertragsgutschrift", "Ertragsabrechnung", "Erträgnisgutschrift", "Erträgnisabrechnung", "Ertragsausschüttung",
+		"Ausschüttung", "Zinsgutschrift", "Zinsabrechnung", "Zinszahlung"];
+	// Label of an amount line (its start, compared without case) -> category of its posting.
+	categories = {
+		"kapitalertragsteuer": "tax",
+		"kapitalertragssteuer": "tax",
+		"kapst": "tax",
+		"abgeltungsteuer": "tax",
+		"abgeltungssteuer": "tax",
+		"solidaritätszuschlag": "tax",
+		"solz": "tax",
+		"kirchensteuer": "tax",
+		"kist": "tax",
+		"quellensteuer": "tax",
+		"qust": "tax",
+		"ausländische quellensteuer": "tax",
+		"einbehaltene quellensteuer": "tax"
+	};
+	perUnitLabels = ["Zins-/Dividendensatz", "Dividendensatz", "Zinssatz", "Dividende pro Stück", "Dividende je Stück",
+		"Ausschüttung pro Stück", "Ausschüttung je Stück", "Ausschüttung pro Anteil", "Ausschüttung je Anteil",
+		"Ertrag pro Stück", "Ertrag je Stück", "Ertrag pro Anteil", "Ertrag je Anteil"];
+	grossLabels = ["Brutto", "Bruttobetrag", "Bruttoertrag", "Bruttodividende", "Bruttoausschüttung"];
+	// Lines with an amount that are sums of other lines, or the gross amount again.
+	sumLabels = ["Zwischensumme", "Brutto", "Netto", "Ausmachender Betrag", "Bemessungsgrundlage",
+		"Steuerbemessungsgrundlage", "Umg. z. Dev.-Kurs", "Umgerechnet"];
+	rateLabels = ["Devisenkurs", "Umrechnungskurs", "Wechselkurs", "Umg. z. Dev.-Kurs", "Umgerechnet zum Devisenkurs"];
+	amountLine = regex("^(.*?)\\s+([A-Z]{3})\\s+([+-]?\\s*[0-9.]+(?:,[0-9]+)?)$");
+	startsWithOne = text -> labels -> !$labels
+		.filter(label -> $text.toLowerCase().stringStartsWith($label.toLowerCase()))
+		.isEmpty();
+	// The value of the first of several labels a dictionary of fields has.
+	fieldOf = fields -> labels -> $labels.map(label -> $fields[$label]).filter(value -> $value != null).firstElement();
+	// "Stück 25" and "EUR 0,82" as well as "25 Stück" and "0,82 EUR".
+	unitAmount = text -> $text == null || $text.trim() == ""
+		? null
+		: (regex("^[+-]?\\s*[0-9]").regexSearch($text.trim()).isEmpty() ? $text.bankQuantity() : $text.bankAmount());
+
+	// The page with the title, and the depot header on it.
+	pages = $doc.bankPages();
+	titlePages = $pages.filter(page -> $page.bankRegion().bankFindLabel($titles) != null);
+	page = bankRequire($titlePages, "the title of an income settlement (one of: " + $titles.join(", ") + ")").firstElement();
+	title = $page.bankRegion().bankLabel($titles);
+	holder = $page.bankRegion(bottom: $title.bankTop()).bankLabel(["Depotinhaber"]);
+	headerLabels = ["Depotinhaber:", "Depotinhaber", "Direkt-Depot Nr.:", "Direkt-Depot Nr.", "Depot Nr.:", "Depot Nr.",
+		"Depotnummer:", "Depotnummer", "Datum:", "Datum", "Seite:", "Seite"];
+	header = $page
+		.bankRegion(left: $holder.bankLeft() - 5, top: $holder.bankTop() - 5, bottom: $title.bankTop() - 10)
+		.bankText()
+		.bankFields($headerLabels, ["Depotinhaber:", "Depotinhaber"]);
+	depot = bankRequire(
+		$fieldOf($header, ["Direkt-Depot Nr.:", "Direkt-Depot Nr.", "Depot Nr.:", "Depot Nr.", "Depotnummer:", "Depotnummer"]),
+		"the number of the depot (label 'Direkt-Depot Nr.')");
+
+	// The main block: from the title to "Valuta", on this page or continued on the following ones.
+	titleIndex = $pages.elementIndex($page);
+	blockPages = count($titleIndex, $pages.size()).map(index -> {
+		current = $pages[$index];
+		start = $index == $titleIndex ? $title.bankTop() - 5 : 0;
+		end = $current.bankRegion(top: $start).bankFindLabel(["Valuta"]);
+		{
+			"index": $index,
+			"end": $end,
+			"text": $current
+				.bankRegion(top: $start, bottom: $end == null ? null : $end.bankBottom() + 2)
+				.bankText()
+		}
+	});
+	endPages = $blockPages.filter(entry -> $entry["end"] != null);
+	lastPage = bankRequire($endPages, "the end of the main block (label 'Valuta')").firstElement();
+	mainText = $blockPages
+		.filter(entry -> $entry["index"] <= $lastPage["index"])
+		.map(entry -> $entry["text"])
+		.join("\n");
+	lines = $mainText.bankLines();
+	titleLines = $titles.filter(known -> $lines.firstElement().toLowerCase().stringStartsWith($known.toLowerCase()));
+	titleText = bankRequire($titleLines, "the title at the start of the main block").firstElement();
+	main = $mainText.bankFields(concat([
+		"ISIN (WKN)", "ISIN", "Wertpapierbezeichnung", "Nominale", "Zahlungszeitraum", "Ex-Tag", "Ex-Datum", "Zahltag",
+		"Zahlungstag", "Zahlbarkeitstag", "Zwischensumme", "Abrechnungs-IBAN", "Abrechnungskonto", "Valuta"
+	], $perUnitLabels, $grossLabels), ["Wertpapierbezeichnung"]);
+
+	// Values.
+	lower = $titleText.toLowerCase();
+	category = $lower.stringStartsWith("dividend") ? "dividend" : ($lower.stringStartsWith("zins") ? "interest" : "distribution");
+	kind = $category == "dividend" ? "Dividend" : ($category == "interest" ? "Interest" : "Distribution");
+	security = bankRequire($fieldOf($main, ["ISIN (WKN)", "ISIN"]), "the security (label 'ISIN (WKN)')").bankIsinWkn();
+	securityName = $main.bankField("Wertpapierbezeichnung").bankLines().join(" ");
+	instrument = {"isin": $security["isin"], "wkn": $security["wkn"], "name": $securityName};
+	quantity = $unitAmount($main["Nominale"]);
+	perUnit = $unitAmount($fieldOf($main, $perUnitLabels));
+	exDateText = $fieldOf($main, ["Ex-Tag", "Ex-Datum"]);
+	payDateText = $fieldOf($main, ["Zahltag", "Zahlungstag", "Zahlbarkeitstag"]);
+	valueDate = $main.bankField("Valuta").bankDate();
+	payDate = $payDateText == null ? null : $payDateText.bankDate();
+	// The settlement account: the IBAN, or (before SEPA) the account number, completed with the bank
+	// code of the footer.
+	accountText = $main["Abrechnungs-IBAN"] != null ? $main["Abrechnungs-IBAN"] : $main["Abrechnungskonto"];
+	accountIbans = $accountText == null ? [] : $accountText.bankIbans();
+	accountNumber = $accountText == null ? "" : regex("\\D").regexReplace($accountText, "");
+	bankCodeHits = regex("(?:Bankleitzahl|BLZ)\\s*:?\\s*(\\d(?: ?\\d){7})(?! ?\\d)")
+		.regexSearch($pages.map(current -> $current.bankRegion().bankText()).join("\n"));
+	iban = $main["Abrechnungs-IBAN"] != null || $accountText == null
+		? $main.bankField("Abrechnungs-IBAN").bankIban()
+		: (!$accountIbans.isEmpty()
+			? $accountIbans.firstElement()
+			: bankGermanIban(
+				regex(" ").regexReplace(bankRequire($bankCodeHits.regexGroup(1),
+					"the bank code of the settlement account (label 'Bankleitzahl' or 'BLZ')").firstElement(), ""),
+				bankRequire($accountNumber, "the number of the settlement account (label 'Abrechnungskonto')")));
+	taxNotes = $pages[$lastPage["index"]].bankRegion(top: $lastPage["end"].bankBottom() + 2).bankText().bankLines()
+		.filter(line -> $line.toLowerCase().stringContains("einlagekonto"));
+	taxNote = $taxNotes.isEmpty() ? null : $taxNotes.firstElement();
+
+	// The end amount is credited ("Gunsten") or debited ("Lasten").
+	endLines = $lines.filter(line -> ($line.toLowerCase().stringContains("zu ihren gunsten")
+		|| $line.toLowerCase().stringContains("zu ihren lasten")) && !$amountLine.regexSearch($line).isEmpty());
+	endLine = bankRequire($endLines, "the end amount (a line with 'zu Ihren Gunsten' or 'zu Ihren Lasten')").firstElement();
+	debit = $endLine.toLowerCase().stringContains("zu ihren lasten");
+	endHit = $amountLine.regexSearch($endLine);
+	netCurrency = $endHit.regexGroup(2).firstElement();
+	netAmount = $endHit.regexGroup(3).firstElement().bankDecimal();
+	cash = $debit ? -$netAmount : $netAmount;
+
+	// The lines from the gross amount to the end amount.
+	isPerUnit = line -> $startsWithOne($line, $perUnitLabels);
+	grossLines = $lines.filter(line -> $startsWithOne($line, $grossLabels) && !$isPerUnit($line)
+		&& !$amountLine.regexSearch($line).isEmpty());
+	grossLine = bankRequire($grossLines, "the gross amount (a line starting with 'Brutto')").firstElement();
+	grossHit = $amountLine.regexSearch($grossLine);
+	originalCurrency = $grossHit.regexGroup(2).firstElement();
+	originalAmount = $grossHit.regexGroup(3).firstElement().bankDecimal();
+	foreign = $originalCurrency != "EUR";
+	grossIndex = $lines.elementIndex($grossLine);
+	endIndex = $lines.elementIndex($endLine);
+	between = $endIndex > $grossIndex ? $lines.subList($grossIndex + 1, $endIndex) : [];
+	rateLines = $between.filter(line -> $startsWithOne($line, $rateLabels));
+	rateInParentheses = $rateLines.isEmpty() ? [] : regex("\\(\\s*([0-9.]+,[0-9]+)\\s*\\)").regexSearch($rateLines.firstElement()).regexGroup(1);
+	rateAtEnd = $rateLines.isEmpty() ? [] : regex("([0-9.]+,[0-9]+)\\s*$").regexSearch($rateLines.firstElement()).regexGroup(1);
+	rateTexts = !$rateInParentheses.isEmpty() ? $rateInParentheses : $rateAtEnd;
+	rate = $rateTexts.isEmpty() ? null : $rateTexts.firstElement().bankDecimal();
+	amounts = $between
+		// A rate line is no amount, unless it states the rate in parentheses and an amount behind it.
+		.filter(line -> (!$startsWithOne($line, $rateLabels) || !$rateInParentheses.isEmpty())
+			&& !$amountLine.regexSearch($line).isEmpty())
+		.map(line -> {
+			hit = $amountLine.regexSearch($line);
+			label = $hit.regexGroup(1).firstElement();
+			currency = $hit.regexGroup(2).firstElement();
+			printed = $hit.regexGroup(3).firstElement().bankDecimal();
+			known = $categories.keySet().toList().filter(start -> $label.toLowerCase().stringStartsWith($start));
+			{
+				"label": $label,
+				"currency": $currency,
+				"printed": $printed,
+				// In EUR: a line in the foreign currency by the exchange rate.
+				"amount": $currency == "EUR" || $rate == null ? $printed : round($printed / $rate, 2),
+				"category": $known.isEmpty() ? "fee" : "tax",
+				"isSum": $startsWithOne($label, $sumLabels) || $startsWithOne($label, $rateLabels),
+				"isGross": $startsWithOne($label, $grossLabels)
+			}
+		});
+	adjustments = $amounts.filter(a -> !$a["isSum"]);
+	sumOf = list -> $list.isEmpty() ? 0 : $list.map(a -> $a["amount"]).sum();
+	near = left -> right -> tolerance -> $left - $right < $tolerance && $right - $left < $tolerance;
+	// One cent of rounding per converted line.
+	converted = $adjustments.filter(a -> $a["currency"] != "EUR").size() + ($foreign ? 1 : 0);
+	tolerance = 0.011 + 0.01 * $converted;
+	grossInEur = $amounts.filter(a -> $a["isGross"] && $a["currency"] == "EUR");
+	grossConverted = !$foreign
+		? $originalAmount
+		: (!$grossInEur.isEmpty()
+			? $grossInEur.firstElement()["printed"]
+			: ($rate == null ? $originalAmount : round($originalAmount / $rate, 2)));
+	// Deductions printed unsigned reduce the amount; printed with their sign, they are added.
+	signed = !$near($grossConverted - $sumOf($adjustments), $cash, $tolerance)
+		&& $near($grossConverted + $sumOf($adjustments), $cash, $tolerance);
+	postingValue = a -> $signed ? -$a["amount"] : $a["amount"];
+	deductions = $adjustments.isEmpty() ? 0 : $adjustments.map(a -> $postingValue($a)).sum();
+	// A converted gross amount takes the cent of rounding the end amount implies.
+	implied = round($cash + $deductions, 2);
+	gross = $foreign && $grossInEur.isEmpty() && $rate != null && $near($grossConverted, $implied, $tolerance)
+		? $implied
+		: $grossConverted;
+	currencies = concat($netCurrency, $adjustments.map(a -> $a["currency"]), $originalCurrency).toSet().toList();
+	convertible = $netCurrency == "EUR"
+		&& ($currencies.filter(currency -> $currency != "EUR").isEmpty() || $rate != null);
+	comparable = $quantity != null && $perUnit != null && $perUnit["unit"] == $originalCurrency
+		&& ($quantity["unit"] == "Stück" || $quantity["unit"] == "St." || $quantity["unit"] == "Anteile");
+
+	{
+		"kind": $kind,
+		"bank": "ING",
+		"account": {"depot": $depot},
+		"subject": $securityName,
+		"date": bankRequire($fieldOf($header, ["Datum:", "Datum"]), "the date of the document (label 'Datum')").bankDate(),
+		"fields": {
+			"documentDate": bankRequire($fieldOf($header, ["Datum:", "Datum"]), "the date of the document (label 'Datum')").bankDate(),
+			"title": $titleText,
+			"isin": $security["isin"],
+			"wkn": $security["wkn"],
+			"securityName": $securityName,
+			"quantity": $quantity == null ? null : $quantity["amount"],
+			"quantityUnit": $quantity == null ? null : $quantity["unit"],
+			"incomePerUnit": $perUnit == null ? null : $perUnit["amount"],
+			"incomePerUnitCurrency": $perUnit == null ? null : $perUnit["unit"],
+			"exDate": $exDateText == null ? null : $exDateText.bankDate(),
+			"paymentDate": $payDate,
+			"grossAmount": $originalAmount,
+			"grossCurrency": $originalCurrency,
+			"exchangeRate": $rate,
+			"netTotal": $netAmount,
+			"netDirection": $debit ? "Lasten" : "Gunsten",
+			"settlementIban": $iban,
+			"valueDate": $valueDate,
+			"taxNote": $taxNote,
+			"depotId": $depot,
+			"depotHolders": bankRequire($fieldOf($header, ["Depotinhaber:", "Depotinhaber"]), "the holders of the depot").bankLines(),
+			"adjustments": $adjustments.map(a -> {"label": $a["label"], "amount": $a["printed"], "currency": $a["currency"]})
+		},
+		"transactions": [
+			{
+				"executedAt": $payDate == null ? $valueDate : $payDate,
+				"kind": $kind,
+				"description": $titleText + " " + $securityName,
+				"postings": concat(
+					// The income: received, so negative on the income account.
+					[{
+						"account": {"category": $category, "label": $titleText, "accountType": "Income"},
+						"amount": -$gross,
+						"value": -$gross,
+						"memo": $taxNote == null ? $titleText : $titleText + ": " + $taxNote,
+						"instrument": $instrument,
+						"originalAmount": $foreign ? $originalAmount : null,
+						"originalCurrency": $foreign ? $originalCurrency : null,
+						"exchangeRate": $foreign ? $rate : null
+					}],
+					// Taxes and other deductions (positive: paid).
+					$adjustments.map(a -> {
+						"account": {"category": $a["category"], "label": $a["label"]},
+						"amount": $postingValue($a),
+						"value": $postingValue($a),
+						"memo": $a["label"],
+						"instrument": $instrument
+					}),
+					// The end amount on the settlement account.
+					[{
+						"account": {"iban": $iban},
+						"amount": $cash,
+						"value": $cash,
+						"valueDate": $valueDate
+					}]
+				)
+			}
+		],
+		"checks": [
+			bankCheck(
+				"amounts in EUR",
+				$convertible,
+				"gross amount in " + $originalCurrency + ", end amount in " + $netCurrency
+					+ ($foreign ? ($rate == null ? ", no exchange rate" : ", exchange rate " + $rate) : "")
+			),
+			$comparable
+				? bankCheckNear(
+					"quantity * income per unit = gross amount",
+					"quantity * income per unit", round($quantity["amount"] * $perUnit["amount"], 2),
+					"gross amount", $originalAmount,
+					round(0.011 + $quantity["amount"] * 0.00005, 3))
+				: bankCheck(
+					"quantity * income per unit = gross amount",
+					true,
+					"not compared: the document does not print quantity and income per unit in the currency of the gross amount"),
+			bankCheckNear(
+				"gross amount - deductions = end amount",
+				"gross amount - deductions", round($grossConverted - $deductions, 2),
+				"end amount", $cash,
+				$tolerance)
+		]
+	}
+}

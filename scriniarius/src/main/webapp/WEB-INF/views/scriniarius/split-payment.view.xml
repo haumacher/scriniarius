@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog that splits the payment in the "payment" channel over several accounts, or changes its split.
+
+	The rows (split-row.view.xml) are plain values in the "rows" channel until "Apply": dictionaries with "id", "dossier"
+	and "amount" (scriniarius.payments.config.xml). The dossier stands for its account. All amounts are without a sign,
+	also those of money that came in.
+
+	"Left to assign" follows while one types, and "Apply" is possible only when nothing is left. With one row, the
+	payment is not split any more.
+-->
+<view help="accounts">
+	<channels>
+		<channel name="payment"
+			type="scriniarius:Payment"
+		/>
+		<channel name="rows"
+			init="if($payment == null, [], scriniariusSplitRows($payment))"
+			inputs="payment"
+		/>
+		<derived-channel name="total"
+			expr="{ total = scriniariusPaymentTotal($payment); if($total &lt; 0, -$total, $total); }"
+			inputs="payment"
+		/>
+		<derived-channel name="currency"
+			expr="$payment.get(`scriniarius:Payment#postings`).firstElement().get(`scriniarius:Posting#account`).get(`scriniarius:Account#currency`)"
+			inputs="payment"
+		/>
+		<!-- Without the account the money came from. -->
+		<derived-channel name="choices"
+			expr="if($payment == null, [], scriniariusAccountDossiers($payment.get(`scriniarius:Payment#area`), scriniariusSources([$payment])))"
+			inputs="payment"
+		/>
+		<derived-channel name="rest"
+			expr="scriniariusSplitRest($rows, $total)"
+			inputs="rows, total"
+		/>
+		<derived-channel name="problem"
+			expr="scriniariusSplitProblem($rows, $total)"
+			inputs="rows, total"
+		/>
+		<derived-channel name="who"
+			expr="if($payment == null, null, [label($payment), label($payment.get(`scriniarius:Payment#date`))].join(', '))"
+			inputs="payment"
+		/>
+		<derived-channel name="money"
+			expr="scriniariusMoney($total, $currency)"
+			inputs="total, currency"
+		/>
+		<derived-channel name="left"
+			expr="#('Left to assign: {0}'@en, 'Noch zuzuordnen: {0}'@de).fill(if($rest == null, '–', scriniariusMoney($rest, $currency)))"
+			inputs="rest, currency"
+		/>
+	</channels>
+	<window width="560px">
+		<title>
+			<en>Split payment</en>
+			<de>Zahlung aufteilen</de>
+		</title>
+		<inset>
+			<stack gap="default">
+				<stack
+					direction="row"
+					justify="space-between"
+				>
+					<text
+						input="who"
+						variant="label"
+					/>
+					<text
+						input="money"
+						variant="label"
+					/>
+				</stack>
+				<columns
+					breakpoint="24rem"
+					gap="compact"
+				>
+					<column weight="6">
+						<text variant="label">
+							<label>
+								<en>Account</en>
+								<de>Konto</de>
+							</label>
+						</text>
+					</column>
+					<column weight="5">
+						<columns
+							breakpoint="8rem"
+							gap="compact"
+						>
+							<column weight="4">
+								<text variant="label">
+									<label>
+										<en>Amount</en>
+										<de>Betrag</de>
+									</label>
+								</text>
+							</column>
+							<column/>
+						</columns>
+					</column>
+				</columns>
+				<object-list
+					element-channel="id"
+					gap="compact"
+					inputs="rows"
+					items="$rows.map(row -> $row['id'])"
+				>
+					<item>
+						<view-ref view="scriniarius/split-row.view.xml">
+							<bind
+								channel="id"
+								to="id"
+							/>
+							<bind
+								channel="rows"
+								to="rows"
+							/>
+							<bind
+								channel="total"
+								to="total"
+							/>
+							<bind
+								channel="choices"
+								to="choices"
+							/>
+						</view-ref>
+					</item>
+				</object-list>
+				<stack
+					align="center"
+					direction="row"
+					justify="space-between"
+				>
+					<button appearance="ghost">
+						<action class="com.top_logic.layout.view.command.GenericViewCommand"
+							image="css:bi bi-plus-lg"
+							inputs="rows, total"
+						>
+							<label>
+								<en>Row</en>
+								<de>Zeile</de>
+							</label>
+							<tooltip>
+								<en>Add a row with what is left to assign</en>
+								<de>Eine Zeile mit dem hinzufügen, was noch zuzuordnen ist</de>
+							</tooltip>
+							<execute-script function="scriniariusSplitAdd($rows, $total)">
+								<with-result>
+									<write-channel name="rows"/>
+								</with-result>
+							</execute-script>
+						</action>
+					</button>
+					<text input="left"/>
+				</stack>
+			</stack>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button appearance="primary">
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-check-lg"
+					inputs="payment, rows, problem"
+				>
+					<label>
+						<en>Apply</en>
+						<de>Übernehmen</de>
+					</label>
+					<executability>
+						<disabled-if expr="$problem"/>
+					</executability>
+					<with-transaction>
+						<commitMessage>
+							<en>Split a payment.</en>
+							<de>Zahlung aufgeteilt.</de>
+						</commitMessage>
+						<execute-script function="scriniariusSplitApply($payment, $rows)"/>
+						<with-result>
+							<close-dialog/>
+						</with-result>
+					</with-transaction>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

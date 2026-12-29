@@ -51,11 +51,14 @@ To replace the file, press *Edit* and choose another one under *More* in the fie
 stay. If the new file cannot be read, the summary and the text of the old one are removed. If only the old one could not be read, the new
 one is read like a new document.
 
+A [statement of a bank](doc:statements) shows at the top what is *Stated by the bank*: the days it covers, the balances, the account and how many of its
+lines are booked. If it is not booked, the reason is there.
+
 ## From a document to its correspondent, its tags and its dossiers
 
 In a document, the correspondent, the tags and the dossiers are links. Click one, and you see the correspondent with all its
 documents, all documents with the tag, or the dossier. *Duplicate of* takes you to the other document, in its dossier or in the
-inbox.
+inbox. *Paid by* is there when the document is the [invoice of a payment](doc:accounts#the-invoice), and leads to the payment.
 
 The names in the lists of documents are links, too. To select a document there, click beside them, for example on its title.
 
@@ -92,6 +95,20 @@ meter, the invoice. They are read with the document. *New dossier* and *Assign t
 
 If a number is missing or was read wrongly, enter it with *Edit*. The filing finds a document by the numbers in this list as well
 as by its text.
+
+## What is stated about the payment
+
+Beside the amount, an invoice has its *Invoice number* and *Payment by*, if the document states them, and for a discount the percentage and its last day.
+*Invoice total* is the whole total if it differs from the amount, e.g. of an annual bill before the advance payments are deducted. By these, the
+invoice finds [its payment](doc:accounts#the-invoice). If you correct them with *Edit*, it is looked for again.
+
+*Credit* says that the amount is not to be paid but comes back to you.
+
+## What is stated about a contract
+
+If a letter says what is to be paid again and again, it stands under *Contract*: the *Number of the contract*, the *Regular amount* and its
+*Interval*, from when on it holds, and the end of the contract. If something was read wrongly or is missing, enter it with *Edit*. By this, you are asked for
+a [new contract](doc:open-items#new-contract) or a [change of one](doc:open-items#change-of-a-contract).
 
 ## The values of a document
 
@@ -162,7 +179,7 @@ Both commands are in the menu *More* of the document.
 
 - *Move to another area* takes it to another [area](doc:areas). The command is there if you have access to several areas.
 - *Delete document* deletes the document and its file, in all dossiers. This happens **at once, without a question**, but you can
-  [restore](#restoring) it. To take a document out of one dossier only, remove that dossier with *Edit*.
+  [restore](#restoring) it. Only for a statement whose payments are booked, you are [asked](doc:statements#deleting-a-statement). To take a document out of one dossier only, remove that dossier with *Edit*.
 
 ## Restoring
 
@@ -170,7 +187,7 @@ Choose *Deleted documents* in the menu *More* above the documents, on the page *
 documents of the area, the last one first, and who deleted them and when. It does not matter where a document was deleted: here, in
 the [file manager](doc:file-manager) or by [Albert](doc:albert). Everybody who has access to the area sees them.
 
-Select a document and press *Restore*. It comes back with its file, its dossiers, its correspondent and its tags.
+Select a document and press *Restore*. It comes back with its file, its dossiers, its correspondent and its tags. The payments of an invoice find it again.
 
 - **You have 90 days.** After that, a deleted document disappears from the list within a week and is gone for good. Your
   administrator can set another period.

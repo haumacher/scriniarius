@@ -4,7 +4,7 @@
 	The document in the "document" channel: its describing attributes in a form beside the preview
 	of its file - a picture in the image element, a PDF file in the PDF viewer - with the commands
 	acting on it: downloading the file and the original it was made of, scanning a further page, deciding that it is no duplicate, having it read and filed
-	again, turning, moving, deleting and splitting its pages, moving it to another area, deleting it.
+	again, having a parser written for it, entering the contract it is about, turning, moving, deleting and splitting its pages, moving it to another area, deleting it.
 
 	The form begins with what tells documents apart, what they cost and when something is due. A field
 	without a value is shown while editing only, except those whose gap says that something is missing
@@ -17,6 +17,11 @@
 		/>
 		<channel name="editing"/>
 		<channel name="scanning"/>
+		<derived-channel name="progress"
+			expr="if($document == null, null, scriniariusParserProgress($document))"
+			inputs="document"
+			observed-types="scriniarius:Document, scriniarius:ParserRequest, scriniarius:Parser"
+		/>
 		<!-- The marks the document offers for a dossier, shown by found-marks.view.xml. -->
 		<channel name="markSearch"/>
 		<!-- The file and the pictures of its pages, shown by edit-pages.view.xml. -->
@@ -51,8 +56,54 @@
 		/>
 		<!-- A file the application cannot read is only offered for download. -->
 		<derived-channel name="contentType"
-			expr="if($document == null, null, if($document.get(`scriniarius:Document#file`) != null, if(scriniariusCanRead($document), binaryContentType($document.get(`scriniarius:Document#file`)), 'other'), if($document.get(`scriniarius:Document#original`) != null, 'none', null)))"
+			expr="if($document == null, null, if($document.get(`scriniarius:Document#file`) != null, if(scriniariusOnlyParsed($document), 'other', binaryContentType($document.get(`scriniarius:Document#file`))), if($document.get(`scriniarius:Document#original`) != null, 'none', null)))"
 			inputs="document"
+			observed-types="scriniarius:Document"
+		/>
+		<derived-channel name="paymentState"
+			expr="if($document == null, null, scriniariusInvoiceState($document))"
+			inputs="document"
+			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:Document"
+		/>
+		<!-- What comes back for a credit is not called paid. -->
+		<derived-channel name="refundText"
+			expr="if(['refunded', 'partlyRefunded'].containsElement($paymentState['state']), $paymentState['text'], null)"
+			inputs="paymentState"
+		/>
+		<derived-channel name="paidText"
+			expr="if($refundText == null, $paymentState['text'], null)"
+			inputs="paymentState, refundText"
+		/>
+		<!-- What was paid in advance for the bill. -->
+		<derived-channel name="advances"
+			expr="if($document == null, null, scriniariusBillAdvances($document)['text'])"
+			inputs="document"
+			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:BankDocument, scriniarius:Dossier, scriniarius:Contract, scriniarius:Document"
+		/>
+		<!-- Whether the document says something about a contract, or somebody can enter it. -->
+		<derived-channel name="hasContract"
+			expr="$document != null and ($editing == true or $document.get(`scriniarius:Document#contractNumber`) != null or $document.get(`scriniarius:Document#regularAmount`) != null or $document.get(`scriniarius:Document#validFrom`) != null or $document.get(`scriniarius:Document#contractEnd`) != null or $document.get(`scriniarius:Document#loanInterest`) != null or $document.get(`scriniarius:Document#remainingDebt`) != null)"
+			inputs="document, editing"
+			observed-types="scriniarius:Document"
+		/>
+		<!-- Whether what it says about a loan agrees with the calculation, and why it may not. -->
+		<derived-channel name="loan"
+			expr="if($document == null, null, scriniariusLoanStatement($document))"
+			inputs="document"
+			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:BankDocument, scriniarius:Dossier, scriniarius:Contract, scriniarius:ContractStep, scriniarius:Document"
+		/>
+		<derived-channel name="loanText"
+			expr="if($loan == null, null, [$loan['text'], $loan['cause']].filter(t -> $t != null).join(' '))"
+			inputs="loan"
+		/>
+		<derived-channel name="payments"
+			expr="if($document == null, [], $document.referers(`scriniarius:Payment#invoice`).toList())"
+			inputs="document"
+			observed-types="scriniarius:Payment, scriniarius:Document"
+		/>
+		<derived-channel name="paidFor"
+			expr="if($payments.isEmpty(), null, if($document.get(`scriniarius:Document#credit`) == true, 'credit', 'invoice'))"
+			inputs="document, payments"
 			observed-types="scriniarius:Document"
 		/>
 	</channels>
@@ -133,7 +184,7 @@
 								/>
 							</access>
 							<executability>
-								<visible-if expr="$document != null and $document.get(`scriniarius:Document#file`) != null and scriniariusCanRead($document)"/>
+								<visible-if expr="$document != null and $document.get(`scriniarius:Document#file`) != null and !scriniariusOnlyParsed($document)"/>
 								<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
 							</executability>
 							<!-- Before the sheet goes through the scanner. -->
@@ -199,7 +250,7 @@
 								<create type="scriniarius:Dossier"/>
 							</access>
 							<executability>
-								<visible-if expr="$document != null and $document.get(`scriniarius:Document#fullText`) != null"/>
+								<visible-if expr="$document != null and ($document.get(`scriniarius:Document#fullText`) != null or $document.get(`scriniarius:Document#bankDocument`) != null)"/>
 								<disabled-if expr="if(scriniariusIsQueued($document), #('The document is still to be read, and is filed then.'@en, 'Das Dokument wird noch gelesen und dann abgelegt.'@de), if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null))"/>
 							</executability>
 							<open-dialog
@@ -233,7 +284,7 @@
 								<de>Dieses Dokument auch in eine vorhandene Akte legen und die Akte ähnliche künftig selbst erkennen lassen</de>
 							</tooltip>
 							<executability>
-								<visible-if expr="$document != null and ($document.get(`scriniarius:Document#fullText`) != null or !scriniariusCanRead($document))"/>
+								<visible-if expr="$document != null and scriniariusIsRead($document)"/>
 								<disabled-if expr="if(scriniariusIsQueued($document), #('The document is still to be read, and is filed then.'@en, 'Das Dokument wird noch gelesen und dann abgelegt.'@de), if($document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#duplicate`, #('Decide first whether it is a duplicate.'@en, 'Entscheiden Sie zuerst, ob es ein Duplikat ist.'@de), if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)))"/>
 							</executability>
 							<open-dialog
@@ -247,7 +298,7 @@
 								/>
 							</open-dialog>
 							<!-- What was not read has no numbers to look for. -->
-							<if test="$document.get(`scriniarius:Document#fullText`) != null">
+							<if test="$document.get(`scriniarius:Document#fullText`) != null or $document.get(`scriniarius:Document#bankDocument`) != null">
 								<then>
 									<start-job
 										cancelable="true"
@@ -298,7 +349,7 @@
 								/>
 							</access>
 							<executability>
-								<visible-if expr="$severalScanners and $document != null and $document.get(`scriniarius:Document#file`) != null and scriniariusCanRead($document)"/>
+								<visible-if expr="$severalScanners and $document != null and $document.get(`scriniarius:Document#file`) != null and !scriniariusOnlyParsed($document)"/>
 								<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
 							</executability>
 							<!-- Before the scanner is chosen. -->
@@ -353,7 +404,7 @@
 							</tooltip>
 							<executability>
 								<null-input-disabled/>
-								<disabled-if expr="if($document.get(`scriniarius:Document#fullText`) == null and scriniariusCanRead($document), #('The document was not read yet.'@en, 'Das Dokument wurde noch nicht gelesen.'@de), if(scriniariusIsQueued($document), #('The document is still to be read, and is filed then.'@en, 'Das Dokument wird noch gelesen und dann abgelegt.'@de), null))"/>
+								<disabled-if expr="if(!scriniariusIsRead($document), #('The document was not read yet.'@en, 'Das Dokument wurde noch nicht gelesen.'@de), if(scriniariusIsQueued($document), #('The document is still to be read, and is filed then.'@en, 'Das Dokument wird noch gelesen und dann abgelegt.'@de), null))"/>
 							</executability>
 							<with-transaction>
 								<commitMessage>
@@ -387,6 +438,33 @@
 						</generic-command>
 						<generic-command
 							clique="more"
+							image="css:bi bi-braces"
+							inputs="document, progress"
+							observed-types="scriniarius:Document, scriniarius:ParserRequest, scriniarius:Parser"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Have a parser written</en>
+								<de>Parser schreiben lassen</de>
+							</label>
+							<tooltip>
+								<en>The language model writes a parser that can read this document and others of the same form. An administrator has to release it.</en>
+								<de>Das Sprachmodell schreibt einen Parser, der dieses Dokument und andere derselben Form lesen kann. Ein Administrator muss ihn freigeben.</de>
+							</tooltip>
+							<executability>
+								<visible-if expr="$document != null"/>
+								<disabled-if expr="if(canWrite($document), scriniariusParserRefusal($document), #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de))"/>
+							</executability>
+							<with-transaction>
+								<commitMessage>
+									<en>Asked for a parser.</en>
+									<de>Parser angefordert.</de>
+								</commitMessage>
+								<execute-script function="scriniariusWriteParser($document)"/>
+							</with-transaction>
+						</generic-command>
+						<generic-command
+							clique="more"
 							image="css:bi bi-files"
 							inputs="document, editing"
 							placement="TOOLBAR"
@@ -406,7 +484,7 @@
 								/>
 							</access>
 							<executability>
-								<visible-if expr="$document != null and $document.get(`scriniarius:Document#file`) != null and scriniariusCanRead($document)"/>
+								<visible-if expr="$document != null and $document.get(`scriniarius:Document#file`) != null and !scriniariusOnlyParsed($document)"/>
 								<disabled-if expr="if(scriniariusIsQueued($document), #('The document is still to be read, and is filed then.'@en, 'Das Dokument wird noch gelesen und dann abgelegt.'@de), if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null))"/>
 							</executability>
 							<!-- Fails with the reason, if the pages cannot be changed. -->
@@ -459,6 +537,120 @@
 						</generic-command>
 						<generic-command
 							clique="more"
+							image="css:bi bi-cash-coin"
+							inputs="document, paymentState, editing"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Paid in cash</en>
+								<de>Bar bezahlt</de>
+							</label>
+							<tooltip>
+								<en>Enter that this invoice was paid in cash</en>
+								<de>Eintragen, dass diese Rechnung bar bezahlt wurde</de>
+							</tooltip>
+							<executability>
+								<visible-if expr="$paymentState['state'] == 'open' or $paymentState['state'] == 'partlyPaid' or $paymentState['state'] == 'directDebit'"/>
+								<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), if($document == null or canWrite($document), null, #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de)))"/>
+							</executability>
+							<open-dialog
+								close-on-backdrop="false"
+								dialog-view="scriniarius/pay-in-cash.view.xml"
+							>
+								<bind
+									channel="document"
+									to="document"
+								/>
+							</open-dialog>
+						</generic-command>
+						<generic-command
+							clique="more"
+							image="css:bi bi-check2-circle"
+							inputs="document, paymentState, editing"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Mark as paid</en>
+								<de>Als bezahlt markieren</de>
+							</label>
+							<tooltip>
+								<en>For an invoice whose payment is not here, e.g. since somebody else has paid it</en>
+								<de>Für eine Rechnung, deren Zahlung hier nicht steht, zum Beispiel weil jemand anderes sie bezahlt hat</de>
+							</tooltip>
+							<executability>
+								<visible-if expr="$paymentState['state'] == 'open' or $paymentState['state'] == 'partlyPaid' or $paymentState['state'] == 'directDebit'"/>
+								<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), if($document == null or canWrite($document), null, #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de)))"/>
+							</executability>
+							<with-transaction>
+								<commitMessage>
+									<en>Marked an invoice as paid.</en>
+									<de>Rechnung als bezahlt markiert.</de>
+								</commitMessage>
+								<execute-script function="scriniariusMarkInvoicePaid($document, true)"/>
+							</with-transaction>
+						</generic-command>
+						<generic-command
+							clique="more"
+							image="css:bi bi-arrow-counterclockwise"
+							inputs="document, editing"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Not paid after all</en>
+								<de>Doch nicht bezahlt</de>
+							</label>
+							<tooltip>
+								<en>Take back that the invoice was marked as paid or its rest waived</en>
+								<de>Zurücknehmen, dass die Rechnung als bezahlt markiert oder ihr Rest erlassen wurde</de>
+							</tooltip>
+							<executability>
+								<visible-if expr="$document != null and ($document.get(`scriniarius:Document#markedPaid`) == true or $document.get(`scriniarius:Document#waived`) != null)"/>
+								<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), if($document == null or canWrite($document), null, #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de)))"/>
+							</executability>
+							<with-transaction>
+								<commitMessage>
+									<en>Took back that an invoice is paid.</en>
+									<de>Zurückgenommen, dass eine Rechnung bezahlt ist.</de>
+								</commitMessage>
+								<execute-script function="scriniariusMarkInvoicePaid($document, false)"/>
+							</with-transaction>
+						</generic-command>
+						<generic-command
+							clique="more"
+							image="css:bi bi-file-earmark-text"
+							inputs="document"
+							observed-types="scriniarius:Document, scriniarius:Dossier, scriniarius:Contract"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Create contract from this document</en>
+								<de>Vertrag aus diesem Dokument anlegen</de>
+							</label>
+							<tooltip>
+								<en>Create a contract with what the document says about it, and put the document into its dossier</en>
+								<de>Einen Vertrag mit dem anlegen, was das Dokument über ihn sagt, und das Dokument in seine Akte legen</de>
+							</tooltip>
+							<executability>
+								<null-input-disabled/>
+								<disabled-if expr="scriniariusDocumentContractRefusal($document)"/>
+							</executability>
+							<execute-script function="$document.get(`scriniarius:Document#area`)">
+								<with-result>
+									<open-dialog
+										bind-input-to="area"
+										close-on-backdrop="false"
+										dialog-view="scriniarius/create-contract.view.xml"
+									>
+										<bind
+											channel="document"
+											to="document"
+										/>
+									</open-dialog>
+								</with-result>
+							</execute-script>
+						</generic-command>
+						<generic-command
+							clique="more"
 							image="css:bi bi-trash"
 							inputs="document"
 							placement="TOOLBAR"
@@ -470,6 +662,8 @@
 							<executability>
 								<null-input-disabled/>
 							</executability>
+							<!-- Restoring brings the document back, but not what its payments were assigned to. -->
+							<confirm expr="if(scriniariusPaymentsGoing($document) == null, null, scriniariusDeleteQuestion($document))"/>
 							<delete-object/>
 							<write-channel
 								clear="true"
@@ -514,6 +708,18 @@
 							</with-transaction>
 						</on-dismiss>
 					</alert>
+					<view-ref view="scriniarius/parser-progress.view.xml">
+						<bind
+							channel="document"
+							to="document"
+						/>
+					</view-ref>
+					<view-ref view="scriniarius/bank-document-reason.view.xml">
+						<bind
+							channel="document"
+							to="document"
+						/>
+					</view-ref>
 					<form
 						editMode="editing"
 						input="document"
@@ -526,10 +732,93 @@
 						<field attribute="period"/>
 						<field attribute="recipient"/>
 						<field attribute="documentDate"/>
+						<!-- After what each document has. -->
+						<view-ref view="scriniarius/bank-document.view.xml">
+							<bind
+								channel="document"
+								to="document"
+							/>
+						</view-ref>
 						<field attribute="amount"/>
 						<field attribute="currency"/>
+						<field attribute="credit"/>
+						<field attribute="invoiceTotal"/>
+						<field attribute="invoiceNumber"/>
 						<field attribute="dueDate"/>
+						<field attribute="paymentMethod"/>
+						<field attribute="discountPercent"/>
+						<field attribute="discountUntil"/>
 						<field attribute="invoiceNote"/>
+						<!-- Computed from the payments, whose changes the attribute of the document would not show. -->
+						<visible-if
+							expr="$paidText != null"
+							input="paidText"
+						>
+							<value-input
+								readonly="true"
+								type="tl.core:String"
+								value="paidText"
+							>
+								<label>
+									<en>Paid</en>
+									<de>Bezahlt</de>
+								</label>
+							</value-input>
+						</visible-if>
+						<visible-if
+							expr="$refundText != null"
+							input="refundText"
+						>
+							<value-input
+								readonly="true"
+								type="tl.core:String"
+								value="refundText"
+							>
+								<label>
+									<en>Refund</en>
+									<de>Erstattung</de>
+								</label>
+							</value-input>
+						</visible-if>
+						<visible-if
+							expr="$advances != null"
+							input="advances"
+						>
+							<text input="advances"/>
+						</visible-if>
+						<!-- The payments this document is the invoice of, as links. -->
+						<visible-if
+							expr="$paidFor == 'credit'"
+							input="paidFor"
+						>
+							<value-input
+								multiple="true"
+								readonly="true"
+								type="scriniarius:Payment"
+								value="payments"
+							>
+								<label>
+									<en>Refunded by</en>
+									<de>Erstattet durch</de>
+								</label>
+							</value-input>
+						</visible-if>
+						<visible-if
+							expr="$paidFor == 'invoice'"
+							input="paidFor"
+						>
+							<value-input
+								multiple="true"
+								readonly="true"
+								type="scriniarius:Payment"
+								value="payments"
+							>
+								<label>
+									<en>Paid by</en>
+									<de>Bezahlt durch</de>
+								</label>
+							</value-input>
+						</visible-if>
 						<field attribute="cancellationDate"/>
 						<field attribute="expiryDate"/>
 						<field attribute="keepUntil"/>
@@ -552,6 +841,31 @@
 						<field attribute="numbers"/>
 						<field attribute="persons"/>
 						<field attribute="duplicateOf"/>
+						<!-- A group of its own at the end: what follows a group looks like a part of it. -->
+						<visible-if
+							expr="$hasContract"
+							input="hasContract"
+						>
+							<group border="subtle">
+								<label>
+									<en>Contract</en>
+									<de>Vertrag</de>
+								</label>
+								<field attribute="contractNumber"/>
+								<field attribute="regularAmount"/>
+								<field attribute="paymentInterval"/>
+								<field attribute="validFrom"/>
+								<field attribute="contractEnd"/>
+								<field attribute="loanInterest"/>
+								<field attribute="remainingDebt"/>
+								<visible-if
+									expr="$loanText != null"
+									input="loanText"
+								>
+									<text input="loanText"/>
+								</visible-if>
+							</group>
+						</visible-if>
 						<group
 							border="subtle"
 							collapsed="true"

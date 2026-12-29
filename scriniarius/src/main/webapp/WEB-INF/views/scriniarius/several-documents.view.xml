@@ -181,7 +181,7 @@
 						/>
 					</then>
 				</if>
-				<confirm expr="{ effect = scriniariusDeleteEffect($documents); #('Documents that are deleted: {0}\nThey are deleted with their files, in all dossiers. You find them under &quot;Deleted documents&quot; then.'@en, 'Dokumente, die gelöscht werden: {0}\nSie werden samt Dateien gelöscht, aus allen Akten. Sie finden sie dann unter „Gelöschte Dokumente“.'@de).fill($effect['number']).localize() + if($effect['message'] == null, '', '\n' + $effect['message']); }"/>
+				<confirm expr="{ effect = scriniariusDeleteEffect($documents); #('Documents that are deleted: {0}\nThey are deleted with their files, in all dossiers. You find them under &quot;Deleted documents&quot; then.'@en, 'Dokumente, die gelöscht werden: {0}\nSie werden samt Dateien gelöscht, aus allen Akten. Sie finden sie dann unter „Gelöschte Dokumente“.'@de).fill($effect['number']).localize() + { payments = scriniariusPaymentsGoing($effect['documents']); if($payments == null, '', '\n' + $payments); } + if($effect['message'] == null, '', '\n' + $effect['message']); }"/>
 				<with-transaction>
 					<commitMessage>
 						<en>Deleted documents.</en>

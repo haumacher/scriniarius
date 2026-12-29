@@ -45,6 +45,7 @@ import com.top_logic.util.Resources;
 import com.top_logic.util.error.TopLogicException;
 import com.top_logic.util.model.ModelService;
 
+import de.haumacher.scriniarius.account.BankImport;
 import de.haumacher.scriniarius.filing.DocumentQueries;
 
 /**
@@ -57,6 +58,11 @@ import de.haumacher.scriniarius.filing.DocumentQueries;
  * </p>
  *
  * <p>
+ * What a document of a bank states is not reverted, but booked again: other documents may have stated the same bookings
+ * meanwhile. What was assigned by hand to the payments that went with it does not come back.
+ * </p>
+ *
+ * <p>
  * What has happened to the archive since is left as it is: a reference to something that is gone stays empty, and a value
  * somebody has set meanwhile stays.
  * </p>
@@ -66,7 +72,15 @@ class Restoring {
 	/** What belongs to the archive of an area. */
 	private static final Set<String> RESTORABLE =
 		Set.of("scriniarius:Document", "scriniarius:DocumentNumber", "scriniarius:DocumentValue", "scriniarius:Dossier",
-			"scriniarius:Mark", "scriniarius:Correspondent", "scriniarius:Tag");
+			"scriniarius:Account", "scriniarius:Contract", "scriniarius:ContractStep", "scriniarius:Portfolio", "scriniarius:ParserRequest", "scriniarius:Mark", "scriniarius:Correspondent", "scriniarius:Tag");
+
+	/** What is stored about the content of a document of a bank. */
+	private static final Set<String> STATED =
+		Set.of("scriniarius:BankDocument", "scriniarius:UndecidedLine", "scriniarius:StatedPosition", "scriniarius:PostingSource");
+
+	private static final String PAYMENT = "scriniarius:Payment";
+
+	private static final String POSTING = "scriniarius:Posting";
 
 	private static final String DOSSIERS = "dossiers";
 
@@ -167,6 +181,9 @@ class Restoring {
 				if (WrapperHistoryUtils.getCurrent(object) != null) {
 					_entries.add(creation);
 				}
+			} else if (isBooking(part)) {
+				// The document is booked again.
+				continue;
 			} else if (part instanceof Deletion deletion && isRestorable(object)) {
 				TLObject area = WrapperHistoryUtils.getCurrent(areaOf(object));
 				// An area that was deleted meanwhile has taken along what was deleted in it.
@@ -277,6 +294,31 @@ class Restoring {
 		return WrapperHistoryUtils.getCurrent(definition) == null ? definition : null;
 	}
 
+	/** Whether the change follows from the bookings of a document of a bank. */
+	private boolean isBooking(Change change) {
+		TLObject object = change.getObject();
+		if (STATED.contains(TLModelUtil.qualifiedName(object.tType()))) {
+			return true;
+		}
+		TLObject payment = isOfType(object, POSTING) ? object.tContainer() : object;
+		// The interest of a loan is booked again by itself, also if it was from another statement meanwhile.
+		if (payment != null && isOfType(payment, PAYMENT) && BankImport.isLoanInterest(payment)) {
+			return true;
+		}
+		if (change instanceof Deletion) {
+			return payment != null && isOfType(payment, PAYMENT)
+				&& (_deleted.contains(identity(payment)) ? BankImport.wentWith(payment, this::isDeleted)
+					: payment != object && BankImport.wentOutOf(payment, object, this::isDeleted));
+		}
+		return change instanceof Update update && (isOfType(object, POSTING) || isOfType(object, PAYMENT))
+			&& update.getModifications().stream().map(Modification::getPart)
+				.allMatch(part -> part.isDerived() || BankImport.isStated(part.getName()) || BankImport.isOfSettlement(update.getOldObject(), part.getName()));
+	}
+
+	private boolean isDeleted(TLObject object) {
+		return _deleted.contains(identity(object));
+	}
+
 	private static boolean isRestorable(TLObject object) {
 		return RESTORABLE.contains(TLModelUtil.qualifiedName(object.tType()));
 	}
@@ -377,6 +419,9 @@ class Restoring {
 		} else if (isInState(document, "filed") && ((Collection<?>) document.tValueByName(DOSSIERS)).isEmpty()) {
 			document.tUpdateByName(FILING_STATE, state("unmatched"));
 		}
+		if (before.tValueByName("bankDocument") != null) {
+			BankImport.run(document);
+		}
 	}
 
 	private static boolean isInState(TLObject document, String name) {
@@ -394,7 +439,10 @@ class Restoring {
 
 	/** The area of the object, or of what it is a part of. */
 	private static TLObject areaOf(TLObject object) {
-		TLObject owner = object.tType().getPart(DeletedDocuments.AREA) == null ? object.tContainer() : object;
+		TLObject owner = object;
+		while (owner != null && owner.tType().getPart(DeletedDocuments.AREA) == null) {
+			owner = owner.tContainer();
+		}
 		return owner == null ? null : (TLObject) owner.tValueByName(DeletedDocuments.AREA);
 	}
 

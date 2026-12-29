@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	Open items: what a person has to decide, on one page for each area (open-items.view.xml).
+
+	An open item is not stored. It is the object whose state makes it open: a payment that is not assigned completely, a line
+	of a statement that may be booked already, a statement that is not booked, a document no parser can read, a contract that was paid with
+	another amount than it expects or that a letter says something new about, a letter about a contract that is not entered, a
+	bill that deducts other advance payments than were paid. It goes when that state changes, on whatever page or by whatever tool. The kinds are listed in one place, with the query that finds
+	them and what the list shows of them: de.haumacher.scriniarius.account.OpenItemKind. scriniariusOpenItems and
+	scriniariusOpenItemCount (OpenItemFunctions, there) read them. The answers are the functions that change this state
+	anyway; only those that leave no other trace are here.
+
+	A statement that waits for its account is no open item: it is in the inbox. A missing statement is a red line of the
+	account. Documents about securities are none either, as nothing of them is booked yet.
+
+	That no parser can read a document is stored when it is read (Document#parserState). A document that was read before
+	there were open items has no such state, and is asked for only if it is read again or gets another file.
+-->
+<application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<services>
+		<config service-class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
+			<instance class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
+				<scripts>
+					<configured-script name="scriniariusAskForParser">
+						<label>
+							<en>Note that no parser can read a document</en>
+							<de>Vermerken, dass kein Parser ein Dokument lesen kann</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>What follows for a document that was read and that no parser fits. If it is of a sort that parsers read (<code>scriniariusNeedsParser</code>), it becomes an open item of its area, also if somebody has decided before that it needs none: it was read again, or has another file. Any other document is none.</p>]]></en>
+							<de><![CDATA[<p>Was für ein Dokument folgt, das gelesen ist und zu dem kein Parser passt. Gehört es zu denen, die Parser lesen (<code>scriniariusNeedsParser</code>), wird es ein offener Punkt seines Bereichs, auch wenn schon jemand entschieden hat, dass es keinen braucht: Es wurde erneut gelesen oder hat eine andere Datei. Jedes andere Dokument ist keiner.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[$document.set(`scriniarius:Document#parserState`, if(scriniariusNeedsParser($document), `scriniarius:ParserState#missing`, null))]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusNoParser">
+						<label>
+							<en>Decide that a document needs no parser</en>
+							<de>Entscheiden, dass ein Dokument keinen Parser braucht</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Settles the open item of a document that no parser can read (<code>"noParser"</code> of <code>scriniariusOpenItems</code>): no parser is to be written for it, and one that is being written is given up. The document stays as it is. It is asked again when the document is read again or gets another file.</p>]]></en>
+							<de><![CDATA[<p>Erledigt den offenen Punkt eines Dokuments, das kein Parser lesen kann (<code>"noParser"</code> von <code>scriniariusOpenItems</code>): Für es soll kein Parser geschrieben werden, und einer, der gerade entsteht, wird verworfen. Das Dokument bleibt, wie es ist. Gefragt wird erneut, wenn es noch einmal gelesen wird oder eine andere Datei bekommt.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  if(!canWrite($document), throw(#('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de)));
+  if($document.get(`scriniarius:Document#parserState`) != `scriniarius:ParserState#missing`,
+    throw(#('It is not asked whether the document needs a parser.'@en, 'Ob das Dokument einen Parser braucht, ist nicht gefragt.'@de)));
+  scriniariusWithdrawParser($document);
+  $document.set(`scriniarius:Document#parserState`, `scriniarius:ParserState#declined`);
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusStillOpen">
+						<label>
+							<en>What is selected after an answer</en>
+							<de>Was nach einer Antwort ausgewählt ist</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>What a list has selected after it has changed: what was selected and is still listed. If nothing of that is left, it is the entry that came after it in the former order, otherwise the one before it. Nothing is selected if nothing was, or if no entry of the former list is left.</p>]]></en>
+							<de><![CDATA[<p>Was in einer Liste ausgewählt ist, nachdem sie sich geändert hat: was ausgewählt war und noch in der Liste steht. Ist davon nichts mehr da, ist es der Eintrag, der in der bisherigen Reihenfolge danach kam, sonst der davor. Nichts ist ausgewählt, wenn nichts ausgewählt war oder von der bisherigen Liste kein Eintrag mehr da ist.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="selection"
+								mandatory="true"
+							>
+								<description>
+									<en>What was selected: one entry or several.</en>
+									<de>Was ausgewählt war: ein Eintrag oder mehrere.</de>
+								</description>
+							</parameter>
+							<parameter name="former"
+								mandatory="true"
+							>
+								<description>
+									<en>The former list, in the order it was shown in.</en>
+									<de>Die bisherige Liste in der Reihenfolge, in der sie zu sehen war.</de>
+								</description>
+							</parameter>
+							<parameter name="rows"
+								mandatory="true"
+							>
+								<description>
+									<en>The entries of the list now.</en>
+									<de>Die Einträge der Liste jetzt.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  listed = $rows.toSet();
+  left = $selection.filter(row -> $listed.containsElement($row));
+  switch {
+    $selection.isEmpty(): null;
+    $left.size() == $selection.size(): $selection;
+    $left.size() == 1: $left.singleElement();
+    !$left.isEmpty(): $left.toSet();
+    default: {
+      chosen = $selection.toSet();
+      /* The place of the last one that was selected. */
+      place = $former.filter(row -> $chosen.containsElement($row)).map(row -> $former.elementIndex($row)).max();
+      if($place == null, null, {
+        after = $former.subList($place + 1).filter(row -> $listed.containsElement($row)).firstElement();
+        if($after != null, $after, $former.subList(0, $place).filter(row -> $listed.containsElement($row)).lastElement());
+      });
+    };
+  };
+}]]></implementation>
+					</configured-script>
+				</scripts>
+			</instance>
+		</config>
+	</services>
+</application>

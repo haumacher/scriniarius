@@ -56,6 +56,10 @@ public class TestKindValuesMigration extends BasicTestCase {
 	/** The kinds get the values of a new installation. No document changes, and a repetition changes nothing. */
 	public void testFormerDatabase() throws Exception {
 		FilingFixture.documents(List.of(Map.of("title", "Kept")));
+		// A later migration has made it an attribute, see TestInvoicePayments.
+		FilingFixture.change(FilingFixture.root(), "all(`scriniarius:Kind`).delete()");
+		FilingFixture.formerKinds();
+		HistoryUtils.updateSessionRevision();
 		inFormer(connection -> {
 			List<String> values = values(connection);
 			assertEquals("Name and explanation in two languages.", 19 * 4, values.size());

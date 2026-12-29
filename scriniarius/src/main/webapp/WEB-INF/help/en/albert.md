@@ -14,6 +14,7 @@ Write as you would to a person and press Enter:
 
 - "When can I cancel this?" with a contract selected
 - "What did we pay for electricity last year?"
+- "Which invoices are not paid yet?"
 - "Which insurance policies expire next year?"
 
 Albert is told what you have open: the selected document, or else the selected dossier, correspondent, tag or scanner. If
@@ -32,8 +33,8 @@ Albert sees what you have access to, in all your areas, and nothing else. What y
 
 ## What Albert changes
 
-Albert can also change something for you, for example "Put these three invoices into the dossier Taxes / 2026". It shows you what
-it is about to do and waits for your consent, as long as the switch *Auto-approve* below the text is off.
+Albert can also change something for you, for example "Put these three invoices into the dossier Taxes / 2026" or
+"I paid this invoice in cash". It shows you what it is about to do and waits for your consent, as long as the switch *Auto-approve* below the text is off.
 
 ## Writing a letter
 

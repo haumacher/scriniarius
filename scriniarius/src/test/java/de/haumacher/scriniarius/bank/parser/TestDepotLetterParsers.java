@@ -1,0 +1,267 @@
+/*
+ * Copyright (c) 2026 Bernhard Haumacher
+ */
+package de.haumacher.scriniarius.bank.parser;
+
+import static de.haumacher.scriniarius.bank.parser.ArtificialDepotLetters.*;
+import static de.haumacher.scriniarius.bank.parser.ParserTests.*;
+
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import junit.framework.Test;
+
+import test.com.top_logic.basic.BasicTestCase;
+
+import de.haumacher.scriniarius.bank.parser.DocumentParseException.Reason;
+import de.haumacher.scriniarius.bank.parser.result.AccountRef;
+import de.haumacher.scriniarius.bank.parser.result.ParseResult;
+import de.haumacher.scriniarius.bank.parser.result.ProposedPosting;
+import de.haumacher.scriniarius.bank.parser.result.ProposedSnapshotPosition;
+import de.haumacher.scriniarius.bank.parser.result.ProposedTransaction;
+
+/**
+ * Test of the parser scripts for the documents of a depot that are no settlement, and of the older
+ * printing of statement and dividend, against {@link ArtificialDepotLetters}.
+ *
+ * <p>
+ * The test evaluates TL-Script and therefore starts the knowledge base and the model service, which
+ * takes some seconds.
+ * </p>
+ */
+@SuppressWarnings("javadoc")
+public class TestDepotLetterParsers extends BasicTestCase {
+
+	private static final String MOVEMENT = "ING:Bestandsveraenderung";
+
+	private static final String ORDER = "ING:Orderstreichung";
+
+	private static final String COSTS = "ING:Kostenaufstellung";
+
+	private static final String VALUATION = "ING:Depotbewertung";
+
+	private static final String STATEMENT = "ING:Jahresdepotauszug";
+
+	private static final String INCOME = "ING:Ertragsabrechnung";
+
+	private static ParseResult parse(String type, byte[] content) throws DocumentParseException {
+		return DocumentParser.getInstance().parse(type, content, VALUATION.equals(type) ? "x.csv" : "x.pdf");
+	}
+
+	private static ProposedPosting posting(ParseResult result) {
+		assertEquals(1, result.transactions().size());
+		ProposedTransaction tx = result.transactions().get(0);
+		assertEquals(1, tx.postings().size());
+		assertTrue(tx.incomplete());
+		return tx.postings().get(0);
+	}
+
+	public void testTransferIn() throws DocumentParseException {
+		ParseResult result = parse(MOVEMENT, transferIn("0001112223", "21,00 Stück", "04.03.2031"));
+		assertPassed(result, "kind of movement is known", "direction", "one security", "ISIN check digit");
+		assertEquals(new AccountRef.Depot(DEPOT), result.account());
+		ProposedPosting posting = posting(result);
+		assertEquals(new AccountRef.DepotPosition(DEPOT, ISIN, "TEST01", "Artificial Tech Fund Inhaber-Anteile"),
+			posting.account());
+		assertNumber("21", posting.amount());
+		assertNumber("0", posting.value());
+		assertEquals("ING:Bestandsveraenderung:0001112223", posting.sourceLineHash());
+		assertEquals("Übertrag Eingang", posting.bankAttributes().get("bookingText"));
+		assertEquals("Mustersammelverwahrung\nEingang aus Depotübertrag", posting.bankAttributes().get("purpose"));
+		assertEquals("0001112223", posting.bankAttributes().get("reference"));
+		assertEquals("Transfer", result.transactions().get(0).kind());
+		assertEquals(LocalDate.of(2031, 3, 4), result.transactions().get(0).executedAt());
+		assertEquals(LocalDate.of(2031, 3, 1), result.fields().get("tradeDate"));
+	}
+
+	public void testExchangeOutAndSplit() throws DocumentParseException {
+		ParseResult out = parse(MOVEMENT, exchangeOut("1", "Stück 33,5", "05.03.2031"));
+		assertEquals(List.of(), out.failedChecks());
+		assertNumber("-33.5", posting(out).amount());
+		assertEquals("Transfer", out.transactions().get(0).kind());
+		assertTrue(((String) posting(out).bankAttributes().get("purpose")).endsWith("Fondsfusion im Verh. 1:0,5 in WKN TEST02"));
+
+		ParseResult split = parse(MOVEMENT,
+			movement("Aktiensplit", "gutgeschrieben", "2", ISIN, "30 Stück", "05.03.2031", "Split im Verhältnis 1:4"));
+		assertEquals(List.of(), split.failedChecks());
+		assertEquals("Split", split.transactions().get(0).kind());
+		assertNumber("30", posting(split).amount());
+	}
+
+	/** What is not understood fails a check instead of being booked. */
+	public void testMovementFailsSafely() throws DocumentParseException {
+		assertFailed(parse(MOVEMENT,
+			movement("Übertrag Eingang", "entnommen", "1", ISIN, "5 Stück", "05.03.2031", "Grund")), "direction");
+		// A write-off is a loss, no transfer.
+		assertFailed(parse(MOVEMENT,
+			movement("Wertlose Ausbuchung", "entnommen", "1", ISIN, "5 Stück", "05.03.2031", "Insolvenz")),
+			"kind of movement is known");
+		assertFailed(parse(MOVEMENT,
+			movement("Übertrag Eingang", "gutgeschrieben", "1", "XX000TEST011", "5 Stück", "05.03.2031", "Grund")),
+			"ISIN check digit");
+	}
+
+	public void testOrderDeleted() throws DocumentParseException {
+		ParseResult result = parse(ORDER, orderLetter("Ihre Order vom 16.02.2031 wurde auftragsgemäß gelöscht."));
+		assertPassed(result, "order was deleted", "ISIN check digit");
+		assertTrue(result.transactions().isEmpty() && result.snapshots().isEmpty());
+		assertEquals(new AccountRef.Depot(DEPOT), result.account());
+		assertEquals("0777888999", result.fields().get("orderNumber"));
+		assertEquals(LocalDate.of(2031, 2, 16), result.fields().get("orderedAt"));
+		assertEquals("Artificial Tech Fund Inhaber-Anteile", result.fields().get("securityName"));
+		assertNumber("60", result.fields().get("quantity"));
+		assertNumber("7.5", result.fields().get("limit"));
+
+		assertFailed(parse(ORDER, orderLetter("Ihre Order vom 16.02.2031 wurde teilweise ausgeführt.")), "order was deleted");
+	}
+
+	public void testCostReport() throws DocumentParseException {
+		ParseResult result = parse(COSTS, costReport("30,00 EUR"));
+		assertPassed(result, "service costs + product costs = total costs", "costs per security add up",
+			"securities = total costs");
+		assertTrue(result.transactions().isEmpty() && result.snapshots().isEmpty());
+		assertEquals(LocalDate.of(2030, 1, 1), result.fields().get("periodFrom"));
+		assertEquals(LocalDate.of(2030, 12, 31), result.fields().get("periodTo"));
+		List<?> securities = (List<?>) result.fields().get("securities");
+		assertEquals(2, securities.size());
+		Map<?, ?> second = (Map<?, ?>) securities.get(1);
+		assertEquals("ARTIFICIAL BALANCED FUND", second.get("name"));
+		assertEquals(OTHER, second.get("isin"));
+		assertNumber("12", second.get("productCosts"));
+		assertNumber("20", second.get("totalCosts"));
+
+		assertEquals(2, parse(COSTS, costReport("31,00 EUR")).failedChecks().size());
+	}
+
+	public void testValuation() throws DocumentParseException {
+		ParseResult result = parse(VALUATION, valuation("1.250,00", WITH_COST, WITHOUT_COST));
+		assertPassed(result, "amounts in EUR", "ISIN check digits", "all lines read", "quantity * price = value", "cost",
+			"gain", "sum of position values = total value");
+		assertEquals(LocalDate.of(2031, 12, 31), result.snapshots().get(0).snapshotDate());
+		assertNumber("1250", result.snapshots().get(0).totalValue());
+		List<ProposedSnapshotPosition> positions = result.snapshots().get(0).positions();
+		assertEquals(2, positions.size());
+		assertNumber("1500", positions.get(0).costValue());
+		assertNumber("1000", positions.get(0).value());
+		assertNumber("2.5", positions.get(1).quantity());
+		assertNull(positions.get(1).costValue());
+
+		// An empty depot.
+		result = parse(VALUATION, valuation("0,00"));
+		assertEquals(List.of(), result.failedChecks());
+		assertEquals(List.of(), result.snapshots().get(0).positions());
+	}
+
+	public void testValuationFailsSafely() throws DocumentParseException {
+		assertFailed(parse(VALUATION, valuation("1.251,00", WITH_COST, WITHOUT_COST)), "sum of position values = total value");
+		assertFailed(parse(VALUATION, valuation("1.000,00", WITH_COST.replace("1.500,00", "1.400,00").replace("-500,00", "-400,00"))),
+			"cost");
+		assertFailed(parse(VALUATION, valuation("1.000,00", WITH_COST.replace("-500,00", "500,00"))), "gain");
+		assertFailed(parse(VALUATION, valuation("1.000,00", WITH_COST, WITHOUT_COST.replace(OTHER, ""))), "all lines read");
+		assertFailed(parse(VALUATION, valuation("1.000,00", WITH_COST.replace("\"1.000,00\";\"EUR\"", "\"1.000,00\";\"USD\""))),
+			"amounts in EUR");
+		// A price in another currency is no error: the value is in EUR, the snapshot has no price.
+		ParseResult foreign = parse(VALUATION, valuation("1.000,00", WITH_COST.replace("\"100,00\";\"EUR\"", "\"117,00\";\"USD\"")));
+		assertEquals(List.of(), foreign.failedChecks());
+		assertNull(foreign.snapshots().get(0).positions().get(0).price());
+	}
+
+	public void testOlderStatement() throws DocumentParseException {
+		ParseResult result = parse(STATEMENT, olderStatement("1,25"));
+		assertEquals(List.of(), result.failedChecks());
+		assertNumber("1400", result.snapshots().get(0).totalValue());
+		List<ProposedSnapshotPosition> positions = result.snapshots().get(0).positions();
+		assertEquals("Artificial Tech Fund Namens-Aktien o.N.", positions.get(0).name());
+		assertNumber("100", positions.get(0).price());
+		// 125 USD at 1,25 USD per EUR.
+		assertNumber("100", positions.get(1).price());
+
+		assertFailed(parse(STATEMENT, olderStatement("1,50")), "quantity * price = value");
+	}
+
+	/** A statement of a shorter period has another title; a date in the title is the one of the statement. */
+	public void testStatementTitles() throws DocumentParseException {
+		for (String title : List.of("Depotauszug", "Quartalsdepotauszug", "Depotauszug per 31.12.2030")) {
+			ParseResult result = parse(STATEMENT, statement(title, "1,25"));
+			assertEquals(title, List.of(), result.failedChecks());
+			assertEquals(title, LocalDate.of(2030, 12, 31), result.snapshots().get(0).snapshotDate());
+			assertEquals(title, 2, result.snapshots().get(0).positions().size());
+		}
+	}
+
+	/** The newer printing has other column headers, a second header line and the kind of custody. */
+	public void testNewerStatement() throws DocumentParseException {
+		ParseResult result = parse(STATEMENT, newerStatement("14.005,55 EUR"));
+		assertEquals(List.of(), result.failedChecks());
+		assertEquals(LocalDate.of(2031, 6, 30), result.snapshots().get(0).snapshotDate());
+		List<ProposedSnapshotPosition> positions = result.snapshots().get(0).positions();
+		assertEquals(2, positions.size());
+		assertEquals("Artificial Tech Fund Inhaber-Anteile", positions.get(0).name());
+		assertNumber("10", positions.get(0).quantity());
+		assertNumber("1100.555", positions.get(0).price());
+		assertNumber("11005.55", positions.get(0).value());
+		assertEquals("Artificial World ETF Inhaber-Anteile", positions.get(1).name());
+		assertEquals(OTHER, positions.get(1).isin());
+		assertNumber("1200", positions.get(1).quantity());
+		assertNumber("3000", positions.get(1).value());
+
+		assertFailed(parse(STATEMENT, newerStatement("14.105,55 EUR")), "sum of position values = total value");
+	}
+
+	/** The next printing nobody has seen yet: column headers and label of the total are unknown. */
+	public void testStatementWithUnknownHeaders() throws DocumentParseException {
+		String[] headers = { "Alpha", "Beta", "Gamma", "Delta", "Epsilon" };
+		ParseResult known = parse(STATEMENT, newerStatement("14.005,55 EUR"));
+		ParseResult unknown = parse(STATEMENT, newerStatement("14.005,55 EUR", "Zusammen", headers));
+		assertEquals(List.of(), unknown.failedChecks());
+		assertEquals(known.snapshots(), unknown.snapshots());
+
+		// Without a number that is the sum of the positions there is no total, and no result.
+		assertFails(Reason.EVALUATION_FAILED, STATEMENT, newerStatement("14.105,55 EUR", "Zusammen", headers), null);
+	}
+
+	public void testOlderDividend() throws DocumentParseException {
+		String iban = ParserFunctions.germanIban("12345678", "1234567890");
+		for (String label : List.of("BLZ:", "Bankleitzahl")) {
+			ParseResult result = parse(INCOME, olderDividend(label));
+			assertEquals(List.of(), result.failedChecks());
+			ProposedTransaction tx = result.transactions().get(0);
+			assertTrue(tx.balanced());
+			assertEquals(new AccountRef.Iban(iban), tx.postings().get(1).account());
+			assertEquals("Dividendengutschrift: Steuerfreie Leistung aus dem steuerlichen Einlagekonto §27 KStG.",
+				tx.postings().get(0).memo());
+		}
+		DocumentParseException ex = assertFails(Reason.EVALUATION_FAILED, INCOME, olderDividend("Code"), "x.pdf");
+		assertTrue(ex.getMessage(), ex.getMessage().contains("the bank code of the settlement account"));
+	}
+
+	/** Each document fits its own script only, among all scripts of the application. */
+	public void testMutualRefusal() throws DocumentParseException {
+		Map<String, byte[]> documents = new LinkedHashMap<>();
+		documents.put(MOVEMENT, transferIn("1", "5 Stück", "05.03.2031"));
+		documents.put(ORDER, orderLetter("Ihre Order vom 16.02.2031 wurde gelöscht."));
+		documents.put(COSTS, costReport("30,00 EUR"));
+		documents.put(VALUATION, valuation("1.000,00", WITH_COST));
+		documents.put(STATEMENT, olderStatement("1,25"));
+		documents.put(INCOME, olderDividend("BLZ"));
+		documents.put("ING:Wertpapierabrechnung", ArtificialBuySettlement.SINGLE_ORDER.toPdf());
+		documents.put("ING:Bestandsdetails", ArtificialHoldings.SINGLE.toPdf());
+		documents.put("ING:Kontoauszug", ArtificialBankStatement.FIRST.toPdf());
+		documents.put("ING:Umsatzanzeige", ArtificialAccountCsv.EXPORT.toBytes());
+		for (String type : documents.keySet()) {
+			for (Map.Entry<String, byte[]> document : documents.entrySet()) {
+				if (type.equals(document.getKey())) {
+					assertNotNull(DocumentParser.getInstance().parse(type, document.getValue(), null));
+				} else {
+					assertFails(Reason.EVALUATION_FAILED, type, document.getValue(), null);
+				}
+			}
+		}
+	}
+
+	public static Test suite() {
+		return ParserTests.suite(TestDepotLetterParsers.class);
+	}
+}

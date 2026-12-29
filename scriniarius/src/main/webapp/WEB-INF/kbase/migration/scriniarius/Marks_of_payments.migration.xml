@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	A payment remembers by what the application has assigned it, and that a person has decided about it. No payment gets a
+	value here: what is assigned to an account by now was assigned by a person.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Marks_of_payments"
+		module="scriniarius"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_27736_Upgrade_layout"
+			module="tl-monitoring"
+		/>
+		<dependency name="Ticket_30712_delete_reindexing"
+			module="tl-layout-view"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-auth-pac4j"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-core"
+		/>
+		<dependency name="Remembered_devices"
+			module="scriniarius-remember"
+		/>
+		<dependency name="Files_taken"
+			module="scriniarius-mail"
+		/>
+		<dependency name="Access_of_scanner"
+			module="scriniarius-sftp"
+		/>
+		<dependency name="Ticket_30367_remove_agent_access_tokens"
+			module="tl-layout-view-agent"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-a2a"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-mcp-server"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-views"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-passkey"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-selfservice"
+		/>
+		<dependency name="Written_parsers"
+			module="scriniarius"
+		/>
+	</dependencies>
+	<processors>
+		<create-property name="scriniarius:Payment#assignedBecause"
+			type="tl.core:String"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Payment#decided"
+			type="tl.core:Boolean"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<add-annotations name="scriniarius:Payment#payee">
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+				</change-handlers>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:Payment#purpose">
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+				</change-handlers>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:Dossier#parent">
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.MarkKeeper"/>
+				</change-handlers>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:Dossier#marks">
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.MarkKeeper"/>
+				</change-handlers>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:Mark#number">
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.MarkKeeper"/>
+				</change-handlers>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:Mark#correspondent">
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.MarkKeeper"/>
+				</change-handlers>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:Correspondent#name">
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.area.OtherNames"/>
+					<handler class="de.haumacher.scriniarius.account.MarkKeeper"/>
+				</change-handlers>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:Correspondent#otherNames">
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.area.OtherNames"/>
+					<handler class="de.haumacher.scriniarius.account.MarkKeeper"/>
+				</change-handlers>
+			</annotations>
+		</add-annotations>
+		<reorder-part name="scriniarius:Payment#assignedBecause"
+			before="fromDocument"
+		/>
+		<reorder-part name="scriniarius:Payment#decided"
+			before="fromDocument"
+		/>
+	</processors>
+</migration>

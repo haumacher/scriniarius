@@ -1,0 +1,250 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The open items in the "rows" channel, on a phone as entries. What a row shows is in "index", see open-items.view.xml. If
+	there is more than one of the "kinds", the list can be narrowed to one of them ("kind").
+-->
+<view>
+	<channels>
+		<channel name="kinds"/>
+		<channel name="kind"/>
+		<channel name="rows"/>
+		<channel name="index"/>
+		<channel name="selection"/>
+		<channel name="displayed"/>
+		<derived-channel name="mixed"
+			expr="$kinds.size() > 1"
+			inputs="kinds"
+		/>
+		<!-- Amounts of one currency need not name it. -->
+		<derived-channel name="currencies"
+			expr="$rows.map(row -> $index[$row]['currency']).filter(currency -> $currency != null).toSet().size() > 1"
+			inputs="rows, index"
+		/>
+		<!-- The rows with the search text of a phone. -->
+		<channel name="search"/>
+		<derived-channel name="found"
+			inputs="rows, index, search"
+		>
+			<expr><![CDATA[if($search.isEmpty(), $rows, {
+	text = $search.toLowerCase();
+	$rows.filter(row -> {
+		item = $index[$row];
+		[$item['text'], $item['details'], $item['what'], if($item['account'] == null, null, label($item['account']))]
+			.filter(t -> !$t.isEmpty()).join(" ").toLowerCase().stringContains($text);
+	});
+})]]></expr>
+		</derived-channel>
+		<derived-channel name="more"
+			expr="$found.size() > 200"
+			inputs="found"
+		/>
+	</channels>
+	<panel
+		fill="true"
+		maximizable="true"
+		minimizable="true"
+	>
+		<title>
+			<en>Open items</en>
+			<de>Offene Punkte</de>
+		</title>
+		<stack gap="compact">
+			<visible-if
+				expr="$mixed"
+				input="mixed"
+			>
+				<inset inset-size="compact">
+					<value-input
+						clearable="true"
+						label-position="hide-label"
+						type="tl.core:String"
+						value="kind"
+					>
+						<label>
+							<en>Kind</en>
+							<de>Art</de>
+						</label>
+						<placeholder>
+							<en>All kinds</en>
+							<de>Alle Arten</de>
+						</placeholder>
+						<inputs>
+							<input channel="kinds"/>
+						</inputs>
+						<options>$kinds</options>
+						<input-control class="com.top_logic.layout.view.form.SelectControlProvider"
+							option-labels="key -> scriniariusOpenItemLabel($key)"
+						/>
+					</value-input>
+				</inset>
+			</visible-if>
+			<display-switch>
+				<regular>
+					<table
+						displayed-rows="displayed"
+						filter-bar="true"
+						inputs="rows, index"
+						selection="selection"
+						selection-mode="multi"
+					>
+						<columns>
+							<computed-column name="date"
+								inputs="index"
+								type="tl.core:Date"
+								width="108"
+							>
+								<label>
+									<en>Date</en>
+									<de>Datum</de>
+								</label>
+								<value>$index[$row]['date']</value>
+							</computed-column>
+							<computed-column name="text"
+								inputs="index"
+								type="tl.core:String"
+								width="190"
+							>
+								<label>
+									<en>Who or what</en>
+									<de>Wer oder was</de>
+								</label>
+								<value>$index[$row]['text']</value>
+							</computed-column>
+							<computed-column name="amount"
+								inputs="index"
+								type="tl.core:Double"
+								width="96"
+							>
+								<label>
+									<en>Amount</en>
+									<de>Betrag</de>
+								</label>
+								<value>$index[$row]['amount']</value>
+								<annotations>
+									<format>
+										<decimal pattern="#,##0.00"/>
+									</format>
+								</annotations>
+							</computed-column>
+							<computed-column name="currency"
+								exists-if="$currencies"
+								inputs="index, currencies"
+								type="tl.core:String"
+								width="86"
+							>
+								<label>
+									<en>Currency</en>
+									<de>Währung</de>
+								</label>
+								<value>$index[$row]['currency']</value>
+							</computed-column>
+							<computed-column name="what"
+								exists-if="$mixed"
+								inputs="index, mixed"
+								type="tl.core:String"
+								width="170"
+							>
+								<label>
+									<en>What</en>
+									<de>Was</de>
+								</label>
+								<value>$index[$row]['what']</value>
+							</computed-column>
+							<computed-column name="account"
+								inputs="index"
+								type="scriniarius:Account"
+								width="150"
+							>
+								<label>
+									<en>Account</en>
+									<de>Konto</de>
+								</label>
+								<value>$index[$row]['account']</value>
+							</computed-column>
+							<!-- The last one gets the room that is left. -->
+							<computed-column name="details"
+								inputs="index"
+								type="tl.core:String"
+								width="260"
+							>
+								<label>
+									<en>Purpose or reason</en>
+									<de>Verwendungszweck oder Grund</de>
+								</label>
+								<value>$index[$row]['details']</value>
+							</computed-column>
+						</columns>
+						<rows>$rows</rows>
+					</table>
+				</regular>
+				<compact>
+					<stack gap="compact">
+						<inset inset-size="compact">
+							<value-input
+								clearable="true"
+								label-position="hide-label"
+								type="tl.core:String"
+								value="search"
+							>
+								<label>
+									<en>Search</en>
+									<de>Suche</de>
+								</label>
+								<placeholder>
+									<en>Search</en>
+									<de>Suche</de>
+								</placeholder>
+							</value-input>
+						</inset>
+						<visible-if
+							expr="$more"
+							input="more"
+						>
+							<inset inset-size="compact">
+								<text tone="helper">
+									<label>
+										<en>Only the newest 200 items are shown.</en>
+										<de>Nur die neuesten 200 Punkte werden angezeigt.</de>
+									</label>
+								</text>
+							</inset>
+						</visible-if>
+						<panel fill="true">
+							<object-list
+								element-channel="item"
+								gap="compact"
+								inputs="found, index"
+								items="$found.subList(0, min($found.size(), 200))"
+							>
+								<item>
+									<view-ref view="scriniarius/open-item-entry.view.xml">
+										<bind
+											channel="item"
+											to="item"
+										/>
+										<bind
+											channel="index"
+											to="index"
+										/>
+									</view-ref>
+								</item>
+								<empty-text>
+									<en>No items.</en>
+									<de>Keine Punkte.</de>
+								</empty-text>
+								<on-activate class="com.top_logic.layout.view.command.GenericViewCommand">
+									<label>
+										<en>Open</en>
+										<de>Öffnen</de>
+									</label>
+									<write-channel name="selection"/>
+								</on-activate>
+							</object-list>
+						</panel>
+					</stack>
+				</compact>
+			</display-switch>
+		</stack>
+	</panel>
+</view>

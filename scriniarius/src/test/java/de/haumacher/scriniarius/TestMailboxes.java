@@ -246,6 +246,13 @@ public class TestMailboxes extends BasicTestCase {
 		}
 	}
 
+	/** A statement of a bank that comes this way is read by its parser. */
+	public void testStatement() throws Exception {
+		append(FOLDER, mail("Statement", file("application/pdf", BankSamples.someStatement(), "statement.pdf")));
+		awaitChecked(create("Statements", _port, FOLDER, _home));
+		BankSamples.assertStatementRead();
+	}
+
 	/** Two folders of one mailbox go to two areas, and only the members see the documents. */
 	public void testTwoFolders() throws Exception {
 		String second = "Firma";

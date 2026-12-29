@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The line of a statement in the "line" channel that fits several payments, beside these payments: the user says which one
+	it is, or that it is none of them and is booked as a payment of its own.
+-->
+<view>
+	<channels>
+		<channel name="line"/>
+		<derived-channel name="document"
+			expr="if($line == null, null, $line.container().container())"
+			inputs="line"
+		/>
+		<!-- Whether it is the settlement of a security that waits for its money (Settlements), and no line of a statement. -->
+		<derived-channel name="isSettlement"
+			expr="$line.get(`scriniarius:UndecidedLine#rowKey`).stringStartsWith('money ')"
+			inputs="line"
+		/>
+		<!-- A posting is part of a payment. One the user may not see is left out. -->
+		<derived-channel name="candidates"
+			expr="if($line == null, [], $line.get(`scriniarius:UndecidedLine#candidates`).toList())"
+			inputs="line"
+			observed-types="scriniarius:UndecidedLine, scriniarius:Posting, scriniarius:Payment"
+		/>
+	</channels>
+	<panel
+		fill="true"
+		maximizable="true"
+		minimizable="true"
+		with-inset="true"
+	>
+		<title>
+			<en>Which payment is it?</en>
+			<de>Welche Zahlung ist es?</de>
+		</title>
+		<commands>
+			<generic-command
+				image="css:bi bi-plus-lg"
+				inputs="line, document"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>None of these</en>
+					<de>Keine davon</de>
+				</label>
+				<tooltip>
+					<en>It is a payment of its own; the money of a settlement is still missing then</en>
+					<de>Es ist eine eigene Zahlung; das Geld einer Abrechnung fehlt dann noch</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$line != null"/>
+					<disabled-if expr="if(canWrite($document), null, #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de))"/>
+				</executability>
+				<with-transaction>
+					<commitMessage>
+						<en>Booked a line of a statement as a payment of its own.</en>
+						<de>Zeile eines Auszugs als eigene Zahlung gebucht.</de>
+					</commitMessage>
+					<execute-script function="scriniariusOtherBooking($line)"/>
+				</with-transaction>
+			</generic-command>
+		</commands>
+		<stack gap="default">
+			<switch input="isSettlement">
+				<case test="$isSettlement == true">
+					<text>
+						<label>
+							<en>One of these payments may be the money of this settlement. Which one is it?</en>
+							<de>Eine dieser Zahlungen kann das Geld zu dieser Abrechnung sein. Welche ist es?</de>
+						</label>
+					</text>
+				</case>
+				<default>
+					<text>
+						<label>
+							<en>The document states something that may be one of these payments. Is it the same?</en>
+							<de>Das Dokument nennt etwas, das eine dieser Zahlungen sein kann. Ist es dieselbe?</de>
+						</label>
+					</text>
+				</default>
+			</switch>
+			<columns breakpoint="36rem">
+				<column>
+					<panel
+						appearance="card"
+						with-inset="true"
+					>
+						<title>
+							<en>In the document</en>
+							<de>Im Dokument</de>
+						</title>
+						<form
+							input="line"
+							mode-switch="false"
+						>
+							<field attribute="date"/>
+							<field attribute="amount"/>
+							<field attribute="counterparty"/>
+							<field attribute="purpose"/>
+							<value-input
+								readonly="true"
+								type="scriniarius:Document"
+								value="document"
+							>
+								<label>
+									<en>Stated in</en>
+									<de>Angegeben in</de>
+								</label>
+							</value-input>
+						</form>
+					</panel>
+				</column>
+				<column>
+					<object-list
+						element-channel="posting"
+						gap="default"
+						inputs="candidates"
+						items="$candidates"
+					>
+						<item>
+							<view-ref view="scriniarius/undecided-candidate.view.xml">
+								<bind
+									channel="posting"
+									to="posting"
+								/>
+								<bind
+									channel="line"
+									to="line"
+								/>
+							</view-ref>
+						</item>
+					</object-list>
+				</column>
+			</columns>
+		</stack>
+	</panel>
+</view>

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- An open item of the list on a phone: whom or what it is about, the day and more about it, and what is to be decided. -->
+<view>
+	<channels>
+		<channel name="item"/>
+		<!-- The items of the page by their object, see open-items.view.xml. -->
+		<channel name="index"/>
+		<derived-channel name="entry"
+			expr="$index[$item]"
+			inputs="index, item"
+		/>
+		<derived-channel name="title"
+			expr="$entry['text']"
+			inputs="entry"
+		/>
+		<derived-channel name="details"
+			expr="if($entry == null, null, [label($entry['date']), $entry['details']].filter(text -> !$text.isEmpty()).join(' · '))"
+			inputs="entry"
+		/>
+		<derived-channel name="what"
+			expr="if($entry == null, null, [$entry['what'], if($entry['account'] == null, null, label($entry['account']))].filter(text -> !$text.isEmpty()).join(' · '))"
+			inputs="entry"
+		/>
+		<derived-channel name="amount"
+			expr="scriniariusMoney($entry['amount'], $entry['currency'])"
+			inputs="entry"
+		/>
+	</channels>
+	<inset inset-size="compact">
+		<stack
+			direction="row"
+			gap="default"
+			justify="space-between"
+		>
+			<stack gap="compact">
+				<text input="title"/>
+				<text
+					input="details"
+					tone="helper"
+				/>
+				<text
+					input="what"
+					tone="helper"
+				/>
+			</stack>
+			<text
+				input="amount"
+				tone="secondary"
+				variant="label"
+			/>
+		</stack>
+	</inset>
+</view>

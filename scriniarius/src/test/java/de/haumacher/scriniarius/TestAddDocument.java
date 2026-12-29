@@ -62,6 +62,12 @@ public class TestAddDocument extends BasicTestCase {
 		assertEquals(List.of("application/pdf"), documents("binaryContentType($d.get(`scriniarius:Document#file`))"));
 	}
 
+	/** A statement of a bank that comes this way is read by its parser. */
+	public void testStatement() throws Exception {
+		add(Map.of("file", file("statement.pdf", BankSamples.someStatement())));
+		BankSamples.assertStatementRead();
+	}
+
 	/** In a given dossier the document stays, in the area of that dossier. */
 	public void testAddToDossier() throws Exception {
 		TLObject other = FilingFixture.area("Other");

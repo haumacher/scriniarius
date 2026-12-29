@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	Parsers written by the language model: that somebody has asked for one is stored at the document, the parser itself is an
+	object of its own. No existing object is changed.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Written_parsers"
+		module="scriniarius"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_27736_Upgrade_layout"
+			module="tl-monitoring"
+		/>
+		<dependency name="Ticket_30712_delete_reindexing"
+			module="tl-layout-view"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-auth-pac4j"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-core"
+		/>
+		<dependency name="Remembered_devices"
+			module="scriniarius-remember"
+		/>
+		<dependency name="Files_taken"
+			module="scriniarius-mail"
+		/>
+		<dependency name="Access_of_scanner"
+			module="scriniarius-sftp"
+		/>
+		<dependency name="Ticket_30367_remove_agent_access_tokens"
+			module="tl-layout-view-agent"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-a2a"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-mcp-server"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-views"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-passkey"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-selfservice"
+		/>
+		<dependency name="Open_items"
+			module="scriniarius"
+		/>
+	</dependencies>
+	<processors>
+		<create-enumeration name="scriniarius:ParserRequestState"/>
+		<create-classifier name="scriniarius:ParserRequestState#waiting"/>
+		<create-classifier name="scriniarius:ParserRequestState#writing"/>
+		<create-classifier name="scriniarius:ParserRequestState#written"/>
+		<create-classifier name="scriniarius:ParserRequestState#failed"/>
+		<create-enumeration name="scriniarius:ParserReleaseState"/>
+		<create-classifier name="scriniarius:ParserReleaseState#draft">
+			<annotations>
+				<color role="warning"/>
+			</annotations>
+		</create-classifier>
+		<create-classifier name="scriniarius:ParserReleaseState#active">
+			<annotations>
+				<color role="success"/>
+			</annotations>
+		</create-classifier>
+		<create-classifier name="scriniarius:ParserReleaseState#off"/>
+		<create-class name="scriniarius:ParserRequest"
+			abstract="false"
+			final="false"
+			without-primary-generalization="true"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<lifecycle-handlers>
+					<handler class="de.haumacher.scriniarius.account.ParserKeeper"/>
+				</lifecycle-handlers>
+				<main-properties properties="state,requestedBy,requestedAt"/>
+			</annotations>
+		</create-class>
+		<add-class-generalizations name="scriniarius:ParserRequest">
+			<generalizations>
+				<generalization type="tl.model:TLObject"/>
+			</generalizations>
+		</add-class-generalizations>
+		<create-class name="scriniarius:Parser"
+			abstract="false"
+			final="false"
+			without-primary-generalization="true"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<label>
+					<label-provider get-label="parser -> $parser.get(`scriniarius:Parser#documentType`)"
+						without-security="true"
+					/>
+				</label>
+				<lifecycle-handlers>
+					<handler class="de.haumacher.scriniarius.account.ParserKeeper"/>
+				</lifecycle-handlers>
+				<main-properties properties="documentType,state,requestedBy,requestedAt,releasedBy,releasedAt"/>
+			</annotations>
+		</create-class>
+		<add-class-generalizations name="scriniarius:Parser">
+			<generalizations>
+				<generalization type="tl.model:TLObject"/>
+			</generalizations>
+		</add-class-generalizations>
+		<create-reference name="scriniarius:ParserRequest#state"
+			mandatory="true"
+			type="scriniarius:ParserRequestState"
+		/>
+		<create-property name="scriniarius:ParserRequest#round"
+			type="tl.core:Integer"
+		/>
+		<create-reference name="scriniarius:ParserRequest#requestedBy"
+			type="tl.accounts:Person"
+		/>
+		<create-property name="scriniarius:ParserRequest#requestedAt"
+			type="tl.core:DateTime"
+		/>
+		<create-property name="scriniarius:ParserRequest#remark"
+			type="tl.core:Text"
+		/>
+		<create-property name="scriniarius:ParserRequest#problem"
+			type="tl.core:Text"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Parser#documentType"
+			mandatory="true"
+			type="tl.core:String"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.ParserKeeper"/>
+				</change-handlers>
+			</annotations>
+		</create-property>
+		<create-reference name="scriniarius:Parser#state"
+			mandatory="true"
+			type="scriniarius:ParserReleaseState"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.ParserKeeper"/>
+				</change-handlers>
+			</annotations>
+		</create-reference>
+		<create-property name="scriniarius:Parser#signature"
+			mandatory="true"
+			type="tl.core:Text"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.ParserKeeper"/>
+				</change-handlers>
+				<multi-line/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Parser#script"
+			mandatory="true"
+			type="tl.core:Text"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.ParserKeeper"/>
+				</change-handlers>
+				<multi-line rows="20"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Parser#checks"
+			type="tl.core:Text"
+		>
+			<annotations>
+				<multi-line/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Parser#releasedKinds"
+			type="tl.core:String"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.ParserKeeper"/>
+				</change-handlers>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-reference name="scriniarius:Parser#sample"
+			type="scriniarius:Document"
+		/>
+		<create-property name="scriniarius:Parser#requestedBy"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:Parser#requestedAt"
+			type="tl.core:DateTime"
+		/>
+		<create-property name="scriniarius:Parser#releasedBy"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:Parser#releasedAt"
+			type="tl.core:DateTime"
+		/>
+		<create-reference name="scriniarius:Document#parserRequest"
+			composite="true"
+			type="scriniarius:ParserRequest"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-reference>
+		<reorder-part name="scriniarius:Document#parserRequest"
+			before="dossiers"
+		/>
+	</processors>
+</migration>

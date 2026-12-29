@@ -152,32 +152,36 @@ public class ConstantsToKinds extends AbstractConfiguredInstance<ConstantsToKind
 				log.info("No enumeration '" + getConfig().getEnumeration().getName() + "', its values are replaced already.");
 				return;
 			}
-			Map<String, TLID> kinds = createKinds(context, log, connection);
+			Map<String, TLID> kinds = createKinds(context, log, connection, getConfig().getType(), getConfig().getKinds());
 			replaceLinks(context, log, connection, enumeration, kinds);
 		} catch (SQLException | MigrationException ex) {
 			log.error("Replacing the values of '" + getConfig().getReference().getName() + "' failed.", ex);
 		}
 	}
 
-	/** The objects by the constants they replace. */
-	private Map<String, TLID> createKinds(MigrationContext context, Log log, PooledConnection connection)
-			throws SQLException, MigrationException {
+	/**
+	 * Creates the objects that are not there yet.
+	 *
+	 * @return The objects by the constants they replace.
+	 */
+	static Map<String, TLID> createKinds(MigrationContext context, Log log, PooledConnection connection, QualifiedTypeName typeName,
+			List<KindConfig> kinds) throws SQLException, MigrationException {
 		Util util = context.getSQLUtils();
-		Type type = util.getTLTypeOrFail(connection, getConfig().getType());
+		Type type = util.getTLTypeOrFail(connection, typeName);
 		TypePart name = util.getTLTypePart(connection, type, "name");
 		TypePart explanation = util.getTLTypePart(connection, type, "explanation");
 		MOClass texts = (MOClass) context.getSchemaRepository().getType(I18NAttributeStorage.I18N_STORAGE_KO_TYPE);
 
 		CreateTLObjectProcessor.Config creation = TypedConfiguration.newConfigItem(CreateTLObjectProcessor.Config.class);
 		creation.setTable(TABLE);
-		creation.setType(getConfig().getType());
+		creation.setType(typeName);
 		CreateTLObjectProcessor creator =
 			new CreateTLObjectProcessor(SimpleInstantiationContext.CREATE_ALWAYS_FAIL_IMMEDIATELY, creation);
 
 		Map<String, TLID> present = present(util, connection, texts, name);
 		Map<String, TLID> result = new HashMap<>();
 		int created = 0;
-		for (KindConfig config : getConfig().getKinds()) {
+		for (KindConfig config : kinds) {
 			TLID id = present.get(translations(config.getName()).get(LANGUAGE));
 			if (id == null) {
 				BranchIdType kind = creator.createObject(context, connection);
@@ -195,7 +199,7 @@ public class ConstantsToKinds extends AbstractConfiguredInstance<ConstantsToKind
 			context.invalidateXRef(texts);
 			context.invalidateXRef((MOStructure) context.getSchemaRepository().getType(TABLE));
 		}
-		log.info("Created " + created + " objects of type '" + getConfig().getType().getName() + "'.");
+		log.info("Created " + created + " objects of type '" + typeName.getName() + "'.");
 		return result;
 	}
 

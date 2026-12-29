@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The document in the "document" channel that seems to be one of a bank, but that no parser can read, so that nothing of
+	it is booked. The language model can write one, which an administrator releases; or it needs none, which is stored at the
+	document (scriniariusNoParser).
+-->
+<view>
+	<channels>
+		<channel name="document"/>
+		<derived-channel name="progress"
+			expr="if($document == null, null, scriniariusParserProgress($document))"
+			inputs="document"
+			observed-types="scriniarius:Document, scriniarius:ParserRequest, scriniarius:Parser"
+		/>
+		<!-- Shown with what a parser that waits for its release reads, to compare. -->
+		<derived-channel name="pdf"
+			expr="{ file = $document.get(`scriniarius:Document#file`); if($progress != null and $progress['waits'] and $file != null and binaryContentType($file) == 'application/pdf', $file, null); }"
+			inputs="document, progress"
+			observed-types="scriniarius:Document"
+		/>
+	</channels>
+	<panel
+		fill="true"
+		maximizable="true"
+		minimizable="true"
+	>
+		<title>
+			<en>No parser</en>
+			<de>Kein Parser</de>
+		</title>
+		<commands>
+			<generic-command
+				image="css:bi bi-check-lg"
+				inputs="progress"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Release</en>
+					<de>Freigeben</de>
+				</label>
+				<tooltip>
+					<en>From now on, documents are read and booked with this parser, in all areas, also those that lack a parser now</en>
+					<de>Ab jetzt werden Dokumente mit diesem Parser gelesen und gebucht, in allen Bereichen, auch die, denen bisher ein Parser fehlt</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$progress != null and $progress['parser'] != null"/>
+				</executability>
+				<with-transaction>
+					<commitMessage>
+						<en>Released a parser.</en>
+						<de>Parser freigegeben.</de>
+					</commitMessage>
+					<execute-script function="$progress['parser'].set(`scriniarius:Parser#state`, `scriniarius:ParserReleaseState#active`)"/>
+				</with-transaction>
+			</generic-command>
+			<generic-command
+				clique="more"
+				image="css:bi bi-arrow-repeat"
+				inputs="document, progress"
+				observed-types="scriniarius:Document, scriniarius:ParserRequest, scriniarius:Parser"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Write again</en>
+					<de>Neu schreiben</de>
+				</label>
+				<tooltip>
+					<en>Have the language model write the parser again, with a remark of what should be better</en>
+					<de>Das Sprachmodell den Parser neu schreiben lassen, mit einer Bemerkung, was besser werden soll</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$progress != null and $progress['parser'] != null"/>
+					<disabled-if expr="if($document == null, #('The document the parser was written for is not there any more.'@en, 'Das Dokument, für das der Parser geschrieben wurde, gibt es nicht mehr.'@de), scriniariusParserRefusal($document))"/>
+				</executability>
+				<execute-script function="$document">
+					<with-result>
+						<open-dialog
+							bind-input-to="model"
+							dialog-view="scriniarius/rewrite-parser.view.xml"
+						/>
+					</with-result>
+				</execute-script>
+			</generic-command>
+			<generic-command
+				image="css:bi bi-braces"
+				inputs="document, progress"
+				observed-types="scriniarius:Document, scriniarius:ParserRequest, scriniarius:Parser"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Have a parser written</en>
+					<de>Parser schreiben lassen</de>
+				</label>
+				<tooltip>
+					<en>The language model writes a parser that can read this document and others of the same form. An administrator has to release it.</en>
+					<de>Das Sprachmodell schreibt einen Parser, der dieses Dokument und andere derselben Form lesen kann. Ein Administrator muss ihn freigeben.</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$progress == null"/>
+					<disabled-if expr="if(canWrite($document), scriniariusParserRefusal($document), #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de))"/>
+				</executability>
+				<with-transaction>
+					<commitMessage>
+						<en>Asked for a parser.</en>
+						<de>Parser angefordert.</de>
+					</commitMessage>
+					<execute-script function="scriniariusWriteParser($document)"/>
+				</with-transaction>
+			</generic-command>
+			<generic-command
+				image="css:bi bi-arrow-repeat"
+				inputs="document, progress"
+				observed-types="scriniarius:Document, scriniarius:ParserRequest, scriniarius:Parser"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Try again</en>
+					<de>Erneut versuchen</de>
+				</label>
+				<tooltip>
+					<en>The language model writes a parser that can read this document and others of the same form. An administrator has to release it.</en>
+					<de>Das Sprachmodell schreibt einen Parser, der dieses Dokument und andere derselben Form lesen kann. Ein Administrator muss ihn freigeben.</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$progress != null and ($progress['failed'] or (!$progress['running'] and !$progress['waits']))"/>
+					<disabled-if expr="if(canWrite($document), scriniariusParserRefusal($document), #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de))"/>
+				</executability>
+				<with-transaction>
+					<commitMessage>
+						<en>Asked for a parser.</en>
+						<de>Parser angefordert.</de>
+					</commitMessage>
+					<execute-script function="scriniariusWriteParser($document)"/>
+				</with-transaction>
+			</generic-command>
+			<generic-command
+				image="css:bi bi-x-lg"
+				inputs="document"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Needs no parser</en>
+					<de>Braucht keinen Parser</de>
+				</label>
+				<tooltip>
+					<en>The document stays as it is and is no open item any more</en>
+					<de>Das Dokument bleibt, wie es ist, und ist kein offener Punkt mehr</de>
+				</tooltip>
+				<executability>
+					<null-input-disabled/>
+					<disabled-if expr="if(canWrite($document), null, #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de))"/>
+				</executability>
+				<with-transaction>
+					<commitMessage>
+						<en>Decided that a document needs no parser.</en>
+						<de>Entschieden, dass ein Dokument keinen Parser braucht.</de>
+					</commitMessage>
+					<execute-script function="scriniariusNoParser($document)"/>
+				</with-transaction>
+			</generic-command>
+		</commands>
+		<switch input="pdf">
+			<case test="$pdf != null">
+				<split-panel
+					orientation="vertical"
+					resizable="true"
+				>
+					<panes>
+						<pane
+							size="55"
+							unit="%"
+						>
+							<view-ref view="scriniarius/no-parser-content.view.xml">
+								<bind
+									channel="document"
+									to="document"
+								/>
+							</view-ref>
+						</pane>
+						<pane
+							size="45"
+							unit="%"
+						>
+							<pdf input="pdf"/>
+						</pane>
+					</panes>
+				</split-panel>
+			</case>
+			<default>
+				<view-ref view="scriniarius/no-parser-content.view.xml">
+					<bind
+						channel="document"
+						to="document"
+					/>
+				</view-ref>
+			</default>
+		</switch>
+	</panel>
+</view>

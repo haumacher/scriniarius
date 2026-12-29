@@ -1,0 +1,652 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	What the portfolio or the security in the "dossier" channel has gained in each year: a bar for each, and a table. For a security, below it the
+	purchases its units come from and its sales. On a phone, lists of entries.
+
+	Nothing is estimated: a year of which something is not known has no bar, and its line says what is missing.
+-->
+<view help="portfolio">
+	<channels>
+		<channel name="dossier"/>
+		<derived-channel name="years"
+			expr="if($dossier == null, [], scriniariusYearlyGains($dossier))"
+			inputs="dossier"
+			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:Account, scriniarius:Dossier, scriniarius:BankDocument, scriniarius:StatedPosition"
+		/>
+		<derived-channel name="total"
+			expr="if($dossier == null, null, scriniariusTotalGain($dossier))"
+			inputs="dossier"
+			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:Account, scriniarius:Dossier, scriniarius:BankDocument, scriniarius:StatedPosition"
+		/>
+		<derived-channel name="lots"
+			expr="if($dossier == null, [], scriniariusSecurityLots($dossier))"
+			inputs="dossier"
+			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:Account, scriniarius:Dossier, scriniarius:BankDocument, scriniarius:StatedPosition"
+		/>
+		<derived-channel name="sales"
+			expr="if($dossier == null, [], scriniariusSecuritySales($dossier))"
+			inputs="dossier"
+			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:Account, scriniarius:Dossier, scriniarius:BankDocument, scriniarius:StatedPosition"
+		/>
+		<!-- The years, and in the last line all together. A single one needs no such line. -->
+		<derived-channel name="rows"
+			expr="concat($years.map(year -> { 'title': toString($year['year']), 'year': $year }), if($years.size() > 1, [{ 'title': #('Together'@en, 'Zusammen'@de).localize(), 'year': $total }], []))"
+			inputs="years, total"
+		/>
+		<derived-channel name="hasTakenOut"
+			expr="!$years.filter(row -> $row['takenOut'] != null and $row['takenOut'] != 0).isEmpty()"
+			inputs="years"
+		/>
+		<derived-channel name="hasIncome"
+			expr="!$years.filter(row -> $row['income'] != 0).isEmpty()"
+			inputs="years"
+		/>
+		<derived-channel name="hasNote"
+			expr="!$years.filter(row -> $row['note'] != null).isEmpty()"
+			inputs="years"
+		/>
+		<derived-channel name="hasUnknownLot"
+			expr="!$lots.filter(row -> $row['cost'] == null).isEmpty()"
+			inputs="lots"
+		/>
+		<derived-channel name="hasFees"
+			expr="!$sales.filter(row -> $row['fees'] != 0).isEmpty()"
+			inputs="sales"
+		/>
+		<derived-channel name="hasStated"
+			expr="!$sales.filter(row -> $row['statedGain'] != null).isEmpty()"
+			inputs="sales"
+		/>
+		<derived-channel name="hasUnknownSale"
+			expr="!$sales.filter(row -> $row['cost'] == null).isEmpty()"
+			inputs="sales"
+		/>
+		<!-- What is missing for the years without a bar, each thing once. -->
+		<derived-channel name="missing"
+			expr="if($total == null, null, $total['missing'])"
+			inputs="total"
+		/>
+		<derived-channel name="sum"
+			expr="if($total == null or $total['gain'] == null, null, #('Together: {0}'@en, 'Zusammen: {0}'@de).fill(scriniariusMoney($total['gain'], 'EUR')))"
+			inputs="total"
+		/>
+		<!-- Units and money of the purchases that are left. -->
+		<derived-channel name="held"
+			expr="if($lots.isEmpty(), null, if($hasUnknownLot, #('{0} units'@en, '{0} Stück'@de).fill(numberFormat('#,##0.#####').format($lots.map(lot -> $lot['quantity']).sum())), #('{0} units for {1}'@en, '{0} Stück für {1}'@de).fill(numberFormat('#,##0.#####').format($lots.map(lot -> $lot['quantity']).sum()), scriniariusMoney($lots.map(lot -> $lot['cost']).sum(), 'EUR'))))"
+			inputs="lots, hasUnknownLot"
+		/>
+	</channels>
+	<panel fill="true"
+		maximizable="true"
+		minimizable="true"
+	>
+		<title>
+			<en>Gain</en>
+			<de>Gewinn</de>
+		</title>
+		<title-content>
+			<text input="sum"
+				tone="secondary"
+			/>
+		</title-content>
+		<stack>
+			<visible-if expr="!$years.isEmpty()"
+				input="years"
+			>
+				<panel fill="false">
+					<chart inputs="years">
+						<data><![CDATA[{
+						'type': 'bar',
+						'data': {
+							'labels': $years.map(year -> if($year['gain'] == null, [toString($year['year']), #('not known'@en, 'unbekannt'@de).localize()], if($year['until'] == null, toString($year['year']), [toString($year['year']), #('until'@en, 'bis'@de).localize(), label($year['until'])]))),
+							'datasets': [{
+								'label': #('Gain'@en, 'Gewinn'@de).localize(),
+								'data': $years.map(year -> $year['gain']),
+								'maxBarThickness': 48,
+								'borderRadius': 4
+							}]
+						},
+						'options': {
+							'maintainAspectRatio': false,
+							'plugins': { 'legend': { 'display': false } },
+							'scales': { 'x': { 'grid': { 'display': false }, 'ticks': { 'maxRotation': 0 } } }
+						}
+					}]]></data>
+					</chart>
+				</panel>
+			</visible-if>
+			<visible-if expr="$missing != null"
+				input="missing"
+			>
+				<inset inset-size="compact">
+					<text input="missing"
+						tone="secondary"
+					/>
+				</inset>
+			</visible-if>
+			<visible-if expr="!$rows.isEmpty()"
+				input="rows"
+			>
+				<panel fill="false">
+					<title>
+						<en>Year by year</en>
+						<de>Jahr für Jahr</de>
+					</title>
+					<stack gap="compact">
+						<display-switch>
+							<regular>
+								<table inputs="rows">
+									<columns>
+										<computed-column name="year"
+											sortable="false"
+											type="tl.core:String"
+											width="100"
+										>
+											<label>
+												<en>Year</en>
+												<de>Jahr</de>
+											</label>
+											<value>$row['title']</value>
+										</computed-column>
+										<computed-column name="start"
+											sortable="false"
+											type="tl.core:Double"
+											width="148"
+										>
+											<label>
+												<en>Value at start</en>
+												<de>Wert am Anfang</de>
+											</label>
+											<value>$row['year']['start']</value>
+											<annotations>
+												<format>
+													<decimal pattern="#,##0.00"/>
+												</format>
+											</annotations>
+										</computed-column>
+										<computed-column name="paidIn"
+											sortable="false"
+											type="tl.core:Double"
+											width="104"
+										>
+											<label>
+												<en>Paid in</en>
+												<de>Eingezahlt</de>
+											</label>
+											<value>$row['year']['paidIn']</value>
+											<annotations>
+												<format>
+													<decimal pattern="#,##0.00"/>
+												</format>
+											</annotations>
+										</computed-column>
+										<computed-column name="takenOut"
+											exists-if="$hasTakenOut"
+											inputs="hasTakenOut"
+											sortable="false"
+											type="tl.core:Double"
+											width="108"
+										>
+											<label>
+												<en>Taken out</en>
+												<de>Entnommen</de>
+											</label>
+											<value>$row['year']['takenOut']</value>
+											<annotations>
+												<format>
+													<decimal pattern="#,##0.00"/>
+												</format>
+											</annotations>
+										</computed-column>
+										<computed-column name="income"
+											exists-if="$hasIncome"
+											inputs="hasIncome"
+											sortable="false"
+											type="tl.core:Double"
+											width="92"
+										>
+											<label>
+												<en>Income</en>
+												<de>Erträge</de>
+											</label>
+											<value>$row['year']['income']</value>
+											<annotations>
+												<format>
+													<decimal pattern="#,##0.00"/>
+												</format>
+											</annotations>
+										</computed-column>
+										<computed-column name="end"
+											sortable="false"
+											type="tl.core:Double"
+											width="124"
+										>
+											<label>
+												<en>Value at end</en>
+												<de>Wert am Ende</de>
+											</label>
+											<value>$row['year']['end']</value>
+											<annotations>
+												<format>
+													<decimal pattern="#,##0.00"/>
+												</format>
+											</annotations>
+										</computed-column>
+										<computed-column name="gain"
+											sortable="false"
+											type="tl.core:Double"
+											width="100"
+										>
+											<label>
+												<en>Gain</en>
+												<de>Gewinn</de>
+											</label>
+											<value>$row['year']['gain']</value>
+											<annotations>
+												<format>
+													<decimal pattern="+#,##0.00;-#,##0.00"/>
+												</format>
+											</annotations>
+										</computed-column>
+										<computed-column name="rate"
+											sortable="false"
+											type="tl.core:Double"
+											width="92"
+										>
+											<label>
+												<en>Return</en>
+												<de>Rendite</de>
+											</label>
+											<value>$row['year']['rate']</value>
+											<annotations>
+												<format>
+													<decimal pattern="#,##0.0 %"/>
+												</format>
+											</annotations>
+										</computed-column>
+										<computed-column name="note"
+											exists-if="$hasNote"
+											inputs="hasNote"
+											sortable="false"
+											type="tl.core:String"
+											width="330"
+										>
+											<label>
+												<en>Note</en>
+												<de>Hinweis</de>
+											</label>
+											<value>$row['year']['note']</value>
+										</computed-column>
+									</columns>
+									<rows>$rows</rows>
+								</table>
+							</regular>
+							<compact>
+								<object-list element-channel="row"
+									gap="compact"
+									inputs="rows"
+									items="$rows"
+								>
+									<item>
+										<view-ref view="scriniarius/gain-entry.view.xml">
+											<bind channel="row"
+												to="row"
+											/>
+										</view-ref>
+									</item>
+								</object-list>
+							</compact>
+						</display-switch>
+						<inset inset-size="compact">
+							<text tone="helper">
+								<label>
+									<en>Gain: the value at the end minus the value at the start and what was paid in, plus what was taken out and the income. Before taxes.</en>
+									<de>Gewinn: der Wert am Ende minus der Wert am Anfang und das Eingezahlte, plus das Entnommene und die Erträge. Vor Steuern.</de>
+								</label>
+							</text>
+						</inset>
+					</stack>
+				</panel>
+			</visible-if>
+			<visible-if expr="!$lots.isEmpty()"
+				input="lots"
+			>
+				<panel fill="false">
+					<title>
+						<en>Units by purchase</en>
+						<de>Bestand nach Käufen</de>
+					</title>
+					<title-content>
+						<text input="held"
+							tone="secondary"
+						/>
+					</title-content>
+					<display-switch>
+						<regular>
+							<table inputs="lots">
+								<columns>
+									<computed-column name="date"
+										sortable="false"
+										type="tl.core:Date"
+										width="108"
+									>
+										<label>
+											<en>Of</en>
+											<de>Vom</de>
+										</label>
+										<value>$row['date']</value>
+									</computed-column>
+									<computed-column name="what"
+										sortable="false"
+										type="tl.core:String"
+										width="140"
+									>
+										<label>
+											<en>What</en>
+											<de>Was</de>
+										</label>
+										<value>$row['what']</value>
+									</computed-column>
+									<computed-column name="bought"
+										sortable="false"
+										type="tl.core:Double"
+										width="92"
+									>
+										<label>
+											<en>Bought</en>
+											<de>Gekauft</de>
+										</label>
+										<value>$row['bought']</value>
+										<annotations>
+											<format>
+												<decimal pattern="#,##0.#####"/>
+											</format>
+										</annotations>
+									</computed-column>
+									<computed-column name="quantity"
+										sortable="false"
+										type="tl.core:Double"
+										width="92"
+									>
+										<label>
+											<en>Still there</en>
+											<de>Noch da</de>
+										</label>
+										<value>$row['quantity']</value>
+										<annotations>
+											<format>
+												<decimal pattern="#,##0.#####"/>
+											</format>
+										</annotations>
+									</computed-column>
+									<computed-column name="unitCost"
+										sortable="false"
+										type="tl.core:Double"
+										width="140"
+									>
+										<label>
+											<en>Cost per unit</en>
+											<de>Preis je Stück</de>
+										</label>
+										<value>$row['unitCost']</value>
+										<annotations>
+											<format>
+												<decimal pattern="#,##0.00"/>
+											</format>
+										</annotations>
+									</computed-column>
+									<computed-column name="cost"
+										sortable="false"
+										type="tl.core:Double"
+										width="108"
+									>
+										<label>
+											<en>Have cost</en>
+											<de>Gekostet</de>
+										</label>
+										<value>$row['cost']</value>
+										<annotations>
+											<format>
+												<decimal pattern="#,##0.00"/>
+											</format>
+										</annotations>
+									</computed-column>
+									<computed-column name="value"
+										sortable="false"
+										type="tl.core:Double"
+										width="108"
+									>
+										<label>
+											<en>Worth now</en>
+											<de>Jetzt wert</de>
+										</label>
+										<value>$row['value']</value>
+										<annotations>
+											<format>
+												<decimal pattern="#,##0.00"/>
+											</format>
+										</annotations>
+									</computed-column>
+									<computed-column name="difference"
+										sortable="false"
+										type="tl.core:Double"
+										width="116"
+									>
+										<label>
+											<en>Difference</en>
+											<de>Unterschied</de>
+										</label>
+										<value>$row['difference']</value>
+										<annotations>
+											<format>
+												<decimal pattern="+#,##0.00;-#,##0.00"/>
+											</format>
+										</annotations>
+									</computed-column>
+									<computed-column name="note"
+										exists-if="$hasUnknownLot"
+										inputs="hasUnknownLot"
+										sortable="false"
+										type="tl.core:String"
+										width="240"
+									>
+										<label>
+											<en>Note</en>
+											<de>Hinweis</de>
+										</label>
+										<value>if($row['cost'] == null, #('What they have cost is not known'@en, 'Kaufpreis nicht bekannt'@de).localize(), null)</value>
+									</computed-column>
+								</columns>
+								<rows>$lots</rows>
+							</table>
+						</regular>
+						<compact>
+							<object-list element-channel="row"
+								gap="compact"
+								inputs="lots"
+								items="$lots"
+							>
+								<item>
+									<view-ref view="scriniarius/lot-entry.view.xml">
+										<bind channel="row"
+											to="row"
+										/>
+									</view-ref>
+								</item>
+							</object-list>
+						</compact>
+					</display-switch>
+				</panel>
+			</visible-if>
+			<visible-if expr="!$sales.isEmpty()"
+				input="sales"
+			>
+				<panel fill="false">
+					<title>
+						<en>Sales</en>
+						<de>Verkäufe</de>
+					</title>
+					<stack gap="compact">
+						<display-switch>
+							<regular>
+								<table inputs="sales">
+									<columns>
+										<computed-column name="date"
+											sortable="false"
+											type="tl.core:Date"
+											width="108"
+										>
+											<label>
+												<en>Of</en>
+												<de>Vom</de>
+											</label>
+											<value>$row['date']</value>
+										</computed-column>
+										<computed-column name="quantity"
+											sortable="false"
+											type="tl.core:Double"
+											width="80"
+										>
+											<label>
+												<en>Units</en>
+												<de>Stück</de>
+											</label>
+											<value>$row['quantity']</value>
+											<annotations>
+												<format>
+													<decimal pattern="#,##0.#####"/>
+												</format>
+											</annotations>
+										</computed-column>
+										<computed-column name="proceeds"
+											sortable="false"
+											type="tl.core:Double"
+											width="116"
+										>
+											<label>
+												<en>Have brought</en>
+												<de>Erlös</de>
+											</label>
+											<value>$row['proceeds']</value>
+											<annotations>
+												<format>
+													<decimal pattern="#,##0.00"/>
+												</format>
+											</annotations>
+										</computed-column>
+										<computed-column name="cost"
+											sortable="false"
+											type="tl.core:Double"
+											width="156"
+										>
+											<label>
+												<en>Had cost</en>
+												<de>Hatten gekostet</de>
+											</label>
+											<value>$row['cost']</value>
+											<annotations>
+												<format>
+													<decimal pattern="#,##0.00"/>
+												</format>
+											</annotations>
+										</computed-column>
+										<computed-column name="gain"
+											sortable="false"
+											type="tl.core:Double"
+											width="108"
+										>
+											<label>
+												<en>Gain</en>
+												<de>Gewinn</de>
+											</label>
+											<value>$row['gain']</value>
+											<annotations>
+												<format>
+													<decimal pattern="+#,##0.00;-#,##0.00"/>
+												</format>
+											</annotations>
+										</computed-column>
+										<computed-column name="fees"
+											exists-if="$hasFees"
+											inputs="hasFees"
+											sortable="false"
+											type="tl.core:Double"
+											width="164"
+										>
+											<label>
+												<en>Fees subtracted</en>
+												<de>Gebühren abgezogen</de>
+											</label>
+											<value>$row['fees']</value>
+											<annotations>
+												<format>
+													<decimal pattern="#,##0.00"/>
+												</format>
+											</annotations>
+										</computed-column>
+										<computed-column name="statedGain"
+											exists-if="$hasStated"
+											inputs="hasStated"
+											sortable="false"
+											type="tl.core:Double"
+											width="164"
+										>
+											<label>
+												<en>Gain as the bank states</en>
+												<de>Gewinn laut Bank</de>
+											</label>
+											<value>$row['statedGain']</value>
+											<annotations>
+												<format>
+													<decimal pattern="+#,##0.00;-#,##0.00"/>
+												</format>
+											</annotations>
+										</computed-column>
+										<computed-column name="note"
+											exists-if="$hasUnknownSale"
+											inputs="hasUnknownSale"
+											sortable="false"
+											type="tl.core:String"
+											width="240"
+										>
+											<label>
+												<en>Note</en>
+												<de>Hinweis</de>
+											</label>
+											<value>if($row['cost'] == null, #('What they had cost is not known'@en, 'Kaufpreis nicht bekannt'@de).localize(), null)</value>
+										</computed-column>
+									</columns>
+									<rows>$sales</rows>
+								</table>
+							</regular>
+							<compact>
+								<object-list element-channel="row"
+									gap="compact"
+									inputs="sales"
+									items="$sales"
+								>
+									<item>
+										<view-ref view="scriniarius/sale-entry.view.xml">
+											<bind channel="row"
+												to="row"
+											/>
+										</view-ref>
+									</item>
+								</object-list>
+							</compact>
+						</display-switch>
+						<inset inset-size="compact">
+							<text tone="helper">
+								<label>
+									<en>A sale takes the units you bought first.</en>
+									<de>Ein Verkauf nimmt zuerst die Stücke, die Sie zuerst gekauft haben.</de>
+								</label>
+							</text>
+						</inset>
+					</stack>
+				</panel>
+			</visible-if>
+		</stack>
+	</panel>
+</view>

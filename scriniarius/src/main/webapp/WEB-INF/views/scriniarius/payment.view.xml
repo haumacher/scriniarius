@@ -1,0 +1,753 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The payment in the "payment" channel: its values in a form, the accounts it is booked on, its invoice and the dossiers
+	it belongs to, with the commands for it. The "dossier" channel holds the dossier it was opened in.
+
+	The amount is that of the payment, without a sign. It is not an attribute: saving it changes the postings
+	(scriniariusChangePayment). To which accounts it goes is changed by the commands.
+
+	If the application has assigned it by itself, it says why. If it is open, there may be a question: which invoice it is for,
+	also when the amount differs, where the invoice it has can be booked, how it is split over the contracts it is for, or which of
+	the dossiers whose marks fit is right.
+
+	What a bank states about it stands below, once for each account whose documents state it, with these documents as
+	links. The amount of such a payment is that of the statement and cannot be changed here.
+-->
+<view>
+	<channels>
+		<channel name="payment"
+			type="scriniarius:Payment"
+		/>
+		<channel name="dossier"/>
+		<channel name="editing"/>
+		<derived-channel name="payments"
+			expr="if($payment == null, [], [$payment])"
+			inputs="payment"
+		/>
+		<derived-channel name="total"
+			expr="scriniariusPaymentTotal($payment)"
+			inputs="payment"
+			observed-types="scriniarius:Posting, scriniarius:Payment"
+		/>
+		<!-- The postings that documents of a bank state: more than one for a transfer between two own accounts. -->
+		<derived-channel name="stated"
+			expr="if($payment == null, [], $payment.get(`scriniarius:Payment#postings`).filter(p -> !$p.get(`scriniarius:Posting#sources`).isEmpty()).toList())"
+			inputs="payment"
+			observed-types="scriniarius:Posting, scriniarius:Payment"
+		/>
+		<!-- Those shown with what the bank says: the fees and taxes of a settlement say nothing more than the table of the accounts. -->
+		<derived-channel name="shownStated"
+			expr="{ units = $stated.filter(p -> $p.get(`scriniarius:Posting#quantity`) != null); if($units.isEmpty(), $stated, $stated.filter(p -> $p.get(`scriniarius:Posting#quantity`) != null or $p.get(`scriniarius:Posting#account`).get(`scriniarius:Account#hasBalance`) == true)); }"
+			inputs="stated"
+		/>
+		<!-- What is entered is dropped when editing ends. -->
+		<channel name="amount"
+			init="if($total == null, null, if($total &lt; 0, -$total, $total))"
+			inputs="total, editing"
+		/>
+		<channel name="direction"
+			init="if($total != null and $total &lt; 0, 'received', 'spent')"
+			inputs="total, editing"
+		/>
+		<derived-channel name="left"
+			inputs="payment"
+			observed-types="scriniarius:Posting, scriniarius:Payment"
+		>
+			<expr><![CDATA[{
+	open = scriniariusOpenAmount($payment);
+	if($open == 0 || $payment.get(`scriniarius:Payment#state`) == `scriniarius:PaymentState#waiting`, null, #('Not assigned yet: {0}'@en, 'Noch nicht zugeordnet: {0}'@de).fill(
+		scriniariusMoney(if(scriniariusPaymentTotal($payment) < 0, -$open, $open), $payment.get(`scriniarius:Payment#postings`).firstElement().get(`scriniarius:Posting#account`).get(`scriniarius:Account#currency`))));
+}]]></expr>
+		</derived-channel>
+		<derived-channel name="because"
+			expr="scriniariusAssignedBecause($payment)"
+			inputs="payment"
+			observed-types="scriniarius:Posting, scriniarius:Payment"
+		/>
+		<!-- The invoices it may be for. -->
+		<derived-channel name="asked"
+			expr="if($payment == null, null, scriniariusPaymentInvoices($payment))"
+			inputs="payment"
+			observed-types="scriniarius:Posting, scriniarius:Payment, scriniarius:Dossier, scriniarius:Mark, scriniarius:Correspondent, scriniarius:Account, scriniarius:Document"
+		/>
+		<derived-channel name="question"
+			expr="$asked['message']"
+			inputs="asked"
+		/>
+		<derived-channel name="invoices"
+			expr="if($asked == null, [], $asked['invoices'].map(e -> $e['invoice']))"
+			inputs="asked"
+		/>
+		<!-- Where it can be booked with the invoice it has. -->
+		<derived-channel name="place"
+			expr="if($payment == null, null, scriniariusInvoicePlace($payment))"
+			inputs="payment"
+			observed-types="scriniarius:Posting, scriniarius:Payment, scriniarius:Dossier, scriniarius:Mark, scriniarius:Correspondent, scriniarius:Account, scriniarius:Document"
+		/>
+		<derived-channel name="placeText"
+			expr="$place['message']"
+			inputs="place"
+		/>
+		<derived-channel name="placeInvoice"
+			expr="$place['invoice']"
+			inputs="place"
+		/>
+		<derived-channel name="book"
+			expr="if($place == null, [], $place['book'])"
+			inputs="place"
+		/>
+		<derived-channel name="create"
+			expr="if($place == null, [], $place['create'])"
+			inputs="place"
+		/>
+		<!-- The document that says what the payment is for: the settlement of a security. It is not assigned otherwise then. -->
+		<derived-channel name="settlement"
+			expr="if($payment == null, null, scriniariusSettlement($payment))"
+			inputs="payment"
+			observed-types="scriniarius:Posting, scriniarius:Payment, scriniarius:PostingSource"
+		/>
+		<derived-channel name="isWaiting"
+			expr="$payment.get(`scriniarius:Payment#state`) == `scriniarius:PaymentState#waiting`"
+			inputs="payment"
+			observed-types="scriniarius:Payment"
+		/>
+		<!-- Whether no statement there is can bring the money. -->
+		<derived-channel name="isBefore"
+			expr="$isWaiting == true and scriniariusIsMoneyBeforeStatements($payment)"
+			inputs="payment, isWaiting"
+			observed-types="scriniarius:Payment, scriniarius:BankDocument, scriniarius:Account"
+		/>
+		<derived-channel name="hasUnits"
+			expr="$payment != null and !$payment.get(`scriniarius:Payment#postings`).filter(p -> $p.get(`scriniarius:Posting#quantity`) != null).isEmpty()"
+			inputs="payment"
+			observed-types="scriniarius:Posting, scriniarius:Payment"
+		/>
+		<!-- The contracts it may be for. -->
+		<derived-channel name="contracts"
+			expr="if($payment == null or $asked != null or $place != null, null, scriniariusPaymentContracts($payment))"
+			inputs="payment, asked, place"
+			observed-types="scriniarius:Posting, scriniarius:Payment, scriniarius:Dossier, scriniarius:Mark, scriniarius:Correspondent, scriniarius:Account, scriniarius:Contract, scriniarius:ContractStep"
+		/>
+		<derived-channel name="contractQuestion"
+			expr="$contracts['message']"
+			inputs="contracts"
+		/>
+		<derived-channel name="contractSum"
+			expr="$contracts['summary']"
+			inputs="contracts"
+		/>
+		<derived-channel name="contractDossiers"
+			expr="if($contracts == null, [], $contracts['contracts'].map(e -> $e['dossier']))"
+			inputs="contracts"
+		/>
+		<derived-channel name="contractChoices"
+			expr="if($contracts == null, [], $contracts['choices'])"
+			inputs="contracts"
+		/>
+		<!-- A payment that is split in part is completed by the dialogs. -->
+		<derived-channel name="choices"
+			expr="if($contracts != null or $payment == null or scriniariusOpenAmount($payment) == 0 or $asked != null or $place != null or !$payment.get(`scriniarius:Payment#postings`).filter(p -> $p.get(`scriniarius:Posting#assigned`) == true).isEmpty(), [], scriniariusPaymentDossiers($payment))"
+			inputs="payment, asked, place, contracts"
+			observed-types="scriniarius:Posting, scriniarius:Payment, scriniarius:Dossier, scriniarius:Mark, scriniarius:Correspondent, scriniarius:Account"
+		/>
+	</channels>
+	<panel
+		fill="true"
+		maximizable="true"
+		minimizable="true"
+	>
+		<title>
+			<en>Payment</en>
+			<de>Zahlung</de>
+		</title>
+		<commands>
+			<generic-command
+				image="css:bi bi-folder-check"
+				inputs="payments, editing"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Assign to an account</en>
+					<de>Konto zuordnen</de>
+				</label>
+				<executability>
+					<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+					<disabled-if expr="if($payments.isEmpty(), #('Select payments of the list.'@en, 'Wählen Sie Zahlungen der Liste.'@de), null)"/>
+				</executability>
+				<open-dialog
+					close-on-backdrop="false"
+					dialog-view="scriniarius/assign-payments.view.xml"
+				>
+					<bind
+						channel="payments"
+						to="payments"
+					/>
+					<bind
+						channel="from"
+						to="dossier"
+					/>
+				</open-dialog>
+			</generic-command>
+			<generic-command
+				image="css:bi bi-signpost-split"
+				inputs="payments, editing"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Split</en>
+					<de>Aufteilen</de>
+				</label>
+				<tooltip>
+					<en>Assign the payment to several accounts, or change its split</en>
+					<de>Die Zahlung mehreren Konten zuordnen oder ihre Aufteilung ändern</de>
+				</tooltip>
+				<executability>
+					<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+					<disabled-if expr="if($payments.size() != 1, #('Select one payment of the list.'@en, 'Wählen Sie eine Zahlung der Liste.'@de), if(!canWrite($payments.firstElement()), #('You may not change the payment.'@en, 'Sie dürfen die Zahlung nicht ändern.'@de), null))"/>
+				</executability>
+				<execute-script function="$payments.firstElement()">
+					<with-result>
+						<open-dialog
+							bind-input-to="payment"
+							close-on-backdrop="false"
+							dialog-view="scriniarius/split-payment.view.xml"
+						/>
+					</with-result>
+				</execute-script>
+			</generic-command>
+			<generic-command
+				image="css:bi bi-folder-minus"
+				inputs="payments, dossier, editing"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Remove assignment</en>
+					<de>Zuordnung entfernen</de>
+				</label>
+				<tooltip>
+					<en>Take the payment off this account. On the page of the account the money came from, it loses all it is assigned to.</en>
+					<de>Die Zahlung von diesem Konto nehmen. Auf der Seite des Kontos, von dem das Geld kam, verliert sie ihre ganze Zuordnung.</de>
+				</tooltip>
+				<executability>
+					<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+					<disabled-if expr="scriniariusReleasePaymentsRefusal($payments, $dossier)"/>
+				</executability>
+				<confirm expr="scriniariusSplitsLost($payments, $dossier)"/>
+				<with-transaction>
+					<commitMessage>
+						<en>Removed the assignment of payments.</en>
+						<de>Zuordnung von Zahlungen entfernt.</de>
+					</commitMessage>
+					<execute-script function="scriniariusReleasePayments($payments, $dossier)"/>
+				</with-transaction>
+			</generic-command>
+			<generic-command
+				image="css:bi bi-file-earmark-plus"
+				inputs="payment, payments, editing"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>New contract</en>
+					<de>Neuer Vertrag</de>
+				</label>
+				<tooltip>
+					<en>This payment comes again and again: create a contract for it, filled in from the payment</en>
+					<de>Diese Zahlung kommt immer wieder: einen Vertrag dafür anlegen, ausgefüllt aus der Zahlung</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$payment != null and scriniariusContractProposal($payment) != null"/>
+					<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+				</executability>
+				<execute-script function="$payment.get(`scriniarius:Payment#area`)">
+					<with-result>
+						<open-dialog
+							bind-input-to="area"
+							close-on-backdrop="false"
+							dialog-view="scriniarius/create-contract.view.xml"
+						>
+							<bind
+								channel="payment"
+								to="payment"
+							/>
+						</open-dialog>
+					</with-result>
+				</execute-script>
+			</generic-command>
+			<generic-command
+				clique="more"
+				image="css:bi bi-scissors"
+				inputs="payment, settlement, isWaiting, editing"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Settlement does not belong here</en>
+					<de>Abrechnung gehört nicht dazu</de>
+				</label>
+				<tooltip>
+					<en>Separate the settlement from the line of the bank account. The settlement waits for another payment then.</en>
+					<de>Die Abrechnung von der Zeile des Bankkontos trennen. Sie wartet dann auf eine andere Zahlung.</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$settlement != null and $isWaiting != true and scriniariusPaymentTotal($payment) != 0"/>
+					<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+				</executability>
+				<with-transaction>
+					<commitMessage>
+						<en>Separated a settlement from a payment.</en>
+						<de>Abrechnung von einer Zahlung getrennt.</de>
+					</commitMessage>
+					<execute-script function="scriniariusSeparateSettlement($payment)"/>
+				</with-transaction>
+			</generic-command>
+			<generic-command
+				clique="more"
+				image="css:bi bi-trash"
+				inputs="payment"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Delete payment</en>
+					<de>Zahlung löschen</de>
+				</label>
+				<executability>
+					<null-input-disabled/>
+				</executability>
+				<confirm expr="scriniariusDeleteQuestion($payment)"/>
+				<delete-object/>
+				<write-channel
+					clear="true"
+					name="payment"
+				/>
+			</generic-command>
+		</commands>
+		<visible-if
+			expr="$asked != null"
+			input="asked"
+		>
+			<inset>
+				<stack gap="default">
+					<text input="question"/>
+					<object-list
+						element-channel="invoice"
+						gap="default"
+						inputs="invoices"
+						items="$invoices"
+					>
+						<item>
+							<view-ref view="scriniarius/payment-invoice.view.xml">
+								<bind
+									channel="payment"
+									to="payment"
+								/>
+								<bind
+									channel="invoice"
+									to="invoice"
+								/>
+								<bind
+									channel="asked"
+									to="asked"
+								/>
+								<bind
+									channel="editing"
+									to="editing"
+								/>
+							</view-ref>
+						</item>
+					</object-list>
+				</stack>
+			</inset>
+		</visible-if>
+		<visible-if
+			expr="$place != null"
+			input="place"
+		>
+			<inset>
+				<stack gap="compact">
+					<text input="placeText"/>
+					<object-list
+						element-channel="choice"
+						gap="compact"
+						inputs="book"
+						items="$book"
+					>
+						<item>
+							<view-ref view="scriniarius/payment-choice.view.xml">
+								<bind
+									channel="payment"
+									to="payment"
+								/>
+								<bind
+									channel="dossier"
+									to="choice"
+								/>
+								<bind
+									channel="editing"
+									to="editing"
+								/>
+							</view-ref>
+						</item>
+					</object-list>
+					<object-list
+						element-channel="choice"
+						gap="compact"
+						inputs="create"
+						items="$create"
+					>
+						<item>
+							<view-ref view="scriniarius/create-account-for.view.xml">
+								<bind
+									channel="payment"
+									to="payment"
+								/>
+								<bind
+									channel="dossier"
+									to="choice"
+								/>
+								<bind
+									channel="editing"
+									to="editing"
+								/>
+							</view-ref>
+						</item>
+					</object-list>
+					<visible-if
+						expr="$book.isEmpty()"
+						input="book"
+					>
+						<stack direction="row">
+							<button>
+								<action class="com.top_logic.layout.view.command.GenericViewCommand"
+									image="css:bi bi-folder-symlink"
+									inputs="placeInvoice, create, editing"
+								>
+									<label>
+										<en>File the invoice</en>
+										<de>Rechnung ablegen</de>
+									</label>
+									<label-expr>if($create.isEmpty(), #('Put the invoice into a dossier'@en, 'Rechnung in eine Akte legen'@de), #('Also put the invoice into another dossier'@en, 'Rechnung auch in eine andere Akte legen'@de))</label-expr>
+									<executability>
+										<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+										<disabled-if expr="if($placeInvoice == null or canWrite($placeInvoice), null, #('You may not change the invoice.'@en, 'Sie dürfen die Rechnung nicht ändern.'@de))"/>
+									</executability>
+									<open-dialog
+										close-on-backdrop="false"
+										dialog-view="scriniarius/file-invoice.view.xml"
+									>
+										<bind
+											channel="invoice"
+											to="placeInvoice"
+										/>
+									</open-dialog>
+								</action>
+							</button>
+						</stack>
+					</visible-if>
+				</stack>
+			</inset>
+		</visible-if>
+		<visible-if
+			expr="$contracts != null"
+			input="contracts"
+		>
+			<inset>
+				<stack gap="compact">
+					<text input="contractQuestion"/>
+					<object-list
+						element-channel="contract"
+						gap="compact"
+						inputs="contractDossiers"
+						items="$contractDossiers"
+					>
+						<item>
+							<view-ref view="scriniarius/payment-contract.view.xml">
+								<bind
+									channel="dossier"
+									to="contract"
+								/>
+								<bind
+									channel="asked"
+									to="contracts"
+								/>
+							</view-ref>
+						</item>
+					</object-list>
+					<visible-if
+						expr="$contractSum != null"
+						input="contractSum"
+					>
+						<text input="contractSum"/>
+					</visible-if>
+					<object-list
+						element-channel="choice"
+						gap="compact"
+						inputs="contractChoices"
+						items="$contractChoices"
+					>
+						<item>
+							<view-ref view="scriniarius/payment-choice.view.xml">
+								<bind
+									channel="payment"
+									to="payment"
+								/>
+								<bind
+									channel="dossier"
+									to="choice"
+								/>
+								<bind
+									channel="editing"
+									to="editing"
+								/>
+							</view-ref>
+						</item>
+					</object-list>
+					<visible-if
+						expr="$contractChoices.isEmpty()"
+						input="contractChoices"
+					>
+						<stack direction="row">
+							<button>
+								<action class="com.top_logic.layout.view.command.GenericViewCommand"
+									image="css:bi bi-signpost-split"
+									inputs="payment, editing"
+								>
+									<label>
+										<en>Split over these contracts</en>
+										<de>Auf diese Verträge aufteilen</de>
+									</label>
+									<executability>
+										<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+										<disabled-if expr="if($payment == null or canWrite($payment), null, #('You may not change the payment.'@en, 'Sie dürfen die Zahlung nicht ändern.'@de))"/>
+									</executability>
+									<open-dialog
+										close-on-backdrop="false"
+										dialog-view="scriniarius/split-payment.view.xml"
+									>
+										<bind
+											channel="payment"
+											to="payment"
+										/>
+									</open-dialog>
+								</action>
+							</button>
+						</stack>
+					</visible-if>
+				</stack>
+			</inset>
+		</visible-if>
+		<visible-if
+			expr="!$choices.isEmpty()"
+			input="choices"
+		>
+			<inset>
+				<stack gap="compact">
+					<text>
+						<label>
+							<en>The marks fit. Where does it belong?</en>
+							<de>Die Kennzeichen passen. Wohin gehört sie?</de>
+						</label>
+					</text>
+					<object-list
+						element-channel="choice"
+						gap="compact"
+						inputs="choices"
+						items="$choices"
+					>
+						<item>
+							<view-ref view="scriniarius/payment-choice.view.xml">
+								<bind
+									channel="payment"
+									to="payment"
+								/>
+								<bind
+									channel="dossier"
+									to="choice"
+								/>
+								<bind
+									channel="editing"
+									to="editing"
+								/>
+							</view-ref>
+						</item>
+					</object-list>
+				</stack>
+			</inset>
+		</visible-if>
+		<visible-if
+			expr="$isWaiting == true"
+			input="isWaiting"
+		>
+			<inset>
+				<switch input="isBefore">
+					<case test="$isBefore == true">
+						<text>
+							<label>
+								<en>The settlement is booked. The money moved before the first statement of the bank account. There is nothing to do.</en>
+								<de>Die Abrechnung ist gebucht. Das Geld floss vor dem ersten Auszug des Bankkontos. Es ist nichts zu tun.</de>
+							</label>
+						</text>
+					</case>
+					<default>
+						<text>
+							<label>
+								<en>The settlement is booked. Its money is still missing: it comes with the statement of the bank account.</en>
+								<de>Die Abrechnung ist gebucht. Das Geld dazu fehlt noch: Es kommt mit dem Auszug des Bankkontos.</de>
+							</label>
+						</text>
+					</default>
+				</switch>
+			</inset>
+		</visible-if>
+		<form
+			editMode="editing"
+			input="payment"
+			with-inset="true"
+		>
+			<save-action>
+				<with-transaction>
+					<commitMessage>
+						<en>Changed a payment.</en>
+						<de>Zahlung geändert.</de>
+					</commitMessage>
+					<store-form-state/>
+					<execute-script
+						function="scriniariusChangePayment($payment, $amount, $direction == 'received')"
+						inputs="payment, amount, direction"
+					/>
+				</with-transaction>
+				<leave-edit-mode/>
+			</save-action>
+			<field attribute="date"/>
+			<field attribute="payee"/>
+			<field attribute="purpose"/>
+			<switch input="stated">
+				<case test="$stated.isEmpty()">
+					<fields>
+						<value-input
+							mandatory="true"
+							type="tl.core:Double"
+							value="amount"
+						>
+							<label>
+								<en>Amount</en>
+								<de>Betrag</de>
+							</label>
+							<annotations>
+								<format>
+									<decimal pattern="#,##0.00"/>
+								</format>
+							</annotations>
+						</value-input>
+						<!-- A list, unlike in enter-payment.view.xml: a segmented choice cannot be displayed any more once the form changes to the edit mode. -->
+						<value-input
+							mandatory="true"
+							options="['spent', 'received']"
+							type="tl.core:String"
+							value="direction"
+						>
+							<label>
+								<en>Direction</en>
+								<de>Richtung</de>
+							</label>
+							<input-control class="com.top_logic.layout.view.form.SelectControlProvider"
+								option-labels="key -> if($key == 'received', #('Received'@en, 'Eingenommen'@de), #('Spent'@en, 'Ausgegeben'@de))"
+							/>
+						</value-input>
+					</fields>
+				</case>
+				<default>
+					<fields>
+						<value-input
+							readonly="true"
+							type="tl.core:Double"
+							value="amount"
+						>
+							<label>
+								<en>Amount</en>
+								<de>Betrag</de>
+							</label>
+							<annotations>
+								<format>
+									<decimal pattern="#,##0.00"/>
+								</format>
+							</annotations>
+						</value-input>
+						<value-input
+							readonly="true"
+							options="['spent', 'received']"
+							type="tl.core:String"
+							value="direction"
+						>
+							<label>
+								<en>Direction</en>
+								<de>Richtung</de>
+							</label>
+							<input-control class="com.top_logic.layout.view.form.SelectControlProvider"
+								option-labels="key -> if($key == 'received', #('Received'@en, 'Eingenommen'@de), #('Spent'@en, 'Ausgegeben'@de))"
+							/>
+						</value-input>
+					</fields>
+				</default>
+			</switch>
+			<field attribute="invoice"/>
+			<switch input="hasUnits">
+				<case test="$hasUnits == true">
+					<attribute-table attribute="postings"
+						offer-columns="false"
+						readonly="true"
+					>
+						<columns>
+							<column attribute="account"/>
+							<column attribute="quantity"/>
+							<column attribute="price"/>
+							<column attribute="amount"/>
+						</columns>
+					</attribute-table>
+				</case>
+				<default>
+					<attribute-table attribute="postings"
+						offer-columns="false"
+						readonly="true"
+					>
+						<columns>
+							<column attribute="account"/>
+							<column attribute="amount"/>
+						</columns>
+					</attribute-table>
+				</default>
+			</switch>
+			<visible-if
+				expr="$because != null"
+				input="because"
+			>
+				<text
+					input="because"
+					tone="secondary"
+				/>
+			</visible-if>
+			<visible-if
+				expr="$left != null"
+				input="left"
+			>
+				<text input="left"/>
+			</visible-if>
+			<field attribute="dossiers"/>
+			<field attribute="notes"/>
+		</form>
+		<object-list
+			element-channel="posting"
+			gap="compact"
+			inputs="shownStated"
+			items="$shownStated"
+		>
+			<item>
+				<view-ref view="scriniarius/stated-posting.view.xml">
+					<bind
+						channel="posting"
+						to="posting"
+					/>
+				</view-ref>
+			</item>
+		</object-list>
+	</panel>
+</view>

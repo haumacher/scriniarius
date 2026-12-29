@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	A contract the open payment may be for, with what it expects and when. The "asked" channel has the answer of
+	scriniariusPaymentContracts.
+-->
+<view>
+	<channels>
+		<channel name="dossier"/>
+		<channel name="asked"/>
+		<derived-channel name="text"
+			expr="$asked['contracts'].filter(e -> $e['dossier'] == $dossier).firstElement()['text']"
+			inputs="asked, dossier"
+		/>
+	</channels>
+	<stack gap="compact">
+		<fields>
+			<value-input
+				readonly="true"
+				type="scriniarius:Dossier"
+				value="dossier"
+			>
+				<label>
+					<en>Contract</en>
+					<de>Vertrag</de>
+				</label>
+			</value-input>
+		</fields>
+		<text
+			input="text"
+			tone="secondary"
+		/>
+	</stack>
+</view>

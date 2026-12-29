@@ -1,0 +1,337 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	What the dossier in the "dossier" channel with all below it has cost in each year: a line for each dossier directly below, a column for each year, the last one first, and the sums.
+	Below, what the accounts with a balance have at the end of each year, which is no expense. On a phone, one year as a list of entries.
+
+	All numbers are those of scriniariusEvaluation. A click on one writes it into "openedNumber": a dictionary that names the dossier, the part, the line, the year and the currency, for which
+	evaluation-payments.view.xml shows the payments. A balance leads to the page of its account.
+
+	The set of columns of a table is fixed when it is built, and so are their headings. So the tables are built again when a year or its last day changes.
+-->
+<view help="accounts">
+	<channels>
+		<channel name="dossier"/>
+		<!-- The dossier shown on the page. -->
+		<channel name="selected"/>
+		<channel name="openedNumber"/>
+		<derived-channel name="evaluation"
+			expr="if($dossier == null, null, scriniariusEvaluation($dossier))"
+			inputs="dossier"
+			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:Account, scriniarius:Dossier, scriniarius:Document, scriniarius:BankDocument, scriniarius:StatedPosition, scriniarius:Contract, scriniarius:ContractStep"
+		/>
+		<derived-channel name="years"
+			expr="if($evaluation == null, [], $evaluation['years'])"
+			inputs="evaluation"
+		/>
+		<derived-channel name="headings"
+			expr="$years.map(year -> $year['title']).join(', ')"
+			inputs="years"
+		/>
+		<!-- The lines, each cell with what a click on it opens. -->
+		<derived-channel name="lines"
+			inputs="evaluation"
+		>
+			<expr><![CDATA[if($evaluation == null, [], {
+	currencies = $evaluation['rows'].map(row -> $row['currency']).toSet();
+	$evaluation['rows'].map(row -> {
+		title = $row['title'] + if($currencies.size() > 1, ' (' + $row['currency'] + ')', '');
+		{
+			'title': $title,
+			'part': $row['part'],
+			'total': $row['total'],
+			'note': $row['note'],
+			'cells': $row['cells'].map(cell -> {
+				'note': $cell['note'],
+				'title': $title + ' ' + toString($cell['year']),
+				'amount': $cell['amount'],
+				'dossier': $evaluation['dossier'],
+				'part': $row['part'],
+				'row': $row['dossier'],
+				'year': $cell['year'],
+				'currency': $row['currency']
+			})
+		};
+	});
+})]]></expr>
+		</derived-channel>
+		<derived-channel name="flows"
+			expr="$lines.filter(line -> $line['part'] != 'balance')"
+			inputs="lines"
+		/>
+		<derived-channel name="balances"
+			expr="$lines.filter(line -> $line['part'] == 'balance')"
+			inputs="lines"
+		/>
+		<derived-channel name="flowNotes"
+			expr="{ notes = $flows.filter(line -> $line['note'] != null).map(line -> $line['title'] + ': ' + $line['note']); if($notes.isEmpty(), null, $notes.join('; ')); }"
+			inputs="flows"
+		/>
+		<derived-channel name="balanceNotes"
+			expr="{ notes = $balances.filter(line -> $line['note'] != null).map(line -> $line['title'] + ': ' + $line['note']); if($notes.isEmpty(), null, $notes.join('; ')); }"
+			inputs="balances"
+		/>
+		<!-- A click on a balance goes to its account. The evaluated dossier is shown already. -->
+		<derived-channel name="account"
+			expr="null"
+			inputs="selected"
+			reverse="if($value == null, $selected, $value['row'])"
+		/>
+		<!-- The year a phone shows, by its heading, the last one at first. -->
+		<channel name="chosen"
+			init="null"
+			inputs="dossier"
+		/>
+		<derived-channel name="year"
+			expr="if(!$years.filter(year -> $year['title'] == $chosen).isEmpty(), $chosen, if($years.isEmpty(), null, $years.firstElement()['title']))"
+			inputs="chosen, years"
+			reverse="$value"
+		/>
+		<derived-channel name="shownYear"
+			expr="$years.filter(year -> $year['title'] == $heading).firstElement()['year']"
+			inputs="years, year as heading"
+		/>
+		<derived-channel name="flowEntries"
+			expr="$flows.map(line -> { 'line': $line, 'cell': $line['cells'].filter(cell -> $cell['year'] == $number).firstElement() }).filter(entry -> $entry['cell']['amount'] != null)"
+			inputs="flows, shownYear as number"
+		/>
+		<derived-channel name="balanceEntries"
+			expr="$balances.map(line -> { 'line': $line, 'cell': $line['cells'].filter(cell -> $cell['year'] == $number).firstElement() }).filter(entry -> $entry['cell']['amount'] != null or $entry['cell']['note'] != null)"
+			inputs="balances, shownYear as number"
+		/>
+	</channels>
+	<panel fill="true"
+		maximizable="true"
+		minimizable="true"
+	>
+		<title>
+			<en>Evaluation</en>
+			<de>Auswertung</de>
+		</title>
+		<display-switch>
+			<regular>
+				<stack>
+					<visible-if expr="!$flows.isEmpty()"
+						input="flows"
+					>
+						<panel fill="false">
+							<title>
+								<en>Expenses and income</en>
+								<de>Ausgaben und Einnahmen</de>
+							</title>
+							<stack gap="compact">
+								<switch input="headings"
+									rebuild="true"
+								>
+									<default>
+										<table fixed-columns="1"
+											inputs="flows"
+											row-role="if($row['part'] == 'unexplained', 'error', if($row['total'], 'brand', null))"
+										>
+											<columns>
+												<computed-column name="title"
+													sortable="false"
+													type="tl.core:String"
+													width="340"
+												>
+													<label>
+														<en>What for</en>
+														<de>Wofür</de>
+													</label>
+													<value>$row['title']</value>
+												</computed-column>
+												<dynamic-columns name="year"
+													column-label="$column['title']"
+													column-name="toString($column['year'])"
+													columns="$years"
+													inputs="years"
+													sortable="false"
+													type="tl.core:Double"
+													value="{ cell = $row['cells'].filter(cell -> $cell['year'] == $column['year']).firstElement(); scriniariusOpeningNumber($cell['amount'], $cell['note'], $cell); }"
+													width="if($column['until'] == null, 128, 168)"
+												>
+													<display class="de.haumacher.scriniarius.account.NumberButton"
+														channel="openedNumber"
+													/>
+												</dynamic-columns>
+											</columns>
+											<rows>$flows</rows>
+										</table>
+									</default>
+								</switch>
+								<visible-if expr="$flowNotes != null"
+									input="flowNotes"
+								>
+									<inset inset-size="compact">
+										<text input="flowNotes"/>
+									</inset>
+								</visible-if>
+								<inset inset-size="compact">
+									<text tone="helper">
+										<label>
+											<en>A click on a number shows the payments it consists of. Each payment counts once.</en>
+											<de>Ein Klick auf eine Zahl zeigt die Zahlungen, aus denen sie besteht. Jede Zahlung zählt einmal.</de>
+										</label>
+									</text>
+								</inset>
+							</stack>
+						</panel>
+					</visible-if>
+					<visible-if expr="!$balances.isEmpty()"
+						input="balances"
+					>
+						<panel fill="false">
+							<title>
+								<en>Balance at the end of the year</en>
+								<de>Stand am Ende des Jahres</de>
+							</title>
+							<stack gap="compact">
+								<switch input="headings"
+									rebuild="true"
+								>
+									<default>
+										<table fixed-columns="1"
+											inputs="balances"
+										>
+											<columns>
+												<computed-column name="title"
+													sortable="false"
+													type="tl.core:String"
+													width="340"
+												>
+													<label>
+														<en>Account</en>
+														<de>Konto</de>
+													</label>
+													<value>$row['title']</value>
+												</computed-column>
+												<dynamic-columns name="year"
+													column-label="$column['title']"
+													column-name="toString($column['year'])"
+													columns="$years"
+													inputs="years"
+													sortable="false"
+													type="tl.core:Double"
+													value="{ cell = $row['cells'].filter(cell -> $cell['year'] == $column['year']).firstElement(); scriniariusOpeningNumber($cell['amount'], $cell['note'], $cell); }"
+													width="if($column['until'] == null, 128, 168)"
+												>
+													<display class="de.haumacher.scriniarius.account.NumberButton"
+														channel="account"
+													/>
+												</dynamic-columns>
+											</columns>
+											<rows>$balances</rows>
+										</table>
+									</default>
+								</switch>
+								<visible-if expr="$balanceNotes != null"
+									input="balanceNotes"
+								>
+									<inset inset-size="compact">
+										<text input="balanceNotes"/>
+									</inset>
+								</visible-if>
+								<inset inset-size="compact">
+									<text tone="helper">
+										<label>
+											<en>What is there or owed is no expense and is in no sum above. A click on a number shows the account.</en>
+											<de>Was da ist oder geschuldet wird, ist keine Ausgabe und in keiner Summe oben enthalten. Ein Klick auf eine Zahl zeigt das Konto.</de>
+										</label>
+									</text>
+								</inset>
+							</stack>
+						</panel>
+					</visible-if>
+				</stack>
+			</regular>
+			<compact>
+				<stack gap="compact">
+					<inset inset-size="compact">
+						<value-input label-position="hide-label"
+							mandatory="true"
+							option-order="as-given"
+							type="tl.core:String"
+							value="year"
+						>
+							<label>
+								<en>Year</en>
+								<de>Jahr</de>
+							</label>
+							<input-control class="com.top_logic.layout.view.form.SelectControlProvider"/>
+							<inputs>
+								<input channel="years"/>
+							</inputs>
+							<options>$years.map(year -> $year['title'])</options>
+						</value-input>
+					</inset>
+					<visible-if expr="!$flows.isEmpty()"
+						input="flows"
+					>
+						<object-list element-channel="entry"
+							gap="compact"
+							inputs="flowEntries"
+							items="$flowEntries"
+						>
+							<item>
+								<view-ref view="scriniarius/evaluation-entry.view.xml">
+									<bind channel="entry"
+										to="entry"
+									/>
+								</view-ref>
+							</item>
+							<empty-text>
+								<en>No payments in this year.</en>
+								<de>Keine Zahlungen in diesem Jahr.</de>
+							</empty-text>
+							<on-activate class="com.top_logic.layout.view.command.GenericViewCommand">
+								<label>
+									<en>Show payments</en>
+									<de>Zahlungen anzeigen</de>
+								</label>
+								<execute-script function="$element['cell']">
+									<with-result>
+										<write-channel name="openedNumber"/>
+									</with-result>
+								</execute-script>
+							</on-activate>
+						</object-list>
+					</visible-if>
+					<visible-if expr="!$balanceEntries.isEmpty()"
+						input="balanceEntries"
+					>
+						<panel fill="false">
+							<title>
+								<en>Balance at the end of the year</en>
+								<de>Stand am Ende des Jahres</de>
+							</title>
+							<object-list element-channel="entry"
+								gap="compact"
+								inputs="balanceEntries"
+								items="$balanceEntries"
+							>
+								<item>
+									<view-ref view="scriniarius/evaluation-entry.view.xml">
+										<bind channel="entry"
+											to="entry"
+										/>
+									</view-ref>
+								</item>
+								<on-activate class="com.top_logic.layout.view.command.GenericViewCommand">
+									<label>
+										<en>Show account</en>
+										<de>Konto anzeigen</de>
+									</label>
+									<execute-script function="$element['cell']">
+										<with-result>
+											<write-channel name="account"/>
+										</with-result>
+									</execute-script>
+								</on-activate>
+							</object-list>
+						</panel>
+					</visible-if>
+				</stack>
+			</compact>
+		</display-switch>
+	</panel>
+</view>

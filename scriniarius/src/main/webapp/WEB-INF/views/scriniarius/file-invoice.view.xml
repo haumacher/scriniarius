@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog putting the invoice of an open payment, in the "invoice" channel, into a dossier with an account, where the
+	payment is booked. It stays in its other dossiers.
+-->
+<view>
+	<channels>
+		<channel name="invoice"/>
+		<channel name="dossier"/>
+	</channels>
+	<window width="480px">
+		<title>
+			<en>Put the invoice into a dossier</en>
+			<de>Rechnung in eine Akte legen</de>
+		</title>
+		<inset>
+			<stack gap="default">
+				<text>
+					<label>
+						<en>The payment is booked on the account of the dossier.</en>
+						<de>Die Zahlung wird auf das Konto der Akte gebucht.</de>
+					</label>
+				</text>
+				<fields>
+					<value-input
+						mandatory="true"
+						type="scriniarius:Dossier"
+						value="dossier"
+					>
+						<label>
+							<en>Dossier with account</en>
+							<de>Akte mit Konto</de>
+						</label>
+						<inputs>
+							<input channel="invoice"/>
+						</inputs>
+						<options>all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#account`) != null &amp;&amp; $d.get(`scriniarius:Dossier#area`) == $invoice.get(`scriniarius:Document#area`)).sort((d -> $d.get(`scriniarius:Dossier#path`)).comparator())</options>
+					</value-input>
+				</fields>
+			</stack>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button appearance="primary">
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-check-lg"
+					inputs="invoice, dossier"
+				>
+					<label>
+						<en>Put into dossier</en>
+						<de>Ablegen</de>
+					</label>
+					<executability>
+						<disabled-if expr="if($dossier == null, #('Choose a dossier.'@en, 'Wählen Sie eine Akte.'@de), null)"/>
+					</executability>
+					<with-transaction>
+						<commitMessage>
+							<en>Assigned a document to a dossier.</en>
+							<de>Dokument einer Akte zugeordnet.</de>
+						</commitMessage>
+						<execute-script function="scriniariusAssignTo($invoice, $dossier, [], [], false)"/>
+					</with-transaction>
+					<close-dialog/>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- The dialog adding a security to the portfolio in the "dossier" channel, for trades entered by hand. -->
+<view help="portfolio">
+	<channels>
+		<channel name="dossier"/>
+		<channel name="name"/>
+		<channel name="isin"/>
+		<channel name="wkn"/>
+	</channels>
+	<window width="560px">
+		<title>
+			<en>Add a security</en>
+			<de>Wertpapier hinzufügen</de>
+		</title>
+		<inset>
+			<fields max-columns="1">
+				<value-input
+					mandatory="true"
+					type="tl.core:String"
+					value="name"
+				>
+					<label>
+						<en>Name</en>
+						<de>Name</de>
+					</label>
+				</value-input>
+				<value-input
+					type="tl.core:String"
+					value="isin"
+				>
+					<label>
+						<en>ISIN</en>
+						<de>ISIN</de>
+					</label>
+				</value-input>
+				<value-input
+					type="tl.core:String"
+					value="wkn"
+				>
+					<label>
+						<en>WKN</en>
+						<de>WKN</de>
+					</label>
+				</value-input>
+			</fields>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button appearance="primary">
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-check-lg"
+					inputs="dossier, name, isin, wkn"
+				>
+					<label>
+						<en>Add</en>
+						<de>Hinzufügen</de>
+					</label>
+					<executability>
+						<disabled-if expr="if($name.isEmpty(), #('Enter a name.'@en, 'Geben Sie einen Namen ein.'@de), if($isin.isEmpty() and $wkn.isEmpty(), #('Enter the ISIN or the WKN.'@en, 'Geben Sie die ISIN oder die WKN ein.'@de), null))"/>
+					</executability>
+					<with-transaction>
+						<commitMessage>
+							<en>Added a security.</en>
+							<de>Wertpapier hinzugefügt.</de>
+						</commitMessage>
+						<execute-script function="scriniariusAddSecurity($dossier, $name, $isin, $wkn)"/>
+						<with-result>
+							<close-dialog/>
+						</with-result>
+					</with-transaction>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

@@ -504,8 +504,8 @@
 							<de>Ob die Datei eines Dokuments gelesen werden kann</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Whether the application can read the file of a document (<code>scriniariusIsReadable</code>). If not, the file is stored as it is: the language model never gets it, the document never waits for the reading, and it is in its dossier or in the inbox like every other. A document without a file is none of these.</p>]]></en>
-							<de><![CDATA[<p>Ob die Anwendung die Datei eines Dokuments lesen kann (<code>scriniariusIsReadable</code>). Wenn nicht, ist die Datei so gespeichert, wie sie ist: Das Sprachmodell bekommt sie nie, das Dokument wartet nie auf das Lesen, und es liegt wie jedes andere in seiner Akte oder im Eingang. Ein Dokument ohne Datei gehört nicht dazu.</p>]]></de>
+							<en><![CDATA[<p>Whether the application can read the file of a document: the language model (<code>scriniariusIsReadable</code>), or a parser, if a text file begins like an export of a bank (<code>scriniariusMayBeOfBank</code>). If not, the file is stored as it is: the document never waits for the reading, and it is in its dossier or in the inbox like every other. A document without a file is none of these.</p>]]></en>
+							<de><![CDATA[<p>Ob die Anwendung die Datei eines Dokuments lesen kann: das Sprachmodell (<code>scriniariusIsReadable</code>) oder ein Parser, wenn eine Textdatei wie der Export einer Bank beginnt (<code>scriniariusMayBeOfBank</code>). Wenn nicht, ist die Datei so gespeichert, wie sie ist: Das Dokument wartet nie auf das Lesen, und es liegt wie jedes andere in seiner Akte oder im Eingang. Ein Dokument ohne Datei gehört nicht dazu.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -521,8 +521,59 @@
 						<implementation><![CDATA[{
   file = $document.get(`scriniarius:Document#file`);
   /* Only a file that can be read becomes an original. */
-  $file == null || $document.get(`scriniarius:Document#original`) != null || scriniariusIsReadable($file);
+  $file == null || $document.get(`scriniarius:Document#original`) != null || scriniariusIsReadable($file)
+    || scriniariusMayBeOfBank($file);
 }]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusOnlyParsed">
+						<label>
+							<en>Whether only a parser can read the file of a document</en>
+							<de>Ob nur ein Parser die Datei eines Dokuments lesen kann</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Whether the language model cannot read the file of a document, e.g. a table (<code>scriniariusIsReadable</code>). A document without a file is none of these.</p>]]></en>
+							<de><![CDATA[<p>Ob das Sprachmodell die Datei eines Dokuments nicht lesen kann, zum Beispiel eine Tabelle (<code>scriniariusIsReadable</code>). Ein Dokument ohne Datei gehört nicht dazu.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  file = $document.get(`scriniarius:Document#file`);
+  $file != null && $document.get(`scriniarius:Document#original`) == null && !scriniariusIsReadable($file);
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusIsRead">
+						<label>
+							<en>Whether a document was read</en>
+							<de>Ob ein Dokument gelesen ist</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Whether a document was read, by the language model or by a parser, so that it can be filed. One that cannot be read (<code>scriniariusOnlyParsed</code>) can be filed, too, unless it still waits for a parser.</p>]]></en>
+							<de><![CDATA[<p>Ob ein Dokument gelesen ist, vom Sprachmodell oder von einem Parser, und damit abgelegt werden kann. Auch eines, das sich nicht lesen lässt (<code>scriniariusOnlyParsed</code>), kann abgelegt werden, wenn es nicht noch auf einen Parser wartet.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[$document.get(`scriniarius:Document#fullText`) != null || $document.get(`scriniarius:Document#bankDocument`) != null
+  || !scriniariusIsQueued($document) && scriniariusOnlyParsed($document)]]></implementation>
 					</configured-script>
 
 					<configured-script name="scriniariusStoreUnread">
@@ -546,6 +597,8 @@
 							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
+  /* One that was moved is not read again. */
+  if($document.get(`scriniarius:Document#readStoredText`) != true, scriniariusAskForParser($document));
   $document.set(`scriniarius:Document#readStoredText`, null);
   $document.set(`scriniarius:Document#filingMessage`, null);
   /* A document moved to another area may still be in the dossiers of the former one, see AreaKeeper. */
@@ -678,8 +731,8 @@
 							<de>Datei als Dokument hinzufügen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Creates a document with the given file and answers it. A date at the beginning of the name becomes its date (<code>scriniariusDateInName</code>). If the application can read the file (<code>scriniariusIsReadable</code>), the document is pending, and the language model reads it in the background after the transaction; before that, a PDF file is made of an office or text file or an electronic invoice, which is kept as the original of the document. Any other file is stored as it is, and the document is filed at once. If the area already has exactly this file, nothing is created: the answer is the document it has, which gets the given dossier as a further one.</p>]]></en>
-							<de><![CDATA[<p>Legt ein Dokument mit der gegebenen Datei an und liefert es. Ein Datum am Anfang des Namens wird sein Datum (<code>scriniariusDateInName</code>). Kann die Anwendung die Datei lesen (<code>scriniariusIsReadable</code>), steht das Dokument aus, und das Sprachmodell liest es nach der Transaktion im Hintergrund; vorher wird aus einer Office- oder Textdatei oder einer elektronischen Rechnung eine PDF-Datei gemacht, und sie selbst bleibt als Original des Dokuments erhalten. Jede andere Datei wird gespeichert, wie sie ist, und das Dokument sofort abgelegt. Hat der Bereich genau diese Datei schon, wird nichts angelegt: Die Antwort ist das vorhandene Dokument, das die gegebene Akte als weitere bekommt.</p>]]></de>
+							<en><![CDATA[<p>Creates a document with the given file and answers it. A date at the beginning of the name becomes its date (<code>scriniariusDateInName</code>). If the application can read the file (<code>scriniariusCanRead</code>), the document is pending, and a parser or the language model reads it in the background after the transaction; before that, a PDF file is made of an office or text file or an electronic invoice, which is kept as the original of the document. Any other file is stored as it is, and the document is filed at once. If the area already has exactly this file, nothing is created: the answer is the document it has, which gets the given dossier as a further one.</p>]]></en>
+							<de><![CDATA[<p>Legt ein Dokument mit der gegebenen Datei an und liefert es. Ein Datum am Anfang des Namens wird sein Datum (<code>scriniariusDateInName</code>). Kann die Anwendung die Datei lesen (<code>scriniariusCanRead</code>), steht das Dokument aus, und ein Parser oder das Sprachmodell liest es nach der Transaktion im Hintergrund; vorher wird aus einer Office- oder Textdatei oder einer elektronischen Rechnung eine PDF-Datei gemacht, und sie selbst bleibt als Original des Dokuments erhalten. Jede andere Datei wird gespeichert, wie sie ist, und das Dokument sofort abgelegt. Hat der Bereich genau diese Datei schon, wird nichts angelegt: Die Antwort ist das vorhandene Dokument, das die gegebene Akte als weitere bekommt.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="area"
@@ -848,6 +901,7 @@
     $document.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint($file));
     $document.set(`scriniarius:Document#original`, scriniariusOriginalFile($file));
     $document.set(`scriniarius:Document#file`, null);
+    if(!scriniariusMayBeOfBank($file), scriniariusBankDocumentUnread($document, true));
     scriniariusReadAgain($document);
   }, {
     /* Without a file, it still waits for the PDF file of the former original, or there was none to be had. */
@@ -868,8 +922,8 @@
 							<de>Vermerken, dass ein Dokument eine andere Datei hat</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>What follows from another file of a document, whoever has replaced it. Its title, its dossiers and everything entered stay. If the application cannot read the new file (<code>scriniariusCanRead</code>), the former text, summary and original are removed, so that the document is not found by content that is gone, and it waits no longer. If it can read the new file but not the former one, the document is read. A PDF file set beside the original of the document is the one made of it: the original stays.</p>]]></en>
-							<de><![CDATA[<p>Was aus einer anderen Datei eines Dokuments folgt, wer sie auch ersetzt hat. Sein Titel, seine Akten und alles Eingetragene bleiben. Kann die Anwendung die neue Datei nicht lesen (<code>scriniariusCanRead</code>), werden der bisherige Text, die Zusammenfassung und das Original entfernt, damit sich das Dokument nicht nach Inhalten findet, die es nicht mehr gibt, und es wartet nicht länger. Kann sie die neue Datei lesen, die bisherige aber nicht, wird das Dokument gelesen. Eine PDF-Datei neben dem Original des Dokuments ist die daraus gemachte: Das Original bleibt.</p>]]></de>
+							<en><![CDATA[<p>What follows from another file of a document, whoever has replaced it. Its title, its dossiers and everything entered stay. If the application cannot read the new file (<code>scriniariusCanRead</code>), the former text, summary and original are removed, so that the document is not found by content that is gone, and it waits no longer. If it can read the new file but not the former one, or if the new one may be a document of a bank (<code>scriniariusMayBeOfBank</code>), the document is read. What the former file has booked goes with it. A PDF file set beside the original of the document is the one made of it: the original stays.</p>]]></en>
+							<de><![CDATA[<p>Was aus einer anderen Datei eines Dokuments folgt, wer sie auch ersetzt hat. Sein Titel, seine Akten und alles Eingetragene bleiben. Kann die Anwendung die neue Datei nicht lesen (<code>scriniariusCanRead</code>), werden der bisherige Text, die Zusammenfassung und das Original entfernt, damit sich das Dokument nicht nach Inhalten findet, die es nicht mehr gibt, und es wartet nicht länger. Kann sie die neue Datei lesen, die bisherige aber nicht, oder ist die neue vielleicht ein Dokument einer Bank (<code>scriniariusMayBeOfBank</code>), wird das Dokument gelesen. Was die bisherige Datei gebucht hat, geht mit ihr. Eine PDF-Datei neben dem Original des Dokuments ist die daraus gemachte: Das Original bleibt.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -898,8 +952,11 @@
     $document.set(`scriniarius:Document#original`, null);
     $document.set(`scriniarius:Document#file`, scriniariusStoredFile($file));
     $document.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint($file));
+    ofBank = scriniariusMayBeOfBank($file);
+    /* What the former file has booked goes with it. */
+    if(!$ofBank, scriniariusBankDocumentUnread($document, true));
     if(scriniariusCanRead($document), {
-      if($before != null && !scriniariusIsReadable($before), scriniariusReadAgain($document));
+      if($ofBank || $before != null && !scriniariusIsReadable($before), scriniariusReadAgain($document));
     }, {
       $document.set(`scriniarius:Document#fullText`, null);
       $document.set(`scriniarius:Document#summary`, null);
@@ -940,7 +997,9 @@
   $document.set(`scriniarius:Document#fileText`, null);
   $document.set(`scriniarius:Document#recognizedText`, null);
   $document.set(`scriniarius:Document#textState`,
-    if($document.get(`scriniarius:Document#file`) == null || !scriniariusCanRead($document), null, `scriniarius:TextState#pending`));
+    if($document.get(`scriniarius:Document#file`) == null || scriniariusOnlyParsed($document), null, `scriniarius:TextState#pending`));
+  /* A file nobody can read is not read again, and what was decided was about the former one. */
+  if(scriniariusOnlyParsed($document) || $document.get(`scriniarius:Document#parserState`) != null, scriniariusAskForParser($document));
 }]]></implementation>
 					</configured-script>
 
@@ -1086,8 +1145,8 @@
 							<de>Dokument beschreiben</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The first step of the filing: lets the language model read the file of a document, with no list of the archive but the kinds. The result is a dictionary describing the document: its title, date, period (<code>scriniariusPeriod</code>), kind, sender (who it comes from, as written on it) and the address of the sender, recipient (whom it is addressed to, as written on it), amount, currency, numbers, dates, a summary and its text. The kind is the name of one of the kinds of the archive (<code>scriniarius:Kind</code>), or nothing if none fits; <code>values</code> are the values of this kind the document states (<code>scriniariusStatedValues</code>). The text of a PDF file that has text on every page is taken from the file (<code>scriniariusOwnText</code>), and the model only adds what is in the pictures; the text of any other file is copied by the model. <code>unread</code> are the dates that could not be read, each with its <code>name</code> and a <code>text</code>. Nothing is stored; <code>scriniariusAssign</code> decides from this description where the document belongs.</p>]]></en>
-							<de><![CDATA[<p>Der erste Schritt der Ablage: Lässt das Sprachmodell die Datei eines Dokuments lesen, mit keiner Liste aus dem Archiv außer den Arten. Das Ergebnis ist ein Wörterbuch, das das Dokument beschreibt: Titel, Datum, Zeitraum (<code>scriniariusPeriod</code>), Art, Absender (von wem es kommt, so wie es auf dem Dokument steht) und dessen Anschrift, Empfänger (an wen es gerichtet ist, so wie es auf dem Dokument steht), Betrag, Währung, Nummern, Termine, eine Zusammenfassung und den Text. Die Art ist der Name einer der Arten des Archivs (<code>scriniarius:Kind</code>) oder leer, wenn keine passt; <code>values</code> sind die Werte dieser Art, die das Dokument nennt (<code>scriniariusStatedValues</code>). Der Text einer PDF-Datei, die auf jeder Seite Text hat, wird der Datei entnommen (<code>scriniariusOwnText</code>), und das Modell ergänzt nur, was in den Bildern steht; den Text jeder anderen Datei schreibt das Modell ab. <code>unread</code> sind die Datumsangaben, die sich nicht lesen ließen, jede mit ihrem <code>name</code> und einem <code>text</code>. Gespeichert wird nichts; <code>scriniariusAssign</code> entscheidet anhand dieser Beschreibung, wohin das Dokument gehört.</p>]]></de>
+							<en><![CDATA[<p>The first step of the filing: lets the language model read the file of a document, with no list of the archive but the kinds. The result is a dictionary describing the document: its title, date, period (<code>scriniariusPeriod</code>), kind, sender (who it comes from, as written on it) and the address of the sender, recipient (whom it is addressed to, as written on it), amount, currency, numbers, dates, how an invoice is paid (<code>payment</code>, see <code>scriniariusStatedPayment</code>), what it says about a contract (<code>contract</code>, see <code>scriniariusStatedContract</code>), a summary and its text. The kind is the name of one of the kinds of the archive (<code>scriniarius:Kind</code>), or nothing if none fits; <code>values</code> are the values of this kind the document states (<code>scriniariusStatedValues</code>). The text of a PDF file that has text on every page is taken from the file (<code>scriniariusOwnText</code>), and the model only adds what is in the pictures; the text of any other file is copied by the model. <code>unread</code> are the dates that could not be read, each with its <code>name</code> and a <code>text</code>. Nothing is stored; <code>scriniariusAssign</code> decides from this description where the document belongs.</p>]]></en>
+							<de><![CDATA[<p>Der erste Schritt der Ablage: Lässt das Sprachmodell die Datei eines Dokuments lesen, mit keiner Liste aus dem Archiv außer den Arten. Das Ergebnis ist ein Wörterbuch, das das Dokument beschreibt: Titel, Datum, Zeitraum (<code>scriniariusPeriod</code>), Art, Absender (von wem es kommt, so wie es auf dem Dokument steht) und dessen Anschrift, Empfänger (an wen es gerichtet ist, so wie es auf dem Dokument steht), Betrag, Währung, Nummern, Termine, wie eine Rechnung bezahlt wird (<code>payment</code>, siehe <code>scriniariusStatedPayment</code>), was es über einen Vertrag sagt (<code>contract</code>, siehe <code>scriniariusStatedContract</code>), eine Zusammenfassung und den Text. Die Art ist der Name einer der Arten des Archivs (<code>scriniarius:Kind</code>) oder leer, wenn keine passt; <code>values</code> sind die Werte dieser Art, die das Dokument nennt (<code>scriniariusStatedValues</code>). Der Text einer PDF-Datei, die auf jeder Seite Text hat, wird der Datei entnommen (<code>scriniariusOwnText</code>), und das Modell ergänzt nur, was in den Bildern steht; den Text jeder anderen Datei schreibt das Modell ab. <code>unread</code> sind die Datumsangaben, die sich nicht lesen ließen, jede mit ihrem <code>name</code> und einem <code>text</code>. Gespeichert wird nichts; <code>scriniariusAssign</code> entscheidet anhand dieser Beschreibung, wohin das Dokument gehört.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -1104,7 +1163,7 @@
   /* What cannot be read is no document to describe: the model would make up the title the schema demands. */
   nothingRead = #('The language model found no text on the pages. A scanned document needs a model that reads images.'@en, 'Das Sprachmodell hat auf den Seiten keinen Text gefunden. Ein gescanntes Dokument braucht ein Modell, das Bilder liest.'@de);
   file = $document.get(`scriniarius:Document#file`);
-  if(!scriniariusCanRead($document), throw(#('The application cannot read files of this type.'@en, 'Dateien dieses Typs kann die Anwendung nicht lesen.'@de)));
+  if(scriniariusOnlyParsed($document), throw(#('The application cannot read files of this type.'@en, 'Dateien dieses Typs kann die Anwendung nicht lesen.'@de)));
   if($file != null && !scriniariusModelSees($file), throw($nothingRead));
 
   /* A PDF with text on every page: the model need not copy it, and names only what is in the pictures. */
@@ -1146,6 +1205,20 @@
     "cancellationDate": $day,
     "expiryDate": $day,
     "keepUntil": $day,
+    "invoiceTotal": $nullable("number"),
+    "invoiceNumber": $nullable("string"),
+    "paymentMethod": { "type": ["string", "null"], "enum": ["transfer", "directDebit", "alreadyPaid", null] },
+    "discountPercent": $nullable("number"),
+    "discountUntil": $day,
+    "discountDays": $nullable("number"),
+    "credit": $nullable("boolean"),
+    "contractNumber": $nullable("string"),
+    "regularAmount": $nullable("number"),
+    "paymentInterval": { "type": ["string", "null"], "enum": ["monthly", "quarterly", "halfYearly", "yearly", null] },
+    "validFrom": $day,
+    "contractEnd": $day,
+    "loanInterest": $nullable("number"),
+    "remainingDebt": $nullable("number"),
     "summary": { "type": "string" },
     if($ownText == null, "text", "pictureText"): if($ownText == null, { "type": "string" }, $nullable("string"))
   };
@@ -1169,6 +1242,15 @@
 - amount and currency: the total to pay or paid, the currency as ISO code. A balance, contributions paid so far, a sum insured or costs already deducted are no amount.
 - numbers: """ + scriniariusNumberRules() + """
 - dueDate: when a payment or an answer is due. cancellationDate: the last day to give notice. expiryDate: when the document loses its validity. keepUntil: the day until which it should be kept for legal or practical reasons, if that is clear.
+- invoiceTotal: the total of an invoice with taxes, if the amount to pay is another one, for example because advance payments are deducted. Else null.
+- invoiceNumber: the number the sender has given this invoice, as it is written. Not the number of a customer, an order or a contract.
+- paymentMethod: how an invoice is paid. transfer: the recipient has to pay it. directDebit: the sender collects the amount from an account. alreadyPaid: it was paid by card, in cash, online or in advance. null if the document does not say, or if there is nothing to pay.
+- discountPercent: the percentage that may be deducted when paying early (German: Skonto). discountUntil: the last day for it, if the document states that day. discountDays: the number of days for it, if the document states that instead. Of several such discounts, the first. Never write a reduced amount.
+- credit: true if the sender owes the recipient the amount, as in a credit note or a bill for which too much was paid in advance.
+- contractNumber: the number of the contract or insurance policy the document is about.
+- regularAmount and paymentInterval: what is paid for this contract again and again, such as a premium, a rent or an advance payment, and how often. Of an amount per year and one per payment, the one per payment; of an old and a new one, the new one. Never the amount of a single bill.
+- validFrom: the day from which the regular amount is paid. contractEnd: the day the contract ends for good, not the end of a term that is extended by itself.
+- loanInterest and remainingDebt: only of the statement of a lender for a loan of the recipient: the interest charged for the time in periodFrom and periodUntil, and what is still owed at its end. Not a rate, not what was paid, and not the interest of savings.
 - A value the document does not state is null. Do not guess."""
     + if($kinds.isEmpty(), "", "\n" + """
 - kind: what the document is, one of the kinds below, by its name exactly as listed. After the name follows what belongs to it. null if none fits."""
@@ -1232,7 +1314,10 @@
     { "name": "dueDate", "label": #('Due'@en, 'Fällig'@de) },
     { "name": "cancellationDate", "label": #('Cancel by'@en, 'Kündigen bis'@de) },
     { "name": "expiryDate", "label": #('Expires'@en, 'Läuft ab'@de) },
-    { "name": "keepUntil", "label": #('Keep until'@en, 'Aufbewahren bis'@de) }
+    { "name": "keepUntil", "label": #('Keep until'@en, 'Aufbewahren bis'@de) },
+    { "name": "discountUntil", "label": #('Discount until'@en, 'Skonto bis'@de) },
+    { "name": "validFrom", "label": #('Valid from'@en, 'Gültig ab'@de) },
+    { "name": "contractEnd", "label": #('Contract ends'@en, 'Vertrag endet'@de) }
   ].filter(entry -> $stated($entry["name"]) != null && $date($entry["name"]) == null)
     .map(entry -> { "name": $entry["name"], "text": toString($entry["label"]) + ": " + $stated($entry["name"]) });
   {
@@ -1244,13 +1329,16 @@
     "sender": $stated("sender"),
     "senderAddress": $stated("senderAddress"),
     "recipient": if($recipient == null || $recipient.length() > 200, null, $recipient),
-    "amount": $described["amount"],
+    /* A credit is told by the payment, see scriniariusStatedPayment. */
+    "amount": if($described["amount"] < 0, -$described["amount"], $described["amount"]),
     "currency": $stated("currency"),
     "numbers": scriniariusStatedNumbers($text, $described["numbers"]),
     "dueDate": $date("dueDate"),
     "cancellationDate": $date("cancellationDate"),
     "expiryDate": $date("expiryDate"),
     "keepUntil": $date("keepUntil"),
+    "payment": scriniariusStatedPayment($text, $described, $date("documentDate")),
+    "contract": scriniariusStatedContract($text, $described),
     "summary": $stated("summary"),
     "text": $text,
     "unread": $unread
@@ -1684,11 +1772,13 @@
   part = if($isTag, `scriniarius:Document#tags`, `scriniarius:Document#correspondent`);
   documents = $from.referers($part);
   marks = if($isTag, [], $from.referers(`scriniarius:Mark#correspondent`));
-  dossiers = $marks.map(m -> $m.container()).toSet();
+  contracts = if($isTag, [], $from.referers(`scriniarius:Contract#partner`));
+  dossiers = concat($marks, $contracts).map(m -> $m.container()).toSet();
   allowed = canDelete($from)
     && $documents.filter(d -> !canWriteAttribute($d, $part)).isEmpty()
     && $dossiers.filter(d -> !canWriteAttribute($d, `scriniarius:Dossier#marks`)).isEmpty()
-    && $marks.filter(m -> !canWriteAttribute($m, `scriniarius:Mark#correspondent`) || !canDelete($m)).isEmpty();
+    && $marks.filter(m -> !canWriteAttribute($m, `scriniarius:Mark#correspondent`) || !canDelete($m)).isEmpty()
+    && $contracts.filter(c -> !canWriteAttribute($c, `scriniarius:Contract#partner`)).isEmpty();
   if($allowed,
     { "documents": $documents.size(), "dossiers": $dossiers.size(), "refusal": null },
     { "refusal": #('"{0}" belongs to documents or dossiers that you may not change. Only somebody who may change all of them can merge it.'@en, '„{0}“ gehört zu Dokumenten oder Akten, die Sie nicht ändern dürfen. Zusammenführen kann nur, wer alle ändern darf.'@de).fill(scriniariusNames($from).firstElement()) });
@@ -1702,8 +1792,8 @@
 							<de>Zwei Korrespondenten oder Schlagwörter zusammenführen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Makes one correspondent of two, or one tag of two, in the same area. The documents and the marks of dossiers move to the one that stays, and the other one is deleted. If a dossier then has two marks with the same number and correspondent, one remains. The one that stays gets the address of the other if it has none, and the notes of the other after its own. The name and the further names of the one given up become further names of the one that stays; a name that a third one has as well is left to that one. Whoever may not change all the documents and dossiers cannot merge (<code>scriniariusMergeEffect</code>). It cannot be undone.</p>]]></en>
-							<de><![CDATA[<p>Macht aus zwei Korrespondenten oder zwei Schlagwörtern desselben Bereichs eines. Die Dokumente und die Kennzeichen von Akten gehen auf das über, was bleibt, das andere wird gelöscht. Hat eine Akte danach zwei Kennzeichen mit derselben Nummer und demselben Korrespondenten, bleibt eines. Der bleibende Korrespondent bekommt die Adresse des anderen, wenn er keine hat, und dessen Notizen hinter seinen eigenen. Der Name und die weiteren Namen des aufgegebenen werden weitere Namen des bleibenden; ein Name, den auch ein dritter trägt, bleibt diesem. Wer nicht alle Dokumente und Akten ändern darf, kann nicht zusammenführen (<code>scriniariusMergeEffect</code>). Es lässt sich nicht rückgängig machen.</p>]]></de>
+							<en><![CDATA[<p>Makes one correspondent of two, or one tag of two, in the same area. The documents, the contracts and the marks of dossiers move to the one that stays, and the other one is deleted. If a dossier then has two marks with the same number and correspondent, one remains. The one that stays gets the address of the other if it has none, and the notes of the other after its own. The name and the further names of the one given up become further names of the one that stays; a name that a third one has as well is left to that one. Whoever may not change all the documents and dossiers cannot merge (<code>scriniariusMergeEffect</code>). It cannot be undone.</p>]]></en>
+							<de><![CDATA[<p>Macht aus zwei Korrespondenten oder zwei Schlagwörtern desselben Bereichs eines. Die Dokumente, die Verträge und die Kennzeichen von Akten gehen auf das über, was bleibt, das andere wird gelöscht. Hat eine Akte danach zwei Kennzeichen mit derselben Nummer und demselben Korrespondenten, bleibt eines. Der bleibende Korrespondent bekommt die Adresse des anderen, wenn er keine hat, und dessen Notizen hinter seinen eigenen. Der Name und die weiteren Namen des aufgegebenen werden weitere Namen des bleibenden; ein Name, den auch ein dritter trägt, bleibt diesem. Wer nicht alle Dokumente und Akten ändern darf, kann nicht zusammenführen (<code>scriniariusMergeEffect</code>). Es lässt sich nicht rückgängig machen.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="from"
@@ -1745,6 +1835,7 @@
     $into.set(`scriniarius:Tag#otherNames`, concat($into.get(`scriniarius:Tag#otherNames`), $names));
   }, {
     $from.referers(`scriniarius:Document#correspondent`).foreach(d -> $d.set(`scriniarius:Document#correspondent`, $into));
+    $from.referers(`scriniarius:Contract#partner`).foreach(c -> $c.set(`scriniarius:Contract#partner`, $into));
 
     marks = $from.referers(`scriniarius:Mark#correspondent`);
     dossiers = $marks.map(m -> $m.container()).toSet();
@@ -2338,6 +2429,7 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
     currency = $short($invoice["currency"]);
     customer = if($invoice["selfBilled"] || $buyer == null, null, $short($buyer["number"]));
     number = $short($invoice["number"]);
+    payable = if($due == null || $due == 0 && $gross != null, $gross, $due);
     {
       "sender": $partyName($issuer),
       "recipient": $partyName(if($invoice["selfBilled"], $invoice["seller"], $buyer)),
@@ -2346,9 +2438,11 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
           if($home == null || $address["country"] == $home, null, invoiceCountry($address["country"]))])
           .filter(line -> $line != null).join("\n")),
       "documentDate": $invoice["issueDate"],
-      "amount": if($due == null || $due == 0 && $gross != null, $gross, $due),
+      "amount": if($payable < 0, -$payable, $payable),
+      "credit": $payable != null && $payable != 0 && ($invoice["creditNote"] || $payable < 0),
       "currency": if($currency == null || regex("^[A-Z]{3}$").regexSearch($currency).isEmpty(), null, $currency),
       "dueDate": $invoice["payment"]["dueDate"],
+      "payment": scriniariusInvoicePayment($invoice),
       "numbers": [
         if($number == null, null, { "kind": if($invoice["creditNote"], "creditNote", "invoice"), "number": $number }),
         if($customer == null, null, { "kind": "customer", "number": $customer })
@@ -2449,6 +2543,22 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
     "cancellationDate": $description["cancellationDate"],
     "expiryDate": $description["expiryDate"],
     "keepUntil": $description["keepUntil"],
+    "payment": {
+      exact = $invoice["payment"];
+      read = $description["payment"];
+      /* The percentage and the day belong together. */
+      discount = if($exact["discountPercent"] != null, $exact, $read);
+      any = name -> if($exact[$name] != null, $exact[$name], $read[$name]);
+      {
+        "invoiceTotal": if($invoice["amount"] != null, $exact["invoiceTotal"], $read["invoiceTotal"]),
+        "invoiceNumber": $any("invoiceNumber"),
+        "paymentMethod": $any("paymentMethod"),
+        "discountPercent": $discount["discountPercent"],
+        "discountUntil": $discount["discountUntil"],
+        "credit": if($invoice["amount"] != null, $invoice["credit"], $read["credit"])
+      };
+    },
+    "contract": $description["contract"],
     "summary": $description["summary"],
     "text": $description["text"],
     "unread": $description["unread"].filter(entry -> $invoice[$entry["name"]] == null)
@@ -2484,7 +2594,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
     "amount": $invoice["amount"],
     "currency": $invoice["currency"],
     "dueDate": $invoice["dueDate"],
-    "numbers": $invoice["numbers"]
+    "numbers": $invoice["numbers"],
+    "payment": $invoice["payment"]
   }));
 }]]></implementation>
 					</configured-script>
@@ -2545,7 +2656,10 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
       { "label": #('Date'@en, 'Datum'@de), "exact": $invoice["documentDate"], "is": $day($document.get(`scriniarius:Document#documentDate`)) },
       { "label": #('Amount'@en, 'Betrag'@de), "exact": $invoice["amount"], "is": $document.get(`scriniarius:Document#amount`) },
       { "label": #('Currency'@en, 'Währung'@de), "exact": $invoice["currency"], "is": $document.get(`scriniarius:Document#currency`) },
-      { "label": #('Due'@en, 'Fällig'@de), "exact": $invoice["dueDate"], "is": $day($document.get(`scriniarius:Document#dueDate`)) }
+      { "label": #('Due'@en, 'Fällig'@de), "exact": $invoice["dueDate"], "is": $day($document.get(`scriniarius:Document#dueDate`)) },
+      { "label": #('Invoice total'@en, 'Rechnungssumme'@de), "exact": $invoice["payment"]["invoiceTotal"], "is": $document.get(`scriniarius:Document#invoiceTotal`) },
+      { "label": #('Payment by'@en, 'Zahlungsart'@de), "exact": $invoice["payment"]["paymentMethod"], "is": $document.get(`scriniarius:Document#paymentMethod`).get(`tl.model:TLClassifier#name`) },
+      { "label": #('Discount'@en, 'Skonto'@de), "exact": $invoice["payment"]["discountPercent"], "is": $document.get(`scriniarius:Document#discountPercent`) }
     ].filter(entry -> $entry["exact"] != null && $entry["exact"] == $entry["is"]).map(entry -> $entry["label"]),
       $invoice["numbers"].filter(entry -> $numbers.containsElement($entry["number"])).map(entry -> scriniariusInvoiceNumberLabel($entry["kind"])));
     if($values.isEmpty(), null, toString(if($invoice["sender"] == null,
@@ -2613,6 +2727,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
       "cancellationDate": $description["cancellationDate"],
       "expiryDate": $description["expiryDate"],
       "keepUntil": $description["keepUntil"],
+      "payment": $description["payment"],
+      "contract": $description["contract"],
       "summary": $description["summary"],
       "text": $description["text"],
       "invoice": $invoice != null,
@@ -2629,8 +2745,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 							<de>Akten mit einem Kennzeichen, das zu einem Dokument passt</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The dossiers of the area of a document whose marks it fits. One of the marks of the dossier has to fit, and one of the marks of each dossier above it that has any. A mark fits if the document states its number, in its text or among its numbers, and the document comes from its correspondent; a mark with only one of them asks for that one. If a dossier and one below it both fit, only the lower one is in the answer. The language model is not asked.</p>]]></en>
-							<de><![CDATA[<p>Die Akten im Bereich eines Dokuments, zu deren Kennzeichen es passt. Eines der Kennzeichen der Akte muss passen, und eines der Kennzeichen jeder übergeordneten Akte, die welche hat. Ein Kennzeichen passt, wenn das Dokument seine Nummer nennt, im Text oder unter seinen Nummern, und das Dokument von seinem Korrespondenten kommt; ein Kennzeichen mit nur einem von beiden verlangt nur dieses. Passen eine Akte und eine unter ihr, ist nur die untere in der Antwort. Das Sprachmodell wird nicht gefragt.</p>]]></de>
+							<en><![CDATA[<p>The dossiers of the area of a document whose marks it fits. One of the marks of the dossier has to fit, and one of the marks of each dossier above it that has any. A mark fits if the document states its number, in its text or among its numbers, and the document comes from its correspondent; a mark with only one of them asks for that one. The number and the partner of a contract are a mark of its dossier, too, also after its end. If a dossier and one below it both fit, only the lower one is in the answer. The language model is not asked.</p>]]></en>
+							<de><![CDATA[<p>Die Akten im Bereich eines Dokuments, zu deren Kennzeichen es passt. Eines der Kennzeichen der Akte muss passen, und eines der Kennzeichen jeder übergeordneten Akte, die welche hat. Ein Kennzeichen passt, wenn das Dokument seine Nummer nennt, im Text oder unter seinen Nummern, und das Dokument von seinem Korrespondenten kommt; ein Kennzeichen mit nur einem von beiden verlangt nur dieses. Auch Nummer und Partner eines Vertrags sind ein Kennzeichen seiner Akte, auch nach seinem Ende. Passen eine Akte und eine unter ihr, ist nur die untere in der Antwort. Das Sprachmodell wird nicht gefragt.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -2648,13 +2764,18 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
   text = scriniariusNumberText($document);
   correspondent = $document.get(`scriniarius:Document#correspondent`);
   fits = mark -> {
-    number = $mark.get(`scriniarius:Mark#number`);
-    from = $mark.get(`scriniarius:Mark#correspondent`);
+    number = $mark["number"];
+    from = $mark["correspondent"];
     ($number != null || $from != null)
       && ($number == null || scriniariusHasNumber($text, $number))
       && ($from == null || $from == $correspondent);
   };
-  marks = d -> $d.get(`scriniarius:Dossier#marks`);
+  marks = d -> {
+    contract = $d.get(`scriniarius:Dossier#contract`);
+    concat(
+      $d.get(`scriniarius:Dossier#marks`).map(m -> { "number": $m.get(`scriniarius:Mark#number`), "correspondent": $m.get(`scriniarius:Mark#correspondent`) }),
+      if($contract == null, [], [{ "number": $contract.get(`scriniarius:Contract#number`), "correspondent": $contract.get(`scriniarius:Contract#partner`) }]));
+  };
   above = d -> $d.recursion(x -> $x.get(`scriniarius:Dossier#parent`));
   found = all(`scriniarius:Dossier`)
     .filter(d -> $d.get(`scriniarius:Dossier#area`) == $area && !$marks($d).isEmpty())
@@ -2670,8 +2791,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 							<de>Dokument in die passenden Akten legen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Puts a document that was read into the dossiers whose marks it fits (<code>scriniariusMatching</code>), without asking the language model. These replace the dossiers of an earlier filing. A document a person put into a dossier keeps that dossier and gets no further one. A document that fits none stays in the inbox. If one of its dossiers has an earlier document with the same date and the same amount, the document is a possible duplicate and stays in the inbox, until a person deletes it or decides that it is none.</p>]]></en>
-							<de><![CDATA[<p>Legt ein gelesenes Dokument in die Akten, zu deren Kennzeichen es passt (<code>scriniariusMatching</code>), ohne das Sprachmodell zu fragen. Sie ersetzen die Akten einer früheren Ablage. Ein Dokument, das eine Person in eine Akte gelegt hat, behält diese Akte und bekommt keine weitere. Ein Dokument, das zu keiner passt, bleibt im Eingang. Hat eine seiner Akten ein früheres Dokument mit demselben Datum und demselben Betrag, ist das Dokument ein vermutetes Duplikat und bleibt im Eingang, bis eine Person es löscht oder entscheidet, dass es keines ist.</p>]]></de>
+							<en><![CDATA[<p>Puts a document that was read into the dossiers whose marks it fits (<code>scriniariusMatching</code>), and a document of a bank into the dossier of its account, its security or its portfolio (<code>scriniariusBankDocumentDossier</code>), without asking the language model. These replace the dossiers of an earlier filing. A document a person put into a dossier keeps that dossier and gets no further one. A document that fits none stays in the inbox. If one of its dossiers has an earlier document with the same date and the same amount, the document is a possible duplicate and stays in the inbox, until a person deletes it or decides that it is none.</p>]]></en>
+							<de><![CDATA[<p>Legt ein gelesenes Dokument in die Akten, zu deren Kennzeichen es passt (<code>scriniariusMatching</code>), und ein Dokument einer Bank in die Akte seines Kontos, seines Wertpapiers oder seines Depots (<code>scriniariusBankDocumentDossier</code>), ohne das Sprachmodell zu fragen. Sie ersetzen die Akten einer früheren Ablage. Ein Dokument, das eine Person in eine Akte gelegt hat, behält diese Akte und bekommt keine weitere. Ein Dokument, das zu keiner passt, bleibt im Eingang. Hat eine seiner Akten ein früheres Dokument mit demselben Datum und demselben Betrag, ist das Dokument ein vermutetes Duplikat und bleibt im Eingang, bis eine Person es löscht oder entscheidet, dass es keines ist.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -2688,7 +2809,10 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
   /* A document a person put into a dossier stays there, and only there. The dossiers of an earlier filing are replaced. */
   before = $document.get(`scriniarius:Document#filedDossiers`).toSet();
   present = $document.get(`scriniarius:Document#dossiers`).filter(d -> !$before.containsElement($d));
-  matching = scriniariusMatching($document);
+  /* A statement also belongs to the account it states, a settlement to its security, and need not lie in the dossiers above it. */
+  own = scriniariusBankDocumentDossier($document);
+  above = if($own == null, [], $own.recursion(d -> $d.get(`scriniarius:Dossier#parent`)).toSet());
+  matching = concat(scriniariusMatching($document).filter(d -> !$above.containsElement($d)), if($own == null, [], [$own]));
 
   date = $document.get(`scriniarius:Document#documentDate`);
   amount = $document.get(`scriniarius:Document#amount`);
@@ -2737,7 +2861,7 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 							</parameter>
 						</parameters>
 						<implementation><![CDATA[$documents
-  .filter(d -> ($d.get(`scriniarius:Document#fullText`) != null || !scriniariusCanRead($d))
+  .filter(d -> scriniariusIsRead($d)
     && !scriniariusIsQueued($d)
     && $d.get(`scriniarius:Document#filingState`) != `scriniarius:FilingState#failed`)
   .sort((d -> $d.get(`scriniarius:Document#added`)).comparator())
@@ -2855,8 +2979,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 							<de>Nummern eines Dokuments</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The numbers of a document as dictionaries with <code>label</code> and <code>number</code>. Those stored are the answer. Only for a document read by a version that did not store them, the language model names them now (<code>scriniariusNumbers</code>); what a person has entered stays in front.</p>]]></en>
-							<de><![CDATA[<p>Die Nummern eines Dokuments als Wörterbücher mit <code>label</code> und <code>number</code>. Die Antwort sind die gespeicherten. Nur bei einem Dokument, das eine Version gelesen hat, die sie nicht speicherte, nennt das Sprachmodell sie jetzt (<code>scriniariusNumbers</code>); was eine Person eingetragen hat, bleibt vorne.</p>]]></de>
+							<en><![CDATA[<p>The numbers of a document as dictionaries with <code>label</code> and <code>number</code>. Those stored are the answer. Only for a document read by a version that did not store them, a parser names them now, or the language model (<code>scriniariusNumbers</code>) if none fits; what a person has entered stays in front.</p>]]></en>
+							<de><![CDATA[<p>Die Nummern eines Dokuments als Wörterbücher mit <code>label</code> und <code>number</code>. Die Antwort sind die gespeicherten. Nur bei einem Dokument, das eine Version gelesen hat, die sie nicht speicherte, nennt sie jetzt ein Parser oder, wenn keiner passt, das Sprachmodell (<code>scriniariusNumbers</code>); was eine Person eingetragen hat, bleibt vorne.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -2875,7 +2999,9 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
     .map(n -> { "label": $n.get(`scriniarius:DocumentNumber#label`), "number": $n.get(`scriniarius:DocumentNumber#number`) });
   if($document.get(`scriniarius:Document#numbersRead`) == true, $stored, {
     present = $stored.map(entry -> $entry["number"]).toSet();
-    concat($stored, scriniariusNumbers($document).filter(entry -> !$present.containsElement($entry["number"])));
+    statement = scriniariusReadBankDocument($document);
+    read = if($statement == null, scriniariusNumbers($document), scriniariusBankDescription($statement)["numbers"]);
+    concat($stored, $read.filter(entry -> !$present.containsElement($entry["number"])));
   });
 }]]></implementation>
 					</configured-script>
@@ -3045,12 +3171,16 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 						</parameters>
 						<implementation><![CDATA[{
   correspondent = $document.get(`scriniarius:Document#correspondent`);
+  contract = $dossier.get(`scriniarius:Dossier#contract`);
   $marks.foreach(mark -> {
     number = $mark.get(`scriniarius:FoundMark#number`);
     from = if($number == null || $sameSender == true, $correspondent, null);
-    covered = $dossier.get(`scriniarius:Dossier#marks`).filter(m -> {
-      known = $m.get(`scriniarius:Mark#number`);
-      sender = $m.get(`scriniarius:Mark#correspondent`);
+    present = concat(
+      $dossier.get(`scriniarius:Dossier#marks`).map(m -> [$m.get(`scriniarius:Mark#number`), $m.get(`scriniarius:Mark#correspondent`)]),
+      if($contract == null, [], [[$contract.get(`scriniarius:Contract#number`), $contract.get(`scriniarius:Contract#partner`)]]));
+    covered = $present.filter(m -> {
+      known = $m[0];
+      sender = $m[1];
       if($number == null, $known == null && $sender == $from,
         $known != null && scriniariusHasNumber($known, $number) && scriniariusHasNumber($number, $known) && ($sender == null || $sender == $from));
     });
@@ -3193,6 +3323,106 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
   $document.set(`scriniarius:Document#duplicateOf`, null);
   $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#filed`);
   $dossier;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusReadByParser">
+						<label>
+							<en>Read a document with a parser</en>
+							<de>Dokument mit einem Parser lesen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The reading of a document of a bank for <code>scriniariusFile</code>, without asking the language model: title, date, kind, bank and the numbers of its account, no summary, and as <code>statement</code> what is to be booked. If the document was moved to another area (<code>Document#readStoredText</code>), what is stored of it stays, and only the bank is named anew. If no parser fits, the answer is <code>null</code>, or a dictionary with <code>notReadable</code> if the language model cannot read the file either (<code>scriniariusOnlyParsed</code>).</p>]]></en>
+							<de><![CDATA[<p>Die Lesung eines Dokuments einer Bank für <code>scriniariusFile</code>, ohne das Sprachmodell zu fragen: Titel, Datum, Art, Bank und die Nummern seines Kontos, keine Zusammenfassung und als <code>statement</code>, was zu buchen ist. Wurde das Dokument in einen anderen Bereich verschoben (<code>Document#readStoredText</code>), bleibt, was von ihm gespeichert ist, und nur die Bank wird neu genannt. Passt kein Parser, ist die Antwort <code>null</code> oder ein Wörterbuch mit <code>notReadable</code>, wenn auch das Sprachmodell die Datei nicht lesen kann (<code>scriniariusOnlyParsed</code>).</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  statement = scriniariusReadBankDocument($document);
+  if($statement == null, if(scriniariusOnlyParsed($document), { "notReadable": true }, null), {
+    description = scriniariusBankDescription($statement);
+    area = $document.get(`scriniarius:Document#area`);
+    source = scriniariusReceivedFile($document);
+    if($document.get(`scriniarius:Document#readStoredText`) == true, {
+      day = attribute -> { date = $document.get($attribute); if($date == null, null, dateFormat("yyyy-MM-dd").format($date)); };
+      {
+        "area": $area,
+        "correspondent": $description["bank"],
+        "persons": [],
+        "tags": [],
+        "source": $source,
+        "statement": $statement,
+        "documentDate": $day(`scriniarius:Document#documentDate`),
+        "amount": $document.get(`scriniarius:Document#amount`),
+        "currency": $document.get(`scriniarius:Document#currency`),
+        "dueDate": $day(`scriniarius:Document#dueDate`),
+        "cancellationDate": $day(`scriniarius:Document#cancellationDate`),
+        "expiryDate": $day(`scriniarius:Document#expiryDate`),
+        "keepUntil": $day(`scriniarius:Document#keepUntil`),
+        "summary": $document.get(`scriniarius:Document#summary`),
+        "text": $document.get(`scriniarius:Document#fullText`)
+      };
+    }, {
+      file = $document.get(`scriniarius:Document#file`);
+      text = if($file == null, null, scriniariusOwnText($file));
+      {
+        "area": $area,
+        "correspondent": $description["bank"],
+        "persons": [],
+        "tags": [],
+        "source": $source,
+        "statement": $statement,
+        "title": $description["title"],
+        "documentDate": $description["date"],
+        "period": scriniariusPeriod($description["from"], $description["until"]),
+        "kind": $description["kind"],
+        "values": [],
+        "subject": null,
+        "recipient": null,
+        "numbers": $description["numbers"],
+        "payment": { "invoiceNumber": null },
+        "invoice": false,
+        "text": $text,
+        /* The text of a scanned page is still to be recognized. */
+        "file": if($text == null, null, $file)
+      };
+    });
+  });
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusReceivedFile">
+						<label>
+							<en>File of a document as it was received</en>
+							<de>Datei eines Dokuments, wie sie ankam</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The original of a document, or its file if it has no other original.</p>]]></en>
+							<de><![CDATA[<p>Das Original eines Dokuments oder seine Datei, wenn es kein anderes Original hat.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  original = $document.get(`scriniarius:Document#original`);
+  if($original == null, $document.get(`scriniarius:Document#file`), $original);
 }]]></implementation>
 					</configured-script>
 
@@ -3349,6 +3579,38 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
   $document.set(`scriniarius:Document#cancellationDate`, $day($reading["cancellationDate"]));
   $document.set(`scriniarius:Document#expiryDate`, $day($reading["expiryDate"]));
   $document.set(`scriniarius:Document#keepUntil`, $day($reading["keepUntil"]));
+  /* How an invoice is paid stays likewise. */
+  if($reading.keySet().containsElement("payment"), {
+    payment = $reading["payment"];
+    $document.set(`scriniarius:Document#invoiceTotal`, $payment["invoiceTotal"]);
+    $document.set(`scriniarius:Document#invoiceNumber`, $payment["invoiceNumber"]);
+    $document.set(`scriniarius:Document#paymentMethod`, switch($payment["paymentMethod"]) {
+      "transfer": `scriniarius:PaymentMethod#transfer`;
+      "directDebit": `scriniarius:PaymentMethod#directDebit`;
+      "alreadyPaid": `scriniarius:PaymentMethod#alreadyPaid`;
+      default: null;
+    });
+    $document.set(`scriniarius:Document#discountPercent`, $payment["discountPercent"]);
+    $document.set(`scriniarius:Document#discountUntil`, $day($payment["discountUntil"]));
+    $document.set(`scriniarius:Document#credit`, if($payment["credit"] == true, true, null));
+  });
+  /* What it says about a contract, too. */
+  if($reading.keySet().containsElement("contract"), {
+    contract = $reading["contract"];
+    $document.set(`scriniarius:Document#contractNumber`, $contract["contractNumber"]);
+    $document.set(`scriniarius:Document#regularAmount`, $contract["regularAmount"]);
+    $document.set(`scriniarius:Document#loanInterest`, $contract["loanInterest"]);
+    $document.set(`scriniarius:Document#remainingDebt`, $contract["remainingDebt"]);
+    $document.set(`scriniarius:Document#paymentInterval`, switch($contract["paymentInterval"]) {
+      "monthly": `scriniarius:PaymentInterval#monthly`;
+      "quarterly": `scriniarius:PaymentInterval#quarterly`;
+      "halfYearly": `scriniarius:PaymentInterval#halfYearly`;
+      "yearly": `scriniarius:PaymentInterval#yearly`;
+      default: null;
+    });
+    $document.set(`scriniarius:Document#validFrom`, $day($contract["validFrom"]));
+    $document.set(`scriniarius:Document#contractEnd`, $day($contract["contractEnd"]));
+  });
   $document.set(`scriniarius:Document#summary`, $reading["summary"]);
   $document.set(`scriniarius:Document#fullText`, $reading["text"]);
   /* A reading from the stored text names no file. */
@@ -3359,6 +3621,12 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
   /* From the file the document has now, which a person may have replaced meanwhile. */
   if($reading.keySet().containsElement("invoice"),
     $document.set(`scriniarius:Document#invoiceData`, if($reading["invoice"] == true, scriniariusInvoiceData($document), null)));
+  /* The dossier of the account follows from what is booked. */
+  statement = $reading["statement"];
+  if($statement == null, scriniariusBankDocumentUnread($document, false), scriniariusImportBankDocument($document, $statement));
+  /* A reading from the stored text leaves this as it is, too. */
+  if($statement != null, scriniariusParserFound($document),
+    if($reading.keySet().containsElement("kind"), scriniariusAskForParser($document)));
   scriniariusPlace($document);
   $document.set(`scriniarius:Document#filingMessage`, $reading["hint"]);
   $document;

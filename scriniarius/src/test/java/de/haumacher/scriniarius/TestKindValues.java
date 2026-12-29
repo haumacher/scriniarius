@@ -63,11 +63,11 @@ public class TestKindValues extends BasicTestCase {
 			+ "\n    - Contract value (money): The present value of the contract, e.g. of its fund units."
 			+ "\n    - Surrender value (money): "));
 		assertTrue(asked, asked.contains("\n    - End of contract (date): "));
-		assertTrue(asked, asked.contains("\n    - Payment interval (text): "));
+		assertTrue(asked, asked.contains("\n    - Sum insured (money): "));
 		assertTrue(asked, asked.contains("\n- values: "));
 		assertTrue("In the part that is the same for all documents: " + asked, asked.indexOf("- Costs (money)") < asked.indexOf("Today is "));
 		assertTrue(asked, asked.contains("A balance, contributions paid so far, a sum insured or costs already deducted are no amount."));
-		assertEquals(19, offered().size());
+		assertEquals(16, offered().size());
 		assertTrue(((List<?>) describe().responseFormat().schema().get("required")).contains("values"));
 		assertEquals("In one request, as before.", 1,
 			ScriptedProvider.requests().stream().filter(request -> request.systemPrompt().startsWith("Read the attached document")).count());
@@ -97,6 +97,7 @@ public class TestKindValues extends BasicTestCase {
 
 	/** A value of each type is stored and shown in the format of the user. */
 	public void testStored() {
+		premium();
 		addValue("Insurance policy", "#('Dynamik'@de, 'Increase'@en)", "percentage", null);
 		addValue("Insurance policy", "#('Fläche'@de, 'Area'@en)", "number", null);
 		TLObject document = document("Beitrag 1.069,00 EUR vierteljährlich, Dynamik 2,5 %, 1.250 m²");
@@ -112,8 +113,15 @@ public class TestKindValues extends BasicTestCase {
 		assertNull(document.tValueByName("filingMessage"));
 	}
 
+	/** Values an administrator has added. */
+	private static void premium() {
+		addValue("Insurance policy", "#('Beitrag'@de, 'Premium'@en)", "money", null);
+		addValue("Insurance policy", "#('Zahlungsweise'@de, 'Payment interval'@en)", "text", null);
+	}
+
 	/** The model may write a number as such, however large: a schema that wants a text makes some write anything instead. */
 	public void testNumbersAsSuch() {
+		premium();
 		TLObject document = document("Beitrag 68,40 EUR, Versicherungssumme 50.000.000 EUR, 3 Raten");
 
 		read(document, Locale.ENGLISH, "Insurance policy", number("Premium", "68.4"), number("Sum insured", "50000000"), number("Payment interval", "3"));
@@ -267,6 +275,7 @@ public class TestKindValues extends BasicTestCase {
 
 	/** After a change of the type, a value is shown as before, until it is corrected or read again. */
 	public void testTypeChanged() {
+		premium();
 		TLObject corrected = document("monatlich 5,00");
 		read(corrected, Locale.ENGLISH, "Insurance policy", value("Payment interval", "monatlich", null), value("Premium", "5", "EUR"));
 		TLObject again = document("monatlich 5,00");
@@ -434,6 +443,7 @@ public class TestKindValues extends BasicTestCase {
 
 	/** The values are no text the search looks into. */
 	public void testNotInTheSearch() {
+		premium();
 		TLObject document = document("Quarzkieselgur");
 		read(document, Locale.ENGLISH, "Insurance policy", value("Payment interval", "Xylophonkasten", null));
 		FilingFixture.awaitIndex();

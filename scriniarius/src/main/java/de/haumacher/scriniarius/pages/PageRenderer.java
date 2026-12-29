@@ -48,7 +48,7 @@ import org.apache.pdfbox.rendering.PageDrawerParameters;
  * keeping the result, and a page that exceeds a bound is not drawn.
  * </p>
  */
-final class PageRenderer extends PDFRenderer {
+public final class PageRenderer extends PDFRenderer {
 
 	/** The most bytes a picture of a page, or everything else on it together, may have unpacked. */
 	private static final long MAX_UNPACKED = 128L * 1024 * 1024;
@@ -66,7 +66,8 @@ final class PageRenderer extends PDFRenderer {
 	/** When to give up a page, by {@link System#nanoTime()}; <code>null</code> for no limit. */
 	private Long _deadline;
 
-	PageRenderer(PDDocument document) {
+	/** Creates a {@link PageRenderer} for the pages of the given PDF. */
+	public PageRenderer(PDDocument document) {
 		super(document);
 		// A large picture is reduced while it is read.
 		setSubsamplingAllowed(true);
@@ -98,8 +99,11 @@ final class PageRenderer extends PDFRenderer {
 		}
 	}
 
-	/** Fails if the page exceeds a bound. */
-	void check(PDPage page) throws IOException {
+	/**
+	 * Fails if the page exceeds a bound. To be called before anything else unpacks the page, also to read
+	 * its text.
+	 */
+	public void check(PDPage page) throws IOException {
 		try {
 			check(page.getCOSObject());
 		} catch (IOException | RuntimeException ex) {

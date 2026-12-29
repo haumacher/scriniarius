@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	What has become of the parser somebody has asked for, for the document in the "document" channel. Nothing if nobody has.
+	The page can be left meanwhile: the request is stored at the document.
+-->
+<view>
+	<channels>
+		<channel name="document"/>
+		<derived-channel name="progress"
+			expr="if($document == null, null, scriniariusParserProgress($document))"
+			inputs="document"
+			observed-types="scriniarius:Document, scriniarius:ParserRequest, scriniarius:Parser"
+		/>
+	</channels>
+	<switch input="progress">
+		<case test="$progress != null and $progress['failed']">
+			<alert
+				inputs="progress"
+				message-expr="$progress['text']"
+				severity="warning"
+			>
+				<title>
+					<en>There is no parser yet.</en>
+					<de>Es gibt noch keinen Parser.</de>
+				</title>
+			</alert>
+		</case>
+		<case test="$progress != null">
+			<alert
+				inputs="progress"
+				message-expr="$progress['text']"
+				severity="info"
+			>
+				<title>
+					<en>Parser</en>
+					<de>Parser</de>
+				</title>
+			</alert>
+		</case>
+	</switch>
+</view>

@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- The table of deadlines.view.xml: documents, and the dossiers of the contracts that expect a payment. -->
+<view>
+	<channels>
+		<channel name="area"/>
+		<channel name="selection"/>
+		<derived-channel name="expected"
+			expr="scriniariusExpectedPayments($area, today()).indexBy(e -> $e['dossier'])"
+			inputs="area"
+			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:Dossier, scriniarius:Contract, scriniarius:ContractStep, scriniarius:BankDocument"
+		/>
+	</channels>
+	<table
+		filter-bar="true"
+		inputs="area, expected"
+		observed-types="scriniarius:Document, scriniarius:Payment"
+		row-role="if($expected[$row]['state'] == 'failed', 'error', null)"
+		selection="selection"
+		types="scriniarius:Document, scriniarius:Dossier"
+	>
+		<columns>
+			<computed-column name="next"
+				inputs="expected"
+				sort="ASC"
+				type="tl.core:Date"
+			>
+				<label>
+					<en>Next date</en>
+					<de>Nächster Termin</de>
+				</label>
+				<value>if($row.instanceOf(`scriniarius:Dossier`), $expected[$row]['date'], $row.get(`scriniarius:Document#nextDate`))</value>
+			</computed-column>
+			<computed-column name="title"
+				inputs="expected"
+				type="tl.core:String"
+				width="280"
+			>
+				<label>
+					<en>Title</en>
+					<de>Titel</de>
+				</label>
+				<value>if($row.instanceOf(`scriniarius:Dossier`), $expected[$row]['text'] + ': ' + $row.get(`scriniarius:Dossier#name`), $row.get(`scriniarius:Document#name`))</value>
+			</computed-column>
+			<computed-column name="partner"
+				inputs="expected"
+				type="scriniarius:Correspondent"
+				width="200"
+			>
+				<label>
+					<en>Correspondent</en>
+					<de>Korrespondent</de>
+				</label>
+				<value>if($row.instanceOf(`scriniarius:Dossier`), $expected[$row]['partner'], $row.get(`scriniarius:Document#correspondent`))</value>
+			</computed-column>
+			<computed-column name="sum"
+				inputs="expected"
+				type="tl.core:Double"
+			>
+				<label>
+					<en>Amount</en>
+					<de>Betrag</de>
+				</label>
+				<value>if($row.instanceOf(`scriniarius:Dossier`), $expected[$row]['amount'], $row.get(`scriniarius:Document#amount`))</value>
+				<annotations>
+					<format>
+						<decimal pattern="#,##0.00"/>
+					</format>
+				</annotations>
+			</computed-column>
+			<computed-column name="contract"
+				inputs="expected"
+				type="scriniarius:Dossier"
+				width="200"
+			>
+				<label>
+					<en>Contract</en>
+					<de>Vertrag</de>
+				</label>
+				<value>if($row.instanceOf(`scriniarius:Dossier`), $row, null)</value>
+			</computed-column>
+			<column attribute="dueDate"/>
+			<column attribute="cancellationDate"/>
+			<column attribute="expiryDate"/>
+			<column attribute="keepUntil"/>
+		</columns>
+		<rows><![CDATA[concat($expected.keySet().toList(), scriniariusDatesAhead($area, today()))]]></rows>
+	</table>
+</view>

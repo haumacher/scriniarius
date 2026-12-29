@@ -1,0 +1,150 @@
+/*
+ * Parser for the document type "ING:Bestandsveraenderung": the notice of ING-DiBa that shares came
+ * into a depot or left it without a trade - a transfer from or to another bank ("Übertrag Eingang",
+ * "Übertrag Ausgang"), one side of an exchange or of a merger of funds ("Umtausch Ausgang",
+ * "Umtausch Eingang"), a split. One security per document.
+ *
+ * Layout: the depot header on the upper right (as in Wertpapierabrechnung.tlscript). The title alone
+ * on its line and "Belegnummer <number>" below it. A letter: "nachstehende Wertpapiere haben wir
+ * Ihrem Depot gutgeschrieben:" or "... entnommen:", then the lines of the name of the security and
+ * one field per line: "ISIN (WKN)", "Nominale", "Stückart", "Buchungsdatum", "Schlusstag". Below
+ * them free text: the kind of custody and the reason ("Eingang aus Depotübertrag", "Fondsfusion im
+ * Verh. 1:0,5 in WKN ..."), down to the sentence about questions.
+ *
+ * Reading rules:
+ *  - Direction: the sentence (gutgeschrieben / entnommen, belastet, ausgebucht) and the title
+ *    (Eingang / Ausgang) must not contradict each other, and one of them must say it (check
+ *    "direction").
+ *  - Kind: "Split" for a title or reason naming a split or free shares (the shares held get more, their
+ *    cost stays), "Transfer" for a transfer or an exchange (shares leave at their cost, without a
+ *    gain). Any other title fails the check "kind of movement is known": a worthless write-off, for
+ *    example, is a loss and no transfer.
+ *  - The document states a quantity, never a value: the posting has the value 0. What shares
+ *    coming in have cost has to be entered by hand. The posting has a row key, the number of the
+ *    voucher, so that it is found again and what was entered is kept.
+ *  - The day is the booking day, the day from which the bank counts the shares in the depot; the
+ *    trade day ("Schlusstag") is a field.
+ *  - Each side of an exchange is a document and a transaction of its own; the reason is the purpose
+ *    of the posting.
+ *
+ * Result structure and functions: see ../README.md.
+ */
+doc -> {
+	contains = text -> words -> !$words.filter(word -> $text.toLowerCase().stringContains($word)).isEmpty();
+	fieldOf = fields -> labels -> $labels.map(label -> $fields[$label]).filter(value -> $value != null).firstElement();
+	unitAmount = text -> regex("^[+-]?\\s*[0-9]").regexSearch($text.trim()).isEmpty()
+		? $text.bankQuantity()
+		: $text.bankAmount();
+
+	page = $doc.bankPage(0);
+	voucherLabel = $page.bankRegion().bankLabel(["Belegnummer"]);
+	holder = $page.bankRegion(bottom: $voucherLabel.bankTop()).bankLabel(["Depotinhaber"]);
+	header = $page
+		.bankRegion(left: $holder.bankLeft() - 5, top: $holder.bankTop() - 5, bottom: $voucherLabel.bankTop() - 20)
+		.bankText()
+		.bankFields(["Depotinhaber:", "Depotinhaber", "Direkt-Depot Nr.:", "Direkt-Depot Nr.", "Datum:", "Datum",
+			"Seite:", "Seite"], ["Depotinhaber:", "Depotinhaber"]);
+	depot = bankRequire($fieldOf($header, ["Direkt-Depot Nr.:", "Direkt-Depot Nr."]),
+		"the number of the depot (label 'Direkt-Depot Nr.')");
+
+	// The title is the line above the number of the voucher.
+	title = bankRequire(
+		$page.bankRegion(top: $holder.bankBottom(), bottom: $voucherLabel.bankTop() - 1).bankText().bankLines(),
+		"the title above the number of the voucher").lastElement();
+
+	// The letter, from the number of the voucher down to the closing sentences.
+	allLines = $page.bankRegion(top: $voucherLabel.bankTop() - 3).bankText().bankLines();
+	closing = $allLines.filter(line -> $line.stringStartsWith("Für Fragen") || $line.stringStartsWith("Bei Fragen")
+		|| $line.stringStartsWith("Irrtum vorbehalten") || $line.stringStartsWith("ING-DiBa"));
+	lines = $closing.isEmpty() ? $allLines : $allLines.subList(0, $allLines.elementIndex($closing.firstElement()));
+	labels = ["Belegnummer", "ISIN (WKN)", "Nominale", "Stückart", "Buchungsdatum", "Schlusstag"];
+	main = $lines.join("\n").bankFields($labels);
+	security = $main.bankField("ISIN (WKN)").bankIsinWkn();
+	quantity = $unitAmount($main.bankField("Nominale"));
+	bookingDate = $main.bankField("Buchungsdatum").bankDate();
+	voucher = $main.bankField("Belegnummer");
+
+	// The name: the lines between the sentence, which ends with a colon, and the ISIN.
+	isinLines = $lines.filter(line -> $line.stringStartsWith("ISIN (WKN)"));
+	isinIndex = $lines.elementIndex($isinLines.firstElement());
+	sentenceEnds = count(0, $isinIndex).filter(index -> $lines[$index].stringEndsWith(":"));
+	sentenceEnd = bankRequire($sentenceEnds, "the sentence above the security (ending with a colon)").lastElement();
+	sentence = $lines.subList(0, $sentenceEnd + 1).join(" ");
+	securityName = bankRequire($lines.subList($sentenceEnd + 1, $isinIndex), "the name of the security").join(" ");
+
+	// The free text below the last field.
+	labelled = count(0, $lines.size())
+		.filter(index -> !$labels.filter(label -> $lines[$index].stringStartsWith($label)).isEmpty());
+	remarks = $lines.subList($labelled.lastElement() + 1);
+
+	sentenceIn = $contains($sentence, ["gutgeschrieben", "eingebucht"]);
+	sentenceOut = $contains($sentence, ["entnommen", "belastet", "ausgebucht"]);
+	titleIn = $contains($title, ["eingang", "einbuchung"]);
+	titleOut = $contains($title, ["ausgang", "ausbuchung"]);
+	incoming = $sentenceIn || $titleIn;
+	outgoing = $sentenceOut || $titleOut;
+	amount = $outgoing ? -$quantity["amount"] : $quantity["amount"];
+
+	isSplit = $contains($title, ["split", "gratisaktie", "berichtigungsaktie"])
+		|| $contains($remarks.join(" "), ["aktiensplit", "gratisaktie", "berichtigungsaktie"]);
+	isTransfer = $contains($title, ["übertrag", "umtausch", "fusion", "verschmelzung"]);
+
+	{
+		"kind": "HoldingChange",
+		"bank": "ING",
+		"account": {"depot": $depot},
+		"subject": $securityName,
+		"date": bankRequire($fieldOf($header, ["Datum:", "Datum"]), "the date of the document (label 'Datum')").bankDate(),
+		"fields": {
+			"documentDate": bankRequire($fieldOf($header, ["Datum:", "Datum"]), "the date of the document (label 'Datum')").bankDate(),
+			"title": $title,
+			"voucher": $voucher,
+			"isin": $security["isin"],
+			"wkn": $security["wkn"],
+			"securityName": $securityName,
+			"quantity": $quantity["amount"],
+			"quantityUnit": $quantity["unit"],
+			"pieces": $main["Stückart"],
+			"bookingDate": $bookingDate,
+			"tradeDate": $main["Schlusstag"] == null ? null : $main["Schlusstag"].bankDate(),
+			"remarks": $remarks,
+			"depotId": $depot,
+			"depotHolders": bankRequire($fieldOf($header, ["Depotinhaber:", "Depotinhaber"]), "the holders of the depot").bankLines()
+		},
+		"transactions": [
+			{
+				"executedAt": $bookingDate,
+				"kind": $isSplit ? "Split" : "Transfer",
+				"description": $title + " " + $securityName,
+				"incomplete": true,
+				"postings": [
+					{
+						"account": {
+							"depot": $depot,
+							"isin": $security["isin"],
+							"wkn": $security["wkn"],
+							"name": $securityName
+						},
+						"amount": $amount,
+						"value": 0,
+						"sourceLineHash": "ING:Bestandsveraenderung:" + $voucher,
+						"bookingDate": $bookingDate,
+						"bookingText": $title,
+						"purpose": $remarks.join("\n"),
+						"reference": $voucher
+					}
+				]
+			}
+		],
+		"checks": [
+			bankCheck("kind of movement is known", $isSplit || $isTransfer, "title '" + $title + "'"),
+			bankCheck(
+				"direction",
+				$incoming != $outgoing,
+				"title '" + $title + "', letter: " + ($sentenceIn ? "credited" : ($sentenceOut ? "taken out" : "not said"))
+			),
+			bankCheck("one security", $isinLines.size() == 1, $isinLines.size() + " line(s) with an ISIN"),
+			bankCheck("ISIN check digit", $security["isin"].bankIsinValid(), "ISIN " + $security["isin"])
+		]
+	}
+}

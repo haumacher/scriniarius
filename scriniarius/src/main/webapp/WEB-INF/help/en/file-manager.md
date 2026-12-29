@@ -37,7 +37,7 @@ You need a token for changing.
 | Copy a document into a dossier | It is then in both dossiers. It is still one document, not two. Within the same dossier this is refused, since the archive holds each document only once. |
 | Rename a document | Its title changes, and [its date](#renaming) if the new name begins with another one. A name with another ending, such as `.bak` instead of `.pdf`, [changes nothing](#temporary-files-and-backups). |
 | Create or rename a folder | You create or rename a dossier. |
-| Delete a document | If it is in other dossiers too, it only leaves this one. In its last dossier or in *Inbox* it is deleted. You can [restore](doc:documents#restoring) it in the application for 90 days, then it is deleted for good. |
+| Delete a document | If it is in other dossiers too, it only leaves this one. In its last dossier or in *Inbox* it is deleted. You can [restore](doc:documents#restoring) it in the application for 90 days, then it is deleted for good. A [statement](doc:statements#deleting-a-statement) whose payments are booked can only be deleted in the application. |
 | Delete a folder | Works only with an empty dossier. |
 
 Of a Word file, other [office and text files](doc:adding#office-and-text-files) and an [XRechnung](doc:adding#electronic-invoices), you see the PDF file that was made of it. Until

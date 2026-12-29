@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- The statement in the "document" channel that is not booked, with the reason and what it states. -->
+<view>
+	<channels>
+		<channel name="document"/>
+	</channels>
+	<panel
+		fill="true"
+		maximizable="true"
+		minimizable="true"
+	>
+		<title>
+			<en>Statement not booked</en>
+			<de>Auszug nicht gebucht</de>
+		</title>
+		<commands>
+			<!-- The only thing missing is that an administrator has seen a document of this kind. -->
+			<generic-command
+				image="css:bi bi-check-lg"
+				inputs="document"
+				observed-types="scriniarius:Document, scriniarius:Parser"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Release kind</en>
+					<de>Art freigeben</de>
+				</label>
+				<tooltip>
+					<en>From now on, the parser that has read the document also books documents of this kind, in all areas</en>
+					<de>Ab jetzt bucht der Parser, der das Dokument gelesen hat, auch Dokumente dieser Art, in allen Bereichen</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$document != null and scriniariusCanReleaseKind($document)"/>
+				</executability>
+				<with-transaction>
+					<commitMessage>
+						<en>Released a kind of document for a parser.</en>
+						<de>Art von Dokument für einen Parser freigegeben.</de>
+					</commitMessage>
+					<execute-script function="scriniariusReleaseKind($document)"/>
+				</with-transaction>
+			</generic-command>
+			<generic-command
+				image="css:bi bi-eyeglasses"
+				inputs="document"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Read again</en>
+					<de>Erneut lesen</de>
+				</label>
+				<tooltip>
+					<en>Read the file again, e.g. after it was replaced or Scriniarius was updated</en>
+					<de>Die Datei noch einmal lesen, etwa nachdem sie ersetzt oder Scriniarius aktualisiert wurde</de>
+				</tooltip>
+				<executability>
+					<null-input-disabled/>
+					<disabled-if expr="if(!canWrite($document), #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de), if(scriniariusCanRead($document), null, #('The application cannot read files of this type.'@en, 'Dateien dieses Typs kann die Anwendung nicht lesen.'@de)))"/>
+				</executability>
+				<with-transaction>
+					<commitMessage>
+						<en>Had the document read again.</en>
+						<de>Dokument erneut lesen lassen.</de>
+					</commitMessage>
+					<execute-script function="scriniariusReadAgain($document)"/>
+				</with-transaction>
+			</generic-command>
+		</commands>
+		<view-ref view="scriniarius/bank-document-reason.view.xml">
+			<bind
+				channel="document"
+				to="document"
+			/>
+		</view-ref>
+		<view-ref view="scriniarius/parser-progress.view.xml">
+			<bind
+				channel="document"
+				to="document"
+			/>
+		</view-ref>
+		<form
+			input="document"
+			mode-switch="false"
+			with-inset="true"
+		>
+			<value-input
+				readonly="true"
+				type="scriniarius:Document"
+				value="document"
+			>
+				<label>
+					<en>Document</en>
+					<de>Dokument</de>
+				</label>
+			</value-input>
+			<field attribute="documentDate"/>
+			<view-ref view="scriniarius/bank-document.view.xml">
+				<bind
+					channel="document"
+					to="document"
+				/>
+			</view-ref>
+		</form>
+	</panel>
+</view>

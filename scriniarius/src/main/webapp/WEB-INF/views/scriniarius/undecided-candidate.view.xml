@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- A payment that may be the line of a statement in the "line" channel, by its posting on the account of the statement. -->
+<view>
+	<channels>
+		<channel name="posting"/>
+		<channel name="line"/>
+		<derived-channel name="payment"
+			expr="if($posting == null, null, $posting.container())"
+			inputs="posting"
+		/>
+		<derived-channel name="amount"
+			expr="$posting.get(`scriniarius:Posting#amount`)"
+			inputs="posting"
+			observed-types="scriniarius:Posting"
+		/>
+		<derived-channel name="documents"
+			expr="$posting.get(`scriniarius:Posting#sources`).map(source -> $source.get(`scriniarius:PostingSource#document`)).filter(d -> $d != null).toSet().toList()"
+			inputs="posting"
+			observed-types="scriniarius:PostingSource, scriniarius:Posting"
+		/>
+	</channels>
+	<panel
+		appearance="card"
+		with-inset="true"
+	>
+		<title-content>
+			<value-input
+				label-position="hide-label"
+				readonly="true"
+				type="scriniarius:Payment"
+				value="payment"
+			>
+				<label>
+					<en>Payment</en>
+					<de>Zahlung</de>
+				</label>
+			</value-input>
+		</title-content>
+		<commands>
+			<generic-command
+				image="css:bi bi-check-lg"
+				inputs="line, posting"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>It is this one</en>
+					<de>Diese ist es</de>
+				</label>
+				<executability>
+					<disabled-if expr="if($line == null or canWrite($line.container().container()), null, #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de))"/>
+				</executability>
+				<with-transaction>
+					<commitMessage>
+						<en>Found the payment a line of a statement states.</en>
+						<de>Zeile eines Auszugs einer Zahlung zugeordnet.</de>
+					</commitMessage>
+					<execute-script function="scriniariusSameBooking($line, $posting)"/>
+				</with-transaction>
+			</generic-command>
+		</commands>
+		<form
+			input="payment"
+			mode-switch="false"
+		>
+			<field attribute="date"/>
+			<value-input
+				readonly="true"
+				type="tl.core:Double"
+				value="amount"
+			>
+				<label>
+					<en>Amount</en>
+					<de>Betrag</de>
+				</label>
+				<annotations>
+					<format>
+						<decimal pattern="#,##0.00"/>
+					</format>
+				</annotations>
+			</value-input>
+			<field attribute="payee"/>
+			<field attribute="purpose"/>
+			<visible-if
+				expr="!$documents.isEmpty()"
+				input="documents"
+			>
+				<value-input
+					multiple="true"
+					readonly="true"
+					type="scriniarius:Document"
+					value="documents"
+				>
+					<label>
+						<en>Stated in</en>
+						<de>Angegeben in</de>
+					</label>
+				</value-input>
+			</visible-if>
+		</form>
+	</panel>
+</view>

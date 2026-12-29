@@ -345,6 +345,150 @@
 				</classifier>
 			</enum>
 
+			<!-- Whether all of a payment is assigned to accounts. -->
+			<enum name="PaymentState">
+				<classifier name="open">
+					<annotations>
+						<color role="warning"/>
+					</annotations>
+				</classifier>
+				<classifier name="assigned">
+					<annotations>
+						<color role="success"/>
+					</annotations>
+				</classifier>
+				<!-- A settlement of the bank whose debit or credit has not been booked yet. There is nothing to be done about it. -->
+				<classifier name="waiting"/>
+			</enum>
+
+			<!-- How an invoice is paid, as it says itself. Only a transfer is something to do. -->
+			<enum name="PaymentMethod">
+				<classifier name="transfer"/>
+				<classifier name="directDebit"/>
+				<classifier name="alreadyPaid"/>
+			</enum>
+
+			<!-- How often a contract asks for money, see de.haumacher.scriniarius.account.PaymentPlan. -->
+			<enum name="PaymentInterval">
+				<classifier name="monthly"/>
+				<classifier name="quarterly"/>
+				<classifier name="halfYearly"/>
+				<classifier name="yearly"/>
+			</enum>
+
+			<!--
+				Whether a person is still to be asked about what a document says of a contract, see
+				de.haumacher.scriniarius.account.ContractDocuments. A document without one was read before this was asked for.
+			-->
+			<enum name="LetterState">
+				<!-- It is compared with the contracts. If all agrees, nobody is asked. -->
+				<classifier name="compared"/>
+				<!-- A person has decided what follows from it. -->
+				<classifier name="settled"/>
+				<!--
+					A person has decided that there will be no contract. Later letters about the same one do not ask again. Of the
+					statement of a loan: it is not taken over.
+				-->
+				<classifier name="declined"/>
+				<!-- It has its values from an earlier version: nobody is asked about it. -->
+				<classifier name="former"/>
+			</enum>
+
+			<!-- What a document of a bank is: the names of the parsers, see de.haumacher.scriniarius.bank.parser.result.DocumentKind. -->
+			<enum name="BankDocumentKind">
+				<classifier name="accountStatement"/>
+				<classifier name="accountExport"/>
+				<classifier name="depotStatement"/>
+				<classifier name="depotValuation"/>
+				<classifier name="holding"/>
+				<classifier name="purchase"/>
+				<classifier name="sale"/>
+				<classifier name="dividend"/>
+				<classifier name="distribution"/>
+				<classifier name="interest"/>
+				<classifier name="holdingChange"/>
+				<classifier name="costReport"/>
+				<classifier name="orderCancellation"/>
+			</enum>
+
+			<!-- How units come and go without a trade. A split leaves what they have cost, a transfer takes it along. -->
+			<enum name="HoldingChange">
+				<classifier name="split"/>
+				<classifier name="transfer"/>
+			</enum>
+
+			<!-- What has become of a document of a bank. -->
+			<enum name="BankDocumentState">
+				<!-- Its account is not known here. It is booked as soon as an account gets the IBAN it states. -->
+				<classifier name="noAccount">
+					<annotations>
+						<color role="warning"/>
+					</annotations>
+				</classifier>
+				<!-- All its lines are booked. -->
+				<classifier name="booked">
+					<annotations>
+						<color role="success"/>
+					</annotations>
+				</classifier>
+				<!-- Booked except for the lines that may be booked already. -->
+				<classifier name="undecided">
+					<annotations>
+						<color role="warning"/>
+					</annotations>
+				</classifier>
+				<!-- A check failed, nothing is booked. -->
+				<classifier name="failed">
+					<annotations>
+						<color role="error"/>
+					</annotations>
+				</classifier>
+				<!-- It is recognized, but documents of its kind are not booked. -->
+				<classifier name="nothingToBook"/>
+				<!-- It states what a portfolio holds. That is recorded, and nothing is booked. -->
+				<classifier name="recorded">
+					<annotations>
+						<color role="success"/>
+					</annotations>
+				</classifier>
+			</enum>
+
+			<!-- Whether a parser is to be written for a document that seems to be one of a bank, but that none can read. -->
+			<enum name="ParserState">
+				<!-- Nobody has decided yet: it is an open item. -->
+				<classifier name="missing"/>
+				<!-- A person has decided that there will be none. -->
+				<classifier name="declined"/>
+			</enum>
+
+			<!-- What has become of the parser somebody has asked for (ParserRequest). -->
+			<enum name="ParserRequestState">
+				<!-- It is begun soon, see de.haumacher.scriniarius.filing.ParserService. -->
+				<classifier name="waiting"/>
+				<!-- The language model is writing it. -->
+				<classifier name="writing"/>
+				<!-- There is one, and it waits for its release. -->
+				<classifier name="written"/>
+				<!-- There is none, for the stored reason. -->
+				<classifier name="failed"/>
+			</enum>
+
+			<!-- Whether a written parser reads documents. -->
+			<enum name="ParserReleaseState">
+				<!-- Used for nothing. An administrator decides. -->
+				<classifier name="draft">
+					<annotations>
+						<color role="warning"/>
+					</annotations>
+				</classifier>
+				<classifier name="active">
+					<annotations>
+						<color role="success"/>
+					</annotations>
+				</classifier>
+				<classifier name="off"/>
+			</enum>
+
 			<enum name="TextState">
 				<!-- The text of the file is to be taken. No model has read this file. -->
 				<classifier name="pending"/>
@@ -407,6 +551,9 @@
 						type="Dossier"
 					>
 						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.MarkKeeper"/>
+							</change-handlers>
 							<constraints>
 								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
 							</constraints>
@@ -455,6 +602,48 @@
 						type="Mark"
 					>
 						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.MarkKeeper"/>
+							</change-handlers>
+							<fulltext-relevant value="false"/>
+						</annotations>
+					</reference>
+					<!-- What the dossier costs or holds: payments are booked on it. Most dossiers have none. -->
+					<reference name="account"
+						composite="true"
+						type="Account"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.AccountKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
+							</constraints>
+							<fulltext-relevant value="false"/>
+						</annotations>
+					</reference>
+					<!-- Makes the dossier a contract: an account with a plan of payments. The account stays as long as it is there. -->
+					<reference name="contract"
+						composite="true"
+						type="Contract"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
+							<fulltext-relevant value="false"/>
+						</annotations>
+					</reference>
+					<!-- Makes the dossier a portfolio. -->
+					<reference name="portfolio"
+						composite="true"
+						type="Portfolio"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PortfolioKeeper"/>
+							</change-handlers>
 							<fulltext-relevant value="false"/>
 						</annotations>
 					</reference>
@@ -483,7 +672,7 @@
 
 			<!--
 				What a document has to have to belong to a dossier: a number it states, a correspondent,
-				or both.
+				or both. A payment that has it is booked on the account of the dossier (MarkKeeper, PaymentMarks).
 			-->
 			<class name="Mark">
 				<annotations>
@@ -497,12 +686,24 @@
 					<!-- As it is written on a document; spaces, hyphens and slashes in it do not matter. -->
 					<property name="number"
 						type="tl.core:String"
-					/>
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.MarkKeeper"/>
+							</change-handlers>
+						</annotations>
+					</property>
 					<reference name="correspondent"
 						kind="forwards"
 						type="Correspondent"
 					>
 						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.MarkKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
+							</constraints>
 							<options>
 								<options-by-expression function="self -> { area = $self.container().get(`scriniarius:Dossier#area`); all(`scriniarius:Correspondent`).filter(x -> $area == null || $x.get(`scriniarius:Correspondent#area`) == $area).sort((x -> $x.get(`scriniarius:Correspondent#name`)).comparator()); }"/>
 							</options>
@@ -552,6 +753,32 @@
 				</attributes>
 			</class>
 
+			<!--
+				A line of the list of an account that is calculated from the statements of the bank, such as a missing
+				statement (scriniariusPaymentLines). Its attributes are called like those of a payment, whose columns they fill.
+				Only shown, never stored.
+			-->
+			<class name="AccountLine">
+				<annotations>
+					<label>
+						<label-provider get-label="line -> $line.get(`scriniarius:AccountLine#payee`)"
+							without-security="true"
+						/>
+					</label>
+				</annotations>
+				<attributes>
+					<property name="date"
+						type="tl.core:Date"
+					/>
+					<property name="payee"
+						type="tl.core:String"
+					/>
+					<property name="purpose"
+						type="tl.core:String"
+					/>
+				</attributes>
+			</class>
+
 			<!-- Who a document comes from: an insurer, a bank, an authority, a shop. -->
 			<class name="Correspondent">
 				<annotations>
@@ -585,6 +812,7 @@
 						<annotations>
 							<change-handlers>
 								<handler class="de.haumacher.scriniarius.area.OtherNames"/>
+								<handler class="de.haumacher.scriniarius.account.MarkKeeper"/>
 							</change-handlers>
 							<constraints>
 								<constraint class="de.haumacher.scriniarius.area.OtherNames"/>
@@ -600,6 +828,7 @@
 						<annotations>
 							<change-handlers>
 								<handler class="de.haumacher.scriniarius.area.OtherNames"/>
+								<handler class="de.haumacher.scriniarius.account.MarkKeeper"/>
 							</change-handlers>
 							<constraints>
 								<constraint class="de.haumacher.scriniarius.area.OtherNames"/>
@@ -704,6 +933,9 @@
 					<lifecycle-handlers>
 						<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
 						<handler class="de.haumacher.scriniarius.deleted.DeletionKeeper"/>
+						<handler class="de.haumacher.scriniarius.account.BankDocumentKeeper"/>
+						<handler class="de.haumacher.scriniarius.account.LetterKeeper"/>
+						<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
 						<!-- The change handler of the filing state sees no new document. -->
 						<script>
 							<created><![CDATA[document -> if($document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`,
@@ -736,6 +968,8 @@
 						<annotations>
 							<change-handlers>
 								<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+								<handler class="de.haumacher.scriniarius.account.BankDocumentKeeper"/>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
 							</change-handlers>
 							<fulltext-relevant value="false"/>
 							<visibility value="hidden"/>
@@ -838,7 +1072,13 @@
 					</property>
 					<property name="documentDate"
 						type="tl.core:Date"
-					/>
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+							</change-handlers>
+						</annotations>
+					</property>
 					<!-- Empty if none fits. A kind that is deleted leaves its documents without one. -->
 					<reference name="kind"
 						kind="forwards"
@@ -856,6 +1096,9 @@
 						type="Correspondent"
 					>
 						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+							</change-handlers>
 							<constraints>
 								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
 							</constraints>
@@ -910,6 +1153,40 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</property>
+					<!-- What it states, if it is a document of a bank. Whoever takes it away takes the bookings along. -->
+					<reference name="bankDocument"
+						composite="true"
+						type="BankDocument"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+					<!--
+						Set when the document is read or gets another file, see scriniariusAskForParser. Empty for a document a parser
+						has read, for one that needs none, and for all that were read before this was asked for: these are no open
+						items.
+					-->
+					<reference name="parserState"
+						kind="forwards"
+						type="ParserState"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+					<!-- That somebody has asked for a parser. Without one, nobody has, or the document is read by now. -->
+					<reference name="parserRequest"
+						composite="true"
+						type="ParserRequest"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
 					<reference name="dossiers"
 						inverse-reference="documents"
 						kind="forwards"
@@ -928,6 +1205,9 @@
   if($state == `scriniarius:FilingState#filed` && $present.isEmpty(), $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#unmatched`));
 }]]></changed>
 								</handler>
+								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+								<handler class="de.haumacher.scriniarius.account.BankDocumentKeeper"/>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
 							</change-handlers>
 							<constraints>
 								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
@@ -967,6 +1247,11 @@
 						type="tl.core:Double"
 					>
 						<annotations>
+							<change-handlers>
+								<!-- First: it makes a credit of a negative amount. -->
+								<handler class="de.haumacher.scriniarius.account.LetterKeeper"/>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+							</change-handlers>
 							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
 						</annotations>
 					</property>
@@ -974,16 +1259,226 @@
 						type="tl.core:String"
 					>
 						<annotations>
-							<dynamic-visibility mode-selector="document -> attribute -> editMode -> if($document.get(`scriniarius:Document#amount`) == null and !$editMode, 'hidden', scriniariusFieldMode($document, $attribute, $editMode))"/>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> if($document.get(`scriniarius:Document#amount`) == null and $document.get(`scriniarius:Document#regularAmount`) == null and !$editMode, 'hidden', scriniariusFieldMode($document, $attribute, $editMode))"/>
+						</annotations>
+					</property>
+					<!-- The whole total if it differs from the amount to pay, e.g. before the advance payments of a year are deducted. -->
+					<property name="invoiceTotal"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.LetterKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
+					<!-- The amount is money for the recipient: a credit note, or an annual bill for which more was paid than it asks for. -->
+					<property name="credit"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> if(!$editMode and $document.get($attribute) != true, 'hidden', null)"/>
+							<fulltext-relevant value="false"/>
 						</annotations>
 					</property>
 					<property name="dueDate"
 						type="tl.core:Date"
 					>
 						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+							</change-handlers>
 							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
 						</annotations>
 					</property>
+					<!-- By which a payment is known to be for this invoice. A document read by a former version has it among its numbers only (OpenInvoices). -->
+					<property name="invoiceNumber"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
+					<reference name="paymentMethod"
+						type="PaymentMethod"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+							<fulltext-relevant value="false"/>
+						</annotations>
+					</reference>
+					<!-- The discount for paying until the day below. What is left to pay then is calculated, never read. -->
+					<property name="discountPercent"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
+					<property name="discountUntil"
+						type="tl.core:Date"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
+					<!-- Whether it is paid, when and what is left: follows from its payments. Empty for a document nobody has to pay. -->
+					<property name="paymentStatus"
+						type="tl.core:String"
+					>
+						<annotations>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> if($editMode, 'hidden', scriniariusFieldMode($document, $attribute, false))"/>
+							<fulltext-relevant value="false"/>
+							<storage-algorithm>
+								<query>
+									<expr>document -> scriniariusInvoiceStatus($document)</expr>
+								</query>
+							</storage-algorithm>
+						</annotations>
+					</property>
+					<!-- A person says that it is paid, though no payment here says so. -->
+					<property name="markedPaid"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- What a person has said need not be paid besides the payments there are. -->
+					<property name="waived"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!--
+						What a letter says about a contract: which one, what is to be paid each time from which day on, and that it ends.
+						Contracts are compared with it (LetterKeeper, ContractDocuments).
+					-->
+					<property name="contractNumber"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.LetterKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
+					<property name="regularAmount"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.LetterKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
+					<reference name="paymentInterval"
+						type="PaymentInterval"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.LetterKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+							<fulltext-relevant value="false"/>
+						</annotations>
+					</reference>
+					<property name="validFrom"
+						type="tl.core:Date"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.LetterKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
+					<property name="contractEnd"
+						type="tl.core:Date"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.LetterKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
+					<!-- Whether a person is asked about these values. -->
+					<reference name="contractLetter"
+						type="LetterState"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+					<!-- Whether a person is asked if other advance payments were made than the bill deducts. -->
+					<reference name="advancePayments"
+						type="LetterState"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+					<!--
+						What the yearly statement of a lender says about a loan: the interest of the time in "period", and what is still owed at
+						its end. It is compared with what is calculated (LetterKeeper, Loans), and booked if it agrees.
+					-->
+					<property name="loanInterest"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.LetterKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
+					<property name="remainingDebt"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.LetterKeeper"/>
+							</change-handlers>
+							<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+						</annotations>
+					</property>
+					<!-- Whether a person is asked if the statement of the loan differs. -->
+					<reference name="loanStatement"
+						type="LetterState"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
 					<!--
 						What the data of the electronic invoice in the file says, as it was when the document was read or got another file
 						(scriniariusInvoiceData). The values of the document are compared with it.
@@ -1088,22 +1583,14 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</property>
-					<!-- The earliest of the dates above that is not in the past. -->
+					<!-- The earliest of the dates above that is not in the past. That of a payment counts while somebody has to pay. -->
 					<property name="nextDate"
 						type="tl.core:Date"
 					>
 						<annotations>
 							<storage-algorithm>
 								<query>
-									<expr><![CDATA[d -> {
-	today = today();
-	[
-		$d.get(`scriniarius:Document#dueDate`),
-		$d.get(`scriniarius:Document#cancellationDate`),
-		$d.get(`scriniarius:Document#expiryDate`),
-		$d.get(`scriniarius:Document#keepUntil`)
-	].filter(x -> $x != null && $x >= $today).sort().firstElement();
-}]]></expr>
+									<expr>document -> scriniariusNextDate($document)</expr>
 								</query>
 							</storage-algorithm>
 						</annotations>
@@ -1186,6 +1673,7 @@
   if(!scriniariusCanRead($document), scriniariusStoreUnread($document),
     if($before != `scriniarius:FilingState#reading`, $document.set(`scriniarius:Document#queuedAt`, now()))))]]></changed>
 								</handler>
+								<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
 							</change-handlers>
 							<fulltext-relevant value="false"/>
 							<visibility value="read-only"/>
@@ -1271,6 +1759,1309 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</property>
+				</attributes>
+			</class>
+
+			<!--
+				The account of a dossier, e.g. "Current account" or "Repairs". It has no name of its own. What is booked on it
+				are the postings that refer to it; the balance is computed from them and never stored.
+			-->
+			<class name="Account">
+				<annotations>
+					<label>
+						<label-provider get-label="account -> label($account.container())"
+							without-security="true"
+						/>
+					</label>
+					<lifecycle-handlers>
+						<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+						<handler class="de.haumacher.scriniarius.account.AccountKeeper"/>
+					</lifecycle-handlers>
+					<main-properties properties="currency,hasBalance,iban,holders"/>
+				</annotations>
+				<attributes>
+					<!-- The area of its dossier. It never changes, so an account cannot be put into a dossier of another area. -->
+					<reference name="area"
+						deletion-policy="veto"
+						mandatory="true"
+						type="Area"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+							</change-handlers>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+					<!-- The code of the currency of all amounts booked on it, e.g. "EUR". -->
+					<property name="currency"
+						mandatory="true"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.AccountKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.CurrencyCheck"/>
+							</constraints>
+							<default-value>
+								<default-by-expression value="context -> 'EUR'"/>
+							</default-value>
+						</annotations>
+					</property>
+					<!-- Whether the sum of the account is something one has or owes, as with a bank account, and not only what was spent. -->
+					<property name="hasBalance"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.AccountKeeper"/>
+							</change-handlers>
+						</annotations>
+					</property>
+					<!--
+						The IBAN of a bank account, in capitals without blanks. The statements that state it are booked here. No other
+						account of the area has it.
+					-->
+					<property name="iban"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.AccountKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.IbanCheck"/>
+							</constraints>
+						</annotations>
+					</property>
+					<!-- Whose account it is. That has no effect on who may see it. -->
+					<reference name="holders"
+						multiple="true"
+						type="tl.accounts:Person"
+					>
+						<annotations>
+							<!-- Who has access to the area. -->
+							<options>
+								<options-by-expression function="self -> { members = $self.get(`scriniarius:Account#area`).get(`scriniarius:Area#members`); if($members.isEmpty(), all(`tl.accounts:Person`), $members).sort(); }"/>
+							</options>
+						</annotations>
+					</reference>
+					<!-- Makes the account one of a security: it counts units besides the money. Its dossier is below that of a portfolio. -->
+					<property name="isin"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.AccountKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.SecurityCheck"/>
+							</constraints>
+						</annotations>
+					</property>
+					<!-- The German number of a security. The ISIN or this one is enough. -->
+					<property name="wkn"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.AccountKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.SecurityCheck"/>
+							</constraints>
+						</annotations>
+					</property>
+				</attributes>
+			</class>
+
+			<!--
+				What somebody has agreed with a partner to pay again and again. Its number and its partner are a mark of its
+				dossier, for documents and for payments (PaymentMarks, scriniariusMatching): they are not stored as Mark, too. What is
+				expected to be paid follows from the steps and is never stored (ExpectedPayments).
+			-->
+			<class name="Contract">
+				<annotations>
+					<label>
+						<label-provider get-label="contract -> label($contract.container())"
+							without-security="true"
+						/>
+					</label>
+					<lifecycle-handlers>
+						<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+					</lifecycle-handlers>
+					<main-properties properties="partner,number,start,end,steps,remainingDebt,debtDay,interest"/>
+				</annotations>
+				<attributes>
+					<!-- Empty if the correspondent was deleted. Then the number alone is the mark. -->
+					<reference name="partner"
+						type="Correspondent"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+								<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+							</constraints>
+							<options>
+								<options-by-expression function="self -> { area = $self.container().get(`scriniarius:Dossier#area`); all(`scriniarius:Correspondent`).filter(x -> $area == null || $x.get(`scriniarius:Correspondent#area`) == $area).sort((x -> $x.get(`scriniarius:Correspondent#name`)).comparator()); }"/>
+							</options>
+						</annotations>
+					</reference>
+					<!-- As the partner writes it. Without one, all payments to the partner are for this contract. -->
+					<property name="number"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+							</constraints>
+						</annotations>
+					</property>
+					<property name="start"
+						mandatory="true"
+						type="tl.core:Date"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+							</constraints>
+						</annotations>
+					</property>
+					<!-- The last day. Nothing is expected after it. -->
+					<property name="end"
+						type="tl.core:Date"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+							</constraints>
+						</annotations>
+					</property>
+					<!-- What is to be paid, in the order of the days. Each one replaces the one before it from its day on. -->
+					<reference name="steps"
+						composite="true"
+						mandatory="true"
+						multiple="true"
+						ordered="true"
+						type="ContractStep"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+							</constraints>
+						</annotations>
+					</reference>
+					<!--
+						What is owed at the end of a day: that makes the contract a loan (de.haumacher.scriniarius.account.Loans). Its
+						account has a balance, which begins with it. Payments until that day are not counted against it.
+					-->
+					<property name="remainingDebt"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+							</constraints>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<property name="debtDay"
+						type="tl.core:Date"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+							</constraints>
+						</annotations>
+					</property>
+					<!--
+						The dossier with the account on which the interest of the loan is an expense. ContractKeeper creates one below the
+						loan. Without one, the interest increases the debt but is no expense anywhere.
+					-->
+					<reference name="interest"
+						type="Dossier"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+								<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+							</constraints>
+							<options>
+								<options-by-expression function="self -> scriniariusInterestDossiers($self.container())"/>
+							</options>
+						</annotations>
+					</reference>
+				</attributes>
+			</class>
+
+			<!--
+				What makes a dossier a portfolio: the securities a bank keeps are the accounts of the dossiers below it. Its documents are found
+				by the number, see de.haumacher.scriniarius.account.SecurityImport.
+			-->
+			<class name="Portfolio">
+				<annotations>
+					<label>
+						<label-provider get-label="portfolio -> label($portfolio.container())"
+							without-security="true"
+						/>
+					</label>
+					<lifecycle-handlers>
+						<handler class="de.haumacher.scriniarius.account.PortfolioKeeper"/>
+					</lifecycle-handlers>
+					<main-properties properties="number,income,fees,taxes"/>
+				</annotations>
+				<attributes>
+					<!-- As the bank writes it. No other portfolio of the area has it. Without one, no document is booked by itself. -->
+					<property name="number"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PortfolioKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.PortfolioCheck"/>
+							</constraints>
+						</annotations>
+					</property>
+					<!-- Where dividends and other income are booked. Created with the first one if none is chosen. -->
+					<reference name="income"
+						type="Dossier"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PortfolioKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+								<constraint class="de.haumacher.scriniarius.account.PortfolioCheck"/>
+							</constraints>
+							<options>
+								<options-by-expression function="self -> { area = $self.container().get(`scriniarius:Dossier#area`); all(`scriniarius:Dossier`).filter(x -> $area == null || $x.get(`scriniarius:Dossier#area`) == $area).filter(x -> { account = $x.get(`scriniarius:Dossier#account`); $account == null || $account.get(`scriniarius:Account#iban`) == null &amp;&amp; $account.get(`scriniarius:Account#isin`) == null &amp;&amp; $account.get(`scriniarius:Account#wkn`) == null; }).sort((x -> $x.get(`scriniarius:Dossier#path`)).comparator()); }"/>
+							</options>
+						</annotations>
+					</reference>
+					<reference name="fees"
+						type="Dossier"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PortfolioKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+								<constraint class="de.haumacher.scriniarius.account.PortfolioCheck"/>
+							</constraints>
+							<options>
+								<options-by-expression function="self -> { area = $self.container().get(`scriniarius:Dossier#area`); all(`scriniarius:Dossier`).filter(x -> $area == null || $x.get(`scriniarius:Dossier#area`) == $area).filter(x -> { account = $x.get(`scriniarius:Dossier#account`); $account == null || $account.get(`scriniarius:Account#iban`) == null &amp;&amp; $account.get(`scriniarius:Account#isin`) == null &amp;&amp; $account.get(`scriniarius:Account#wkn`) == null; }).sort((x -> $x.get(`scriniarius:Dossier#path`)).comparator()); }"/>
+							</options>
+						</annotations>
+					</reference>
+					<reference name="taxes"
+						type="Dossier"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PortfolioKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+								<constraint class="de.haumacher.scriniarius.account.PortfolioCheck"/>
+							</constraints>
+							<options>
+								<options-by-expression function="self -> { area = $self.container().get(`scriniarius:Dossier#area`); all(`scriniarius:Dossier`).filter(x -> $area == null || $x.get(`scriniarius:Dossier#area`) == $area).filter(x -> { account = $x.get(`scriniarius:Dossier#account`); $account == null || $account.get(`scriniarius:Account#iban`) == null &amp;&amp; $account.get(`scriniarius:Account#isin`) == null &amp;&amp; $account.get(`scriniarius:Account#wkn`) == null; }).sort((x -> $x.get(`scriniarius:Dossier#path`)).comparator()); }"/>
+							</options>
+						</annotations>
+					</reference>
+				</attributes>
+			</class>
+
+			<!-- An amount of a contract from a day on, in the currency of its account. -->
+			<class name="ContractStep">
+				<annotations>
+					<main-properties properties="from,amount,interval,interestRate"/>
+				</annotations>
+				<attributes>
+					<!-- The day of the first payment. The others are counted from it. -->
+					<property name="from"
+						mandatory="true"
+						type="tl.core:Date"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+							</constraints>
+						</annotations>
+					</property>
+					<property name="amount"
+						mandatory="true"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+							</constraints>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<reference name="interval"
+						mandatory="true"
+						type="PaymentInterval"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
+							<default-value>
+								<default-by-expression value="context -> `scriniarius:PaymentInterval#monthly`"/>
+							</default-value>
+						</annotations>
+					</reference>
+					<!--
+						The interest of a loan in percent per year, from the month of the day on. Without one, that of the step before
+						holds.
+					-->
+					<property name="interestRate"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.ContractCheck"/>
+							</constraints>
+							<format>
+								<decimal pattern="#,##0.00##"/>
+							</format>
+						</annotations>
+					</property>
+				</attributes>
+			</class>
+
+			<!--
+				Money that went from one account to others. The amounts of its postings add up to zero. What is missing for that
+				is not assigned yet: the payment is open. There is no posting for the missing part.
+
+				PaymentKeeper keeps the state and the place of the invoice, whoever changes the payment.
+			-->
+			<class name="Payment">
+				<annotations>
+					<label>
+						<label-provider get-label="payment -> [$payment.get(`scriniarius:Payment#payee`), $payment.get(`scriniarius:Payment#purpose`), $payment.get(`scriniarius:Payment#date`)].filter(x -> $x != null).firstElement()"
+							without-security="true"
+						/>
+					</label>
+					<lifecycle-handlers>
+						<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+						<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+					</lifecycle-handlers>
+					<main-properties properties="date,payee,purpose,openAmount,state"/>
+				</annotations>
+				<attributes>
+					<reference name="area"
+						deletion-policy="veto"
+						mandatory="true"
+						type="Area"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+							</change-handlers>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+					<property name="date"
+						mandatory="true"
+						type="tl.core:Date"
+					/>
+					<!-- Who was paid, or who has paid. -->
+					<property name="payee"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+							</change-handlers>
+						</annotations>
+					</property>
+					<property name="purpose"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+							</change-handlers>
+						</annotations>
+					</property>
+					<property name="notes"
+						type="tl.core:Text"
+					/>
+					<reference name="postings"
+						composite="true"
+						mandatory="true"
+						multiple="true"
+						ordered="true"
+						type="Posting"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.PostingCheck"/>
+							</constraints>
+						</annotations>
+					</reference>
+					<!-- What is not assigned yet, zero if all is. -->
+					<property name="openAmount"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+							<storage-algorithm>
+								<query>
+									<expr>payment -> scriniariusOpenAmount($payment)</expr>
+								</query>
+							</storage-algorithm>
+						</annotations>
+					</property>
+					<!-- Follows from the postings. It is stored to find the open payments without reading all the others. -->
+					<reference name="state"
+						type="PaymentState"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+							</change-handlers>
+							<visibility value="read-only"/>
+						</annotations>
+					</reference>
+					<!-- The document the payment is for. It is in a dossier the payment is assigned to. -->
+					<reference name="invoice"
+						type="Document"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
+							</constraints>
+							<options>
+								<options-by-expression function="self -> scriniariusInvoiceChoices($self.get(`scriniarius:Payment#area`), concat($self.get(`scriniarius:Payment#postings`).map(p -> $p.get(`scriniarius:Posting#account`).container()), $self.get(`scriniarius:Payment#dossiers`)))"/>
+							</options>
+						</annotations>
+					</reference>
+					<!-- Further dossiers the payment belongs to. They need no account, and no amount is booked there. -->
+					<reference name="dossiers"
+						multiple="true"
+						type="Dossier"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
+							</constraints>
+							<options>
+								<options-by-expression function="self -> $self.get(`scriniarius:Payment#area`).get(`scriniarius:Area#dossiers`).sort((x -> $x.get(`scriniarius:Dossier#path`)).comparator())"/>
+							</options>
+						</annotations>
+					</reference>
+					<!--
+						By what the application has assigned it by itself, e.g. the name of a correspondent (PaymentMarks). A text, since the
+						mark may be gone. Empty if a person has assigned it.
+					-->
+					<property name="assignedBecause"
+						type="tl.core:String"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- Whether a person has assigned it, split it or taken back its assignment. The application does not assign it by itself then. -->
+					<property name="decided"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- Whether the application has booked it where its invoice is. Then it is booked again when the invoice moves. -->
+					<property name="byInvoice"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- Documents a person has said it does not pay. They are never proposed for it again. -->
+					<reference name="notInvoices"
+						multiple="true"
+						type="Document"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
+							</constraints>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+					<!-- Contracts, i.e. their dossiers, that got another amount than they expect with this payment only, as a person has said. -->
+					<reference name="onlyOnce"
+						multiple="true"
+						type="Dossier"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
+							</constraints>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+					<!-- Whether a document of a bank has brought it. Then it goes when no document states it any more. -->
+					<property name="fromDocument"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!--
+						The lines of documents it was booked from, if the account they are booked on was deleted while the payment is
+						booked on another one, too. When the documents are booked again, the payment gets back its line.
+					-->
+					<reference name="formerSources"
+						composite="true"
+						multiple="true"
+						ordered="true"
+						type="PostingSource"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+				</attributes>
+			</class>
+
+			<!-- What a payment changes on one account: 80 from "Current account" to "Repairs" are -80 there and 80 here. -->
+			<class name="Posting">
+				<annotations>
+					<label>
+						<label-provider get-label="posting -> label($posting.get(`scriniarius:Posting#account`))"
+							without-security="true"
+						/>
+					</label>
+					<lifecycle-handlers>
+						<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+					</lifecycle-handlers>
+					<main-properties properties="account,amount"/>
+				</annotations>
+				<attributes>
+					<reference name="account"
+						deletion-policy="delete-referer"
+						mandatory="true"
+						type="Account"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.PostingCheck"/>
+							</constraints>
+						</annotations>
+					</reference>
+					<property name="amount"
+						mandatory="true"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.AmountCheck"/>
+							</constraints>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<!--
+						Whether it says what the payment is for. Assigning the payment to another account replaces it. The other
+						posting is the line of the account the money came from or went to.
+					-->
+					<property name="assigned"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!--
+						What the bank states about the line, as it is written there. The payment has its own date, payee and purpose,
+						which are taken from here at first and may be changed.
+					-->
+					<property name="bookingDate"
+						type="tl.core:Date"
+					/>
+					<property name="valueDate"
+						type="tl.core:Date"
+					/>
+					<property name="executionTime"
+						type="tl.core:DateTime"
+					/>
+					<property name="counterparty"
+						type="tl.core:String"
+					/>
+					<property name="counterpartyAccount"
+						type="tl.core:String"
+					/>
+					<property name="counterpartyBic"
+						type="tl.core:String"
+					/>
+					<property name="counterpartyEmail"
+						type="tl.core:String"
+					/>
+					<property name="purpose"
+						type="tl.core:Text"
+					/>
+					<property name="bookingText"
+						type="tl.core:String"
+					/>
+					<property name="reference"
+						type="tl.core:String"
+					/>
+					<property name="relatedReference"
+						type="tl.core:String"
+					/>
+					<property name="invoiceNumber"
+						type="tl.core:String"
+					/>
+					<property name="endToEndReference"
+						type="tl.core:String"
+					/>
+					<property name="mandateReference"
+						type="tl.core:String"
+					/>
+					<property name="creditorId"
+						type="tl.core:String"
+					/>
+					<!-- The balance after the line, as stated. -->
+					<property name="statedBalance"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<!-- What was kept back of the amount as a fee: the amount is without it. -->
+					<property name="fee"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<property name="originalAmount"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<property name="originalCurrency"
+						type="tl.core:String"
+					/>
+					<property name="exchangeRate"
+						type="tl.core:Double"
+					/>
+					<!-- The lines of documents that state it. A posting entered by hand has none. The first one is where it was read. -->
+					<reference name="sources"
+						composite="true"
+						multiple="true"
+						ordered="true"
+						type="PostingSource"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+						</annotations>
+					</reference>
+					<!-- The units of a security that came, or went if negative. Only a posting on a security has it, and each one has. -->
+					<property name="quantity"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.PostingCheck"/>
+							</constraints>
+							<format>
+								<decimal pattern="#,##0.######"/>
+							</format>
+						</annotations>
+					</property>
+					<!-- Of one unit, in EUR, as the bank states it. -->
+					<property name="price"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00####"/>
+							</format>
+						</annotations>
+					</property>
+					<property name="tradingVenue"
+						type="tl.core:String"
+					/>
+					<!-- The gain of a sale as the bank states it. It is not calculated with. -->
+					<property name="statedGain"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<!-- The security an income, a fee or a tax is for. -->
+					<reference name="security"
+						type="Account"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+							</constraints>
+						</annotations>
+					</reference>
+					<!-- Empty for a trade. -->
+					<reference name="movement"
+						type="HoldingChange"
+					/>
+				</attributes>
+			</class>
+
+			<!--
+				A line of a document that states a booking. Several documents may state the same one, e.g. a statement and an
+				export of the same time. It goes with its document.
+			-->
+			<class name="PostingSource">
+				<annotations>
+					<fulltext-relevant value="false"/>
+					<label>
+						<label-provider get-label="source -> label($source.get(`scriniarius:PostingSource#document`))"
+							without-security="true"
+						/>
+					</label>
+					<main-properties properties="document,line"/>
+				</annotations>
+				<attributes>
+					<reference name="document"
+						deletion-policy="delete-referer"
+						mandatory="true"
+						type="Document"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+							</constraints>
+						</annotations>
+					</reference>
+					<!-- The position in the document, counted from its oldest line: the order of the lines of a day. -->
+					<property name="line"
+						type="tl.core:Integer"
+					/>
+					<!-- What tells the line from all others in every document of this kind that states it. -->
+					<property name="rowKey"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+				</attributes>
+			</class>
+
+			<!--
+				What a document of a bank states besides its lines, and what has become of it. The import writes it
+				(de.haumacher.scriniarius.account.BankImport), nobody else.
+
+				The balances are what the calculation of the account relies on (AccountSheet): each is that of the end of its day.
+			-->
+			<class name="BankDocument">
+				<annotations>
+					<fulltext-relevant value="false"/>
+					<label>
+						<label-provider get-label="part -> label($part.container())"
+							without-security="true"
+						/>
+					</label>
+					<main-properties properties="kind,statedAccount,from,to,openingBalance,closingBalance,account,state,reason"/>
+				</annotations>
+				<attributes>
+					<reference name="kind"
+						type="BankDocumentKind"
+					/>
+					<!-- The parser that has read it, e.g. "ING:Kontoauszug", and its version. -->
+					<property name="documentType"
+						type="tl.core:String"
+					/>
+					<property name="parserVersion"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- The IBAN or the number of the securities account, as stated. Empty if the document names no account. -->
+					<property name="statedAccount"
+						type="tl.core:String"
+					/>
+					<!-- The time it covers. Without the first day, the document does not tell where it begins. -->
+					<property name="from"
+						type="tl.core:Date"
+					/>
+					<property name="to"
+						type="tl.core:Date"
+					/>
+					<!-- Whether the document prints the time. Otherwise it follows from its lines, and another one may cover some days next to them. -->
+					<property name="periodStated"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- The last day it covers completely: an export lacks what is booked later on the day it was made. -->
+					<property name="completeTo"
+						type="tl.core:Date"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<property name="openingDay"
+						type="tl.core:Date"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<property name="openingBalance"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<property name="closingDay"
+						type="tl.core:Date"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<property name="closingBalance"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<!-- The account it is booked on. -->
+					<reference name="account"
+						type="Account"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+							</constraints>
+						</annotations>
+					</reference>
+					<reference name="state"
+						type="BankDocumentState"
+					/>
+					<!-- The reason in a form that can be shown in any language. -->
+					<property name="problem"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- Why it is not booked. -->
+					<property name="reason"
+						type="tl.core:Text"
+					>
+						<annotations>
+							<storage-algorithm>
+								<query>
+									<expr>part -> scriniariusBankDocumentReason($part)</expr>
+								</query>
+							</storage-algorithm>
+						</annotations>
+					</property>
+					<reference name="undecidedLines"
+						composite="true"
+						multiple="true"
+						ordered="true"
+						type="UndecidedLine"
+					/>
+					<!-- The dossier of the portfolio it is about. -->
+					<reference name="portfolio"
+						type="Dossier"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+							</constraints>
+						</annotations>
+					</reference>
+					<!-- The IBAN of the account the money of a settlement goes through. -->
+					<property name="settlementAccount"
+						type="tl.core:String"
+					/>
+					<!-- What the portfolio holds, as the document states it. -->
+					<reference name="positions"
+						composite="true"
+						multiple="true"
+						ordered="true"
+						type="StatedPosition"
+					/>
+				</attributes>
+			</class>
+
+			<!-- What a document says about one security of a portfolio, on the day the document is of. A fixed point for the number of units. -->
+			<class name="StatedPosition">
+				<annotations>
+					<fulltext-relevant value="false"/>
+					<label>
+						<label-provider get-label="position -> $position.get(`scriniarius:StatedPosition#name`)"
+							without-security="true"
+						/>
+					</label>
+					<main-properties properties="name,quantity,price,value,cost"/>
+				</annotations>
+				<attributes>
+					<!-- The security, empty if the portfolio never had it. -->
+					<reference name="security"
+						type="Account"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+							</constraints>
+						</annotations>
+					</reference>
+					<property name="name"
+						type="tl.core:String"
+					/>
+					<property name="isin"
+						type="tl.core:String"
+					/>
+					<property name="wkn"
+						type="tl.core:String"
+					/>
+					<property name="quantity"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.######"/>
+							</format>
+						</annotations>
+					</property>
+					<!-- Of one unit, in EUR. -->
+					<property name="price"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00####"/>
+							</format>
+						</annotations>
+					</property>
+					<property name="value"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<!-- What the units have cost, if the document says so. -->
+					<property name="cost"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+				</attributes>
+			</class>
+
+			<!--
+				A line of a document that may be booked already: several bookings fit it, and nothing tells which one. It is not
+				booked until somebody says so, with scriniariusSameBooking or scriniariusOtherBooking.
+			-->
+			<class name="UndecidedLine">
+				<annotations>
+					<fulltext-relevant value="false"/>
+					<label>
+						<label-provider get-label="line -> [$line.get(`scriniarius:UndecidedLine#counterparty`), $line.get(`scriniarius:UndecidedLine#purpose`), $line.get(`scriniarius:UndecidedLine#date`)].filter(x -> $x != null).firstElement()"
+							without-security="true"
+						/>
+					</label>
+					<main-properties properties="date,counterparty,purpose,amount,candidates"/>
+				</annotations>
+				<attributes>
+					<property name="date"
+						type="tl.core:Date"
+					/>
+					<property name="counterparty"
+						type="tl.core:String"
+					/>
+					<property name="purpose"
+						type="tl.core:Text"
+					/>
+					<property name="amount"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<property name="rowKey"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- The bookings it may be. -->
+					<reference name="candidates"
+						multiple="true"
+						type="Posting"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+							</constraints>
+						</annotations>
+					</reference>
+				</attributes>
+			</class>
+
+			<!--
+				That the language model is to write a parser for the document this belongs to, and how far it is
+				(de.haumacher.scriniarius.account.ParserRequests). The parser itself is a Parser. A further attempt is a new
+				object.
+			-->
+			<class name="ParserRequest">
+				<annotations>
+					<fulltext-relevant value="false"/>
+					<lifecycle-handlers>
+						<handler class="de.haumacher.scriniarius.account.ParserKeeper"/>
+					</lifecycle-handlers>
+					<main-properties properties="state,requestedBy,requestedAt"/>
+				</annotations>
+				<attributes>
+					<reference name="state"
+						mandatory="true"
+						type="ParserRequestState"
+					/>
+					<!-- How many parsers the language model has begun, one after the other. -->
+					<property name="round"
+						type="tl.core:Integer"
+					/>
+					<!-- The account the work is done with. Whoever creates the object is entered, see ParserKeeper. -->
+					<reference name="requestedBy"
+						type="tl.accounts:Person"
+					/>
+					<property name="requestedAt"
+						type="tl.core:DateTime"
+					/>
+					<!-- What the language model is told about a former parser. -->
+					<property name="remark"
+						type="tl.core:Text"
+					/>
+					<!-- Why there is no parser, in the form BankProblems stores. -->
+					<property name="problem"
+						type="tl.core:Text"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+				</attributes>
+			</class>
+
+			<!--
+				A parser the language model has written, for all areas. Only administrators see it, and only they decide on it
+				(scriniarius.security.config.xml). It is used while it is active, for documents no shipped parser reads.
+
+				Nothing of the document it was written for may be stored here: whoever keeps the parsers need not have access to
+				that document. The reference to it is empty once it is deleted.
+			-->
+			<class name="Parser">
+				<annotations>
+					<fulltext-relevant value="false"/>
+					<label>
+						<label-provider get-label="parser -> $parser.get(`scriniarius:Parser#documentType`)"
+							without-security="true"
+						/>
+					</label>
+					<lifecycle-handlers>
+						<handler class="de.haumacher.scriniarius.account.ParserKeeper"/>
+					</lifecycle-handlers>
+					<main-properties properties="documentType,state,requestedBy,requestedAt,releasedBy,releasedAt"/>
+				</annotations>
+				<attributes>
+					<!-- The bank and the kind of document, e.g. "Testbank:Kontoauszug". No two parsers have the same one. -->
+					<property name="documentType"
+						mandatory="true"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ParserKeeper"/>
+							</change-handlers>
+						</annotations>
+					</property>
+					<reference name="state"
+						mandatory="true"
+						type="ParserReleaseState"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ParserKeeper"/>
+							</change-handlers>
+						</annotations>
+					</reference>
+					<!-- What tells that the script is to be tried, see WEB-INF/parsers/README.md. It never changes, and neither does the script. -->
+					<property name="signature"
+						mandatory="true"
+						type="tl.core:Text"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ParserKeeper"/>
+							</change-handlers>
+							<multi-line/>
+						</annotations>
+					</property>
+					<property name="script"
+						mandatory="true"
+						type="tl.core:Text"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ParserKeeper"/>
+							</change-handlers>
+							<multi-line rows="20"/>
+						</annotations>
+					</property>
+					<!-- The names of the checks that passed, one in each line. -->
+					<property name="checks"
+						type="tl.core:Text"
+					>
+						<annotations>
+							<multi-line/>
+						</annotations>
+					</property>
+					<!--
+						The kinds of documents that are booked, as Parsers.kinds names them: those that were shown when it was released, and
+						those released since.
+					-->
+					<property name="releasedKinds"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ParserKeeper"/>
+							</change-handlers>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- The document it was written for. -->
+					<reference name="sample"
+						type="Document"
+					/>
+					<!-- The names of the users, since an account may be deleted later. -->
+					<property name="requestedBy"
+						type="tl.core:String"
+					/>
+					<property name="requestedAt"
+						type="tl.core:DateTime"
+					/>
+					<property name="releasedBy"
+						type="tl.core:String"
+					/>
+					<property name="releasedAt"
+						type="tl.core:DateTime"
+					/>
 				</attributes>
 			</class>
 

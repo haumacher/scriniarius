@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- The contract in the "dossier" channel beside the dates: what it is about, what did not come, and the way to its dossier. -->
+<view>
+	<channels>
+		<channel name="dossier"/>
+		<derived-channel name="name"
+			expr="$dossier.get(`scriniarius:Dossier#path`)"
+			inputs="dossier"
+			observed-types="scriniarius:Dossier"
+		/>
+	</channels>
+	<panel
+		fill="true"
+		maximizable="true"
+		minimizable="true"
+	>
+		<title>
+			<en>Contract</en>
+			<de>Vertrag</de>
+		</title>
+		<stack gap="default">
+			<inset inset-size="compact">
+				<text
+					input="name"
+					variant="label"
+				/>
+			</inset>
+			<view-ref view="scriniarius/contract-state.view.xml">
+				<bind
+					channel="dossier"
+					to="dossier"
+				/>
+			</view-ref>
+			<inset inset-size="compact">
+				<stack direction="row">
+					<button>
+						<action class="com.top_logic.layout.view.command.GenericViewCommand"
+							image="css:bi bi-folder2-open"
+							inputs="dossier"
+						>
+							<label>
+								<en>Show the contract</en>
+								<de>Vertrag anzeigen</de>
+							</label>
+							<executability>
+								<null-input-disabled/>
+							</executability>
+							<show-object/>
+						</action>
+					</button>
+				</stack>
+			</inset>
+		</stack>
+	</panel>
+</view>

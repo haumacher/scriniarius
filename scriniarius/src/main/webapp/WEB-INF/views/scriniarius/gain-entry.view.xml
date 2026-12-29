@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- A year of a portfolio or a security on a phone: what was there and what was paid; at the right the gain and the return. -->
+<view>
+	<channels>
+		<channel name="row"/>
+		<derived-channel name="title"
+			expr="$row['title']"
+			inputs="row"
+		/>
+		<derived-channel name="details"
+			expr="if($row == null, null, [if($row['year']['start'] == null or $row['year']['start'] == 0, null, #('at start {0}'@en, 'am Anfang {0}'@de).fill(scriniariusMoney($row['year']['start'])).localize()), if($row['year']['paidIn'] == null or $row['year']['paidIn'] == 0, null, #('paid in {0}'@en, 'eingezahlt {0}'@de).fill(scriniariusMoney($row['year']['paidIn'])).localize()), if($row['year']['takenOut'] == null or $row['year']['takenOut'] == 0, null, #('taken out {0}'@en, 'entnommen {0}'@de).fill(scriniariusMoney($row['year']['takenOut'])).localize()), if($row['year']['income'] == null or $row['year']['income'] == 0, null, #('income {0}'@en, 'Erträge {0}'@de).fill(scriniariusMoney($row['year']['income'])).localize()), if($row['year']['end'] == null or $row['year']['end'] == 0, null, #('at end {0}'@en, 'am Ende {0}'@de).fill(scriniariusMoney($row['year']['end'])).localize()), $row['year']['note']].filter(text -> $text != null).join(' · '))"
+			inputs="row"
+		/>
+		<derived-channel name="right"
+			expr="if($row['year']['gain'] == null, #('not known'@en, 'unbekannt'@de).localize(), numberFormat('+#,##0.00;-#,##0.00').format($row['year']['gain']))"
+			inputs="row"
+		/>
+		<derived-channel name="below"
+			expr="if($row['year']['rate'] == null, null, numberFormat('#,##0.0 %').format($row['year']['rate']))"
+			inputs="row"
+		/>
+	</channels>
+	<inset inset-size="compact">
+		<stack direction="row"
+			gap="default"
+			justify="space-between"
+		>
+			<stack gap="compact">
+				<text input="title"/>
+				<text input="details"
+					tone="helper"
+				/>
+			</stack>
+			<stack align="end"
+				gap="compact"
+			>
+				<text input="right"
+					tone="secondary"
+					variant="label"
+				/>
+				<text input="below"
+					tone="helper"
+				/>
+			</stack>
+		</stack>
+	</inset>
+</view>

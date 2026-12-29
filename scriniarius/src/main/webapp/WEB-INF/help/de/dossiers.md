@@ -41,6 +41,12 @@ bearbeiten*. Unterakten und Dokumente ziehen mit um. Die Akten sind immer nach N
 Mit *Symbol* geben Sie der Akte ein eigenes Zeichen, etwa einen Blitz für den Strom. Es steht im Baum vor ihrem Namen. Ohne Symbol
 zeigt der Baum einen Ordner.
 
+Mit dem Haken bei *Mit Konto* führt die Akte auch Zahlungen, etwa was die Reparaturen am Haus gekostet haben. Wählen Sie sie aus, sehen Sie
+dann zuerst ihre Zahlungen; *Dokumente* über der Liste führt zu den Dokumenten. Siehe [Konten und Zahlungen](doc:accounts).
+Eine Akte mit Konten in ihren Unterakten zeigt, [was sie alle zusammen gekostet haben](doc:accounts#was-eine-akte-gekostet-hat), Jahr für Jahr.
+
+Für etwas, das immer wieder zu zahlen ist, wie Strom oder eine Versicherung, drücken Sie *Neuer Vertrag*. Siehe [Verträge](doc:contracts).
+
 ## Eine Akte schließen
 
 Ist eine Angelegenheit erledigt, setzen Sie mit *Akte bearbeiten* den Haken bei *Geschlossen*. Sobald Sie eine andere
@@ -61,8 +67,9 @@ Rolle. Die *Bezeichnung* ist für Sie, etwa „Zähler“.
   Dokumente mit dieser Adresse.
 - **Die unterste Akte zählt.** Ein Dokument, das zu „Haus“ und zu „Haus / Strom“ passt, kommt in „Haus / Strom“.
 - **Eine Akte ohne Kennzeichen** bekommt nur, was Sie selbst hineinlegen.
+- **Hat die Akte ein Konto,** kommen auch [passende Zahlungen](doc:accounts#zahlungen-von-selbst-zuordnen) darauf.
 
-Sie finden die Kennzeichen mit *Akte bearbeiten* im Menü *Mehr* über den Dokumenten. Wählen Sie nach einer Änderung *Alle erneut
+Sie finden die Kennzeichen mit *Akte bearbeiten* im Menü *Mehr* über den Dokumenten oder Zahlungen. Wählen Sie nach einer Änderung *Alle erneut
 ablegen*, dort, in den Unterakten und im Eingang.
 
 ## Ein Dokument in mehreren Akten
@@ -96,7 +103,8 @@ mit den Dateien aller Dokumente der Akte, auch derer aus den Unterakten.
 ## Eine Akte löschen
 
 Wählen Sie im Menü *Mehr* über den Dokumenten *Akte löschen*. Sie werden vorher gefragt und sehen, wie viele
-Dokumente die Akte verlassen und wie viele davon in den Eingang kommen. Die Dokumente bleiben erhalten: Liegt eines in keiner anderen Akte, ist es wieder im Eingang. Eine Akte mit Unterakten lässt sich nicht löschen;
+Dokumente die Akte verlassen und wie viele davon in den Eingang kommen. Die Dokumente bleiben erhalten: Liegt eines in keiner anderen Akte, ist es wieder im Eingang. Hat die
+Akte ein [Konto](doc:accounts#löschen), sehen Sie auch, wie viele Zahlungen danach offen sind. Eine Akte mit Unterakten lässt sich nicht löschen;
 löschen oder verschieben Sie zuerst die Unterakten. Die Akte selbst lässt sich nicht wiederherstellen, anders als ein
 [Dokument](doc:documents#wiederherstellen).
 

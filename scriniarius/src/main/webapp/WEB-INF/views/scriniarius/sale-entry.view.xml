@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- A sale on a phone: the units, the day, what it brought and what the units had cost; at the right the gain, and the one the bank states. -->
+<view>
+	<channels>
+		<channel name="row"/>
+		<derived-channel name="title"
+			expr="if($row == null, null, #('{0} units'@en, '{0} Stück'@de).fill(numberFormat('#,##0.#####').format($row['quantity'])))"
+			inputs="row"
+		/>
+		<derived-channel name="details"
+			expr="if($row == null, null, [label($row['date']), if($row['proceeds'] == null, null, #('brought {0}'@en, 'Erlös {0}'@de).fill(scriniariusMoney($row['proceeds'])).localize()), if($row['cost'] == null, #('cost not known'@en, 'Kaufpreis nicht bekannt'@de).localize(), #('had cost {0}'@en, 'hatten {0} gekostet'@de).fill(scriniariusMoney($row['cost'])).localize()), if($row['fees'] == null or $row['fees'] == 0, null, #('{0} fees subtracted'@en, '{0} Gebühren abgezogen'@de).fill(scriniariusMoney($row['fees'])).localize())].filter(text -> $text != null).join(' · '))"
+			inputs="row"
+		/>
+		<derived-channel name="right"
+			expr="if($row['gain'] == null, #('not known'@en, 'unbekannt'@de).localize(), numberFormat('+#,##0.00;-#,##0.00').format($row['gain']))"
+			inputs="row"
+		/>
+		<derived-channel name="below"
+			expr="if($row['statedGain'] == null, null, #('bank: {0}'@en, 'laut Bank {0}'@de).fill(numberFormat('+#,##0.00;-#,##0.00').format($row['statedGain'])).localize())"
+			inputs="row"
+		/>
+	</channels>
+	<inset inset-size="compact">
+		<stack direction="row"
+			gap="default"
+			justify="space-between"
+		>
+			<stack gap="compact">
+				<text input="title"/>
+				<text input="details"
+					tone="helper"
+				/>
+			</stack>
+			<stack align="end"
+				gap="compact"
+			>
+				<text input="right"
+					tone="secondary"
+					variant="label"
+				/>
+				<text input="below"
+					tone="helper"
+				/>
+			</stack>
+		</stack>
+	</inset>
+</view>

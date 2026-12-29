@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The number of the selected payments in the "payments" channel, and the commands for them, as
+	several-documents.view.xml has them for documents. The "dossier" channel holds the dossier whose payments are listed.
+-->
+<view>
+	<channels>
+		<channel name="payments"/>
+		<channel name="dossier"/>
+		<derived-channel name="number"
+			expr="if($payments.isEmpty(), #('No payment selected'@en, 'Keine Zahlung gewählt'@de), if($payments.size() == 1, #('1 payment selected'@en, '1 Zahlung gewählt'@de), #('{0} payments selected'@en, '{0} Zahlungen gewählt'@de).fill($payments.size())))"
+			inputs="payments"
+		/>
+	</channels>
+	<panel>
+		<title-content>
+			<text input="number"/>
+		</title-content>
+		<commands>
+			<generic-command
+				image="css:bi bi-folder-check"
+				inputs="payments"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Assign to an account</en>
+					<de>Konto zuordnen</de>
+				</label>
+				<executability>
+					<disabled-if expr="if($payments.isEmpty(), #('Select payments of the list.'@en, 'Wählen Sie Zahlungen der Liste.'@de), null)"/>
+				</executability>
+				<open-dialog
+					close-on-backdrop="false"
+					dialog-view="scriniarius/assign-payments.view.xml"
+				>
+					<bind
+						channel="payments"
+						to="payments"
+					/>
+					<bind
+						channel="from"
+						to="dossier"
+					/>
+				</open-dialog>
+			</generic-command>
+			<generic-command
+				image="css:bi bi-signpost-split"
+				inputs="payments"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Split</en>
+					<de>Aufteilen</de>
+				</label>
+				<tooltip>
+					<en>Assign the payment to several accounts, or change its split</en>
+					<de>Die Zahlung mehreren Konten zuordnen oder ihre Aufteilung ändern</de>
+				</tooltip>
+				<executability>
+					<disabled-if expr="if($payments.size() != 1, #('Select one payment of the list.'@en, 'Wählen Sie eine Zahlung der Liste.'@de), if(!canWrite($payments.firstElement()), #('You may not change the payment.'@en, 'Sie dürfen die Zahlung nicht ändern.'@de), null))"/>
+				</executability>
+				<execute-script function="$payments.firstElement()">
+					<with-result>
+						<open-dialog
+							bind-input-to="payment"
+							close-on-backdrop="false"
+							dialog-view="scriniarius/split-payment.view.xml"
+						/>
+					</with-result>
+				</execute-script>
+			</generic-command>
+			<generic-command
+				image="css:bi bi-folder-minus"
+				inputs="payments, dossier"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Remove assignment</en>
+					<de>Zuordnung entfernen</de>
+				</label>
+				<tooltip>
+					<en>Take the payment off this account. On the page of the account the money came from, it loses all it is assigned to.</en>
+					<de>Die Zahlung von diesem Konto nehmen. Auf der Seite des Kontos, von dem das Geld kam, verliert sie ihre ganze Zuordnung.</de>
+				</tooltip>
+				<executability>
+					<disabled-if expr="scriniariusReleasePaymentsRefusal($payments, $dossier)"/>
+				</executability>
+				<confirm expr="scriniariusSplitsLost($payments, $dossier)"/>
+				<with-transaction>
+					<commitMessage>
+						<en>Removed the assignment of payments.</en>
+						<de>Zuordnung von Zahlungen entfernt.</de>
+					</commitMessage>
+					<execute-script function="scriniariusReleasePayments($payments, $dossier)"/>
+				</with-transaction>
+			</generic-command>
+		</commands>
+	</panel>
+</view>

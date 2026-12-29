@@ -1,0 +1,134 @@
+---
+description: Open items - what Scriniarius cannot decide itself about payments and statements, assigning payments, the invoice of a payment, a payment for several contracts, another amount than a contract expects, a new contract or a change of one in a letter, advance payments that differ from the bill, the statement of a loan that differs, a possible duplicate, a statement that is not booked, a document without a parser.
+order: 47
+---
+
+# Open items
+
+Here you find everything about [payments](doc:accounts), [statements of a bank](doc:statements) and [contracts](doc:contracts) that needs your answer. The number in the
+navigation says how much it is in the chosen area. The page appears as soon as the area has an account or an open item.
+
+Select an item on the left, and the answers are on the right. Afterwards, the next one is selected. On a phone, tap the item. If it is settled
+elsewhere, for example on the page of the dossier, it goes by itself. If there are items of different kinds, *Kind* above the list shows only
+one of them.
+
+## Payment without assignment
+
+It is not known yet what the payment is for. Press *Assign to an account* or [*Split*](doc:accounts#splitting-a-payment).
+
+After the first statement, there are many. Select several and assign them at once. Sort the list by *Who or what*, and the payments to the
+same payee are next to each other.
+
+If the [marks](doc:dossiers#marks) of several dossiers fit, the list says, for example, *Repairs or Roof?*. Press the right one at the
+payment. How payments get to their account by themselves is described in [Accounts and payments](doc:accounts#assigning-payments-by-themselves).
+
+## Invoice of a payment
+
+If a payment fits several invoices, or several payments fit one, the invoices are shown at the payment. Press *It is for this invoice* at the right
+one.
+
+*Payment differs from invoice* means: the number or the payee fits, the amount does not. There are three answers:
+
+- *Paid, waive the rest*: the invoice is settled, for example since you have paid less because of a defect.
+- *Rest still open*: it was a part payment.
+- *Do not belong together*: you are not asked about these two again.
+
+If too much was paid, press *It is for this invoice* or *Do not belong together*. The document says how much it was too much.
+
+If the invoice is known but there is no account for the payment yet, the item says what is missing:
+
+- **The invoice is in the inbox.** Put it into a dossier with an account, and the payment is booked by itself.
+- **Its dossier has no account.** *Create an account* gives it one. Or put the invoice into another dossier, too.
+- **Several of its dossiers have an account.** Press the right one, or *Split*.
+
+## Payment for several contracts
+
+The payment seems to be for several [contracts](doc:contracts#one-debit-for-several-contracts), but the amount is not what they expect together. At the
+payment, you see what is due for each of them, and by how much the amount differs. Press *Split over these contracts*. The amounts are filled in,
+and you change what is different this time.
+
+If several contracts expect the same amount and the payment names none, press the right one.
+
+## Amount differs from the contract
+
+A contract was paid with another amount than it expects. The payment is booked there already. Only one thing is open:
+
+- *New amount*: this is to be paid from now on. The contract expects it from this payment on.
+- *Once only*: what the contract expects stays. You are not asked about this payment again.
+
+You are asked about the first of these payments. If later ones had the same amount, *New amount* settles them, too. You are not asked about payments that
+are older than half a year, or two years with a yearly contract. They are on the page of the contract.
+
+## New contract?
+
+A letter says what you have to pay again and again, and there is no such contract yet. Several letters about the same contract are one item with
+the values of the newest.
+
+- *Create* opens the dialog with what is in the letter. Check it and press *Create* there. The letters are then in the dossier of the
+  contract, and payments and further letters follow by themselves. Before that, nothing is created.
+- *No contract*: nothing changes. Later letters about this contract do not ask again. If you want it after all, choose *Create contract from this
+  document* in the menu *More* of a letter.
+
+## Change of a contract
+
+A letter about one of your [contracts](doc:contracts) says another amount or its end.
+
+- *Take over*: the contract expects the new amount from the day on that is shown, or nothing after its end. Until then, all stays as it is.
+- *No*: the contract stays as it is. Another letter that says the same does not ask again.
+
+If the new amount was already debited, the item says so, and your answer holds for this payment, too.
+
+## Advance payments differ from the bill
+
+An annual bill deducts other advance payments than you have paid according to your statements. Compare it with the payments of the contract, and ask
+the sender if something is missing. *Settled* removes the item; the bill still says how much differs. If you correct the bill or a payment and it
+then agrees, the item goes by itself.
+
+## Statement of a loan differs
+
+The bank states another interest or another remaining debt of a [loan](doc:contracts#loans) than calculated. You see both, the difference
+and, if it can be told, the likely cause: a payment that is missing here, or another interest rate. If you correct the rate or the payment
+and it then agrees, the item goes by itself, and the interest is booked.
+
+- *Take over what the bank says*: its interest is booked. What is still missing to its remaining debt is a correction with a line of its own
+  on the account of the loan.
+- *Leave it*: nothing is booked, and the calculation goes on. The document still says what differs.
+
+If several statements of a loan differ, you are asked about the oldest first.
+
+## Possible duplicate
+
+A line of the statement may be a payment that is there already, and there are several it may be. The line is shown beside these payments.
+
+- *It is this one* at a payment: the line belongs to it and is not booked once more.
+- *None of these*: the line is booked as a new payment.
+
+Until then, the line is not booked, and the balance differs from the statement.
+
+A [settlement of a security](doc:portfolio#settlement-and-bank-account) asks the same way if several payments may be its money. Its units are booked
+already. With *None of these*, it goes on waiting for the statement.
+
+## Statement not booked
+
+The amounts do not add up to the balance of the statement, or something else is wrong. The reason is at the top. Open the document and
+compare. If the file is incomplete, [replace](doc:documents) it. *Read again* reads the same file once more, which helps after an update of Scriniarius.
+
+A statement whose account does not exist yet is not here but in the [inbox](doc:filing).
+
+## No parser
+
+The document is a statement, a settlement of securities or a table in the format CSV, but Scriniarius does not know its form. It is filed
+like any other, only no payments are booked from it. There are two answers:
+
+- *Have a parser written*: the language model writes a parser that can read this document and others of the same form. This takes several
+  minutes. You can leave the page meanwhile.
+- *Needs no parser* settles the item. If the document is read again or its file is replaced, the item comes back.
+
+When the parser is written, you see what it reads: the period, the balances and the payments. Compare them with the document. Nothing is booked
+until an [administrator](doc:admin/access-control/parsers) releases the parser. Then the document is read again by itself, and so are others
+of the same form.
+
+If there is no parser in the end, the item says why, and *Try again* starts once more. The document needs a text of its own; a scan is not
+enough. You can have a parser written at every document, too, in the menu *More*.
+
+Documents that were read before this page existed are not here. Read one again if you want to have it here.

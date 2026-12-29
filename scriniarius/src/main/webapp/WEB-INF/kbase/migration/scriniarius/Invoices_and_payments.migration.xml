@@ -1,0 +1,341 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	What an invoice says about how it is paid, and what a person has decided about its payments. No document is read again:
+	an invoice from before is known by the number among its numbers. The total of an invoice was a value an administrator could
+	delete, and becomes one of every document.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Invoices_and_payments"
+		module="scriniarius"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_27736_Upgrade_layout"
+			module="tl-monitoring"
+		/>
+		<dependency name="Ticket_30712_delete_reindexing"
+			module="tl-layout-view"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-auth-pac4j"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-core"
+		/>
+		<dependency name="Remembered_devices"
+			module="scriniarius-remember"
+		/>
+		<dependency name="Files_taken"
+			module="scriniarius-mail"
+		/>
+		<dependency name="Access_of_scanner"
+			module="scriniarius-sftp"
+		/>
+		<dependency name="Ticket_30367_remove_agent_access_tokens"
+			module="tl-layout-view-agent"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-a2a"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-mcp-server"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-views"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-passkey"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-selfservice"
+		/>
+		<dependency name="Marks_of_payments"
+			module="scriniarius"
+		/>
+	</dependencies>
+	<processors>
+		<create-enumeration name="scriniarius:PaymentMethod"/>
+		<create-classifier name="scriniarius:PaymentMethod#transfer"/>
+		<create-classifier name="scriniarius:PaymentMethod#directDebit"/>
+		<create-classifier name="scriniarius:PaymentMethod#alreadyPaid"/>
+		<create-property name="scriniarius:Document#invoiceTotal"
+			type="tl.core:Double"
+		>
+			<annotations>
+				<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Document#invoiceNumber"
+			type="tl.core:String"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+				</change-handlers>
+				<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+			</annotations>
+		</create-property>
+		<create-reference name="scriniarius:Document#paymentMethod"
+			type="scriniarius:PaymentMethod"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+				</change-handlers>
+				<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+				<fulltext-relevant value="false"/>
+			</annotations>
+		</create-reference>
+		<create-property name="scriniarius:Document#discountPercent"
+			type="tl.core:Double"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+				</change-handlers>
+				<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Document#discountUntil"
+			type="tl.core:Date"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+				</change-handlers>
+				<dynamic-visibility mode-selector="document -> attribute -> editMode -> scriniariusFieldMode($document, $attribute, $editMode)"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Document#paymentStatus"
+			type="tl.core:String"
+		>
+			<annotations>
+				<dynamic-visibility mode-selector="document -> attribute -> editMode -> if($editMode, 'hidden', scriniariusFieldMode($document, $attribute, false))"/>
+				<fulltext-relevant value="false"/>
+				<storage-algorithm>
+					<query>
+						<expr>document -> scriniariusInvoiceStatus($document)</expr>
+					</query>
+				</storage-algorithm>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Document#markedPaid"
+			type="tl.core:Boolean"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Document#waived"
+			type="tl.core:Double"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Payment#byInvoice"
+			type="tl.core:Boolean"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-reference name="scriniarius:Payment#notInvoices"
+			multiple="true"
+			type="scriniarius:Document"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+				</change-handlers>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
+				</constraints>
+				<fulltext-relevant value="false"/>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-reference>
+		<add-annotations name="scriniarius:Document#area">
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+					<handler class="de.haumacher.scriniarius.account.BankDocumentKeeper"/>
+					<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+				</change-handlers>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:Document#documentDate">
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+				</change-handlers>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:Document#correspondent">
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+				</change-handlers>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:Document#dossiers">
+			<annotations>
+				<change-handlers>
+					<handler without-security="true">
+						<changed><![CDATA[document -> attribute -> before -> now -> {
+  state = $document.get(`scriniarius:Document#filingState`);
+  /* Not what the transaction left behind: another handler may have filed the document since. */
+  present = $document.get($attribute);
+  if($state == `scriniarius:FilingState#unmatched` && !$present.isEmpty(), $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#filed`));
+  if($state == `scriniarius:FilingState#filed` && $present.isEmpty(), $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#unmatched`));
+}]]></changed>
+					</handler>
+					<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+					<handler class="de.haumacher.scriniarius.account.BankDocumentKeeper"/>
+					<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+				</change-handlers>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:Document#amount">
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+				</change-handlers>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:Document#currency">
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+				</change-handlers>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:Document#dueDate">
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+				</change-handlers>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:Document#filingState">
+			<annotations>
+				<change-handlers>
+					<handler without-security="true">
+						<changed><![CDATA[document -> attribute -> before -> now -> if($now == `scriniarius:FilingState#pending`,
+  if(!scriniariusCanRead($document), scriniariusStoreUnread($document),
+    if($before != `scriniarius:FilingState#reading`, $document.set(`scriniarius:Document#queuedAt`, now()))))]]></changed>
+					</handler>
+					<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+				</change-handlers>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:Document#nextDate">
+			<annotations>
+				<storage-algorithm>
+					<query>
+						<expr>document -> scriniariusNextDate($document)</expr>
+					</query>
+				</storage-algorithm>
+			</annotations>
+		</add-annotations>
+		<add-annotations name="scriniarius:Document">
+			<annotations>
+				<lifecycle-handlers>
+					<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+					<handler class="de.haumacher.scriniarius.deleted.DeletionKeeper"/>
+					<handler class="de.haumacher.scriniarius.account.BankDocumentKeeper"/>
+					<handler class="de.haumacher.scriniarius.account.InvoiceKeeper"/>
+					<!-- The change handler of the filing state sees no new document. -->
+					<script>
+						<created><![CDATA[document -> if($document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#pending`,
+  if(scriniariusCanRead($document), $document.set(`scriniarius:Document#queuedAt`, now()), scriniariusStoreUnread($document)))]]></created>
+					</script>
+					<!-- Nor does the one of the file. A restored document comes back with the time it was added and the text of its file. -->
+					<script>
+						<created><![CDATA[document -> if($document.get(`scriniarius:Document#addedBefore`) == null, {
+  file = $document.get(`scriniarius:Document#file`);
+  if($file != null, scriniariusCheckFile($file));
+  $document.set(`scriniarius:Document#addedBefore`, now());
+  scriniariusFileChanged($document);
+})]]></created>
+					</script>
+				</lifecycle-handlers>
+			</annotations>
+		</add-annotations>
+		<reorder-part name="scriniarius:Document#invoiceTotal"
+			before="dueDate"
+		/>
+		<reorder-part name="scriniarius:Document#invoiceNumber"
+			before="invoiceData"
+		/>
+		<reorder-part name="scriniarius:Document#paymentMethod"
+			before="invoiceData"
+		/>
+		<reorder-part name="scriniarius:Document#discountPercent"
+			before="invoiceData"
+		/>
+		<reorder-part name="scriniarius:Document#discountUntil"
+			before="invoiceData"
+		/>
+		<reorder-part name="scriniarius:Document#paymentStatus"
+			before="invoiceData"
+		/>
+		<reorder-part name="scriniarius:Document#markedPaid"
+			before="invoiceData"
+		/>
+		<reorder-part name="scriniarius:Document#waived"
+			before="invoiceData"
+		/>
+		<reorder-part name="scriniarius:Payment#byInvoice"
+			before="fromDocument"
+		/>
+		<reorder-part name="scriniarius:Payment#notInvoices"
+			before="fromDocument"
+		/>
+	</processors>
+	<startup-actions>
+		<!--
+			The total of an invoice becomes a value of the document itself, unless it is in another currency than the amount. A value
+			an administrator has renamed is one of their own and stays. A repetition finds nothing left.
+		-->
+		<migration-script>
+			<script><![CDATA[all(`scriniarius:KindValue`)
+  .filter(value -> { name = $value.get(`scriniarius:KindValue#name`);
+    $name.localize("en") == "Invoice total" && $name.localize("de") == "Rechnungssumme" && $value.get(`scriniarius:KindValue#type`) == `scriniarius:ValueType#money`; })
+  .foreach(value -> {
+    left = $value.referers(`scriniarius:DocumentValue#definition`).filter(entry -> {
+      document = $entry.container();
+      currency = $document.get(`scriniarius:Document#currency`);
+      unit = $entry.get(`scriniarius:DocumentValue#unit`);
+      moves = $entry.get(`scriniarius:DocumentValue#number`) != null && ($unit == null || $currency == null || $unit == $currency);
+      if($moves && $document.get(`scriniarius:Document#invoiceTotal`) == null, {
+        $document.set(`scriniarius:Document#invoiceTotal`, $entry.get(`scriniarius:DocumentValue#number`));
+        /* Nobody is asked about the bills there are, see Contracts_from_documents. */
+        $document.set(`scriniarius:Document#advancePayments`, `scriniarius:LetterState#former`);
+      });
+      !$moves;
+    });
+    if($left.isEmpty(), $value.delete());
+  })]]></script>
+		</migration-script>
+	</startup-actions>
+</migration>

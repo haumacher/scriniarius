@@ -55,10 +55,10 @@ public class TestKinds extends BasicTestCase {
 		assertFalse("Only in one language: " + asked, asked.contains("Beleg"));
 		assertTrue("In the part that is the same for all documents: " + asked, asked.indexOf("- Receipt: ") < asked.indexOf("Today is "));
 		List<?> names = offered();
-		assertEquals(15, names.size());
+		assertEquals(16, names.size());
 		assertEquals("Certificate", names.get(0));
 		assertTrue(names.toString(), names.contains("Insurance statement"));
-		assertNull("None is an answer, too.", names.get(14));
+		assertNull("None is an answer, too.", names.get(15));
 
 		FilingFixture.change(FilingFixture.root(), "new(`scriniarius:Kind`)"
 			+ "..set(`scriniarius:Kind#name`, #('Bauplan'@de, 'Construction plan'@en))"
@@ -103,7 +103,7 @@ public class TestKinds extends BasicTestCase {
 			read(document, Locale.ENGLISH);
 			assertRead(document, null);
 		}
-		assertEquals(14.0, FilingFixture.eval(FilingFixture.root(), "all(`scriniarius:Kind`).size()"));
+		assertEquals(15.0, FilingFixture.eval(FilingFixture.root(), "all(`scriniarius:Kind`).size()"));
 	}
 
 	/** Assigning from the stored text tells the kind to the model and leaves it alone. */
@@ -234,7 +234,7 @@ public class TestKinds extends BasicTestCase {
 					.forEachRemaining(kind -> result.add(MetaLabelProvider.INSTANCE.getLabel(kind)));
 				return result;
 			});
-			assertEquals(14, names.size());
+			assertEquals(15, names.size());
 			assertEquals(names.stream().sorted().toList(), names);
 			assertEquals(language == Locale.ENGLISH ? "Certificate" : "Anleitung", names.get(0));
 		}

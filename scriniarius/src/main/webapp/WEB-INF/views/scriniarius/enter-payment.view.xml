@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog entering a payment by hand, opened on the page of the dossier in the "dossier" channel. If the account of
+	that dossier has a balance, as a bank account, the money leaves it or comes in there. Any other account says what the
+	payment is for. Both can be changed. Without the second one, the payment is open until it is assigned.
+
+	The amount has no sign: whether it was spent or received is chosen. The created payment is written to "selection".
+-->
+<view help="accounts">
+	<channels>
+		<channel name="dossier"/>
+		<channel name="selection"/>
+		<derived-channel name="area"
+			expr="$dossier.get(`scriniarius:Dossier#area`)"
+			inputs="dossier"
+		/>
+		<channel name="money"
+			init="if($dossier.get(`scriniarius:Dossier#account`).get(`scriniarius:Account#hasBalance`) == true, $dossier, null)"
+			inputs="dossier"
+		/>
+		<channel name="target"
+			init="if($dossier.get(`scriniarius:Dossier#account`).get(`scriniarius:Account#hasBalance`) == true, null, $dossier)"
+			inputs="dossier"
+		/>
+		<channel name="direction"
+			init="'spent'"
+		/>
+		<channel name="amount"/>
+		<channel name="date"
+			init="today()"
+		/>
+		<channel name="payee"/>
+		<channel name="purpose"/>
+		<channel name="invoice"/>
+		<derived-channel name="problem"
+			expr="if($money == null, #('Choose the bank account or cash.'@en, 'Wählen Sie Bankkonto oder Kasse.'@de), if($date == null, #('Enter the date.'@en, 'Geben Sie das Datum ein.'@de), scriniariusAmountProblem($amount)))"
+			inputs="money, date, amount"
+		/>
+	</channels>
+	<window width="560px">
+		<title>
+			<en>Enter a payment</en>
+			<de>Zahlung eintragen</de>
+		</title>
+		<inset>
+			<fields max-columns="1">
+				<value-input
+					mandatory="true"
+					options="['spent', 'received']"
+					type="tl.core:String"
+					value="direction"
+				>
+					<label>
+						<en>Direction</en>
+						<de>Richtung</de>
+					</label>
+					<input-control class="com.top_logic.layout.view.form.SelectControlProvider"
+						display="segmented"
+						option-labels="key -> if($key == 'received', #('Received'@en, 'Eingenommen'@de), #('Spent'@en, 'Ausgegeben'@de))"
+					/>
+				</value-input>
+				<value-input
+					mandatory="true"
+					type="tl.core:Double"
+					value="amount"
+				>
+					<label>
+						<en>Amount</en>
+						<de>Betrag</de>
+					</label>
+					<annotations>
+						<format>
+							<decimal pattern="#,##0.00"/>
+						</format>
+					</annotations>
+				</value-input>
+				<value-input
+					mandatory="true"
+					type="tl.core:Date"
+					value="date"
+				>
+					<label>
+						<en>Date</en>
+						<de>Datum</de>
+					</label>
+				</value-input>
+				<value-input
+					type="tl.core:String"
+					value="payee"
+				>
+					<label>
+						<en>Payee or payer</en>
+						<de>Empfänger oder Zahler</de>
+					</label>
+				</value-input>
+				<value-input
+					type="tl.core:String"
+					value="purpose"
+				>
+					<label>
+						<en>Purpose</en>
+						<de>Verwendungszweck</de>
+					</label>
+				</value-input>
+				<value-input
+					mandatory="true"
+					type="scriniarius:Dossier"
+					value="money"
+				>
+					<label>
+						<en>Bank account or cash</en>
+						<de>Bankkonto oder Kasse</de>
+					</label>
+					<inputs>
+						<input channel="area"/>
+						<input channel="target"/>
+					</inputs>
+					<options>scriniariusAccountDossiers($area, [$target.get(`scriniarius:Dossier#account`)])</options>
+				</value-input>
+				<value-input
+					type="scriniarius:Dossier"
+					value="target"
+				>
+					<label>
+						<en>What for (empty: open)</en>
+						<de>Wofür (leer: offen)</de>
+					</label>
+					<inputs>
+						<input channel="area"/>
+						<input channel="money"/>
+					</inputs>
+					<options>scriniariusAccountDossiers($area, [$money.get(`scriniarius:Dossier#account`)])</options>
+				</value-input>
+				<value-input
+					option-order="as-given"
+					type="scriniarius:Document"
+					value="invoice"
+				>
+					<label>
+						<en>Invoice</en>
+						<de>Rechnung</de>
+					</label>
+					<inputs>
+						<input channel="area"/>
+						<input channel="money"/>
+						<input channel="target"/>
+					</inputs>
+					<options>scriniariusInvoiceChoices($area, [$money, $target].filter(d -> $d != null))</options>
+				</value-input>
+			</fields>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button appearance="primary">
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-check-lg"
+					inputs="money, target, direction, amount, date, payee, purpose, invoice, problem"
+				>
+					<label>
+						<en>Enter</en>
+						<de>Eintragen</de>
+					</label>
+					<executability>
+						<disabled-if expr="$problem"/>
+					</executability>
+					<with-transaction>
+						<commitMessage>
+							<en>Entered a payment.</en>
+							<de>Zahlung eingetragen.</de>
+						</commitMessage>
+						<execute-script><function><![CDATA[scriniariusAddPayment(
+	from: $money.get(`scriniarius:Dossier#account`),
+	to: $target.get(`scriniarius:Dossier#account`),
+	amount: if($direction == 'received', -$amount, $amount),
+	date: $date,
+	payee: $payee,
+	purpose: $purpose,
+	invoice: $invoice)]]></function></execute-script>
+						<with-result>
+							<write-channel name="selection"/>
+							<close-dialog/>
+						</with-result>
+					</with-transaction>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

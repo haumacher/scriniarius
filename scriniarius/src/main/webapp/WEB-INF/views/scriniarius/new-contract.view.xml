@@ -1,0 +1,262 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The document in the "document" channel is about a contract that is not entered (scriniariusLetterContract): what it says about
+	it, and the two answers. Nothing is created before somebody confirms the dialog.
+-->
+<view>
+	<channels>
+		<channel name="document"/>
+		<derived-channel name="contract"
+			expr="if($document == null, null, scriniariusLetterContract($document))"
+			inputs="document"
+			observed-types="scriniarius:Document, scriniarius:Dossier, scriniarius:Contract, scriniarius:ContractStep, scriniarius:Payment, scriniarius:Posting, scriniarius:BankDocument, scriniarius:Correspondent"
+		/>
+		<derived-channel name="partner"
+			expr="$contract['partner']"
+			inputs="contract"
+		/>
+		<derived-channel name="number"
+			expr="$contract['number']"
+			inputs="contract"
+		/>
+		<derived-channel name="amount"
+			expr="$contract['amount']"
+			inputs="contract"
+		/>
+		<derived-channel name="currency"
+			expr="$contract['currency']"
+			inputs="contract"
+		/>
+		<derived-channel name="interval"
+			expr="$contract['interval']"
+			inputs="contract"
+		/>
+		<derived-channel name="from"
+			expr="$contract['date']"
+			inputs="contract"
+		/>
+		<derived-channel name="end"
+			expr="$contract['end']"
+			inputs="contract"
+		/>
+		<derived-channel name="letters"
+			expr="if($contract == null, [], $contract['documents'])"
+			inputs="contract"
+		/>
+		<derived-channel name="createRefusal"
+			expr="if($contract == null, null, scriniariusDocumentContractRefusal($document))"
+			inputs="document, contract"
+		/>
+		<derived-channel name="refusal"
+			expr="if($contract == null, null, scriniariusNoContractRefusal($document))"
+			inputs="document, contract"
+		/>
+		<derived-channel name="problem"
+			expr="if($refusal == null, null, $refusal.localize())"
+			inputs="refusal"
+		/>
+	</channels>
+	<panel
+		fill="true"
+		with-inset="true"
+	>
+		<title>
+			<en>New contract?</en>
+			<de>Neuer Vertrag?</de>
+		</title>
+		<stack gap="default">
+			<text>
+				<label>
+					<en>The document is about a contract that is not entered yet. With it, you see which payments are expected and which are missing.</en>
+					<de>Das Dokument handelt von einem Vertrag, der noch nicht angelegt ist. Mit ihm sehen Sie, welche Zahlungen erwartet werden und welche fehlen.</de>
+				</label>
+			</text>
+			<stack
+				direction="row"
+				gap="compact"
+				wrap="true"
+			>
+				<button appearance="primary">
+					<action class="com.top_logic.layout.view.command.GenericViewCommand"
+						image="css:bi bi-file-earmark-text"
+						inputs="document, createRefusal"
+					>
+						<label>
+							<en>Create …</en>
+							<de>Anlegen …</de>
+						</label>
+						<tooltip>
+							<en>Create the contract. Before that, you can check and change what the document says.</en>
+							<de>Den Vertrag anlegen. Vorher können Sie prüfen und ändern, was im Dokument steht.</de>
+						</tooltip>
+						<executability>
+							<disabled-if expr="$createRefusal"/>
+						</executability>
+						<execute-script function="$document.get(`scriniarius:Document#area`)">
+							<with-result>
+								<open-dialog
+									bind-input-to="area"
+									close-on-backdrop="false"
+									dialog-view="scriniarius/create-contract.view.xml"
+								>
+									<bind
+										channel="document"
+										to="document"
+									/>
+								</open-dialog>
+							</with-result>
+						</execute-script>
+					</action>
+				</button>
+				<button>
+					<action class="com.top_logic.layout.view.command.GenericViewCommand"
+						image="css:bi bi-x-lg"
+						inputs="document, refusal"
+					>
+						<label>
+							<en>No contract</en>
+							<de>Kein Vertrag</de>
+						</label>
+						<tooltip>
+							<en>Create none. Later letters about it do not ask again.</en>
+							<de>Keinen anlegen. Spätere Briefe dazu fragen nicht noch einmal.</de>
+						</tooltip>
+						<executability>
+							<disabled-if expr="$refusal"/>
+						</executability>
+						<with-transaction>
+							<commitMessage>
+								<en>Decided that a letter needs no contract.</en>
+								<de>Entschieden, dass ein Brief keinen Vertrag braucht.</de>
+							</commitMessage>
+							<execute-script function="scriniariusNoContract($document)"/>
+						</with-transaction>
+					</action>
+				</button>
+			</stack>
+			<visible-if
+				expr="$problem != null"
+				input="problem"
+			>
+				<text
+					input="problem"
+					tone="error"
+				/>
+			</visible-if>
+			<fields max-columns="1">
+				<value-input
+					multiple="true"
+					readonly="true"
+					type="scriniarius:Document"
+					value="letters"
+				>
+					<label>
+						<en>Letters</en>
+						<de>Briefe</de>
+					</label>
+				</value-input>
+				<value-input
+					readonly="true"
+					type="tl.core:String"
+					value="partner"
+				>
+					<label>
+						<en>Partner</en>
+						<de>Partner</de>
+					</label>
+				</value-input>
+				<visible-if
+					expr="$number != null"
+					input="number"
+				>
+					<value-input
+						readonly="true"
+						type="tl.core:String"
+						value="number"
+					>
+						<label>
+							<en>Number of the contract</en>
+							<de>Vertragsnummer</de>
+						</label>
+					</value-input>
+				</visible-if>
+				<value-input
+					readonly="true"
+					type="tl.core:Double"
+					value="amount"
+				>
+					<label>
+						<en>Amount</en>
+						<de>Betrag</de>
+					</label>
+					<annotations>
+						<format>
+							<decimal pattern="#,##0.00"/>
+						</format>
+					</annotations>
+				</value-input>
+				<visible-if
+					expr="$currency != null"
+					input="currency"
+				>
+					<value-input
+						readonly="true"
+						type="tl.core:String"
+						value="currency"
+					>
+						<label>
+							<en>Currency</en>
+							<de>Währung</de>
+						</label>
+					</value-input>
+				</visible-if>
+				<visible-if
+					expr="$interval != null"
+					input="interval"
+				>
+					<value-input
+						readonly="true"
+						type="scriniarius:PaymentInterval"
+						value="interval"
+					>
+						<label>
+							<en>Interval</en>
+							<de>Rhythmus</de>
+						</label>
+					</value-input>
+				</visible-if>
+				<visible-if
+					expr="$from != null"
+					input="from"
+				>
+					<value-input
+						readonly="true"
+						type="tl.core:Date"
+						value="from"
+					>
+						<label>
+							<en>First payment on</en>
+							<de>Erste Zahlung am</de>
+						</label>
+					</value-input>
+				</visible-if>
+				<visible-if
+					expr="$end != null"
+					input="end"
+				>
+					<value-input
+						readonly="true"
+						type="tl.core:Date"
+						value="end"
+					>
+						<label>
+							<en>End</en>
+							<de>Ende</de>
+						</label>
+					</value-input>
+				</visible-if>
+			</fields>
+		</stack>
+	</panel>
+</view>
