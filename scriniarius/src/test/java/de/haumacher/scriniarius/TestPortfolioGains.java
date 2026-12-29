@@ -133,8 +133,16 @@ public class TestPortfolioGains extends BasicTestCase {
 		assertContains("No price for the end of 2032: World ETF", years(portfolio()));
 		assertContains("Kein Kurs für das Ende von 2032: World ETF", String.valueOf(german(_anna, "d -> scriniariusYearlyGains($d)[1]['note']", portfolio())));
 		assertEquals("Kein Kurs für das Ende von 2032", german(_anna, "d -> scriniariusYearlyGains($d)[1]['note']", dossier(ETF)));
+		change(_anna, "d -> $d.delete()", eval(root(), "all(`scriniarius:Document`).filter(d -> $d.get(`scriniarius:Document#name`).stringContains('31.12.2031')).singleElement()"));
+		assertEquals("Said once for all years.", "No price for the end of 2031, 2032: World ETF", plain((String) english(_anna, "d -> scriniariusTotalGain($d)['missing']", portfolio())));
+		add(holdings("31.12.2031", position(ETF, "8", "120")));
 		add(holdings("31.12.2032", position(ETF, "8", "135")));
 		assertEquals(before, years(portfolio()));
+		assertNull(eval(_anna, "d -> scriniariusTotalGain($d)['missing']", portfolio()));
+	}
+
+	private static String plain(String text) {
+		return text.replaceAll(" (Reg\\.Shares \\(Test\\)|Inhaber-Anteile)", "");
 	}
 
 	/** Bought two days before the end of the year and not yet in its statement: the units count in the year with its price. */

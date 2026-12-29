@@ -64,8 +64,8 @@
 		/>
 		<!-- What is missing for the years without a bar, each thing once. -->
 		<derived-channel name="missing"
-			expr="{ notes = $years.filter(row -> $row['gain'] == null).map(row -> $row['note']).toSet().toList(); if($notes.isEmpty(), null, $notes.join(' · ')); }"
-			inputs="years"
+			expr="if($total == null, null, $total['missing'])"
+			inputs="total"
 		/>
 		<derived-channel name="sum"
 			expr="if($total == null or $total['gain'] == null, null, #('Together: {0}'@en, 'Zusammen: {0}'@de).fill(scriniariusMoney($total['gain'], 'EUR')))"

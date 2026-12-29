@@ -56,7 +56,8 @@ The portfolio is the sum of its securities, also of those you have sold.
 
 The value at the end of a year needs a price of its last day, or of the three bank days before. A statement of the portfolio has it, and so has the
 settlement of a purchase or sale on these days. Scriniarius estimates nothing: without a price, this year and the next one have no gain. The line says which
-one is missing. Add the statement, and both are there. *Together* does not need it.
+one is missing. Add the statement, and both are there. *Together* does not need it and goes
+until the last known price.
 
 A year is empty, too, if a settlement is missing in it, or if nobody knows what units were worth that were transferred in.
 

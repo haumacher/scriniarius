@@ -57,7 +57,8 @@ Das Depot ist die Summe seiner Wertpapiere, auch der verkauften.
 
 Für den Wert am Ende eines Jahres braucht es einen Kurs vom letzten Tag oder von den drei Banktagen davor. Er steht im Depotauszug oder in der Abrechnung
 eines Kaufs oder Verkaufs aus diesen Tagen. Scriniarius schätzt nichts: Ohne Kurs haben dieses und das nächste Jahr keinen Gewinn. In der Zeile steht, welcher
-fehlt. Fügen Sie den Auszug hinzu, sind beide da. *Zusammen* braucht ihn nicht.
+fehlt. Fügen Sie den Auszug hinzu, sind beide da. *Zusammen* braucht ihn nicht und geht bis zum letzten
+bekannten Kurs.
 
 Leer ist ein Jahr auch, wenn darin eine Abrechnung fehlt oder niemand weiß, was übertragene Stücke wert waren.
 

@@ -176,6 +176,9 @@ final class YearlyGains<S, K> {
 
 	private final boolean _running;
 
+	/** Whether a price of an earlier year counts for the end, too. */
+	private final boolean _isTotal;
+
 	/** The bookings that are sides of exchanges between the securities. */
 	private final Set<K> _exchanged;
 
@@ -206,10 +209,11 @@ final class YearlyGains<S, K> {
 
 	private LocalDate _until;
 
-	private YearlyGains(LocalDate from, LocalDate to, boolean running, Set<K> exchanged) {
+	private YearlyGains(LocalDate from, LocalDate to, boolean running, boolean isTotal, Set<K> exchanged) {
 		_from = from;
 		_to = to;
 		_running = running;
+		_isTotal = isTotal;
 		_exchanged = exchanged;
 	}
 
@@ -225,13 +229,14 @@ final class YearlyGains<S, K> {
 		Set<K> exchanged = exchanged(positions.values());
 		List<Year<S>> result = new ArrayList<>();
 		for (int year = first; year <= last; year++) {
-			result.add(period(positions, exchanged, year, year, isRunning(year, last, today)));
+			result.add(period(positions, exchanged, year, year, isRunning(year, last, today), false));
 		}
 		return result;
 	}
 
 	/**
-	 * All years as a single one, without a return. A price that is missing between them does not matter for it. <code>null</code> if there are no years.
+	 * All years as a single one, without a return. It goes until the last known price of each security, so a price that is missing between the years or for the
+	 * end of the last one does not matter for it. <code>null</code> if there are no years.
 	 */
 	static <S, K> Year<S> total(Map<S, Position<K>> positions, LocalDate today) {
 		int last = last(positions.values(), today);
@@ -239,7 +244,7 @@ final class YearlyGains<S, K> {
 		if (first > last) {
 			return null;
 		}
-		Year<S> all = period(positions, exchanged(positions.values()), first, last, isRunning(last, last, today));
+		Year<S> all = period(positions, exchanged(positions.values()), first, last, true, true);
 		return new Year<>(all.year(), all.from(), all.pricesFrom(), all.until(), all.start(), all.paidIn(), all.takenOut(), all.income(), all.end(), all.gain(), null, all.problems());
 	}
 
@@ -291,8 +296,8 @@ final class YearlyGains<S, K> {
 		return year;
 	}
 
-	private static <S, K> Year<S> period(Map<S, Position<K>> positions, Set<K> exchanged, int first, int last, boolean running) {
-		YearlyGains<S, K> result = new YearlyGains<>(LocalDate.of(first, 1, 1), LocalDate.of(last, 12, 31), running, exchanged);
+	private static <S, K> Year<S> period(Map<S, Position<K>> positions, Set<K> exchanged, int first, int last, boolean running, boolean isTotal) {
+		YearlyGains<S, K> result = new YearlyGains<>(LocalDate.of(first, 1, 1), LocalDate.of(last, 12, 31), running, isTotal, exchanged);
 		positions.forEach(result::add);
 		return result.year(first);
 	}
@@ -307,7 +312,7 @@ final class YearlyGains<S, K> {
 				return;
 			}
 		} else if (_running) {
-			last = position.price(_to.withDayOfYear(1), _to);
+			last = position.price(_isTotal ? LocalDate.MIN : _to.withDayOfYear(1), _to);
 			LocalDate day = last == null ? null : last.day();
 			if (day == null || position.lines().stream().anyMatch(line -> isExchanged(position, line) && line.day().isAfter(day))) {
 				last = null;

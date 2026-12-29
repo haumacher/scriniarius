@@ -78,7 +78,7 @@ final class MusterHousehold {
 		void run() throws Exception;
 	}
 
-	/** A row "| dossier | amount |" of the table at the end of <code>ablauf.md</code>. */
+	/** A row "| dossier | amount |" of the table at the end of <code>ablauf.md</code>. Securities are not in it: they count units. */
 	private static final Pattern BALANCE = Pattern.compile("^\\| ([^|]+) \\| (-?[0-9.]+,[0-9]{2}) \\|$", Pattern.MULTILINE);
 
 	/** A row "| kind of open items | number of the family | number of the club |" there. */
@@ -88,7 +88,7 @@ final class MusterHousehold {
 	private static final Pattern EXPECTED = Pattern.compile("^\\| ([0-9.]{10}) \\| ([^|]+) \\| ([0-9.]+,[0-9]{2}) \\|$", Pattern.MULTILINE);
 
 	/** Days on which the end is looked at. What is expected then depends on the statements, not on the day. */
-	private static final List<String> LATER = List.of("2026-05-01", "2036-12-31");
+	private static final List<String> LATER = List.of("2026-07-01", "2036-12-31");
 
 	/** The member of the family who keeps the accounts, and is in the club, too. */
 	final Person _anna = FilingFixture.account("muster-anna");
@@ -200,9 +200,9 @@ final class MusterHousehold {
 			"name -> all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#name`) == $name).singleElement()", name);
 	}
 
-	/** The names of the dossiers of a document. */
+	/** The names of the dossiers of a document, sorted. */
 	String dossiers(TLObject document) {
-		return (String) eval("d -> $d.get(`scriniarius:Document#dossiers`).map(x -> $x.get(`scriniarius:Dossier#name`)).join(', ')", document);
+		return (String) eval("d -> $d.get(`scriniarius:Document#dossiers`).map(x -> $x.get(`scriniarius:Dossier#name`)).sort().join(', ')", document);
 	}
 
 	/** Evaluates as Anna, without a change. */
@@ -295,8 +295,8 @@ final class MusterHousehold {
 		}
 		Map<String, Double> actual = new TreeMap<>();
 		for (Object name : (List<?>) eval("""
-			areas -> all(`scriniarius:Dossier`).filter(d -> $areas.containsElement($d.get(`scriniarius:Dossier#area`)) && $d.get(`scriniarius:Dossier#account`) != null)
-			  .map(d -> $d.get(`scriniarius:Dossier#name`)).toList()""", List.of(_family, _club))) {
+			areas -> all(`scriniarius:Dossier`).filter(d -> $areas.containsElement($d.get(`scriniarius:Dossier#area`)) && $d.get(`scriniarius:Dossier#account`) != null
+			    && $d.get(`scriniarius:Dossier#account`).get(`scriniarius:Account#isin`) == null).map(d -> $d.get(`scriniarius:Dossier#name`)).toList()""", List.of(_family, _club))) {
 			actual.put((String) name, balance((String) name));
 		}
 		TestCase.assertEquals("The end of " + folder, written, actual);

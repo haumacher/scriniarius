@@ -17,7 +17,7 @@ import java.util.Map;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 
 /**
- * The bank documents of the invented Muster household, phases 2 to 4: what is on its accounts, and the statements and exports that
+ * The bank documents of the invented Muster household, phases 2 to 5: what is on its accounts, and the statements and exports that
  * state it.
  *
  * <p>
@@ -67,7 +67,10 @@ final class MusterStatements {
 		}
 	}
 
-	private static final Account FAMILY = new Account("Beispielbank", "Girokonto", "DE17 9990 0002 0000 0002 00", MusterFiles.FAMILY);
+	/** The current account of the family. */
+	static final String FAMILY_IBAN = "DE17 9990 0002 0000 0002 00";
+
+	private static final Account FAMILY = new Account("Beispielbank", "Girokonto", FAMILY_IBAN, MusterFiles.FAMILY);
 
 	private static final Account CLUB = new Account("Musterbank", "Vereinskonto", "DE68 9990 0003 0000 0003 00",
 		List.of("Verein Muster e. V.", "Sportplatzweg 1", "00000 Musterstadt"));
@@ -149,7 +152,7 @@ final class MusterStatements {
 		groceries("2025-05-23", -7930),
 		salary("2025-05-28", "Mai 2025"));
 
-	/* The purchase is settled two bank days after 30 May. Its document comes with phase 5. */
+	/* The purchase of 30 May is paid two bank days later. Its settlement comes with phase 5. */
 	private static final Statement JUNE = MAY.next(LocalDate.of(2025, 6, 30),
 		loan("2025-06-02", "Juni 2025"),
 		line("2025-06-03", "Wertpapierkauf", "World ETF", "7 Anteile zu 140,00", -98000),
@@ -245,13 +248,34 @@ final class MusterStatements {
 
 	private static final Statement APRIL_2026 = MARCH_2026.next(LocalDate.of(2026, 4, 30),
 		loan("2026-04-01", "April 2026"),
-		line("2026-04-07", "Lastschrift", "Ökostrom Musterwind GmbH", "Vertrag 88120, Abschlag Strom April 2026", -9000),
+		newElectricity("2026-04-07", "April 2026"),
 		groceries("2026-04-10", -7880),
 		insurance("2026-04-10", "WG 204, ZZ 333", -16300),
 		garage("2026-04-15", "April 2026"),
 		groceries("2026-04-24", -8155),
 		line("2026-04-28", "Gutschrift", "Stadtwerke Musterstadt", "Guthaben Rechnung SW-2026-0931, Vertrag 4711", 2400),
 		salary("2026-04-29", "April 2026"));
+
+	/* The sale of 6 May is paid two bank days later, and so is the one in June. */
+	private static final Statement MAY_2026 = APRIL_2026.next(LocalDate.of(2026, 5, 31),
+		loan("2026-05-04", "Mai 2026"),
+		newElectricity("2026-05-07", "Mai 2026"),
+		line("2026-05-08", "Wertpapierverkauf", "World ETF", "6 Anteile zu 150,00", 90000),
+		groceries("2026-05-08", -7425),
+		insurance("2026-05-11", "WG 204, ZZ 333", -16300),
+		garage("2026-05-15", "Mai 2026"),
+		groceries("2026-05-22", -8690),
+		salary("2026-05-28", "Mai 2026"));
+
+	private static final Statement JUNE_2026 = MAY_2026.next(LocalDate.of(2026, 6, 30),
+		loan("2026-06-01", "Juni 2026"),
+		groceries("2026-06-05", -6935),
+		newElectricity("2026-06-08", "Juni 2026"),
+		insurance("2026-06-10", "WG 204, ZZ 333", -16300),
+		line("2026-06-12", "Wertpapierverkauf", "ACME AG", "40 Aktien zu 30,00", 111488),
+		garage("2026-06-15", "Juni 2026"),
+		groceries("2026-06-19", -8240),
+		salary("2026-06-29", "Juni 2026"));
 
 	private static final Statement CLUB_JANUARY = new Statement(LocalDate.of(2025, 1, 1), LocalDate.of(2025, 1, 31), 50000, List.of(
 		line("2025-01-08", "Gutschrift", "Petra Beispiel", "Mitgliedsbeitrag 2025", 6000),
@@ -266,7 +290,7 @@ final class MusterStatements {
 		// No instances.
 	}
 
-	/** Adds the documents of phase 2, and the statements of phases 3 and 4. */
+	/** Adds the documents of phase 2, and the statements of phases 3 to 5. */
 	static void add(Map<String, byte[]> files) {
 		files.put(FOLDER + "girokonto-2024-12.pdf", statement(FAMILY, DECEMBER, DECEMBER.closing()));
 		files.put(FOLDER + "girokonto-2025-01.pdf", statement(FAMILY, JANUARY, JANUARY.closing()));
@@ -281,6 +305,9 @@ final class MusterStatements {
 		files.put("3-zuordnung/girokonto-2025-05.pdf", statement(FAMILY, MAY, MAY.closing()));
 		for (Statement statement : List.of(JUNE, JULY, AUGUST, SEPTEMBER, OCTOBER, NOVEMBER, DECEMBER_2025, JANUARY_2026, FEBRUARY_2026, MARCH_2026, APRIL_2026)) {
 			files.put("4-vertraege/girokonto-" + YearMonth.from(statement.to()) + ".pdf", statement(FAMILY, statement, statement.closing()));
+		}
+		for (Statement statement : List.of(MAY_2026, JUNE_2026)) {
+			files.put("5-depot/girokonto-" + YearMonth.from(statement.to()) + ".pdf", statement(FAMILY, statement, statement.closing()));
 		}
 	}
 
@@ -302,6 +329,10 @@ final class MusterStatements {
 
 	private static Line electricity(String day, String month, long cents) {
 		return line(day, "Lastschrift", "Stadtwerke Musterstadt", "Vertrag 4711, Abschlag Strom " + month, cents);
+	}
+
+	private static Line newElectricity(String day, String month) {
+		return line(day, "Lastschrift", "Ökostrom Musterwind GmbH", "Vertrag 88120, Abschlag Strom " + month, -9000);
 	}
 
 	private static Line insurance(String day, String contracts, long cents) {

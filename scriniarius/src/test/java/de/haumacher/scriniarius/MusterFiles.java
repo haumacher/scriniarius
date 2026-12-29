@@ -101,6 +101,7 @@ final class MusterFiles {
 		MusterStatements.add(result);
 		assignments(result);
 		MusterLetters.add(result);
+		MusterSecurities.add(result);
 		return result;
 	}
 

@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -33,6 +34,7 @@ import de.haumacher.scriniarius.account.Holdings.Holding;
 import de.haumacher.scriniarius.account.SecuritySheet.Line;
 import de.haumacher.scriniarius.account.YearlyGains.Position;
 import de.haumacher.scriniarius.account.YearlyGains.Problem;
+import de.haumacher.scriniarius.account.YearlyGains.Unknown;
 import de.haumacher.scriniarius.account.YearlyGains.Year;
 
 /**
@@ -418,7 +420,8 @@ public class PortfolioFunctions extends TLScriptFunctions {
 
 	/**
 	 * What a portfolio or a security has gained in all years together: a dictionary as of <code>scriniariusYearlyGains</code>, with the value at the start of the first
-	 * and at the end of the last year. It has no <code>rate</code>. A price that is missing between the years does not matter for it.
+	 * and at the end of the last year. It has no <code>rate</code>. It goes until the last known price, so a price that is missing for
+	 * the end of a year does not matter for it. <code>missing</code> says what makes the gain of any of the years unknown, empty if nothing does.
 	 *
 	 * @param dossier
 	 *        The dossier of the portfolio or the security.
@@ -427,8 +430,18 @@ public class PortfolioFunctions extends TLScriptFunctions {
 	@Label("Gain of a portfolio or a security in all years")
 	@SideEffectFree
 	public static Map<String, Object> totalGain(@Mandatory TLObject dossier, @UsesSecurity boolean usesSecurity) {
-		Year<TLObject> total = YearlyGains.total(positions(dossier, usesSecurity), Days.of(new Date()));
-		return total == null ? null : describe(total, Portfolios.portfolio(dossier) != null);
+		Map<TLObject, Position<TLObject>> positions = positions(dossier, usesSecurity);
+		LocalDate today = Days.of(new Date());
+		Year<TLObject> total = YearlyGains.total(positions, today);
+		if (total == null) {
+			return null;
+		}
+		boolean isPortfolio = Portfolios.portfolio(dossier) != null;
+		Map<String, Object> result = describe(total, isPortfolio);
+		Map<Unknown, List<Problem<TLObject>>> problems = YearlyGains.years(positions, today).stream().flatMap(year -> year.problems().stream())
+			.collect(Collectors.groupingBy(Problem::kind, TreeMap::new, Collectors.toList()));
+		result.put("missing", problems.isEmpty() ? null : problems.values().stream().map(some -> text(some, isPortfolio)).collect(Collectors.joining(" · ")));
+		return result;
 	}
 
 	/** The securities of the portfolio, or the one of the dossier, by their accounts. */
@@ -487,7 +500,12 @@ public class PortfolioFunctions extends TLScriptFunctions {
 				.collect(Collectors.joining(" · "));
 			return note.isEmpty() ? null : note;
 		}
-		List<Problem<TLObject>> problems = year.problems().stream().filter(problem -> problem.kind() == year.problems().get(0).kind()).toList();
+		return text(year.problems().stream().filter(problem -> problem.kind() == year.problems().get(0).kind()).toList(), isPortfolio);
+	}
+
+	/** What the problems, all of one kind, are. */
+	private static String text(List<Problem<TLObject>> problems, boolean isPortfolio) {
+		Resources resources = Resources.getInstance();
 		String days = problems.stream().map(problem -> Days.text(problem.day())).distinct().collect(Collectors.joining(", "));
 		String years = problems.stream().map(problem -> problem.day().getYear()).distinct().sorted().map(String::valueOf).collect(Collectors.joining(", "));
 		String text = resources.getString(switch (problems.get(0).kind()) {

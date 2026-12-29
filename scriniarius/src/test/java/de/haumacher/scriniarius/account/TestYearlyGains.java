@@ -352,6 +352,15 @@ public class TestYearlyGains extends TestCase {
 				sale.proceeds(), sale.cost(), sale.gain())).collect(Collectors.joining());
 	}
 
+	/** The year is over, and its statement is not there yet: all years together go until the last known price. */
+	public void testTotalWithoutLastStatement() {
+		Security etf = etf().stated("2023-12-31", 8, 120).stated("2025-12-31", 15, 150).trade("2026-05-06", -6, 150);
+		assertEquals("2023 until 2026-05-06: 0 1830 900 0 1350 = 420", total("2026-12-31", etf));
+		assertEquals("2023 until 2026-05-06: 0 1830 900 0 1350 = 420", total("2027-01-01", etf));
+		// Nor does a year in which only units came by a split make it unknown.
+		assertEquals("2023 until 2025-12-31: 0 1830 0 0 2250 = 420", total("2026-03-01", etf().stated("2025-12-31", 15, 150).split("2026-02-16", 15)));
+	}
+
 	/** The purchases of the plan, and 6 of them sold: the 3 of the first and 3 of the second. */
 	public void testLots() {
 		assertEquals("""
