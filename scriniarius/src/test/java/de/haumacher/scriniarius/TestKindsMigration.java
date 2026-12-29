@@ -276,9 +276,14 @@ public class TestKindsMigration extends BasicTestCase {
 
 	/** What the upgrade of the model compares with: the types concerned, as they were at the last start. */
 	static List<String> model(PooledConnection connection) throws SQLException {
+		return model(connection, "Kind|KindValue|ValueType|DocumentKind|Document|DocumentValue");
+	}
+
+	/** As {@link #model(PooledConnection)}, for the types with the given names, separated by <code>|</code>. */
+	static List<String> model(PooledConnection connection, String names) throws SQLException {
 		String model = DBProperties.getProperty(connection, DBProperties.GLOBAL_PROPERTY, DynamicModelService.APPLICATION_MODEL_PROPERTY);
 		String module = model.substring(model.indexOf("<module name=\"scriniarius\">")).replaceAll(" (abstract|final)=\"false\"", "");
-		Matcher types = Pattern.compile("(?s)<(class|enum) name=\"(Kind|KindValue|ValueType|DocumentKind|Document|DocumentValue)\">.*?</\\1>")
+		Matcher types = Pattern.compile("(?s)<(class|enum) name=\"(" + names + ")\">.*?</\\1>")
 			.matcher(module.substring(0, module.indexOf("</module>")));
 		// The order of the elements does not matter, and a type without a generalization has TLObject.
 		return types.results().map(MatchResult::group)

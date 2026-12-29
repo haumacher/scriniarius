@@ -6,7 +6,7 @@
 	Deleting documents asks nothing, since they can be restored: DeletionKeeper stores an entry with each deletion,
 	and the functions scriniariusDeletedDocuments, scriniariusRestoreEffect and scriniariusRestore list and restore them
 	(de.haumacher.scriniarius.deleted). Dossiers, correspondents, tags, kinds, areas and scanners cannot be restored on
-	their own. Deleting one of them asks first, with the question made here.
+	their own. Deleting one of them, or the account of a dossier, asks first, with the question made here.
 -->
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"
@@ -21,8 +21,8 @@
 							<de>Frage, bevor etwas gelöscht wird</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>What the user is asked before a dossier, a correspondent, a tag, a kind of document or one of its values, an area or a scanner is deleted: the question and what else changes, with numbers. What the current user may not see is not counted, except with a kind or its value, which are the same for all areas. Nothing is changed.</p>]]></en>
-							<de><![CDATA[<p>Was der Nutzer gefragt wird, bevor eine Akte, ein Korrespondent, ein Schlagwort, eine Dokumentart oder einer ihrer Werte, ein Bereich oder ein Scanner gelöscht wird: die Frage und was sich sonst ändert, mit Anzahlen. Was der aktuelle Nutzer nicht sehen darf, wird nicht mitgezählt, außer bei einer Art und ihrem Wert, die für alle Bereiche dieselben sind. Geändert wird nichts.</p>]]></de>
+							<en><![CDATA[<p>What the user is asked before a dossier, its account, a correspondent, a tag, a kind of document or one of its values, an area or a scanner is deleted: the question and what else changes, with numbers. What the current user may not see is not counted, except with a kind or its value, which are the same for all areas. Nothing is changed.</p>]]></en>
+							<de><![CDATA[<p>Was der Nutzer gefragt wird, bevor eine Akte, ihr Konto, ein Korrespondent, ein Schlagwort, eine Dokumentart oder einer ihrer Werte, ein Bereich oder ein Scanner gelöscht wird: die Frage und was sich sonst ändert, mit Anzahlen. Was der aktuelle Nutzer nicht sehen darf, wird nicht mitgezählt, außer bei einer Art und ihrem Wert, die für alle Bereiche dieselben sind. Geändert wird nichts.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="object"
@@ -37,6 +37,13 @@
 						<implementation><![CDATA[{
   question = text -> $text.fill(label($object)).localize();
   effect = text -> number -> if($number == 0, null, $text.fill($number).localize());
+  payments = account -> {
+    users = scriniariusAccountUsers($account);
+    [
+      $effect(#('Payments on its account that are open then: {0}'@en, 'Zahlungen auf dem Konto, die dann offen sind: {0}'@de), $users["open"]),
+      $effect(#('Payments booked on no other account, which are deleted as well: {0}'@en, 'Zahlungen, die auf kein anderes Konto gebucht sind und mit gelöscht werden: {0}'@de), $users["deleted"])
+    ];
+  };
   lines = switch {
     $object.instanceOf(`scriniarius:Dossier`): {
       documents = $object.get(`scriniarius:Dossier#documents`);
@@ -45,8 +52,11 @@
         $effect(#('Documents that leave it: {0}'@en, 'Dokumente, die sie verlassen: {0}'@de), $documents.size()),
         $effect(#('Of these, in no other dossier and then in the inbox: {0}'@en, 'Davon in keiner anderen Akte und dann im Eingang: {0}'@de),
           $documents.filter(d -> $d.get(`scriniarius:Document#dossiers`).size() == 1).size())
-      ];
+      ].concat($payments($object.get(`scriniarius:Dossier#account`)));
     };
+    $object.instanceOf(`scriniarius:Account`): [
+      $question(#('Delete the account of the dossier "{0}"? The dossier stays.'@en, 'Konto der Akte „{0}“ löschen? Die Akte bleibt.'@de))
+    ].concat($payments($object));
     $object.instanceOf(`scriniarius:Correspondent`): {
       documents = $object.get(`scriniarius:Correspondent#documents`);
       dossiers = $object.referers(`scriniarius:Mark#correspondent`).map(m -> $m.container()).toSet();

@@ -93,6 +93,11 @@
 							<target reference="scriniarius:Dossier#area"/>
 						</access-parent>
 					</class>
+					<class name="scriniarius:Payment">
+						<access-parent>
+							<target reference="scriniarius:Payment#area"/>
+						</access-parent>
+					</class>
 					<class name="scriniarius:Tag">
 						<access-parent>
 							<target reference="scriniarius:Tag#area"/>
@@ -110,6 +115,16 @@
 						<revoke operation="Write"/>
 						<revoke operation="Create"/>
 						<revoke operation="Delete"/>
+					</class>
+					<class name="scriniarius:Account">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
+					<class name="scriniarius:Posting">
+						<access-parent>
+							<container/>
+						</access-parent>
 					</class>
 					<class name="scriniarius:Mark">
 						<access-parent>

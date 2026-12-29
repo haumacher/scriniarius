@@ -345,6 +345,20 @@
 				</classifier>
 			</enum>
 
+			<!-- Whether all of a payment is assigned to accounts. -->
+			<enum name="PaymentState">
+				<classifier name="open">
+					<annotations>
+						<color role="warning"/>
+					</annotations>
+				</classifier>
+				<classifier name="assigned">
+					<annotations>
+						<color role="success"/>
+					</annotations>
+				</classifier>
+			</enum>
+
 			<enum name="TextState">
 				<!-- The text of the file is to be taken. No model has read this file. -->
 				<classifier name="pending"/>
@@ -455,6 +469,21 @@
 						type="Mark"
 					>
 						<annotations>
+							<fulltext-relevant value="false"/>
+						</annotations>
+					</reference>
+					<!-- What the dossier costs or holds: payments are booked on it. Most dossiers have none. -->
+					<reference name="account"
+						composite="true"
+						type="Account"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.AccountKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
+							</constraints>
 							<fulltext-relevant value="false"/>
 						</annotations>
 					</reference>
@@ -928,6 +957,7 @@
   if($state == `scriniarius:FilingState#filed` && $present.isEmpty(), $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#unmatched`));
 }]]></changed>
 								</handler>
+								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
 							</change-handlers>
 							<constraints>
 								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
@@ -1268,6 +1298,239 @@
 					>
 						<annotations>
 							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+				</attributes>
+			</class>
+
+			<!--
+				The account of a dossier, e.g. "Current account" or "Repairs". It has no name of its own. What is booked on it
+				are the postings that refer to it; the balance is computed from them and never stored.
+			-->
+			<class name="Account">
+				<annotations>
+					<label>
+						<label-provider get-label="account -> label($account.container())"
+							without-security="true"
+						/>
+					</label>
+					<lifecycle-handlers>
+						<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+						<handler class="de.haumacher.scriniarius.account.AccountKeeper"/>
+					</lifecycle-handlers>
+					<main-properties properties="currency,hasBalance,holders"/>
+				</annotations>
+				<attributes>
+					<!-- The area of its dossier. It never changes, so an account cannot be put into a dossier of another area. -->
+					<reference name="area"
+						deletion-policy="veto"
+						mandatory="true"
+						type="Area"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+							</change-handlers>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+					<!-- The code of the currency of all amounts booked on it, e.g. "EUR". -->
+					<property name="currency"
+						mandatory="true"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.AccountKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.CurrencyCheck"/>
+							</constraints>
+							<default-value>
+								<default-by-expression value="context -> 'EUR'"/>
+							</default-value>
+						</annotations>
+					</property>
+					<!-- Whether the sum of the account is something one has or owes, as with a bank account, and not only what was spent. -->
+					<property name="hasBalance"
+						type="tl.core:Boolean"
+					/>
+					<!-- Whose account it is. That has no effect on who may see it. -->
+					<reference name="holders"
+						multiple="true"
+						type="tl.accounts:Person"
+					/>
+				</attributes>
+			</class>
+
+			<!--
+				Money that went from one account to others. The amounts of its postings add up to zero. What is missing for that
+				is not assigned yet: the payment is open. There is no posting for the missing part.
+
+				PaymentKeeper keeps the state and the place of the invoice, whoever changes the payment.
+			-->
+			<class name="Payment">
+				<annotations>
+					<label>
+						<label-provider get-label="payment -> [$payment.get(`scriniarius:Payment#payee`), $payment.get(`scriniarius:Payment#purpose`), $payment.get(`scriniarius:Payment#date`)].filter(x -> $x != null).firstElement()"
+							without-security="true"
+						/>
+					</label>
+					<lifecycle-handlers>
+						<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+						<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+					</lifecycle-handlers>
+					<main-properties properties="date,payee,purpose,openAmount,state"/>
+				</annotations>
+				<attributes>
+					<reference name="area"
+						deletion-policy="veto"
+						mandatory="true"
+						type="Area"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.area.AreaKeeper"/>
+							</change-handlers>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+					<property name="date"
+						mandatory="true"
+						type="tl.core:Date"
+					/>
+					<!-- Who was paid, or who has paid. -->
+					<property name="payee"
+						type="tl.core:String"
+					/>
+					<property name="purpose"
+						type="tl.core:String"
+					/>
+					<property name="notes"
+						type="tl.core:Text"
+					/>
+					<reference name="postings"
+						composite="true"
+						mandatory="true"
+						multiple="true"
+						ordered="true"
+						type="Posting"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.PostingCheck"/>
+							</constraints>
+						</annotations>
+					</reference>
+					<!-- What is not assigned yet, zero if all is. -->
+					<property name="openAmount"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+							<storage-algorithm>
+								<query>
+									<expr>payment -> scriniariusOpenAmount($payment)</expr>
+								</query>
+							</storage-algorithm>
+						</annotations>
+					</property>
+					<!-- Follows from the postings. It is stored to find the open payments without reading all the others. -->
+					<reference name="state"
+						type="PaymentState"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+							</change-handlers>
+							<visibility value="read-only"/>
+						</annotations>
+					</reference>
+					<!-- The document the payment is for. It is in a dossier the payment is assigned to. -->
+					<reference name="invoice"
+						type="Document"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
+							</constraints>
+						</annotations>
+					</reference>
+					<!-- Further dossiers the payment belongs to. They need no account, and no amount is booked there. -->
+					<reference name="dossiers"
+						multiple="true"
+						type="Dossier"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
+							</constraints>
+						</annotations>
+					</reference>
+				</attributes>
+			</class>
+
+			<!-- What a payment changes on one account: 80 from "Current account" to "Repairs" are -80 there and 80 here. -->
+			<class name="Posting">
+				<annotations>
+					<label>
+						<label-provider get-label="posting -> label($posting.get(`scriniarius:Posting#account`))"
+							without-security="true"
+						/>
+					</label>
+					<lifecycle-handlers>
+						<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+					</lifecycle-handlers>
+					<main-properties properties="account,amount"/>
+				</annotations>
+				<attributes>
+					<reference name="account"
+						deletion-policy="delete-referer"
+						mandatory="true"
+						type="Account"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.PostingCheck"/>
+							</constraints>
+						</annotations>
+					</reference>
+					<property name="amount"
+						mandatory="true"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.AmountCheck"/>
+							</constraints>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<!--
+						Whether it says what the payment is for. Assigning the payment to another account replaces it. The other
+						posting is the line of the account the money came from or went to.
+					-->
+					<property name="assigned"
+						type="tl.core:Boolean"
+					>
+						<annotations>
 							<visibility value="hidden"/>
 						</annotations>
 					</property>

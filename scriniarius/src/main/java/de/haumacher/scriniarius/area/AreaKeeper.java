@@ -16,6 +16,7 @@ import com.top_logic.model.TLStructuredTypePart;
 import com.top_logic.model.annotate.TLChangeHandler;
 import com.top_logic.model.annotate.TLLifecycleHandler;
 import com.top_logic.model.security.ModelAccessRights;
+import com.top_logic.model.util.TLModelUtil;
 import com.top_logic.tool.boundsec.simple.SimpleBoundCommandGroup;
 import com.top_logic.util.TLContext;
 import com.top_logic.util.error.TopLogicException;
@@ -28,8 +29,9 @@ import com.top_logic.util.error.TopLogicException;
  * <li>Nothing is put into an area the current user has no access to. The access rules alone do not
  * say so: they decide on an object by the area it was in before the transaction, and not at all on a
  * new one.</li>
- * <li>A new sub-dossier belongs to the area of the dossier above it.</li>
- * <li>A document that changes the area leaves behind what belongs to the former one.</li>
+ * <li>A new sub-dossier belongs to the area of the dossier above it, a new account to that of its dossier.</li>
+ * <li>A document that changes the area leaves behind what belongs to the former one, also the payments it is the
+ * invoice of. These keep what they are booked on, as if the document was deleted.</li>
  * <li>Everything else stays in its area.</li>
  * </ul>
  *
@@ -46,6 +48,9 @@ public class AreaKeeper implements TLLifecycleHandler, TLChangeHandler {
 
 	private static final String DUPLICATE_OF = "duplicateOf";
 
+	/** Only an account has one of its own besides its area. */
+	private static final String CURRENCY = "currency";
+
 	/** The references of a document that stay within its area. */
 	private static final List<String> BOUND = List.of("dossiers", "filedDossiers", "correspondent", "tags", DUPLICATE_OF);
 
@@ -54,6 +59,9 @@ public class AreaKeeper implements TLLifecycleHandler, TLChangeHandler {
 		TLObject area = areaOf(object);
 		if (area == null && object.tType().getPart(PARENT) != null) {
 			area = areaAbove(object);
+			object.tUpdateByName(AREA, area);
+		} else if (area == null && object.tType().getPart(CURRENCY) != null) {
+			area = areaAbove(object.tContainer());
 			object.tUpdateByName(AREA, area);
 		}
 		checkAccess(area);
@@ -102,6 +110,12 @@ public class AreaKeeper implements TLLifecycleHandler, TLChangeHandler {
 		for (TLObject duplicate : List.copyOf(document.tReferers(duplicateOf))) {
 			if (areaOf(duplicate) != area) {
 				duplicate.tUpdate(duplicateOf, null);
+			}
+		}
+		TLReference invoice = (TLReference) TLModelUtil.findPart("scriniarius:Payment#invoice");
+		for (TLObject payment : List.copyOf(document.tReferers(invoice))) {
+			if (areaOf(payment) != area) {
+				payment.tUpdate(invoice, null);
 			}
 		}
 	}

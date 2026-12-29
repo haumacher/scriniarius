@@ -49,7 +49,8 @@
 	  further one. Into a dossier it is in already it is not copied: the copy would be the document
 	  itself, and whoever deletes or changes that copy would hit the document.
 	- "delete": a document deleted in one of several dossiers only leaves that dossier; in its last
-	  dossier or in the inbox it is deleted, and can be restored in the application. A dossier is deleted only when it is empty.
+	  dossier or in the inbox it is deleted, and can be restored in the application. A dossier is deleted only when it is empty
+	  and no payment is booked on its account.
 
 	A new document that can be read is pending: the reading of the application (scriniarius.reading.config.xml) finds it
 	by that after the file manager got its answer.
@@ -160,6 +161,9 @@
 }]]></copy>
 				<delete><![CDATA[node -> folder -> if($node.instanceOf(`scriniarius:Dossier`), {
   if(!$node.get(`scriniarius:Dossier#children`).isEmpty() || !$node.get(`scriniarius:Dossier#documents`).isEmpty(), throw(#('The dossier is not empty.'@en, 'Die Akte ist nicht leer.'@de)));
+  /* A file manager cannot ask what is to become of the payments. */
+  account = $node.get(`scriniarius:Dossier#account`);
+  if($account != null && !$account.referers(`scriniarius:Posting#account`).isEmpty(), throw(#('Payments are booked on the account of the dossier. Delete it in the application.'@en, 'Auf das Konto der Akte sind Zahlungen gebucht. Löschen Sie sie in der Anwendung.'@de)));
   $node.delete();
 }, if($node.instanceOf(`scriniarius:Document`), {
   others = $node.get(`scriniarius:Document#dossiers`).filter(d -> $d != $folder);
