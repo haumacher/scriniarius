@@ -19,7 +19,8 @@ version becomes the oldest one that can be updated, a database of that version r
 
 ## Making it
 
-1. Check out the tag in a worktree of its own, build it, and start the application on a new database.
+1. Check out the tag in a worktree of its own, build it, and start the application on a new database, in the time zone
+   Europe/Berlin, which `TestUpdate` sets.
 2. In the script console (*Administration - Development*) apply `data.tlscript`, then `delete.tlscript`.
 3. Stop the application and export the database, with the H2 version it uses:
 
