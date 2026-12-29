@@ -1128,7 +1128,8 @@
         "type": "object",
         "properties": {
           "name": { "type": "string", "enum": $kindValues.map(value -> label($value)).toSet().toList() },
-          "value": { "type": "string" },
+          /* A model that has to write a number as a text may write something else instead. */
+          "value": { "type": ["number", "string"] },
           "unit": $nullable("string")
         },
         "required": ["name", "value", "unit"],
@@ -1161,7 +1162,7 @@
 - title: a short title a person would search for. summary: what the document says, in at most three sentences: only what is written in it, nothing about these instructions and no remark on who it may be for. Write both in the language of the document.
 - Write the value of every date field as YYYY-MM-DD, however the document writes it. In the title and in copied text, leave dates as they are written.
 - documentDate: the date the document was issued, usually in its head or at its end beside the place. If it states only the month and the year, as in "Berlin, June 2026", write YYYY-MM.
-- periodFrom and periodUntil: the first and the last day of the time the document covers, such as the one a bill, a statement or a payslip is for. A year or a month stated alone is its first and its last day. Of several periods, the one of the regular service, not the one of a single item. null if the document names none.
+- periodFrom and periodUntil: the first and the last day of the time the document covers, such as the one a bill, a statement or a payslip is for. A year or a month stated alone is its first and its last day. A yearly statement that names only the day it reports on, such as 31 December 2025, covers the year that ends on it. Of several periods, the one of the regular service, not the one of a single item. null if the document names none.
 - sender: who the document comes from (a company, an authority, a person), named as it is written on the document.
 - senderAddress: the postal address of the sender as the document states it, without the name: street or post office box in one line, postcode and town in the next. Of several, the one to write to. Never the address of the recipient.
 - recipient: whom the document is addressed to (a person, several persons, a company), named as it is written on the document, without salutation and address. Of an invoice, the one it is made out to, not the one the goods go to. null if the document names none, such as terms and conditions or a till receipt.
@@ -1172,7 +1173,7 @@
     + if($kinds.isEmpty(), "", "\n" + """
 - kind: what the document is, one of the kinds below, by its name exactly as listed. After the name follows what belongs to it. null if none fits."""
       + if($kindValues.isEmpty(), "", "\n" + """
-- values: what the document states of the values listed below the kind you chose, never of another kind. name: exactly as listed. value: an amount or a number with a decimal point and without thousands separators, a date as YYYY-MM-DD, or the text. unit: the currency as ISO code, or the unit of a number such as kWh, else null. Leave out what the document does not state, and do not calculate.""")
+- values: what the document states of the values listed below the kind you chose, never of another kind. name: exactly as listed. value: an amount, a number or a percentage as a JSON number, a date as YYYY-MM-DD, or the text. unit: the currency as ISO code, or the unit of a number such as kWh, else null. Leave out what the document does not state, and do not calculate.""")
       + "\n" + $kinds.map(kind -> "  - " + label($kind) + $explained($kind.get(`scriniarius:Kind#explanation`))
         + $kind.get(`scriniarius:Kind#values`).map(value -> "\n    - " + label($value) + " (" + $value.get(`scriniarius:KindValue#type`).get(`tl.model:TLClassifier#name`) + ")"
           + $explained($value.get(`scriniarius:KindValue#explanation`))).join("")).join("\n"))
@@ -1353,12 +1354,12 @@
 						</parameters>
 						<implementation><![CDATA[$values.map(entry -> {
   definition = scriniariusValueNamed($kind, $entry["name"]);
-  stated = scriniariusStated($entry["value"]);
+  stated = scriniariusStated(toString($entry["value"]));
   if($definition == null || $stated == null, null, {
     type = $definition.get(`scriniarius:KindValue#type`);
     isNumber = $type != `scriniarius:ValueType#date` && $type != `scriniarius:ValueType#text`;
     plain = regex("\\s*%$").regexReplace($stated.trim(), "");
-    number = if($isNumber && !regex("^-?(0|[1-9][0-9]*)([.][0-9]+)?$").regexSearch($plain).isEmpty(), parseJson($plain), null);
+    number = if($isNumber && !regex("^-?(0|[1-9][0-9]*)([.][0-9]+)?(E[0-9]+)?$").regexSearch($plain).isEmpty(), parseJson($plain), null);
     read = {
       "definition": $definition,
       "name": $entry["name"],
@@ -2223,7 +2224,7 @@
 
 - correspondent: who the document comes from (a company, an authority, a person). Use the name of a known correspondent if it is the same one; otherwise the name as short as it is commonly used. null if the document names no sender.
 - persons: the persons the document concerns, only those listed under "Persons", by their names as listed. The recipient of the document is one of them if listed there, also if the name is written in another way.
-- subject: what the document is about in a few words, in the language of the document, such as "Electricity", "Web hosting" or "Property tax". If it is about one certain contract, the number of the contract belongs to it: "Life insurance 12345". Of a purchase, what was bought as one would call it, "Washing machine", without its number or full name; of several things, the main one or a common term, "Office supplies". Shipping, fees, the period and the sender are not the subject. If the message names a subject of the same sender that means the same matter, such as the same service or contract, answer with that one exactly. Another purchase is another matter with a subject of its own. null if the document does not tell.
+- subject: what the document is about in a few words, in the language of the document, such as "Electricity", "Web hosting" or "Property tax". If it is about one certain contract, the number of the contract belongs to it: "Life insurance 12345". Of a purchase, what was bought as one would call it, "Washing machine", without its number or full name; of several things, the main one or a common term, "Office supplies". Shipping, fees, the sender, the period or its year and the kind of the document are not the subject: "Electricity", not "Annual electricity bill 2025". If the message names a subject of the same sender that means the same matter, such as the same service or contract, answer with that one exactly. Another purchase is another matter with a subject of its own. null if the document does not tell.
 - tags: known tags that fit; a new tag only if it is clearly useful.
 - A list without entries is empty. Do not guess.
 - An entry "Example Ltd. (also known as: Example)" names one correspondent or tag with its further names. It is the known one for each of these names; answer with the name before the parenthesis only.

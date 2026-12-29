@@ -120,8 +120,8 @@
 					<de>Rechnung</de>
 				</name>
 				<explanation>
-					<en>Asks for money for goods or a service, also as the annual bill or a credit note of a supplier. Not the notice of an authority.</en>
-					<de>Fordert Geld für eine Lieferung oder Leistung, auch als Jahresabrechnung oder Gutschrift eines Versorgers. Nicht der Bescheid einer Behörde.</de>
+					<en>Asks for money for goods or a service, also as the annual bill or a credit note of a supplier. Also if it is paid already, as for a purchase in an online shop. Not the notice of an authority.</en>
+					<de>Fordert Geld für eine Lieferung oder Leistung, auch als Jahresabrechnung oder Gutschrift eines Versorgers. Auch wenn es schon bezahlt ist, wie beim Einkauf in einem Onlineshop. Nicht der Bescheid einer Behörde.</de>
 				</explanation>
 			</kind>
 			<kind constant="receipt"
@@ -132,8 +132,8 @@
 					<de>Beleg</de>
 				</name>
 				<explanation>
-					<en>Confirms a payment, a purchase or a delivery: till receipt, delivery note, donation receipt.</en>
-					<de>Bestätigt eine Zahlung, einen Kauf oder eine Lieferung: Kassenbon, Quittung, Lieferschein, Spendenquittung.</de>
+					<en>Confirms a payment, a purchase or a delivery: till receipt, delivery note, donation receipt. Not the invoice.</en>
+					<de>Bestätigt eine Zahlung, einen Kauf oder eine Lieferung: Kassenbon, Quittung, Lieferschein, Spendenquittung. Nicht die Rechnung.</de>
 				</explanation>
 			</kind>
 			<kind constant="contract"
