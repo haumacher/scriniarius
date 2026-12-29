@@ -12,7 +12,7 @@ import com.top_logic.model.TLStructuredTypePart;
 import com.top_logic.model.annotate.util.ConstraintCheck;
 
 /**
- * Checks that everything a reference points to is of the same area as the object that has it.
+ * Checks that everything a reference points to is of the same area as the object that has it. A part of an object, such as a mark of a dossier, is of the area of that object.
  */
 public class SameAreaCheck implements ConstraintCheck {
 
@@ -20,7 +20,7 @@ public class SameAreaCheck implements ConstraintCheck {
 	public ResKey check(TLObject object, TLStructuredTypePart attribute) {
 		Object value = object.tValue(attribute);
 		Collection<?> targets = value instanceof Collection<?> values ? values : value == null ? List.of() : List.of(value);
-		Object area = object.tValueByName(AreaKeeper.AREA);
+		Object area = areaOf(object);
 		for (Object target : targets) {
 			Object other = ((TLObject) target).tValueByName(AreaKeeper.AREA);
 			// What has no area yet is reported for the missing area.
@@ -29,6 +29,14 @@ public class SameAreaCheck implements ConstraintCheck {
 			}
 		}
 		return null;
+	}
+
+	private static Object areaOf(TLObject object) {
+		TLObject owner = object;
+		while (owner != null && owner.tType().getPart(AreaKeeper.AREA) == null) {
+			owner = owner.tContainer();
+		}
+		return owner == null ? null : owner.tValueByName(AreaKeeper.AREA);
 	}
 
 }

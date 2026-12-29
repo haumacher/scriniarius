@@ -701,6 +701,9 @@
 							<change-handlers>
 								<handler class="de.haumacher.scriniarius.account.MarkKeeper"/>
 							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.SameAreaCheck"/>
+							</constraints>
 							<options>
 								<options-by-expression function="self -> { area = $self.container().get(`scriniarius:Dossier#area`); all(`scriniarius:Correspondent`).filter(x -> $area == null || $x.get(`scriniarius:Correspondent#area`) == $area).sort((x -> $x.get(`scriniarius:Correspondent#name`)).comparator()); }"/>
 							</options>
