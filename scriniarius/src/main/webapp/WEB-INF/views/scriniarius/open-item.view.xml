@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The open item in the "item" channel with its answers: a view for each kind (OpenItemKind). A further kind is a further
+	case. The page of a payment is the one the dossiers show.
+-->
+<view>
+	<channels>
+		<channel name="item"/>
+		<!-- The items of the page by their object, see open-items.view.xml. -->
+		<channel name="index"/>
+		<derived-channel name="kind"
+			expr="if($item == null, null, $index[$item]['kind'])"
+			inputs="item, index"
+		/>
+	</channels>
+	<switch input="kind">
+		<case test="$kind == 'payment'">
+			<view-ref view="scriniarius/payment.view.xml">
+				<bind
+					channel="payment"
+					to="item"
+				/>
+			</view-ref>
+		</case>
+		<case test="$kind == 'undecidedLine'">
+			<view-ref view="scriniarius/undecided-line.view.xml">
+				<bind
+					channel="line"
+					to="item"
+				/>
+			</view-ref>
+		</case>
+		<case test="$kind == 'failedDocument'">
+			<view-ref view="scriniarius/failed-document.view.xml">
+				<bind
+					channel="document"
+					to="item"
+				/>
+			</view-ref>
+		</case>
+		<case test="$kind == 'noParser'">
+			<view-ref view="scriniarius/no-parser.view.xml">
+				<bind
+					channel="document"
+					to="item"
+				/>
+			</view-ref>
+		</case>
+		<default>
+			<inset>
+				<text tone="secondary">
+					<label>
+						<en>Select an item of the list. Several payments can be assigned at once.</en>
+						<de>Wählen Sie einen Punkt der Liste. Mehrere Zahlungen lassen sich auf einmal zuordnen.</de>
+					</label>
+				</text>
+			</inset>
+		</default>
+	</switch>
+</view>

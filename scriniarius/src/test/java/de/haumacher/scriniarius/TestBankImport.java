@@ -422,9 +422,8 @@ public class TestBankImport extends BasicTestCase {
 		add(_anna, _area, exported());
 		change(_anna, "p -> to -> scriniariusAssignPayment($p, $to)", payment("Hammer Ltd."), _repairs);
 		String question = (String) english(_anna, "d -> scriniariusDeleteQuestion($d)", february);
-		assertContains("deleted as well: 1", question);
-		assertContains("assigned to other accounts: 1", question);
-		assertContains("Payments that stay, since they are in another document or were entered by hand: 1", question);
+		assertContains("1 payment is deleted as well, and it is assigned to another account.\nRestoring does not bring this assignment back.", question);
+		assertContains("1 payment stays because it is also in another document or was entered by hand.", question);
 
 		change(_anna, "d -> $d.delete()", february);
 		assertEquals("What the export says of it is left.", JANUARY + "\n2031-02-10 STADTWERKE MUSTERSTA -60.50 = 2239.50", lines(_current));

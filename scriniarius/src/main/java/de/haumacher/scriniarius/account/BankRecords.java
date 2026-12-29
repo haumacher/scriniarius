@@ -12,6 +12,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import com.top_logic.dob.attr.MOPrimitive;
 import com.top_logic.element.meta.MetaElementUtil;
@@ -89,7 +90,19 @@ final class BankRecords {
 
 	/** The documents of all areas that wait for their account. */
 	static List<TLObject> waiting() {
-		return Payments.objects(state("noAccount").tReferers(reference("BankDocument", Payments.STATE)));
+		return inState("noAccount");
+	}
+
+	/** The documents of all areas in the state with the given name, i.e. their parts {@link #BANK_DOCUMENT}. */
+	static List<TLObject> inState(String name) {
+		return Payments.objects(state(name).tReferers(reference("BankDocument", Payments.STATE)));
+	}
+
+	/** Whether the document states the lines of an account, unlike one about securities. */
+	static boolean isOfAccount(TLObject part) {
+		Object kind = part.tValueByName("kind");
+		return Stream.of("accountStatement", "accountExport")
+			.anyMatch(name -> kind == TLModelUtil.resolveQualifiedName("scriniarius:BankDocumentKind#" + name));
 	}
 
 	/** The parts of the documents booked on the account. */

@@ -230,6 +230,30 @@ public class I18NConstants extends I18NConstantsBase {
 	 */
 	public static ResKey LINE_DIFFERS;
 
+	/**
+	 * @en Payment without assignment
+	 * @de Zahlung ohne Zuordnung
+	 */
+	public static ResKey OPEN_PAYMENT;
+
+	/**
+	 * @en Possible duplicate
+	 * @de Mögliches Doppel
+	 */
+	public static ResKey OPEN_UNDECIDED_LINE;
+
+	/**
+	 * @en Statement not booked
+	 * @de Auszug nicht gebucht
+	 */
+	public static ResKey OPEN_FAILED_DOCUMENT;
+
+	/**
+	 * @en No parser
+	 * @de Kein Parser
+	 */
+	public static ResKey OPEN_NO_PARSER;
+
 	static {
 		initConstants(I18NConstants.class);
 	}

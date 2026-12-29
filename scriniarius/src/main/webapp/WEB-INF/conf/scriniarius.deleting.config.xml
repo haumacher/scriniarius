@@ -44,15 +44,31 @@
 						</parameters>
 						<implementation><![CDATA[{
   payments = scriniariusBankDocumentPayments($documents);
-  effect = text -> number -> if($number == 0, null, $text.fill($number).localize());
+  deleted = $payments["deleted"];
+  assigned = $payments["assigned"];
+  stay = $payments["stay"];
+  text = one -> several -> number -> if($number == 0, null, if($number == 1, $one, $several.fill($number)).localize());
+  /* The part that is assigned belongs to the sentence before. */
+  part = switch {
+    $assigned == 0: "";
+    $deleted == 1: #(', and it is assigned to another account'@en, ' und ist einem anderen Konto zugeordnet'@de).localize();
+    $assigned == 1: #(', 1 of them is assigned to another account'@en, ', 1 davon ist einem anderen Konto zugeordnet'@de).localize();
+    $assigned == $deleted: #(', all of them are assigned to other accounts'@en, ', alle sind anderen Konten zugeordnet'@de).localize();
+    default: #(', {0} of them are assigned to other accounts'@en, ', {0} davon sind anderen Konten zugeordnet'@de).fill($assigned).localize();
+  };
+  going = one -> several -> if($deleted == 0, null, $text($one, $several, $deleted) + $part + ".");
   lines = if($moved == true, [
-    $effect(#('Payments that are deleted here and booked again in the other area, once an account there has the IBAN of the statement: {0}'@en, 'Zahlungen, die hier gelöscht und im anderen Bereich neu gebucht werden, sobald dort ein Konto die IBAN des Auszugs hat: {0}'@de), $payments["deleted"]),
-    $effect(#('Of these, assigned to other accounts here: {0}. These assignments are lost.'@en, 'Davon hier anderen Konten zugeordnet: {0}. Diese Zuordnungen gehen verloren.'@de), $payments["assigned"]),
-    $effect(#('Payments that stay here, since they are in another document or were entered by hand: {0}'@en, 'Zahlungen, die hier bleiben, weil sie in einem anderen Dokument stehen oder von Hand eingetragen sind: {0}'@de), $payments["stay"])
+    $going(#('1 payment is deleted here'@en, '1 Zahlung wird hier gelöscht'@de), #('{0} payments are deleted here'@en, '{0} Zahlungen werden hier gelöscht'@de)),
+    if($assigned == 0, null, if($assigned == 1, #('This assignment is lost.'@en, 'Diese Zuordnung geht verloren.'@de), #('These assignments are lost.'@en, 'Diese Zuordnungen gehen verloren.'@de)).localize()),
+    $text(#('It is booked again in the other area as soon as an account there has the IBAN of the statement.'@en, 'Sie wird im anderen Bereich neu gebucht, sobald dort ein Konto die IBAN des Auszugs hat.'@de),
+      #('They are booked again in the other area as soon as an account there has the IBAN of the statement.'@en, 'Sie werden im anderen Bereich neu gebucht, sobald dort ein Konto die IBAN des Auszugs hat.'@de), $deleted),
+    $text(#('1 payment stays here because it is also in another document or was entered by hand.'@en, '1 Zahlung bleibt hier, weil sie auch in einem anderen Dokument steht oder von Hand eingetragen ist.'@de),
+      #('{0} payments stay here because they are also in another document or were entered by hand.'@en, '{0} Zahlungen bleiben hier, weil sie auch in einem anderen Dokument stehen oder von Hand eingetragen sind.'@de), $stay)
   ], [
-    $effect(#('Payments that are in no other document, which are deleted as well: {0}'@en, 'Zahlungen, die in keinem anderen Dokument stehen und mit gelöscht werden: {0}'@de), $payments["deleted"]),
-    $effect(#('Of these, assigned to other accounts: {0}. Restoring does not bring that back.'@en, 'Davon anderen Konten zugeordnet: {0}. Das kommt beim Wiederherstellen nicht zurück.'@de), $payments["assigned"]),
-    $effect(#('Payments that stay, since they are in another document or were entered by hand: {0}'@en, 'Zahlungen, die bleiben, weil sie in einem anderen Dokument stehen oder von Hand eingetragen sind: {0}'@de), $payments["stay"])
+    $going(#('1 payment is deleted as well'@en, '1 Zahlung wird mit gelöscht'@de), #('{0} payments are deleted as well'@en, '{0} Zahlungen werden mit gelöscht'@de)),
+    if($assigned == 0, null, if($assigned == 1, #('Restoring does not bring this assignment back.'@en, 'Diese Zuordnung kommt beim Wiederherstellen nicht zurück.'@de), #('Restoring does not bring these assignments back.'@en, 'Diese Zuordnungen kommen beim Wiederherstellen nicht zurück.'@de)).localize()),
+    $text(#('1 payment stays because it is also in another document or was entered by hand.'@en, '1 Zahlung bleibt, weil sie auch in einem anderen Dokument steht oder von Hand eingetragen ist.'@de),
+      #('{0} payments stay because they are also in another document or were entered by hand.'@en, '{0} Zahlungen bleiben, weil sie auch in einem anderen Dokument stehen oder von Hand eingetragen sind.'@de), $stay)
   ]).filter(line -> $line != null);
   if($lines.isEmpty(), null, $lines.join("\n"));
 }]]></implementation>

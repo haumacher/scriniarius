@@ -73,6 +73,19 @@ public class BankFunctions extends TLScriptFunctions {
 	}
 
 	/**
+	 * Whether a document is of a sort that parsers read: a statement or a securities settlement by its kind, or a table in the
+	 * format CSV. Whether one can read it is another question.
+	 *
+	 * @param document
+	 *        The document.
+	 */
+	@Label("Whether a parser should read a document")
+	@SideEffectFree
+	public static boolean needsParser(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		return !isHidden(document, usesSecurity) && ParserNeed.isNeeded(document);
+	}
+
+	/**
 	 * What the archive shows of a document of a bank and finds it by.
 	 *
 	 * <p>

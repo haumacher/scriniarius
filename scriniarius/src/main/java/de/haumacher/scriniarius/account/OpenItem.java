@@ -1,0 +1,28 @@
+/*
+ * Copyright (c) 2026 Bernhard Haumacher
+ */
+package de.haumacher.scriniarius.account;
+
+import java.util.Date;
+
+import com.top_logic.model.TLObject;
+
+/**
+ * What the list of open items shows of one of them.
+ *
+ * @param object
+ *        What is open.
+ * @param text
+ *        Whom or what it is about: a payee, the title of a document.
+ * @param details
+ *        More about it: the purpose, the reason. May be <code>null</code>.
+ * @param cents
+ *        The amount in question, negative for what was spent. May be <code>null</code>.
+ * @param account
+ *        The account it is about. May be <code>null</code>.
+ * @param document
+ *        The document it comes from. May be <code>null</code>.
+ */
+record OpenItem(OpenItemKind kind, TLObject object, String text, String details, Long cents, TLObject account, Date date, TLObject document) {
+	// Pure data.
+}

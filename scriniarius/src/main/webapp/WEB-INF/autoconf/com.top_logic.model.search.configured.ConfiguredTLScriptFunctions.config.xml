@@ -597,6 +597,8 @@
 							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
+  /* One that was moved is not read again. */
+  if($document.get(`scriniarius:Document#readStoredText`) != true, scriniariusAskForParser($document));
   $document.set(`scriniarius:Document#readStoredText`, null);
   $document.set(`scriniarius:Document#filingMessage`, null);
   /* A document moved to another area may still be in the dossiers of the former one, see AreaKeeper. */
@@ -996,6 +998,8 @@
   $document.set(`scriniarius:Document#recognizedText`, null);
   $document.set(`scriniarius:Document#textState`,
     if($document.get(`scriniarius:Document#file`) == null || scriniariusOnlyParsed($document), null, `scriniarius:TextState#pending`));
+  /* A file nobody can read is not read again, and what was decided was about the former one. */
+  if(scriniariusOnlyParsed($document) || $document.get(`scriniarius:Document#parserState`) != null, scriniariusAskForParser($document));
 }]]></implementation>
 					</configured-script>
 
@@ -3521,6 +3525,9 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
   /* The dossier of the account follows from what is booked. */
   statement = $reading["statement"];
   if($statement == null, scriniariusBankDocumentUnread($document, false), scriniariusImportBankDocument($document, $statement));
+  /* A reading from the stored text leaves this as it is, too. */
+  if($statement != null, $document.set(`scriniarius:Document#parserState`, null),
+    if($reading.keySet().containsElement("kind"), scriniariusAskForParser($document)));
   scriniariusPlace($document);
   $document.set(`scriniarius:Document#filingMessage`, $reading["hint"]);
   $document;

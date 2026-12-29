@@ -45,7 +45,8 @@ If [statements of a bank](doc:statements) are booked, the opening balance is the
 
 ## Open payments
 
-A payment is *Open* as long as a part of it is not assigned. The list of the bank account marks it.
+A payment is *Open* as long as a part of it is not assigned. The list of the bank account marks it. The
+open payments of all accounts of an area are in the [open items](doc:open-items).
 
 Select one or several payments, press *Assign to an account* and choose the account. With the mouse, drag them onto the dossier in the
 tree instead. *Remove assignment* makes them open again.

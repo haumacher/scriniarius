@@ -406,6 +406,14 @@
 				<classifier name="nothingToBook"/>
 			</enum>
 
+			<!-- Whether a parser is to be written for a document that seems to be one of a bank, but that none can read. -->
+			<enum name="ParserState">
+				<!-- Nobody has decided yet: it is an open item. -->
+				<classifier name="missing"/>
+				<!-- A person has decided that there will be none. -->
+				<classifier name="declined"/>
+			</enum>
+
 			<enum name="TextState">
 				<!-- The text of the file is to be taken. No model has read this file. -->
 				<classifier name="pending"/>
@@ -1018,6 +1026,20 @@
 					<reference name="bankDocument"
 						composite="true"
 						type="BankDocument"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+					<!--
+						Set when the document is read or gets another file, see scriniariusAskForParser. Empty for a document a parser
+						has read, for one that needs none, and for all that were read before this was asked for: these are no open
+						items.
+					-->
+					<reference name="parserState"
+						kind="forwards"
+						type="ParserState"
 					>
 						<annotations>
 							<fulltext-relevant value="false"/>

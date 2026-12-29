@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.BooleanSupplier;
 
 import junit.framework.Test;
@@ -26,6 +27,8 @@ import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.knowledge.service.HistoryUtils;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.model.TLObject;
+import com.top_logic.util.TLContext;
+import com.top_logic.util.TLContextManager;
 
 import de.haumacher.scriniarius.bank.parser.ArtificialPayPalCsv;
 import de.haumacher.scriniarius.filing.ReadingService;
@@ -299,15 +302,33 @@ public class TestBankReading extends BasicTestCase {
 		change(_anna, "p -> a -> scriniariusAssignPayment($p, $a)", payment("Example Housing"), rent);
 
 		String going = "documents -> moved -> scriniariusPaymentsGoing($documents, $moved)";
-		assertEquals("Payments that stay, since they are in another document or were entered by hand: 2", english(_anna, going, List.of(statement), null));
+		assertEquals("2 payments stay because they are also in another document or were entered by hand.", english(_anna, going, List.of(statement), null));
 		assertEquals("""
-			Payments that are in no other document, which are deleted as well: 2
-			Of these, assigned to other accounts: 1. Restoring does not bring that back.""", english(_anna, going, List.of(statement, export), null));
-		assertContains("These assignments are lost.", (String) english(_anna, going, List.of(statement, export), Boolean.TRUE));
+			2 payments are deleted as well, 1 of them is assigned to another account.
+			Restoring does not bring this assignment back.""", english(_anna, going, List.of(statement, export), null));
+		assertEquals("""
+			2 payments are deleted here, 1 of them is assigned to another account.
+			This assignment is lost.
+			They are booked again in the other area as soon as an account there has the IBAN of the statement.""", english(_anna, going, List.of(statement, export), Boolean.TRUE));
+		assertEquals("""
+			2 Zahlungen werden mit gelöscht, 1 davon ist einem anderen Konto zugeordnet.
+			Diese Zuordnung kommt beim Wiederherstellen nicht zurück.""", german(going, List.of(statement, export), null));
+		change(_anna, "p -> a -> scriniariusAssignPayment($p, $a)", payment("Example Works"), rent);
+		assertEquals("""
+			2 Zahlungen werden mit gelöscht, alle sind anderen Konten zugeordnet.
+			Diese Zuordnungen kommen beim Wiederherstellen nicht zurück.""", german(going, List.of(statement, export), null));
+		assertEquals("2 Zahlungen bleiben, weil sie auch in einem anderen Dokument stehen oder von Hand eingetragen sind.", german(going, List.of(statement), null));
 		assertNull("Whoever does not see it learns nothing.", english(FilingFixture.account("bank-reading-ben"), going, List.of(statement, export), null));
 
 		change(_anna, "documents -> scriniariusDeleteAll($documents)", List.of(statement, export));
 		assertEquals(0, count("Payment"));
+	}
+
+	private Object german(String script, Object... arguments) {
+		return TLContextManager.inPersonContext(_anna, () -> {
+			TLContext.getContext().setCurrentLocale(Locale.GERMAN);
+			return evalHere(script, arguments);
+		});
 	}
 
 	private Object proposal(TLObject document) {

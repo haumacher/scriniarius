@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	What the document in the "document" channel states as one of a bank, and what has become of it: the time, the
-	balances, the account, how many of its lines are booked and why it is not booked, if so. Nothing for any other
-	document. Nobody enters this: the import writes it (BankImport).
+	A section of the form of the document in the "document" channel: what it states as one of a bank, and what has become of
+	it - the time, the balances, the account and how many of its lines are booked. Nothing for any other document. Nobody
+	enters this: the import writes it (BankImport). Why it is not booked stands in bank-document-reason.view.xml.
 -->
 <view>
 	<channels>
@@ -13,15 +13,25 @@
 			inputs="document"
 			observed-types="scriniarius:Document, scriniarius:BankDocument"
 		/>
+		<derived-channel name="state"
+			expr="$statement.get(`scriniarius:BankDocument#state`)"
+			inputs="statement"
+			observed-types="scriniarius:BankDocument"
+		/>
+		<derived-channel name="account"
+			expr="$statement.get(`scriniarius:BankDocument#account`)"
+			inputs="statement"
+			observed-types="scriniarius:BankDocument, scriniarius:Account"
+		/>
+		<derived-channel name="statedAccount"
+			expr="$statement.get(`scriniarius:BankDocument#statedAccount`)"
+			inputs="statement"
+			observed-types="scriniarius:BankDocument"
+		/>
 		<derived-channel name="booked"
 			expr="if($statement == null, 0, $document.referers(`scriniarius:PostingSource#document`).size())"
 			inputs="document, statement"
 			observed-types="scriniarius:PostingSource"
-		/>
-		<derived-channel name="notBooked"
-			expr="if($statement == null, null, $statement.get(`scriniarius:BankDocument#reason`))"
-			inputs="statement"
-			observed-types="scriniarius:Account, scriniarius:BankDocument"
 		/>
 		<derived-channel name="period"
 			expr="[$statement.get(`scriniarius:BankDocument#from`), $statement.get(`scriniarius:BankDocument#to`)].filter(day -> $day != null).map(day -> label($day)).join(' – ')"
@@ -39,71 +49,77 @@
 		expr="$statement != null"
 		input="statement"
 	>
-		<stack gap="default">
-			<alert
-				inputs="notBooked"
-				message-expr="$notBooked"
-				severity="warning"
-				visible-if="$notBooked != null"
+		<group border="subtle">
+			<label>
+				<en>Stated by the bank</en>
+				<de>Angaben der Bank</de>
+			</label>
+			<value-input
+				readonly="true"
+				type="scriniarius:BankDocumentState"
+				value="state"
 			>
-				<title>
-					<en>The payments of the document are not booked.</en>
-					<de>Die Zahlungen des Dokuments sind nicht gebucht.</de>
-				</title>
-			</alert>
-			<inset>
-				<text variant="heading-sm">
-					<label>
-						<en>Stated by the bank</en>
-						<de>Angaben der Bank</de>
-					</label>
-				</text>
-			</inset>
-			<form
-				input="statement"
-				mode-switch="false"
-				with-inset="true"
+				<label>
+					<en>State</en>
+					<de>Zustand</de>
+				</label>
+			</value-input>
+			<switch input="account">
+				<case test="$account != null">
+					<value-input
+						readonly="true"
+						type="scriniarius:Account"
+						value="account"
+					>
+						<label>
+							<en>Account</en>
+							<de>Konto</de>
+						</label>
+					</value-input>
+				</case>
+				<default>
+					<value-input
+						readonly="true"
+						type="tl.core:String"
+						value="statedAccount"
+					>
+						<label>
+							<en>Stated account</en>
+							<de>Angegebenes Konto</de>
+						</label>
+					</value-input>
+				</default>
+			</switch>
+			<value-input
+				readonly="true"
+				type="tl.core:String"
+				value="period"
 			>
-				<field attribute="state"/>
-				<switch input="statement">
-					<case test="$statement.get(`scriniarius:BankDocument#account`) != null">
-						<field attribute="account"/>
-					</case>
-					<default>
-						<field attribute="statedAccount"/>
-					</default>
-				</switch>
-				<value-input
-					readonly="true"
-					type="tl.core:String"
-					value="period"
-				>
-					<label>
-						<en>Covers</en>
-						<de>Umfasst</de>
-					</label>
-				</value-input>
-				<value-input
-					readonly="true"
-					type="tl.core:String"
-					value="balances"
-				>
-					<label>
-						<en>Balance before and after</en>
-						<de>Saldo davor und danach</de>
-					</label>
-				</value-input>
-				<value-input
-					readonly="true"
-					type="tl.core:Integer"
-					value="booked"
-				>
-					<label>
-						<en>Lines booked</en>
-						<de>Gebuchte Zeilen</de>
-					</label>
-				</value-input>
-			</form>
-		</stack>
+				<label>
+					<en>Covers</en>
+					<de>Umfasst</de>
+				</label>
+			</value-input>
+			<value-input
+				readonly="true"
+				type="tl.core:String"
+				value="balances"
+			>
+				<label>
+					<en>Balance before and after</en>
+					<de>Saldo davor und danach</de>
+				</label>
+			</value-input>
+			<value-input
+				readonly="true"
+				type="tl.core:Integer"
+				value="booked"
+			>
+				<label>
+					<en>Lines booked</en>
+					<de>Gebuchte Zeilen</de>
+				</label>
+			</value-input>
+		</group>
 	</visible-if>
 </view>

@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The document in the "document" channel that seems to be one of a bank, but that no parser can read, so that nothing of
+	it is booked. The answer is stored at the document (scriniariusNoParser).
+-->
+<view>
+	<channels>
+		<channel name="document"/>
+	</channels>
+	<panel
+		fill="true"
+		maximizable="true"
+		minimizable="true"
+	>
+		<title>
+			<en>No parser</en>
+			<de>Kein Parser</de>
+		</title>
+		<commands>
+			<generic-command
+				image="css:bi bi-x-lg"
+				inputs="document"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Needs no parser</en>
+					<de>Braucht keinen Parser</de>
+				</label>
+				<tooltip>
+					<en>The document stays as it is and is no open item any more</en>
+					<de>Das Dokument bleibt, wie es ist, und ist kein offener Punkt mehr</de>
+				</tooltip>
+				<executability>
+					<null-input-disabled/>
+					<disabled-if expr="if(canWrite($document), null, #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de))"/>
+				</executability>
+				<with-transaction>
+					<commitMessage>
+						<en>Decided that a document needs no parser.</en>
+						<de>Entschieden, dass ein Dokument keinen Parser braucht.</de>
+					</commitMessage>
+					<execute-script function="scriniariusNoParser($document)"/>
+				</with-transaction>
+			</generic-command>
+		</commands>
+		<alert severity="info">
+			<title>
+				<en>Scriniarius does not know documents of this form.</en>
+				<de>Scriniarius kennt Dokumente dieser Form nicht.</de>
+			</title>
+			<message>
+				<en>The document looks like one of a bank. As no parser can read it, no payments are booked from it.</en>
+				<de>Das Dokument sieht aus wie eines von einer Bank. Weil kein Parser es lesen kann, werden daraus keine Zahlungen gebucht.</de>
+			</message>
+		</alert>
+		<form
+			input="document"
+			mode-switch="false"
+			with-inset="true"
+		>
+			<value-input
+				readonly="true"
+				type="scriniarius:Document"
+				value="document"
+			>
+				<label>
+					<en>Document</en>
+					<de>Dokument</de>
+				</label>
+			</value-input>
+			<field attribute="kind"/>
+			<field attribute="correspondent"/>
+			<field attribute="documentDate"/>
+		</form>
+	</panel>
+</view>

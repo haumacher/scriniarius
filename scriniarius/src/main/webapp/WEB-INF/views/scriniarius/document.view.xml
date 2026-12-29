@@ -521,7 +521,7 @@
 							</with-transaction>
 						</on-dismiss>
 					</alert>
-					<view-ref view="scriniarius/bank-document.view.xml">
+					<view-ref view="scriniarius/bank-document-reason.view.xml">
 						<bind
 							channel="document"
 							to="document"
@@ -539,6 +539,13 @@
 						<field attribute="period"/>
 						<field attribute="recipient"/>
 						<field attribute="documentDate"/>
+						<!-- After what each document has. -->
+						<view-ref view="scriniarius/bank-document.view.xml">
+							<bind
+								channel="document"
+								to="document"
+							/>
+						</view-ref>
 						<field attribute="amount"/>
 						<field attribute="currency"/>
 						<field attribute="dueDate"/>

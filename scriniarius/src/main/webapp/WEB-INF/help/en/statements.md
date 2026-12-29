@@ -15,10 +15,10 @@ any typing.
 - Settlements of securities. They are recognized and filed, but not booked yet.
 
 Scriniarius does not know every bank yet. A statement it does not know is read by the language model like any other document, and its
-payments are not booked.
+payments are not booked. You find it in the [open items](doc:open-items#no-parser) then.
 
 For statements it knows, Scriniarius needs no language model. It checks whether the amounts fit the balances of the statement. If they do
-not, nothing is booked, and the document says why.
+not, nothing is booked. The document and the [open items](doc:open-items#statement-not-booked) say why.
 
 ## The first statement of an account
 
@@ -50,7 +50,8 @@ These lines and the opening balance are calculated. They cannot be assigned, dra
 
 ## The same thing twice
 
-Add everything you have. A payment that is on the statement and in an export is booked once, and one you entered by hand is recognized. The
+Add everything you have. A payment that is on the statement and in an export is booked once, and one you entered by hand is recognized. If there
+are several it may be, Scriniarius asks you in the [open items](doc:open-items#possible-duplicate). The
 payment shows all documents it is in with *Stated in*.
 
 You can change the date, the payee and the purpose of a payment. Its amount is that of the statement and stays. Below, you see what the bank

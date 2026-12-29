@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	What a person has to decide in the area, the newest first, beside the answers for the selected item: open-item.view.xml.
+	Several payments can be selected and are assigned at once.
+
+	A row is the object that is open, so that a selection stays whatever changes. What a row shows is looked up in "index":
+	one reading of the open items (scriniariusOpenItems), done when the page is shown and when one of the observed types
+	changes. The page knows nothing of the kinds of items but their names: a further kind needs no change here.
+
+	Nothing is selected at first. After an answer, the item that came next is selected (scriniariusStillOpen), so that one
+	after the other can be settled, also on a phone.
+-->
+<view help="open-items">
+	<channels>
+		<!-- The area shown. Another one starts the page over. -->
+		<channel name="area"/>
+		<derived-channel name="items"
+			expr="scriniariusOpenItems($area)"
+			inputs="area"
+			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:BankDocument, scriniarius:UndecidedLine, scriniarius:Document, scriniarius:Account"
+		/>
+		<derived-channel name="kinds"
+			expr="$items.map(item -> $item['kind']).toSet().toList()"
+			inputs="items"
+		/>
+		<!-- The kind the list is narrowed to. -->
+		<channel name="kind"
+			init="null"
+			inputs="area"
+		/>
+		<!-- A kind of which nothing is left narrows nothing any more. -->
+		<derived-channel name="shownKind"
+			expr="if($kinds.containsElement($kind), $kind, null)"
+			inputs="kind, kinds"
+			reverse="$value"
+		/>
+		<derived-channel name="listedItems"
+			expr="if($shownKind == null, $items, $items.filter(item -> $item['kind'] == $shownKind))"
+			inputs="items, shownKind"
+		/>
+		<!-- What the user has selected: one item or a set of several. -->
+		<channel name="chosen"
+			init="$selection"
+			inputs="selection"
+		/>
+		<channel name="displayed"/>
+		<!--
+			Before "rows": it is calculated while "rows" and "displayed" still have the order the user has seen, and the table
+			gets its new rows with an item selected that is one of them.
+		-->
+		<derived-channel name="selection"
+			expr="scriniariusStillOpen($chosen, if($displayed.isEmpty(), $rows, $displayed), $listedItems.map(item -> $item['object']))"
+			inputs="chosen, listedItems, displayed, rows"
+			reverse="$value"
+		/>
+		<!-- Before "index": the table needs its new rows first, or it draws the cells of one that is gone again and fails. -->
+		<derived-channel name="rows"
+			expr="$listedItems.map(item -> $item['object'])"
+			inputs="listedItems"
+		/>
+		<derived-channel name="index"
+			expr="$listedItems.indexBy(item -> $item['object'])"
+			inputs="listedItems"
+		/>
+		<derived-channel name="several"
+			expr="$selection.size() > 1"
+			inputs="selection"
+		/>
+		<!-- The one selected item. A page that deletes it clears the channel, when the next one is selected already. -->
+		<derived-channel name="item"
+			expr="if($selection.size() == 1, $selection.singleElement(), null)"
+			inputs="selection"
+			reverse="if($value == null, $selection, $value)"
+		/>
+		<!-- What Albert is told: a line of a statement says nothing without its document. -->
+		<derived-channel name="subject"
+			expr="if($item == null, null, if($item.instanceOf(`scriniarius:UndecidedLine`), $item.container().container(), $item))"
+			inputs="item"
+		/>
+		<!-- What the commands for several payments work on. Other items have an answer each. -->
+		<derived-channel name="payments"
+			expr="scriniariusChosen($selection, $displayed).filter(row -> $row.instanceOf(`scriniarius:Payment`))"
+			inputs="selection, displayed"
+		/>
+		<derived-channel name="others"
+			expr="if($several, $selection.size() - $payments.size(), 0)"
+			inputs="several, selection, payments"
+		/>
+	</channels>
+	<stack>
+		<!-- What Albert is told the user has open. -->
+		<feed-channel
+			channel="window:pageSelection"
+			inputs="subject, area"
+		/>
+		<switch input="items">
+			<case test="$items.isEmpty()">
+				<panel
+					fill="true"
+					with-inset="true"
+				>
+					<title>
+						<en>Open items</en>
+						<de>Offene Punkte</de>
+					</title>
+					<text>
+						<label>
+							<en>Nothing is open. Here you find payments without assignment, and what Scriniarius could not decide about statements of a bank.</en>
+							<de>Es ist nichts offen. Hier stehen Zahlungen ohne Zuordnung und was Scriniarius bei Auszügen einer Bank nicht selbst entscheiden konnte.</de>
+						</label>
+					</text>
+				</panel>
+			</case>
+			<default>
+				<adaptive-detail selection="selection">
+					<home-label>
+						<en>Open items</en>
+						<de>Offene Punkte</de>
+					</home-label>
+					<selector size="46">
+						<view-ref view="scriniarius/open-item-list.view.xml">
+							<bind
+								channel="kinds"
+								to="kinds"
+							/>
+							<bind
+								channel="kind"
+								to="shownKind"
+							/>
+							<bind
+								channel="rows"
+								to="rows"
+							/>
+							<bind
+								channel="index"
+								to="index"
+							/>
+							<bind
+								channel="selection"
+								to="selection"
+							/>
+							<bind
+								channel="displayed"
+								to="displayed"
+							/>
+						</view-ref>
+					</selector>
+					<detail>
+						<switch input="several">
+							<case test="$several">
+								<stack>
+									<view-ref view="scriniarius/several-payments.view.xml">
+										<bind
+											channel="payments"
+											to="payments"
+										/>
+									</view-ref>
+									<visible-if
+										expr="$others > 0"
+										input="others"
+									>
+										<inset>
+											<text
+												input="others"
+												tone="secondary"
+												value="if($others == 1, #('1 other item is selected. It is answered on its own.'@en, '1 anderer Punkt ist mit gewählt. Er wird einzeln beantwortet.'@de), #('{0} other items are selected. They are answered one by one.'@en, '{0} andere Punkte sind mit gewählt. Sie werden einzeln beantwortet.'@de).fill($others))"
+											/>
+										</inset>
+									</visible-if>
+								</stack>
+							</case>
+							<default>
+								<view-ref view="scriniarius/open-item.view.xml">
+									<bind
+										channel="item"
+										to="item"
+									/>
+									<bind
+										channel="index"
+										to="index"
+									/>
+								</view-ref>
+							</default>
+						</switch>
+					</detail>
+				</adaptive-detail>
+			</default>
+		</switch>
+	</stack>
+</view>

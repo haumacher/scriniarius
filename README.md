@@ -30,7 +30,7 @@ a contract.
 - **Know what it has cost.** Give a dossier an account and enter payments: 80 € from the current account for the
   repairs of the house, linked with the invoice. One payment can be split over several dossiers.
 - **Let the statements of your bank book themselves.** Payments come from account statements (PDF) and exports (CSV) of the banks it
-  knows, each once, and a missing statement is pointed out.
+  knows, each once, and a missing statement is pointed out. What needs a decision is listed in one place, with the answers beside it.
 - **Handle many at once.** Select several documents to assign them to a dossier, to tag, move, export or delete them, or to have them
   read again.
 - **Get a deleted document back.** Whoever has access to the area sees its deleted documents and restores them with

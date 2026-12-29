@@ -15,10 +15,10 @@ Fügen Sie die Kontoauszüge Ihrer Bank hinzu wie jedes andere Dokument. Was dar
 - Abrechnungen von Wertpapieren. Sie werden erkannt und abgelegt, aber noch nicht gebucht.
 
 Scriniarius kennt noch nicht jede Bank. Einen Auszug, den es nicht kennt, liest das Sprachmodell wie jedes andere Dokument, und seine
-Zahlungen werden nicht gebucht.
+Zahlungen werden nicht gebucht. Er steht dann unter [Offene Punkte](doc:open-items#kein-parser).
 
 Für bekannte Auszüge braucht Scriniarius kein Sprachmodell. Es prüft, ob die Beträge zu den Salden des Auszugs passen. Passen sie nicht,
-wird nichts gebucht, und am Dokument steht, warum.
+wird nichts gebucht. Am Dokument und unter [Offene Punkte](doc:open-items#auszug-nicht-gebucht) steht, warum.
 
 ## Der erste Auszug eines Kontos
 
@@ -51,7 +51,7 @@ Diese Zeilen und der Anfangssaldo sind berechnet. Sie lassen sich nicht zuordnen
 ## Dasselbe zweimal
 
 Fügen Sie ruhig alles hinzu, was Sie haben. Eine Zahlung, die im Auszug und in einem Export steht, wird einmal gebucht, und eine, die Sie von
-Hand eingetragen haben, wird wiedererkannt. An der Zahlung stehen unter *Angegeben in* alle Dokumente dazu.
+Hand eingetragen haben, wird wiedererkannt. Kommen mehrere infrage, fragt Scriniarius Sie unter [Offene Punkte](doc:open-items#mögliches-doppel). An der Zahlung stehen unter *Angegeben in* alle Dokumente dazu.
 
 Datum, Empfänger und Verwendungszweck einer Zahlung können Sie ändern. Ihr Betrag ist der des Auszugs und bleibt. Darunter steht unverändert,
 was die Bank angibt.

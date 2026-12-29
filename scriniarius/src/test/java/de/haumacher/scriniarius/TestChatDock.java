@@ -40,6 +40,7 @@ public class TestChatDock extends BasicTestCase {
 	/** The pages of the navigation, with the channels of which the first one holding an object is told. */
 	private static final Map<String, String> PAGES = Map.of(
 		"scriniarius/inbox", "document,area",
+		"scriniarius/open-items", "subject,area",
 		"scriniarius/search", "document,area",
 		"scriniarius/deadlines", "document,area",
 		"scriniarius/dossiers", "openedPayment,payment,opened,document,dossier,area",
@@ -59,6 +60,8 @@ public class TestChatDock extends BasicTestCase {
 		"scriniarius/document", "scriniarius/document-list", "scriniarius/document-table", "scriniarius/dossier", "scriniarius/edit-pages",
 		"scriniarius/edited-page", "scriniarius/enter-payment", "scriniarius/file-names", "scriniarius/first-steps",
 		"scriniarius/move-document", "scriniarius/move-documents", "scriniarius/no-area",
+		"scriniarius/bank-document", "scriniarius/failed-document", "scriniarius/no-parser", "scriniarius/open-item",
+		"scriniarius/open-item-entry", "scriniarius/open-item-list", "scriniarius/undecided-candidate", "scriniarius/undecided-line",
 		"scriniarius/payment", "scriniarius/payment-entry", "scriniarius/payment-list", "scriniarius/several-documents",
 		"scriniarius/several-payments", "scriniarius/split-payment", "scriniarius/split-row",
 		"scriniarius/tag", "scriniarius/tag-documents");

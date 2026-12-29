@@ -46,6 +46,18 @@
 			inputs="area"
 			observed-types="scriniarius:Document"
 		/>
+		<!-- The number of things to decide in the area, the badge of the "open" item. -->
+		<derived-channel name="openCount"
+			expr="scriniariusOpenItemCount($area)"
+			inputs="area"
+			observed-types="scriniarius:Payment, scriniarius:BankDocument, scriniarius:UndecidedLine, scriniarius:Document"
+		/>
+		<!-- Whoever has no account and nothing to decide does not see the item. -->
+		<derived-channel name="hasOpenPage"
+			expr="$area != null and ($openCount > 0 or !$area.referers(`scriniarius:Account#area`).isEmpty())"
+			inputs="area, openCount"
+			observed-types="scriniarius:Account"
+		/>
 		<!-- The open chat with Albert, which stays when the page changes. -->
 		<channel name="chatSession"
 			init="chatNew()"
@@ -164,6 +176,32 @@
 					<switch input="area">
 						<case test="$area != null">
 							<view-ref view="scriniarius/inbox.view.xml">
+								<bind
+									channel="area"
+									to="area"
+								/>
+							</view-ref>
+						</case>
+						<default>
+							<view-ref view="scriniarius/no-area.view.xml"/>
+						</default>
+					</switch>
+				</nav-item>
+				<nav-item id="open"
+					badge="openCount"
+					icon="css:bi bi-list-check"
+				>
+					<label>
+						<en>Open items</en>
+						<de>Offene Punkte</de>
+					</label>
+					<visibility
+						expr="$hasOpenPage"
+						inputs="hasOpenPage"
+					/>
+					<switch input="area">
+						<case test="$area != null">
+							<view-ref view="scriniarius/open-items.view.xml">
 								<bind
 									channel="area"
 									to="area"

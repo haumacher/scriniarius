@@ -1,0 +1,193 @@
+/*
+ * Copyright (c) 2026 Bernhard Haumacher
+ */
+package de.haumacher.scriniarius.account;
+
+import java.util.Collection;
+import java.util.Date;
+import java.util.List;
+import java.util.stream.Stream;
+
+import com.top_logic.basic.util.ResKey;
+import com.top_logic.element.meta.MetaElementUtil;
+import com.top_logic.model.TLObject;
+import com.top_logic.model.export.PreloadContext;
+import com.top_logic.model.util.TLModelUtil;
+
+/**
+ * The kinds of things a person has to decide, listed on the page "Open items".
+ *
+ * <p>
+ * An open item is not stored: it is the object whose state makes it open, and it is gone when that state changes, whoever
+ * changes it. A further kind is a further constant here, with its text in {@link I18NConstants}, and a further case with its
+ * answers in <code>open-item.view.xml</code>. List, number, filter, access and the functions for scripts follow.
+ * </p>
+ *
+ * <p>
+ * What a kind finds must come from an index, such as that of the references to a state: the number of open items is
+ * calculated after each change of the archive. A state that is a value and no reference has none.
+ * </p>
+ */
+enum OpenItemKind {
+
+	/** A payment of which a part is not assigned to an account. */
+	PAYMENT("payment", I18NConstants.OPEN_PAYMENT) {
+		@Override
+		List<TLObject> find() {
+			return Payments.allOpen();
+		}
+
+		@Override
+		List<TLObject> ofArea(PreloadContext context, List<TLObject> found, TLObject area) {
+			return inArea(context, found, area);
+		}
+
+		@Override
+		void preload(PreloadContext context, List<TLObject> items) {
+			for (String attribute : List.of(Payments.POSTINGS, Payments.DATE, BankRecords.PAYEE, BankRecords.PURPOSE)) {
+				MetaElementUtil.preloadAttribute(context, items, attribute);
+			}
+			List<TLObject> postings = items.stream().flatMap(payment -> Payments.postings(payment).stream()).toList();
+			for (String attribute : List.of(Payments.ACCOUNT, Payments.AMOUNT, Payments.ASSIGNED)) {
+				MetaElementUtil.preloadAttribute(context, postings, attribute);
+			}
+		}
+
+		@Override
+		OpenItem describe(TLObject payment) {
+			List<TLObject> postings = Payments.postings(payment);
+			TLObject first = postings.stream().filter(posting -> !Payments.isAssigned(posting)).findFirst().orElse(postings.isEmpty() ? null : postings.get(0));
+			TLObject account = first == null ? null : Payments.account(first);
+			String payee = (String) payment.tValueByName(BankRecords.PAYEE);
+			String purpose = (String) payment.tValueByName(BankRecords.PURPOSE);
+			// As the page of the account shows it: what was spent is negative.
+			return new OpenItem(this, payment, payee == null ? purpose : payee, payee == null ? null : purpose,
+				Long.valueOf(-Payments.open(payment)), account, (Date) payment.tValueByName(Payments.DATE), null);
+		}
+	},
+
+	/** A line of a document of a bank that may be one of several payments that are there. */
+	UNDECIDED_LINE("undecidedLine", I18NConstants.OPEN_UNDECIDED_LINE) {
+		@Override
+		List<TLObject> find() {
+			return BankRecords.inState("undecided");
+		}
+
+		@Override
+		List<TLObject> ofArea(PreloadContext context, List<TLObject> found, TLObject area) {
+			return found.stream().filter(part -> isSettled(part.tContainer(), area))
+				.flatMap(part -> Payments.objects(part.tValueByName(BankRecords.UNDECIDED_LINES)).stream()).toList();
+		}
+
+		@Override
+		OpenItem describe(TLObject line) {
+			TLObject part = line.tContainer();
+			String payee = (String) line.tValueByName("counterparty");
+			String purpose = (String) line.tValueByName(BankRecords.PURPOSE);
+			return new OpenItem(this, line, payee == null ? purpose : payee, payee == null ? null : purpose,
+				Long.valueOf(Cents.of(((Number) line.tValueByName(Payments.AMOUNT)).doubleValue())),
+				(TLObject) part.tValueByName(Payments.ACCOUNT), (Date) line.tValueByName(Payments.DATE), part.tContainer());
+		}
+	},
+
+	/** A statement or an export of an account that contradicts itself or cannot be read any more, so that it is not booked. */
+	FAILED_DOCUMENT("failedDocument", I18NConstants.OPEN_FAILED_DOCUMENT) {
+		@Override
+		List<TLObject> find() {
+			return BankRecords.inState("failed");
+		}
+
+		@Override
+		List<TLObject> ofArea(PreloadContext context, List<TLObject> found, TLObject area) {
+			return found.stream().filter(BankRecords::isOfAccount).map(TLObject::tContainer).filter(document -> isSettled(document, area)).toList();
+		}
+
+		@Override
+		OpenItem describe(TLObject document) {
+			TLObject part = BankRecords.part(document);
+			return ofDocument(this, document, BankProblems.text((String) part.tValueByName("problem")), (TLObject) part.tValueByName(Payments.ACCOUNT));
+		}
+	},
+
+	/** A document that seems to be one of a bank, but that no parser can read. */
+	NO_PARSER("noParser", I18NConstants.OPEN_NO_PARSER) {
+		@Override
+		List<TLObject> find() {
+			return ParserNeed.missing();
+		}
+
+		@Override
+		List<TLObject> ofArea(PreloadContext context, List<TLObject> found, TLObject area) {
+			return found.stream().filter(document -> isSettled(document, area)).filter(ParserNeed::isNeeded).toList();
+		}
+
+		@Override
+		OpenItem describe(TLObject document) {
+			return ofDocument(this, document, null, null);
+		}
+	};
+
+	private final String _scriptName;
+
+	private final ResKey _label;
+
+	OpenItemKind(String scriptName, ResKey label) {
+		_scriptName = scriptName;
+		_label = label;
+	}
+
+	/** How scripts and views call the kind. */
+	String scriptName() {
+		return _scriptName;
+	}
+
+	/** The kind scripts call by this name, <code>null</code> if there is none. */
+	static OpenItemKind named(String scriptName) {
+		return Stream.of(values()).filter(kind -> kind.scriptName().equals(scriptName)).findFirst().orElse(null);
+	}
+
+	/** What the list calls an item of this kind. */
+	ResKey label() {
+		return _label;
+	}
+
+	/** Where to look for items, in all areas, taken from an index. */
+	abstract List<TLObject> find();
+
+	/** The items of the area among what {@link #find()} has found. */
+	abstract List<TLObject> ofArea(PreloadContext context, List<TLObject> found, TLObject area);
+
+	/** Loads at once what {@link #describe(TLObject)} asks for. A kind that has but a few items need not do that. */
+	void preload(PreloadContext context, List<TLObject> items) {
+		// Nothing by default.
+	}
+
+	/** What the list shows of an item. */
+	abstract OpenItem describe(TLObject item);
+
+	private static List<TLObject> inArea(PreloadContext context, Collection<TLObject> objects, TLObject area) {
+		List<TLObject> all = List.copyOf(objects);
+		MetaElementUtil.preloadAttribute(context, all, Payments.AREA);
+		return all.stream().filter(object -> object.tValueByName(Payments.AREA) == area).toList();
+	}
+
+	/** Whether the document belongs to the area and is not about to be read: the reading may settle everything. */
+	private static boolean isSettled(TLObject document, TLObject area) {
+		if (document == null || document.tValueByName(Payments.AREA) != area) {
+			return false;
+		}
+		Object state = document.tValueByName("filingState");
+		return state != filingState("pending") && state != filingState("reading");
+	}
+
+	private static Object filingState(String name) {
+		return TLModelUtil.resolveQualifiedName("scriniarius:FilingState#" + name);
+	}
+
+	private static OpenItem ofDocument(OpenItemKind kind, TLObject document, String details, TLObject account) {
+		Date date = (Date) document.tValueByName("documentDate");
+		return new OpenItem(kind, document, (String) document.tValueByName("name"), details, null, account,
+			date == null ? (Date) document.tValueByName("added") : date, document);
+	}
+
+}

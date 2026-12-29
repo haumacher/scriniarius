@@ -1,0 +1,44 @@
+---
+description: Open items - what Scriniarius cannot decide itself about payments and statements, assigning payments, a possible duplicate, a statement that is not booked, a document without a parser.
+order: 47
+---
+
+# Open items
+
+Here you find everything about [payments](doc:accounts) and [statements of a bank](doc:statements) that needs your answer. The number in the
+navigation says how much it is in the chosen area. The page appears as soon as the area has an account or an open item.
+
+Select an item on the left, and the answers are on the right. Afterwards, the next one is selected. On a phone, tap the item. If it is settled
+elsewhere, for example on the page of the dossier, it goes by itself. If there are items of different kinds, *Kind* above the list shows only
+one of them.
+
+## Payment without assignment
+
+It is not known yet what the payment is for. Press *Assign to an account* or [*Split*](doc:accounts#splitting-a-payment).
+
+After the first statement, there are many. Select several and assign them at once. Sort the list by *Who or what*, and the payments to the
+same payee are next to each other.
+
+## Possible duplicate
+
+A line of the statement may be a payment that is there already, and there are several it may be. The line is shown beside these payments.
+
+- *It is this one* at a payment: the line belongs to it and is not booked once more.
+- *None of these*: the line is booked as a new payment.
+
+Until then, the line is not booked, and the balance differs from the statement.
+
+## Statement not booked
+
+The amounts do not add up to the balance of the statement, or something else is wrong. The reason is at the top. Open the document and
+compare. If the file is incomplete, [replace](doc:documents) it. *Read again* reads the same file once more, which helps after an update of Scriniarius.
+
+A statement whose account does not exist yet is not here but in the [inbox](doc:filing).
+
+## No parser
+
+The document is a statement, a settlement of securities or a table in the format CSV, but Scriniarius does not know its form. It is filed
+like any other, only no payments are booked from it. *Needs no parser* settles the item. If the document is read again or its file is replaced,
+the item comes back.
+
+Documents that were read before this page existed are not here. Read one again if you want to have it here.

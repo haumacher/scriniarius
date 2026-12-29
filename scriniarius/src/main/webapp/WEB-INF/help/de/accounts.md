@@ -46,6 +46,7 @@ Sind [Auszüge der Bank](doc:statements) gebucht, stehen dort auch der Anfangssa
 ## Offene Zahlungen
 
 Eine Zahlung ist *Offen*, solange ein Teil von ihr nicht zugeordnet ist. Die Liste des Bankkontos kennzeichnet sie.
+Die offenen Zahlungen aller Konten eines Bereichs stehen unter [Offene Punkte](doc:open-items).
 
 Wählen Sie eine oder mehrere Zahlungen, drücken Sie *Konto zuordnen* und wählen Sie das Konto. Mit der Maus ziehen Sie sie stattdessen im
 Baum auf die Akte. *Zuordnung entfernen* macht sie wieder offen.
