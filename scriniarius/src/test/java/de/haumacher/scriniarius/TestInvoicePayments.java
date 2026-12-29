@@ -796,16 +796,19 @@ public class TestInvoicePayments extends BasicTestCase {
 		assertEquals(expected, payments());
 	}
 
-	/** Each payment: day, amount, accounts, its invoice, and by what the application has assigned it. */
+	/**
+	 * Each payment: day, amount, accounts, its invoice, and by what the application has assigned it. The day is read in the time zone of the application, in which it is stored: the accounts
+	 * of the test have the one of the computer.
+	 */
 	private static String payments() {
 		return ((List<?>) eval(root(), """
-			all(`scriniarius:Payment`).map(p -> {
+			zone -> all(`scriniarius:Payment`).map(p -> {
 			  assigned = $p.get(`scriniarius:Payment#postings`).filter(x -> $x.get(`scriniarius:Posting#assigned`) == true).map(x -> label($x.get(`scriniarius:Posting#account`)));
 			  because = $p.get(`scriniarius:Payment#assignedBecause`);
 			  invoice = $p.get(`scriniarius:Payment#invoice`);
-			  dateFormat("dd").format($p.get(`scriniarius:Payment#date`)) + " " + numberFormat("0.##").format(scriniariusPaymentTotal($p)) + ": "
+			  dateFormat("dd", $zone).format($p.get(`scriniarius:Payment#date`)) + " " + numberFormat("0.##").format(scriniariusPaymentTotal($p)) + ": "
 			    + if(scriniariusOpenAmount($p) != 0, "open", $assigned.join(", ")) + if($invoice == null, "", " for " + label($invoice)) + if($because == null, "", " (" + $because + ")");
-			}).toList()""")).stream().map(String::valueOf).sorted().collect(Collectors.joining("\n"));
+			}).toList()""", TimeZones.systemTimeZone())).stream().map(String::valueOf).sorted().collect(Collectors.joining("\n"));
 	}
 
 	private static double balance(String dossier) {
