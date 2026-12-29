@@ -60,7 +60,7 @@ final class MusterFiles {
 
 	static final List<String> FAMILY = List.of("Anna und Jonas Muster", "Musterweg 7", "00000 Musterstadt");
 
-	private static final String INVENTED = "Muster – frei erfundenes Dokument, keine echte Forderung";
+	static final String INVENTED = "Muster – frei erfundenes Dokument, keine echte Forderung";
 
 	private static final Company ROOFER = new Company("Dachdeckerei Musterziegel GmbH", "Dächer · Dachrinnen · Dämmung", "Firststraße 3",
 		"00000 Musterstadt", "DE03 9990 0009 0000 0004 00", new Color(0x9C, 0x3B, 0x1F));
@@ -100,6 +100,7 @@ final class MusterFiles {
 		accounts(result);
 		MusterStatements.add(result);
 		assignments(result);
+		MusterLetters.add(result);
 		return result;
 	}
 
@@ -166,7 +167,7 @@ final class MusterFiles {
 	}
 
 	/** Who writes an invoice. */
-	private record Company(String name, String trade, String street, String town, String iban, Color color) {
+	record Company(String name, String trade, String street, String town, String iban, Color color) {
 		// Values only.
 	}
 

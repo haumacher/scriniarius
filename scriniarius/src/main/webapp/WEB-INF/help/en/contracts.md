@@ -56,7 +56,9 @@ day, the payment is split over them by itself. If it names no number, all contra
 expects just this amount. A yearly contract counts only when its day is near.
 
 If the amount does not fit, the payment is among the [open items](doc:open-items#payment-for-several-contracts). It also waits there if you have
-entered only some of the contracts. Create the missing one, and the payment is split by itself.
+entered only some of the contracts. Create the missing one, and the payment is split by itself. If there is only one contract of this partner so
+far, the whole payment is booked there, and you are asked about the [other amount](doc:open-items#amount-differs-from-the-contract). Create the
+missing contract in this case, too.
 
 ## Another amount than usual
 

@@ -40,7 +40,8 @@ public class TestMusterHousehold extends BasicTestCase {
 
 	/** The phases in their order. A new one is added here. */
 	private static List<Phase> phases(MusterHousehold household) {
-		return List.of(new MusterAccounts(household), new MusterBankDocuments(household), new MusterAssignment(household));
+		return List.of(new MusterAccounts(household), new MusterBankDocuments(household), new MusterAssignment(household),
+			new MusterContracts(household));
 	}
 
 	@Override

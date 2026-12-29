@@ -57,7 +57,9 @@ erwarten, wird die Zahlung von selbst auf sie aufgeteilt. Nennt sie keine Nummer
 einzige, der genau diesen Betrag erwartet. Ein jährlicher Vertrag zählt nur, wenn sein Tag in der Nähe liegt.
 
 Passt der Betrag nicht, steht die Zahlung unter den [offenen Punkten](doc:open-items#zahlung-für-mehrere-verträge). Dort wartet sie auch, wenn Sie erst einen
-Teil der Verträge eingetragen haben. Legen Sie den fehlenden an, dann wird die Zahlung von selbst aufgeteilt.
+Teil der Verträge eingetragen haben. Legen Sie den fehlenden an, dann wird die Zahlung von selbst aufgeteilt. Gibt es
+erst einen einzigen Vertrag mit diesem Partner, steht die ganze Zahlung dort, und Sie werden nach dem
+[anderen Betrag](doc:open-items#betrag-weicht-vom-vertrag-ab) gefragt. Legen Sie auch dann den fehlenden Vertrag an.
 
 ## Ein anderer Betrag als sonst
 

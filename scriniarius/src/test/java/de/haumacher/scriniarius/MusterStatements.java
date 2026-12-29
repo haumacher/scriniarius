@@ -7,6 +7,7 @@ import java.awt.Color;
 import java.io.IOException;
 import java.nio.charset.Charset;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -16,7 +17,7 @@ import java.util.Map;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 
 /**
- * The bank documents of the invented Muster household, phases 2 and 3: what is on its accounts, and the statements and exports that
+ * The bank documents of the invented Muster household, phases 2 to 4: what is on its accounts, and the statements and exports that
  * state it.
  *
  * <p>
@@ -148,6 +149,110 @@ final class MusterStatements {
 		groceries("2025-05-23", -7930),
 		salary("2025-05-28", "Mai 2025"));
 
+	/* The purchase is settled two bank days after 30 May. Its document comes with phase 5. */
+	private static final Statement JUNE = MAY.next(LocalDate.of(2025, 6, 30),
+		loan("2025-06-02", "Juni 2025"),
+		line("2025-06-03", "Wertpapierkauf", "World ETF", "7 Anteile zu 140,00", -98000),
+		electricity("2025-06-05", "Juni 2025"),
+		groceries("2025-06-06", -7130),
+		insurance("2025-06-10", "WG 204, ZZ 333", -16000),
+		garage("2025-06-16", "Juni 2025"),
+		groceries("2025-06-20", -8395),
+		salary("2025-06-27", "Juni 2025"));
+
+	private static final Statement JULY = JUNE.next(LocalDate.of(2025, 7, 31),
+		loan("2025-07-01", "Juli 2025"),
+		groceries("2025-07-04", -6620),
+		electricity("2025-07-07", "Juli 2025"),
+		insurance("2025-07-10", "WG 204, ZZ 333", -16300),
+		garage("2025-07-15", "Juli 2025"),
+		groceries("2025-07-25", -9140),
+		salary("2025-07-30", "Juli 2025"));
+
+	private static final Statement AUGUST = JULY.next(LocalDate.of(2025, 8, 31),
+		loan("2025-08-01", "August 2025"),
+		electricity("2025-08-05", "August 2025"),
+		groceries("2025-08-08", -5875),
+		insurance("2025-08-11", "WG 204, ZZ 333", -16300),
+		garage("2025-08-15", "August 2025"),
+		groceries("2025-08-22", -7710),
+		salary("2025-08-28", "August 2025"));
+
+	/* The payment for the garage is missing, and comes in October. */
+	private static final Statement SEPTEMBER = AUGUST.next(LocalDate.of(2025, 9, 30),
+		loan("2025-09-01", "September 2025"),
+		electricity("2025-09-05", "September 2025"),
+		groceries("2025-09-05", -6985),
+		insurance("2025-09-10", "WG 204, ZZ 333", -16300),
+		groceries("2025-09-19", -8060),
+		salary("2025-09-29", "September 2025"));
+
+	private static final Statement OCTOBER = SEPTEMBER.next(LocalDate.of(2025, 10, 31),
+		loan("2025-10-01", "Oktober 2025"),
+		electricity("2025-10-06", "Oktober 2025"),
+		transfer("2025-10-07", "Garagenhof Musterring", "Miete Stellplatz 12, September 2025", -5500),
+		insurance("2025-10-10", "WG 204, ZZ 333", -16300),
+		groceries("2025-10-10", -7445),
+		garage("2025-10-15", "Oktober 2025"),
+		groceries("2025-10-24", -8620),
+		salary("2025-10-30", "Oktober 2025"));
+
+	private static final Statement NOVEMBER = OCTOBER.next(LocalDate.of(2025, 11, 30),
+		loan("2025-11-03", "November 2025"),
+		electricity("2025-11-05", "November 2025"),
+		groceries("2025-11-07", -6355),
+		insurance("2025-11-10", "WG 204, ZZ 333", -16300),
+		garage("2025-11-17", "November 2025"),
+		groceries("2025-11-21", -9280),
+		salary("2025-11-27", "November 2025"));
+
+	private static final Statement DECEMBER_2025 = NOVEMBER.next(LocalDate.of(2025, 12, 31),
+		loan("2025-12-01", "Dezember 2025"),
+		electricity("2025-12-05", "Dezember 2025"),
+		groceries("2025-12-05", -8815),
+		insurance("2025-12-10", "WG 204, ZZ 333", -16300),
+		garage("2025-12-15", "Dezember 2025"),
+		groceries("2025-12-19", -11240),
+		salary("2025-12-30", "Dezember 2025"));
+
+	private static final Statement JANUARY_2026 = DECEMBER_2025.next(LocalDate.of(2026, 1, 31),
+		loan("2026-01-02", "Januar 2026"),
+		electricity("2026-01-05", "Januar 2026"),
+		groceries("2026-01-09", -6790),
+		insurance("2026-01-12", "WG 204, ZZ 333, PH 118", -19000),
+		garage("2026-01-15", "Januar 2026"),
+		groceries("2026-01-23", -7935),
+		line("2026-01-26", "Lastschrift", "Stadtwerke Musterstadt", "Rechnung SW-2026-0417, Vertrag 4711", -6000),
+		salary("2026-01-29", "Januar 2026"));
+
+	private static final Statement FEBRUARY_2026 = JANUARY_2026.next(LocalDate.of(2026, 2, 28),
+		loan("2026-02-02", "Februar 2026"),
+		electricity("2026-02-05", "Februar 2026", -10200),
+		groceries("2026-02-06", -7260),
+		insurance("2026-02-10", "WG 204, ZZ 333", -16300),
+		garage("2026-02-16", "Februar 2026"),
+		groceries("2026-02-20", -8425),
+		salary("2026-02-26", "Februar 2026"));
+
+	private static final Statement MARCH_2026 = FEBRUARY_2026.next(LocalDate.of(2026, 3, 31),
+		loan("2026-03-02", "März 2026"),
+		electricity("2026-03-05", "März 2026", -10200),
+		groceries("2026-03-06", -6510),
+		insurance("2026-03-10", "WG 204, ZZ 333", -16300),
+		garage("2026-03-16", "März 2026"),
+		groceries("2026-03-20", -9045),
+		salary("2026-03-30", "März 2026"));
+
+	private static final Statement APRIL_2026 = MARCH_2026.next(LocalDate.of(2026, 4, 30),
+		loan("2026-04-01", "April 2026"),
+		line("2026-04-07", "Lastschrift", "Ökostrom Musterwind GmbH", "Vertrag 88120, Abschlag Strom April 2026", -9000),
+		groceries("2026-04-10", -7880),
+		insurance("2026-04-10", "WG 204, ZZ 333", -16300),
+		garage("2026-04-15", "April 2026"),
+		groceries("2026-04-24", -8155),
+		line("2026-04-28", "Gutschrift", "Stadtwerke Musterstadt", "Guthaben Rechnung SW-2026-0931, Vertrag 4711", 2400),
+		salary("2026-04-29", "April 2026"));
+
 	private static final Statement CLUB_JANUARY = new Statement(LocalDate.of(2025, 1, 1), LocalDate.of(2025, 1, 31), 50000, List.of(
 		line("2025-01-08", "Gutschrift", "Petra Beispiel", "Mitgliedsbeitrag 2025", 6000),
 		line("2025-01-15", "Lastschrift", "Sporthalle Musterstadt", "Hallenmiete Januar 2025", -8500),
@@ -161,7 +266,7 @@ final class MusterStatements {
 		// No instances.
 	}
 
-	/** Adds the documents of phase 2, and the statements of phase 3. */
+	/** Adds the documents of phase 2, and the statements of phases 3 and 4. */
 	static void add(Map<String, byte[]> files) {
 		files.put(FOLDER + "girokonto-2024-12.pdf", statement(FAMILY, DECEMBER, DECEMBER.closing()));
 		files.put(FOLDER + "girokonto-2025-01.pdf", statement(FAMILY, JANUARY, JANUARY.closing()));
@@ -174,6 +279,9 @@ final class MusterStatements {
 		files.put(FOLDER + "sparbank-2025-01.pdf", unknownStatement(SAVINGS, SAVINGS_JANUARY));
 		files.put("3-zuordnung/girokonto-2025-04.pdf", statement(FAMILY, APRIL, APRIL.closing()));
 		files.put("3-zuordnung/girokonto-2025-05.pdf", statement(FAMILY, MAY, MAY.closing()));
+		for (Statement statement : List.of(JUNE, JULY, AUGUST, SEPTEMBER, OCTOBER, NOVEMBER, DECEMBER_2025, JANUARY_2026, FEBRUARY_2026, MARCH_2026, APRIL_2026)) {
+			files.put("4-vertraege/girokonto-" + YearMonth.from(statement.to()) + ".pdf", statement(FAMILY, statement, statement.closing()));
+		}
 	}
 
 	private static Line line(String day, String kind, String payee, String purpose, long cents) {
@@ -189,7 +297,11 @@ final class MusterStatements {
 	}
 
 	private static Line electricity(String day, String month) {
-		return line(day, "Lastschrift", "Stadtwerke Musterstadt", "Vertrag 4711, Abschlag Strom " + month, -9500);
+		return electricity(day, month, -9500);
+	}
+
+	private static Line electricity(String day, String month, long cents) {
+		return line(day, "Lastschrift", "Stadtwerke Musterstadt", "Vertrag 4711, Abschlag Strom " + month, cents);
 	}
 
 	private static Line insurance(String day, String contracts, long cents) {

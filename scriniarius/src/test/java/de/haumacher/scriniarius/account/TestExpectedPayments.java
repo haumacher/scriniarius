@@ -203,9 +203,13 @@ public class TestExpectedPayments extends TestCase {
 		// Two months at once, and one in two halves.
 		assertDiffering("", MONTHLY, "2025-01-02 95, 2025-03-03 190");
 		assertDiffering("", MONTHLY, "2025-01-02 45, 2025-01-10 50");
-		// A fee, a double and more, and money that came back.
+		// A fee, and money that came back.
 		assertDiffering("", MONTHLY, "2025-01-02 95, 2025-02-03 5");
-		assertDiffering("", MONTHLY, "2025-01-02 95, 2025-02-03 300");
+		// Much more, on the day: a debit for another contract, too. It is an additional payment further away, or if the day is paid.
+		assertDiffering("02-02 95: p2 300", MONTHLY, "2025-01-02 95, 2025-02-03 300");
+		assertDiffering("", MONTHLY, "2025-01-02 95, 2025-02-12 300");
+		assertDiffering("", MONTHLY, "2025-01-02 95, 2025-01-27 5000");
+		assertDiffering("", MONTHLY, "2025-01-02 95, 2025-02-03 5000, 2025-02-05 95");
 		assertDiffering("", MONTHLY, "2025-01-02 95, 2025-01-04 -95");
 		// An additional payment when the day is paid.
 		assertDiffering("", MONTHLY, "2025-01-02 95, 2025-01-07 60");

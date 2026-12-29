@@ -79,10 +79,16 @@ final class MusterHousehold {
 	}
 
 	/** A row "| dossier | amount |" of the table at the end of <code>ablauf.md</code>. */
-	private static final Pattern BALANCE = Pattern.compile("^\\| (\\S+) \\| (-?[0-9.]+,[0-9]{2}) \\|$", Pattern.MULTILINE);
+	private static final Pattern BALANCE = Pattern.compile("^\\| ([^|]+) \\| (-?[0-9.]+,[0-9]{2}) \\|$", Pattern.MULTILINE);
 
 	/** A row "| kind of open items | number of the family | number of the club |" there. */
 	private static final Pattern NUMBER = Pattern.compile("^\\| ([^|]+) \\| ([0-9]+) \\| ([0-9]+) \\|$", Pattern.MULTILINE);
+
+	/** A row "| day | contract | amount |" of the expected payments there. */
+	private static final Pattern EXPECTED = Pattern.compile("^\\| ([0-9.]{10}) \\| ([^|]+) \\| ([0-9.]+,[0-9]{2}) \\|$", Pattern.MULTILINE);
+
+	/** Days on which the end is looked at. What is expected then depends on the statements, not on the day. */
+	private static final List<String> LATER = List.of("2026-05-01", "2036-12-31");
 
 	/** The member of the family who keeps the accounts, and is in the club, too. */
 	final Person _anna = FilingFixture.account("muster-anna");
@@ -247,6 +253,19 @@ final class MusterHousehold {
 		return ((Number) eval("d -> scriniariusAccountBalance($d.get(`scriniarius:Dossier#account`))", dossier(dossier))).doubleValue();
 	}
 
+	/**
+	 * What "Dates" shows of the contracts of the family: day, dossier, amount, and whether it is expected or did not come.
+	 *
+	 * @param today
+	 *        The day on which the page is opened.
+	 */
+	List<String> expectedPayments(String today) {
+		return ((List<?>) german("""
+			area -> today -> scriniariusExpectedPayments($area, dateFormat("yyyy-MM-dd").parse($today)).map(e -> dateFormat("dd.MM.yyyy").format($e["date"]) + " "
+			  + $e["dossier"].get(`scriniarius:Dossier#name`) + " " + numberFormat("#,##0.00").format($e["amount"]) + " " + $e["text"]).toList()""", _family, today))
+			.stream().map(String::valueOf).toList();
+	}
+
 	/** The open payments of the family. */
 	List<?> openPayments() {
 		return (List<?>) eval("area -> scriniariusOpenPayments($area).toList()", _family);
@@ -264,8 +283,8 @@ final class MusterHousehold {
 	}
 
 	/**
-	 * Compares the accounts of the family and the club, their open items and their inboxes with the tables at the end of the
-	 * steps. Without a table, nothing is open.
+	 * Compares the accounts of the family and the club, their open items, their inboxes and the expected payments with the
+	 * tables at the end of the steps. Without a table, nothing is open or expected.
 	 */
 	private void assertEnd(String folder) throws IOException {
 		String steps = steps(folder);
@@ -281,6 +300,12 @@ final class MusterHousehold {
 			actual.put((String) name, balance((String) name));
 		}
 		TestCase.assertEquals("The end of " + folder, written, actual);
+
+		String expected = EXPECTED.matcher(steps).results().map(match -> match.group(1) + " " + match.group(2) + " " + match.group(3) + " Zahlung erwartet")
+			.collect(Collectors.joining("\n"));
+		for (String day : LATER) {
+			TestCase.assertEquals("Dates at the end of " + folder + " on " + day, expected, String.join("\n", expectedPayments(day)));
+		}
 
 		Map<String, List<Integer>> open = new TreeMap<>();
 		Matcher number = NUMBER.matcher(steps);

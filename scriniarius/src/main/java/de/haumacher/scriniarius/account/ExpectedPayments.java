@@ -36,6 +36,9 @@ import de.haumacher.scriniarius.account.PaymentPlan.Due;
  * <li>A payment of another amount pays a day only if it is near, and neither less than half nor more than twice of what is
  * due: a new amount is like that, a fee is not. One that has an invoice does not: the invoice says why the amount is what it
  * is.</li>
+ * <li>More than twice of what is due pays a day only if it was paid about then, {@link #LARGE_DAYS_EARLY} days before to
+ * {@link #LARGE_DAYS_LATE} days after it: it is a debit that is for another contract, too. At any other time, it is an additional
+ * payment.</li>
  * </ol>
  * <p>
  * All other payments belong to no day, e.g. money that came back.
@@ -54,6 +57,12 @@ final class ExpectedPayments<P> {
 	static final int MAX_EARLY_DAYS = 45;
 
 	static final int MIN_LATE_MONTHS = 3;
+
+	/** How many days before its day much more than what is due may be paid for it. */
+	static final int LARGE_DAYS_EARLY = 3;
+
+	/** How many days after its day much more than what is due may be paid for it. */
+	static final int LARGE_DAYS_LATE = 7;
 
 	/** How many bank days after its day a payment is waited for. */
 	static final int LATE_BANK_DAYS = 5;
@@ -245,6 +254,8 @@ final class ExpectedPayments<P> {
 		paySeveral();
 		payTogether();
 		pair((due, payment) -> !payment.isInvoiced() && isSimilar(payment.cents(), due.cents()) && isNear(due, payment.day()));
+		pair((due, payment) -> !payment.isInvoiced() && payment.cents() > due.cents() * 2 && isNear(due, payment.day())
+			&& !payment.day().isBefore(due.day().minusDays(LARGE_DAYS_EARLY)) && !payment.day().isAfter(due.day().plusDays(LARGE_DAYS_LATE)));
 	}
 
 	/** Whether it may be the same with another amount: neither less than half nor more than twice. */
