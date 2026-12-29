@@ -33,8 +33,8 @@ Albert sees what you have access to, in all your areas, and nothing else. What y
 
 ## What Albert changes
 
-Albert can also change something for you, for example "Put these three invoices into the dossier Taxes / 2026". It shows you what
-it is about to do and waits for your consent, as long as the switch *Auto-approve* below the text is off.
+Albert can also change something for you, for example "Put these three invoices into the dossier Taxes / 2026" or
+"I paid this invoice in cash". It shows you what it is about to do and waits for your consent, as long as the switch *Auto-approve* below the text is off.
 
 ## Writing a letter
 

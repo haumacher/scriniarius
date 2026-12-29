@@ -5,10 +5,13 @@ package de.haumacher.scriniarius.account;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
 import java.util.Calendar;
 import java.util.Date;
 
 import com.top_logic.basic.time.CalendarUtil;
+import com.top_logic.util.Resources;
 
 /**
  * Days as the parsers state them, and as the model stores them: as the time the day begins.
@@ -26,6 +29,11 @@ final class Days {
 		}
 		Calendar calendar = CalendarUtil.createCalendar(date);
 		return LocalDate.of(calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH) + 1, calendar.get(Calendar.DAY_OF_MONTH));
+	}
+
+	/** The day as the user reads it. A format of {@link Date}s would write it in the time zone of the server, where it may be the day before. */
+	static String text(LocalDate day) {
+		return DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Resources.getInstance().getLocale()).format(day);
 	}
 
 	static Date stored(LocalDate day) {

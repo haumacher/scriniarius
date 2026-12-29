@@ -8,6 +8,7 @@ import static de.haumacher.scriniarius.FilingFixture.*;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.TimeZone;
 import java.util.stream.Collectors;
 
 import junit.framework.Test;
@@ -15,6 +16,7 @@ import junit.framework.Test;
 import test.com.top_logic.basic.BasicTestCase;
 
 import com.top_logic.basic.io.binary.BinaryData;
+import com.top_logic.basic.time.TimeZones;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.model.TLObject;
 
@@ -76,6 +78,19 @@ public class TestInvoicePayments extends BasicTestCase {
 			assertEquals(120.0, balance("Repairs"));
 			assertEquals("[]", names("scriniariusUnpaidInvoices($a).map(e -> $e['document'])"));
 		});
+	}
+
+	/** The day is the one of the payment, also on a server whose time zone is behind the one of the application. */
+	public void testDayInOtherTimeZone() {
+		invoice("Roof", 120, "Repairs");
+		pay(ROOF);
+		TimeZone before = TimeZone.getDefault();
+		TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"));
+		try {
+			assertState("Roof: paid 0 Paid on Jan 10, 2031");
+		} finally {
+			TimeZone.setDefault(before);
+		}
 	}
 
 	/** By the correspondent and the amount. */
@@ -203,6 +218,152 @@ public class TestInvoicePayments extends BasicTestCase {
 		pay(ROOF);
 		change(_anna, "i -> d -> scriniariusAssignTo($i, $d, [], [], false)", document("Roof"), dossier("Repairs"));
 		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
+	}
+
+	/** Case 3.10: from the account a withdrawal was assigned to, with the payment that says so afterwards. */
+	public void testCash() {
+		dossiers(_area, List.of("Cash"));
+		accountAt("Cash", null);
+		pay(line("08.01.", "Geldautomat Musterplatz", "Auszahlung mit Karte", "-200"));
+		change(_anna, "p -> d -> { scriniariusMovePayments([$p], $d, null); scriniariusLearnPayee($d, 'Geldautomat'); }", payment(), dossier("Cash"));
+		add(_anna, _area, statement("01.02.", "28.02.", "780", line("05.02.", "GELDAUTOMAT BEISPIELALLEE", "Auszahlung mit Karte", "-20")));
+		assertEquals(220.0, balance("Cash"));
+
+		invoice("Roof", 45, "Repairs");
+		assertEquals("[]", names("[scriniariusLastCashAccount(all(`scriniarius:Document`).filter(d -> $d.get(`scriniarius:Document#name`) == 'Roof').singleElement())].filter(d -> $d != null)"));
+		assertEquals("[Cash, Garden, Giro]", names("scriniariusCashChoices(all(`scriniarius:Document`).filter(d -> $d.get(`scriniarius:Document#name`) == 'Roof').singleElement())"));
+		cash("Roof", "Cash", null, "2031-01-20");
+		assertState("Roof: paid 0 Paid on Jan 20, 2031");
+		assertEquals(175.0, balance("Cash"));
+		assertEquals(45.0, balance("Repairs"));
+		assertOpen("");
+		// Suggested the next time.
+		invoice("Gutter", 30, "Garden");
+		assertSame(dossier("Cash"), eval(_anna, "i -> scriniariusLastCashAccount($i)", document("Gutter")));
+		assertEquals("Nothing is left to pay of the invoice: Paid on Jan 20, 2031",
+			english(_anna, "i -> d -> toString(scriniariusPayInCashRefusal($i, $d.get(`scriniarius:Dossier#account`)))", document("Roof"), dossier("Cash")));
+
+		// It is not for the invoice after all, and then it is.
+		change(_anna, "i -> all(`scriniarius:Payment`).filter(p -> $p.get(`scriniarius:Payment#invoice`) == $i).singleElement().set(`scriniarius:Payment#invoice`, null)", document("Roof"));
+		assertState("Roof: open 45 Open");
+		assertEquals(45.0, balance("Repairs"));
+		change(_anna, "i -> all(`scriniarius:Payment`).filter(p -> $p.get(`scriniarius:Payment#purpose`) == 'RE-2031-0117').singleElement().set(`scriniarius:Payment#invoice`, $i)", document("Roof"));
+		assertState("Roof: paid 0 Paid on Jan 20, 2031");
+		// Deleted, the cash is back.
+		change(_anna, "i -> all(`scriniarius:Payment`).filter(p -> $p.get(`scriniarius:Payment#invoice`) == $i).delete()", document("Roof"));
+		assertState("Roof: open 45 Open");
+		assertEquals(220.0, balance("Cash"));
+		assertEquals(0.0, balance("Repairs"));
+	}
+
+	/** The bank pays the invoice, too: with its number a person is asked, without it the payment is open like any other. */
+	public void testCashAndStatement() {
+		dossiers(_area, List.of("Cash"));
+		accountAt("Cash", null);
+		invoice("Roof", 120, "Repairs");
+		cash("Roof", "Cash", null, "2031-01-05");
+		pay(ROOF, line("12.01.", ROOFER, "Danke", "-120"));
+		assertPayments("05 120: Repairs for Roof\n10 120: open\n12 120: open");
+		assertOpen("payment Danke\npaymentDiffers The payment seems to be for this invoice, but the amount differs. · Rechnung RE-2031-0117");
+	}
+
+	/** A part, the discount, and what is refused. */
+	public void testCashAmounts() {
+		dossiers(_area, List.of("Cash"));
+		accountAt("Cash", null);
+		TLObject roof = invoice("Roof", 120, "Repairs");
+		cash("Roof", "Cash", Double.valueOf(80), "2031-01-05");
+		assertState("Roof: partlyPaid 40 Rest open: 40.00 EUR");
+		assertOpen("");
+		cash("Roof", "Cash", null, "2031-01-06");
+		assertState("Roof: paid 0 Paid on Jan 6, 2031");
+
+		TLObject gutter = invoice("Gutter", 100, "Garden");
+		change(_anna, "d -> { $d.set(`scriniarius:Document#discountPercent`, 2); $d.set(`scriniarius:Document#discountUntil`, dateFormat('yyyy-MM-dd').parse('2031-01-09')); }", gutter);
+		cash("Gutter", "Cash", Double.valueOf(98), "2031-01-09");
+		assertState("Gutter: paid 0 Paid on Jan 9, 2031");
+		assertEquals(218.0, -balance("Cash"));
+
+		TLObject last = invoice("Last", 10, "Garden");
+		// Its day is still to come.
+		assertEquals(Boolean.TRUE, eval(_anna, "i -> scriniariusCashDay($i) == $i.get(`scriniarius:Document#documentDate`)", last));
+		change(_anna, "i -> $i.set(`scriniarius:Document#documentDate`, dateFormat('yyyy-MM-dd').parse('2020-01-02'))", last);
+		assertEquals(Boolean.TRUE, eval(_anna, "i -> scriniariusCashDay($i) == today()", last));
+		assertEquals("The invoice is in the dossier of this account. Choose the one the cash comes from.", cashRefusal(last, "Garden"));
+		assertEquals("Choose the account the cash comes from.", english(_anna, "i -> toString(scriniariusPayInCashRefusal($i, null))", last));
+		change(_anna, "i -> $i.set(`scriniarius:Document#currency`, 'CHF')", last);
+		assertEquals("The account is kept in EUR, the invoice in CHF.", cashRefusal(last, "Cash"));
+		assertNull(eval(_anna, "i -> scriniariusLastCashAccount($i)", last));
+
+		TLObject club = area("Club", _anna);
+		dossiers(club, List.of("Fees"));
+		TLObject fees = invoice(club, "Fees", 10, "Fees");
+		assertEquals("The account belongs to another area.", cashRefusal(fees, "Cash"));
+		assertNull(eval(_anna, "i -> scriniariusLastCashAccount($i)", fees));
+		assertNull(eval(_ben, "i -> scriniariusLastCashAccount($i)", roof));
+	}
+
+	/** In the inbox, or without an account in its dossier: the payment waits as one of a statement does. */
+	public void testCashWaits() {
+		dossiers(_area, List.of("Cash"));
+		accountAt("Cash", null);
+		invoice("Roof", 120);
+		cash("Roof", "Cash", null, "2031-01-05");
+		assertState("Roof: paid 0 Paid on Jan 5, 2031");
+		assertPayments("05 120: open for Roof");
+		assertOpen("payment It is for the invoice \"Roof\". It is booked as soon as that is in a dossier with an account. · RE-2031-0117");
+		file("Roof", "Repairs", "Garden");
+		assertOpen("payment Garden or Repairs? · RE-2031-0117");
+		file("Roof", "Repairs");
+		assertPayments("05 120: Repairs for Roof");
+	}
+
+	/** Without a language model, the document waits forever. What a person enters counts all the same. */
+	public void testNotRead() {
+		bothOrders(() -> {
+			TLObject roof = invoice("Roof", 120, "Repairs");
+			change(_anna, "i -> $i.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`)", roof);
+		}, () -> pay(ROOF), () -> assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)"));
+	}
+
+	/** Several invoices filed in one commit find what is assigned already: the amounts are looked up at once. */
+	public void testChangedTogether() {
+		TLObject roof = invoice("Roof", 120);
+		TLObject gutter = invoice("Gutter", 130);
+		change(_anna, "a -> b -> [$a, $b].foreach(d -> $d.set(`scriniarius:Document#amount`, 1000))", roof, gutter);
+		pay(line("10.01.", ROOFER, "Danke", "-120"), line("11.01.", ROOFER, "Danke", "-130"));
+		change(_anna, "d -> all(`scriniarius:Payment`).foreach(p -> scriniariusMovePayments([$p], $d, null))", dossier("Repairs"));
+		change(_anna, "a -> b -> d -> { $a.set(`scriniarius:Document#amount`, 120); $b.set(`scriniarius:Document#amount`, 130); [$a, $b].foreach(i -> $i.add(`scriniarius:Document#dossiers`, $d)); }",
+			roof, gutter, dossier("Repairs"));
+		assertPayments("10 120: Repairs for Roof\n11 130: Repairs for Gutter");
+	}
+
+	/** Two invoices, one paid in cash and one by the bank, change together: out of their dossier and back, deleted and restored. */
+	public void testCashAndBankTogether() {
+		dossiers(_area, List.of("Cash"));
+		accountAt("Cash", null);
+		TLObject roof = invoice("Roof", 120, "Repairs");
+		TLObject gutter = invoice("Gutter", 130, "Repairs");
+		cash("Gutter", "Cash", null, "2031-01-05");
+		pay(ROOF);
+		String booked = "05 130: Repairs for Gutter\n10 120: Repairs for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)";
+		assertPayments(booked);
+
+		change(_anna, "a -> b -> [$a, $b].foreach(i -> $i.set(`scriniarius:Document#dossiers`, [].toSet()))", roof, gutter);
+		assertEquals(0.0, balance("Repairs"));
+		assertEquals(-130.0, balance("Cash"));
+		assertState("Gutter: paid 0 Paid on Jan 5, 2031");
+		change(_anna, "a -> b -> d -> [$a, $b].foreach(i -> $i.add(`scriniarius:Document#dossiers`, $d))", roof, gutter, dossier("Repairs"));
+		assertPayments(booked);
+		assertEquals(250.0, balance("Repairs"));
+
+		change(_anna, "a -> b -> [$a, $b].delete()", roof, gutter);
+		assertEquals(-130.0, balance("Cash"));
+		restore();
+		assertState("Roof: paid 0 Paid on Jan 10, 2031");
+		assertState("Gutter: paid 0 Paid on Jan 5, 2031");
+		assertEquals(250.0, balance("Repairs"));
+		assertOpen("");
 	}
 
 	/** An invoice in the inbox: booked as soon as it is filed. */
@@ -580,6 +741,15 @@ public class TestInvoicePayments extends BasicTestCase {
 		change(_anna, "p -> d -> scriniariusMovePayments([$p], $d, null)", payment(), dossier(dossier));
 	}
 
+	private void cash(String document, String from, Double amount, String day) {
+		change(_anna, "i -> d -> amount -> day -> scriniariusPayInCash($i, $d.get(`scriniarius:Dossier#account`), $amount, dateFormat('yyyy-MM-dd').parse($day))",
+			document(document), dossier(from), amount, day);
+	}
+
+	private String cashRefusal(TLObject invoice, String from) {
+		return (String) english(_anna, "i -> d -> toString(scriniariusPayInCashRefusal($i, $d.get(`scriniarius:Dossier#account`)))", invoice, dossier(from));
+	}
+
 	private void file(String document, String... dossiers) {
 		change(_anna, "d -> to -> $d.set(`scriniarius:Document#dossiers`, $to.toSet())", document(document), Arrays.stream(dossiers).map(TestInvoicePayments::dossier).toList());
 	}
@@ -652,7 +822,7 @@ public class TestInvoicePayments extends BasicTestCase {
 
 	/** The tests on the services of the filing. */
 	public static Test suite() {
-		return FilingFixture.suite(TestInvoicePayments.class);
+		return FilingFixture.suite(TestInvoicePayments.class, TimeZones.Module.INSTANCE);
 	}
 
 }

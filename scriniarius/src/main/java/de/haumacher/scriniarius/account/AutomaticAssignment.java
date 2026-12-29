@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 import com.top_logic.element.meta.MetaElementUtil;
 import com.top_logic.knowledge.service.CommitActions;
@@ -48,7 +49,8 @@ import com.top_logic.model.export.PreloadContext;
  * The cost: the marks of an area are read once for a commit. A new payment is compared with all of them, and after a change
  * of a mark every open payment of the area, never an assigned one. The open payments are compared with the invoices of
  * their time once for a commit. A changed invoice is compared with the open payments, and with those of its amount that are
- * assigned already.
+ * assigned already: these are looked up at once for all invoices the commit changes, since each query looks through the
+ * amounts of all postings.
  * </p>
  */
 final class AutomaticAssignment {
@@ -85,6 +87,9 @@ final class AutomaticAssignment {
 
 	/** The invoices that have looked for their payments. */
 	private final Set<TLObject> _looked = new HashSet<>();
+
+	/** The stored payments by what they have spent, for each amount that was looked up. */
+	private final Map<Long, List<TLObject>> _withTotal = new HashMap<>();
 
 	private AutomaticAssignment(TLObject area, CommitActions commit) {
 		_area = area;
@@ -299,7 +304,7 @@ final class AutomaticAssignment {
 		if (balance.isPaid() && !balance.marked()) {
 			return;
 		}
-		List<TLObject> assigned = BankRecords.withTotals(balance.settling()).stream()
+		List<TLObject> assigned = withTotals(balance.settling()).stream()
 			.filter(payment -> payment.tValueByName(Payments.AREA) == _area && payment.tValueByName(Payments.INVOICE) == null && !Payments.assigned(payment).isEmpty()
 				&& Payments.open(payment) == 0)
 			.toList();
@@ -311,6 +316,31 @@ final class AutomaticAssignment {
 				linkAssigned(payment, decision.candidates().get(0));
 			}
 		});
+	}
+
+	/** The payments that have spent one of the amounts. */
+	private List<TLObject> withTotals(List<Long> cents) {
+		if (!_withTotal.keySet().containsAll(cents)) {
+			Set<Long> wanted = new LinkedHashSet<>(cents);
+			if (_withTotal.isEmpty()) {
+				wanted.addAll(amountsOfChanged());
+			}
+			wanted.removeAll(_withTotal.keySet());
+			wanted.forEach(amount -> _withTotal.put(amount, new ArrayList<>()));
+			BankRecords.withTotals(wanted).forEach(payment -> _withTotal.get(Long.valueOf(Payments.total(payment))).add(payment));
+		}
+		return cents.stream().distinct().flatMap(amount -> _withTotal.get(amount).stream()
+			.filter(payment -> payment.tValid() && Payments.total(payment) == amount.longValue())).toList();
+	}
+
+	/** What the payments of all invoices the transaction has changed may have spent. */
+	private Set<Long> amountsOfChanged() {
+		List<TLObject> invoices = ChangedDocuments.of(_commit).stream().filter(document -> OpenInvoices.isInvoice(document, _area)).toList();
+		try (PreloadContext context = new PreloadContext()) {
+			OpenInvoices.preload(context, invoices);
+			OpenInvoices.preloadPayments(context, invoices);
+			return invoices.stream().flatMap(invoice -> OpenInvoices.balance(invoice).settling().stream()).collect(Collectors.toSet());
+		}
 	}
 
 	private void linkAssigned(TLObject payment, InvoiceMatching.Candidate<TLObject> candidate) {

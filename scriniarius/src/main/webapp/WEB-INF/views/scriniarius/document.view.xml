@@ -505,6 +505,34 @@
 						</generic-command>
 						<generic-command
 							clique="more"
+							image="css:bi bi-cash-coin"
+							inputs="document, paymentState, editing"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Paid in cash</en>
+								<de>Bar bezahlt</de>
+							</label>
+							<tooltip>
+								<en>Enter that this invoice was paid in cash</en>
+								<de>Eintragen, dass diese Rechnung bar bezahlt wurde</de>
+							</tooltip>
+							<executability>
+								<visible-if expr="$paymentState['state'] == 'open' or $paymentState['state'] == 'partlyPaid' or $paymentState['state'] == 'directDebit'"/>
+								<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), if($document == null or canWrite($document), null, #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de)))"/>
+							</executability>
+							<open-dialog
+								close-on-backdrop="false"
+								dialog-view="scriniarius/pay-in-cash.view.xml"
+							>
+								<bind
+									channel="document"
+									to="document"
+								/>
+							</open-dialog>
+						</generic-command>
+						<generic-command
+							clique="more"
 							image="css:bi bi-check2-circle"
 							inputs="document, paymentState, editing"
 							placement="TOOLBAR"

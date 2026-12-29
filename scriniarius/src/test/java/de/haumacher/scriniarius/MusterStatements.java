@@ -16,7 +16,7 @@ import java.util.Map;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 
 /**
- * The bank documents of the invented Muster household, phase 2: what is on its accounts, and the statements and exports that
+ * The bank documents of the invented Muster household, phases 2 and 3: what is on its accounts, and the statements and exports that
  * state it.
  *
  * <p>
@@ -116,10 +116,37 @@ final class MusterStatements {
 		groceries("2025-03-26", -9125),
 		salary("2025-03-28", "März 2025"));
 
-	private static final Statement APRIL = MARCH.next(LocalDate.of(2025, 4, 30),
+	/* The wrong one of phase 2. */
+	private static final Statement APRIL_DRAFT = MARCH.next(LocalDate.of(2025, 4, 30),
 		loan("2025-04-01", "April 2025"),
 		electricity("2025-04-07", "April 2025"),
 		salary("2025-04-29", "April 2025"));
+
+	private static final Statement APRIL = MARCH.next(LocalDate.of(2025, 4, 30),
+		loan("2025-04-01", "April 2025"),
+		groceries("2025-04-04", -7360),
+		electricity("2025-04-07", "April 2025"),
+		insurance("2025-04-10", "WG 204, ZZ 333", -16000),
+		transfer("2025-04-11", "Dachdeckerei Musterziegel GmbH", "Rechnung D-2025-044", -29750),
+		transfer("2025-04-14", "Heizungsbau Musterwarm GmbH", "Rechnung H-25-0188 abzüglich 2 % Skonto", -9800),
+		garage("2025-04-15", "April 2025"),
+		transfer("2025-04-16", "Vermessungsbüro Musterpunkt", "Rechnung V-2025-07", -59500),
+		transfer("2025-04-17", "Malerbetrieb Musterpinsel", "Rechnung M-2025-118, erste Rate", -6000),
+		transfer("2025-04-22", "Dachdeckerei Musterziegel GmbH", "Rechnung D-2025-052", -23800),
+		transfer("2025-04-24", "Elektro Musterstrom", "Elektroarbeiten im April", -8925),
+		groceries("2025-04-25", -8815),
+		salary("2025-04-29", "April 2025"));
+
+	private static final Statement MAY = APRIL.next(LocalDate.of(2025, 5, 31),
+		loan("2025-05-02", "Mai 2025"),
+		electricity("2025-05-05", "Mai 2025"),
+		groceries("2025-05-09", -6745),
+		insurance("2025-05-12", "WG 204, ZZ 333", -16000),
+		transfer("2025-05-13", "Dachdeckerei Musterziegel GmbH", "Anzahlung Dachrinne Nordseite", -15000),
+		garage("2025-05-15", "Mai 2025"),
+		transfer("2025-05-19", "Malerbetrieb Musterpinsel", "Rechnung M-2025-118, Rest", -4000),
+		groceries("2025-05-23", -7930),
+		salary("2025-05-28", "Mai 2025"));
 
 	private static final Statement CLUB_JANUARY = new Statement(LocalDate.of(2025, 1, 1), LocalDate.of(2025, 1, 31), 50000, List.of(
 		line("2025-01-08", "Gutschrift", "Petra Beispiel", "Mitgliedsbeitrag 2025", 6000),
@@ -134,21 +161,27 @@ final class MusterStatements {
 		// No instances.
 	}
 
-	/** Adds the documents of phase 2. */
+	/** Adds the documents of phase 2, and the statements of phase 3. */
 	static void add(Map<String, byte[]> files) {
 		files.put(FOLDER + "girokonto-2024-12.pdf", statement(FAMILY, DECEMBER, DECEMBER.closing()));
 		files.put(FOLDER + "girokonto-2025-01.pdf", statement(FAMILY, JANUARY, JANUARY.closing()));
 		files.put(FOLDER + "girokonto-2025-02.pdf", statement(FAMILY, FEBRUARY, FEBRUARY.closing()));
 		files.put(FOLDER + "girokonto-2025-03.pdf", statement(FAMILY, MARCH, MARCH.closing()));
-		files.put(FOLDER + "girokonto-2025-04-fehlerhaft.pdf", statement(FAMILY, APRIL, APRIL.closing() - ERROR));
+		files.put(FOLDER + "girokonto-2025-04-fehlerhaft.pdf", statement(FAMILY, APRIL_DRAFT, APRIL_DRAFT.closing() - ERROR));
 		files.put(FOLDER + "girokonto-umsaetze.csv", export(FAMILY, LocalDate.of(2025, 2, 14), JANUARY, FEBRUARY));
 		files.put(FOLDER + "vereinskonto-2025-01.pdf", statement(CLUB, CLUB_JANUARY, CLUB_JANUARY.closing()));
 		files.put(FOLDER + "sparbank-umsaetze.csv", unknownExport(SAVINGS_JANUARY));
 		files.put(FOLDER + "sparbank-2025-01.pdf", unknownStatement(SAVINGS, SAVINGS_JANUARY));
+		files.put("3-zuordnung/girokonto-2025-04.pdf", statement(FAMILY, APRIL, APRIL.closing()));
+		files.put("3-zuordnung/girokonto-2025-05.pdf", statement(FAMILY, MAY, MAY.closing()));
 	}
 
 	private static Line line(String day, String kind, String payee, String purpose, long cents) {
 		return new Line(LocalDate.parse(day), kind, payee, purpose, cents);
+	}
+
+	private static Line transfer(String day, String payee, String purpose, long cents) {
+		return line(day, "Überweisung", payee, purpose, cents);
 	}
 
 	private static Line loan(String day, String month) {

@@ -17,7 +17,7 @@ Setzen Sie beim Anlegen einer [Akte](doc:dossiers#eine-akte-anlegen) den Haken b
 *Mehr* den Befehl *Akte bearbeiten*, drücken *Bearbeiten*, setzen den Haken und drücken *Speichern*.
 
 - *Währung* ist ein Kürzel wie EUR. Eine Zahlung bleibt innerhalb einer Währung.
-- *Hat einen Saldo* ist für ein Bankkonto oder eine Kasse: das Geld, das Sie haben. Lassen Sie es bei einem Konto leer, das sammelt, was
+- *Hat einen Saldo* ist für ein Bankkonto: das Geld, das Sie haben. Lassen Sie es bei einem Konto leer, das sammelt, was
   etwas kostet, etwa „Reparaturen“.
 - *IBAN* ist die Ihres Bankkontos. An ihr finden die [Auszüge der Bank](doc:statements) ihr Konto.
 - *Inhaber* sind die Personen, denen das Konto gehört.
@@ -108,6 +108,22 @@ abgebucht*. Es folgt aus den Zahlungen.
 
 Steht die Zahlung nicht in Scriniarius, etwa weil jemand anderes bezahlt hat, wählen Sie im Menü *Mehr* des Dokuments *Als bezahlt markieren*.
 *Doch nicht bezahlt* nimmt das zurück, auch einen Rest, den Sie erlassen haben.
+
+## Bargeld
+
+Bargeld ist ein Konto wie jedes andere. Legen Sie eine Akte „Bargeld“ mit Konto an, ohne *Hat einen Saldo*. Ordnen Sie ihr die Abhebungen am
+Geldautomaten zu, auf Wunsch *immer*: Als Name genügt „Geldautomat“.
+
+Haben Sie eine Rechnung bar bezahlt, wählen Sie im Menü *Mehr* des Dokuments *Bar bezahlt*. *Datum* und *Betrag* sind ausgefüllt. *Vom Konto* ist das,
+von dem Sie zuletzt bar bezahlt haben. Beim ersten Mal wählen Sie es selbst oder legen es mit *Neues Konto dafür anlegen* gleich an.
+
+Die Zahlung wird vom Bargeld auf das Konto der Akte gebucht, in der die Rechnung liegt. Was auf „Bargeld“ übrig bleibt, haben Sie für etwas anderes
+ausgegeben oder noch im Portemonnaie.
+
+- **Weniger bezahlt:** Der Rest der Rechnung bleibt offen, es sei denn, es ist das Skonto und Sie waren rechtzeitig.
+- **Doch nicht bar bezahlt:** Löschen Sie die Zahlung. Der Betrag ist wieder auf „Bargeld“ und die Rechnung offen.
+- **Die Rechnung steht auch auf einem Auszug:** Nennt die Zahlung dort ihre Nummer, [werden Sie gefragt](doc:open-items#rechnung-zu-einer-zahlung).
+  War die Barzahlung ein Irrtum, löschen Sie sie.
 
 ## Eine Zahlung in weiteren Akten
 

@@ -3,20 +3,29 @@
  */
 package de.haumacher.scriniarius.account;
 
+import static com.top_logic.knowledge.search.ExpressionFactory.*;
+
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
+import com.top_logic.dob.attr.MOPrimitive;
 import com.top_logic.knowledge.objects.KnowledgeItem.State;
+import com.top_logic.knowledge.search.SetExpression;
 import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.model.TLClass;
 import com.top_logic.model.TLObject;
 import com.top_logic.model.TLReference;
 import com.top_logic.model.util.TLModelUtil;
 import com.top_logic.util.model.ModelService;
+
+import de.haumacher.scriniarius.filing.TypeQueries;
 
 /**
  * The rules of payments that the model keeps ({@link PaymentKeeper}, {@link AccountKeeper}).
@@ -106,6 +115,27 @@ final class Payments {
 	/** All postings of an account. */
 	static List<TLObject> ofAccount(TLObject account) {
 		return referers(account, part(POSTING_TYPE, ACCOUNT));
+	}
+
+	/**
+	 * The account without a balance and an IBAN that the last payment of an invoice came from, by the time it was entered.
+	 *
+	 * <p>
+	 * The database selects, for one of these accounts of the area after the other, the lines that have spent something. An
+	 * account that says what payments are for has few of them.
+	 * </p>
+	 */
+	static Optional<TLObject> lastSpending(TLObject area, Object currency) {
+		SetExpression postings = TypeQueries.allOfType(type(POSTING_TYPE));
+		return objects(area.tReferers(accountArea())).stream()
+			.filter(account -> !Boolean.TRUE.equals(account.tValueByName("hasBalance")) && account.tValueByName("iban") == null
+				&& Objects.equals(account.tValueByName("currency"), currency))
+			.flatMap(account -> PersistencyLayer.getKnowledgeBase().search(queryResolved(filter(
+				intersection(postings, TypeQueries.sources(part(POSTING_TYPE, ACCOUNT), account)),
+				lt(flex(MOPrimitive.DOUBLE, AMOUNT), literal(Double.valueOf(0)))), TLObject.class)).stream())
+			.filter(posting -> posting.tValid() && !isAssigned(posting) && posting.tContainer() != null && posting.tContainer().tValueByName(INVOICE) != null)
+			.max(Comparator.comparingLong((TLObject posting) -> posting.tHandle().getCreateCommitNumber()).thenComparing(TLObject::tIdLocal))
+			.map(Payments::account);
 	}
 
 	/** The payments of an invoice, in its area. */

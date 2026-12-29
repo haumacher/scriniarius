@@ -15,6 +15,18 @@
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"
 >
 	<services>
+		<config service-class="com.top_logic.basic.module.ModuleSystem">
+			<instance>
+				<modules>
+					<module key="de.haumacher.scriniarius.account.ChangedDocuments$Module" value="true"/>
+				</modules>
+			</instance>
+		</config>
+
+		<config service-class="de.haumacher.scriniarius.account.ChangedDocuments">
+			<instance class="de.haumacher.scriniarius.account.ChangedDocuments"/>
+		</config>
+
 		<config service-class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
 			<instance class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
 				<scripts>
@@ -341,6 +353,165 @@
   $document.set(`scriniarius:Document#markedPaid`, if($paid == true, true, null));
   if($paid != true, $document.set(`scriniarius:Document#waived`, null));
   $document;
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusCashChoices">
+						<label>
+							<en>Accounts an invoice can be paid from in cash</en>
+							<de>Konten, von denen sich eine Rechnung bar bezahlen lässt</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The dossiers of the area of an invoice whose account has its currency, without those the invoice is in. Which of them is the cash, only a person knows. <code>scriniariusLastCashAccount</code> tells which one was used last.</p>]]></en>
+							<de><![CDATA[<p>Die Akten im Bereich einer Rechnung, deren Konto ihre Währung hat, ohne die, in denen die Rechnung liegt. Welche davon die Kasse ist, weiß nur eine Person. <code>scriniariusLastCashAccount</code> nennt die zuletzt benutzte.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The invoice.</en>
+									<de>Die Rechnung.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  currency = if($document.get(`scriniarius:Document#currency`) == null, "EUR", $document.get(`scriniarius:Document#currency`));
+  own = $document.get(`scriniarius:Document#dossiers`).map(d -> $d.get(`scriniarius:Dossier#account`)).filter(a -> $a != null);
+  scriniariusAccountDossiers($document.get(`scriniarius:Document#area`), $own)
+    .filter(d -> $d.get(`scriniarius:Dossier#account`).get(`scriniarius:Account#currency`) == $currency);
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusPayInCashRefusal">
+						<label>
+							<en>Why an invoice cannot be paid in cash</en>
+							<de>Warum sich eine Rechnung nicht bar bezahlen lässt</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The reason why <code>scriniariusPayInCash</code> is not possible, or nothing. Nothing is changed.</p>]]></en>
+							<de><![CDATA[<p>Der Grund, warum <code>scriniariusPayInCash</code> nicht möglich ist, oder nichts. Es ändert nichts.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The invoice.</en>
+									<de>Die Rechnung.</de>
+								</description>
+							</parameter>
+							<parameter name="from"
+								type="scriniarius:Account"
+							>
+								<description>
+									<en>The account the cash is kept on.</en>
+									<de>Das Konto, auf dem das Bargeld geführt wird.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  state = scriniariusInvoiceState($document);
+  switch {
+    !canWrite($document): #('You may not change the invoice.'@en, 'Sie dürfen die Rechnung nicht ändern.'@de);
+    $state == null: #('The document has no amount somebody has to pay.'@en, 'Das Dokument hat keinen Betrag, den jemand zahlen muss.'@de);
+    $state["rest"] <= 0: #('Nothing is left to pay of the invoice: {0}'@en, 'An der Rechnung ist nichts mehr zu zahlen: {0}'@de).fill($state["text"]);
+    $from == null: #('Choose the account the cash comes from.'@en, 'Wählen Sie das Konto, von dem das Bargeld kommt.'@de);
+    $from.container().get(`scriniarius:Dossier#area`) != $document.get(`scriniarius:Document#area`): #('The account belongs to another area.'@en, 'Das Konto gehört zu einem anderen Bereich.'@de);
+    $from.get(`scriniarius:Account#currency`) != $state["currency"]: #('The account is kept in {0}, the invoice in {1}.'@en, 'Das Konto wird in {0} geführt, die Rechnung lautet auf {1}.'@de).fill($from.get(`scriniarius:Account#currency`), $state["currency"]);
+    $document.get(`scriniarius:Document#dossiers`).containsElement($from.container()): #('The invoice is in the dossier of this account. Choose the one the cash comes from.'@en, 'Die Rechnung liegt in der Akte dieses Kontos. Wählen Sie das, von dem das Bargeld kommt.'@de);
+    default: null;
+  };
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusCashDay">
+						<label>
+							<en>Day of a payment in cash</en>
+							<de>Tag einer Barzahlung</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The day to suggest for paying an invoice in cash: today, but not before the invoice.</p>]]></en>
+							<de><![CDATA[<p>Der Tag, der für die Barzahlung einer Rechnung vorzuschlagen ist: heute, aber nicht vor der Rechnung.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The invoice.</en>
+									<de>Die Rechnung.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  written = $document.get(`scriniarius:Document#documentDate`);
+  if($written != null && $written > today(), $written, today());
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusPayInCash">
+						<label>
+							<en>Pay an invoice in cash</en>
+							<de>Rechnung bar bezahlen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Enters a payment by hand that pays an invoice from the account the cash is kept on. It is booked on the account of the dossier the invoice is in. If there is none, or several, it stays open with its invoice. Less than the invoice leaves a rest, unless it is the discount in time. The answer is the payment.</p>]]></en>
+							<de><![CDATA[<p>Trägt eine Zahlung von Hand ein, die eine Rechnung von dem Konto bezahlt, auf dem das Bargeld geführt wird. Gebucht wird sie auf das Konto der Akte, in der die Rechnung liegt. Gibt es keines oder mehrere, bleibt sie mit ihrer Rechnung offen. Weniger als die Rechnung lässt einen Rest, außer wenn es das Skonto in der Frist ist. Die Antwort ist die Zahlung.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The invoice.</en>
+									<de>Die Rechnung.</de>
+								</description>
+							</parameter>
+							<parameter name="from"
+								mandatory="true"
+								type="scriniarius:Account"
+							>
+								<description>
+									<en>The account the cash is kept on.</en>
+									<de>Das Konto, auf dem das Bargeld geführt wird.</de>
+								</description>
+							</parameter>
+							<parameter name="amount"
+								type="tl.core:Double"
+							>
+								<description>
+									<en>The amount. Without it, what is left of the invoice.</en>
+									<de>Der Betrag. Ohne Angabe das, was an der Rechnung noch offen ist.</de>
+								</description>
+							</parameter>
+							<parameter name="date"
+								type="tl.core:Date"
+							>
+								<description>
+									<en>The day. Without it, today, but not before the invoice.</en>
+									<de>Der Tag. Ohne Angabe heute, aber nicht vor der Rechnung.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  refusal = scriniariusPayInCashRefusal($document, $from);
+  if($refusal != null, throw($refusal));
+  paid = if($amount == null, scriniariusInvoiceState($document)["rest"], $amount);
+  if($paid <= 0, throw(#('Enter an amount above zero.'@en, 'Geben Sie einen Betrag über null ein.'@de)));
+  sender = $document.get(`scriniarius:Document#correspondent`);
+  number = $document.get(`scriniarius:Document#invoiceNumber`);
+  scriniariusAddPayment(
+    from: $from,
+    amount: $paid,
+    date: if($date == null, scriniariusCashDay($document), $date),
+    payee: if($sender == null, null, $sender.get(`scriniarius:Correspondent#name`)),
+    purpose: if($number == null, label($document), $number),
+    invoice: $document);
 }]]></implementation>
 					</configured-script>
 

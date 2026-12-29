@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The dialog entering that the unpaid invoice in the "document" channel was paid in cash.
+
+	Cash is an account like any other. Suggested is the one used last for this in the area. As long as there is none, a person
+	chooses it, or has a dossier with an account created for it.
+-->
+<view help="accounts">
+	<channels>
+		<channel name="document"/>
+		<channel name="dossier"
+			init="scriniariusLastCashAccount($document)"
+			inputs="document"
+		/>
+		<channel name="create"
+			init="false"
+		/>
+		<channel name="name"
+			init="toString(#('Cash'@en, 'Bargeld'@de))"
+		/>
+		<channel name="date"
+			init="scriniariusCashDay($document)"
+			inputs="document"
+		/>
+		<channel name="amount"
+			init="scriniariusInvoiceState($document)['rest']"
+			inputs="document"
+		/>
+		<derived-channel name="problem"
+			inputs="document, dossier, create, name, date, amount"
+		>
+			<expr><![CDATA[switch {
+  $create == true && ($name == null || $name.trim() == ""): #('Enter the name of the new dossier.'@en, 'Geben Sie den Namen der neuen Akte ein.'@de);
+  $create != true && scriniariusPayInCashRefusal($document, if($dossier == null, null, $dossier.get(`scriniarius:Dossier#account`))) != null: scriniariusPayInCashRefusal($document, if($dossier == null, null, $dossier.get(`scriniarius:Dossier#account`)));
+  $date == null: #('Enter the date.'@en, 'Geben Sie das Datum ein.'@de);
+  $amount != null && $amount <= 0: #('Enter an amount above zero.'@en, 'Geben Sie einen Betrag über null ein.'@de);
+  default: scriniariusAmountProblem($amount);
+}]]></expr>
+		</derived-channel>
+	</channels>
+	<window width="480px">
+		<title>
+			<en>Paid in cash</en>
+			<de>Bar bezahlt</de>
+		</title>
+		<inset>
+			<stack gap="default">
+				<visible-if
+					expr="$create != true"
+					input="create"
+				>
+					<fields max-columns="1">
+						<value-input
+							mandatory="true"
+							type="scriniarius:Dossier"
+							value="dossier"
+						>
+							<label>
+								<en>From account</en>
+								<de>Vom Konto</de>
+							</label>
+							<inputs>
+								<input channel="document"/>
+							</inputs>
+							<options>scriniariusCashChoices($document)</options>
+						</value-input>
+					</fields>
+				</visible-if>
+				<fields max-columns="1">
+					<value-input
+						type="tl.core:Boolean"
+						value="create"
+					>
+						<label>
+							<en>Create a new account for it</en>
+							<de>Neues Konto dafür anlegen</de>
+						</label>
+					</value-input>
+				</fields>
+				<visible-if
+					expr="$create == true"
+					input="create"
+				>
+					<fields max-columns="1">
+						<value-input
+							mandatory="true"
+							type="tl.core:String"
+							value="name"
+						>
+							<label>
+								<en>Name of the dossier</en>
+								<de>Name der Akte</de>
+							</label>
+						</value-input>
+					</fields>
+				</visible-if>
+				<fields max-columns="1">
+					<value-input
+						mandatory="true"
+						type="tl.core:Date"
+						value="date"
+					>
+						<label>
+							<en>Date</en>
+							<de>Datum</de>
+						</label>
+					</value-input>
+					<value-input
+						mandatory="true"
+						type="tl.core:Double"
+						value="amount"
+					>
+						<label>
+							<en>Amount</en>
+							<de>Betrag</de>
+						</label>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</value-input>
+				</fields>
+			</stack>
+		</inset>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
+				</action>
+			</button>
+			<button appearance="primary">
+				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+					image="css:bi bi-check-lg"
+					inputs="document, dossier, create, name, date, amount, problem"
+				>
+					<label>
+						<en>Enter</en>
+						<de>Eintragen</de>
+					</label>
+					<executability>
+						<disabled-if expr="$problem"/>
+					</executability>
+					<with-transaction>
+						<commitMessage>
+							<en>Entered that an invoice was paid in cash.</en>
+							<de>Barzahlung einer Rechnung eingetragen.</de>
+						</commitMessage>
+						<execute-script><function><![CDATA[{
+  from = if($create != true, $dossier.get(`scriniarius:Dossier#account`), {
+    cash = new(`scriniarius:Dossier`);
+    $cash.set(`scriniarius:Dossier#area`, $document.get(`scriniarius:Document#area`));
+    $cash.set(`scriniarius:Dossier#name`, $name.trim());
+    scriniariusAddAccount($cash, scriniariusInvoiceState($document)["currency"], false, [], null);
+  });
+  scriniariusPayInCash($document, $from, $amount, $date);
+}]]></function></execute-script>
+						<with-result>
+							<close-dialog/>
+						</with-result>
+					</with-transaction>
+				</action>
+			</button>
+		</actions>
+	</window>
+</view>

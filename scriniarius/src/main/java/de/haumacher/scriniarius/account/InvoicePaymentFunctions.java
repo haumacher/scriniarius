@@ -3,7 +3,6 @@
  */
 package de.haumacher.scriniarius.account;
 
-import java.text.DateFormat;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -59,7 +58,7 @@ public class InvoicePaymentFunctions extends TLScriptFunctions {
 	 * </p>
 	 *
 	 * <p>
-	 * There is no answer for a document nobody has to pay: one without an amount, a credit note, one that is not read yet or a
+	 * There is no answer for a document nobody has to pay: one without an amount, a credit note or a
 	 * duplicate, and one that names neither a due date, a number of the invoice nor how to pay.
 	 * </p>
 	 *
@@ -97,7 +96,7 @@ public class InvoicePaymentFunctions extends TLScriptFunctions {
 
 	/** <code>null</code> for a document nobody has to pay. */
 	private static State state(TLObject document) {
-		// While it is read again, it keeps its payments.
+		// A duplicate keeps the payments it has.
 		if (!OpenInvoices.isInvoice(document, (TLObject) document.tValueByName(Payments.AREA))
 			&& (!(document.tValueByName(OpenInvoices.AMOUNT) instanceof Number amount && amount.doubleValue() > 0) || Payments.ofInvoice(document).isEmpty())) {
 			return null;
@@ -108,7 +107,7 @@ public class InvoicePaymentFunctions extends TLScriptFunctions {
 			if (balance.over() > 0) {
 				return new State("overpaid", I18NConstants.INVOICE_OVERPAID__AMOUNT.fill(money(document, balance.over())), 0, day, balance);
 			}
-			return balance.isPaid() ? new State("paid", I18NConstants.INVOICE_PAID__DAY.fill(day(day)), 0, day, balance)
+			return balance.isPaid() ? new State("paid", I18NConstants.INVOICE_PAID__DAY.fill(Days.text(day)), 0, day, balance)
 				: new State("partlyPaid", I18NConstants.INVOICE_PARTLY_PAID__REST.fill(money(document, balance.rest())), balance.rest(), day, balance);
 		}
 		if (balance.marked()) {
@@ -125,10 +124,6 @@ public class InvoicePaymentFunctions extends TLScriptFunctions {
 
 	private static String money(TLObject document, long cents) {
 		return Resources.getInstance().getString(BankProblems.money(cents)) + " " + OpenInvoices.currency(document);
-	}
-
-	private static String day(LocalDate day) {
-		return DateFormat.getDateInstance(DateFormat.MEDIUM, Resources.getInstance().getLocale()).format(Days.stored(day));
 	}
 
 	/**
@@ -272,6 +267,29 @@ public class InvoicePaymentFunctions extends TLScriptFunctions {
 	@SideEffectFree
 	public static Double restAfterPayment(@Mandatory TLObject payment, @Mandatory TLObject invoice, @UsesSecurity boolean usesSecurity) {
 		return BankFunctions.isHidden(payment, usesSecurity) || BankFunctions.isHidden(invoice, usesSecurity) ? null : amount(left(payment, invoice));
+	}
+
+	/**
+	 * The dossier whose account has paid an invoice last that was not paid from a bank account: the one to suggest for paying
+	 * the next one in cash.
+	 *
+	 * <p>
+	 * It is taken from the payments. Nothing says of an account that it is the cash. There is no answer if there is no such
+	 * payment in the area of the invoice yet, in its currency.
+	 * </p>
+	 *
+	 * @param document
+	 *        The invoice to pay.
+	 */
+	@Label("Account that has paid an invoice in cash last")
+	@SideEffectFree
+	public static TLObject lastCashAccount(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		if (BankFunctions.isHidden(document, usesSecurity)) {
+			return null;
+		}
+		TLObject area = (TLObject) document.tValueByName(Payments.AREA);
+		return area == null ? null : Payments.lastSpending(area, OpenInvoices.currency(document))
+			.map(TLObject::tContainer).filter(dossier -> !BankFunctions.isHidden(dossier, usesSecurity)).orElse(null);
 	}
 
 	/**

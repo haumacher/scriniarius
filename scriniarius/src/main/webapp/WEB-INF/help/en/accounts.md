@@ -17,7 +17,7 @@ Tick *With account* when you create a [dossier](doc:dossiers#creating-a-dossier)
 *More*, press *Edit*, tick it and press *Save*.
 
 - *Currency* is a code such as EUR. A payment stays within one currency.
-- *Has a balance* is for a bank account or cash: the money you have. Leave it empty for an account that collects what something
+- *Has a balance* is for a bank account: the money you have. Leave it empty for an account that collects what something
   costs, such as "Repairs".
 - *IBAN* is the one of your bank account. The [statements of the bank](doc:statements) find their account by it.
 - *Holders* are the persons the account belongs to.
@@ -107,6 +107,22 @@ debited*. It follows from the payments.
 
 If the payment is not in Scriniarius, for example since somebody else has paid, choose *Mark as paid* in the menu *More* of the document.
 *Not paid after all* takes that back, and also a rest you have waived.
+
+## Cash
+
+Cash is an account like any other. Create a dossier "Cash" with an account, without *Has a balance*. Assign the withdrawals at the cash
+machine to it, with *always* if you like: a part of the name such as "cash machine" will do.
+
+If you have paid an invoice in cash, choose *Paid in cash* in the menu *More* of the document. *Date* and *Amount* are filled in. *From account* is the
+one you paid from in cash last. The first time, choose it yourself, or create it at once with *Create a new account for it*.
+
+The payment is booked from the cash to the account of the dossier the invoice is in. What is left on "Cash" you have spent on something else, or
+it is still in your purse.
+
+- **Paid less:** the rest of the invoice stays open, unless it is the discount and you were in time.
+- **Not paid in cash after all:** delete the payment. The amount is on "Cash" again, and the invoice is open.
+- **The invoice is on a statement, too:** if the payment there names its number, [you are asked](doc:open-items#invoice-of-a-payment). If the
+  cash payment was a mistake, delete it.
 
 ## A payment in further dossiers
 

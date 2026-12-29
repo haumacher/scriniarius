@@ -62,6 +62,24 @@ final class MusterFiles {
 
 	private static final String INVENTED = "Muster – frei erfundenes Dokument, keine echte Forderung";
 
+	private static final Company ROOFER = new Company("Dachdeckerei Musterziegel GmbH", "Dächer · Dachrinnen · Dämmung", "Firststraße 3",
+		"00000 Musterstadt", "DE03 9990 0009 0000 0004 00", new Color(0x9C, 0x3B, 0x1F));
+
+	private static final Company HEATING = new Company("Heizungsbau Musterwarm GmbH", "Heizung · Sanitär · Wartung", "Kesselgasse 12",
+		"00000 Musterstadt", "DE19 9990 0009 0000 0005 00", new Color(0x1F, 0x5C, 0x8A));
+
+	private static final Company PAINTER = new Company("Malerbetrieb Musterpinsel", "Innen · Außen · Tapeten", "Farbweg 8",
+		"00000 Musterstadt", "DE35 9990 0009 0000 0006 00", new Color(0x6A, 0x3D, 0x7C));
+
+	private static final Company SURVEYOR = new Company("Vermessungsbüro Musterpunkt", "Lagepläne · Absteckung · Gebäudeaufmaß", "Lotstraße 21",
+		"00000 Musterstadt", "DE51 9990 0009 0000 0007 00", new Color(0x3F, 0x5E, 0x3A));
+
+	private static final Company CHIMNEY_SWEEP = new Company("Schornsteinfeger Musterruß", "Messen · Kehren · Beraten", "Kaminweg 5",
+		"00000 Musterstadt", "DE67 9990 0009 0000 0008 00", new Color(0x33, 0x33, 0x33));
+
+	private static final Company ELECTRICIAN = new Company("Elektro Musterstrom", "Installation · Reparatur · Beleuchtung", "Drahtgasse 14",
+		"00000 Musterstadt", "DE83 9990 0009 0000 0009 00", new Color(0xB0, 0x7A, 0x12));
+
 	private MusterFiles() {
 		// No instances.
 	}
@@ -81,6 +99,7 @@ final class MusterFiles {
 		Map<String, byte[]> result = new TreeMap<>();
 		accounts(result);
 		MusterStatements.add(result);
+		assignments(result);
 		return result;
 	}
 
@@ -96,8 +115,7 @@ final class MusterFiles {
 				new Item("Gartenstuhl Buche", 1, 3000))));
 
 		files.put("1-konten/2024-10-08-Rechnung-Dachdecker.pdf", invoice(
-			new Company("Dachdeckerei Musterziegel GmbH", "Dächer · Dachrinnen · Dämmung", "Firststraße 3", "00000 Musterstadt",
-				"DE03 9990 0009 0000 0004 00", new Color(0x9C, 0x3B, 0x1F)),
+			ROOFER,
 			"D-2024-117", "K-2041", LocalDate.of(2024, 10, 8), 14,
 			"Reparatur nach Sturmschaden, Musterweg 7, ausgeführt am 1. Oktober 2024",
 			List.of(
@@ -106,14 +124,45 @@ final class MusterFiles {
 				new Item("Arbeitszeit Dachdecker, Stunden", 5, 5000))));
 
 		files.put("1-konten/2024-11-06-Rechnung-Heizung.pdf", invoice(
-			new Company("Heizungsbau Musterwarm GmbH", "Heizung · Sanitär · Wartung", "Kesselgasse 12", "00000 Musterstadt",
-				"DE19 9990 0009 0000 0005 00", new Color(0x1F, 0x5C, 0x8A)),
+			HEATING,
 			"H-24-0563", "10077", LocalDate.of(2024, 11, 6), 14,
 			"Jährliche Wartung der Gasheizung, Musterweg 7, ausgeführt am 4. November 2024",
 			List.of(
 				new Item("Wartung Gas-Brennwertgerät, pauschal", 1, 12900),
 				new Item("Dichtungssatz", 1, 2100),
 				new Item("Anfahrt", 1, 3000))));
+	}
+
+	/** Phase 3: the invoices whose payments are on the statements of March to May 2025. */
+	private static void assignments(Map<String, byte[]> files) {
+		String folder = "3-zuordnung/";
+		files.put(folder + "2025-03-04-Rechnung-D-2025-031.pdf", invoice(ROOFER, "D-2025-031", "K-2041", LocalDate.of(2025, 3, 4), 14,
+			"Dachfenster abgedichtet, Musterweg 7, ausgeführt am 27. Februar 2025",
+			List.of(new Item("Anfahrt", 1, 4500), new Item("Eindeckrahmen", 1, 9500), new Item("Arbeitszeit Dachdecker, Stunden", 3, 5000))));
+		files.put(folder + "2025-04-02-Rechnung-D-2025-044.pdf", invoice(ROOFER, "D-2025-044", "K-2041", LocalDate.of(2025, 4, 2), 14,
+			"First neu verklammert, Musterweg 7, ausgeführt am 28. März 2025",
+			List.of(new Item("Anfahrt", 1, 5000), new Item("Arbeitszeit Dachdecker, Stunden", 4, 5000))));
+		files.put(folder + "2025-04-14-Rechnung-D-2025-052.pdf", invoice(ROOFER, "D-2025-052", "K-2041", LocalDate.of(2025, 4, 14), 14,
+			"Fallrohr mit Anschluss für die Regentonne im Garten, ausgeführt am 9. April 2025",
+			List.of(new Item("Fallrohr mit Regensammler", 1, 10000), new Item("Arbeitszeit Dachdecker, Stunden", 2, 5000))));
+		files.put(folder + "2025-04-07-Rechnung-H-25-0188.pdf", invoice(HEATING, "H-25-0188", "10077", LocalDate.of(2025, 4, 7), 30,
+			new Terms(2, 10, true), "Thermostat im Bad getauscht, Musterweg 7, ausgeführt am 3. April 2025",
+			List.of(new Item("Heizkörperthermostat", 1, 3403), new Item("Anfahrt und Einbau, pauschal", 1, 5000))));
+		files.put(folder + "2025-04-10-Rechnung-M-2025-118.pdf", invoice(PAINTER, "M-2025-118", "318", LocalDate.of(2025, 4, 10), 14,
+			"Garagentor gestrichen, Musterweg 7, ausgeführt am 8. April 2025",
+			List.of(new Item("Lack und Grundierung", 1, 3403), new Item("Arbeitszeit, pauschal", 1, 5000))));
+		files.put(folder + "2025-04-09-Rechnung-V-2025-07.pdf", invoice(SURVEYOR, "V-2025-07", "MU-7", LocalDate.of(2025, 4, 9), 14,
+			"Aufmaß des Dachstuhls für die Reparatur, Musterweg 7, am 1. April 2025",
+			List.of(new Item("Aufmaß vor Ort, Stunden", 4, 8000), new Item("Plan im Maßstab 1:50", 1, 18000))));
+		files.put(folder + "2025-04-08-Rechnung-S-2025-90.pdf", invoice(CHIMNEY_SWEEP, "S-2025-90", "77", LocalDate.of(2025, 4, 8), 14,
+			new Terms(0, 0, false), "Abgasmessung an der Gasheizung, Musterweg 7, am 8. April 2025",
+			List.of(new Item("Messung und Bescheinigung", 1, 4500))));
+		files.put(folder + "2025-04-15-Rechnung-E-2025-310.pdf", invoice(ELECTRICIAN, "E-2025-310", "2207", LocalDate.of(2025, 4, 15), 14,
+			"Steckdose im Flur ersetzt, Musterweg 7, ausgeführt am 11. April 2025",
+			List.of(new Item("Kleinauftrag, pauschal", 1, 7500))));
+		files.put(folder + "2025-04-16-Rechnung-E-2025-311.pdf", invoice(ELECTRICIAN, "E-2025-311", "2207", LocalDate.of(2025, 4, 16), 14,
+			"Lampe im Keller angeschlossen, Musterweg 7, ausgeführt am 14. April 2025",
+			List.of(new Item("Kleinauftrag, pauschal", 1, 7500))));
 	}
 
 	/** Who writes an invoice. */
@@ -128,10 +177,20 @@ final class MusterFiles {
 		}
 	}
 
-	/** An invoice on one page: the prices are without the tax of 19 %, which is added. */
+	/** The discount in percent for who pays within some days, 0 for none, and whether the tax is added. */
+	private record Terms(int percent, int days, boolean tax) {
+		// Values only.
+	}
+
+	/** An invoice without a discount. */
 	private static byte[] invoice(Company from, String number, String customer, LocalDate date, int days, String subject, List<Item> items) {
+		return invoice(from, number, customer, date, days, new Terms(0, 0, true), subject, items);
+	}
+
+	/** An invoice on one page: the prices are without the tax of 19 %, which is added. */
+	private static byte[] invoice(Company from, String number, String customer, LocalDate date, int days, Terms terms, String subject, List<Item> items) {
 		long net = items.stream().mapToLong(Item::total).sum();
-		long tax = Math.round(net * 0.19);
+		long tax = terms.tax() ? Math.round(net * 0.19) : 0;
 		return file("Rechnung " + number, from.name(), date, PDRectangle.A4, sheet -> {
 			sheet.color(MARK);
 			sheet.right(BOLD, 40, 538, 735, "MUSTER");
@@ -178,17 +237,26 @@ final class MusterFiles {
 			}
 			sheet.line(57, y + 8, 538);
 			y -= 8;
-			sheet.text(PLAIN, 10, 340, y, "Summe netto");
-			sheet.right(PLAIN, 10, 538, y, money(net));
-			y -= 16;
-			sheet.text(PLAIN, 10, 340, y, "zzgl. 19 % USt.");
-			sheet.right(PLAIN, 10, 538, y, money(tax));
-			y -= 20;
+			if (terms.tax()) {
+				sheet.text(PLAIN, 10, 340, y, "Summe netto");
+				sheet.right(PLAIN, 10, 538, y, money(net));
+				y -= 16;
+				sheet.text(PLAIN, 10, 340, y, "zzgl. 19 % USt.");
+				sheet.right(PLAIN, 10, 538, y, money(tax));
+				y -= 20;
+			} else {
+				sheet.text(PLAIN, 8, 57, y, "Keine Umsatzsteuer nach § 19 UStG (Kleinunternehmer).");
+				y -= 4;
+			}
 			sheet.text(BOLD, 11, 340, y, "Rechnungsbetrag");
 			sheet.right(BOLD, 11, 538, y, money(net + tax) + " €");
 			sheet.line(340, y - 6, 538);
 
 			y -= 50;
+			if (terms.percent() > 0) {
+				sheet.text(PLAIN, 10, 57, y + 14, "Bei Zahlung bis zum " + day(date.plusDays(terms.days())) + " ziehen Sie " + terms.percent() + " % Skonto ab: "
+					+ money(Math.round((net + tax) * (100 - terms.percent()) / 100.0)) + " €.");
+			}
 			sheet.text(PLAIN, 10, 57, y, "Bitte überweisen Sie den Betrag ohne Abzug bis zum " + day(date.plusDays(days)) + ".");
 			sheet.text(PLAIN, 10, 57, y - 14, "Verwendungszweck: Rechnung " + number);
 			sheet.text(PLAIN, 10, 57, y - 40, "Vielen Dank für Ihren Auftrag.");

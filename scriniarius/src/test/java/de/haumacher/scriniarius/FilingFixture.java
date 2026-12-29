@@ -69,6 +69,7 @@ import com.top_logic.tool.boundsec.wrap.Group;
 import com.top_logic.util.TLContextManager;
 import com.top_logic.util.model.ModelService;
 
+import de.haumacher.scriniarius.account.ChangedDocuments;
 import de.haumacher.scriniarius.filing.ParserService;
 import de.haumacher.scriniarius.filing.ReadingService;
 import de.haumacher.scriniarius.filing.TextService;
@@ -125,6 +126,7 @@ final class FilingFixture {
 		Test services = PersonManagerSetup.createPersonManagerSetup(
 			ServiceTestSetup.createSetup(ServiceTestSetup.createSetup(tests, further),
 				ModelService.Module.INSTANCE,
+				ChangedDocuments.Module.INSTANCE,
 				AiToolAccessService.Module.INSTANCE,
 				AgentRuntimeService.Module.INSTANCE,
 				SearchIndexService.Module.INSTANCE,

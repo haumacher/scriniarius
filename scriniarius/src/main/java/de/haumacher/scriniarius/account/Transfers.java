@@ -3,7 +3,6 @@
  */
 package de.haumacher.scriniarius.account;
 
-import java.text.DateFormat;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -21,7 +20,6 @@ import com.top_logic.knowledge.service.CommitActions;
 import com.top_logic.knowledge.service.event.Modification;
 import com.top_logic.layout.provider.MetaLabelProvider;
 import com.top_logic.model.TLObject;
-import com.top_logic.util.Resources;
 import com.top_logic.util.error.TopLogicException;
 
 /**
@@ -249,7 +247,7 @@ final class Transfers {
 	private static String describe(TLObject posting) {
 		TLObject payment = posting.tContainer();
 		return "\"" + MetaLabelProvider.INSTANCE.getLabel(payment) + "\" ("
-			+ DateFormat.getDateInstance(DateFormat.MEDIUM, Resources.getInstance().getLocale()).format(payment.tValueByName(Payments.DATE)) + ")";
+			+ Days.text(Days.of(payment.tValueByName(Payments.DATE))) + ")";
 	}
 
 	private static TLObject origin(TLObject payment) {

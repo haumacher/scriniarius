@@ -32,8 +32,8 @@ Albert sieht, worauf Sie Zugriff haben, in allen Ihren Bereichen, und sonst nich
 
 ## Was Albert ändert
 
-Albert kann auch etwas für Sie ändern, zum Beispiel: „Lege diese drei Rechnungen in die Akte Steuern / 2026.“ Er zeigt Ihnen, was er
-tun will, und wartet auf Ihre Zustimmung, solange der Schalter *Automatisch freigeben* unter dem Text ausgeschaltet ist.
+Albert kann auch etwas für Sie ändern, zum Beispiel: „Lege diese drei Rechnungen in die Akte Steuern / 2026“ oder
+„Diese Rechnung habe ich bar bezahlt“. Er zeigt Ihnen, was er tun will, und wartet auf Ihre Zustimmung, solange der Schalter *Automatisch freigeben* unter dem Text ausgeschaltet ist.
 
 ## Einen Brief schreiben
 

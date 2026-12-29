@@ -24,6 +24,7 @@ import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.model.export.PreloadContext;
 import com.top_logic.model.TLClass;
 import com.top_logic.model.TLObject;
+import com.top_logic.model.TLStructuredType;
 import com.top_logic.model.util.TLModelUtil;
 
 import de.haumacher.scriniarius.account.InvoiceBalance.Discount;
@@ -133,14 +134,18 @@ final class OpenInvoices {
 		}
 	}
 
-	/** Whether the document asks for money, as far as that is known: one that is still to be read or a duplicate does not. */
+	static boolean isDocument(TLObject object) {
+		TLStructuredType type = object.tType();
+		return type != null && type.getName().equals("Document") && type.getModule().getName().equals("scriniarius");
+	}
+
+	/**
+	 * Whether the document asks for money, as far as that is known: a duplicate does not. One that waits for the reading does as
+	 * soon as somebody has entered its amount. Without a language model it waits forever.
+	 */
 	static boolean isInvoice(TLObject document, TLObject area) {
-		if (!document.tValid()) {
-			return false;
-		}
-		Object state = document.tValueByName(FILING_STATE);
-		return document.tValueByName(Payments.AREA) == area && document.tValueByName(AMOUNT) instanceof Number amount && amount.doubleValue() > 0
-			&& state != state("pending") && state != state("reading") && state != state("duplicate") && !isCreditNote(document);
+		return document.tValid() && document.tValueByName(Payments.AREA) == area && document.tValueByName(AMOUNT) instanceof Number amount
+			&& amount.doubleValue() > 0 && document.tValueByName(FILING_STATE) != state("duplicate") && !isCreditNote(document);
 	}
 
 	private static boolean isCreditNote(TLObject document) {
