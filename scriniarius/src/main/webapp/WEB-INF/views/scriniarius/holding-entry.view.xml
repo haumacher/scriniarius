@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!-- A security of a portfolio on a phone: its name, units and last price; at the right the value and its day. Red if a settlement is missing. -->
+<view>
+	<channels>
+		<channel name="security"/>
+		<!-- The securities of the page by their dossier, see portfolio.view.xml. -->
+		<channel name="index"/>
+		<derived-channel name="holding"
+			expr="$index[$security]"
+			inputs="index, security"
+		/>
+		<derived-channel name="wrong"
+			expr="$holding['missing'] == true"
+			inputs="holding"
+		/>
+		<derived-channel name="title"
+			expr="$security.get(`scriniarius:Dossier#name`)"
+			inputs="security"
+			observed-types="scriniarius:Dossier"
+		/>
+		<derived-channel name="details"
+			expr="if($holding == null, null, [#('{0} units'@en, '{0} Stück'@de).fill(numberFormat('#,##0.#####').format($holding['quantity'])).localize(), if($holding['price'] == null, null, #('at {0}'@en, 'zu {0}'@de).fill(scriniariusMoney($holding['price'])).localize()), if($holding['missing'] == true, #('Settlement missing'@en, 'Abrechnung fehlt'@de).localize(), null)].filter(text -> $text != null).join(' · '))"
+			inputs="holding"
+		/>
+		<derived-channel name="right"
+			expr="if($holding['value'] == null, null, scriniariusMoney($holding['value']))"
+			inputs="holding"
+		/>
+		<derived-channel name="below"
+			expr="if($holding['day'] == null, null, label($holding['day']))"
+			inputs="holding"
+		/>
+	</channels>
+	<inset inset-size="compact">
+		<stack
+			direction="row"
+			gap="default"
+			justify="space-between"
+		>
+			<stack gap="compact">
+				<switch input="wrong">
+					<case test="$wrong == true">
+						<text
+							input="title"
+							tone="error"
+						/>
+					</case>
+					<default>
+						<text input="title"/>
+					</default>
+				</switch>
+				<text
+					input="details"
+					tone="helper"
+				/>
+			</stack>
+			<stack
+				align="end"
+				gap="compact"
+			>
+				<text
+					input="right"
+					tone="secondary"
+					variant="label"
+				/>
+				<text
+					input="below"
+					tone="helper"
+				/>
+			</stack>
+		</stack>
+	</inset>
+</view>

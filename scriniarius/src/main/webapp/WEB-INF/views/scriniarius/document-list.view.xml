@@ -384,7 +384,7 @@
 					<de>Angeben, was dafür immer wieder zu zahlen ist, und sehen, welche Zahlungen erwartet werden</de>
 				</tooltip>
 				<executability>
-					<visible-if expr="$dossier != null and $dossier.get(`scriniarius:Dossier#contract`) == null"/>
+					<visible-if expr="$dossier != null and $dossier.get(`scriniarius:Dossier#contract`) == null and $dossier.get(`scriniarius:Dossier#portfolio`) == null and !scriniariusIsSecurity($dossier)"/>
 					<disabled-if expr="if($dossier.get(`scriniarius:Dossier#account`).get(`scriniarius:Account#iban`) == null, null, #('The dossier is a bank account. Create a dossier of its own for the contract.'@en, 'Die Akte ist ein Bankkonto. Legen Sie für den Vertrag eine eigene Akte an.'@de))"/>
 				</executability>
 				<execute-script function="$dossier.get(`scriniarius:Dossier#area`)">

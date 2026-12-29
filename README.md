@@ -38,6 +38,9 @@ a contract.
 - **Let the statements of your bank book themselves.** Payments come from account statements (PDF) and exports (CSV) of the banks it
   knows, each once, and a missing statement is pointed out. What needs a decision is listed in one place, with the answers beside it.
   Say once that payments to a shop always belong to an account, and the next ones are assigned by themselves.
+- **Know which securities you hold.** A portfolio is a dossier with the number of the bank, and each security a dossier below it. Settlements book
+  purchases, sales and income by themselves and find the debit on the bank account, whichever comes first. If a yearly statement shows other
+  units than are booked, the missing settlement is pointed out.
 - **Handle many at once.** Select several documents to assign them to a dossier, to tag, move, export or delete them, or to have them
   read again.
 - **Get a deleted document back.** Whoever has access to the area sees its deleted documents and restores them with

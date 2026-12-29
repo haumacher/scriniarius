@@ -79,6 +79,9 @@ final class Contracts {
 	/** Refuses a contract on the account of a bank, and one or an IBAN on that of the interest of a loan. */
 	static void checkAccount(TLObject dossier) {
 		TLObject account = Payments.accountOf(dossier);
+		if (contract(dossier) != null && (Portfolios.portfolio(dossier) != null || Portfolios.isSecurity(account))) {
+			throw new TopLogicException(I18NConstants.ERROR_CONTRACT_AND_PORTFOLIO__DOSSIER.fill(dossier));
+		}
 		if (contract(dossier) != null && account != null && account.tValueByName(BankRecords.IBAN) != null) {
 			throw new TopLogicException(I18NConstants.ERROR_CONTRACT_WITH_IBAN__DOSSIER.fill(dossier));
 		}

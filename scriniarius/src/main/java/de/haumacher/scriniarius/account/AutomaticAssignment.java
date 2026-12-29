@@ -592,6 +592,10 @@ final class AutomaticAssignment {
 	 *        What is for each dossier, in cents. All that is open together.
 	 */
 	private static boolean book(TLObject payment, Map<TLObject, Long> parts, String because, boolean byInvoice, CommitActions commit) {
+		if (parts.keySet().stream().anyMatch(dossier -> Portfolios.isSecurity(Payments.accountOf(dossier)))) {
+			// How many units it is for is not known.
+			return false;
+		}
 		List<TLObject> before = Payments.postings(payment);
 		List<TLObject> added = new ArrayList<>();
 		parts.forEach((dossier, cents) -> {
@@ -722,11 +726,13 @@ final class AutomaticAssignment {
 		}
 	}
 
+	/** Where the payment was assigned to before the running transaction, without what a settlement of a security has said: nobody decides about that. */
 	private static Set<TLObject> committedAccounts(TLObject payment) {
 		if (payment.tHandle().getState() == State.NEW) {
 			return Set.of();
 		}
-		return PersistencyLayer.getKnowledgeBase().withoutModifications(() -> new LinkedHashSet<>(Payments.assigned(payment).stream().map(Payments::account).toList()));
+		return PersistencyLayer.getKnowledgeBase().withoutModifications(
+			() -> new LinkedHashSet<>(Payments.assigned(payment).stream().filter(posting -> !Portfolios.isOfSecurity(posting)).map(Payments::account).toList()));
 	}
 
 }

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	A line of a security on a phone: what happened with how many units, the day and the price; at the right the money and the units after it. A
+	missing settlement is red.
+-->
+<view>
+	<channels>
+		<!-- A payment, or an AccountLine for a calculated line. -->
+		<channel name="payment"/>
+		<!-- The lines of the page by their row, see security.view.xml. -->
+		<channel name="index"/>
+		<derived-channel name="line"
+			expr="$index[$payment]['line']"
+			inputs="index, payment"
+		/>
+		<derived-channel name="wrong"
+			expr="$line['computed'] == 'missing'"
+			inputs="line"
+		/>
+		<derived-channel name="title"
+			expr="if($line == null, null, if($line['quantity'] == null, $line['what'], $line['what'] + ' ' + numberFormat('+#,##0.#####;-#,##0.#####').format($line['quantity'])))"
+			inputs="line"
+		/>
+		<derived-channel name="details"
+			expr="if($line == null, null, [label($line['date']), if($line['price'] == null, null, #('at {0}'@en, 'zu {0}'@de).fill(scriniariusMoney($line['price'])).localize()), if($line['cost'] == null, null, #('has cost {0}'@en, 'hat {0} gekostet'@de).fill(scriniariusMoney($line['cost'])).localize()), { state = $line['payment'].get(`scriniarius:Payment#state`); if($state == null or $state == `scriniarius:PaymentState#assigned`, null, label($state)); }].filter(text -> !$text.isEmpty()).join(' · '))"
+			inputs="line"
+			observed-types="scriniarius:Payment"
+		/>
+		<derived-channel name="right"
+			expr="if($line['amount'] == null, null, scriniariusMoney($line['amount']))"
+			inputs="line"
+		/>
+		<derived-channel name="below"
+			expr="if($line == null, null, #('{0} units'@en, '{0} Stück'@de).fill(numberFormat('#,##0.#####').format($line['after'])))"
+			inputs="line"
+		/>
+	</channels>
+	<inset inset-size="compact">
+		<stack
+			direction="row"
+			gap="default"
+			justify="space-between"
+		>
+			<stack gap="compact">
+				<switch input="wrong">
+					<case test="$wrong == true">
+						<text
+							input="title"
+							tone="error"
+						/>
+					</case>
+					<default>
+						<text input="title"/>
+					</default>
+				</switch>
+				<text
+					input="details"
+					tone="helper"
+				/>
+			</stack>
+			<stack
+				align="end"
+				gap="compact"
+			>
+				<text
+					input="right"
+					tone="secondary"
+					variant="label"
+				/>
+				<text
+					input="below"
+					tone="helper"
+				/>
+			</stack>
+		</stack>
+	</inset>
+</view>

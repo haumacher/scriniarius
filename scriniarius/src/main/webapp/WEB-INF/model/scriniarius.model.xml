@@ -357,6 +357,8 @@
 						<color role="success"/>
 					</annotations>
 				</classifier>
+				<!-- A settlement of the bank whose debit or credit has not been booked yet. There is nothing to be done about it. -->
+				<classifier name="waiting"/>
 			</enum>
 
 			<!-- How an invoice is paid, as it says itself. Only a transfer is something to do. -->
@@ -409,6 +411,12 @@
 				<classifier name="orderCancellation"/>
 			</enum>
 
+			<!-- How units come and go without a trade. A split leaves what they have cost, a transfer takes it along. -->
+			<enum name="HoldingChange">
+				<classifier name="split"/>
+				<classifier name="transfer"/>
+			</enum>
+
 			<!-- What has become of a document of a bank. -->
 			<enum name="BankDocumentState">
 				<!-- Its account is not known here. It is booked as soon as an account gets the IBAN it states. -->
@@ -437,6 +445,12 @@
 				</classifier>
 				<!-- It is recognized, but documents of its kind are not booked. -->
 				<classifier name="nothingToBook"/>
+				<!-- It states what a portfolio holds. That is recorded, and nothing is booked. -->
+				<classifier name="recorded">
+					<annotations>
+						<color role="success"/>
+					</annotations>
+				</classifier>
 			</enum>
 
 			<!-- Whether a parser is to be written for a document that seems to be one of a bank, but that none can read. -->
@@ -617,6 +631,18 @@
 						<annotations>
 							<change-handlers>
 								<handler class="de.haumacher.scriniarius.account.ContractKeeper"/>
+							</change-handlers>
+							<fulltext-relevant value="false"/>
+						</annotations>
+					</reference>
+					<!-- Makes the dossier a portfolio. -->
+					<reference name="portfolio"
+						composite="true"
+						type="Portfolio"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PortfolioKeeper"/>
 							</change-handlers>
 							<fulltext-relevant value="false"/>
 						</annotations>
@@ -1819,6 +1845,32 @@
 							</options>
 						</annotations>
 					</reference>
+					<!-- Makes the account one of a security: it counts units besides the money. Its dossier is below that of a portfolio. -->
+					<property name="isin"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.AccountKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.SecurityCheck"/>
+							</constraints>
+						</annotations>
+					</property>
+					<!-- The German number of a security. The ISIN or this one is enough. -->
+					<property name="wkn"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.AccountKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.SecurityCheck"/>
+							</constraints>
+						</annotations>
+					</property>
 				</attributes>
 			</class>
 
@@ -1958,6 +2010,88 @@
 							</constraints>
 							<options>
 								<options-by-expression function="self -> scriniariusInterestDossiers($self.container())"/>
+							</options>
+						</annotations>
+					</reference>
+				</attributes>
+			</class>
+
+			<!--
+				What makes a dossier a portfolio: the securities a bank keeps are the accounts of the dossiers below it. Its documents are found
+				by the number, see de.haumacher.scriniarius.account.SecurityImport.
+			-->
+			<class name="Portfolio">
+				<annotations>
+					<label>
+						<label-provider get-label="portfolio -> label($portfolio.container())"
+							without-security="true"
+						/>
+					</label>
+					<lifecycle-handlers>
+						<handler class="de.haumacher.scriniarius.account.PortfolioKeeper"/>
+					</lifecycle-handlers>
+					<main-properties properties="number,income,fees,taxes"/>
+				</annotations>
+				<attributes>
+					<!-- As the bank writes it. No other portfolio of the area has it. Without one, no document is booked by itself. -->
+					<property name="number"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PortfolioKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.PortfolioCheck"/>
+							</constraints>
+						</annotations>
+					</property>
+					<!-- Where dividends and other income are booked. Created with the first one if none is chosen. -->
+					<reference name="income"
+						type="Dossier"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PortfolioKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+								<constraint class="de.haumacher.scriniarius.account.PortfolioCheck"/>
+							</constraints>
+							<options>
+								<options-by-expression function="self -> { area = $self.container().get(`scriniarius:Dossier#area`); all(`scriniarius:Dossier`).filter(x -> $area == null || $x.get(`scriniarius:Dossier#area`) == $area).filter(x -> { account = $x.get(`scriniarius:Dossier#account`); $account == null || $account.get(`scriniarius:Account#iban`) == null &amp;&amp; $account.get(`scriniarius:Account#isin`) == null &amp;&amp; $account.get(`scriniarius:Account#wkn`) == null; }).sort((x -> $x.get(`scriniarius:Dossier#path`)).comparator()); }"/>
+							</options>
+						</annotations>
+					</reference>
+					<reference name="fees"
+						type="Dossier"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PortfolioKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+								<constraint class="de.haumacher.scriniarius.account.PortfolioCheck"/>
+							</constraints>
+							<options>
+								<options-by-expression function="self -> { area = $self.container().get(`scriniarius:Dossier#area`); all(`scriniarius:Dossier`).filter(x -> $area == null || $x.get(`scriniarius:Dossier#area`) == $area).filter(x -> { account = $x.get(`scriniarius:Dossier#account`); $account == null || $account.get(`scriniarius:Account#iban`) == null &amp;&amp; $account.get(`scriniarius:Account#isin`) == null &amp;&amp; $account.get(`scriniarius:Account#wkn`) == null; }).sort((x -> $x.get(`scriniarius:Dossier#path`)).comparator()); }"/>
+							</options>
+						</annotations>
+					</reference>
+					<reference name="taxes"
+						type="Dossier"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PortfolioKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+								<constraint class="de.haumacher.scriniarius.account.PortfolioCheck"/>
+							</constraints>
+							<options>
+								<options-by-expression function="self -> { area = $self.container().get(`scriniarius:Dossier#area`); all(`scriniarius:Dossier`).filter(x -> $area == null || $x.get(`scriniarius:Dossier#area`) == $area).filter(x -> { account = $x.get(`scriniarius:Dossier#account`); $account == null || $account.get(`scriniarius:Account#iban`) == null &amp;&amp; $account.get(`scriniarius:Account#isin`) == null &amp;&amp; $account.get(`scriniarius:Account#wkn`) == null; }).sort((x -> $x.get(`scriniarius:Dossier#path`)).comparator()); }"/>
 							</options>
 						</annotations>
 					</reference>
@@ -2398,6 +2532,62 @@
 							<fulltext-relevant value="false"/>
 						</annotations>
 					</reference>
+					<!-- The units of a security that came, or went if negative. Only a posting on a security has it, and each one has. -->
+					<property name="quantity"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.PostingCheck"/>
+							</constraints>
+							<format>
+								<decimal pattern="#,##0.######"/>
+							</format>
+						</annotations>
+					</property>
+					<!-- Of one unit, in EUR, as the bank states it. -->
+					<property name="price"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00####"/>
+							</format>
+						</annotations>
+					</property>
+					<property name="tradingVenue"
+						type="tl.core:String"
+					/>
+					<!-- The gain of a sale as the bank states it. It is not calculated with. -->
+					<property name="statedGain"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<!-- The security an income, a fee or a tax is for. -->
+					<reference name="security"
+						type="Account"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+							</constraints>
+						</annotations>
+					</reference>
+					<!-- Empty for a trade. -->
+					<reference name="movement"
+						type="HoldingChange"
+					/>
 				</attributes>
 			</class>
 
@@ -2571,6 +2761,99 @@
 						ordered="true"
 						type="UndecidedLine"
 					/>
+					<!-- The dossier of the portfolio it is about. -->
+					<reference name="portfolio"
+						type="Dossier"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+							</constraints>
+						</annotations>
+					</reference>
+					<!-- The IBAN of the account the money of a settlement goes through. -->
+					<property name="settlementAccount"
+						type="tl.core:String"
+					/>
+					<!-- What the portfolio holds, as the document states it. -->
+					<reference name="positions"
+						composite="true"
+						multiple="true"
+						ordered="true"
+						type="StatedPosition"
+					/>
+				</attributes>
+			</class>
+
+			<!-- What a document says about one security of a portfolio, on the day the document is of. A fixed point for the number of units. -->
+			<class name="StatedPosition">
+				<annotations>
+					<fulltext-relevant value="false"/>
+					<label>
+						<label-provider get-label="position -> $position.get(`scriniarius:StatedPosition#name`)"
+							without-security="true"
+						/>
+					</label>
+					<main-properties properties="name,quantity,price,value,cost"/>
+				</annotations>
+				<attributes>
+					<!-- The security, empty if the portfolio never had it. -->
+					<reference name="security"
+						type="Account"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+							</constraints>
+						</annotations>
+					</reference>
+					<property name="name"
+						type="tl.core:String"
+					/>
+					<property name="isin"
+						type="tl.core:String"
+					/>
+					<property name="wkn"
+						type="tl.core:String"
+					/>
+					<property name="quantity"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.######"/>
+							</format>
+						</annotations>
+					</property>
+					<!-- Of one unit, in EUR. -->
+					<property name="price"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00####"/>
+							</format>
+						</annotations>
+					</property>
+					<property name="value"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<!-- What the units have cost, if the document says so. -->
+					<property name="cost"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
 				</attributes>
 			</class>
 

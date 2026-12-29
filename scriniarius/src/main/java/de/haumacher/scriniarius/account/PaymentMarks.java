@@ -171,9 +171,12 @@ final class PaymentMarks {
 				contracts.stream().map(Contracts::partner)).filter(Objects::nonNull).distinct().toList();
 			MetaElementUtil.preloadAttribute(context, correspondents, "otherNames");
 			List<TLObject> accounts = dossiers.stream().map(Payments::accountOf).filter(Objects::nonNull).toList();
-			MetaElementUtil.preloadAttribute(context, accounts, BankRecords.IBAN);
+			for (String attribute : List.of(BankRecords.IBAN, Portfolios.ISIN, Portfolios.WKN)) {
+				MetaElementUtil.preloadAttribute(context, accounts, attribute);
+			}
 			for (TLObject dossier : dossiers) {
-				TLObject account = Payments.accountOf(dossier);
+				// What is booked on a security needs a number of units, so nothing is by a mark.
+				TLObject account = Portfolios.isSecurity(Payments.accountOf(dossier)) ? null : Payments.accountOf(dossier);
 				Mark contract = Contracts.contract(dossier) == null ? null : ofContract(area, Contracts.contract(dossier));
 				result.put(dossier, new Dossier(dossier, (TLObject) dossier.tValueByName(PARENT), account,
 					account == null ? null : IbanCheck.normalize(account.tValueByName(BankRecords.IBAN)), contract,

@@ -72,11 +72,11 @@ class Restoring {
 	/** What belongs to the archive of an area. */
 	private static final Set<String> RESTORABLE =
 		Set.of("scriniarius:Document", "scriniarius:DocumentNumber", "scriniarius:DocumentValue", "scriniarius:Dossier",
-			"scriniarius:Account", "scriniarius:Contract", "scriniarius:ContractStep", "scriniarius:ParserRequest", "scriniarius:Mark", "scriniarius:Correspondent", "scriniarius:Tag");
+			"scriniarius:Account", "scriniarius:Contract", "scriniarius:ContractStep", "scriniarius:Portfolio", "scriniarius:ParserRequest", "scriniarius:Mark", "scriniarius:Correspondent", "scriniarius:Tag");
 
 	/** What is stored about the content of a document of a bank. */
 	private static final Set<String> STATED =
-		Set.of("scriniarius:BankDocument", "scriniarius:UndecidedLine", "scriniarius:PostingSource");
+		Set.of("scriniarius:BankDocument", "scriniarius:UndecidedLine", "scriniarius:StatedPosition", "scriniarius:PostingSource");
 
 	private static final String PAYMENT = "scriniarius:Payment";
 
@@ -306,11 +306,13 @@ class Restoring {
 			return true;
 		}
 		if (change instanceof Deletion) {
-			return payment != null && isOfType(payment, PAYMENT) && _deleted.contains(identity(payment)) && BankImport.wentWith(payment, this::isDeleted);
+			return payment != null && isOfType(payment, PAYMENT)
+				&& (_deleted.contains(identity(payment)) ? BankImport.wentWith(payment, this::isDeleted)
+					: payment != object && BankImport.wentOutOf(payment, object, this::isDeleted));
 		}
 		return change instanceof Update update && (isOfType(object, POSTING) || isOfType(object, PAYMENT))
 			&& update.getModifications().stream().map(Modification::getPart)
-				.allMatch(part -> part.isDerived() || BankImport.isStated(part.getName()));
+				.allMatch(part -> part.isDerived() || BankImport.isStated(part.getName()) || BankImport.isOfSettlement(update.getOldObject(), part.getName()));
 	}
 
 	private boolean isDeleted(TLObject object) {

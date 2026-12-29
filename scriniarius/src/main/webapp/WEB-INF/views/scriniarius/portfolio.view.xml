@@ -1,0 +1,322 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The securities of the portfolio in the "dossier" channel with what is held of them, the last known price and its day, and the value at this
+	price. Those that are sold are shown with the closed dossiers. A red one lacks a settlement. On a phone, a list of entries.
+
+	Double-click, Enter or the arrow of a row, on a phone a tap, goes to the dossier of the security.
+-->
+<view help="portfolio">
+	<channels>
+		<channel name="dossier"/>
+		<channel name="selected"/>
+		<channel name="security"
+			init="null"
+			inputs="dossier"
+		/>
+		<!-- The same switch as in the tree. -->
+		<channel name="withSold"
+			init="false"
+			personalize="true"
+		/>
+		<derived-channel name="all"
+			expr="scriniariusHoldings($dossier, true)"
+			inputs="dossier"
+			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:Account, scriniarius:Dossier, scriniarius:BankDocument, scriniarius:StatedPosition"
+		/>
+		<derived-channel name="holdings"
+			expr="$all.filter(holding -> $withSold == true or $holding['sold'] != true)"
+			inputs="all, withSold"
+		/>
+		<derived-channel name="rows"
+			expr="$holdings.map(holding -> $holding['dossier'])"
+			inputs="holdings"
+		/>
+		<derived-channel name="index"
+			expr="$holdings.indexBy(holding -> $holding['dossier'])"
+			inputs="holdings"
+		/>
+		<derived-channel name="hasSold"
+			expr="!$all.filter(holding -> $holding['sold'] == true).isEmpty()"
+			inputs="all"
+		/>
+		<!-- The last known values are of different days. -->
+		<derived-channel name="sum"
+			expr="if($holdings.isEmpty(), null, #('Last known values: {0}'@en, 'Letzte bekannte Werte: {0}'@de).fill(scriniariusMoney($holdings.map(holding -> $holding['value']).filter(value -> $value != null).sum(), 'EUR')))"
+			inputs="holdings"
+		/>
+		<derived-channel name="hint"
+			expr="if($holdings.isEmpty(), if($hasSold, #('All securities are sold.'@en, 'Alle Wertpapiere sind verkauft.'@de), #('No securities yet. They are created when the first settlement of the bank is booked.'@en, 'Noch keine Wertpapiere. Sie entstehen mit der ersten Abrechnung der Bank.'@de)), null)"
+			inputs="holdings, hasSold"
+		/>
+	</channels>
+	<panel
+		fill="true"
+		maximizable="true"
+		minimizable="true"
+	>
+		<title>
+			<en>Securities</en>
+			<de>Wertpapiere</de>
+		</title>
+		<title-content>
+			<text
+				input="sum"
+				tone="secondary"
+			/>
+		</title-content>
+		<commands>
+			<generic-command
+				active-expr="$withSold"
+				image="css:bi bi-archive"
+				inputs="withSold, hasSold"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Show sold ones</en>
+					<de>Verkaufte anzeigen</de>
+				</label>
+				<executability>
+					<visible-if expr="$hasSold"/>
+				</executability>
+				<execute-script function="!$withSold">
+					<with-result>
+						<write-channel name="withSold"/>
+					</with-result>
+				</execute-script>
+			</generic-command>
+			<generic-command
+				image="css:bi bi-plus-lg"
+				inputs="dossier"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Trade</en>
+					<de>Kauf oder Verkauf</de>
+				</label>
+				<tooltip>
+					<en>Enter a purchase or a sale by hand, if there is no settlement that can be read</en>
+					<de>Einen Kauf oder Verkauf von Hand eintragen, wenn es keine lesbare Abrechnung gibt</de>
+				</tooltip>
+				<access>
+					<create type="scriniarius:Payment"/>
+				</access>
+				<executability>
+					<visible-if expr="$dossier != null and !scriniariusHoldings($dossier, true).isEmpty()"/>
+				</executability>
+				<open-dialog
+					close-on-backdrop="false"
+					dialog-view="scriniarius/enter-trade.view.xml"
+				>
+					<bind
+						channel="dossier"
+						to="dossier"
+					/>
+				</open-dialog>
+			</generic-command>
+			<generic-command
+				clique="more"
+				image="css:bi bi-folder-plus"
+				inputs="dossier"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Add a security</en>
+					<de>Wertpapier hinzufügen</de>
+				</label>
+				<tooltip>
+					<en>For trades you enter by hand. The bank's settlements create their securities by themselves.</en>
+					<de>Für Käufe und Verkäufe, die Sie von Hand eintragen. Abrechnungen der Bank legen ihre Wertpapiere selbst an.</de>
+				</tooltip>
+				<access>
+					<create type="scriniarius:Dossier"/>
+				</access>
+				<executability>
+					<visible-if expr="$dossier != null"/>
+				</executability>
+				<open-dialog
+					bind-input-to="dossier"
+					close-on-backdrop="false"
+					dialog-view="scriniarius/add-security.view.xml"
+				/>
+			</generic-command>
+			<generic-command
+				clique="more"
+				image="css:bi bi-pencil"
+				inputs="dossier"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Edit dossier</en>
+					<de>Akte bearbeiten</de>
+				</label>
+				<executability>
+					<visible-if expr="$dossier != null"/>
+				</executability>
+				<open-dialog
+					bind-input-to="model"
+					dialog-view="scriniarius/dossier.view.xml"
+				/>
+			</generic-command>
+			<generic-command
+				clique="more"
+				image="css:bi bi-trash"
+				inputs="dossier"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Delete dossier</en>
+					<de>Akte löschen</de>
+				</label>
+				<executability>
+					<visible-if expr="$dossier != null"/>
+					<disabled-if expr="if($dossier.get(`scriniarius:Dossier#children`).isEmpty(), null, #('The dossier has sub-dossiers.'@en, 'Die Akte hat Unterakten.'@de))"/>
+				</executability>
+				<confirm expr="scriniariusDeleteQuestion($dossier)"/>
+				<delete-object/>
+				<write-channel
+					clear="true"
+					name="dossier"
+				/>
+			</generic-command>
+		</commands>
+		<visible-if
+			expr="$hint != null"
+			input="hint"
+		>
+			<inset inset-size="compact">
+				<text
+					input="hint"
+					tone="helper"
+				/>
+			</inset>
+		</visible-if>
+		<display-switch>
+			<regular>
+				<table
+					filter-bar="true"
+					fixed-columns="1"
+					inputs="rows, index"
+					observed-types="scriniarius:Dossier"
+					row-role="if($index[$row]['missing'] == true, 'error', null)"
+					selection="security"
+					types="scriniarius:Dossier"
+				>
+					<columns>
+						<column attribute="name"
+							width="280"
+						/>
+						<computed-column name="quantity"
+							inputs="index"
+							type="tl.core:Double"
+							width="100"
+						>
+							<label>
+								<en>Units</en>
+								<de>Stück</de>
+							</label>
+							<value>$index[$row]['quantity']</value>
+							<annotations>
+								<format>
+									<decimal pattern="#,##0.#####"/>
+								</format>
+							</annotations>
+						</computed-column>
+						<computed-column name="price"
+							inputs="index"
+							type="tl.core:Double"
+							width="124"
+						>
+							<label>
+								<en>Last price</en>
+								<de>Letzter Kurs</de>
+							</label>
+							<value>$index[$row]['price']</value>
+							<annotations>
+								<format>
+									<decimal pattern="#,##0.00###"/>
+								</format>
+							</annotations>
+						</computed-column>
+						<computed-column name="day"
+							inputs="index"
+							type="tl.core:Date"
+							width="108"
+						>
+							<label>
+								<en>Of</en>
+								<de>Vom</de>
+							</label>
+							<value>$index[$row]['day']</value>
+						</computed-column>
+						<computed-column name="value"
+							inputs="index"
+							type="tl.core:Double"
+							width="118"
+						>
+							<label>
+								<en>Value</en>
+								<de>Wert</de>
+							</label>
+							<value>$index[$row]['value']</value>
+							<annotations>
+								<format>
+									<decimal pattern="#,##0.00"/>
+								</format>
+							</annotations>
+						</computed-column>
+						<computed-column name="missing"
+							inputs="index"
+							type="tl.core:String"
+							width="180"
+						>
+							<label>
+								<en>Note</en>
+								<de>Hinweis</de>
+							</label>
+							<value>if($index[$row]['missing'] == true, #('Settlement missing'@en, 'Abrechnung fehlt'@de).localize(), if($index[$row]['sold'] == true, #('Sold'@en, 'Verkauft'@de).localize(), null))</value>
+						</computed-column>
+					</columns>
+					<rows>$rows</rows>
+					<on-activate class="com.top_logic.layout.view.command.GenericViewCommand">
+						<label>
+							<en>Open</en>
+							<de>Öffnen</de>
+						</label>
+						<write-channel name="selected"/>
+					</on-activate>
+				</table>
+			</regular>
+			<compact>
+				<panel fill="true">
+					<object-list
+						element-channel="security"
+						gap="compact"
+						inputs="rows, index"
+						items="$rows"
+					>
+						<item>
+							<view-ref view="scriniarius/holding-entry.view.xml">
+								<bind
+									channel="security"
+									to="security"
+								/>
+								<bind
+									channel="index"
+									to="index"
+								/>
+							</view-ref>
+						</item>
+						<on-activate class="com.top_logic.layout.view.command.GenericViewCommand">
+							<label>
+								<en>Open</en>
+								<de>Öffnen</de>
+							</label>
+							<write-channel name="selected"/>
+						</on-activate>
+					</object-list>
+				</panel>
+			</compact>
+		</display-switch>
+	</panel>
+</view>

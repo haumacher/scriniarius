@@ -1,0 +1,347 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	A dossier can be a portfolio, with a number and the dossiers for income, fees and taxes. The account of a dossier below it can
+	be one of a security, whose postings count units. A document of a bank can state what a portfolio holds. Nothing there is
+	becomes any of it.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Portfolios"
+		module="scriniarius"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_27736_Upgrade_layout"
+			module="tl-monitoring"
+		/>
+		<dependency name="Ticket_30712_delete_reindexing"
+			module="tl-layout-view"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-auth-pac4j"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-core"
+		/>
+		<dependency name="Remembered_devices"
+			module="scriniarius-remember"
+		/>
+		<dependency name="Files_taken"
+			module="scriniarius-mail"
+		/>
+		<dependency name="Access_of_scanner"
+			module="scriniarius-sftp"
+		/>
+		<dependency name="Ticket_30367_remove_agent_access_tokens"
+			module="tl-layout-view-agent"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-a2a"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-mcp-server"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-views"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-passkey"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-selfservice"
+		/>
+		<dependency name="Loans"
+			module="scriniarius"
+		/>
+	</dependencies>
+	<processors>
+		<create-enumeration name="scriniarius:HoldingChange"/>
+		<create-classifier name="scriniarius:HoldingChange#split"/>
+		<create-classifier name="scriniarius:HoldingChange#transfer"/>
+		<create-classifier name="scriniarius:PaymentState#waiting"/>
+		<create-classifier name="scriniarius:BankDocumentState#recorded">
+			<annotations>
+				<color role="success"/>
+			</annotations>
+		</create-classifier>
+		<create-class name="scriniarius:Portfolio"
+			abstract="false"
+			final="false"
+			without-primary-generalization="true"
+		>
+			<annotations>
+				<label>
+					<label-provider get-label="portfolio -> label($portfolio.container())"
+						without-security="true"
+					/>
+				</label>
+				<lifecycle-handlers>
+					<handler class="de.haumacher.scriniarius.account.PortfolioKeeper"/>
+				</lifecycle-handlers>
+				<main-properties properties="number,income,fees,taxes"/>
+			</annotations>
+		</create-class>
+		<add-class-generalizations name="scriniarius:Portfolio">
+			<generalizations>
+				<generalization type="tl.model:TLObject"/>
+			</generalizations>
+		</add-class-generalizations>
+		<create-class name="scriniarius:StatedPosition"
+			abstract="false"
+			final="false"
+			without-primary-generalization="true"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<label>
+					<label-provider get-label="position -> $position.get(`scriniarius:StatedPosition#name`)"
+						without-security="true"
+					/>
+				</label>
+				<main-properties properties="name,quantity,price,value,cost"/>
+			</annotations>
+		</create-class>
+		<add-class-generalizations name="scriniarius:StatedPosition">
+			<generalizations>
+				<generalization type="tl.model:TLObject"/>
+			</generalizations>
+		</add-class-generalizations>
+		<create-property name="scriniarius:Portfolio#number"
+			type="tl.core:String"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.PortfolioKeeper"/>
+				</change-handlers>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.account.PortfolioCheck"/>
+				</constraints>
+			</annotations>
+		</create-property>
+		<create-reference name="scriniarius:Portfolio#income"
+			type="scriniarius:Dossier"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.PortfolioKeeper"/>
+				</change-handlers>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+					<constraint class="de.haumacher.scriniarius.account.PortfolioCheck"/>
+				</constraints>
+				<options>
+					<options-by-expression function="self -> { area = $self.container().get(`scriniarius:Dossier#area`); all(`scriniarius:Dossier`).filter(x -> $area == null || $x.get(`scriniarius:Dossier#area`) == $area).filter(x -> { account = $x.get(`scriniarius:Dossier#account`); $account == null || $account.get(`scriniarius:Account#iban`) == null &amp;&amp; $account.get(`scriniarius:Account#isin`) == null &amp;&amp; $account.get(`scriniarius:Account#wkn`) == null; }).sort((x -> $x.get(`scriniarius:Dossier#path`)).comparator()); }"/>
+				</options>
+			</annotations>
+		</create-reference>
+		<create-reference name="scriniarius:Portfolio#fees"
+			type="scriniarius:Dossier"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.PortfolioKeeper"/>
+				</change-handlers>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+					<constraint class="de.haumacher.scriniarius.account.PortfolioCheck"/>
+				</constraints>
+				<options>
+					<options-by-expression function="self -> { area = $self.container().get(`scriniarius:Dossier#area`); all(`scriniarius:Dossier`).filter(x -> $area == null || $x.get(`scriniarius:Dossier#area`) == $area).filter(x -> { account = $x.get(`scriniarius:Dossier#account`); $account == null || $account.get(`scriniarius:Account#iban`) == null &amp;&amp; $account.get(`scriniarius:Account#isin`) == null &amp;&amp; $account.get(`scriniarius:Account#wkn`) == null; }).sort((x -> $x.get(`scriniarius:Dossier#path`)).comparator()); }"/>
+				</options>
+			</annotations>
+		</create-reference>
+		<create-reference name="scriniarius:Portfolio#taxes"
+			type="scriniarius:Dossier"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.PortfolioKeeper"/>
+				</change-handlers>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+					<constraint class="de.haumacher.scriniarius.account.PortfolioCheck"/>
+				</constraints>
+				<options>
+					<options-by-expression function="self -> { area = $self.container().get(`scriniarius:Dossier#area`); all(`scriniarius:Dossier`).filter(x -> $area == null || $x.get(`scriniarius:Dossier#area`) == $area).filter(x -> { account = $x.get(`scriniarius:Dossier#account`); $account == null || $account.get(`scriniarius:Account#iban`) == null &amp;&amp; $account.get(`scriniarius:Account#isin`) == null &amp;&amp; $account.get(`scriniarius:Account#wkn`) == null; }).sort((x -> $x.get(`scriniarius:Dossier#path`)).comparator()); }"/>
+				</options>
+			</annotations>
+		</create-reference>
+		<create-reference name="scriniarius:StatedPosition#security"
+			type="scriniarius:Account"
+		>
+			<annotations>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+				</constraints>
+			</annotations>
+		</create-reference>
+		<create-property name="scriniarius:StatedPosition#name"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:StatedPosition#isin"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:StatedPosition#wkn"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:StatedPosition#quantity"
+			type="tl.core:Double"
+		>
+			<annotations>
+				<format>
+					<decimal pattern="#,##0.######"/>
+				</format>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:StatedPosition#price"
+			type="tl.core:Double"
+		>
+			<annotations>
+				<format>
+					<decimal pattern="#,##0.00####"/>
+				</format>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:StatedPosition#value"
+			type="tl.core:Double"
+		>
+			<annotations>
+				<format>
+					<decimal pattern="#,##0.00"/>
+				</format>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:StatedPosition#cost"
+			type="tl.core:Double"
+		>
+			<annotations>
+				<format>
+					<decimal pattern="#,##0.00"/>
+				</format>
+			</annotations>
+		</create-property>
+		<create-reference name="scriniarius:Dossier#portfolio"
+			composite="true"
+			type="scriniarius:Portfolio"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.PortfolioKeeper"/>
+				</change-handlers>
+				<fulltext-relevant value="false"/>
+			</annotations>
+		</create-reference>
+		<reorder-part name="scriniarius:Dossier#portfolio"
+			before="from"
+		/>
+		<create-property name="scriniarius:Account#isin"
+			type="tl.core:String"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.AccountKeeper"/>
+				</change-handlers>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.account.SecurityCheck"/>
+				</constraints>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Account#wkn"
+			type="tl.core:String"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.AccountKeeper"/>
+				</change-handlers>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.account.SecurityCheck"/>
+				</constraints>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Posting#quantity"
+			type="tl.core:Double"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+				</change-handlers>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.account.PostingCheck"/>
+				</constraints>
+				<format>
+					<decimal pattern="#,##0.######"/>
+				</format>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Posting#price"
+			type="tl.core:Double"
+		>
+			<annotations>
+				<format>
+					<decimal pattern="#,##0.00####"/>
+				</format>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Posting#tradingVenue"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:Posting#statedGain"
+			type="tl.core:Double"
+		>
+			<annotations>
+				<format>
+					<decimal pattern="#,##0.00"/>
+				</format>
+			</annotations>
+		</create-property>
+		<create-reference name="scriniarius:Posting#security"
+			type="scriniarius:Account"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.PaymentKeeper"/>
+				</change-handlers>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+				</constraints>
+			</annotations>
+		</create-reference>
+		<create-reference name="scriniarius:Posting#movement"
+			type="scriniarius:HoldingChange"
+		/>
+		<create-reference name="scriniarius:BankDocument#portfolio"
+			type="scriniarius:Dossier"
+		>
+			<annotations>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+				</constraints>
+			</annotations>
+		</create-reference>
+		<create-property name="scriniarius:BankDocument#settlementAccount"
+			type="tl.core:String"
+		/>
+		<create-reference name="scriniarius:BankDocument#positions"
+			composite="true"
+			multiple="true"
+			ordered="true"
+			type="scriniarius:StatedPosition"
+		/>
+	</processors>
+</migration>

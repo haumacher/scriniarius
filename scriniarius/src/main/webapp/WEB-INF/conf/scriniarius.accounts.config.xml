@@ -8,6 +8,10 @@
 	assigned yet, and the payment is open. A payment assigned to several accounts is split; the account the money came
 	from keeps its one line. That line has no mark "assigned", all others have it: assigning replaces these only.
 
+	A security is an account that also counts units, below the dossier of a portfolio. Settlements book their units, costs and income,
+	and wait for the line of the bank account their money is on (SecurityImport, Settlements); the lines of a security are calculated
+	from its bookings and the holdings documents state (SecuritySheet, Holdings).
+
 	The functions below change payments with the rights of the caller. What must hold whoever changes them - one area,
 	one currency, whole cents, the state, the place of the invoice - is not checked here but by the model
 	(de.haumacher.scriniarius.account.PaymentKeeper and AccountKeeper). Lines, balances and open payments are read by
@@ -67,14 +71,43 @@
 })]]></implementation>
 					</configured-script>
 
+					<configured-script name="scriniariusPortfolioProposal">
+						<label>
+							<en>Portfolio a document needs</en>
+							<de>Depot, das ein Dokument braucht</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The portfolio to be created for a document of a bank about securities that belongs to no portfolio of its area yet: a dictionary with <code>name</code>, what its dossier may be called, and <code>number</code>, if the document states one. For any other document, there is no answer. The file is read for that.</p>]]></en>
+							<de><![CDATA[<p>Das Depot, das für ein Dokument einer Bank über Wertpapiere anzulegen ist, das noch zu keinem Depot seines Bereichs gehört: ein Wörterbuch mit <code>name</code>, wie die Akte heißen kann, und <code>number</code>, falls das Dokument eine nennt. Für jedes andere Dokument gibt es keine Antwort. Die Datei wird dafür gelesen.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[if($document.get(`scriniarius:Document#bankDocument`) == null || scriniariusBankDocumentDossier($document) != null, null, {
+  description = scriniariusBankDescription(scriniariusReadBankDocument($document));
+  if($description == null || $description["isAccount"] == true, null, {
+    "name": $description["bank"] + #(' portfolio'@en, ' Depot'@de).localize(),
+    "number": $description["depot"]
+  });
+})]]></implementation>
+					</configured-script>
+
 					<configured-script name="scriniariusIbanOffer">
 						<label>
 							<en>Whether an account can get the IBAN of statements</en>
 							<de>Ob ein Konto die IBAN von Auszügen bekommen kann</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>What a person has to know before statements that wait for their account are put into a dossier: a dictionary with the <code>iban</code> its account can get, so that they are booked, or with a <code>message</code>, why they stay unbooked there. Without such statements, there is no answer.</p>]]></en>
-							<de><![CDATA[<p>Was eine Person wissen muss, bevor Auszüge, die auf ihr Konto warten, in eine Akte gelegt werden: ein Wörterbuch mit der <code>iban</code>, die ihr Konto bekommen kann, sodass sie gebucht werden, oder mit einer <code>message</code>, warum sie dort ungebucht bleiben. Ohne solche Auszüge gibt es keine Antwort.</p>]]></de>
+							<en><![CDATA[<p>What a person has to know before statements that wait for their account are put into a dossier: a dictionary with the <code>iban</code> its account can get, or for documents about securities the <code>number</code> its portfolio can get, so that they are booked, or with a <code>message</code>, why they stay unbooked there. Without such statements, there is no answer.</p>]]></en>
+							<de><![CDATA[<p>Was eine Person wissen muss, bevor Auszüge, die auf ihr Konto warten, in eine Akte gelegt werden: ein Wörterbuch mit der <code>iban</code>, die ihr Konto bekommen kann, oder bei Dokumenten über Wertpapiere mit der <code>number</code>, die ihr Depot bekommen kann, sodass sie gebucht werden, oder mit einer <code>message</code>, warum sie dort ungebucht bleiben. Ohne solche Auszüge gibt es keine Antwort.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="documents"
@@ -96,14 +129,23 @@
 							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
-  waiting = $documents.map(d -> $d.get(`scriniarius:Document#bankDocument`))
+  all = $documents.map(d -> $d.get(`scriniarius:Document#bankDocument`))
     .filter(b -> $b != null && $b.get(`scriniarius:BankDocument#state`) == `scriniarius:BankDocumentState#noAccount`);
+  waiting = $all.filter(b -> $b.get(`scriniarius:BankDocument#kind`) == `scriniarius:BankDocumentKind#accountStatement` || $b.get(`scriniarius:BankDocument#kind`) == `scriniarius:BankDocumentKind#accountExport`);
+  numbers = $all.filter(b -> !$waiting.containsElement($b)).map(b -> $b.get(`scriniarius:BankDocument#statedAccount`)).filter(number -> $number != null).toSet().toList();
+  portfolio = $dossier.get(`scriniarius:Dossier#portfolio`);
+  ownNumber = $portfolio.get(`scriniarius:Portfolio#number`);
   ibans = $waiting.map(b -> $b.get(`scriniarius:BankDocument#statedAccount`)).filter(iban -> $iban != null).toSet().toList();
   account = $dossier.get(`scriniarius:Dossier#account`);
   own = $account.get(`scriniarius:Account#iban`);
   message = text -> { "iban": null, "message": $text };
   switch {
-    $dossier == null || $waiting.isEmpty(): null;
+    $dossier == null || $all.isEmpty(): null;
+    $waiting.isEmpty() && $numbers.isEmpty(): null;
+    $waiting.isEmpty() && $portfolio == null: $message(#('The dossier is no portfolio: what the document states is not booked.'@en, 'Die Akte ist kein Depot: Was im Dokument steht, wird nicht gebucht.'@de));
+    $waiting.isEmpty() && $ownNumber != null: $message(#('The portfolio has the number {0}, but the document is of {1}. It is not booked.'@en, 'Das Depot hat die Nummer {0}, das Dokument ist aber von {1}. Es wird nicht gebucht.'@de).fill($ownNumber, $numbers.join(", ")));
+    $waiting.isEmpty() && $numbers.size() > 1: $message(#('The documents are of different portfolios: {0}. They are not booked.'@en, 'Die Dokumente sind von verschiedenen Depots: {0}. Sie werden nicht gebucht.'@de).fill($numbers.join(", ")));
+    $waiting.isEmpty(): { "number": $numbers.firstElement() };
     $account == null: $message(#('The dossier has no account: the payments of the statement are not booked.'@en, 'Die Akte hat kein Konto: Die Zahlungen des Auszugs werden nicht gebucht.'@de));
     $ibans.isEmpty(): null;
     $own != null: $message(#('The account of the dossier has the IBAN {0}, but the statement is of {1}. Its payments are not booked.'@en, 'Das Konto der Akte hat die IBAN {0}, der Auszug ist aber von {1}. Seine Zahlungen werden nicht gebucht.'@de).fill($own, $ibans.join(", ")));

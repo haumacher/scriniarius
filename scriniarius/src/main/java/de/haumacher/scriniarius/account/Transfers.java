@@ -85,6 +85,7 @@ final class Transfers {
 		if (payment == null || account == null || !isStated(posting)) {
 			return Modification.NONE;
 		}
+		boolean isOfSecurity = Portfolios.isOfSecurity(posting);
 		Object amount = posting.tValueByName(Payments.AMOUNT);
 		List<Object> values = new ArrayList<>();
 		BankValues.ATTRIBUTES.forEach(name -> values.add(posting.tValueByName(name)));
@@ -94,6 +95,10 @@ final class Transfers {
 			List<Source> remaining = sources.stream().filter(source -> source.document().tValid()).toList();
 			if (remaining.isEmpty() || !payment.tValid() || !account.tValid()) {
 				return;
+			}
+			if (isOfSecurity) {
+				// A part of a settlement alone would say nothing.
+				throw new TopLogicException(I18NConstants.ERROR_SETTLED__DOCUMENT.fill(remaining.get(0).document()));
 			}
 			TLObject copy = BankRecords.create("Posting", payment);
 			copy.tUpdateByName(Payments.ACCOUNT, account);

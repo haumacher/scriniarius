@@ -42,7 +42,20 @@ public class AccountKeeper implements TLLifecycleHandler, TLChangeHandler {
 			throw new TopLogicException(I18NConstants.ERROR_ACCOUNT_ALONE);
 		}
 		Contracts.checkAccount(account.tContainer());
+		securityChanged(account);
 		ibanChanged(account, commitActions);
+	}
+
+	/** Banks write the numbers of securities in capitals. A security is something one has. */
+	private static void securityChanged(TLObject account) {
+		for (String name : List.of(Portfolios.ISIN, Portfolios.WKN)) {
+			String number = Portfolios.normalize(account.tValueByName(name));
+			BankRecords.update(account, name, number.isEmpty() ? null : number);
+		}
+		if (Portfolios.isSecurity(account)) {
+			BankRecords.update(account, Loans.HAS_BALANCE, Boolean.TRUE);
+			Portfolios.checkPlace(account.tContainer());
+		}
 	}
 
 	private static void ibanChanged(TLObject account, CommitActions commit) {
@@ -53,6 +66,9 @@ public class AccountKeeper implements TLLifecycleHandler, TLChangeHandler {
 			area.tTouch();
 		}
 		BankImport.bookWaiting(account);
+		if (area != null && account.tValueByName(BankRecords.IBAN) != null) {
+			Settlements.match(area);
+		}
 		AutomaticAssignment.compareAgain(area, commit);
 	}
 
@@ -73,7 +89,8 @@ public class AccountKeeper implements TLLifecycleHandler, TLChangeHandler {
 	public Modification deleting(TLObject account, CommitActions commitActions) {
 		List<TLObject> postings = Payments.ofAccount(account);
 		List<TLObject> documents = BankRecords.bookedOn(account);
-		if (postings.isEmpty() && documents.isEmpty()) {
+		List<TLObject> settlements = Settlements.documentsOn(account);
+		if (postings.isEmpty() && documents.isEmpty() && settlements.isEmpty()) {
 			return Modification.NONE;
 		}
 		List<TLObject> payments;
@@ -84,13 +101,15 @@ public class AccountKeeper implements TLLifecycleHandler, TLChangeHandler {
 			payments = postings.stream().map(TLObject::tContainer).filter(x -> x != null).distinct().toList();
 			payments.stream().filter(payment -> !Payments.assigned(payment).isEmpty()).forEach(assigned::add);
 			for (TLObject posting : postings) {
-				if (posting.tContainer() != null) {
+				if (posting.tContainer() != null && !Portfolios.isOfSecurity(posting)) {
 					BankRecords.sources(posting).forEach(source -> lines.add(new Line(posting.tContainer(), BankRecords.document(source),
 						BankRecords.key(source), (Integer) source.tValueByName(BankRecords.LINE))));
 				}
 			}
 		}
 		return () -> {
+			// First, so that nothing is left of them for the accounts that stay.
+			settlements.stream().filter(TLObject::tValid).forEach(Settlements::accountLost);
 			payments.stream().filter(TLObject::tValid).forEach(Payments::settle);
 			payments.stream().filter(TLObject::tValid).forEach(payment -> AutomaticAssignment.accountLost(payment, assigned.contains(payment)));
 			lines.forEach(Line::remember);
@@ -111,9 +130,14 @@ public class AccountKeeper implements TLLifecycleHandler, TLChangeHandler {
 				throw new TopLogicException(I18NConstants.ERROR_CURRENCY_OF_INTEREST__ACCOUNT.fill(object));
 			}
 		} else if (attribute.getName().equals(Loans.HAS_BALANCE)) {
+			if (!Boolean.TRUE.equals(newValue) && Portfolios.isSecurity(object)) {
+				throw new TopLogicException(I18NConstants.ERROR_BALANCE_OF_SECURITY__DOSSIER.fill(object.tContainer()));
+			}
 			if (!Boolean.TRUE.equals(newValue) && Loans.isLoan(object.tContainer())) {
 				throw new TopLogicException(I18NConstants.ERROR_BALANCE_OF_LOAN__DOSSIER.fill(object.tContainer()));
 			}
+		} else if (attribute.getName().equals(Portfolios.ISIN) || attribute.getName().equals(Portfolios.WKN)) {
+			securityChanged(object);
 		} else if (attribute.getName().equals(BankRecords.IBAN)) {
 			if (object.tContainer() != null) {
 				Contracts.checkAccount(object.tContainer());

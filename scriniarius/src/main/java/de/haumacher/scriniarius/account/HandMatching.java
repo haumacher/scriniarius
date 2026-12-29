@@ -51,17 +51,32 @@ final class HandMatching {
 	 *         assigned twice.
 	 */
 	static int[] assign(List<Entry> lines, List<Entry> bookings) {
-		int[] result = new int[lines.size()];
-		Arrays.fill(result, LineMatching.NEW);
 		int[][] ranks = new int[lines.size()][bookings.size()];
-		TreeSet<Integer> levels = new TreeSet<>();
 		for (int line = 0; line < lines.size(); line++) {
 			for (int booking = 0; booking < bookings.size(); booking++) {
 				ranks[line][booking] = rank(lines.get(line), bookings.get(booking));
-				if (ranks[line][booking] >= 0) {
-					levels.add(Integer.valueOf(ranks[line][booking]));
-				}
 			}
+		}
+		return assign(lines.stream().map(Entry::identity).toList(), bookings.stream().map(Entry::identity).toList(), ranks);
+	}
+
+	/**
+	 * Decides the lines by how well each booking fits.
+	 *
+	 * @param lines
+	 *        What is the same for lines that are interchangeable.
+	 * @param bookings
+	 *        The same for the bookings.
+	 * @param ranks
+	 *        Per line and booking how well they fit, zero is best, a negative number if they do not.
+	 * @return As {@link #assign(List, List)}.
+	 */
+	static int[] assign(List<String> lines, List<String> bookings, int[][] ranks) {
+		int[] result = new int[lines.size()];
+		Arrays.fill(result, LineMatching.NEW);
+		TreeSet<Integer> levels = new TreeSet<>();
+		for (int[] row : ranks) {
+			Arrays.stream(row).filter(rank -> rank >= 0).forEach(rank -> levels.add(Integer.valueOf(rank)));
 		}
 		boolean[] taken = new boolean[bookings.size()];
 		boolean[] open = new boolean[bookings.size()];
@@ -111,10 +126,10 @@ final class HandMatching {
 		}
 	}
 
-	private static void decide(List<Entry> lines, List<Entry> bookings, int[][] ranks, int level, List<Integer> group, List<Integer> found,
+	private static void decide(List<String> lines, List<String> bookings, int[][] ranks, int level, List<Integer> group, List<Integer> found,
 			int[] result, boolean[] taken, boolean[] open) {
-		boolean sameLines = group.stream().map(line -> lines.get(line.intValue()).identity()).distinct().count() == 1;
-		boolean sameBookings = found.stream().map(booking -> bookings.get(booking.intValue()).identity()).distinct().count() == 1;
+		boolean sameLines = group.stream().map(line -> lines.get(line.intValue())).distinct().count() == 1;
+		boolean sameBookings = found.stream().map(booking -> bookings.get(booking.intValue())).distinct().count() == 1;
 		boolean clear = (sameLines && group.size() >= found.size() || sameBookings && found.size() >= group.size())
 			&& found.stream().noneMatch(booking -> open[booking.intValue()])
 			&& group.stream().allMatch(line -> found.stream().allMatch(booking -> ranks[line.intValue()][booking.intValue()] == level));

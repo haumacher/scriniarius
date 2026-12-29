@@ -160,7 +160,8 @@ doc -> {
 						"name": $securityName,
 						"quantity": $quantity["amount"],
 						"price": $price["amount"],
-						"value": $value["amount"]
+						"value": $value["amount"],
+						"costValue": $costValue["amount"]
 					}
 				]
 			}

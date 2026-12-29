@@ -44,6 +44,7 @@ final class BankDescription {
 		result.put("bank", document.bank());
 		result.put("numbers", numbers(document.account()));
 		result.put("iban", document.account() instanceof AccountRef.Iban iban ? iban.iban() : null);
+		result.put("depot", document.account() instanceof AccountRef.Depot depot ? depot.depot() : document.account() instanceof AccountRef.DepotPosition position ? position.depot() : null);
 		result.put("isAccount", Boolean.valueOf(isAccount));
 		result.put("accountName", isAccount ? accountName(document) : null);
 		return result;

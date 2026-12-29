@@ -12,7 +12,7 @@ any typing.
 
 - Account statements as PDF files, as the bank provides them. A scanned statement is not booked.
 - Transactions you exported at the bank or at PayPal as a CSV file.
-- Settlements of securities. They are recognized and filed, but not booked yet.
+- Settlements of securities. See [Portfolio](doc:portfolio).
 
 Scriniarius does not know every bank yet. A statement it does not know is read by the language model like any other document, and its
 payments are not booked. You find it in the [open items](doc:open-items#no-parser) then, where you can have a

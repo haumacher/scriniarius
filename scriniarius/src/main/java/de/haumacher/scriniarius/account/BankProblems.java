@@ -31,7 +31,7 @@ final class BankProblems {
 	/** The check of a statement that compares its balances with its lines. */
 	private static final String SUM = "opening balance + bookings = closing balance";
 
-	/** The texts of the checks by the names the parsers of accounts and {@link DocumentChecks} give them. */
+	/** The texts of the checks by the names the shipped parsers and {@link DocumentChecks} give them. */
 	static final Map<String, ResKey> CHECKS = Map.ofEntries(
 		Map.entry(SUM, I18NConstants.CHECK_BALANCES),
 		Map.entry("running balance", I18NConstants.CHECK_BALANCES),
@@ -40,7 +40,7 @@ final class BankProblems {
 		Map.entry("carry-over = running sum", I18NConstants.CHECK_BALANCES),
 		Map.entry("closing amount = closing bookings", I18NConstants.CHECK_BALANCES),
 		Map.entry(DocumentChecks.BALANCES, I18NConstants.CHECK_BALANCES),
-		Map.entry(DocumentChecks.SNAPSHOTS, I18NConstants.CHECK_BALANCES),
+		Map.entry(DocumentChecks.SNAPSHOTS, I18NConstants.CHECK_POSITIONS),
 		Map.entry(Parsers.KIND_CHECK, I18NConstants.CHECK_KIND),
 		Map.entry("amounts in EUR", I18NConstants.CHECK_CURRENCY),
 		Map.entry("foreign currency lines converted", I18NConstants.CHECK_CONVERSION),
@@ -53,6 +53,29 @@ final class BankProblems {
 		Map.entry("sorting", I18NConstants.CHECK_ORDER),
 		Map.entry("lines in order of time", I18NConstants.CHECK_ORDER),
 		Map.entry("transaction codes unique", I18NConstants.CHECK_CODES),
+		Map.entry("quantity * price = gross value", I18NConstants.CHECK_SETTLEMENT),
+		Map.entry("gross value + adjustments = end amount", I18NConstants.CHECK_SETTLEMENT),
+		Map.entry("quantity * income per unit = gross amount", I18NConstants.CHECK_SETTLEMENT),
+		Map.entry("gross amount - deductions = end amount", I18NConstants.CHECK_SETTLEMENT),
+		Map.entry("costs per security add up", I18NConstants.CHECK_COSTS),
+		Map.entry("securities = total costs", I18NConstants.CHECK_COSTS),
+		Map.entry("service costs + product costs = total costs", I18NConstants.CHECK_COSTS),
+		Map.entry("quantity * price = value", I18NConstants.CHECK_POSITIONS),
+		Map.entry("sum of position values = total value", I18NConstants.CHECK_POSITIONS),
+		Map.entry("number of positions = stated number", I18NConstants.CHECK_POSITIONS),
+		Map.entry("position value within depot total", I18NConstants.CHECK_POSITIONS),
+		Map.entry("all lines read", I18NConstants.CHECK_POSITIONS),
+		Map.entry("quantity * cost price = cost value", I18NConstants.CHECK_POSITIONS),
+		Map.entry("value - cost value = gain", I18NConstants.CHECK_POSITIONS),
+		Map.entry("cost", I18NConstants.CHECK_POSITIONS),
+		Map.entry("gain", I18NConstants.CHECK_POSITIONS),
+		Map.entry("kind of movement is known", I18NConstants.CHECK_MOVEMENT),
+		Map.entry("order type is known", I18NConstants.CHECK_MOVEMENT),
+		Map.entry("direction", I18NConstants.CHECK_MOVEMENT),
+		Map.entry("order was deleted", I18NConstants.CHECK_MOVEMENT),
+		Map.entry("one security", I18NConstants.CHECK_MOVEMENT),
+		Map.entry("ISIN check digit", I18NConstants.CHECK_IDENTIFIERS),
+		Map.entry("ISIN check digits", I18NConstants.CHECK_IDENTIFIERS),
 		Map.entry("gross, fee and net", I18NConstants.CHECK_FEES));
 
 	/** What a check says if it passed, by what it says if it failed. */
@@ -67,6 +90,10 @@ final class BankProblems {
 		Map.entry(I18NConstants.CHECK_PERIOD, I18NConstants.PASSED_PERIOD),
 		Map.entry(I18NConstants.CHECK_ORDER, I18NConstants.PASSED_ORDER),
 		Map.entry(I18NConstants.CHECK_CODES, I18NConstants.PASSED_CODES),
+		Map.entry(I18NConstants.CHECK_SETTLEMENT, I18NConstants.PASSED_SETTLEMENT),
+		Map.entry(I18NConstants.CHECK_COSTS, I18NConstants.PASSED_COSTS),
+		Map.entry(I18NConstants.CHECK_POSITIONS, I18NConstants.PASSED_POSITIONS),
+		Map.entry(I18NConstants.CHECK_MOVEMENT, I18NConstants.PASSED_MOVEMENT),
 		Map.entry(I18NConstants.CHECK_FEES, I18NConstants.PASSED_FEES));
 
 	private BankProblems() {

@@ -157,6 +157,11 @@ final class BankRecords {
 	 *        Whether there may be such postings.
 	 */
 	static List<TLObject> withAmounts(TLObject account, Collection<Double> amounts, boolean uncommitted) {
+		return withValues(account, Payments.AMOUNT, amounts, uncommitted);
+	}
+
+	/** As {@link #withAmounts(TLObject, Collection, boolean)}, for another number than the amount. */
+	static List<TLObject> withValues(TLObject account, String attribute, Collection<Double> amounts, boolean uncommitted) {
 		Set<TLObject> result = new LinkedHashSet<>();
 		TLReference reference = reference("Posting", Payments.ACCOUNT);
 		if (account.tHandle().getState() != State.NEW) {
@@ -164,7 +169,7 @@ final class BankRecords {
 			for (int start = 0; start < all.size(); start += CHUNK) {
 				result.addAll(PersistencyLayer.getKnowledgeBase().search(queryResolved(filter(
 					intersection(TypeQueries.allOfType(type("Posting")), TypeQueries.sources(reference, account)),
-					inLiteralSet(flex(MOPrimitive.DOUBLE, Payments.AMOUNT), all.subList(start, Math.min(start + CHUNK, all.size())))),
+					inLiteralSet(flex(MOPrimitive.DOUBLE, attribute), all.subList(start, Math.min(start + CHUNK, all.size())))),
 					TLObject.class)));
 			}
 		}
@@ -173,7 +178,7 @@ final class BankRecords {
 		}
 		Set<Object> wanted = Set.copyOf(amounts);
 		return result.stream().filter(TLObject::tValid)
-			.filter(posting -> Payments.account(posting) == account && wanted.contains(posting.tValueByName(Payments.AMOUNT)))
+			.filter(posting -> Payments.account(posting) == account && wanted.contains(posting.tValueByName(attribute)))
 			.sorted((a, b) -> a.tIdLocal().compareTo(b.tIdLocal())).toList();
 	}
 
@@ -279,12 +284,29 @@ final class BankRecords {
 	/**
 	 * A payment a document has brought goes when no document states it any more. Any other keeps its postings; what the
 	 * bank has stated about them is now what the remaining documents say.
+	 *
+	 * <p>
+	 * A payment that consists of the settlement of a security and the line of a bank account loses what no document states any more: the
+	 * line is an open payment again, or the settlement waits for its money.
+	 * </p>
 	 */
 	private static void lost(Set<TLObject> postings, Set<TLObject> payments) {
 		for (TLObject payment : payments) {
 			if (payment.tValid() && isFromDocument(payment) && formerSources(payment).isEmpty()
 				&& Payments.postings(payment).stream().allMatch(posting -> sources(posting).isEmpty())) {
 				payment.tDelete();
+			}
+			if (payment.tValid() && isFromDocument(payment)) {
+				List<TLObject> unstated = postings.stream().filter(posting -> posting.tValid() && posting.tContainer() == payment && sources(posting).isEmpty())
+					.filter(posting -> Portfolios.isOfSecurity(posting) || Settlements.isSettled(payment)).toList();
+				if (!unstated.isEmpty()) {
+					payment.tUpdateByName(Payments.POSTINGS, Payments.postings(payment).stream().filter(posting -> !unstated.contains(posting)).toList());
+					unstated.forEach(TLObject::tDelete);
+					if (Settlements.isSettled(payment) && Payments.postings(payment).stream().allMatch(Portfolios::isOfSecurity)) {
+						Settlements.describe(payment);
+					}
+					Payments.settle(payment);
+				}
 			}
 		}
 		List<TLObject> remaining = postings.stream().filter(TLObject::tValid).toList();

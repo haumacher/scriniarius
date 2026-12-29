@@ -139,12 +139,22 @@
 							<container/>
 						</access-parent>
 					</class>
+					<class name="scriniarius:StatedPosition">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
 					<class name="scriniarius:UndecidedLine">
 						<access-parent>
 							<container/>
 						</access-parent>
 					</class>
 					<class name="scriniarius:Contract">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
+					<class name="scriniarius:Portfolio">
 						<access-parent>
 							<container/>
 						</access-parent>

@@ -27,9 +27,6 @@ import de.haumacher.scriniarius.bank.parser.result.ProposedPosting;
  */
 final class BankValues {
 
-	/** What is stated about securities only and not stored. */
-	private static final List<String> OF_SECURITIES = List.of("price", "tradingVenue", "statedGain");
-
 	/** The attributes of a posting with what the bank states. */
 	static final List<String> ATTRIBUTES = attributes();
 
@@ -46,7 +43,6 @@ final class BankValues {
 
 	private static List<String> attributes() {
 		List<String> result = new ArrayList<>(ProposedPosting.BANK_ATTRIBUTES.keySet());
-		result.removeAll(OF_SECURITIES);
 		result.add(BankRecords.FEE);
 		return List.copyOf(result);
 	}
@@ -145,7 +141,7 @@ final class BankValues {
 		}
 	}
 
-	private static Object stored(Object value) {
+	static Object stored(Object value) {
 		if (value instanceof LocalDate day) {
 			return Days.stored(day);
 		} else if (value instanceof LocalDateTime time) {

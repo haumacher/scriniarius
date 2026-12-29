@@ -2790,8 +2790,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 							<de>Dokument in die passenden Akten legen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Puts a document that was read into the dossiers whose marks it fits (<code>scriniariusMatching</code>), and a document of a bank into the dossier of its account (<code>scriniariusBankDocumentAccount</code>), without asking the language model. These replace the dossiers of an earlier filing. A document a person put into a dossier keeps that dossier and gets no further one. A document that fits none stays in the inbox. If one of its dossiers has an earlier document with the same date and the same amount, the document is a possible duplicate and stays in the inbox, until a person deletes it or decides that it is none.</p>]]></en>
-							<de><![CDATA[<p>Legt ein gelesenes Dokument in die Akten, zu deren Kennzeichen es passt (<code>scriniariusMatching</code>), und ein Dokument einer Bank in die Akte seines Kontos (<code>scriniariusBankDocumentAccount</code>), ohne das Sprachmodell zu fragen. Sie ersetzen die Akten einer früheren Ablage. Ein Dokument, das eine Person in eine Akte gelegt hat, behält diese Akte und bekommt keine weitere. Ein Dokument, das zu keiner passt, bleibt im Eingang. Hat eine seiner Akten ein früheres Dokument mit demselben Datum und demselben Betrag, ist das Dokument ein vermutetes Duplikat und bleibt im Eingang, bis eine Person es löscht oder entscheidet, dass es keines ist.</p>]]></de>
+							<en><![CDATA[<p>Puts a document that was read into the dossiers whose marks it fits (<code>scriniariusMatching</code>), and a document of a bank into the dossier of its account, its security or its portfolio (<code>scriniariusBankDocumentDossier</code>), without asking the language model. These replace the dossiers of an earlier filing. A document a person put into a dossier keeps that dossier and gets no further one. A document that fits none stays in the inbox. If one of its dossiers has an earlier document with the same date and the same amount, the document is a possible duplicate and stays in the inbox, until a person deletes it or decides that it is none.</p>]]></en>
+							<de><![CDATA[<p>Legt ein gelesenes Dokument in die Akten, zu deren Kennzeichen es passt (<code>scriniariusMatching</code>), und ein Dokument einer Bank in die Akte seines Kontos, seines Wertpapiers oder seines Depots (<code>scriniariusBankDocumentDossier</code>), ohne das Sprachmodell zu fragen. Sie ersetzen die Akten einer früheren Ablage. Ein Dokument, das eine Person in eine Akte gelegt hat, behält diese Akte und bekommt keine weitere. Ein Dokument, das zu keiner passt, bleibt im Eingang. Hat eine seiner Akten ein früheres Dokument mit demselben Datum und demselben Betrag, ist das Dokument ein vermutetes Duplikat und bleibt im Eingang, bis eine Person es löscht oder entscheidet, dass es keines ist.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -2808,9 +2808,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
   /* A document a person put into a dossier stays there, and only there. The dossiers of an earlier filing are replaced. */
   before = $document.get(`scriniarius:Document#filedDossiers`).toSet();
   present = $document.get(`scriniarius:Document#dossiers`).filter(d -> !$before.containsElement($d));
-  /* A statement also belongs to the account it states, and need not lie in the dossiers above it. */
-  account = scriniariusBankDocumentAccount($document);
-  own = if($account == null, null, $account.container());
+  /* A statement also belongs to the account it states, a settlement to its security, and need not lie in the dossiers above it. */
+  own = scriniariusBankDocumentDossier($document);
   above = if($own == null, [], $own.recursion(d -> $d.get(`scriniarius:Dossier#parent`)).toSet());
   matching = concat(scriniariusMatching($document).filter(d -> !$above.containsElement($d)), if($own == null, [], [$own]));
 

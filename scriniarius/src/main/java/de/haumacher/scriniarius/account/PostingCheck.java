@@ -12,7 +12,8 @@ import com.top_logic.model.TLStructuredTypePart;
 import com.top_logic.model.annotate.util.ConstraintCheck;
 
 /**
- * Checks that the accounts of a payment are of its area and have the same currency.
+ * Checks that the accounts of a payment are of its area and have the same currency, and that a posting has a number of units if, and
+ * only if, it is on a security.
  *
  * <p>
  * It is a check of the postings of a payment and of the account of a posting: a commit checks the object that has
@@ -39,6 +40,12 @@ public class PostingCheck implements ConstraintCheck {
 		}
 		if (accounts.stream().map(account -> account.tValueByName(Payments.CURRENCY)).distinct().count() > 1) {
 			return I18NConstants.ERROR_CURRENCIES;
+		}
+		for (TLObject posting : ofPayment ? Payments.postings(payment) : List.of(object)) {
+			boolean hasUnits = !Units.isNone(Units.of(posting.tValueByName(Portfolios.QUANTITY)));
+			if (Portfolios.isSecurity(Payments.account(posting)) != hasUnits || !hasUnits && posting.tValueByName(Portfolios.QUANTITY) != null) {
+				return !Portfolios.isSecurity(Payments.account(posting)) ? I18NConstants.ERROR_NO_SECURITY__ACCOUNT.fill(Payments.account(posting)) : I18NConstants.ERROR_NO_UNITS__ACCOUNT.fill(Payments.account(posting));
+			}
 		}
 		return null;
 	}

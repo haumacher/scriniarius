@@ -5,7 +5,7 @@
 
 	The box "With account" gives the dossier an account or takes it away when the form is saved. Taking it away asks before,
 	as deleting the dossier does. The settings of an account that is there are fields of the form, those of a new one are not
-	(account-settings.view.xml). A contract keeps its account, which is none of a bank: neither the box nor an IBAN is offered.
+	(account-settings.view.xml). The box "Is a portfolio" works the same way. A security has its numbers instead of an IBAN. A contract keeps its account, which is none of a bank: neither the box nor an IBAN is offered.
 -->
 <view>
 	<channels>
@@ -20,6 +20,29 @@
 			expr="$model.get(`scriniarius:Dossier#contract`) != null"
 			inputs="model"
 			observed-types="scriniarius:Dossier"
+		/>
+		<derived-channel name="isSecurity"
+			expr="scriniariusIsSecurity($model)"
+			inputs="model"
+			observed-types="scriniarius:Dossier, scriniarius:Account"
+		/>
+		<derived-channel name="portfolio"
+			expr="$model.get(`scriniarius:Dossier#portfolio`)"
+			inputs="model"
+			observed-types="scriniarius:Dossier, scriniarius:Portfolio"
+		/>
+		<derived-channel name="canBePortfolio"
+			expr="!$isContract and !$isSecurity"
+			inputs="isContract, isSecurity"
+		/>
+		<channel name="isPortfolio"
+			init="$portfolio != null"
+			inputs="portfolio, editing"
+		/>
+		<channel name="number"/>
+		<derived-channel name="portfolioSettings"
+			expr="if($isPortfolio != true, 'none', if($portfolio == null, 'new', 'existing'))"
+			inputs="isPortfolio, portfolio"
 		/>
 		<channel name="withAccount"
 			init="$account != null"
@@ -68,6 +91,10 @@
 						function="scriniariusSetAccount($dossier, $withAccount, $currency, $hasBalance, $holders, $iban)"
 						inputs="model as dossier, withAccount, currency, hasBalance, holders, iban"
 					/>
+					<execute-script
+						function="if($isPortfolio == true, if($dossier.get(`scriniarius:Dossier#portfolio`) == null, scriniariusSetPortfolio($dossier, $number), $dossier), $dossier.set(`scriniarius:Dossier#portfolio`, null))"
+						inputs="model as dossier, isPortfolio, number"
+					/>
 				</with-transaction>
 				<leave-edit-mode/>
 			</save-action>
@@ -98,14 +125,22 @@
 			<switch input="settings">
 				<case test="$settings == 'existing'">
 					<object-fields attribute="account">
-						<field attribute="currency"/>
-						<field attribute="hasBalance"/>
-						<visible-if
-							expr="!$isContract"
-							input="isContract"
-						>
-							<field attribute="iban"/>
-						</visible-if>
+						<switch input="isSecurity">
+							<case test="$isSecurity == true">
+								<field attribute="isin"/>
+								<field attribute="wkn"/>
+							</case>
+							<default>
+								<field attribute="currency"/>
+								<field attribute="hasBalance"/>
+								<visible-if
+									expr="!$isContract"
+									input="isContract"
+								>
+									<field attribute="iban"/>
+								</visible-if>
+							</default>
+						</switch>
 						<field attribute="holders"/>
 					</object-fields>
 				</case>
@@ -132,6 +167,43 @@
 							to="holders"
 						/>
 					</view-ref>
+				</case>
+			</switch>
+			<visible-if
+				expr="$canBePortfolio"
+				input="canBePortfolio"
+			>
+				<fields>
+					<value-input
+						type="tl.core:Boolean"
+						value="isPortfolio"
+					>
+						<label>
+							<en>Is a portfolio</en>
+							<de>Ist ein Depot</de>
+						</label>
+					</value-input>
+				</fields>
+			</visible-if>
+			<switch input="portfolioSettings">
+				<case test="$portfolioSettings == 'existing'">
+					<object-fields attribute="portfolio">
+						<field attribute="number"/>
+						<field attribute="income"/>
+						<field attribute="fees"/>
+						<field attribute="taxes"/>
+					</object-fields>
+				</case>
+				<case test="$portfolioSettings == 'new'">
+					<value-input
+						type="tl.core:String"
+						value="number"
+					>
+						<label>
+							<en>Portfolio number</en>
+							<de>Depotnummer</de>
+						</label>
+					</value-input>
 				</case>
 			</switch>
 		</form>

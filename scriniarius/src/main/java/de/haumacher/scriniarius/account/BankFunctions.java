@@ -91,8 +91,8 @@ public class BankFunctions extends TLScriptFunctions {
 	 * The answer is a dictionary with the <code>title</code> in the language of the user, the <code>date</code>, the first
 	 * and the last day it covers (<code>from</code> and <code>until</code>), all days written <code>2031-01-31</code>, the
 	 * English name of its <code>kind</code>, the <code>bank</code>, the <code>numbers</code> of its account or portfolio, each
-	 * with <code>label</code> and <code>number</code>, the <code>iban</code> of the account, if it states one,
-	 * <code>isAccount</code>, whether it states the lines of an account, and <code>accountName</code>, what this account may be
+	 * with <code>label</code> and <code>number</code>, the <code>iban</code> of the account or the number of the <code>depot</code>, if it
+	 * states one, <code>isAccount</code>, whether it states the lines of an account, and <code>accountName</code>, what this account may be
 	 * called.
 	 * </p>
 	 *
@@ -170,7 +170,7 @@ public class BankFunctions extends TLScriptFunctions {
 		if (!candidates.contains(chosen)) {
 			throw new TopLogicException(I18NConstants.ERROR_NO_CANDIDATE__LINE.fill(line));
 		}
-		BankImport.decide(document, BankRecords.key(line), chosen);
+		BankImport.decide(document, line, chosen);
 	}
 
 	/**
@@ -181,7 +181,7 @@ public class BankFunctions extends TLScriptFunctions {
 	 */
 	@Label("The line is another booking")
 	public static void otherBooking(@Mandatory TLObject line, @UsesSecurity boolean usesSecurity) {
-		BankImport.decide(documentOf(line, usesSecurity), BankRecords.key(line), null);
+		BankImport.decide(documentOf(line, usesSecurity), line, null);
 	}
 
 	private static TLObject documentOf(TLObject line, boolean usesSecurity) {

@@ -23,11 +23,11 @@
 			observed-types="scriniarius:Document, scriniarius:Account"
 		/>
 		<channel name="takeIban"
-			init="$offer['iban'] != null"
+			init="$offer['iban'] != null or $offer['number'] != null"
 			inputs="offer"
 		/>
 		<derived-channel name="offerText"
-			expr="if($offer == null, null, if($offer['iban'] == null, $offer['message'], #('The account of the dossier has no IBAN yet. The statement is of {0}.'@en, 'Das Konto der Akte hat noch keine IBAN. Der Auszug ist von {0}.'@de).fill($offer['iban'])))"
+			expr="if($offer == null, null, if($offer['message'] != null, $offer['message'], if($offer['number'] != null, #('The portfolio has no number yet. The document is of the portfolio {0}.'@en, 'Das Depot hat noch keine Nummer. Das Dokument ist vom Depot {0}.'@de).fill($offer['number']), #('The account of the dossier has no IBAN yet. The statement is of {0}.'@en, 'Das Konto der Akte hat noch keine IBAN. Der Auszug ist von {0}.'@de).fill($offer['iban']))))"
 			inputs="offer"
 		/>
 		<!-- The dossiers the documents can leave. -->
@@ -109,7 +109,7 @@
 					<text input="offerText"/>
 				</visible-if>
 				<visible-if
-					expr="$offer['iban'] != null"
+					expr="$offer['iban'] != null or $offer['number'] != null"
 					input="offer"
 				>
 					<fields>
@@ -118,8 +118,8 @@
 							value="takeIban"
 						>
 							<label>
-								<en>Give it this IBAN and book the statement</en>
-								<de>Diese IBAN eintragen und den Auszug buchen</de>
+								<en>Give it this number and book the statement</en>
+								<de>Diese Nummer eintragen und den Auszug buchen</de>
 							</label>
 						</value-input>
 					</fields>
@@ -166,6 +166,11 @@
 							<en>Assigned documents to a dossier.</en>
 							<de>Dokumente einer Akte zugeordnet.</de>
 						</commitMessage>
+						<if test="$takeIban == true and $offer['number'] != null">
+							<then>
+								<execute-script function="scriniariusSetPortfolio($dossier, $offer['number'])"/>
+							</then>
+						</if>
 						<if test="$takeIban == true and $offer['iban'] != null">
 							<then>
 								<execute-script function="$dossier.get(`scriniarius:Dossier#account`).set(`scriniarius:Account#iban`, $offer['iban'])"/>

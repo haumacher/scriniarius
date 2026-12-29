@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
 import junit.framework.TestCase;
 
 /**
- * Every check of the parsers of accounts has a text for the user.
+ * Every check of the shipped parsers has a text for the user.
  */
 public class TestBankProblems extends TestCase {
 
@@ -22,7 +22,8 @@ public class TestBankProblems extends TestCase {
 
 	public void testTexts() throws Exception {
 		Set<String> names = new TreeSet<>();
-		for (String script : List.of("ING/Kontoauszug", "ING/Umsatzanzeige", "PayPal/Aktivitaeten")) {
+		for (String script : List.of("ING/Kontoauszug", "ING/Umsatzanzeige", "PayPal/Aktivitaeten", "ING/Wertpapierabrechnung", "ING/Ertragsabrechnung", "ING/Bestandsveraenderung",
+			"ING/Jahresdepotauszug", "ING/Depotbewertung", "ING/Bestandsdetails", "ING/Kostenaufstellung", "ING/Orderstreichung")) {
 			Matcher matcher = CHECK.matcher(Files.readString(Path.of("src/main/webapp/WEB-INF/parsers/" + script + ".tlscript")));
 			while (matcher.find()) {
 				names.add(matcher.group(1));

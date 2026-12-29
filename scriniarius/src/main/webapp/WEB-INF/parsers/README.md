@@ -108,7 +108,7 @@ date, in the language of the reader: "Kontoauszug Januar 2025", "Account stateme
 |---|---|---|
 | `ING:Wertpapierabrechnung` | Settlement of a securities order (PDF, one or more pages): buy or sell, shares or bonds, also in a foreign currency | one balanced transaction |
 | `ING:Ertragsabrechnung` | Settlement of an income of a security (PDF): dividend, distribution, interest. Only a dividend without taxes was available as sample | one balanced transaction without a posting on the position; income and taxes name the security |
-| `ING:Bestandsdetails` | Detail view of one security of a depot (PDF) | one snapshot of the position of that security |
+| `ING:Bestandsdetails` | Detail view of one security of a depot (PDF) | one snapshot of the position of that security, with what it cost if stated |
 | `ING:Jahresdepotauszug` | Depot statement, annual or of a shorter period (PDF, several pages, older and newer printing of the table header; any number of positions, also none) | one snapshot of the depot with all positions |
 | `ING:Umsatzanzeige` | Export of a current account (CSV), in two layouts, in any of the usual charsets and separators | one one-sided transaction per line, the balance as snapshot |
 | `ING:Kontoauszug` | Periodic statement of an account (PDF, one or more pages: "Kontoauszug", "Quartals-Kontoauszug", ...) | one one-sided transaction per booking, the old and the new balance as snapshots |

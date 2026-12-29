@@ -8,6 +8,8 @@
 	box away: name, IBAN and currency are proposed. All statements that wait for this IBAN are booked and follow. The marks are
 	needed only without an account. A statement that names no IBAN offers them all the same: the next one is known by them.
 
+	For a settlement or a statement of a portfolio that is not there yet, the dossier becomes that portfolio in the same way, with its number.
+
 	The opener starts the reading of the numbers on the "search" channel, right after opening the dialog.
 -->
 <view>
@@ -19,9 +21,22 @@
 			expr="scriniariusAccountProposal($model)"
 			inputs="model"
 		/>
+		<!-- The same for a document about securities. -->
+		<derived-channel name="depot"
+			expr="scriniariusPortfolioProposal($model)"
+			inputs="model"
+		/>
 		<channel name="name"
-			init="$proposal['name']"
-			inputs="proposal"
+			init="if($proposal != null, $proposal['name'], $depot['name'])"
+			inputs="proposal, depot"
+		/>
+		<channel name="isPortfolio"
+			init="$depot != null"
+			inputs="depot"
+		/>
+		<channel name="number"
+			init="$depot['number']"
+			inputs="depot"
 		/>
 		<channel name="parent"/>
 		<!-- A new reading leaves nothing chosen. -->
@@ -54,8 +69,8 @@
 		/>
 		<!-- 'needed', 'offered' or 'none'. -->
 		<derived-channel name="marks"
-			expr="if($withAccount != true, 'needed', if($iban.isEmpty(), 'offered', 'none'))"
-			inputs="withAccount, iban"
+			expr="if($isPortfolio == true, 'none', if($withAccount != true, 'needed', if($iban.isEmpty(), 'offered', 'none')))"
+			inputs="withAccount, iban, isPortfolio"
 		/>
 	</channels>
 	<window width="720px">
@@ -134,6 +149,36 @@
 					</view-ref>
 				</visible-if>
 				<visible-if
+					expr="$depot != null"
+					input="depot"
+				>
+					<fields>
+						<value-input
+							type="tl.core:Boolean"
+							value="isPortfolio"
+						>
+							<label>
+								<en>Is a portfolio</en>
+								<de>Ist ein Depot</de>
+							</label>
+						</value-input>
+						<visible-if
+							expr="$isPortfolio == true"
+							input="isPortfolio"
+						>
+							<value-input
+								type="tl.core:String"
+								value="number"
+							>
+								<label>
+									<en>Portfolio number</en>
+									<de>Depotnummer</de>
+								</label>
+							</value-input>
+						</visible-if>
+					</fields>
+				</visible-if>
+				<visible-if
 					expr="$marks != 'none'"
 					input="marks"
 				>
@@ -192,7 +237,7 @@
 			<button appearance="primary">
 				<action class="com.top_logic.layout.view.command.GenericViewCommand"
 					image="css:bi bi-check-lg"
-					inputs="model, name, parent, marks, chosen, sameSender, withAccount, currency, hasBalance, holders, iban"
+					inputs="model, name, parent, marks, chosen, sameSender, withAccount, currency, hasBalance, holders, iban, isPortfolio, number"
 				>
 					<label>
 						<en>Create</en>
@@ -206,7 +251,7 @@
 							<en>Created a dossier for a document.</en>
 							<de>Akte für ein Dokument angelegt.</de>
 						</commitMessage>
-						<execute-script function="scriniariusSetAccount(scriniariusDossierFor($model, $name, $parent, if($marks == 'none', [], $chosen), $sameSender), $withAccount, $currency, $hasBalance, $holders, $iban)"/>
+						<execute-script function="{ created = scriniariusSetAccount(scriniariusDossierFor($model, $name, $parent, if($marks == 'none', [], $chosen), $sameSender), $withAccount, $currency, $hasBalance, $holders, $iban); if($isPortfolio == true, scriniariusSetPortfolio($created, $number), $created); }"/>
 						<with-result as="created">
 							<!-- In a transaction of its own: the filing knows only the dossiers that are stored. -->
 							<with-transaction>

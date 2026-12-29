@@ -8,7 +8,7 @@
 	the inbox to take them out of their dossiers.
 	A dossier of the tree is dropped on another one to become part of it, or between the top ones.
 
-	A dossier with an account, or with payments in it, has a choice above the list: its payments (payment-list.view.xml) or
+	A dossier with an account, or with payments in it, has a choice above the list: its payments (dossier-payments.view.xml) or
 	its documents. The others have documents only. Payments are dropped on a dossier to assign them to its account.
 -->
 <view help="dossiers">
@@ -46,9 +46,15 @@
 			amount. This reads no payment.
 		-->
 		<derived-channel name="hasPayments"
-			expr="$dossier != null and ($dossier.get(`scriniarius:Dossier#account`) != null or !$dossier.referers(`scriniarius:Payment#dossiers`).isEmpty())"
+			expr="$dossier != null and ($dossier.get(`scriniarius:Dossier#account`) != null or $dossier.get(`scriniarius:Dossier#portfolio`) != null or !$dossier.referers(`scriniarius:Payment#dossiers`).isEmpty())"
 			inputs="dossier"
 			observed-types="scriniarius:Dossier, scriniarius:Account, scriniarius:Payment"
+		/>
+		<!-- Whether it is a portfolio or a security. -->
+		<derived-channel name="ofSecurities"
+			expr="$dossier != null and ($dossier.get(`scriniarius:Dossier#portfolio`) != null or scriniariusIsSecurity($dossier))"
+			inputs="dossier"
+			observed-types="scriniarius:Dossier, scriniarius:Account"
 		/>
 		<!-- What the user chose for the dossiers that have both: 'payments' or 'documents'. The choice stays from one to the next. -->
 		<channel name="shown"
@@ -60,6 +66,12 @@
 		/>
 		<!-- For the payments what "path", "selection", "displayed" and "opened" are for the documents. -->
 		<channel name="paymentPath"/>
+		<!-- Whether there is a list of payments to choose from: a portfolio lists its securities. -->
+		<derived-channel name="offersPayments"
+			expr="$paymentPath.isEmpty() and ($dossier == null or $dossier.get(`scriniarius:Dossier#portfolio`) == null)"
+			inputs="paymentPath, dossier"
+			observed-types="scriniarius:Dossier"
+		/>
 		<channel name="selectedPayments"
 			init="null"
 			inputs="area, selected"
@@ -92,14 +104,14 @@
 			expr="scriniariusChosen($selection, $displayed)"
 			inputs="selection, displayed"
 		/>
-		<!-- Whether the tree shows the closed dossiers, too. Remembered for the user. -->
+		<!-- Whether the tree shows the closed dossiers, too, and the securities that are sold. Remembered for the user. -->
 		<channel name="showClosed"
 			init="false"
 			personalize="true"
 		/>
 		<!-- What the tree shows although it leaves out closed ones: the selected dossier and those above it, since a link may lead there. -->
 		<derived-channel name="shownClosed"
-			expr="if($showClosed or $dossier == null, [], $dossier.recursion(d -> $d.get(`scriniarius:Dossier#parent`)).filter(d -> $d.get(`scriniarius:Dossier#closed`) == true))"
+			expr="if($showClosed or $dossier == null, [], $dossier.recursion(d -> $d.get(`scriniarius:Dossier#parent`)).filter(d -> $d.get(`scriniarius:Dossier#closed`) == true or scriniariusIsSold($d)))"
 			inputs="dossier, showClosed"
 			observed-types="scriniarius:Dossier"
 		/>
@@ -114,7 +126,7 @@
 		/>
 		<!-- Whether the selected dossier has sub-dossiers in the tree. This looks for no documents. -->
 		<derived-channel name="hasSub"
-			expr="$dossier != null and !$dossier.get(`scriniarius:Dossier#children`).filter(d -> $showClosed or $d.get(`scriniarius:Dossier#closed`) != true).isEmpty()"
+			expr="$dossier != null and !$dossier.get(`scriniarius:Dossier#children`).filter(d -> $showClosed or ($d.get(`scriniarius:Dossier#closed`) != true and !scriniariusIsSold($d))).isEmpty()"
 			inputs="dossier, showClosed"
 			observed-types="scriniarius:Dossier"
 		/>
@@ -142,7 +154,7 @@
 			<expr><![CDATA[if($selected == null, [],
 	if($selected.instanceOf(`scriniarius:Area`), scriniariusInbox($selected),
 	if(!$withSub, $selected.get(`scriniarius:Dossier#documents`),
-	$selected.recursion(d -> $d.get(`scriniarius:Dossier#children`).filter(c -> $showClosed || $c.get(`scriniarius:Dossier#closed`) != true))
+	$selected.recursion(d -> $d.get(`scriniarius:Dossier#children`).filter(c -> $showClosed || $c.get(`scriniarius:Dossier#closed`) != true && !scriniariusIsSold($c)))
 		.map(d -> $d.get(`scriniarius:Dossier#documents`))
 		.flatten()
 		.toSet()
@@ -218,8 +230,8 @@
 								<de>Geschlossene anzeigen</de>
 							</label>
 							<tooltip>
-								<en>Show the closed dossiers in the tree, too</en>
-								<de>Auch die geschlossenen Akten im Baum anzeigen</de>
+								<en>Show the closed dossiers and the sold securities in the tree, too</en>
+								<de>Auch die geschlossenen Akten und die verkauften Wertpapiere im Baum anzeigen</de>
 							</tooltip>
 							<execute-script function="!$showClosed">
 								<with-result>
@@ -295,16 +307,16 @@ $draft;
 					<!-- A closed dossier hides what is below it, too. -->
 					<tree
 						inputs="area, showClosed, shownClosed, waiting"
-						observed-types="scriniarius:Dossier"
+						observed-types="scriniarius:Dossier, scriniarius:Posting, scriniarius:StatedPosition"
 						selection="selected"
 					>
 						<root>`scriniarius:Dossier`</root>
-						<children><![CDATA[if($node == $area, [], concat(if($node == `scriniarius:Dossier`, [$area], []), if($node == `scriniarius:Dossier`, $area.get(`scriniarius:Area#dossiers`).filter(d -> $d.get(`scriniarius:Dossier#parent`) == null), $node.get(`scriniarius:Dossier#children`)).filter(d -> $showClosed || $d.get(`scriniarius:Dossier#closed`) != true || $shownClosed.containsElement($d)).sort((d -> $d.get(`scriniarius:Dossier#name`)).comparator())))]]></children>
+						<children><![CDATA[if($node == $area, [], concat(if($node == `scriniarius:Dossier`, [$area], []), if($node == `scriniarius:Dossier`, $area.get(`scriniarius:Area#dossiers`).filter(d -> $d.get(`scriniarius:Dossier#parent`) == null), $node.get(`scriniarius:Dossier#children`)).filter(d -> $showClosed || $d.get(`scriniarius:Dossier#closed`) != true && !scriniariusIsSold($d) || $shownClosed.containsElement($d)).sort((d -> $d.get(`scriniarius:Dossier#name`)).comparator())))]]></children>
 						<parents><![CDATA[if($node == `scriniarius:Dossier`, null, if($node == $area, `scriniarius:Dossier`, { parent = $node.get(`scriniarius:Dossier#parent`); if($parent == null, `scriniarius:Dossier`, $parent); }))]]></parents>
-						<!-- The currency marks a dossier with an account. Its balance is not shown: all postings of all accounts would have to be read. -->
+						<!-- The currency marks a dossier with an account; a security counts units. Its balance is not shown: all postings of all accounts would have to be read. -->
 						<nodeContent class="com.top_logic.layout.view.element.ResourceDisplayByExpression"
 							icon="if($value.instanceOf(`scriniarius:Area`), 'css:bi bi-inbox', null)"
-							label="if($value.instanceOf(`scriniarius:Area`), #('Inbox ({0})'@en, 'Eingang ({0})'@de).fill(scriniariusInbox($value).size()), if($value.get(`scriniarius:Dossier#account`) == null, null, $value.get(`scriniarius:Dossier#name`) + ' · ' + $value.get(`scriniarius:Dossier#account`).get(`scriniarius:Account#currency`)))"
+							label="if($value.instanceOf(`scriniarius:Area`), #('Inbox ({0})'@en, 'Eingang ({0})'@de).fill(scriniariusInbox($value).size()), if($value.get(`scriniarius:Dossier#account`) == null or scriniariusIsSecurity($value), null, $value.get(`scriniarius:Dossier#name`) + ' · ' + $value.get(`scriniarius:Dossier#account`).get(`scriniarius:Account#currency`)))"
 						/>
 						<drag kind="dossier">
 							<node-executability>
@@ -528,22 +540,44 @@ $draft;
 						input="hasPayments"
 					>
 						<inset inset-size="compact">
-							<value-input
-								label-position="hide-label"
-								mandatory="true"
-								options="['payments', 'documents']"
-								type="tl.core:String"
-								value="shown"
-							>
-								<label>
-									<en>What the dossier shows</en>
-									<de>Was die Akte zeigt</de>
-								</label>
-								<input-control class="com.top_logic.layout.view.form.SelectControlProvider"
-									display="segmented"
-									option-labels="key -> if($key == 'payments', #('Payments'@en, 'Zahlungen'@de), #('Documents'@en, 'Dokumente'@de))"
-								/>
-							</value-input>
+							<switch input="ofSecurities">
+								<case test="$ofSecurities == true">
+									<value-input
+										label-position="hide-label"
+										mandatory="true"
+										options="['payments', 'documents']"
+										type="tl.core:String"
+										value="shown"
+									>
+										<label>
+											<en>What the dossier shows</en>
+											<de>Was die Akte zeigt</de>
+										</label>
+										<input-control class="com.top_logic.layout.view.form.SelectControlProvider"
+											display="segmented"
+											option-labels="key -> if($key == 'payments', #('Securities'@en, 'Wertpapiere'@de), #('Documents'@en, 'Dokumente'@de))"
+										/>
+									</value-input>
+								</case>
+								<default>
+									<value-input
+										label-position="hide-label"
+										mandatory="true"
+										options="['payments', 'documents']"
+										type="tl.core:String"
+										value="shown"
+									>
+										<label>
+											<en>What the dossier shows</en>
+											<de>Was die Akte zeigt</de>
+										</label>
+										<input-control class="com.top_logic.layout.view.form.SelectControlProvider"
+											display="segmented"
+											option-labels="key -> if($key == 'payments', #('Payments'@en, 'Zahlungen'@de), #('Documents'@en, 'Dokumente'@de))"
+										/>
+									</value-input>
+								</default>
+							</switch>
 						</inset>
 					</visible-if>
 					<switch input="content">
@@ -565,8 +599,8 @@ $draft;
 								<display-switch>
 									<regular>
 										<visible-if
-											expr="$paymentPath.isEmpty()"
-											input="paymentPath"
+											expr="$offersPayments"
+											input="offersPayments"
 										>
 											<view-ref view="scriniarius/several-payments.view.xml">
 												<bind
@@ -583,13 +617,17 @@ $draft;
 									<compact/>
 								</display-switch>
 								<tile-stack
-									initial="scriniarius/payment-list.view.xml"
+									initial="scriniarius/dossier-payments.view.xml"
 									path="paymentPath"
 								>
 									<bindings>
 										<bind
 											channel="dossier"
 											to="dossier"
+										/>
+										<bind
+											channel="selected"
+											to="selected"
 										/>
 										<bind
 											channel="selection"

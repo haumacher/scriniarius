@@ -1287,6 +1287,318 @@ public class I18NConstants extends I18NConstantsBase {
 	 */
 	public static ResKey3 COMPARED_DEBT__STATED_CALCULATED_DIFFERENCE;
 
+	/**
+	 * @en Income
+	 * @de Erträge
+	 */
+	public static ResKey PORTFOLIO_INCOME;
+
+	/**
+	 * @en Fees
+	 * @de Gebühren
+	 */
+	public static ResKey PORTFOLIO_FEES;
+
+	/**
+	 * @en Taxes
+	 * @de Steuern
+	 */
+	public static ResKey PORTFOLIO_TAXES;
+
+	/**
+	 * @en Purchase
+	 * @de Kauf
+	 */
+	public static ResKey TRADE_PURCHASE;
+
+	/**
+	 * @en Sale
+	 * @de Verkauf
+	 */
+	public static ResKey TRADE_SALE;
+
+	/**
+	 * @en Dividend
+	 * @de Dividende
+	 */
+	public static ResKey TRADE_DIVIDEND;
+
+	/**
+	 * @en Distribution
+	 * @de Ausschüttung
+	 */
+	public static ResKey TRADE_DISTRIBUTION;
+
+	/**
+	 * @en Interest
+	 * @de Zinsen
+	 */
+	public static ResKey TRADE_INTEREST;
+
+	/**
+	 * @en Split
+	 * @de Split
+	 */
+	public static ResKey TRADE_SPLIT;
+
+	/**
+	 * @en Transfer in
+	 * @de Einbuchung
+	 */
+	public static ResKey TRADE_TRANSFER_IN;
+
+	/**
+	 * @en Transfer out
+	 * @de Ausbuchung
+	 */
+	public static ResKey TRADE_TRANSFER_OUT;
+
+	/**
+	 * @en Opening holding
+	 * @de Anfangsbestand
+	 */
+	public static ResKey UNITS_OPENING;
+
+	/**
+	 * @en Settlement missing
+	 * @de Abrechnung fehlt
+	 */
+	public static ResKey UNITS_MISSING;
+
+	/**
+	 * @en No portfolio of this area has the number {0}. The document is booked as soon as one gets it.
+	 * @de Kein Depot dieses Bereichs hat die Nummer {0}. Sobald eines sie bekommt, wird das Dokument gebucht.
+	 */
+	public static ResKey1 NOT_BOOKED_UNKNOWN_PORTFOLIO__NUMBER;
+
+	/**
+	 * @en The document does not name its portfolio. It is booked when it is in the dossier of a portfolio and is read again.
+	 * @de Das Dokument nennt sein Depot nicht. Es wird gebucht, sobald es in der Akte eines Depots liegt und erneut gelesen wird.
+	 */
+	public static ResKey NOT_BOOKED_NO_PORTFOLIO;
+
+	/**
+	 * @en The document does not say which security it is about.
+	 * @de Das Dokument sagt nicht, um welches Wertpapier es geht.
+	 */
+	public static ResKey NOT_BOOKED_NO_SECURITY;
+
+	/**
+	 * @en The account of its security, its income, its fees or its taxes was deleted. Read the document again to book it anew.
+	 * @de Das Konto seines Wertpapiers, seiner Erträge, seiner Gebühren oder seiner Steuern wurde gelöscht. Lesen Sie das Dokument erneut, um es neu zu buchen.
+	 */
+	public static ResKey NOT_BOOKED_ACCOUNT_DELETED;
+
+	/**
+	 * @en The price, the costs and the money of the settlement do not add up.
+	 * @de Kurswert, Kosten und Geldbetrag der Abrechnung passen nicht zusammen.
+	 */
+	public static ResKey CHECK_SETTLEMENT;
+
+	/**
+	 * @en The document "{0}" of the bank says what this payment is for. Delete the document to change that.
+	 * @de Das Dokument „{0}“ der Bank sagt, wofür diese Zahlung ist. Um das zu ändern, löschen Sie das Dokument.
+	 */
+	public static ResKey1 ERROR_SETTLED__DOCUMENT;
+
+	/**
+	 * @en The payment "{0}" does not consist of a settlement and a line of a bank account.
+	 * @de Die Zahlung „{0}“ besteht nicht aus einer Abrechnung und einer Zeile eines Bankkontos.
+	 */
+	public static ResKey1 ERROR_NOT_JOINED__PAYMENT;
+
+	/**
+	 * @en A portfolio is always one of a dossier.
+	 * @de Ein Depot gehört immer zu einer Akte.
+	 */
+	public static ResKey ERROR_PORTFOLIO_ALONE;
+
+	/**
+	 * @en The dossier "{0}" is a security and has to be below a portfolio.
+	 * @de Die Akte „{0}“ ist ein Wertpapier und muss unter einem Depot liegen.
+	 */
+	public static ResKey1 ERROR_SECURITY_WITHOUT_PORTFOLIO__DOSSIER;
+
+	/**
+	 * @en The dossier stays a portfolio as long as securities are below it, e.g. "{0}".
+	 * @de Die Akte bleibt ein Depot, solange Wertpapiere darunter liegen, z. B. „{0}“.
+	 */
+	public static ResKey1 ERROR_PORTFOLIO_HAS_SECURITIES__DOSSIER;
+
+	/**
+	 * @en The portfolio "{1}" already has the number {0}.
+	 * @de Die Nummer {0} hat schon das Depot „{1}“.
+	 */
+	public static ResKey2 ERROR_PORTFOLIO_TAKEN__NUMBER_DOSSIER;
+
+	/**
+	 * @en Choose another dossier than "{0}": the one of a bank account, a contract, a security or a portfolio cannot be the one for income, fees or taxes.
+	 * @de Wählen Sie eine andere Akte als „{0}“: Die eines Bankkontos, eines Vertrags, eines Wertpapiers oder eines Depots kann nicht die für Erträge, Gebühren oder Steuern sein.
+	 */
+	public static ResKey1 ERROR_NO_CATEGORY__DOSSIER;
+
+	/**
+	 * @en The dossier "{0}" cannot be both a contract and a portfolio or a security.
+	 * @de Die Akte „{0}“ kann nicht zugleich Vertrag und Depot oder Wertpapier sein.
+	 */
+	public static ResKey1 ERROR_CONTRACT_AND_PORTFOLIO__DOSSIER;
+
+	/**
+	 * @en {0} is no valid ISIN. Check the number.
+	 * @de {0} ist keine gültige ISIN. Prüfen Sie die Nummer.
+	 */
+	public static ResKey1 ERROR_NO_ISIN__ISIN;
+
+	/**
+	 * @en The security "{1}" of this portfolio already has the number {0}.
+	 * @de Die Nummer {0} hat schon das Wertpapier „{1}“ dieses Depots.
+	 */
+	public static ResKey2 ERROR_SECURITY_TAKEN__NUMBER_DOSSIER;
+
+	/**
+	 * @en Units are booked on "{0}". It needs an ISIN or a WKN.
+	 * @de Auf „{0}“ sind Stücke gebucht. Es braucht eine ISIN oder eine WKN.
+	 */
+	public static ResKey1 ERROR_NEEDS_ISIN__DOSSIER;
+
+	/**
+	 * @en "{0}" cannot be a security: it is a bank account or a contract, or not kept in EUR.
+	 * @de „{0}“ kann kein Wertpapier sein: Es ist ein Bankkonto oder ein Vertrag, oder es wird nicht in EUR geführt.
+	 */
+	public static ResKey1 ERROR_CANNOT_BE_SECURITY__DOSSIER;
+
+	/**
+	 * @en "{0}" cannot become a security: payments without a number of units are booked on it.
+	 * @de „{0}“ kann kein Wertpapier werden: Darauf sind Zahlungen ohne Stückzahl gebucht.
+	 */
+	public static ResKey1 ERROR_HAS_PAYMENTS__DOSSIER;
+
+	/**
+	 * @en The security "{0}" always has a balance.
+	 * @de Das Wertpapier „{0}“ hat immer einen Saldo.
+	 */
+	public static ResKey1 ERROR_BALANCE_OF_SECURITY__DOSSIER;
+
+	/**
+	 * @en "{0}" is no security. Only a security has a number of units.
+	 * @de „{0}“ ist kein Wertpapier. Nur bei einem Wertpapier gibt es eine Stückzahl.
+	 */
+	public static ResKey1 ERROR_NO_SECURITY__ACCOUNT;
+
+	/**
+	 * @en "{0}" is a security. Enter how many units were bought or sold: on the page of the dossier, with "Trade".
+	 * @de „{0}“ ist ein Wertpapier. Geben Sie an, wie viele Stücke gekauft oder verkauft wurden: auf der Seite der Akte mit „Kauf oder Verkauf“.
+	 */
+	public static ResKey1 ERROR_NO_UNITS__ACCOUNT;
+
+	/**
+	 * @en Exchange into {0}
+	 * @de Umtausch in {0}
+	 */
+	public static ResKey1 TRADE_EXCHANGE_INTO__SECURITY;
+
+	/**
+	 * @en Exchange of {0}
+	 * @de Umtausch aus {0}
+	 */
+	public static ResKey1 TRADE_EXCHANGE_FROM__SECURITY;
+
+	/**
+	 * @en "{0}" is no portfolio and not below one.
+	 * @de „{0}“ ist kein Depot und liegt auch unter keinem.
+	 */
+	public static ResKey1 ERROR_NO_PORTFOLIO__DOSSIER;
+
+	/**
+	 * @en Enter the ISIN or the WKN of the security.
+	 * @de Geben Sie die ISIN oder die WKN des Wertpapiers ein.
+	 */
+	public static ResKey ERROR_ISIN_OR_WKN;
+
+	/**
+	 * @en Choose whether the units were bought or sold.
+	 * @de Wählen Sie, ob gekauft oder verkauft wurde.
+	 */
+	public static ResKey ERROR_TRADE_KIND;
+
+	/**
+	 * @en Enter the number of units, without a minus sign.
+	 * @de Geben Sie die Stückzahl ein, ohne Minuszeichen.
+	 */
+	public static ResKey ERROR_TRADE_QUANTITY;
+
+	/**
+	 * @en Enter the day.
+	 * @de Geben Sie den Tag ein.
+	 */
+	public static ResKey ERROR_TRADE_DATE;
+
+	/**
+	 * @en Choose the account the money went through.
+	 * @de Wählen Sie das Konto, über das das Geld lief.
+	 */
+	public static ResKey ERROR_TRADE_ACCOUNT;
+
+	/**
+	 * @en Enter what was paid or received in all, without a minus sign.
+	 * @de Geben Sie ein, was insgesamt bezahlt wurde oder einging, ohne Minuszeichen.
+	 */
+	public static ResKey ERROR_TRADE_AMOUNT;
+
+	/**
+	 * @en Fees and taxes cannot be more than the whole amount of a purchase.
+	 * @de Gebühren und Steuern können nicht mehr sein als der ganze Betrag eines Kaufs.
+	 */
+	public static ResKey ERROR_TRADE_COSTS;
+
+	/**
+	 * @en "{0}" cannot be the money of it: choose an open payment that was spent for a purchase, or came in for a sale.
+	 * @de „{0}“ kann nicht das Geld dazu sein: Wählen Sie eine offene Zahlung, für einen Kauf eine Ausgabe, für einen Verkauf eine Einnahme.
+	 */
+	public static ResKey1 ERROR_TRADE_PAYMENT__PAYMENT;
+
+	/**
+	 * @en The costs of the document do not add up.
+	 * @de Die Kosten im Dokument gehen nicht auf.
+	 */
+	public static ResKey CHECK_COSTS;
+
+	/**
+	 * @en The units, prices and values of the securities do not fit together.
+	 * @de Stückzahlen, Kurse und Werte der Wertpapiere passen nicht zusammen.
+	 */
+	public static ResKey CHECK_POSITIONS;
+
+	/**
+	 * @en The document does not say clearly what has happened to the security.
+	 * @de Das Dokument sagt nicht eindeutig, was mit dem Wertpapier geschehen ist.
+	 */
+	public static ResKey CHECK_MOVEMENT;
+
+	/**
+	 * @en Price, costs and money fit together
+	 * @de Kurswert, Kosten und Geldbetrag passen zusammen
+	 */
+	public static ResKey PASSED_SETTLEMENT;
+
+	/**
+	 * @en The costs add up
+	 * @de Die Kosten gehen auf
+	 */
+	public static ResKey PASSED_COSTS;
+
+	/**
+	 * @en Units, prices and values of the securities fit together
+	 * @de Stückzahlen, Kurse und Werte der Wertpapiere passen zusammen
+	 */
+	public static ResKey PASSED_POSITIONS;
+
+	/**
+	 * @en What has happened to the security is clear
+	 * @de Was mit dem Wertpapier geschehen ist, ist eindeutig
+	 */
+	public static ResKey PASSED_MOVEMENT;
+
 	static {
 		initConstants(I18NConstants.class);
 	}

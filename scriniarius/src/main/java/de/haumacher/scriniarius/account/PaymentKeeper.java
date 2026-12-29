@@ -70,7 +70,12 @@ public class PaymentKeeper implements TLLifecycleHandler, TLChangeHandler {
 			}
 			return;
 		}
-		if (oldValue != null && !Payments.isPayment(object) && Transfers.isStated(object)) {
+		if (oldValue instanceof TLObject former && !former.tValid()) {
+			// It is handled where that was deleted.
+			if (!Payments.isPayment(object)) {
+				return;
+			}
+		} else if (oldValue != null && !Payments.isPayment(object) && Transfers.isStated(object)) {
 			throw new TopLogicException(I18NConstants.ERROR_STATED__ACCOUNT.fill(attribute.getName().equals(Payments.ACCOUNT) ? oldValue : Payments.account(object)));
 		}
 		if (attribute.getName().equals(BankRecords.PAYEE) || attribute.getName().equals(BankRecords.PURPOSE)) {
@@ -86,6 +91,10 @@ public class PaymentKeeper implements TLLifecycleHandler, TLChangeHandler {
 				TLObject posting = (TLObject) element;
 				// It would still count for its account, but nobody could see why.
 				if (posting.tValid() && posting.tContainer() == null) {
+					if (Transfers.isStated(posting) && Portfolios.isOfSecurity(posting)) {
+						// What a settlement states goes with its document only.
+						throw Settlements.refused(BankRecords.sources(posting).get(0));
+					}
 					if (Transfers.isStated(posting)) {
 						Transfers.separate(posting, payment);
 					} else {
@@ -100,6 +109,7 @@ public class PaymentKeeper implements TLLifecycleHandler, TLChangeHandler {
 		}
 		// Another handler may have deleted it since.
 		if (payment != null && payment.tValid()) {
+			Settlements.check(payment);
 			Transfers.reserve(payment);
 			Transfers.join(payment, true, commitActions);
 			Payments.settle(payment);

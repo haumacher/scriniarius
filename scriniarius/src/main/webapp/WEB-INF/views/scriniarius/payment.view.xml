@@ -36,6 +36,11 @@
 			inputs="payment"
 			observed-types="scriniarius:Posting, scriniarius:Payment"
 		/>
+		<!-- Those shown with what the bank says: the fees and taxes of a settlement say nothing more than the table of the accounts. -->
+		<derived-channel name="shownStated"
+			expr="{ units = $stated.filter(p -> $p.get(`scriniarius:Posting#quantity`) != null); if($units.isEmpty(), $stated, $stated.filter(p -> $p.get(`scriniarius:Posting#quantity`) != null or $p.get(`scriniarius:Posting#account`).get(`scriniarius:Account#hasBalance`) == true)); }"
+			inputs="stated"
+		/>
 		<!-- What is entered is dropped when editing ends. -->
 		<channel name="amount"
 			init="if($total == null, null, if($total &lt; 0, -$total, $total))"
@@ -51,7 +56,7 @@
 		>
 			<expr><![CDATA[{
 	open = scriniariusOpenAmount($payment);
-	if($open == 0, null, #('Not assigned yet: {0}'@en, 'Noch nicht zugeordnet: {0}'@de).fill(
+	if($open == 0 || $payment.get(`scriniarius:Payment#state`) == `scriniarius:PaymentState#waiting`, null, #('Not assigned yet: {0}'@en, 'Noch nicht zugeordnet: {0}'@de).fill(
 		scriniariusMoney(if(scriniariusPaymentTotal($payment) < 0, -$open, $open), $payment.get(`scriniarius:Payment#postings`).firstElement().get(`scriniarius:Posting#account`).get(`scriniarius:Account#currency`))));
 }]]></expr>
 		</derived-channel>
@@ -95,6 +100,22 @@
 		<derived-channel name="create"
 			expr="if($place == null, [], $place['create'])"
 			inputs="place"
+		/>
+		<!-- The document that says what the payment is for: the settlement of a security. It is not assigned otherwise then. -->
+		<derived-channel name="settlement"
+			expr="if($payment == null, null, scriniariusSettlement($payment))"
+			inputs="payment"
+			observed-types="scriniarius:Posting, scriniarius:Payment, scriniarius:PostingSource"
+		/>
+		<derived-channel name="isWaiting"
+			expr="$payment.get(`scriniarius:Payment#state`) == `scriniarius:PaymentState#waiting`"
+			inputs="payment"
+			observed-types="scriniarius:Payment"
+		/>
+		<derived-channel name="hasUnits"
+			expr="$payment != null and !$payment.get(`scriniarius:Payment#postings`).filter(p -> $p.get(`scriniarius:Posting#quantity`) != null).isEmpty()"
+			inputs="payment"
+			observed-types="scriniarius:Posting, scriniarius:Payment"
 		/>
 		<!-- The contracts it may be for. -->
 		<derived-channel name="contracts"
@@ -246,6 +267,32 @@
 						</open-dialog>
 					</with-result>
 				</execute-script>
+			</generic-command>
+			<generic-command
+				clique="more"
+				image="css:bi bi-scissors"
+				inputs="payment, settlement, isWaiting, editing"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Settlement does not belong here</en>
+					<de>Abrechnung gehört nicht dazu</de>
+				</label>
+				<tooltip>
+					<en>Separate the settlement from the line of the bank account. The settlement waits for another payment then.</en>
+					<de>Die Abrechnung von der Zeile des Bankkontos trennen. Sie wartet dann auf eine andere Zahlung.</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$settlement != null and $isWaiting != true and scriniariusPaymentTotal($payment) != 0"/>
+					<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+				</executability>
+				<with-transaction>
+					<commitMessage>
+						<en>Separated a settlement from a payment.</en>
+						<de>Abrechnung von einer Zahlung getrennt.</de>
+					</commitMessage>
+					<execute-script function="scriniariusSeparateSettlement($payment)"/>
+				</with-transaction>
 			</generic-command>
 			<generic-command
 				clique="more"
@@ -520,6 +567,19 @@
 				</stack>
 			</inset>
 		</visible-if>
+		<visible-if
+			expr="$isWaiting == true"
+			input="isWaiting"
+		>
+			<inset>
+				<text>
+					<label>
+						<en>The settlement is booked. Its money is still missing: it comes with the statement of the bank account.</en>
+						<de>Die Abrechnung ist gebucht. Das Geld dazu fehlt noch: Es kommt mit dem Auszug des Bankkontos.</de>
+					</label>
+				</text>
+			</inset>
+		</visible-if>
 		<form
 			editMode="editing"
 			input="payment"
@@ -612,15 +672,32 @@
 				</default>
 			</switch>
 			<field attribute="invoice"/>
-			<attribute-table attribute="postings"
-				offer-columns="false"
-				readonly="true"
-			>
-				<columns>
-					<column attribute="account"/>
-					<column attribute="amount"/>
-				</columns>
-			</attribute-table>
+			<switch input="hasUnits">
+				<case test="$hasUnits == true">
+					<attribute-table attribute="postings"
+						offer-columns="false"
+						readonly="true"
+					>
+						<columns>
+							<column attribute="account"/>
+							<column attribute="quantity"/>
+							<column attribute="price"/>
+							<column attribute="amount"/>
+						</columns>
+					</attribute-table>
+				</case>
+				<default>
+					<attribute-table attribute="postings"
+						offer-columns="false"
+						readonly="true"
+					>
+						<columns>
+							<column attribute="account"/>
+							<column attribute="amount"/>
+						</columns>
+					</attribute-table>
+				</default>
+			</switch>
 			<visible-if
 				expr="$because != null"
 				input="because"
@@ -642,8 +719,8 @@
 		<object-list
 			element-channel="posting"
 			gap="compact"
-			inputs="stated"
-			items="$stated"
+			inputs="shownStated"
+			items="$shownStated"
 		>
 			<item>
 				<view-ref view="scriniarius/stated-posting.view.xml">

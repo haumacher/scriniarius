@@ -204,7 +204,7 @@ final class Payments {
 	 * <li>If only a line a bank states is left, the money comes from its account: the other one was deleted.</li>
 	 * <li>A posting goes along with the invoice to another dossier ({@link #followInvoice}).</li>
 	 * <li>The invoice is in a dossier whose account the payment is assigned to ({@link #bringInvoice}).</li>
-	 * <li>The payment is open as long as its postings do not add up to zero.</li>
+	 * <li>The payment is open as long as its postings do not add up to zero, unless it is a settlement that waits for its money.</li>
 	 * </ul>
 	 *
 	 * <p>
@@ -220,7 +220,7 @@ final class Payments {
 		if (postings.size() > 1 && postings.stream().noneMatch(Payments::isAssigned)) {
 			postings.stream().skip(1).forEach(posting -> posting.tUpdateByName(ASSIGNED, Boolean.TRUE));
 		}
-		if (postings.size() == 1 && isAssigned(postings.get(0)) && Transfers.isStated(postings.get(0))) {
+		if (postings.size() == 1 && isAssigned(postings.get(0)) && Transfers.isStated(postings.get(0)) && !Portfolios.isOfSecurity(postings.get(0))) {
 			postings.get(0).tUpdateByName(ASSIGNED, Boolean.FALSE);
 		}
 		TLObject invoice = (TLObject) payment.tValueByName(INVOICE);
@@ -229,7 +229,8 @@ final class Payments {
 			followInvoice(payment, invoice);
 			bringInvoice(payment, invoice);
 		}
-		TLObject state = (TLObject) TLModelUtil.resolveQualifiedName(open(payment) == 0 ? "scriniarius:PaymentState#assigned" : OPEN);
+		TLObject state = (TLObject) TLModelUtil.resolveQualifiedName(open(payment) == 0 ? "scriniarius:PaymentState#assigned"
+			: Settlements.isWaiting(payment) ? Settlements.WAITING : OPEN);
 		if (payment.tValueByName(STATE) != state) {
 			payment.tUpdateByName(STATE, state);
 		}
@@ -311,7 +312,8 @@ final class Payments {
 		if (candidates.isEmpty()) {
 			candidates = present.stream().filter(dossier -> accountOf(dossier) != null && !sources.contains(accountOf(dossier))).toList();
 		}
-		return candidates;
+		// What is booked on a security needs a number of units.
+		return candidates.stream().filter(dossier -> !Portfolios.isSecurity(accountOf(dossier))).toList();
 	}
 
 	private static boolean isBelow(TLObject dossier, List<TLObject> accounts) {

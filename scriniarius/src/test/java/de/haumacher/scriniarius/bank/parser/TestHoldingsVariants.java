@@ -93,6 +93,7 @@ public class TestHoldingsVariants extends BasicTestCase {
 	public void testVariants() throws DocumentParseException {
 		ParseResult full = parse(view("", true, 2, true));
 		assertPosition(full);
+		assertNumber("2004.9", full.snapshots().get(0).positions().get(0).costValue());
 		assertEquals(2, ((List<?>) full.fields().get("turnovers")).size());
 		assertNumber("532.6", full.fields().get("gain"));
 		assertNull(full.fields().get("gainPercent"));
@@ -111,7 +112,7 @@ public class TestHoldingsVariants extends BasicTestCase {
 		// Without the old quantity, the cost and the gain.
 		ParseResult bare = parse(view("", false, 1, true));
 		assertPosition(bare);
-		assertEquals(full.snapshots(), bare.snapshots());
+		assertNull(bare.snapshots().get(0).positions().get(0).costValue());
 		assertNull(bare.fields().get("costValue"));
 		assertNull(bare.fields().get("oldQuantity"));
 		assertNull(bare.fields().get("gain"));

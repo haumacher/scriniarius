@@ -34,6 +34,9 @@ public class MarkKeeper implements TLChangeHandler {
 			// The filing finds further names for correspondents all the time.
 			return;
 		}
+		if (attribute.getName().equals(Portfolios.PARENT)) {
+			Portfolios.checkPlace(object);
+		}
 		TLObject owner = type.equals("scriniarius:Mark") ? object.tContainer() : object;
 		if (owner != null) {
 			AutomaticAssignment.compareAll((TLObject) owner.tValueByName(Payments.AREA), commitActions);

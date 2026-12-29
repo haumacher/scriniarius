@@ -21,9 +21,23 @@ import com.top_logic.basic.sql.PooledConnection;
  */
 public class TestAccountsMigration extends BasicTestCase {
 
-	private static final String TYPES = "Account|AccountLine|Payment|Posting|PaymentState|PostingSource|BankDocument|UndecidedLine|BankDocumentKind|BankDocumentState|Dossier|Document|PaymentMethod|Contract|ContractStep|PaymentInterval|LetterState";
+	private static final String TYPES = "Account|AccountLine|Payment|Posting|PaymentState|PostingSource|BankDocument|UndecidedLine|BankDocumentKind|BankDocumentState|Dossier|Document|PaymentMethod|Contract|ContractStep|PaymentInterval|LetterState|Portfolio|StatedPosition|HoldingChange";
 
 	private static final String FORMER = """
+		<delete-reference name="scriniarius:Dossier#portfolio"/>
+		<delete-class name="scriniarius:Portfolio"/>
+		<delete-reference name="scriniarius:BankDocument#portfolio"/>
+		<delete-property name="scriniarius:BankDocument#settlementAccount"/>
+		<delete-reference name="scriniarius:BankDocument#positions"/>
+		<delete-class name="scriniarius:StatedPosition"/>
+		<delete-property name="scriniarius:Posting#quantity"/>
+		<delete-property name="scriniarius:Posting#price"/>
+		<delete-property name="scriniarius:Posting#tradingVenue"/>
+		<delete-property name="scriniarius:Posting#statedGain"/>
+		<delete-reference name="scriniarius:Posting#security"/>
+		<delete-reference name="scriniarius:Posting#movement"/>
+		<delete-property name="scriniarius:Account#isin"/>
+		<delete-property name="scriniarius:Account#wkn"/>
 		<delete-property name="scriniarius:Document#invoiceTotal"/>
 		<delete-property name="scriniarius:Document#invoiceNumber"/>
 		<delete-property name="scriniarius:Document#discountPercent"/>
@@ -68,6 +82,7 @@ public class TestAccountsMigration extends BasicTestCase {
 		<delete-class name="scriniarius:Posting"/>
 		<delete-class name="scriniarius:Payment"/>
 		<delete-class name="scriniarius:Account"/>
+		<delete-enumeration name="scriniarius:HoldingChange"/>
 		<delete-enumeration name="scriniarius:PaymentState"/>
 		<add-annotations name="scriniarius:Document">
 			<annotations>
@@ -102,7 +117,7 @@ public class TestAccountsMigration extends BasicTestCase {
 		inFormer(connection -> {
 			migrate(connection);
 			List<String> model = model(connection, TYPES);
-			assertEquals(17, model.size());
+			assertEquals(20, model.size());
 
 			TestKindsMigration.run(connection, processors(FORMER));
 			assertEquals(2, model(connection, TYPES).size());
@@ -116,7 +131,7 @@ public class TestAccountsMigration extends BasicTestCase {
 
 	private static void migrate(PooledConnection connection) {
 		for (String name : List.of("Accounts_and_payments", "Bank_documents", "Reading_bank_documents", "Marks_of_payments", "Invoices_and_payments", "Contracts", "Contracts_and_payments",
-			"Contracts_from_documents", "Loans")) {
+			"Contracts_from_documents", "Loans", "Portfolios")) {
 			TestKindsMigration.run(connection, migration(name).getProcessors());
 		}
 	}

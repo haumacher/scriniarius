@@ -3,6 +3,7 @@
  */
 package de.haumacher.scriniarius.account;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -121,6 +122,19 @@ public final class BankImport {
 	}
 
 	/**
+	 * Whether the posting has gone out of the settlement of a security, as this was before, because the documents that stated it were
+	 * deleted.
+	 */
+	public static boolean wentOutOf(TLObject payment, TLObject posting, Predicate<TLObject> isDeleted) {
+		return Settlements.isSettled(payment) && BankRecords.sources(posting).stream().map(BankRecords::document).allMatch(isDeleted);
+	}
+
+	/** Whether the attribute of the payment follows from the settlement of a security and the statement of the bank account. */
+	public static boolean isOfSettlement(TLObject payment, String attribute) {
+		return Payments.isPayment(payment) && List.of(Payments.POSTINGS, Payments.STATE).contains(attribute) && Settlements.isSettled(payment);
+	}
+
+	/**
 	 * Whether the payment, as it was before it was deleted, has gone because the documents that stated it, or its account,
 	 * were deleted.
 	 */
@@ -148,7 +162,12 @@ public final class BankImport {
 	 * @param posting
 	 *        The booking the line is, <code>null</code> if it is another one.
 	 */
-	static void decide(TLObject document, String key, TLObject posting) {
+	static void decide(TLObject document, TLObject line, TLObject posting) {
+		String key = BankRecords.key(line);
+		if (Settlements.isQuestion(key)) {
+			Settlements.decide(document, line, posting);
+			return;
+		}
 		ParseResult result = read(document);
 		if (result == null) {
 			throw new TopLogicException(I18NConstants.ERROR_NOT_READ__DOCUMENT.fill(document));
@@ -181,7 +200,7 @@ public final class BankImport {
 			return part;
 		}
 		if (!BankDescription.isAccount(result.kind())) {
-			conclude(part, "nothingToBook", List.of());
+			SecurityImport.book(document, part, result, decisions);
 			return part;
 		}
 		TLObject account = booked == null ? account(document, result.account()) : booked;
@@ -204,8 +223,9 @@ public final class BankImport {
 		account.tTouch();
 		new BankImport(document, result, account).book(part, decisions, uncommitted);
 		if (booked == null) {
-			file(document, account);
+			file(document, account.tContainer());
 		}
+		Settlements.match((TLObject) document.tValueByName(Payments.AREA));
 		return part;
 	}
 
@@ -261,6 +281,13 @@ public final class BankImport {
 		TLObject part = BankRecords.part(document);
 		clearUndecided(part);
 		BankRecords.update(part, Payments.ACCOUNT, null);
+		BankRecords.update(part, Portfolios.PORTFOLIO, null);
+		// They refer to securities of the former area.
+		List<TLObject> positions = Payments.objects(part.tValueByName(SecurityImport.POSITIONS));
+		if (!positions.isEmpty()) {
+			part.tUpdateByName(SecurityImport.POSITIONS, List.of());
+			positions.forEach(TLObject::tDelete);
+		}
 		BankRecords.withdraw(BankRecords.sourcesOf(document));
 		if (run(document) == null) {
 			unread(document);
@@ -282,12 +309,11 @@ public final class BankImport {
 	}
 
 	/**
-	 * Puts the document into the dossier of the account it has just been booked on, unless a person has put it into another
+	 * Puts the document into the dossier of the account or the security it has just been booked on, unless a person has put it into another
 	 * one. While it is being read, the filing does that.
 	 */
-	private static void file(TLObject document, TLObject account) {
+	static void file(TLObject document, TLObject dossier) {
 		TLObject state = (TLObject) document.tValueByName("filingState");
-		TLObject dossier = account.tContainer();
 		if (dossier == null || state == filingState("pending") || state == filingState("reading")) {
 			return;
 		}
@@ -318,7 +344,7 @@ public final class BankImport {
 		conclude(part, "noAccount", List.of(stated == null ? I18NConstants.NOT_BOOKED_NO_DOSSIER : I18NConstants.NOT_BOOKED_NO_ACCOUNT__IBAN.fill(stated)));
 	}
 
-	private static void clearUndecided(TLObject part) {
+	static void clearUndecided(TLObject part) {
 		List<TLObject> lines = Payments.objects(part.tValueByName(BankRecords.UNDECIDED_LINES));
 		if (!lines.isEmpty()) {
 			part.tUpdateByName(BankRecords.UNDECIDED_LINES, List.of());
@@ -326,7 +352,7 @@ public final class BankImport {
 		}
 	}
 
-	private static void conclude(TLObject part, String state, List<ResKey> problems) {
+	static void conclude(TLObject part, String state, List<ResKey> problems) {
 		BankRecords.update(part, Payments.STATE, BankRecords.state(state));
 		BankRecords.update(part, "problem", BankProblems.stored(problems));
 	}
@@ -621,24 +647,40 @@ public final class BankImport {
 		return posting;
 	}
 
-	/** Keeps the lines that are not decided, those of a former import as they are. */
 	private void storeUndecided(TLObject part) {
+		storeUndecided(part, _undecided.entrySet().stream().map(entry -> {
+			BankLine line = entry.getKey();
+			return new Undecided(line.key(), line.day(), line.posting().counterparty(), line.posting().purpose(), line.amount(), entry.getValue());
+		}).toList(), line -> false);
+	}
+
+	/** What a person has to decide about a document. */
+	record Undecided(String key, LocalDate day, String counterparty, String purpose, long cents, List<TLObject> candidates) {
+		// Pure value.
+	}
+
+	/**
+	 * Keeps the lines that are not decided, those of a former import as they are.
+	 *
+	 * @param isKept
+	 *        The former lines that stay besides them.
+	 */
+	static void storeUndecided(TLObject part, List<Undecided> undecided, Predicate<TLObject> isKept) {
 		Map<Object, TLObject> present = new HashMap<>();
 		List<TLObject> before = Payments.objects(part.tValueByName(BankRecords.UNDECIDED_LINES));
 		before.forEach(line -> present.put(BankRecords.key(line), line));
-		List<TLObject> result = new ArrayList<>();
-		for (Map.Entry<BankLine, List<TLObject>> entry : _undecided.entrySet()) {
-			BankLine line = entry.getKey();
+		List<TLObject> result = new ArrayList<>(before.stream().filter(isKept).toList());
+		for (Undecided line : undecided) {
 			TLObject stored = present.get(line.key());
 			if (stored == null) {
 				stored = BankRecords.create("UndecidedLine", part);
 				stored.tUpdateByName(BankRecords.ROW_KEY, line.key());
 			}
 			BankRecords.update(stored, Payments.DATE, Days.stored(line.day()));
-			BankRecords.update(stored, "counterparty", line.posting().counterparty());
-			BankRecords.update(stored, BankRecords.PURPOSE, line.posting().purpose());
-			BankRecords.update(stored, Payments.AMOUNT, Double.valueOf(Cents.toAmount(line.amount())));
-			stored.tUpdateByName(BankRecords.CANDIDATES, entry.getValue());
+			BankRecords.update(stored, "counterparty", line.counterparty());
+			BankRecords.update(stored, BankRecords.PURPOSE, line.purpose());
+			BankRecords.update(stored, Payments.AMOUNT, Double.valueOf(Cents.toAmount(line.cents())));
+			stored.tUpdateByName(BankRecords.CANDIDATES, line.candidates());
 			result.add(stored);
 		}
 		if (!before.equals(result)) {

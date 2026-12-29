@@ -105,6 +105,9 @@ A line of the statement may be a payment that is there already, and there are se
 
 Until then, the line is not booked, and the balance differs from the statement.
 
+A [settlement of a security](doc:portfolio#settlement-and-bank-account) asks the same way if several payments may be its money. Its units are booked
+already. With *None of these*, it goes on waiting for the statement.
+
 ## Statement not booked
 
 The amounts do not add up to the balance of the statement, or something else is wrong. The reason is at the top. Open the document and

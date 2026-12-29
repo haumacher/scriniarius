@@ -11,6 +11,11 @@
 			expr="if($line == null, null, $line.container().container())"
 			inputs="line"
 		/>
+		<!-- Whether it is the settlement of a security that waits for its money (Settlements), and no line of a statement. -->
+		<derived-channel name="isSettlement"
+			expr="$line.get(`scriniarius:UndecidedLine#rowKey`).stringStartsWith('money ')"
+			inputs="line"
+		/>
 		<!-- A posting is part of a payment. One the user may not see is left out. -->
 		<derived-channel name="candidates"
 			expr="if($line == null, [], $line.get(`scriniarius:UndecidedLine#candidates`).toList())"
@@ -39,8 +44,8 @@
 					<de>Keine davon</de>
 				</label>
 				<tooltip>
-					<en>Book the line of the statement as a payment of its own</en>
-					<de>Die Zeile des Auszugs als eigene Zahlung buchen</de>
+					<en>It is a payment of its own; the money of a settlement is still missing then</en>
+					<de>Es ist eine eigene Zahlung; das Geld einer Abrechnung fehlt dann noch</de>
 				</tooltip>
 				<executability>
 					<visible-if expr="$line != null"/>
@@ -56,12 +61,24 @@
 			</generic-command>
 		</commands>
 		<stack gap="default">
-			<text>
-				<label>
-					<en>The statement has a line that may be one of these payments. Is it the same?</en>
-					<de>Der Auszug hat eine Zeile, die eine dieser Zahlungen sein kann. Ist es dieselbe?</de>
-				</label>
-			</text>
+			<switch input="isSettlement">
+				<case test="$isSettlement == true">
+					<text>
+						<label>
+							<en>One of these payments may be the money of this settlement. Which one is it?</en>
+							<de>Eine dieser Zahlungen kann das Geld zu dieser Abrechnung sein. Welche ist es?</de>
+						</label>
+					</text>
+				</case>
+				<default>
+					<text>
+						<label>
+							<en>The document states something that may be one of these payments. Is it the same?</en>
+							<de>Das Dokument nennt etwas, das eine dieser Zahlungen sein kann. Ist es dieselbe?</de>
+						</label>
+					</text>
+				</default>
+			</switch>
 			<columns breakpoint="36rem">
 				<column>
 					<panel
@@ -69,8 +86,8 @@
 						with-inset="true"
 					>
 						<title>
-							<en>Line of the statement</en>
-							<de>Zeile des Auszugs</de>
+							<en>In the document</en>
+							<de>Im Dokument</de>
 						</title>
 						<form
 							input="line"

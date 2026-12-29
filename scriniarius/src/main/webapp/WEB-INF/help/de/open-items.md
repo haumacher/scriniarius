@@ -105,6 +105,9 @@ Eine Zeile des Auszugs kann eine Zahlung sein, die es schon gibt, und mehrere ko
 
 Bis dahin ist die Zeile nicht gebucht, und der Saldo weicht vom Auszug ab.
 
+Auch eine [Wertpapierabrechnung](doc:portfolio#abrechnung-und-bankkonto) fragt so, wenn mehrere Zahlungen ihr Geld sein können. Ihre Stücke sind schon
+gebucht. Mit *Keine davon* wartet sie weiter auf den Auszug.
+
 ## Auszug nicht gebucht
 
 Die Beträge ergeben nicht den Saldo des Auszugs, oder etwas anderes stimmt nicht. Der Grund steht oben. Öffnen Sie das Dokument und

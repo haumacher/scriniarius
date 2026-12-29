@@ -11,6 +11,12 @@
 			expr="if($posting == null, null, #('Stated by the bank: {0}'@en, 'Angaben der Bank: {0}'@de).fill($posting.get(`scriniarius:Posting#account`)))"
 			inputs="posting"
 		/>
+		<!-- Whether it is about units of a security. -->
+		<derived-channel name="isTrade"
+			expr="$posting.get(`scriniarius:Posting#quantity`) != null"
+			inputs="posting"
+			observed-types="scriniarius:Posting"
+		/>
 		<!-- A document the user may not see is left out. -->
 		<derived-channel name="documents"
 			expr="$posting.get(`scriniarius:Posting#sources`).map(source -> $source.get(`scriniarius:PostingSource#document`)).filter(d -> $d != null).toSet().toList()"
@@ -33,9 +39,19 @@
 			<field attribute="bookingDate"/>
 			<field attribute="valueDate"/>
 			<field attribute="amount"/>
-			<field attribute="counterparty"/>
-			<field attribute="counterpartyAccount"/>
-			<field attribute="purpose"/>
+			<switch input="isTrade">
+				<case test="$isTrade == true">
+					<field attribute="quantity"/>
+					<field attribute="price"/>
+					<field attribute="tradingVenue"/>
+					<field attribute="statedGain"/>
+				</case>
+				<default>
+					<field attribute="counterparty"/>
+					<field attribute="counterpartyAccount"/>
+					<field attribute="purpose"/>
+				</default>
+			</switch>
 			<field attribute="bookingText"/>
 			<value-input
 				multiple="true"

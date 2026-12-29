@@ -28,6 +28,22 @@
 			inputs="statement"
 			observed-types="scriniarius:BankDocument"
 		/>
+		<derived-channel name="portfolio"
+			expr="$statement.get(`scriniarius:BankDocument#portfolio`)"
+			inputs="statement"
+			observed-types="scriniarius:BankDocument, scriniarius:Dossier"
+		/>
+		<derived-channel name="hasPositions"
+			expr="$statement != null and !$statement.get(`scriniarius:BankDocument#positions`).isEmpty()"
+			inputs="statement"
+			observed-types="scriniarius:BankDocument"
+		/>
+		<!-- Whether it states the lines of an account, and not something about securities. -->
+		<derived-channel name="ofAccount"
+			expr="{ kind = $statement.get(`scriniarius:BankDocument#kind`); $kind == null or $kind == `scriniarius:BankDocumentKind#accountStatement` or $kind == `scriniarius:BankDocumentKind#accountExport`; }"
+			inputs="statement"
+			observed-types="scriniarius:BankDocument"
+		/>
 		<derived-channel name="booked"
 			expr="if($statement == null, 0, $document.referers(`scriniarius:PostingSource#document`).size())"
 			inputs="document, statement"
@@ -78,48 +94,92 @@
 					</value-input>
 				</case>
 				<default>
-					<value-input
-						readonly="true"
-						type="tl.core:String"
-						value="statedAccount"
-					>
-						<label>
-							<en>Stated account</en>
-							<de>Angegebenes Konto</de>
-						</label>
-					</value-input>
+					<switch input="portfolio">
+						<case test="$portfolio != null">
+							<value-input
+								readonly="true"
+								type="scriniarius:Dossier"
+								value="portfolio"
+							>
+								<label>
+									<en>Portfolio</en>
+									<de>Depot</de>
+								</label>
+							</value-input>
+						</case>
+						<default>
+							<value-input
+								readonly="true"
+								type="tl.core:String"
+								value="statedAccount"
+							>
+								<label>
+									<en>Stated account or portfolio</en>
+									<de>Angegebenes Konto oder Depot</de>
+								</label>
+							</value-input>
+						</default>
+					</switch>
 				</default>
 			</switch>
-			<value-input
-				readonly="true"
-				type="tl.core:String"
-				value="period"
+			<visible-if
+				expr="$ofAccount"
+				input="ofAccount"
 			>
-				<label>
-					<en>Covers</en>
-					<de>Umfasst</de>
-				</label>
-			</value-input>
-			<value-input
-				readonly="true"
-				type="tl.core:String"
-				value="balances"
+				<value-input
+					readonly="true"
+					type="tl.core:String"
+					value="period"
+				>
+					<label>
+						<en>Covers</en>
+						<de>Umfasst</de>
+					</label>
+				</value-input>
+				<value-input
+					readonly="true"
+					type="tl.core:String"
+					value="balances"
+				>
+					<label>
+						<en>Balance before and after</en>
+						<de>Saldo davor und danach</de>
+					</label>
+				</value-input>
+				<value-input
+					readonly="true"
+					type="tl.core:Integer"
+					value="booked"
+				>
+					<label>
+						<en>Lines booked</en>
+						<de>Gebuchte Zeilen</de>
+					</label>
+				</value-input>
+			</visible-if>
+			<visible-if
+				expr="$hasPositions"
+				input="hasPositions"
 			>
-				<label>
-					<en>Balance before and after</en>
-					<de>Saldo davor und danach</de>
-				</label>
-			</value-input>
-			<value-input
-				readonly="true"
-				type="tl.core:Integer"
-				value="booked"
-			>
-				<label>
-					<en>Lines booked</en>
-					<de>Gebuchte Zeilen</de>
-				</label>
-			</value-input>
+				<form
+					input="statement"
+					mode-switch="false"
+				>
+					<attribute-table
+						attribute="positions"
+						offer-columns="false"
+						readonly="true"
+					>
+						<columns>
+							<column attribute="name"/>
+							<column attribute="quantity"/>
+							<column attribute="price"/>
+							<column attribute="value"/>
+							<column attribute="cost"/>
+						</columns>
+					</attribute-table>
+				</form>
+			</visible-if>
 		</group>
 	</visible-if>
 </view>
