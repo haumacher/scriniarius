@@ -211,10 +211,18 @@
 									<de>Die Nutzer, denen ein neues Konto gehört.</de>
 								</description>
 							</parameter>
+							<parameter name="iban"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The IBAN of a new account.</en>
+									<de>Die IBAN eines neuen Kontos.</de>
+								</description>
+							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
   account = $dossier.get(`scriniarius:Dossier#account`);
-  if($withAccount == true && $account == null, scriniariusAddAccount($dossier, $currency, $hasBalance, $holders));
+  if($withAccount == true && $account == null, scriniariusAddAccount($dossier, $currency, $hasBalance, $holders, $iban));
   if($withAccount != true && $account != null, $account.delete());
   $dossier;
 }]]></implementation>

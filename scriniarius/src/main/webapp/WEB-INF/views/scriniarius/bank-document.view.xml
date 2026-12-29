@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	What the document in the "document" channel states as one of a bank, and what has become of it: the time, the
+	balances, the account, how many of its lines are booked and why it is not booked, if so. Nothing for any other
+	document. Nobody enters this: the import writes it (BankImport).
+-->
+<view>
+	<channels>
+		<channel name="document"/>
+		<derived-channel name="statement"
+			expr="$document.get(`scriniarius:Document#bankDocument`)"
+			inputs="document"
+			observed-types="scriniarius:Document, scriniarius:BankDocument"
+		/>
+		<derived-channel name="booked"
+			expr="if($statement == null, 0, $document.referers(`scriniarius:PostingSource#document`).size())"
+			inputs="document, statement"
+			observed-types="scriniarius:PostingSource"
+		/>
+		<derived-channel name="notBooked"
+			expr="if($statement == null, null, $statement.get(`scriniarius:BankDocument#reason`))"
+			inputs="statement"
+			observed-types="scriniarius:Account, scriniarius:BankDocument"
+		/>
+		<derived-channel name="period"
+			expr="[$statement.get(`scriniarius:BankDocument#from`), $statement.get(`scriniarius:BankDocument#to`)].filter(day -> $day != null).map(day -> label($day)).join(' – ')"
+			inputs="statement"
+			observed-types="scriniarius:BankDocument"
+		/>
+		<!-- An export states the one at its end only. -->
+		<derived-channel name="balances"
+			expr="[$statement.get(`scriniarius:BankDocument#openingBalance`), $statement.get(`scriniarius:BankDocument#closingBalance`)].map(balance -> if($balance == null, '–', scriniariusMoney($balance))).join(' → ')"
+			inputs="statement"
+			observed-types="scriniarius:BankDocument"
+		/>
+	</channels>
+	<visible-if
+		expr="$statement != null"
+		input="statement"
+	>
+		<stack gap="default">
+			<alert
+				inputs="notBooked"
+				message-expr="$notBooked"
+				severity="warning"
+				visible-if="$notBooked != null"
+			>
+				<title>
+					<en>The payments of the document are not booked.</en>
+					<de>Die Zahlungen des Dokuments sind nicht gebucht.</de>
+				</title>
+			</alert>
+			<inset>
+				<text variant="heading-sm">
+					<label>
+						<en>Stated by the bank</en>
+						<de>Angaben der Bank</de>
+					</label>
+				</text>
+			</inset>
+			<form
+				input="statement"
+				mode-switch="false"
+				with-inset="true"
+			>
+				<field attribute="state"/>
+				<switch input="statement">
+					<case test="$statement.get(`scriniarius:BankDocument#account`) != null">
+						<field attribute="account"/>
+					</case>
+					<default>
+						<field attribute="statedAccount"/>
+					</default>
+				</switch>
+				<value-input
+					readonly="true"
+					type="tl.core:String"
+					value="period"
+				>
+					<label>
+						<en>Covers</en>
+						<de>Umfasst</de>
+					</label>
+				</value-input>
+				<value-input
+					readonly="true"
+					type="tl.core:String"
+					value="balances"
+				>
+					<label>
+						<en>Balance before and after</en>
+						<de>Saldo davor und danach</de>
+					</label>
+				</value-input>
+				<value-input
+					readonly="true"
+					type="tl.core:Integer"
+					value="booked"
+				>
+					<label>
+						<en>Lines booked</en>
+						<de>Gebuchte Zeilen</de>
+					</label>
+				</value-input>
+			</form>
+		</stack>
+	</visible-if>
+</view>

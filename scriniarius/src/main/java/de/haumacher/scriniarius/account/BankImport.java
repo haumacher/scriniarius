@@ -71,6 +71,9 @@ public final class BankImport {
 
 	private static final String CURRENCY = "EUR";
 
+	/** The dossiers of a document the application has put it into. */
+	private static final String FILED_DOSSIERS = "filedDossiers";
+
 	private final TLObject _document;
 
 	private final ParseResult _result;
@@ -169,7 +172,7 @@ public final class BankImport {
 			conclude(part, "failed", problems);
 			return part;
 		}
-		if (result.kind() != DocumentKind.ACCOUNT_STATEMENT && result.kind() != DocumentKind.ACCOUNT_EXPORT) {
+		if (!BankDescription.isAccount(result.kind())) {
 			conclude(part, "nothingToBook", List.of());
 			return part;
 		}
@@ -192,6 +195,9 @@ public final class BankImport {
 		BankRecords.update(part, Payments.ACCOUNT, account);
 		account.tTouch();
 		new BankImport(document, result, account).book(part, decisions, uncommitted);
+		if (booked == null) {
+			file(document, account);
+		}
 		return part;
 	}
 
@@ -249,8 +255,51 @@ public final class BankImport {
 		BankRecords.update(part, Payments.ACCOUNT, null);
 		BankRecords.withdraw(BankRecords.sourcesOf(document));
 		if (run(document) == null) {
-			conclude(part, "failed", List.of(I18NConstants.ERROR_NOT_READ__DOCUMENT.fill(MetaLabelProvider.INSTANCE.getLabel(document))));
+			unread(document);
 		}
+	}
+
+	/** The file of the document fits no parser any more. What is booked stays. */
+	static void unread(TLObject document) {
+		conclude(BankRecords.part(document), "failed", List.of(I18NConstants.ERROR_NOT_READ__DOCUMENT.fill(MetaLabelProvider.INSTANCE.getLabel(document))));
+	}
+
+	/** The document has a file now that is none of a bank: its bookings go with the former one. */
+	static void forget(TLObject document) {
+		TLObject part = BankRecords.part(document);
+		clearUndecided(part);
+		document.tUpdateByName(BankRecords.BANK_DOCUMENT, null);
+		part.tDelete();
+		BankRecords.withdraw(BankRecords.sourcesOf(document));
+	}
+
+	/**
+	 * Puts the document into the dossier of the account it has just been booked on, unless a person has put it into another
+	 * one. While it is being read, the filing does that.
+	 */
+	private static void file(TLObject document, TLObject account) {
+		TLObject state = (TLObject) document.tValueByName("filingState");
+		TLObject dossier = account.tContainer();
+		if (dossier == null || state == filingState("pending") || state == filingState("reading")) {
+			return;
+		}
+		Set<TLObject> filed = new LinkedHashSet<>(Payments.objects(document.tValueByName(FILED_DOSSIERS)));
+		Set<TLObject> dossiers = new LinkedHashSet<>(Payments.objects(document.tValueByName(Payments.DOSSIERS)));
+		if (dossiers.contains(dossier) || !filed.containsAll(dossiers)) {
+			return;
+		}
+		dossiers.add(dossier);
+		filed.add(dossier);
+		document.tUpdateByName(FILED_DOSSIERS, filed);
+		document.tUpdateByName(Payments.DOSSIERS, dossiers);
+		if (state != filingState("failed")) {
+			document.tUpdateByName("duplicateOf", null);
+			document.tUpdateByName("filingState", filingState("filed"));
+		}
+	}
+
+	private static TLObject filingState(String name) {
+		return (TLObject) TLModelUtil.resolveQualifiedName("scriniarius:FilingState#" + name);
 	}
 
 	/** The document waits for an account again, after the one it was booked on was deleted. */
@@ -302,10 +351,25 @@ public final class BankImport {
 		};
 	}
 
+	/** The account the document is booked on, or would be if nothing else kept it from that. */
+	static TLObject accountOf(TLObject document) {
+		TLObject part = BankRecords.part(document);
+		if (part == null) {
+			return null;
+		}
+		TLObject booked = (TLObject) part.tValueByName(Payments.ACCOUNT);
+		String stated = (String) part.tValueByName(BankRecords.STATED_ACCOUNT);
+		return booked != null || stated == null ? booked : withIban(document, stated);
+	}
+
+	private static TLObject withIban(TLObject document, String iban) {
+		List<TLObject> accounts = BankRecords.withIban((TLObject) document.tValueByName(Payments.AREA), iban);
+		return accounts.size() == 1 ? accounts.get(0) : null;
+	}
+
 	private static TLObject account(TLObject document, AccountRef stated) {
 		if (stated instanceof AccountRef.Iban iban) {
-			List<TLObject> accounts = BankRecords.withIban((TLObject) document.tValueByName(Payments.AREA), iban.iban());
-			return accounts.size() == 1 ? accounts.get(0) : null;
+			return withIban(document, iban.iban());
 		}
 		List<TLObject> accounts = Payments.objects(document.tValueByName(Payments.DOSSIERS)).stream()
 			.map(Payments::accountOf).filter(account -> account != null).toList();

@@ -28,6 +28,7 @@ A document that stays in the inbox needs you: see [Filing](doc:filing).
 | find a document again | [Search](doc:documents) |
 | keep matters together, or hand them over | [Dossiers](doc:dossiers) |
 | know what something has cost, or what is on the bank account | [Accounts and payments](doc:accounts) |
+| not type in the transactions of your bank | [Statements of a bank](doc:statements) |
 | keep things apart, e.g. family and company | [Areas](doc:areas) |
 | not miss a payment or a notice period | [Dates](doc:dates) |
 | tidy up senders and tags | [Correspondents](doc:correspondents), [Tags](doc:tags) |

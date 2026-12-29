@@ -14,6 +14,7 @@
 		<channel name="hasBalance"
 			init="false"
 		/>
+		<channel name="iban"/>
 		<channel name="holders"/>
 		<derived-channel name="area"
 			expr="$model.get(`scriniarius:Dossier#area`)"
@@ -65,6 +66,10 @@
 						to="hasBalance"
 					/>
 					<bind
+						channel="iban"
+						to="iban"
+					/>
+					<bind
 						channel="holders"
 						to="holders"
 					/>
@@ -73,7 +78,7 @@
 			<commands>
 				<generic-command
 					image="css:bi bi-check-lg"
-					inputs="model, withAccount, currency, hasBalance, holders"
+					inputs="model, withAccount, currency, hasBalance, holders, iban"
 					placement="BUTTON_BAR"
 				>
 					<label>
@@ -88,7 +93,7 @@
 						</commitMessage>
 						<persist-transient>
 							<with-result as="dossier">
-								<execute-script function="scriniariusSetAccount($dossier, $withAccount, $currency, $hasBalance, $holders)"/>
+								<execute-script function="scriniariusSetAccount($dossier, $withAccount, $currency, $hasBalance, $holders, $iban)"/>
 							</with-result>
 						</persist-transient>
 						<with-result>

@@ -61,7 +61,8 @@ public class AccountFunctions extends TLScriptFunctions {
 	 *
 	 * <p>
 	 * A line may be calculated from the balances the statements of the bank give. It has no <code>posting</code> and no
-	 * <code>payment</code>, <code>text</code> says what it is, and <code>computed</code> is <code>"opening"</code> for the
+	 * <code>payment</code>, <code>text</code> says what it is (its two parts are <code>title</code> and
+	 * <code>days</code>), and <code>computed</code> is <code>"opening"</code> for the
 	 * opening balance, <code>"missing"</code> where statements are missing, from the day <code>from</code> to the day
 	 * <code>to</code>, or <code>"differs"</code> where the bookings do not lead to the balance of the statement. All other
 	 * lines have no <code>computed</code>.
@@ -105,6 +106,8 @@ public class AccountFunctions extends TLScriptFunctions {
 		row.put("from", Days.stored(line.from()));
 		row.put("to", Days.stored(line.to()));
 		row.put("text", line.text());
+		row.put("title", line.title());
+		row.put("days", line.days());
 	}
 
 	/**

@@ -99,7 +99,7 @@
 		>
 			<expr><![CDATA[if($hasDossier || $inbox.isEmpty(), null, {
 	archive = `scriniarius#ROOT`;
-	if($inbox.filter(d -> $d.get(`scriniarius:Document#fullText`) != null && !scriniariusIsQueued($d)).firstElement() != null, 'read',
+	if($inbox.filter(d -> ($d.get(`scriniarius:Document#fullText`) != null || $d.get(`scriniarius:Document#bankDocument`) != null) && !scriniariusIsQueued($d)).firstElement() != null, 'read',
 		if($inbox.filter(d -> scriniariusIsQueued($d)).isEmpty() || $archive.get(`scriniarius:Archive#readingHalted`) == true || $archive.get(`scriniarius:Archive#readingProblem`) != null || !scriniariusHasModel(), null,
 			'waiting'));
 })]]></expr>

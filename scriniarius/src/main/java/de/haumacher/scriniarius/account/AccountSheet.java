@@ -16,7 +16,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
 
-import com.top_logic.basic.util.ResKey;
 import com.top_logic.element.meta.MetaElementUtil;
 import com.top_logic.model.TLClassifier;
 import com.top_logic.model.TLObject;
@@ -82,20 +81,28 @@ final class AccountSheet {
 	 */
 	record Line(Entry entry, Date date, Kind kind, LocalDate from, LocalDate to, long amount, long balance) {
 
-		/** What a calculated line says, in the language of the reader. */
-		String text() {
-			if (kind == null) {
+		/** What a calculated line is, in the language of the reader. */
+		String title() {
+			return kind == null ? null : Resources.getInstance().getString(switch (kind) {
+				case OPENING -> I18NConstants.LINE_OPENING;
+				case DIFFERS -> I18NConstants.LINE_DIFFERS;
+				case MISSING -> I18NConstants.LINE_MISSING;
+			});
+		}
+
+		/** The days a statement is missing of, in the language of the reader. */
+		String days() {
+			if (kind != Kind.MISSING) {
 				return null;
 			}
 			Resources resources = Resources.getInstance();
 			DateTimeFormatter format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(resources.getLocale());
-			ResKey text = switch (kind) {
-				case OPENING -> I18NConstants.LINE_OPENING;
-				case DIFFERS -> I18NConstants.LINE_DIFFERS;
-				case MISSING -> from.equals(to) ? I18NConstants.LINE_MISSING__DAY.fill(format.format(from))
-					: I18NConstants.LINE_MISSING__FROM_TO.fill(format.format(from), format.format(to));
-			};
-			return resources.getString(text);
+			return from.equals(to) ? format.format(from) : resources.getString(I18NConstants.LINE_DAYS__FROM_TO.fill(format.format(from), format.format(to)));
+		}
+
+		/** All that a calculated line says. */
+		String text() {
+			return days() == null ? title() : title() + ", " + days();
 		}
 
 	}

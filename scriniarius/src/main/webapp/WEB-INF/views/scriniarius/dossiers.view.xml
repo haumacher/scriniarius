@@ -383,7 +383,7 @@ $draft;
 																/>
 															</open-dialog>
 															<!-- What was not read has no numbers to look for. -->
-															<if test="$document.get(`scriniarius:Document#fullText`) != null">
+															<if test="$document.get(`scriniarius:Document#fullText`) != null or $document.get(`scriniarius:Document#bankDocument`) != null">
 																<then>
 																	<start-job
 																		cancelable="true"

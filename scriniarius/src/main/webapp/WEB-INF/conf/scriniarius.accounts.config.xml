@@ -33,6 +33,82 @@
 		<config service-class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
 			<instance class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
 				<scripts>
+					<configured-script name="scriniariusAccountProposal">
+						<label>
+							<en>Account a statement needs</en>
+							<de>Konto, das ein Auszug braucht</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>The account to be created for a statement or an export of a bank that belongs to no account of its area yet: a dictionary with <code>name</code>, what its dossier may be called, <code>iban</code>, if the document states one, and <code>currency</code>. For any other document, there is no answer. The file is read for that.</p>]]></en>
+							<de><![CDATA[<p>Das Konto, das für einen Auszug oder Export einer Bank anzulegen ist, der noch zu keinem Konto seines Bereichs gehört: ein Wörterbuch mit <code>name</code>, wie die Akte heißen kann, <code>iban</code>, falls das Dokument eine nennt, und <code>currency</code>. Für jedes andere Dokument gibt es keine Antwort. Die Datei wird dafür gelesen.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[if($document.get(`scriniarius:Document#bankDocument`) == null || scriniariusBankDocumentAccount($document) != null, null, {
+  description = scriniariusBankDescription(scriniariusReadBankDocument($document));
+  if($description == null || $description["isAccount"] != true, null, {
+    "name": $description["accountName"],
+    "iban": $description["iban"],
+    "currency": "EUR"
+  });
+})]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusIbanOffer">
+						<label>
+							<en>Whether an account can get the IBAN of statements</en>
+							<de>Ob ein Konto die IBAN von Auszügen bekommen kann</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>What a person has to know before statements that wait for their account are put into a dossier: a dictionary with the <code>iban</code> its account can get, so that they are booked, or with a <code>message</code>, why they stay unbooked there. Without such statements, there is no answer.</p>]]></en>
+							<de><![CDATA[<p>Was eine Person wissen muss, bevor Auszüge, die auf ihr Konto warten, in eine Akte gelegt werden: ein Wörterbuch mit der <code>iban</code>, die ihr Konto bekommen kann, sodass sie gebucht werden, oder mit einer <code>message</code>, warum sie dort ungebucht bleiben. Ohne solche Auszüge gibt es keine Antwort.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="documents"
+								mandatory="true"
+							>
+								<description>
+									<en>The documents.</en>
+									<de>Die Dokumente.</de>
+								</description>
+							</parameter>
+							<parameter name="dossier"
+								mandatory="true"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en>The dossier.</en>
+									<de>Die Akte.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  waiting = $documents.map(d -> $d.get(`scriniarius:Document#bankDocument`))
+    .filter(b -> $b != null && $b.get(`scriniarius:BankDocument#state`) == `scriniarius:BankDocumentState#noAccount`);
+  ibans = $waiting.map(b -> $b.get(`scriniarius:BankDocument#statedAccount`)).filter(iban -> $iban != null).toSet().toList();
+  account = $dossier.get(`scriniarius:Dossier#account`);
+  own = $account.get(`scriniarius:Account#iban`);
+  message = text -> { "iban": null, "message": $text };
+  switch {
+    $dossier == null || $waiting.isEmpty(): null;
+    $account == null: $message(#('The dossier has no account: the payments of the statement are not booked.'@en, 'Die Akte hat kein Konto: Die Zahlungen des Auszugs werden nicht gebucht.'@de));
+    $ibans.isEmpty(): null;
+    $own != null: $message(#('The account of the dossier has the IBAN {0}, but the statement is of {1}. Its payments are not booked.'@en, 'Das Konto der Akte hat die IBAN {0}, der Auszug ist aber von {1}. Seine Zahlungen werden nicht gebucht.'@de).fill($own, $ibans.join(", ")));
+    $ibans.size() > 1: $message(#('The statements are of different accounts: {0}. Their payments are not booked.'@en, 'Die Auszüge sind von verschiedenen Konten: {0}. Ihre Zahlungen werden nicht gebucht.'@de).fill($ibans.join(", ")));
+    default: { "iban": $ibans.firstElement(), "message": null };
+  };
+}]]></implementation>
+					</configured-script>
+
 					<configured-script name="scriniariusAddAccount">
 						<label>
 							<en>Give a dossier an account</en>
@@ -74,6 +150,14 @@
 									<de>Die Nutzer, denen das Konto gehört.</de>
 								</description>
 							</parameter>
+							<parameter name="iban"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The IBAN, if it is an account at a bank. The statements of the area that wait for it are booked at once.</en>
+									<de>Die IBAN, wenn es ein Konto bei einer Bank ist. Die Auszüge des Bereichs, die darauf warten, werden sofort gebucht.</de>
+								</description>
+							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
   if($dossier.get(`scriniarius:Dossier#account`) != null, throw(#('The dossier "{0}" already has an account.'@en, 'Die Akte „{0}“ hat schon ein Konto.'@de).fill($dossier)));
@@ -81,6 +165,7 @@
   $account.set(`scriniarius:Account#currency`, if($currency == null, "EUR", $currency));
   $account.set(`scriniarius:Account#hasBalance`, $hasBalance);
   $account.set(`scriniarius:Account#holders`, $holders.toSet());
+  $account.set(`scriniarius:Account#iban`, $iban);
   $dossier.set(`scriniarius:Dossier#account`, $account);
   $account;
 }]]></implementation>

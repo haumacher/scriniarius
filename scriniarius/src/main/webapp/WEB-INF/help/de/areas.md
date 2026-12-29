@@ -34,4 +34,6 @@ Das Dokument verlässt seine Akten und verliert Korrespondent und Schlagwörter,
 Bereich wird es neu [abgelegt](doc:filing). Gibt es dort dieselbe Datei schon, wird das Dokument nicht verschoben, und
 eine Meldung sagt es Ihnen.
 
+Bei einem [Auszug der Bank](doc:statements#einen-auszug-in-einen-anderen-bereich-verschieben) gehen seine Zahlungen mit.
+
 Akten, Korrespondenten und Schlagwörter lassen sich nicht in einen anderen Bereich verschieben.

@@ -24,6 +24,11 @@
 			expr="if($effect == null, null, #('Documents that are moved: {0}'@en, 'Dokumente, die verschoben werden: {0}'@de).fill($effect['number']))"
 			inputs="effect"
 		/>
+		<derived-channel name="payments"
+			expr="scriniariusPaymentsGoing(if($effect == null, [], $effect['documents']), true)"
+			inputs="effect"
+			observed-types="scriniarius:Document, scriniarius:Payment"
+		/>
 	</channels>
 	<window width="560px">
 		<title>
@@ -57,6 +62,12 @@
 					input="number"
 				>
 					<text input="number"/>
+				</visible-if>
+				<visible-if
+					expr="$payments != null"
+					input="payments"
+				>
+					<text input="payments"/>
 				</visible-if>
 				<visible-if
 					expr="$skipped != null"

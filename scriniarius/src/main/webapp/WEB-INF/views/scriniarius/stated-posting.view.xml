@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	What a bank states about the posting in the "posting" channel, as it is written there, and the documents it is from,
+	as links. The payment has its own date, payee and purpose, which the user may change; this here nobody changes.
+-->
+<view>
+	<channels>
+		<channel name="posting"/>
+		<derived-channel name="title"
+			expr="if($posting == null, null, #('Stated by the bank: {0}'@en, 'Angaben der Bank: {0}'@de).fill($posting.get(`scriniarius:Posting#account`)))"
+			inputs="posting"
+		/>
+		<!-- A document the user may not see is left out. -->
+		<derived-channel name="documents"
+			expr="$posting.get(`scriniarius:Posting#sources`).map(source -> $source.get(`scriniarius:PostingSource#document`)).filter(d -> $d != null).toSet().toList()"
+			inputs="posting"
+			observed-types="scriniarius:PostingSource, scriniarius:Posting"
+		/>
+	</channels>
+	<stack gap="compact">
+		<inset>
+			<text
+				input="title"
+				variant="heading-sm"
+			/>
+		</inset>
+		<form
+			input="posting"
+			mode-switch="false"
+			with-inset="true"
+		>
+			<field attribute="bookingDate"/>
+			<field attribute="valueDate"/>
+			<field attribute="amount"/>
+			<field attribute="counterparty"/>
+			<field attribute="counterpartyAccount"/>
+			<field attribute="purpose"/>
+			<field attribute="bookingText"/>
+			<value-input
+				multiple="true"
+				readonly="true"
+				type="scriniarius:Document"
+				value="documents"
+			>
+				<label>
+					<en>Stated in</en>
+					<de>Angegeben in</de>
+				</label>
+			</value-input>
+		</form>
+	</stack>
+</view>

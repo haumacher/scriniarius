@@ -75,6 +75,24 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey1 ERROR_NO_CANDIDATE__LINE;
 
 	/**
+	 * @en IBAN
+	 * @de IBAN
+	 */
+	public static ResKey NUMBER_IBAN;
+
+	/**
+	 * @en Account number
+	 * @de Kontonummer
+	 */
+	public static ResKey NUMBER_ACCOUNT;
+
+	/**
+	 * @en Portfolio number
+	 * @de Depotnummer
+	 */
+	public static ResKey NUMBER_DEPOT;
+
+	/**
 	 * @en "{0}" cannot be read as a document of a bank any more.
 	 * @de „{0}“ lässt sich nicht mehr als Dokument einer Bank lesen.
 	 */
@@ -195,16 +213,16 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey LINE_OPENING;
 
 	/**
-	 * @en Statement missing, {0}
-	 * @de Auszug fehlt, {0}
+	 * @en Statement missing
+	 * @de Auszug fehlt
 	 */
-	public static ResKey1 LINE_MISSING__DAY;
+	public static ResKey LINE_MISSING;
 
 	/**
-	 * @en Statement missing, {0} to {1}
-	 * @de Auszug fehlt, {0} bis {1}
+	 * @en {0} to {1}
+	 * @de {0} bis {1}
 	 */
-	public static ResKey2 LINE_MISSING__FROM_TO;
+	public static ResKey2 LINE_DAYS__FROM_TO;
 
 	/**
 	 * @en Differs from the statement

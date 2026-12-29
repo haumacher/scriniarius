@@ -19,6 +19,7 @@ Tick *With account* when you create a [dossier](doc:dossiers#creating-a-dossier)
 - *Currency* is a code such as EUR. A payment stays within one currency.
 - *Has a balance* is for a bank account or cash: the money you have. Leave it empty for an account that collects what something
   costs, such as "Repairs".
+- *IBAN* is the one of your bank account. The [statements of the bank](doc:statements) find their account by it.
 - *Holders* are the persons the account belongs to.
 
 In the tree, the currency after the name shows that a dossier has an account.
@@ -26,9 +27,11 @@ In the tree, the currency after the name shows that a dossier has an account.
 ## The payments of a dossier
 
 Select a dossier with an account, and you see its *Payments*, the last one first. *Documents* above the list shows the documents. The
-balance in each line is that of the account after the payment. *Other accounts* are the other side of the payment; click one to go there.
+balance in each line is that of the account after the payment, also if you filter the list or sort it differently. *Other accounts* are the other side of the payment; click one to go there.
 
 A double-click on a payment opens it. So does the arrow at the end of its row. On a phone, tap it. With *Edit* you correct the values.
+
+If [statements of a bank](doc:statements) are booked, the opening balance is there, too, and in red what is missing.
 
 ## Entering a payment
 

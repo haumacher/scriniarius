@@ -51,7 +51,7 @@
 		/>
 		<!-- A file the application cannot read is only offered for download. -->
 		<derived-channel name="contentType"
-			expr="if($document == null, null, if($document.get(`scriniarius:Document#file`) != null, if(scriniariusCanRead($document), binaryContentType($document.get(`scriniarius:Document#file`)), 'other'), if($document.get(`scriniarius:Document#original`) != null, 'none', null)))"
+			expr="if($document == null, null, if($document.get(`scriniarius:Document#file`) != null, if(scriniariusOnlyParsed($document), 'other', binaryContentType($document.get(`scriniarius:Document#file`))), if($document.get(`scriniarius:Document#original`) != null, 'none', null)))"
 			inputs="document"
 			observed-types="scriniarius:Document"
 		/>
@@ -138,7 +138,7 @@
 								/>
 							</access>
 							<executability>
-								<visible-if expr="$document != null and $document.get(`scriniarius:Document#file`) != null and scriniariusCanRead($document)"/>
+								<visible-if expr="$document != null and $document.get(`scriniarius:Document#file`) != null and !scriniariusOnlyParsed($document)"/>
 								<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
 							</executability>
 							<!-- Before the sheet goes through the scanner. -->
@@ -204,7 +204,7 @@
 								<create type="scriniarius:Dossier"/>
 							</access>
 							<executability>
-								<visible-if expr="$document != null and $document.get(`scriniarius:Document#fullText`) != null"/>
+								<visible-if expr="$document != null and ($document.get(`scriniarius:Document#fullText`) != null or $document.get(`scriniarius:Document#bankDocument`) != null)"/>
 								<disabled-if expr="if(scriniariusIsQueued($document), #('The document is still to be read, and is filed then.'@en, 'Das Dokument wird noch gelesen und dann abgelegt.'@de), if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null))"/>
 							</executability>
 							<open-dialog
@@ -238,7 +238,7 @@
 								<de>Dieses Dokument auch in eine vorhandene Akte legen und die Akte ähnliche künftig selbst erkennen lassen</de>
 							</tooltip>
 							<executability>
-								<visible-if expr="$document != null and ($document.get(`scriniarius:Document#fullText`) != null or !scriniariusCanRead($document))"/>
+								<visible-if expr="$document != null and scriniariusIsRead($document)"/>
 								<disabled-if expr="if(scriniariusIsQueued($document), #('The document is still to be read, and is filed then.'@en, 'Das Dokument wird noch gelesen und dann abgelegt.'@de), if($document.get(`scriniarius:Document#filingState`) == `scriniarius:FilingState#duplicate`, #('Decide first whether it is a duplicate.'@en, 'Entscheiden Sie zuerst, ob es ein Duplikat ist.'@de), if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)))"/>
 							</executability>
 							<open-dialog
@@ -252,7 +252,7 @@
 								/>
 							</open-dialog>
 							<!-- What was not read has no numbers to look for. -->
-							<if test="$document.get(`scriniarius:Document#fullText`) != null">
+							<if test="$document.get(`scriniarius:Document#fullText`) != null or $document.get(`scriniarius:Document#bankDocument`) != null">
 								<then>
 									<start-job
 										cancelable="true"
@@ -303,7 +303,7 @@
 								/>
 							</access>
 							<executability>
-								<visible-if expr="$severalScanners and $document != null and $document.get(`scriniarius:Document#file`) != null and scriniariusCanRead($document)"/>
+								<visible-if expr="$severalScanners and $document != null and $document.get(`scriniarius:Document#file`) != null and !scriniariusOnlyParsed($document)"/>
 								<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
 							</executability>
 							<!-- Before the scanner is chosen. -->
@@ -358,7 +358,7 @@
 							</tooltip>
 							<executability>
 								<null-input-disabled/>
-								<disabled-if expr="if($document.get(`scriniarius:Document#fullText`) == null and scriniariusCanRead($document), #('The document was not read yet.'@en, 'Das Dokument wurde noch nicht gelesen.'@de), if(scriniariusIsQueued($document), #('The document is still to be read, and is filed then.'@en, 'Das Dokument wird noch gelesen und dann abgelegt.'@de), null))"/>
+								<disabled-if expr="if(!scriniariusIsRead($document), #('The document was not read yet.'@en, 'Das Dokument wurde noch nicht gelesen.'@de), if(scriniariusIsQueued($document), #('The document is still to be read, and is filed then.'@en, 'Das Dokument wird noch gelesen und dann abgelegt.'@de), null))"/>
 							</executability>
 							<with-transaction>
 								<commitMessage>
@@ -411,7 +411,7 @@
 								/>
 							</access>
 							<executability>
-								<visible-if expr="$document != null and $document.get(`scriniarius:Document#file`) != null and scriniariusCanRead($document)"/>
+								<visible-if expr="$document != null and $document.get(`scriniarius:Document#file`) != null and !scriniariusOnlyParsed($document)"/>
 								<disabled-if expr="if(scriniariusIsQueued($document), #('The document is still to be read, and is filed then.'@en, 'Das Dokument wird noch gelesen und dann abgelegt.'@de), if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null))"/>
 							</executability>
 							<!-- Fails with the reason, if the pages cannot be changed. -->
@@ -475,6 +475,8 @@
 							<executability>
 								<null-input-disabled/>
 							</executability>
+							<!-- Restoring brings the document back, but not what its payments were assigned to. -->
+							<confirm expr="if(scriniariusPaymentsGoing($document) == null, null, scriniariusDeleteQuestion($document))"/>
 							<delete-object/>
 							<write-channel
 								clear="true"
@@ -519,6 +521,12 @@
 							</with-transaction>
 						</on-dismiss>
 					</alert>
+					<view-ref view="scriniarius/bank-document.view.xml">
+						<bind
+							channel="document"
+							to="document"
+						/>
+					</view-ref>
 					<form
 						editMode="editing"
 						input="document"

@@ -54,6 +54,9 @@ Um die Datei zu ersetzen, drücken Sie *Bearbeiten* und wählen unter *Weiteres*
 haben, bleiben. Lässt sich die neue Datei nicht lesen, entfallen die Zusammenfassung und der Text der alten. Ließ sich nur die alte nicht
 lesen, wird die neue gelesen wie ein neues Dokument.
 
+Ein [Auszug der Bank](doc:statements) zeigt oben die *Angaben der Bank*: welche Tage er umfasst, die Salden, das Konto und wie viele seiner Zeilen gebucht
+sind. Ist er nicht gebucht, steht dort der Grund.
+
 ## Vom Dokument zu Korrespondent, Schlagwörtern und Akten
 
 In einem Dokument sind der Korrespondent, die Schlagwörter und die Akten Links. Klicken Sie darauf, sehen Sie den Korrespondenten mit
@@ -175,7 +178,7 @@ Beide Befehle stehen im Menü *Mehr* des Dokuments.
 - *In anderen Bereich verschieben* bringt es in einen anderen [Bereich](doc:areas). Den Befehl gibt es, wenn Sie auf mehrere
   Bereiche Zugriff haben.
 - *Dokument löschen* löscht das Dokument samt Datei, aus allen Akten. Das geschieht **sofort und ohne Rückfrage**, aber Sie
-  können es [wiederherstellen](#wiederherstellen). Soll ein Dokument nur aus einer Akte heraus, entfernen Sie diese Akte mit
+  können es [wiederherstellen](#wiederherstellen). Nur bei einem Auszug, dessen Zahlungen gebucht sind, werden Sie [gefragt](doc:statements#einen-auszug-löschen). Soll ein Dokument nur aus einer Akte heraus, entfernen Sie diese Akte mit
   *Bearbeiten*.
 
 ## Wiederherstellen

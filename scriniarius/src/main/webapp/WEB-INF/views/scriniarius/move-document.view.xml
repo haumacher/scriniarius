@@ -10,6 +10,11 @@
 		<channel name="model"/>
 		<channel name="document"/>
 		<channel name="target"/>
+		<derived-channel name="payments"
+			expr="scriniariusPaymentsGoing($model, true)"
+			inputs="model"
+			observed-types="scriniarius:Document, scriniarius:Payment"
+		/>
 	</channels>
 	<window width="480px">
 		<title>
@@ -24,6 +29,12 @@
 						<de>Das Dokument verlässt seine Akten und verliert Korrespondent und Schlagwörter, denn sie gehören zu diesem Bereich. Danach wird es im anderen Bereich neu abgelegt.</de>
 					</label>
 				</text>
+				<visible-if
+					expr="$payments != null"
+					input="payments"
+				>
+					<text input="payments"/>
+				</visible-if>
 				<value-input
 					mandatory="true"
 					type="scriniarius:Area"

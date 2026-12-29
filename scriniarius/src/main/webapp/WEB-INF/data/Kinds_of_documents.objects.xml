@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
-<!-- The kinds of documents an installation starts with. An older one gets the same from the migrations Kinds_of_documents, Titles_by_pattern and Values_of_kinds. -->
+<!-- The kinds of documents an installation starts with. An older one gets the same from the migrations Kinds_of_documents, Titles_by_pattern, Values_of_kinds and Reading_bank_documents. -->
 <objects>
 	<object id="invoice" type="scriniarius:Kind">
 		<attribute name="name" value='#("Rechnung"@de, "Invoice"@en)'/>
@@ -74,6 +74,11 @@
 				<attribute name="type"><model-ref name="scriniarius:ValueType#money"/></attribute>
 			</object>
 		</attribute>
+	</object>
+	<object id="securities-settlement" type="scriniarius:Kind">
+		<attribute name="name" value='#("Wertpapierabrechnung"@de, "Securities settlement"@en)'/>
+		<attribute name="explanation" value='#("Mitteilung einer Bank zu einem einzelnen Vorgang im Depot: Kauf, Verkauf, Dividende, Ausschüttung oder Einbuchung von Wertpapieren."@de, "Notice of a bank on a single event in a portfolio: purchase, sale, dividend, distribution or shares that came or went."@en)'/>
+		<attribute name="icon" value="css:bi bi-arrow-left-right"/>
 	</object>
 	<object id="insurance-statement" type="scriniarius:Kind">
 		<attribute name="name" value='#("Standmitteilung"@de, "Insurance statement"@en)'/>

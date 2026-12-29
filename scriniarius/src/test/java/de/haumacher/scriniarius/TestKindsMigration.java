@@ -45,6 +45,7 @@ import com.top_logic.knowledge.service.migration.MigrationUtil;
 import com.top_logic.model.TLObject;
 
 import de.haumacher.scriniarius.kind.migration.ConstantsToKinds;
+import de.haumacher.scriniarius.kind.migration.CreateKinds;
 
 /**
  * The migration that makes objects of the kinds of documents ({@code Kinds_of_documents.migration.xml}).
@@ -120,7 +121,7 @@ public class TestKindsMigration extends BasicTestCase {
 		PooledConnection connection = pool.borrowWriteConnection();
 		try {
 			List<String> kinds = rows(connection, KINDS);
-			assertEquals("Name and explanation in two languages.", 14 * 4, kinds.size());
+			assertEquals("Name and explanation in two languages.", 15 * 4, kinds.size());
 			List<String> values = kept(connection);
 			assertEquals("The deleted ones and the former values are there, too.", 12 + 2 + 1 + 1, values.size());
 
@@ -253,6 +254,8 @@ public class TestKindsMigration extends BasicTestCase {
 
 	private static void migrate(PooledConnection connection) throws Exception {
 		run(connection, migration().getProcessors());
+		// The kinds of later versions.
+		run(connection, migration("Reading_bank_documents").getProcessors().stream().filter(CreateKinds.Config.class::isInstance).toList());
 	}
 
 	static List<PolymorphicConfiguration<? extends MigrationProcessor>> processors(String xml) throws Exception {

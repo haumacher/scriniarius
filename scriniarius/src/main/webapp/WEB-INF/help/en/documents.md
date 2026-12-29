@@ -51,6 +51,9 @@ To replace the file, press *Edit* and choose another one under *More* in the fie
 stay. If the new file cannot be read, the summary and the text of the old one are removed. If only the old one could not be read, the new
 one is read like a new document.
 
+A [statement of a bank](doc:statements) shows at the top what is *Stated by the bank*: the days it covers, the balances, the account and how many of its
+lines are booked. If it is not booked, the reason is there.
+
 ## From a document to its correspondent, its tags and its dossiers
 
 In a document, the correspondent, the tags and the dossiers are links. Click one, and you see the correspondent with all its
@@ -162,7 +165,7 @@ Both commands are in the menu *More* of the document.
 
 - *Move to another area* takes it to another [area](doc:areas). The command is there if you have access to several areas.
 - *Delete document* deletes the document and its file, in all dossiers. This happens **at once, without a question**, but you can
-  [restore](#restoring) it. To take a document out of one dossier only, remove that dossier with *Edit*.
+  [restore](#restoring) it. Only for a statement whose payments are booked, you are [asked](doc:statements#deleting-a-statement). To take a document out of one dossier only, remove that dossier with *Edit*.
 
 ## Restoring
 

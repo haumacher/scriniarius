@@ -628,6 +628,32 @@
 				</attributes>
 			</class>
 
+			<!--
+				A line of the list of an account that is calculated from the statements of the bank, such as a missing
+				statement (scriniariusPaymentLines). Its attributes are called like those of a payment, whose columns they fill.
+				Only shown, never stored.
+			-->
+			<class name="AccountLine">
+				<annotations>
+					<label>
+						<label-provider get-label="line -> $line.get(`scriniarius:AccountLine#payee`)"
+							without-security="true"
+						/>
+					</label>
+				</annotations>
+				<attributes>
+					<property name="date"
+						type="tl.core:Date"
+					/>
+					<property name="payee"
+						type="tl.core:String"
+					/>
+					<property name="purpose"
+						type="tl.core:String"
+					/>
+				</attributes>
+			</class>
+
 			<!-- Who a document comes from: an insurer, a bank, an authority, a shop. -->
 			<class name="Correspondent">
 				<annotations>

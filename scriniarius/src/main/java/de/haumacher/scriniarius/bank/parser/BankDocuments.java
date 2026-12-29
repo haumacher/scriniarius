@@ -83,6 +83,42 @@ public final class BankDocuments {
 		return read(file, ParserScripts.INSTANCE, signatures());
 	}
 
+	/**
+	 * Whether the beginning of a file says that it may be a document of a bank, without running a script.
+	 *
+	 * <p>
+	 * This takes a few milliseconds, at most the text of {@link #SIGNATURE_PAGES} pages.
+	 * </p>
+	 *
+	 * @param file
+	 *        The file. Only its content counts, not its name and its content type.
+	 */
+	public static boolean mayBe(BinaryData file) {
+		try {
+			byte[] content = content(file);
+			return content != null && !candidates(signatures(), content).isEmpty();
+		} catch (IOException ex) {
+			Logger.info("A file is not looked at as a document of a bank: " + ex.getMessage(), BankDocuments.class);
+			return false;
+		} catch (RuntimeException | StackOverflowError ex) {
+			Logger.error("A file could not be checked for a document of a bank.", ex, BankDocuments.class);
+			return false;
+		}
+	}
+
+	private static List<String> candidates(Map<String, DocumentSignature> signatures, byte[] content) throws IOException {
+		if (!DocumentText.looksLikePdf(content, null)) {
+			return candidates(signatures, false, beginning(content));
+		}
+		try (PdfPages pages = PdfPages.open(content)) {
+			return candidates(signatures, true, text(pages.first(SIGNATURE_PAGES)));
+		}
+	}
+
+	private static String beginning(byte[] text) {
+		return new String(text, 0, Math.min(text.length, SIGNATURE_BYTES), StandardCharsets.ISO_8859_1);
+	}
+
 	/** Like {@link #read(BinaryData)}, with other scripts for a test. */
 	static ParseResult read(BinaryData file, DocumentParser.ScriptSource scripts,
 			Map<String, DocumentSignature> signatures) {
@@ -92,9 +128,7 @@ public final class BankDocuments {
 				return null;
 			}
 			if (!DocumentText.looksLikePdf(content, null)) {
-				String beginning = new String(content, 0, Math.min(content.length, SIGNATURE_BYTES),
-					StandardCharsets.ISO_8859_1);
-				List<String> types = candidates(signatures, false, beginning);
+				List<String> types = candidates(signatures, false, beginning(content));
 				return types.isEmpty() ? null : parse(types, DocumentText.ofText(content), scripts);
 			}
 			try (PdfPages pages = PdfPages.open(content)) {

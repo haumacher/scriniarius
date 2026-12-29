@@ -26,6 +26,20 @@
 		<channel name="sameSender"
 			init="false"
 		/>
+		<!-- Whether statements among the documents wait for the account of the dossier. -->
+		<derived-channel name="offer"
+			expr="if($dossier == null, null, scriniariusIbanOffer([$model], $dossier))"
+			inputs="model, dossier"
+			observed-types="scriniarius:Document, scriniarius:Account"
+		/>
+		<channel name="takeIban"
+			init="$offer['iban'] != null"
+			inputs="offer"
+		/>
+		<derived-channel name="offerText"
+			expr="if($offer == null, null, if($offer['iban'] == null, $offer['message'], #('The account of the dossier has no IBAN yet. The statement is of {0}.'@en, 'Das Konto der Akte hat noch keine IBAN. Der Auszug ist von {0}.'@de).fill($offer['iban'])))"
+			inputs="offer"
+		/>
 		<!-- The dossiers the document can leave. -->
 		<derived-channel name="former"
 			inputs="model, from, dossier"
@@ -86,9 +100,31 @@
 						</value-input>
 					</fields>
 				</visible-if>
-				<!-- A document without a text offers no marks. -->
 				<visible-if
-					expr="$model != null and $model.get(`scriniarius:Document#fullText`) != null"
+					expr="$offerText != null"
+					input="offerText"
+				>
+					<text input="offerText"/>
+				</visible-if>
+				<visible-if
+					expr="$offer['iban'] != null"
+					input="offer"
+				>
+					<fields>
+						<value-input
+							type="tl.core:Boolean"
+							value="takeIban"
+						>
+							<label>
+								<en>Give it this IBAN and book the statement</en>
+								<de>Diese IBAN eintragen und den Auszug buchen</de>
+							</label>
+						</value-input>
+					</fields>
+				</visible-if>
+				<!-- A document that was not read offers no marks. -->
+				<visible-if
+					expr="$model != null and ($model.get(`scriniarius:Document#fullText`) != null or $model.get(`scriniarius:Document#bankDocument`) != null)"
 					input="model"
 				>
 					<stack gap="default">
@@ -134,7 +170,7 @@
 			<button appearance="primary">
 				<action class="com.top_logic.layout.view.command.GenericViewCommand"
 					image="css:bi bi-check-lg"
-					inputs="model, dossier, former, leave, chosen, sameSender"
+					inputs="model, dossier, former, leave, chosen, sameSender, offer, takeIban"
 				>
 					<label>
 						<en>Assign</en>
@@ -148,6 +184,11 @@
 							<en>Assigned a document to a dossier.</en>
 							<de>Dokument einer Akte zugeordnet.</de>
 						</commitMessage>
+						<if test="$takeIban == true and $offer['iban'] != null">
+							<then>
+								<execute-script function="$dossier.get(`scriniarius:Dossier#account`).set(`scriniarius:Account#iban`, $offer['iban'])"/>
+							</then>
+						</if>
 						<execute-script function="scriniariusAssignTo($model, $dossier, if($leave == true, $former, []), $chosen, $sameSender)"/>
 						<with-result as="assigned">
 							<!-- In a transaction of its own: the filing knows only the marks that are stored. -->

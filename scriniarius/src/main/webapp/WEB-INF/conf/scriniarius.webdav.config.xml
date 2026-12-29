@@ -170,7 +170,11 @@
   if($folder.instanceOf(`scriniarius:Dossier`) && !$others.isEmpty(), {
     $node.set(`scriniarius:Document#dossiers`, $others);
     $node.set(`scriniarius:Document#filedDossiers`, $node.get(`scriniarius:Document#filedDossiers`).filter(d -> $d != $folder));
-  }, $node.delete());
+  }, {
+    /* The same as with a dossier: it cannot ask here either. Restoring the document would not bring the assignments back. */
+    if(scriniariusBankDocumentPayments($node)["deleted"] > 0, throw(#('Payments are booked from this document, which would be deleted as well. Delete it in the application.'@en, 'Aus diesem Dokument sind Zahlungen gebucht, die mit gelöscht würden. Löschen Sie es in der Anwendung.'@de)));
+    $node.delete();
+  });
 }, throw(#('This folder is fixed.'@en, 'Dieser Ordner ist fest.'@de))))]]></delete>
 			</instance>
 		</config>

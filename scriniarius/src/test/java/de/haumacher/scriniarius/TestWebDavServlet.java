@@ -37,8 +37,11 @@ import com.top_logic.knowledge.service.HistoryUtils;
 import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.service.Transaction;
 import com.top_logic.knowledge.wrap.person.Person;
+import com.top_logic.model.TLObject;
 import com.top_logic.model.search.expr.config.ExprFormat;
 import com.top_logic.util.TLContextManager;
+
+import com.top_logic.model.TLObject;
 
 import de.haumacher.scriniarius.invoice.InvoiceSamples;
 import de.haumacher.scriniarius.WebDavClient.Answer;
@@ -105,6 +108,38 @@ public class TestWebDavServlet extends BasicTestCase {
 			}
 		}
 		assertLogged();
+	}
+
+	/**
+	 * A statement of a bank that comes this way is read by its parser. Once it is booked, a file manager cannot delete it, since it
+	 * cannot ask what is to become of the payments.
+	 */
+	public void testStatement() throws Exception {
+		String uri = INBOX + "/statement.pdf";
+		assertEquals(201, send(_writeToken, "PUT", uri, Map.of(), new String(BankSamples.someStatement(), StandardCharsets.ISO_8859_1))._status);
+		BankSamples.assertStatementRead();
+
+		FilingFixture.dossiers(List.of("Giro", "Tax"));
+		TLObject document = (TLObject) FilingFixture.change(FilingFixture.root(), """
+			iban -> {
+			  dossier = name -> all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#name`) == $name).singleElement();
+			  scriniariusAddAccount($dossier("Giro"), "EUR", true, [], $iban);
+			  document = all(`scriniarius:Document`).singleElement();
+			  $document.set(`scriniarius:Document#dossiers`, [$dossier("Giro"), $dossier("Tax")]);
+			  $document;
+			}""", BankSamples.IBAN);
+		HistoryUtils.updateSessionRevision();
+		assertEquals("booked", BankSamples.state(document));
+		String name = "/2031-01-31%20Kontoauszug%20Januar%202031.pdf";
+		String listed = send(_writeToken, "PROPFIND", BASE + "/Archiv/dossiers/Giro", Map.of("Depth", "1"), "")._body.toString();
+		assertTrue(listed, listed.contains(name));
+
+		assertEquals("It only leaves one of its dossiers.", 204, send(_writeToken, "DELETE", BASE + "/Archiv/dossiers/Tax" + name, Map.of(), "")._status);
+		Answer refused = send(_writeToken, "DELETE", BASE + "/Archiv/dossiers/Giro" + name, Map.of(), "");
+		assertEquals(403, refused._status);
+		assertTrue(refused._body.toString(), refused._body.toString().contains("Payments are booked") || refused._body.toString().contains("Zahlungen gebucht"));
+		assertEquals(1, BankSamples.count("Payment"));
+		assertLogged("DELETE " + BASE + "/Archiv/dossiers/Giro" + name + ": " + refused._body);
 	}
 
 	/** What the script refuses is logged with the reason the client gets. */

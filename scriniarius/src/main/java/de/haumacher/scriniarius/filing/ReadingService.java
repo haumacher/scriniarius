@@ -8,10 +8,12 @@ import static de.haumacher.scriniarius.filing.Archive.*;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -45,7 +47,7 @@ import de.haumacher.scriniarius.office.OfficeConverter;
 import de.haumacher.scriniarius.office.OfficeFailure;
 
 /**
- * Lets the language model read and file the documents that wait for it, one after the other.
+ * Reads and files the documents that wait for it, one after the other: with a parser or the language model.
  *
  * <p>
  * The queue is the state of the documents: whatever is <code>pending</code> waits, whoever has set
@@ -73,6 +75,12 @@ import de.haumacher.scriniarius.office.OfficeFailure;
  * If the reading fails, a tiny question to the language model tells whether the document is to
  * blame. If the model does not answer that either, no document fails: they stay pending, the reason
  * is stored at the archive, and the reading goes on by itself once the model answers.
+ * </p>
+ *
+ * <p>
+ * A document of a bank is read by a parser, without the language model. While the model does not answer, each waiting
+ * document is therefore tried with the parsers, so that a statement does not wait behind the documents only the model can
+ * read.
  * </p>
  *
  * <p>
@@ -152,6 +160,15 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		Expr getRead();
 
 		/**
+		 * Reads a document without the language model: a TL-Script function <code>document -&gt; ...</code> like
+		 * <i>Read</i>, run outside a transaction. Its result is <code>null</code> if only the model can read the
+		 * document.
+		 */
+		@Name("read-by-parser")
+		@Mandatory
+		Expr getReadByParser();
+
+		/**
 		 * Makes the PDF file of an electronic invoice in XML: a TL-Script function
 		 * <code>original -&gt; name -&gt; ...</code>, run outside a transaction, with the name for the
 		 * PDF file. Its result is a dictionary with the <code>file</code> or, if there is none, the message
@@ -220,6 +237,9 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 
 		/** Ask whether the language model answers again. */
 		CHECK,
+
+		/** Read the document if that needs no language model, which does not answer now. */
+		PARSE,
 
 		/** Only make the PDF file of the document, which cannot be read now. */
 		CONVERT,
@@ -303,7 +323,15 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 	/** The server cannot convert office files. */
 	private final Outage _conversion = new Outage(CONVERSION_PROBLEM);
 
+	/**
+	 * The waiting documents that only the language model can read, with the state of the file that was tried. After a start, which may
+	 * bring further parsers, they are tried again.
+	 */
+	private final Map<TLObject, List<Object>> _onlyForModel = new HashMap<>();
+
 	private QueryExecutor _read;
+
+	private QueryExecutor _readByParser;
 
 	private QueryExecutor _convert;
 
@@ -351,6 +379,9 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 					asRoot(() -> _model.store(problem));
 				}
 				return 0;
+			case PARSE:
+				parse(step.document());
+				return 0;
 			case CONVERT:
 				convert(step.document());
 				return 0;
@@ -391,6 +422,13 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 				idle = Math.min(idle, conversionPause);
 			}
 		}
+		_onlyForModel.keySet().retainAll(waiting);
+		if (!halted && silent) {
+			List<TLObject> untried = waiting.stream().filter(document -> !file(document).equals(_onlyForModel.get(document))).toList();
+			if (!untried.isEmpty()) {
+				return new Step(Kind.PARSE, Collections.min(untried, QUEUE), 0);
+			}
+		}
 		if (halted || silent) {
 			// Nothing is read, but a document is found by its text as soon as it has a PDF file.
 			List<TLObject> unconverted = waiting.stream().filter(ReadingService::isUnconverted).toList();
@@ -416,6 +454,35 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		if (account != null) {
 			convert(account, document, PENDING);
 		}
+	}
+
+	/** Reads and files a waiting document if a parser fits it, and leaves it waiting otherwise. */
+	private void parse(TLObject document) {
+		Person account = asRoot(() -> reader(document));
+		if (account == null) {
+			return;
+		}
+		List<Object> file = asRoot(() -> file(document));
+		Object reading = null;
+		try {
+			reading = inContext(account, () -> readByParserScript().execute(document));
+		} catch (RuntimeException ex) {
+			// The others must not wait behind it. Once the model answers, it is tried again.
+			Logger.error("A document could not be tried with the parsers.", ex, ReadingService.class);
+		}
+		if (stopped()) {
+			return;
+		}
+		if (reading == null) {
+			_onlyForModel.put(document, file);
+		} else {
+			store(account, document, PENDING, reading);
+		}
+	}
+
+	/** What changes with the file of a document. The files themselves are not compared, that would load them. */
+	private static List<Object> file(TLObject document) {
+		return Arrays.asList(document.tValueByName("fingerprint"), document.tValueByName("fileChanged"));
 	}
 
 	private void read(TLObject document) {
@@ -448,7 +515,7 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 				return;
 			}
 		}
-		store(account, document, reading);
+		store(account, document, READING, reading);
 	}
 
 	/**
@@ -545,12 +612,18 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		return Boolean.TRUE;
 	}
 
-	private void store(Person account, TLObject document, Object reading) {
+	/**
+	 * Files the document.
+	 *
+	 * @param state
+	 *        The state the document has meanwhile. In any other, the result is dropped.
+	 */
+	private void store(Person account, TLObject document, String state, Object reading) {
 		for (int attempt = 1;; attempt++) {
 			try {
 				// In a session of its own, which sees what a person changed while the document was read.
 				changing(account, () -> {
-					if (isReading(document)) {
+					if (isIn(state, document)) {
 						inTransaction(I18NConstants.TX_FILED, () -> storeScript().execute(document, reading));
 					}
 					return null;
@@ -567,7 +640,7 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 			}
 		}
 		changing(administrator(), () -> {
-			if (isReading(document)) {
+			if (isIn(state, document)) {
 				inTransaction(I18NConstants.TX_FILED, () -> {
 					setState(document, FAILED);
 					document.tUpdateByName(FILING_MESSAGE,
@@ -661,6 +734,10 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 
 	private QueryExecutor readScript() {
 		return _read != null ? _read : (_read = QueryExecutor.compile(getConfig().getRead()));
+	}
+
+	private QueryExecutor readByParserScript() {
+		return _readByParser != null ? _readByParser : (_readByParser = QueryExecutor.compile(getConfig().getReadByParser()));
 	}
 
 	private QueryExecutor convertScript() {

@@ -19,6 +19,7 @@ Setzen Sie beim Anlegen einer [Akte](doc:dossiers#eine-akte-anlegen) den Haken b
 - *Währung* ist ein Kürzel wie EUR. Eine Zahlung bleibt innerhalb einer Währung.
 - *Hat einen Saldo* ist für ein Bankkonto oder eine Kasse: das Geld, das Sie haben. Lassen Sie es bei einem Konto leer, das sammelt, was
   etwas kostet, etwa „Reparaturen“.
+- *IBAN* ist die Ihres Bankkontos. An ihr finden die [Auszüge der Bank](doc:statements) ihr Konto.
 - *Inhaber* sind die Personen, denen das Konto gehört.
 
 Im Baum zeigt die Währung hinter dem Namen, dass eine Akte ein Konto hat.
@@ -26,10 +27,12 @@ Im Baum zeigt die Währung hinter dem Namen, dass eine Akte ein Konto hat.
 ## Die Zahlungen einer Akte
 
 Wählen Sie eine Akte mit Konto aus, dann sehen Sie ihre *Zahlungen*, die letzte zuerst. *Dokumente* über der Liste zeigt die Dokumente. Der
-Saldo in jeder Zeile ist der des Kontos nach der Zahlung. *Andere Konten* sind die andere Seite der Zahlung; ein Klick führt dorthin.
+Saldo in jeder Zeile ist der des Kontos nach der Zahlung, auch wenn Sie die Liste filtern oder anders sortieren. *Andere Konten* sind die andere Seite der Zahlung; ein Klick führt dorthin.
 
 Ein Doppelklick auf eine Zahlung öffnet sie. Das tut auch der Pfeil am Ende der Zeile. Auf dem Handy tippen Sie sie an. Mit *Bearbeiten*
 berichtigen Sie die Werte.
+
+Sind [Auszüge der Bank](doc:statements) gebucht, stehen dort auch der Anfangssaldo und, in Rot, was fehlt.
 
 ## Eine Zahlung eintragen
 

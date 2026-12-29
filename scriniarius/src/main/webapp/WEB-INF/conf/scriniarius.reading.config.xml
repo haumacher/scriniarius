@@ -8,7 +8,12 @@
 	longest is read first and has the state "reading" meanwhile. The inbox shows what is being read and
 	how many documents wait, and has the commands to halt and to resume the reading.
 
-	A file the application cannot read (scriniariusIsReadable) never waits: the model files such a document as
+	Every document is first tried with the parsers for documents of a bank (scriniariusReadByParser). If one fits, the
+	language model is not asked for anything, and what the document states is booked. While the model does not
+	answer, the waiting documents are tried with the parsers only: a statement does not wait behind letters. One that
+	no parser fits is not tried again before the next start.
+
+	A file the application cannot read (scriniariusCanRead) never waits: the model files such a document as
 	soon as it becomes pending. "read" and "store" do so with one that a former version has left waiting.
 
 	An electronic invoice in XML (XRechnung) waits in the same way. Its PDF file is made by "convert", without
@@ -20,8 +25,9 @@
 	is missing, these documents wait, while the others are read. The settings are
 	those of OfficeConfig below.
 
-	- "read" lets the language model read the file, or only assign the stored text, if the document was
-	  moved to another area (Document#readStoredText).
+	- "read-by-parser" reads a document of a bank.
+	- "read" does the same, or lets the language model read the file, or only assign the stored text, if the
+	  document was moved to another area (Document#readStoredText).
 	- "convert" makes the readable PDF file of an electronic invoice.
 	- "store" files the document.
 	- "check" is a tiny question asked after a failure: if it is not answered either, the documents wait,
@@ -51,14 +57,20 @@
 
 		<config service-class="de.haumacher.scriniarius.filing.ReadingService">
 			<instance class="de.haumacher.scriniarius.filing.ReadingService">
-				<read><![CDATA[document -> if(!scriniariusCanRead($document), { "notReadable": true },
-  if($document.get(`scriniarius:Document#readStoredText`) == true,
-    scriniariusReadStored($document), scriniariusRead($document)))]]></read>
+				<read-by-parser><![CDATA[document -> scriniariusReadByParser($document)]]></read-by-parser>
+				<read><![CDATA[document -> {
+  parsed = scriniariusReadByParser($document);
+  if($parsed != null, $parsed,
+    if($document.get(`scriniarius:Document#readStoredText`) == true,
+      scriniariusReadStored($document), scriniariusRead($document)));
+}]]></read>
 				<convert><![CDATA[original -> name -> scriniariusInvoicePdf($original, $name)]]></convert>
-				<store><![CDATA[document -> reading -> if($reading["notReadable"] == true, scriniariusStoreUnread($document), {
-  $document.set(`scriniarius:Document#readStoredText`, null);
-  scriniariusFile($document, $reading);
-})]]></store>
+				<store><![CDATA[document -> reading -> if($reading["notReadable"] == true, scriniariusStoreUnread($document),
+  /* What a file states that was replaced meanwhile must not be booked. */
+  if($reading["statement"] != null && $reading["source"] != scriniariusReceivedFile($document), scriniariusReadAgain($document), {
+    $document.set(`scriniarius:Document#readStoredText`, null);
+    scriniariusFile($document, $reading);
+  }))]]></store>
 				<check><![CDATA[try({
   aiChat(["Answer with OK."], maxTokens: scriniariusMaxOutputTokens());
   null;

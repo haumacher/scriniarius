@@ -59,10 +59,11 @@ public final class DocumentTitle {
 	}
 
 	/**
-	 * The first day for the title. A statement of April that gives its old balance as of the last banking
-	 * day covers the last days of March, too, but nobody calls it the one of March and April.
+	 * The first day of the {@link ParseResult#period() period} for the title. A statement of April
+	 * that gives its old balance as of the last banking day covers the last days of March, too, but nobody calls
+	 * it the one of March and April.
 	 */
-	private static LocalDate firstDay(ParseResult result) {
+	public static LocalDate firstDay(ParseResult result) {
 		LocalDate from = result.period().from();
 		LocalDate nextMonth = YearMonth.from(from).plusMonths(1).atDay(1);
 		boolean derived = result.kind() == DocumentKind.ACCOUNT_STATEMENT && !result.period().stated();

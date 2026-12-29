@@ -63,11 +63,15 @@ assign it.
 
 A language model can be wrong. Look over what matters, amounts and dates above all, and correct it with *Edit*.
 
+[Statements of a bank](doc:statements) Scriniarius knows are read without the language model. They go into the dossier of their account by
+themselves and have no summary. The first statement of an account waits here for *New dossier*.
+
 ### The title
 
 The documents of a series are called alike, for example `Invoice Web hosting 08/2026 – Example Hosting Ltd.` The kind of the document says
 how: its [title pattern](doc:admin/access-control/kinds#the-title-pattern) puts the kind, the subject, the period and the correspondent
 together. If the kind has no pattern, or the document no subject the pattern asks for, the language model gives the title.
+A statement Scriniarius knows is named by its time, such as `Account statement January 2031`.
 
 - **The subject** is the same for all documents of a series, such as *Electricity*, or *Life insurance 12345* for one certain contract. The
   language model sees the subjects of the earlier documents of the correspondent for this. Of a purchase, the subject is what you have bought.

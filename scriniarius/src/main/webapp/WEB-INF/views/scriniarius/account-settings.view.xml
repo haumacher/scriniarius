@@ -9,6 +9,7 @@
 		<channel name="area"/>
 		<channel name="currency"/>
 		<channel name="hasBalance"/>
+		<channel name="iban"/>
 		<channel name="holders"/>
 	</channels>
 	<fields>
@@ -29,6 +30,15 @@
 			<label>
 				<en>Has a balance</en>
 				<de>Hat einen Saldo</de>
+			</label>
+		</value-input>
+		<value-input
+			type="tl.core:String"
+			value="iban"
+		>
+			<label>
+				<en>IBAN</en>
+				<de>IBAN</de>
 			</label>
 		</value-input>
 		<value-input

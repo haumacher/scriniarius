@@ -15,6 +15,49 @@
 		<config service-class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
 			<instance class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
 				<scripts>
+					<configured-script name="scriniariusPaymentsGoing">
+						<label>
+							<en>What becomes of the payments of documents</en>
+							<de>Was aus den Zahlungen von Dokumenten wird</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>What becomes of the payments of documents of a bank that are deleted together or moved to another area together: a text with numbers, a line for each kind of effect. Without any effect, there is no answer.</p>]]></en>
+							<de><![CDATA[<p>Was aus den Zahlungen von Dokumenten einer Bank wird, die zusammen gelöscht oder zusammen in einen anderen Bereich verschoben werden: ein Text mit Anzahlen, eine Zeile je Wirkung. Ohne Wirkung gibt es keine Antwort.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="documents"
+								mandatory="true"
+							>
+								<description>
+									<en>A document or several.</en>
+									<de>Ein Dokument oder mehrere.</de>
+								</description>
+							</parameter>
+							<parameter name="moved"
+								type="tl.core:Boolean"
+							>
+								<description>
+									<en>Whether they are moved, not deleted.</en>
+									<de>Ob sie verschoben und nicht gelöscht werden.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  payments = scriniariusBankDocumentPayments($documents);
+  effect = text -> number -> if($number == 0, null, $text.fill($number).localize());
+  lines = if($moved == true, [
+    $effect(#('Payments that are deleted here and booked again in the other area, once an account there has the IBAN of the statement: {0}'@en, 'Zahlungen, die hier gelöscht und im anderen Bereich neu gebucht werden, sobald dort ein Konto die IBAN des Auszugs hat: {0}'@de), $payments["deleted"]),
+    $effect(#('Of these, assigned to other accounts here: {0}. These assignments are lost.'@en, 'Davon hier anderen Konten zugeordnet: {0}. Diese Zuordnungen gehen verloren.'@de), $payments["assigned"]),
+    $effect(#('Payments that stay here, since they are in another document or were entered by hand: {0}'@en, 'Zahlungen, die hier bleiben, weil sie in einem anderen Dokument stehen oder von Hand eingetragen sind: {0}'@de), $payments["stay"])
+  ], [
+    $effect(#('Payments that are in no other document, which are deleted as well: {0}'@en, 'Zahlungen, die in keinem anderen Dokument stehen und mit gelöscht werden: {0}'@de), $payments["deleted"]),
+    $effect(#('Of these, assigned to other accounts: {0}. Restoring does not bring that back.'@en, 'Davon anderen Konten zugeordnet: {0}. Das kommt beim Wiederherstellen nicht zurück.'@de), $payments["assigned"]),
+    $effect(#('Payments that stay, since they are in another document or were entered by hand: {0}'@en, 'Zahlungen, die bleiben, weil sie in einem anderen Dokument stehen oder von Hand eingetragen sind: {0}'@de), $payments["stay"])
+  ]).filter(line -> $line != null);
+  if($lines.isEmpty(), null, $lines.join("\n"));
+}]]></implementation>
+					</configured-script>
+
 					<configured-script name="scriniariusDeleteQuestion">
 						<label>
 							<en>Question before something is deleted</en>
@@ -45,15 +88,10 @@
     ];
   };
   lines = switch {
-    $object.instanceOf(`scriniarius:Document`): {
-      payments = scriniariusBankDocumentPayments($object);
-      [
-        $question(#('Delete the document "{0}"? It can be restored.'@en, 'Dokument „{0}“ löschen? Es lässt sich wiederherstellen.'@de)),
-        $effect(#('Payments that only this document states, which are deleted as well: {0}'@en, 'Zahlungen, die nur in diesem Dokument stehen und mit gelöscht werden: {0}'@de), $payments["deleted"]),
-        $effect(#('Of these, assigned to other accounts: {0}. Restoring the document does not bring that back.'@en, 'Davon anderen Konten zugeordnet: {0}. Das kommt beim Wiederherstellen des Dokuments nicht zurück.'@de), $payments["assigned"]),
-        $effect(#('Payments that stay, since they are in another document or were entered by hand: {0}'@en, 'Zahlungen, die bleiben, weil sie in einem anderen Dokument stehen oder von Hand eingetragen sind: {0}'@de), $payments["stay"])
-      ];
-    };
+    $object.instanceOf(`scriniarius:Document`): [
+      $question(#('Delete the document "{0}"? It can be restored.'@en, 'Dokument „{0}“ löschen? Es lässt sich wiederherstellen.'@de)),
+      scriniariusPaymentsGoing($object)
+    ];
     $object.instanceOf(`scriniarius:Dossier`): {
       documents = $object.get(`scriniarius:Dossier#documents`);
       [

@@ -5,6 +5,8 @@ package de.haumacher.scriniarius;
 
 import static de.haumacher.scriniarius.FilingFixture.*;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
@@ -18,6 +20,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import junit.framework.TestCase;
+
+import com.top_logic.ai.core.provider.ScriptedProvider;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.knowledge.wrap.person.Person;
@@ -151,6 +156,22 @@ final class BankSamples {
 			    $x.get(`scriniarius:Posting#counterparty`), $x.get(`scriniarius:Posting#purpose`), $x.get(`scriniarius:Posting#statedBalance`),
 			    $x.get(`scriniarius:Posting#sources`).map(s -> [$s.get(`scriniarius:PostingSource#document`).label(), $s.get(`scriniarius:PostingSource#line`), $s.get(`scriniarius:PostingSource#rowKey`)])])]).toList()"""))
 			.stream().map(String::valueOf).sorted().collect(Collectors.joining("\n"));
+	}
+
+	/** A statement of a month with one payment, as the bytes of its file. */
+	static byte[] someStatement() throws IOException {
+		try (InputStream in = statement("01.01.", "31.01.", "100.00", line("03.01.", "Example Housing", "Rent January", "-800.00")).getStream()) {
+			return in.readAllBytes();
+		}
+	}
+
+	/** That {@link #someStatement()}, the only document, has come by some way and a parser has read it, not the language model. */
+	static void assertStatementRead() throws InterruptedException {
+		awaitRead();
+		TLObject document = (TLObject) eval(root(), "all(`scriniarius:Document`).singleElement()");
+		TestCase.assertTrue(state(document), state(document).startsWith("noAccount"));
+		TestCase.assertEquals("Kontoauszug Januar 2031", document.tValueByName("name"));
+		TestCase.assertEquals("The language model is not asked.", 0, ScriptedProvider.requests().size());
 	}
 
 	static int count(String type) {

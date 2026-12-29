@@ -31,6 +31,7 @@
 		<channel name="hasBalance"
 			init="false"
 		/>
+		<channel name="iban"/>
 		<channel name="holders"/>
 		<derived-channel name="area"
 			expr="$model.get(`scriniarius:Dossier#area`)"
@@ -59,8 +60,8 @@
 					</commitMessage>
 					<store-form-state/>
 					<execute-script
-						function="scriniariusSetAccount($dossier, $withAccount, $currency, $hasBalance, $holders)"
-						inputs="model as dossier, withAccount, currency, hasBalance, holders"
+						function="scriniariusSetAccount($dossier, $withAccount, $currency, $hasBalance, $holders, $iban)"
+						inputs="model as dossier, withAccount, currency, hasBalance, holders, iban"
 					/>
 				</with-transaction>
 				<leave-edit-mode/>
@@ -87,6 +88,7 @@
 					<object-fields attribute="account">
 						<field attribute="currency"/>
 						<field attribute="hasBalance"/>
+						<field attribute="iban"/>
 						<field attribute="holders"/>
 					</object-fields>
 				</case>
@@ -103,6 +105,10 @@
 						<bind
 							channel="hasBalance"
 							to="hasBalance"
+						/>
+						<bind
+							channel="iban"
+							to="iban"
 						/>
 						<bind
 							channel="holders"

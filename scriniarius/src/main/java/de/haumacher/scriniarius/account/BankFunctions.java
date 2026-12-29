@@ -3,14 +3,18 @@
  */
 package de.haumacher.scriniarius.account;
 
-import java.util.HashSet;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import com.top_logic.basic.config.annotation.Label;
 import com.top_logic.basic.config.annotation.Mandatory;
+import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.element.meta.MetaElementUtil;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.model.TLObject;
@@ -25,6 +29,7 @@ import com.top_logic.tool.boundsec.simple.SimpleBoundCommandGroup;
 import com.top_logic.util.TLContext;
 import com.top_logic.util.error.TopLogicException;
 
+import de.haumacher.scriniarius.bank.parser.BankDocuments;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 
 /**
@@ -52,6 +57,43 @@ public class BankFunctions extends TLScriptFunctions {
 	}
 
 	/**
+	 * Whether the beginning of a file says that it may be a document of a bank.
+	 *
+	 * <p>
+	 * It says so in a few milliseconds, <code>scriniariusReadBankDocument</code> tells for sure.
+	 * </p>
+	 *
+	 * @param file
+	 *        The file.
+	 */
+	@Label("Whether a file may be a document of a bank")
+	@SideEffectFree
+	public static boolean mayBeOfBank(@Mandatory BinaryData file) {
+		return file != null && BankDocuments.mayBe(file);
+	}
+
+	/**
+	 * What the archive shows of a document of a bank and finds it by.
+	 *
+	 * <p>
+	 * The answer is a dictionary with the <code>title</code> in the language of the user, the <code>date</code>, the first
+	 * and the last day it covers (<code>from</code> and <code>until</code>), all days written <code>2031-01-31</code>, the
+	 * English name of its <code>kind</code>, the <code>bank</code>, the <code>numbers</code> of its account or portfolio, each
+	 * with <code>label</code> and <code>number</code>, the <code>iban</code> of the account, if it states one,
+	 * <code>isAccount</code>, whether it states the lines of an account, and <code>accountName</code>, what this account may be
+	 * called.
+	 * </p>
+	 *
+	 * @param statement
+	 *        The answer of <code>scriniariusReadBankDocument</code>. Without it, there is no answer.
+	 */
+	@Label("Description of a document of a bank")
+	@SideEffectFree
+	public static Map<String, Object> bankDescription(@Mandatory ParseResult statement) {
+		return statement == null ? null : BankDescription.of(statement);
+	}
+
+	/**
 	 * Books what a document of a bank states: a statement, or an export of the lines of an account.
 	 *
 	 * <p>
@@ -76,6 +118,28 @@ public class BankFunctions extends TLScriptFunctions {
 		}
 		checkMayChange(document, usesSecurity);
 		return statement == null ? BankImport.run(document) : BankImport.book(document, statement);
+	}
+
+	/**
+	 * Records that a document that was booked before has a file now that cannot be read as one of a bank.
+	 *
+	 * @param document
+	 *        The document. Nothing is recorded of one that is not known to be of a bank.
+	 * @param replaced
+	 *        Whether its file was replaced by one of another kind: then its bookings go. Otherwise they stay as they are, and
+	 *        the document tells that it is not read any more.
+	 */
+	@Label("A document is none of a bank any more")
+	public static void bankDocumentUnread(@Mandatory TLObject document, boolean replaced, @UsesSecurity boolean usesSecurity) {
+		if (document == null || BankRecords.part(document) == null) {
+			return;
+		}
+		checkMayChange(document, usesSecurity);
+		if (replaced) {
+			BankImport.forget(document);
+		} else {
+			BankImport.unread(document);
+		}
 	}
 
 	/**
@@ -115,6 +179,20 @@ public class BankFunctions extends TLScriptFunctions {
 	}
 
 	/**
+	 * The account a document of a bank belongs to: the one it is booked on, otherwise the one of its area with the IBAN it
+	 * states.
+	 *
+	 * @param document
+	 *        The document.
+	 * @return Nothing if the area has no such account or the document is not known to be of a bank.
+	 */
+	@Label("Account of a document of a bank")
+	@SideEffectFree
+	public static TLObject bankDocumentAccount(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		return isHidden(document, usesSecurity) ? null : BankImport.accountOf(document);
+	}
+
+	/**
 	 * Why a document of a bank is not booked.
 	 *
 	 * @param statement
@@ -128,39 +206,40 @@ public class BankFunctions extends TLScriptFunctions {
 	}
 
 	/**
-	 * What becomes of the payments when a document is deleted.
+	 * What becomes of the payments when documents are deleted or moved to another area.
 	 *
-	 * @param document
-	 *        The document.
+	 * @param documents
+	 *        A document, or several that go together.
 	 * @return A dictionary with the number of payments that are <code>deleted</code>, how many of these are
 	 *         <code>assigned</code>, and how many <code>stay</code>, since another document states them or somebody has
 	 *         entered them by hand.
 	 */
-	@Label("Payments of a document of a bank")
+	@Label("Payments of documents of a bank")
 	@SideEffectFree
-	public static Map<String, Object> bankDocumentPayments(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+	public static Map<String, Object> bankDocumentPayments(@Mandatory Object documents, @UsesSecurity boolean usesSecurity) {
+		Set<TLObject> going = new LinkedHashSet<>();
+		for (Object document : documents instanceof Collection<?> several ? several : Collections.singleton(documents)) {
+			if (document instanceof TLObject object && !isHidden(object, usesSecurity)) {
+				going.add(object);
+			}
+		}
 		int deleted = 0;
 		int assigned = 0;
 		int stay = 0;
-		if (!isHidden(document, usesSecurity)) {
-			List<TLObject> sources = BankRecords.sourcesOf(document);
-			Set<TLObject> seen = new HashSet<>();
-			try (PreloadContext context = new PreloadContext()) {
-				List<TLObject> postings = sources.stream().map(TLObject::tContainer).filter(owner -> owner != null && !Payments.isPayment(owner)).toList();
-				BankRecords.preloadSources(context, postings);
-				MetaElementUtil.preloadAttribute(context, postings.stream().map(TLObject::tContainer).filter(x -> x != null).distinct().toList(), Payments.POSTINGS);
-				for (TLObject source : sources) {
-					TLObject owner = source.tContainer();
-					TLObject payment = owner == null || Payments.isPayment(owner) ? owner : owner.tContainer();
-					if (payment == null || !seen.add(payment)) {
-						continue;
-					}
-					if (BankRecords.isFromDocument(payment) && isOnlyIn(document, payment)) {
-						deleted++;
-						assigned += Payments.assigned(payment).isEmpty() ? 0 : 1;
-					} else {
-						stay++;
-					}
+		List<TLObject> owners = going.stream().flatMap(document -> BankRecords.sourcesOf(document).stream()).map(TLObject::tContainer)
+			.filter(owner -> owner != null).distinct().toList();
+		try (PreloadContext context = new PreloadContext()) {
+			List<TLObject> postings = owners.stream().filter(owner -> !Payments.isPayment(owner)).toList();
+			BankRecords.preloadSources(context, postings);
+			List<TLObject> payments = owners.stream().map(owner -> Payments.isPayment(owner) ? owner : owner.tContainer())
+				.filter(payment -> payment != null).distinct().toList();
+			MetaElementUtil.preloadAttribute(context, payments, Payments.POSTINGS);
+			for (TLObject payment : payments) {
+				if (BankRecords.isFromDocument(payment) && isOnlyIn(going, payment)) {
+					deleted++;
+					assigned += Payments.assigned(payment).isEmpty() ? 0 : 1;
+				} else {
+					stay++;
 				}
 			}
 		}
@@ -171,10 +250,10 @@ public class BankFunctions extends TLScriptFunctions {
 		return result;
 	}
 
-	private static boolean isOnlyIn(TLObject document, TLObject payment) {
-		return BankRecords.formerSources(payment).stream().allMatch(source -> BankRecords.document(source) == document)
-			&& Payments.postings(payment).stream().flatMap(posting -> BankRecords.sources(posting).stream())
-				.allMatch(source -> BankRecords.document(source) == document);
+	private static boolean isOnlyIn(Set<TLObject> documents, TLObject payment) {
+		return Stream.concat(BankRecords.formerSources(payment).stream(),
+			Payments.postings(payment).stream().flatMap(posting -> BankRecords.sources(posting).stream()))
+			.map(BankRecords::document).allMatch(documents::contains);
 	}
 
 	private static void checkMayChange(TLObject document, boolean usesSecurity) {

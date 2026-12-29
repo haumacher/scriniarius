@@ -6,6 +6,9 @@
 
 	The amount is that of the payment, without a sign. It is not an attribute: saving it changes the postings
 	(scriniariusChangePayment). To which accounts it goes is changed by the commands.
+
+	What a bank states about it stands below, once for each account whose documents state it, with these documents as
+	links. The amount of such a payment is that of the statement and cannot be changed here.
 -->
 <view>
 	<channels>
@@ -20,6 +23,12 @@
 		/>
 		<derived-channel name="total"
 			expr="scriniariusPaymentTotal($payment)"
+			inputs="payment"
+			observed-types="scriniarius:Posting, scriniarius:Payment"
+		/>
+		<!-- The postings that documents of a bank state: more than one for a transfer between two own accounts. -->
+		<derived-channel name="stated"
+			expr="if($payment == null, [], $payment.get(`scriniarius:Payment#postings`).filter(p -> !$p.get(`scriniarius:Posting#sources`).isEmpty()).toList())"
 			inputs="payment"
 			observed-types="scriniarius:Posting, scriniarius:Payment"
 		/>
@@ -176,36 +185,75 @@
 			<field attribute="date"/>
 			<field attribute="payee"/>
 			<field attribute="purpose"/>
-			<value-input
-				mandatory="true"
-				type="tl.core:Double"
-				value="amount"
-			>
-				<label>
-					<en>Amount</en>
-					<de>Betrag</de>
-				</label>
-				<annotations>
-					<format>
-						<decimal pattern="#,##0.00"/>
-					</format>
-				</annotations>
-			</value-input>
-			<!-- A list, unlike in enter-payment.view.xml: a segmented choice cannot be displayed any more once the form changes to the edit mode. -->
-			<value-input
-				mandatory="true"
-				options="['spent', 'received']"
-				type="tl.core:String"
-				value="direction"
-			>
-				<label>
-					<en>Direction</en>
-					<de>Richtung</de>
-				</label>
-				<input-control class="com.top_logic.layout.view.form.SelectControlProvider"
-					option-labels="key -> if($key == 'received', #('Received'@en, 'Eingenommen'@de), #('Spent'@en, 'Ausgegeben'@de))"
-				/>
-			</value-input>
+			<switch input="stated">
+				<case test="$stated.isEmpty()">
+					<fields>
+						<value-input
+							mandatory="true"
+							type="tl.core:Double"
+							value="amount"
+						>
+							<label>
+								<en>Amount</en>
+								<de>Betrag</de>
+							</label>
+							<annotations>
+								<format>
+									<decimal pattern="#,##0.00"/>
+								</format>
+							</annotations>
+						</value-input>
+						<!-- A list, unlike in enter-payment.view.xml: a segmented choice cannot be displayed any more once the form changes to the edit mode. -->
+						<value-input
+							mandatory="true"
+							options="['spent', 'received']"
+							type="tl.core:String"
+							value="direction"
+						>
+							<label>
+								<en>Direction</en>
+								<de>Richtung</de>
+							</label>
+							<input-control class="com.top_logic.layout.view.form.SelectControlProvider"
+								option-labels="key -> if($key == 'received', #('Received'@en, 'Eingenommen'@de), #('Spent'@en, 'Ausgegeben'@de))"
+							/>
+						</value-input>
+					</fields>
+				</case>
+				<default>
+					<fields>
+						<value-input
+							readonly="true"
+							type="tl.core:Double"
+							value="amount"
+						>
+							<label>
+								<en>Amount</en>
+								<de>Betrag</de>
+							</label>
+							<annotations>
+								<format>
+									<decimal pattern="#,##0.00"/>
+								</format>
+							</annotations>
+						</value-input>
+						<value-input
+							readonly="true"
+							options="['spent', 'received']"
+							type="tl.core:String"
+							value="direction"
+						>
+							<label>
+								<en>Direction</en>
+								<de>Richtung</de>
+							</label>
+							<input-control class="com.top_logic.layout.view.form.SelectControlProvider"
+								option-labels="key -> if($key == 'received', #('Received'@en, 'Eingenommen'@de), #('Spent'@en, 'Ausgegeben'@de))"
+							/>
+						</value-input>
+					</fields>
+				</default>
+			</switch>
 			<field attribute="invoice"/>
 			<attribute-table attribute="postings"
 				offer-columns="false"
@@ -225,5 +273,20 @@
 			<field attribute="dossiers"/>
 			<field attribute="notes"/>
 		</form>
+		<object-list
+			element-channel="posting"
+			gap="compact"
+			inputs="stated"
+			items="$stated"
+		>
+			<item>
+				<view-ref view="scriniarius/stated-posting.view.xml">
+					<bind
+						channel="posting"
+						to="posting"
+					/>
+				</view-ref>
+			</item>
+		</object-list>
 	</panel>
 </view>
