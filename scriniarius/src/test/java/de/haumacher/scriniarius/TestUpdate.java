@@ -75,6 +75,24 @@ public class TestUpdate extends TestCase {
 		assertEquals(newModel, model());
 	}
 
+	/** A database that is too old is refused with what to do, and 1.6.0 can still update it: nothing in it has changed. */
+	public void testTooOldVersion() throws Exception {
+		FileUtilities.deleteR(DIRECTORY.toFile());
+		Files.createDirectories(DIRECTORY);
+		createDatabase("v1.6.0.sql.gz");
+		// What came with 1.5.0.
+		try (Connection connection = connect(); Statement statement = connection.createStatement()) {
+			assertEquals(1, statement.executeUpdate("DELETE FROM META_ATTRIBUTE WHERE NAME = 'readingProblem'"));
+		}
+		List<String> oldModel = model();
+
+		File log = DIRECTORY.resolve("refused.log").toFile();
+		assertEquals(1, run(log, DIRECTORY.resolve("refused.txt")));
+		String problems = problems(log);
+		assertTrue(problems, problems.contains("Start Scriniarius 1.6.0 on it once, then this version."));
+		assertEquals(oldModel, model());
+	}
+
 	private static void createDatabase(String script) throws Exception {
 		try (Connection connection = connect();
 				Reader reader = new InputStreamReader(new GZIPInputStream(Files.newInputStream(FILES.resolve(script))), StandardCharsets.UTF_8)) {
@@ -106,10 +124,20 @@ public class TestUpdate extends TestCase {
 		return DriverManager.getConnection("jdbc:h2:" + DIRECTORY.resolve("h2"), USER, "");
 	}
 
-	/** Starts the application in a Java VM of its own, since the services of the other tests run in this one. */
+	/** Starts the application and returns what is there afterwards. */
 	private static String start(String name) throws Exception {
 		File log = DIRECTORY.resolve(name + ".log").toFile();
 		Path output = DIRECTORY.resolve(name + ".txt");
+		int status = run(log, output);
+		assertEquals("The start failed: " + problems(log), 0, status);
+		return Files.readString(output);
+	}
+
+	/**
+	 * Starts the application in a Java VM of its own, since the services of the other tests run in this one, and returns the
+	 * status it ends with.
+	 */
+	private static int run(File log, Path output) throws Exception {
 		List<String> command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
 			// A day is stored as the time it begins at: the zone of the computer the database was made on.
 			"-Duser.timezone=Europe/Berlin",
@@ -129,8 +157,7 @@ public class TestUpdate extends TestCase {
 		} finally {
 			process.destroyForcibly();
 		}
-		assertEquals("The start failed: " + problems(log), 0, process.exitValue());
-		return Files.readString(output);
+		return process.exitValue();
 	}
 
 	/** The messages of the exceptions in a log. */

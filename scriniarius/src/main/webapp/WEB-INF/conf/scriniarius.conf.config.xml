@@ -19,8 +19,9 @@
 			</instance>
 		</config>
 
+		<!-- Refuses a database from before 1.6.0 before anything in it is changed. -->
 		<config service-class="com.top_logic.knowledge.service.migration.MigrationService">
-			<instance>
+			<instance class="de.haumacher.scriniarius.update.CheckedMigrationService">
 				<modules>
 					<module name="scriniarius" />
 				</modules>

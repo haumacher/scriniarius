@@ -24,7 +24,8 @@ upgrade creates: it works for whoever starts every version, and fails for all ot
 
 `TestUpdate` proves it: it starts the application on a database of 1.6.0, which lacks everything that came later.
 The older migrations `Office_files` and `Deleted_documents` break the rule for databases from before 1.6.0; they
-stay as they are, and `doc/debian.md` tells how such an installation is updated.
+stay as they are, and `doc/debian.md` tells how such an installation is updated. `CheckedMigrationService` refuses
+such a database before the first step, since a migration that fails in the middle leaves one on which no version starts.
 
 ## Migrations must be idempotent
 
