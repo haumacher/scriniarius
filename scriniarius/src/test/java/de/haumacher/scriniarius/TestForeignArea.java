@@ -244,7 +244,7 @@ public class TestForeignArea extends BasicTestCase {
 			put(day, days);
 		}
 		put("end", day("2027-12-31"));
-		for (String text : List.of("text", "title", "remark", "reason", "notes", "purpose", "description", "message", "tooltip", "word", "other", "fingerprint", "refusal", "status", "wkn")) {
+		for (String text : List.of("text", "title", "remark", "reason", "notes", "purpose", "notPurpose", "description", "message", "tooltip", "word", "other", "fingerprint", "refusal", "status", "wkn")) {
 			put(text, "Muster");
 		}
 		put("name", "Muster", "Neu.pdf");

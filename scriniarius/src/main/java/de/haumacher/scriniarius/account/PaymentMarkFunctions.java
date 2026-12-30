@@ -3,13 +3,16 @@
  */
 package de.haumacher.scriniarius.account;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.top_logic.basic.config.annotation.Label;
 import com.top_logic.basic.config.annotation.Mandatory;
@@ -37,7 +40,7 @@ public class PaymentMarkFunctions extends TLScriptFunctions {
 	 *
 	 * <p>
 	 * The payee is compared with the correspondents of the marks, the purpose and the references of the bank with their
-	 * numbers. As with documents, one mark of each dossier above has to fit, too, and the lowest dossier wins. An account of
+	 * numbers, and the purpose with what it has to contain or must not contain. As with documents, one mark of each dossier above has to fit, too, and the lowest dossier wins. An account of
 	 * the same area whose IBAN the bank states as the other side needs no mark. If there is exactly one, a new payment is
 	 * assigned there by itself; of several, a person chooses.
 	 * </p>
@@ -176,11 +179,15 @@ public class PaymentMarkFunctions extends TLScriptFunctions {
 	 *        The dossier with the account.
 	 * @param text
 	 *        The name of the payee.
+	 * @param purpose
+	 *        What the purpose has to contain, a text or a regular expression. Nothing for any purpose.
+	 * @param notPurpose
+	 *        What the purpose must not contain, a text or a regular expression.
 	 */
 	@Label("Effect of learning a payee")
 	@SideEffectFree
 	public static Map<String, Object> payeeEffect(@Mandatory Collection<TLObject> payments, @Mandatory TLObject dossier, @Mandatory String text,
-		@UsesSecurity boolean usesSecurity) {
+		String purpose, String notPurpose, @UsesSecurity boolean usesSecurity) {
 		if (BankFunctions.isHidden(dossier, usesSecurity)) {
 			return null;
 		}
@@ -189,7 +196,7 @@ public class PaymentMarkFunctions extends TLScriptFunctions {
 		result.put("message", null);
 		result.put("refusal", null);
 		TLObject area = area(dossier);
-		ResKey refusal = refusal(text);
+		ResKey refusal = Stream.of(refusal(text), PurposeRule.problem(purpose), PurposeRule.problem(notPurpose)).filter(Objects::nonNull).findFirst().orElse(null);
 		if (refusal != null) {
 			result.put("refusal", refusal);
 			return result;
@@ -197,14 +204,25 @@ public class PaymentMarkFunctions extends TLScriptFunctions {
 		TLObject correspondent = named(area, text);
 		List<String> names = correspondent == null ? List.of(text) : PaymentMarks.names(correspondent);
 		List<TLObject> chosen = payments == null ? List.of() : List.copyOf(payments);
+		PurposeRule contains = PurposeRule.of(purpose);
+		PurposeRule containsNot = PurposeRule.of(notPurpose);
 		for (TLObject payment : chosen) {
 			String payee = payee(payment);
 			if (names.stream().noneMatch(name -> PayeeNames.occurs(name, payee))) {
 				result.put("refusal", I18NConstants.ERROR_NOT_IN_PAYEE__TEXT_PAYEE.fill(text, payee));
 				return result;
 			}
+			String stated = Objects.requireNonNullElse((String) payment.tValueByName(BankRecords.PURPOSE), "");
+			if (contains != null && !contains.isIn(stated) && !contains.isTooSlow()) {
+				result.put("refusal", I18NConstants.ERROR_NOT_IN_PURPOSE__TEXT_PURPOSE.fill(contains.toString(), stated));
+				return result;
+			}
+			if (containsNot != null && !containsNot.isNotIn(stated) && !containsNot.isTooSlow()) {
+				result.put("refusal", I18NConstants.ERROR_IN_PURPOSE__TEXT_PURPOSE.fill(containsNot.toString(), stated));
+				return result;
+			}
 		}
-		PaymentMarks marks = PaymentMarks.of(area).with(dossier, names);
+		PaymentMarks marks = PaymentMarks.of(area).with(dossier, names, contains, containsNot);
 		int number = 0;
 		int unclear = 0;
 		try (PreloadContext context = new PreloadContext()) {
@@ -221,6 +239,12 @@ public class PaymentMarkFunctions extends TLScriptFunctions {
 						unclear++;
 					}
 				}
+			}
+		}
+		for (PurposeRule rule : Arrays.asList(contains, containsNot)) {
+			if (rule != null && rule.isTooSlow()) {
+				result.put("refusal", I18NConstants.ERROR_EXPRESSION_TOO_SLOW__TEXT.fill(rule.toString()));
+				return result;
 			}
 		}
 		result.put("number", Double.valueOf(number));

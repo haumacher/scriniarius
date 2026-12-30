@@ -460,6 +460,36 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey2 ERROR_NOT_IN_PAYEE__TEXT_PAYEE;
 
 	/**
+	 * @en The purpose does not contain "{0}": {1}
+	 * @de Der Verwendungszweck enthält „{0}“ nicht: {1}
+	 */
+	public static ResKey2 ERROR_NOT_IN_PURPOSE__TEXT_PURPOSE;
+
+	/**
+	 * @en The purpose contains "{0}": {1}
+	 * @de Der Verwendungszweck enthält „{0}“: {1}
+	 */
+	public static ResKey2 ERROR_IN_PURPOSE__TEXT_PURPOSE;
+
+	/**
+	 * @en "{0}" is no regular expression. Write a \ before a character like ( or + that is meant as it is.
+	 * @de „{0}“ ist kein regulärer Ausdruck. Schreiben Sie ein \ vor ein Zeichen wie ( oder +, das wörtlich gemeint ist.
+	 */
+	public static ResKey1 ERROR_NO_EXPRESSION__TEXT;
+
+	/**
+	 * @en Comparing the regular expression "{0}" takes too long. Write it in a simpler way.
+	 * @de Der Vergleich mit dem regulären Ausdruck „{0}“ dauert zu lange. Schreiben Sie ihn einfacher.
+	 */
+	public static ResKey1 ERROR_EXPRESSION_TOO_SLOW__TEXT;
+
+	/**
+	 * @en This mark would fit almost every payment. Enter a number or a correspondent, too, or what the purpose has to contain.
+	 * @de Dieses Kennzeichen würde auf fast jede Zahlung passen. Geben Sie auch eine Nummer oder einen Korrespondenten an oder was der Verwendungszweck enthalten muss.
+	 */
+	public static ResKey ERROR_MARK_FITS_ALL;
+
+	/**
 	 * @en Fits no other open payment.
 	 * @de Passt auf keine weitere offene Zahlung.
 	 */

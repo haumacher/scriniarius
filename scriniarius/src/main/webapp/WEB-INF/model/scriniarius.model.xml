@@ -674,11 +674,12 @@
 
 			<!--
 				What a document has to have to belong to a dossier: a number it states, a correspondent,
-				or both. A payment that has it is booked on the account of the dossier (MarkKeeper, PaymentMarks).
+				or both. A payment that has it is booked on the account of the dossier (MarkKeeper, PaymentMarks). What is said
+				about the purpose counts for payments only: a document has none.
 			-->
 			<class name="Mark">
 				<annotations>
-					<main-properties properties="label,number,correspondent"/>
+					<main-properties properties="label,number,correspondent,purpose,notPurpose"/>
 				</annotations>
 				<attributes>
 					<!-- What the number is called on the documents, e.g. "Meter". -->
@@ -711,6 +712,32 @@
 							</options>
 						</annotations>
 					</reference>
+					<!-- What the purpose of a payment has to contain: a text or a regular expression (PurposeRule). -->
+					<property name="purpose"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.MarkKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.MarkCheck"/>
+							</constraints>
+						</annotations>
+					</property>
+					<!-- What it must not contain, in the same form. -->
+					<property name="notPurpose"
+						type="tl.core:String"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.MarkKeeper"/>
+							</change-handlers>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.account.MarkCheck"/>
+							</constraints>
+						</annotations>
+					</property>
 				</attributes>
 			</class>
 

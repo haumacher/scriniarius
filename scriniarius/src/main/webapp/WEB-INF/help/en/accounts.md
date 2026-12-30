@@ -65,6 +65,19 @@ When you assign a payment, Scriniarius asks in the same dialog whether payments 
 - What is remembered is a [mark](doc:dossiers#marks) of the dossier. Documents of this correspondent are filed there, too. To
   end it, remove the mark with *Edit dossier*. Payments that are assigned stay where they are.
 
+## Only payments with a certain purpose
+
+Your employer pays the salary, and refunds expenses. For that, a mark also has *Purpose contains* and *Purpose does not contain*, in the
+dialog after *Yes, always* and with *Edit dossier*. For the salary, enter "Expenses" as what the purpose does not contain, or "Salary" as
+what it contains. The dialog tells how many open payments then fit.
+
+- It is enough if the text occurs somewhere in the purpose, in capitals or not.
+- The text may be a regular expression: "Salary|Bonus" fits both words, "Salary \d\d/\d{4}" only a salary with its month.
+- Both are for payments only. Documents of the correspondent are filed in the dossier whatever they say here.
+- What must not occur is not enough alone: a mark also needs a correspondent, a number, or what the purpose contains.
+
+## Marks you enter yourself
+
 Marks you enter yourself work the same way: a correspondent fits the payee, a number the purpose and the references of the bank. If several
 accounts fit, [you decide](doc:open-items#payment-without-assignment).
 

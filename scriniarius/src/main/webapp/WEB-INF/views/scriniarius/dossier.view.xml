@@ -57,7 +57,7 @@
 			inputs="account, editing"
 		/>
 	</channels>
-	<window width="720px">
+	<window width="1060px">
 		<title>
 			<en>Dossier</en>
 			<de>Akte</de>
@@ -87,7 +87,28 @@
 			<field attribute="description"/>
 			<field attribute="from"/>
 			<field attribute="until"/>
-			<field attribute="marks"/>
+			<!-- The headings of the last two begin alike and have to be readable to the end. -->
+			<attribute-table attribute="marks"
+				offer-columns="false"
+			>
+				<columns>
+					<column attribute="label"
+						width="125"
+					/>
+					<column attribute="number"
+						width="130"
+					/>
+					<column attribute="correspondent"
+						width="145"
+					/>
+					<column attribute="purpose"
+						width="235"
+					/>
+					<column attribute="notPurpose"
+						width="275"
+					/>
+				</columns>
+			</attribute-table>
 			<field attribute="closed"/>
 			<visible-if
 				expr="!$isContract"

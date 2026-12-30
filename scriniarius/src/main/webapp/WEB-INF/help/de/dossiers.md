@@ -60,7 +60,8 @@ Der Baum zeigt sie, solange sie ausgewählt ist.
 
 An ihren *Kennzeichen* erkennt die Ablage, welche Dokumente zu einer Akte gehören. Ein Kennzeichen hat eine *Nummer*, einen
 *Korrespondenten* oder beides. Die Nummer muss im Dokument stehen; Leerzeichen, Bindestriche und Schrägstriche darin spielen keine
-Rolle. Die *Bezeichnung* ist für Sie, etwa „Zähler“.
+Rolle. Die *Bezeichnung* ist für Sie, etwa „Zähler“. *Verwendungszweck enthält* und *Verwendungszweck enthält nicht* gelten
+[nur für Zahlungen](doc:accounts#nur-zahlungen-mit-einem-bestimmten-verwendungszweck).
 
 - **Ein Kennzeichen genügt.** Wechseln Sie den Anbieter, ergänzen Sie die Nummer des neuen Vertrags, und die Akte läuft weiter.
 - **Die Kennzeichen der übergeordneten Akte gelten mit.** Hat „Haus“ das Kennzeichen „Mühlgasse 1“, nehmen ihre Unterakten nur

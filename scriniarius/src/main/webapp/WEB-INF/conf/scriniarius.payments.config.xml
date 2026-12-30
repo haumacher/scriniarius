@@ -407,8 +407,8 @@
 							<de>Zahlungen an einen Empfänger immer einem Konto zuordnen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Adds a mark to the dossier: the correspondent with the given name, which is created if the area has none. With that, all open payments that fit are assigned to the account of the dossier, unless a person has decided about them, and so are later ones. Documents of the correspondent belong into the dossier, too; those of the inbox follow with <code>scriniariusPlaceAll</code> in a transaction of its own. The name has to occur in the payee as whole words; <code>scriniariusPayeeQuestion</code> proposes one, <code>scriniariusPayeeEffect</code> tells how many payments it fits. Removing the mark from the dossier ends it. The answer is the mark.</p>]]></en>
-							<de><![CDATA[<p>Ergänzt die Akte um ein Kennzeichen: den Korrespondenten mit dem angegebenen Namen, der angelegt wird, wenn der Bereich keinen hat. Damit werden alle offenen Zahlungen, die passen, dem Konto der Akte zugeordnet, außer wenn eine Person über sie entschieden hat, und spätere ebenso. Auch Dokumente des Korrespondenten gehören dann in die Akte; die des Eingangs folgen mit <code>scriniariusPlaceAll</code> in einer eigenen Transaktion. Der Name muss im Empfänger als ganzes Wort vorkommen; <code>scriniariusPayeeQuestion</code> schlägt einen vor, <code>scriniariusPayeeEffect</code> sagt, auf wie viele Zahlungen er passt. Wird das Kennzeichen aus der Akte entfernt, ist es damit vorbei. Die Antwort ist das Kennzeichen.</p>]]></de>
+							<en><![CDATA[<p>Adds a mark to the dossier: the correspondent with the given name, which is created if the area has none. With that, all open payments that fit are assigned to the account of the dossier, unless a person has decided about them, and so are later ones. Documents of the correspondent belong into the dossier, too; those of the inbox follow with <code>scriniariusPlaceAll</code> in a transaction of its own. The name has to occur in the payee as whole words; <code>scriniariusPayeeQuestion</code> proposes one, <code>scriniariusPayeeEffect</code> tells how many payments it fits. With <code>purpose</code> and <code>notPurpose</code> the mark fits only payments whose purpose contains the one and does not contain the other; for documents they do not matter. Removing the mark from the dossier ends it. The answer is the mark.</p>]]></en>
+							<de><![CDATA[<p>Ergänzt die Akte um ein Kennzeichen: den Korrespondenten mit dem angegebenen Namen, der angelegt wird, wenn der Bereich keinen hat. Damit werden alle offenen Zahlungen, die passen, dem Konto der Akte zugeordnet, außer wenn eine Person über sie entschieden hat, und spätere ebenso. Auch Dokumente des Korrespondenten gehören dann in die Akte; die des Eingangs folgen mit <code>scriniariusPlaceAll</code> in einer eigenen Transaktion. Der Name muss im Empfänger als ganzes Wort vorkommen; <code>scriniariusPayeeQuestion</code> schlägt einen vor, <code>scriniariusPayeeEffect</code> sagt, auf wie viele Zahlungen er passt. Mit <code>purpose</code> und <code>notPurpose</code> passt das Kennzeichen nur auf Zahlungen, deren Verwendungszweck das eine enthält und das andere nicht; für Dokumente spielen sie keine Rolle. Wird das Kennzeichen aus der Akte entfernt, ist es damit vorbei. Die Antwort ist das Kennzeichen.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="dossier"
@@ -429,20 +429,40 @@
 									<de>Der Name des Empfängers, ohne das, was von Zahlung zu Zahlung verschieden ist.</de>
 								</description>
 							</parameter>
+							<parameter name="purpose"
+								type="tl.core:String"
+							>
+								<description>
+									<en>What the purpose has to contain, a text or a regular expression. Nothing for any purpose.</en>
+									<de>Was der Verwendungszweck enthalten muss, ein Text oder ein regulärer Ausdruck. Nichts für jeden Verwendungszweck.</de>
+								</description>
+							</parameter>
+							<parameter name="notPurpose"
+								type="tl.core:String"
+							>
+								<description>
+									<en>What the purpose must not contain, a text or a regular expression.</en>
+									<de>Was der Verwendungszweck nicht enthalten darf, ein Text oder ein regulärer Ausdruck.</de>
+								</description>
+							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
   if($dossier == null, throw(#('Choose an account.'@en, 'Wählen Sie ein Konto.'@de)));
   refusal = scriniariusPayeeRefusal($text);
   if($refusal != null, throw($refusal));
+  contains = scriniariusStated($purpose);
+  containsNot = scriniariusStated($notPurpose);
   area = $dossier.get(`scriniarius:Dossier#area`);
   known = scriniariusPayeeCorrespondent($area, $text);
   correspondent = if($known != null, $known, new(`scriniarius:Correspondent`)
     ..set(`scriniarius:Correspondent#area`, $area)
     ..set(`scriniarius:Correspondent#name`, $text.trim()));
   present = $dossier.get(`scriniarius:Dossier#marks`)
-    .filter(m -> $m.get(`scriniarius:Mark#number`) == null && $m.get(`scriniarius:Mark#correspondent`) == $correspondent).firstElement();
+    .filter(m -> $m.get(`scriniarius:Mark#number`) == null && $m.get(`scriniarius:Mark#correspondent`) == $correspondent
+      && $m.get(`scriniarius:Mark#purpose`) == $contains && $m.get(`scriniarius:Mark#notPurpose`) == $containsNot).firstElement();
   if($present != null, $present, {
-    mark = new(`scriniarius:Mark`, $dossier)..set(`scriniarius:Mark#correspondent`, $correspondent);
+    mark = new(`scriniarius:Mark`, $dossier)..set(`scriniarius:Mark#correspondent`, $correspondent)
+      ..set(`scriniarius:Mark#purpose`, $contains)..set(`scriniarius:Mark#notPurpose`, $containsNot);
     $dossier.add(`scriniarius:Dossier#marks`, $mark);
     $mark;
   });
