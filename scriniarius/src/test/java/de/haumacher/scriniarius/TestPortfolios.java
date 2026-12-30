@@ -21,7 +21,10 @@ import test.com.top_logic.basic.BasicTestCase;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.model.TLObject;
+import com.top_logic.model.TLStructuredTypePart;
+import com.top_logic.model.util.TLModelUtil;
 
+import de.haumacher.scriniarius.account.PortfolioCheck;
 import de.haumacher.scriniarius.bank.parser.ArtificialDepotLetters;
 import de.haumacher.scriniarius.bank.parser.ArtificialHoldings;
 
@@ -540,6 +543,21 @@ public class TestPortfolios extends BasicTestCase {
 		assertRefused("already has the number", () -> change(_anna, "d -> n -> scriniariusSetPortfolio($d, $n)", dossier("Repairs"), NUMBER));
 		assertRefused(null, () -> change(_ben, "d -> scriniariusSetPortfolio($d, '1')", dossier("Repairs")));
 		assertNull(eval(_ben, "d -> scriniariusHolding($d)", security));
+	}
+
+	/** A dossier form checks the number of a portfolio that is not stored yet. */
+	public void testNumberOfNewPortfolio() {
+		portfolio();
+		String create = """
+			area -> n -> {
+			  portfolio = new(`scriniarius:Portfolio`, transient: true)..set(`scriniarius:Portfolio#number`, $n);
+			  new(`scriniarius:Dossier`, transient: true)..set(`scriniarius:Dossier#area`, $area)..set(`scriniarius:Dossier#portfolio`, $portfolio);
+			  $portfolio;
+			}""";
+		TLStructuredTypePart number = (TLStructuredTypePart) TLModelUtil.findPart("scriniarius:Portfolio#number");
+		String taken = String.valueOf(new PortfolioCheck().check((TLObject) eval(_anna, create, _area, NUMBER), number));
+		assertTrue(taken, taken.contains("ERROR_PORTFOLIO_TAKEN"));
+		assertNull(new PortfolioCheck().check((TLObject) eval(_anna, create, _area, "77"), number));
 	}
 
 	/** Without its account, the settlement is not booked, and the debit is open again. */

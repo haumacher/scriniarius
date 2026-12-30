@@ -59,6 +59,10 @@
 							<label>
 								<en>From account</en>
 								<de>Vom Konto</de>
+								<tooltip>
+									<en>The account you keep your cash on.</en>
+									<de>Das Konto, auf dem Sie Ihr Bargeld führen.</de>
+								</tooltip>
 							</label>
 							<inputs>
 								<input channel="document"/>
@@ -75,6 +79,10 @@
 						<label>
 							<en>Create a new account for it</en>
 							<de>Neues Konto dafür anlegen</de>
+							<tooltip>
+								<en>Creates a dossier with an account for your cash and books the payment on it.</en>
+								<de>Legt eine Akte mit Konto für Ihr Bargeld an und bucht die Zahlung darauf.</de>
+							</tooltip>
 						</label>
 					</value-input>
 				</fields>
@@ -114,6 +122,10 @@
 						<label>
 							<en>Amount</en>
 							<de>Betrag</de>
+							<tooltip>
+								<en>Suggested is what is still open of the invoice.</en>
+								<de>Vorgeschlagen ist, was von der Rechnung noch offen ist.</de>
+							</tooltip>
 						</label>
 						<annotations>
 							<format>

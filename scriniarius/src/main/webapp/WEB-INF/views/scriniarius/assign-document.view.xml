@@ -102,6 +102,10 @@
 							<label>
 								<en>Take it out there</en>
 								<de>Dort herausnehmen</de>
+								<tooltip>
+									<en>The document is in the new dossier only then. Without the tick, it stays in the others, too.</en>
+									<de>Das Dokument liegt danach nur in der neuen Akte. Ohne Haken bleibt es auch in den bisherigen.</de>
+								</tooltip>
 							</label>
 						</value-input>
 					</fields>
@@ -130,6 +134,10 @@
 							<label>
 								<en>Give it this number and book the document</en>
 								<de>Diese Nummer eintragen und den Auszug buchen</de>
+								<tooltip>
+									<en>The account or portfolio of the dossier gets the number the document states. All future statements with this number are booked here then, too.</en>
+									<de>Das Konto oder Depot der Akte bekommt die Nummer, die im Dokument steht. Dann werden auch alle künftigen Auszüge mit dieser Nummer hier gebucht.</de>
+								</tooltip>
 							</label>
 						</value-input>
 					</fields>

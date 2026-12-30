@@ -116,6 +116,10 @@
 						<label>
 							<en>Partner</en>
 							<de>Partner</de>
+							<tooltip>
+								<en>Who the money goes to. Together with the number, the documents and payments of the contract are known by it.</en>
+								<de>Wer das Geld bekommt. Daran und an der Nummer werden die Dokumente und Zahlungen des Vertrags erkannt.</de>
+							</tooltip>
 						</label>
 					</value-input>
 					<value-input
@@ -125,6 +129,10 @@
 						<label>
 							<en>Number of the contract</en>
 							<de>Vertragsnummer</de>
+							<tooltip>
+								<en>As the partner writes it. Without a number, all payments to the partner belong to this contract.</en>
+								<de>Wie der Partner sie schreibt. Ohne Nummer gehören alle Zahlungen an den Partner zu diesem Vertrag.</de>
+							</tooltip>
 						</label>
 					</value-input>
 					<value-input
@@ -135,6 +143,10 @@
 						<label>
 							<en>Amount</en>
 							<de>Betrag</de>
+							<tooltip>
+								<en>What is to be paid each time. If it changes later, give the contract a new amount.</en>
+								<de>Was jedes Mal zu zahlen ist. Ändert es sich später, geben Sie dem Vertrag einen neuen Betrag.</de>
+							</tooltip>
 						</label>
 						<annotations>
 							<format>
@@ -152,6 +164,10 @@
 						<label>
 							<en>Interval</en>
 							<de>Rhythmus</de>
+							<tooltip>
+								<en>How often the amount is to be paid. When the next payment is expected follows from it.</en>
+								<de>Wie oft der Betrag zu zahlen ist. Daraus ergibt sich, wann die nächste Zahlung erwartet wird.</de>
+							</tooltip>
 						</label>
 					</value-input>
 					<value-input
@@ -162,6 +178,10 @@
 						<label>
 							<en>First payment on</en>
 							<de>Erste Zahlung am</de>
+							<tooltip>
+								<en>Payments are expected from this day on, each on the same day of the month.</en>
+								<de>Von diesem Tag an werden Zahlungen erwartet, jeweils zum selben Tag des Monats.</de>
+							</tooltip>
 						</label>
 					</value-input>
 					<value-input
@@ -171,6 +191,10 @@
 						<label>
 							<en>Start</en>
 							<de>Beginn</de>
+							<tooltip>
+								<en>The day the contract begins. Empty: the day of the first payment.</en>
+								<de>Der Tag, an dem der Vertrag beginnt. Leer: der Tag der ersten Zahlung.</de>
+							</tooltip>
 						</label>
 					</value-input>
 					<value-input
@@ -180,6 +204,10 @@
 						<label>
 							<en>End</en>
 							<de>Ende</de>
+							<tooltip>
+								<en>The last day of the contract. No payment is expected after it. Empty as long as it runs.</en>
+								<de>Der letzte Tag des Vertrags. Danach wird keine Zahlung mehr erwartet. Leer, solange er läuft.</de>
+							</tooltip>
 						</label>
 					</value-input>
 				</fields>
@@ -191,6 +219,10 @@
 						<label>
 							<en>Loan</en>
 							<de>Darlehen</de>
+							<tooltip>
+								<en>The account of the contract shows what you still owe then, and the interest is calculated.</en>
+								<de>Das Konto des Vertrags zeigt dann, was Sie noch schulden, und die Zinsen werden berechnet.</de>
+							</tooltip>
 						</label>
 					</value-input>
 				</fields>
@@ -208,6 +240,10 @@
 								<label>
 									<en>Remaining debt</en>
 									<de>Restschuld</de>
+									<tooltip>
+										<en>What was still owed on the day stated. The last yearly statement of the loan says so, for example.</en>
+										<de>Was am genannten Tag noch offen war. Es steht zum Beispiel auf dem letzten Jahresauszug des Darlehens.</de>
+									</tooltip>
 								</label>
 								<annotations>
 									<format>
@@ -223,6 +259,10 @@
 								<label>
 									<en>Remaining debt on</en>
 									<de>Restschuld am</de>
+									<tooltip>
+										<en>The day the remaining debt is stated for.</en>
+										<de>Der Tag, für den die Restschuld gilt.</de>
+									</tooltip>
 								</label>
 							</value-input>
 							<value-input
@@ -233,6 +273,10 @@
 								<label>
 									<en>Interest rate in % per year</en>
 									<de>Zinssatz in % pro Jahr</de>
+									<tooltip>
+										<en>The nominal rate, not the effective annual one.</en>
+										<de>Der Sollzinssatz, nicht der effektive Jahreszins.</de>
+									</tooltip>
 								</label>
 								<annotations>
 									<format>
@@ -261,6 +305,10 @@
 							<label>
 								<en>Name of the dossier</en>
 								<de>Name der Akte</de>
+								<tooltip>
+									<en>Empty: the partner and the number.</en>
+									<de>Leer: der Partner und die Nummer.</de>
+								</tooltip>
 							</label>
 						</value-input>
 						<value-input
@@ -270,6 +318,10 @@
 							<label>
 								<en>Superordinate dossier</en>
 								<de>Übergeordnete Akte</de>
+								<tooltip>
+									<en>The dossier the new one stands below in the tree. Empty for a top dossier.</en>
+									<de>Die Akte, unter der die neue im Baum steht. Leer für eine oberste Akte.</de>
+								</tooltip>
 							</label>
 							<inputs>
 								<input channel="area"/>

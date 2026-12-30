@@ -17,7 +17,10 @@ import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.model.TLObject;
+import com.top_logic.model.TLStructuredTypePart;
+import com.top_logic.model.util.TLModelUtil;
 
+import de.haumacher.scriniarius.account.IbanCheck;
 import de.haumacher.scriniarius.bank.parser.ArtificialDepotLetters;
 import de.haumacher.scriniarius.bank.parser.ArtificialPayPalCsv;
 
@@ -277,6 +280,17 @@ public class TestBankImport extends BasicTestCase {
 	public void testIban() {
 		assertRefused("ERROR_NO_IBAN", () -> change(_anna, "a -> $a.set(`scriniarius:Account#iban`, 'DE74900000172233445566')", _repairs));
 		assertRefused("ERROR_IBAN_TAKEN", () -> change(_anna, "a -> x -> $a.set(`scriniarius:Account#iban`, $x)", _repairs, IBAN));
+	}
+
+	/** A dossier form checks the IBAN of an account that is not stored yet. */
+	public void testIbanOfNewAccount() {
+		String create = """
+			area -> iban -> new(`scriniarius:Account`, transient: true)..set(`scriniarius:Account#area`, $area)
+			  ..set(`scriniarius:Account#currency`, 'EUR')..set(`scriniarius:Account#iban`, $iban)""";
+		TLStructuredTypePart iban = (TLStructuredTypePart) TLModelUtil.findPart("scriniarius:Account#iban");
+		String taken = String.valueOf(new IbanCheck().check((TLObject) eval(_anna, create, _area, IBAN), iban));
+		assertTrue(taken, taken.contains("ERROR_IBAN_TAKEN"));
+		assertNull(new IbanCheck().check((TLObject) eval(_anna, create, _area, OTHER_IBAN), iban));
 	}
 
 	/** A document that names no account belongs to the account of its dossier, also if it is put there later. */

@@ -94,6 +94,10 @@
 					<label>
 						<en>Stated in</en>
 						<de>Angegeben in</de>
+						<tooltip>
+							<en>The documents of the bank that state the payment.</en>
+							<de>Die Dokumente der Bank, in denen die Zahlung steht.</de>
+						</tooltip>
 					</label>
 				</value-input>
 			</visible-if>
