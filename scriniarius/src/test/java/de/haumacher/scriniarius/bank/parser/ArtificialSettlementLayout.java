@@ -33,6 +33,8 @@ public class ArtificialSettlementLayout {
 
 	private boolean _footer = true;
 
+	private boolean _marginCode;
+
 	private String _depotLabel = "Direkt-Depot Nr.";
 
 	private String _depot = "1234567890";
@@ -144,6 +146,12 @@ public class ArtificialSettlementLayout {
 		return this;
 	}
 
+	/** A code of the print shop runs down the left margin, so that some of its characters stand beside the lines. */
+	public ArtificialSettlementLayout marginCode() {
+		_marginCode = true;
+		return this;
+	}
+
 	/** The labels of the depot header without colon, and another label for the depot number. */
 	public ArtificialSettlementLayout plainHeader(String depotLabel) {
 		_colons = false;
@@ -190,6 +198,11 @@ public class ArtificialSettlementLayout {
 				pdf.right(401f, y, row.number());
 			}
 			y += 12f;
+		}
+		if (_marginCode) {
+			for (int n = 0; n < 60; n++) {
+				pdf.text(20f, 280f + 6f * n, String.valueOf(n % 10));
+			}
 		}
 		y += 4.5f;
 		for (String note : _notes) {

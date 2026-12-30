@@ -61,6 +61,21 @@ public class TestIncomeSettlementParser extends BasicTestCase {
 			.end("Gesamtbetrag zu Ihren Gunsten", "15,09", "12.05.2033");
 	}
 
+	/** As the bank prints it: the number before its unit, and each tax once for each holder of the depot. */
+	private static ArtificialSettlementLayout printed(String title, String quantity) {
+		return new ArtificialSettlementLayout().row(title, null, null).row("ISIN (WKN)", "YY0000TEST22 (TEST02)", null)
+			.row("Wertpapierbezeichnung", "Artificial Industries Corp.", null).row(null, "Reg.Shares (Test)/1 YY-,000001", null)
+			.row("Nominale", quantity + " Stück", null);
+	}
+
+	private static ArtificialSettlementLayout taxes(ArtificialSettlementLayout layout, String tax, String church, String solidarity) {
+		for (int holder = 0; holder < 2; holder++) {
+			layout.row("KapSt anteilig 50,00 %", "24,51 % EUR", tax).row("Kirchensteuer", "8,00 % EUR", church)
+				.row("Solidaritätszuschlag", "5,50 % EUR", solidarity);
+		}
+		return layout;
+	}
+
 	private static ParseResult parse(ArtificialSettlementLayout layout) throws DocumentParseException {
 		return DocumentParser.getInstance().parse(TYPE, layout.toPdf());
 	}
@@ -325,6 +340,49 @@ public class TestIncomeSettlementParser extends BasicTestCase {
 		// A buy states none, whatever its notes say.
 		assertNull(statedGain(order("Kauf", "Stück", "12,00", "EUR", "103,50").eur("Kurswert", "1.242,00")
 			.end("Endbetrag zu Ihren Lasten", "1.242,00").note("Veräußerungsgewinn EUR 240,50")));
+	}
+
+	/** A character of the code in the left margin stood in front of a label, which was not found then. */
+	public void testCodeInMargin() throws DocumentParseException {
+		ParseResult income = parse(dividend().marginCode());
+		assertPassed(income, CHECKS);
+		assertEquals(parse(dividend()).transactions(), income.transactions());
+
+		ArtificialSettlementLayout order = order("Kauf", "Stück", "12,00", "EUR", "103,50").eur("Kurswert", "1.242,00")
+			.end("Endbetrag zu Ihren Lasten", "1.242,00");
+		List<ProposedTransaction> plain = DocumentParser.getInstance().parse(ORDER, order.toPdf()).transactions();
+		assertEquals(plain, DocumentParser.getInstance().parse(ORDER, order.marginCode().toPdf()).transactions());
+	}
+
+	/** A dividend in a foreign currency for a depot of two holders. */
+	public void testPrintedDividend() throws DocumentParseException {
+		ParseResult result = parse(taxes(printed("Dividendengutschrift", "112,50").row("Zins-/Dividendensatz", "0,80 USD", null)
+			.row("Ex-Tag", "08.05.2033", null).row("Zahltag", "12.05.2033", null).row("Brutto", "USD", "90,00")
+			.row("QuSt 15,00 %", "(EUR 12,27) USD", "13,50").row("Zwischensumme", "USD", "76,50")
+			.row("Umg. z. Dev.-Kurs", "(1,100000) EUR", "69,55"), "3,01", "0,24", "0,16")
+			.end("Gesamtbetrag zu Ihren Gunsten", "62,73", "12.05.2033").note("Jahressteuerbescheinigung folgt."));
+		assertPassed(result, CHECKS);
+		ProposedTransaction tx = transaction(result);
+		assertTrue(tx.postings().toString(), tx.balanced());
+		assertEquals("Dividend", tx.kind());
+		assertNumber("-81.82", tx.postings().get(0).value());
+		assertEquals(9, tx.postings().size());
+		assertCash(tx, "62.73", LocalDate.of(2033, 5, 12));
+	}
+
+	/** A distribution of a fund, for a part of a share. */
+	public void testPrintedDistribution() throws DocumentParseException {
+		ParseResult result = parse(taxes(printed("Ertragsgutschrift", "250,12345").row("Ertragsausschüttung per Stück", "0,12 EUR", null)
+			.row("Ausschüttung mit Teilfreist. per Stück", "0,084 EUR", null)
+			.row("Ex-Tag", "08.05.2033", null).row("Zahltag", "12.05.2033", null).row("Brutto", "EUR", "30,01"), "1,80", "0,14", "0,09")
+			.end("Gesamtbetrag zu Ihren Gunsten", "25,95", "12.05.2033").note("Keine Fondsausgangsquellensteuer"));
+		assertPassed(result, CHECKS);
+		ProposedTransaction tx = transaction(result);
+		assertTrue(tx.postings().toString(), tx.balanced());
+		assertEquals("Distribution", tx.kind());
+		assertNumber("0.12", result.fields().get("incomePerUnit"));
+		assertEquals(8, tx.postings().size());
+		assertCash(tx, "25.95", LocalDate.of(2033, 5, 12));
 	}
 
 	public static Test suite() {
