@@ -401,6 +401,11 @@ public class TestWrittenParsers extends BasicTestCase {
 		TLObject parser = written(document, ArtificialBank.answer());
 		assertEquals(13, ((List<?>) eval(root(), "scriniariusParsers()")).size());
 		assertEquals(12, ((Number) eval(root(), "scriniariusParsers().filter(p -> scriniariusIsShippedParser($p)).size()")).intValue());
+		String shipped = "scriniariusShippedParser(scriniariusParsers().filter(p -> $p.get(`scriniarius:Parser#documentType`) == \"ING:Kontoauszug\").firstElement())";
+		assertTrue(String.valueOf(eval(root(), shipped + ".get(`scriniarius:Parser#script`)")).contains("\"bank\": \"ING\""));
+		assertTrue(String.valueOf(eval(root(), shipped + ".get(`scriniarius:Parser#signature`)")).startsWith("pdf"));
+		assertNull("A written one is shown itself.", eval(root(), "p -> scriniariusShippedParser($p)", parser));
+		assertNull("Only administrators see it.", eval(_anna, "p -> scriniariusShippedParser($p)", eval(root(), shipped)));
 		assertNotNull(english(root(), "d -> p -> scriniariusParserResult($d, $p)", document, parser));
 
 		assertTrue(failure(() -> change(root(), "p -> $p.set(`scriniarius:Parser#script`, \"doc -> 1\")", parser)).contains("ERROR_PARSER_FIXED"));

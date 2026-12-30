@@ -1,6 +1,6 @@
 ---
 description: Die Seite Postfächer - Anhänge von E-Mails zu Dokumenten machen, ein Postfach einrichten, was übernommen wird und wohin die E-Mails danach kommen.
-order: 23
+order: 30
 ---
 
 # Postfächer

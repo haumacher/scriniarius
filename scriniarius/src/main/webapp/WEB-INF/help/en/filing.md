@@ -33,7 +33,7 @@ A language model reads each new document. From what is written there it takes
 
 The amount is what is to be paid or was paid. A balance, a sum insured or costs already deducted are no amount, but may be among the values.
 
-The kind is one of those the administrators [keep](doc:admin/access-control/kinds), chosen by the explanation of each: an invoice, a
+The kind is one of those the administrators [keep](doc:admin/documents/kinds), chosen by the explanation of each: an invoice, a
 contract, an official notice. If none fits, the document has no kind. Its icon is that of its kind.
 
 The date of a document is the day it was issued. If the document does not state it, the filing takes another date from the text that
@@ -69,7 +69,7 @@ themselves and have no summary. The first statement of an account waits here for
 ### The title
 
 The documents of a series are called alike, for example `Invoice Web hosting 08/2026 – Example Hosting Ltd.` The kind of the document says
-how: its [title pattern](doc:admin/access-control/kinds#the-title-pattern) puts the kind, the subject, the period and the correspondent
+how: its [title pattern](doc:admin/documents/kinds#the-title-pattern) puts the kind, the subject, the period and the correspondent
 together. If the kind has no pattern, or the document no subject the pattern asks for, the language model gives the title.
 A statement Scriniarius knows is named by its time, such as `Account statement January 2031`.
 

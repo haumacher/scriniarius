@@ -246,6 +246,24 @@ public class TestBankReading extends BasicTestCase {
 			d -> "filed: " + $d.get(`scriniarius:Document#dossiers`).map(x -> $x.get(`scriniarius:Dossier#name`)).sort().join(", ")""", document));
 	}
 
+	/** The correspondent the archive has for the bank is taken, also if it is called like the company. A new one gets its other names. */
+	public void testCorrespondentOfBank() throws Exception {
+		change(root(), "area -> name -> new(`scriniarius:Correspondent`)..set(`scriniarius:Correspondent#area`, $area)..set(`scriniarius:Correspondent#name`, $name)",
+			_area, "ING-DiBa AG");
+		upload(january(), null);
+		read();
+		assertEquals("[ING-DiBa AG]", correspondents());
+
+		change(root(), "all(`scriniarius:Correspondent`).map(c -> $c.delete())");
+		upload(march(), null);
+		awaitRead();
+		assertEquals("[ING, ING-DiBa AG, ING-DiBa]", correspondents());
+	}
+
+	private String correspondents() {
+		return String.valueOf(eval(root(), "all(`scriniarius:Correspondent`).flatMap(c -> scriniariusNames($c))"));
+	}
+
 	/** The statements of a current account print no period: they follow each other by their balances, and a missing one is noticed. */
 	public void testCurrentAccount() throws Exception {
 		TLObject first = upload(current("31.01.2031", "100,00", "50,00", "05.01.2031", "-50,00"), null);

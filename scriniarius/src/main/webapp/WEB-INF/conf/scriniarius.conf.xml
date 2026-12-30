@@ -43,7 +43,7 @@
 		<!--
 			The port at which devices such as scanners store files over SFTP, e.g. 2222. What a device
 			sends goes to the inbox of the area of the access it signs in with, which an administrator creates in
-			"Administration - Access control - Scan accesses". Without a value, no port is opened. An installation sets it with the
+			"Administration - Documents - Scan accesses". Without a value, no port is opened. An installation sets it with the
 			environment variable tl_sftp_port or in "Administration - System - Configuration and
 			environment"; it takes effect at the next start.
 		-->

@@ -6,7 +6,7 @@
 	(edit-mailbox.view.xml). When a mailbox was last checked is not stored but asked for anew whenever a check
 	begins or ends (channel "checks").
 -->
-<view help="admin/access-control/mailboxes">
+<view help="admin/documents/mailboxes">
 	<channels>
 		<channel name="selected"/>
 		<source-channel name="checks">

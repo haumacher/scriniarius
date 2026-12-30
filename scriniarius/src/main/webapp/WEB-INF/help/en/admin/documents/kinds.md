@@ -1,6 +1,6 @@
 ---
 description: The page Kinds - the kinds of documents the filing chooses from, their explanations, names, icons, values and title patterns, and deleting a kind.
-order: 22
+order: 10
 ---
 
 # Kinds

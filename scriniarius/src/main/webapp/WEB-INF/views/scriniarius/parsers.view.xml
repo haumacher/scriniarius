@@ -4,7 +4,7 @@
 	The parsers for documents of banks, for administrators: those of the application, about which nothing can be changed, and
 	those the language model has written, which are used for nothing until they are released here.
 -->
-<view help="admin/access-control/parsers">
+<view help="admin/documents/parsers">
 	<channels>
 		<channel name="selected"/>
 		<derived-channel name="parsers"
@@ -15,6 +15,11 @@
 			expr="$selected != null and !scriniariusIsShippedParser($selected)"
 			inputs="selected"
 			observed-types="scriniarius:Parser"
+		/>
+		<!-- With its script, which the list does without. -->
+		<derived-channel name="shipped"
+			expr="if($selected != null and !$written, scriniariusShippedParser($selected), null)"
+			inputs="selected, written"
 		/>
 		<derived-channel name="sample"
 			expr="if($written, $selected.get(`scriniarius:Parser#sample`), null)"
@@ -190,6 +195,24 @@
 					</message>
 				</alert>
 				<visible-if
+					expr="$shipped != null"
+					input="shipped"
+				>
+					<form
+						input="shipped"
+						mode-switch="false"
+						with-inset="true"
+					>
+						<field attribute="documentType"/>
+						<field attribute="signature"/>
+						<field attribute="script">
+							<input-control class="com.top_logic.layout.react.codeedit.CodeEditorControlProvider"
+								language="PLAIN"
+							/>
+						</field>
+					</form>
+				</visible-if>
+				<visible-if
 					expr="$written"
 					input="written"
 				>
@@ -244,7 +267,11 @@
 							with-inset="true"
 						>
 							<field attribute="signature"/>
-							<field attribute="script"/>
+							<field attribute="script">
+								<input-control class="com.top_logic.layout.react.codeedit.CodeEditorControlProvider"
+									language="PLAIN"
+								/>
+							</field>
 						</form>
 					</stack>
 				</visible-if>

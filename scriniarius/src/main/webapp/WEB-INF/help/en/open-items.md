@@ -126,7 +126,7 @@ parser. Otherwise there are two answers:
 - *Needs no parser* settles the item. If the document is read again or its file is replaced, the item comes back.
 
 When the parser is written, you see what it reads: the period, the balances and the payments. Compare them with the document. Nothing is booked
-until an [administrator](doc:admin/access-control/parsers) releases the parser. Then the document is read again by itself, and so are others
+until an [administrator](doc:admin/documents/parsers) releases the parser. Then the document is read again by itself, and so are others
 of the same form.
 
 If there is no parser in the end, the item says why, and *Try again* starts once more. The document needs a text of its own; a scan is not

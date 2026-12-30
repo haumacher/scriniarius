@@ -1,6 +1,6 @@
 ---
 description: The page Parsers - which documents of banks can be read, checking and releasing a parser the language model has written, writing it again, switching it off, new kinds of documents.
-order: 24
+order: 20
 ---
 
 # Parsers
@@ -8,6 +8,8 @@ order: 24
 A parser reads the [statements](doc:statements) of one bank without the language model. Some belong to the application. The language model writes
 others when somebody [asks for one](doc:open-items#no-parser). Those are used for nothing until an administrator releases them here. The number at
 the page says how many wait.
+
+Select a parser to see its script and what it knows a document by. Those of the application cannot be changed. They come with a new version.
 
 ## Releasing a parser
 

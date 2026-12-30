@@ -18,6 +18,7 @@ The document type `<bank>:<type>` is parsed by the file
 ```
 WEB-INF/parsers/<bank>/<type>.tlscript         (UTF-8)
 WEB-INF/parsers/<bank>/<type>.signature        what a document must contain to be worth a try
+WEB-INF/parsers/<bank>/bank.names              further names of the bank, one per line (optional)
 ```
 
 e.g. `ING:Wertpapierabrechnung` → `WEB-INF/parsers/ING/Wertpapierabrechnung.tlscript`. Both names
@@ -417,6 +418,12 @@ pure built-in functions on texts, numbers, lists and dictionaries listed in
 `regexReplace`, ...). Creating, changing, deleting or searching objects,
 attribute access, the session, the current user, the time, random values, logging and `throw` are
 rejected (`Reason.INVALID_SCRIPT`). The only input is the content of the document.
+
+## Names of a bank
+
+`"bank"` of the result becomes the correspondent of the document. The archive may know the bank by another name, such as that
+of the company, which the language model has read in a letter. The file `bank.names` in the folder of the bank lists such
+names. The correspondent that has one of them is taken, and a new one gets them as further names.
 
 ## Result structure
 

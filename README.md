@@ -133,7 +133,7 @@ If the language model does not answer, a message says so and the documents wait.
 intervals; *Resume* tries at once. Office files are turned into PDF files meanwhile. Administrators also see the reason and get to the page with the keys by *Set up language model*.
 
 The language model chooses the kind of a document (invoice, contract, official notice, ...) from a list administrators keep in
-*Administration - Access control - Kinds*, one for all areas: each kind has a name in English, German or both, an icon, and an
+*Administration - Documents - Kinds*, one for all areas: each kind has a name in English, German or both, an icon, and an
 explanation by which it is chosen. If none fits, the document has no kind.
 
 A kind also names the values its documents state besides date and amount, such as the surrender value of an insurance statement or the net
@@ -149,7 +149,7 @@ has written stays; if it is emptied, the calculated one is back. Without a patte
 A statement of a bank Scriniarius does not know can be taught to it: *Have a parser written* at the document has the language model write a
 parser, in the background. Fixed checks decide whether it passes, not the model: the bookings have to add up to the balances, and nothing of the
 document may be in the parser. It is used for nothing until an administrator has compared what it reads with the document and released it in
-*Administration - Access control - Parsers*. Then the document is read again, and with it all others the parser fits, in all areas.
+*Administration - Documents - Parsers*. Then the document is read again, and with it all others the parser fits, in all areas.
 
 The inbox of an area without documents says how to begin, with buttons for scanning, uploading and connecting a phone, and
 whether a language model is missing. Until the area has a dossier, a note there says how to create the first one. With nothing
@@ -279,7 +279,7 @@ example for Samba.
 
 A scanner that stores its scans over SFTP can send them to Scriniarius itself. The administrator
 switches this on with the variable `tl_sftp_port` and gives each scanner an access of its own in
-*Administration - Access control - Scan accesses*: with a name to sign in with, the area its scans go to, and
+*Administration - Documents - Scan accesses*: with a name to sign in with, the area its scans go to, and
 a password or the public key of the scanner. What the scanner stores arrives in the inbox of that area and
 is filed there; it can add files, but neither read nor change anything. Once the access is deleted, the scanner
 can store nothing more.
@@ -288,7 +288,7 @@ can store nothing more.
 ## Invoices from a mailbox
 
 Scriniarius takes the attachments of e-mails from a folder of a mailbox (IMAP): moving a mail there is enough. The
-administrator sets up the mailbox in *Administration - Access control - Mailboxes*, with its server, login name,
+administrator sets up the mailbox in *Administration - Documents - Mailboxes*, with its server, login name,
 password, folder and the area the documents go to. Every few minutes the files attached to the
 mails in the folder arrive in the inbox of that area and are filed. The mails are then moved to the
 subfolder *Processed*, or *Not taken* if they had nothing to take; none is ever deleted. The password is stored

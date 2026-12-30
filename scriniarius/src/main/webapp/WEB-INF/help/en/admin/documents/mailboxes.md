@@ -1,6 +1,6 @@
 ---
 description: The page Mailboxes - having the attachments of e-mails become documents, setting up a mailbox, what is taken and where the mails go afterwards.
-order: 23
+order: 30
 ---
 
 # Mailboxes

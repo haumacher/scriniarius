@@ -5,6 +5,7 @@ package de.haumacher.scriniarius.bank.parser;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
@@ -37,6 +38,9 @@ public final class ParserScripts implements DocumentParser.ScriptSource {
 	 * The file name suffix of a parser script.
 	 */
 	public static final String SUFFIX = ".tlscript";
+
+	/** The file in the folder of an institution with its further names, one in each line. */
+	private static final String NAMES_FILE = "bank.names";
 
 	/** The file name suffix of the {@link DocumentSignature} of a script. */
 	static final String SIGNATURE_SUFFIX = ".signature";
@@ -106,13 +110,38 @@ public final class ParserScripts implements DocumentParser.ScriptSource {
 
 	/** The signature of the script for the given document type. */
 	DocumentSignature signature(String documentType) throws IOException {
+		return DocumentSignature.parse(signatureText(documentType));
+	}
+
+	/** The signature of the script for the given document type of {@link #documentTypes()}, as it is written in its file. */
+	public String signatureText(String documentType) throws IOException {
 		String script = resourceName(documentType);
 		String resource = script.substring(0, script.length() - SUFFIX.length()) + SIGNATURE_SUFFIX;
 		String content = content(resource);
 		if (content == null) {
 			throw new IOException("There is no file " + resource + ".");
 		}
-		return DocumentSignature.parse(content);
+		return content;
+	}
+
+	/**
+	 * The names the institution of a document type has besides the one its parsers give it, such as that of the company. The
+	 * archive may know it by one of them.
+	 *
+	 * @return Empty if the application knows none.
+	 */
+	public static List<String> otherNames(String documentType) {
+		String script = resourceName(documentType);
+		if (script == null) {
+			return List.of();
+		}
+		try {
+			String content = content(script.substring(0, script.lastIndexOf('/') + 1) + NAMES_FILE);
+			return content == null ? List.of()
+				: content.lines().map(String::strip).filter(line -> !line.isEmpty() && !line.startsWith("#")).toList();
+		} catch (IOException ex) {
+			throw new UncheckedIOException(ex);
+		}
 	}
 
 	private static String content(String resource) throws IOException {

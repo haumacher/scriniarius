@@ -14,6 +14,7 @@ import java.util.stream.Stream;
 import com.top_logic.basic.util.ResKey;
 import com.top_logic.util.Resources;
 
+import de.haumacher.scriniarius.bank.parser.ParserScripts;
 import de.haumacher.scriniarius.bank.parser.result.AccountRef;
 import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
 import de.haumacher.scriniarius.bank.parser.result.DocumentTitle;
@@ -45,6 +46,7 @@ final class BankDescription {
 		result.put("until", text(until));
 		result.put("kind", isAccountFees(document) ? LETTER : kind(document.kind()));
 		result.put("bank", document.bank());
+		result.put("bankOtherNames", ParserScripts.otherNames(document.documentType()));
 		result.put("numbers", numbers(document.account()));
 		result.put("iban", document.account() instanceof AccountRef.Iban iban ? iban.iban() : null);
 		result.put("depot", document.account() instanceof AccountRef.Depot depot ? depot.depot() : document.account() instanceof AccountRef.DepotPosition position ? position.depot() : null);

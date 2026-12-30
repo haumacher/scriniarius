@@ -29,5 +29,5 @@ Netzwerkordner, achten Sie darauf, dass der Ordner dort heißt wie der Bereich: 
 
 *Löschen* geht erst, wenn der Bereich keine Dokumente und keine Akten mehr enthält. Verschieben oder löschen Sie diese zuerst. Sie werden
 vorher gefragt und sehen die Anzahlen. Dann wird der Bereich mit seinen Korrespondenten, seinen Schlagwörtern, seinen
-[Scan-Zugängen](doc:admin/access-control/scan-accesses) und seinen [Postfächern](doc:admin/access-control/mailboxes) gelöscht.
+[Scan-Zugängen](doc:admin/documents/scan-accesses) und seinen [Postfächern](doc:admin/documents/mailboxes) gelöscht.
 Seine [gelöschten Dokumente](doc:documents#wiederherstellen) lassen sich nicht mehr wiederherstellen.

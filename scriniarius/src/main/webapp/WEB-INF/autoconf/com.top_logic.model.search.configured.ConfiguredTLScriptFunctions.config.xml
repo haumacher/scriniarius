@@ -3408,6 +3408,7 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
       {
         "area": $area,
         "correspondent": $description["bank"],
+        "correspondentOtherNames": $description["bankOtherNames"],
         "persons": [],
         "tags": [],
         "source": $source,
@@ -3428,6 +3429,7 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
       {
         "area": $area,
         "correspondent": $description["bank"],
+        "correspondentOtherNames": $description["bankOtherNames"],
         "persons": [],
         "tags": [],
         "source": $source,
@@ -3584,8 +3586,14 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 
   correspondentName = $reading["correspondent"];
   correspondent = if($correspondentName == null || $correspondentName == "", null, {
-    known = scriniariusNamed(all(`scriniarius:Correspondent`).filter(c -> $c.get(`scriniarius:Correspondent#area`) == $area), $correspondentName);
-    if($known == null, new(`scriniarius:Correspondent`)..set(`scriniarius:Correspondent#area`, $area)..set(`scriniarius:Correspondent#name`, $correspondentName), $known);
+    /* The further names are those of a bank, which its parser knows: the correspondent may be there under one of them. */
+    others = $reading["correspondentOtherNames"];
+    ofArea = all(`scriniarius:Correspondent`).filter(c -> $c.get(`scriniarius:Correspondent#area`) == $area);
+    known = concat([$correspondentName], $others).map(name -> scriniariusNamed($ofArea, $name)).filter(c -> $c != null).firstElement();
+    if($known != null, $known, new(`scriniarius:Correspondent`)
+      ..set(`scriniarius:Correspondent#area`, $area)
+      ..set(`scriniarius:Correspondent#name`, $correspondentName)
+      ..set(`scriniarius:Correspondent#otherNames`, $others));
   });
 
   /* An address that is there stays, whether a person or an earlier document has given it. */
