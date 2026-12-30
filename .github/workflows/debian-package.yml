@@ -20,20 +20,22 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # The version of a package between tags names the commit.
           fetch-depth: 0
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
+          # Marks compiler errors and exceptions that end a thread at the run: a test may stay green with one.
+          problem-matcher: true
 
       # Not the cache of setup-java: it is found for the same pom.xml files only, so every release,
       # which changes their version, would download everything again and fail when Maven Central
       # limits the requests of the runner. Here the latest cache of main serves then.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.m2/repository
           key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
@@ -68,7 +70,7 @@ jobs:
         run: |
           echo "file=$(bin/build-deb.sh | tail -1)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: scriniarius-deb
           path: ${{ steps.deb.outputs.file }}
@@ -106,7 +108,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Import the signing key
         env:
@@ -145,10 +147,10 @@ jobs:
           gpg --batch --verify "$RUNNER_TEMP/site/dists/stable/InRelease"
           gpg --batch --verify "$RUNNER_TEMP/site/dists/stable/Release.gpg" "$RUNNER_TEMP/site/dists/stable/Release"
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: ${{ runner.temp }}/site
 
       - name: Deploy the repository
         id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
