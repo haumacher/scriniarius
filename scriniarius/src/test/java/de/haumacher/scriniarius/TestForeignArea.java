@@ -83,6 +83,7 @@ public class TestForeignArea extends BasicTestCase {
 		"TestContractPayments.testAreasAndRights", names("ContractDifference KeepAmount TakeNewAmount PaymentContracts"),
 		"TestLoans.testRights", names("LeaveLoanStatement TakeLoanStatement"),
 		"TestInvoicePayments.testAccess", names("PaymentInvoices"),
+		"TestWrittenParsers.testAdministration", names("ShippedParser"),
 		"TestWrittenParsers.testMembers", names("ParserChecks ParserProgress ParserResult Parsers WithdrawParser"),
 		"TestWrittenParsers.testKindNotReleased", names("CanReleaseKind ReleaseKind"),
 		"TestAccounts.testNoAccess", names("NewPosting"),
