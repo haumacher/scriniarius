@@ -85,6 +85,19 @@ public class BankFunctions extends TLScriptFunctions {
 	}
 
 	/**
+	 * Whether a document is a statement by its kind, or a table in the format CSV: its text lists payments, with the numbers of
+	 * everybody who was paid.
+	 *
+	 * @param document
+	 *        The document.
+	 */
+	@Label("Whether a document lists payments")
+	@SideEffectFree
+	public static boolean isStatement(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		return !isHidden(document, usesSecurity) && ParserNeed.isStatement(document);
+	}
+
+	/**
 	 * What the archive shows of a document of a bank and finds it by.
 	 *
 	 * <p>

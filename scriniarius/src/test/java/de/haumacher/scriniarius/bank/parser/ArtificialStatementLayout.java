@@ -79,6 +79,8 @@ public class ArtificialStatementLayout {
 
 	private boolean _bookingDates;
 
+	private boolean _stacked;
+
 	private boolean _colons;
 
 	private boolean _wordwise;
@@ -191,6 +193,15 @@ public class ArtificialStatementLayout {
 	public ArtificialStatementLayout bookingDates() {
 		_bookingDates = true;
 		return this;
+	}
+
+	/**
+	 * The table of a current account: the value date stands below the booking date, on the second line of each booking, and
+	 * so do the headers of the two. A code of the print shop runs down the left margin in small print.
+	 */
+	public ArtificialStatementLayout stacked() {
+		_stacked = true;
+		return headerRow("Valuta", "Buchung / Verwendungszweck", "Betrag (EUR)");
 	}
 
 	/** Prints a colon behind every label of the header block. */
@@ -344,21 +355,29 @@ public class ArtificialStatementLayout {
 			y += page._dy;
 			float dateX = 70.8f + page._dx;
 			float valueX = _bookingDates ? dateX + 52f : dateX;
+			if (_stacked) {
+				String code = "34GKKA020404";
+				pdf.size(5.5f);
+				for (int n = 0; n < code.length(); n++) {
+					pdf.text(20f, 330f + 9f * n, code.substring(n, n + 1));
+				}
+				pdf.size(9f);
+			}
 			float textX = (_bookingDates ? 176f : 141.6f) + page._dx;
 			float amountRight = 552.8f + page._dx;
-			if (_bookingDates) {
+			if (_bookingDates || _stacked) {
 				put(pdf, dateX, y, label("Buchung").replace(":", ""));
 			}
-			put(pdf, valueX, y, _upperCase ? _valueHeader.toUpperCase() : _valueHeader);
+			put(pdf, valueX, _stacked ? y + 11.4f : y, _upperCase ? _valueHeader.toUpperCase() : _valueHeader);
 			put(pdf, textX, y, _upperCase ? _textHeader.toUpperCase() : _textHeader);
 			pdf.right(amountRight, y, _upperCase ? _amountHeader.toUpperCase() : _amountHeader);
-			y += 20.4f;
+			y += _stacked ? 31.8f : 20.4f;
 			for (Line line : page._lines) {
 				if (line.bookingDate() != null) {
 					pdf.text(dateX, y, line.bookingDate());
 				}
 				if (line.valueDate() != null) {
-					pdf.text(valueX, y, line.valueDate());
+					pdf.text(valueX, _stacked && line.bookingDate() != null ? y + 11.4f : y, line.valueDate());
 				}
 				float x = textX;
 				for (String run : line.runs()) {
@@ -373,6 +392,9 @@ public class ArtificialStatementLayout {
 					pdf.right(amountRight, y, line.amount());
 				}
 				boolean firstLine = !line.runs().isEmpty();
+				if (_stacked && firstLine && line.valueDate() != null && line.purpose().isEmpty()) {
+					y += 11.4f;
+				}
 				for (String purpose : line.purpose()) {
 					if (firstLine) {
 						y += 11.4f;

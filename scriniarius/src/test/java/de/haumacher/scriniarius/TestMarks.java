@@ -126,6 +126,18 @@ public class TestMarks extends BasicTestCase {
 		assertEquals("unmatched", state(file(COUNTY, "2019-06-01", null, "Road works")));
 	}
 
+	/** A statement no parser reads names everybody who was paid. Only its own numbers count, those of a letter's text do, too. */
+	public void testStatementOfAnUnknownBank() {
+		FilingFixture.kinds();
+		dossiers("Waste", "Account");
+		mark("Waste", "740021234567", null);
+		mark("Account", "5550123", null);
+		String text = "Account 5550123\nDebit Example County 740021234567 -192.00";
+
+		assertFiled(file("Example Bank", "2019-05-02", null, text, "Statement"), "Account");
+		assertEquals(List.of("Account", "Waste"), dossiersOf(file("Example Bank", "2019-05-03", null, text)));
+	}
+
 	/** A mark of a correspondent takes all that comes from it. An empty mark takes nothing. */
 	public void testCorrespondentOnly() {
 		dossiers("Bank", "Nothing");
@@ -385,12 +397,16 @@ public class TestMarks extends BasicTestCase {
 	}
 
 	private TLObject file(String correspondent, String date, Double amount, String text) {
+		return file(correspondent, date, amount, text, "letter");
+	}
+
+	private TLObject file(String correspondent, String date, Double amount, String text, String kind) {
 		TLObject document = (TLObject) change("""
 			area -> new(`scriniarius:Document`)
 			  ..set(`scriniarius:Document#area`, $area)..set(`scriniarius:Document#name`, "Scan")
 			  ..set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`)""", _area);
 		FilingFixture.pause();
-		Map<String, Object> reading = new HashMap<>(Map.of("title", "Letter", "kind", "letter", "correspondent", correspondent,
+		Map<String, Object> reading = new HashMap<>(Map.of("title", "Letter", "kind", kind, "correspondent", correspondent,
 			"tags", List.of(), "persons", List.of(), "dossiers", List.of("Expenses", "New / Matter"), "text", text));
 		reading.put("documentDate", date);
 		reading.put("amount", amount);

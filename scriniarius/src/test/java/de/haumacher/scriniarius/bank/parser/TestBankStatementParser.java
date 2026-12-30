@@ -11,6 +11,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 import junit.framework.Test;
 
@@ -377,8 +378,8 @@ public class TestBankStatementParser extends BasicTestCase {
 			.text(311.7f, 229.8f, "Seite").text(520f, 229.8f, "1 von 1");
 		ex = assertFails(Reason.EVALUATION_FAILED, STATEMENT, headerOnly.toPdf(), null);
 		assertEquals(PREFIX + "Not found: the header row of the table of a statement (a line with 'Buchung' / "
-			+ "'Buchungstag' / 'Buchungsdatum' / 'Valuta' / 'Wertstellung', 'Vorgang' / 'Buchungstext' / "
-			+ "'Verwendungszweck' / 'Erläuterung' and 'Euro' / 'EUR' / 'Betrag')", ex.getMessage());
+			+ "'Buchungstag' / 'Buchungsdatum' / 'Valuta' / 'Wertstellung', 'Buchung / Verwendungszweck' / 'Vorgang' / 'Buchungstext' / "
+			+ "'Verwendungszweck' / 'Erläuterung' and 'Betrag (EUR)' / 'Euro' / 'EUR' / 'Betrag')", ex.getMessage());
 
 		// A balance that is no amount.
 		ex = assertFails(Reason.EVALUATION_FAILED, STATEMENT,
@@ -815,6 +816,74 @@ public class TestBankStatementParser extends BasicTestCase {
 					"Mandat: M-TEST-1", "Referenz: R 4711"),
 				booking("03.02.2031", "12,50", List.of("Zins//Dividende WP"), "Zins/Dividende ISIN XX000TEST010"),
 				booking("31.03.2031", "-100,00", List.of("Sonderfall", "Mustermann")));
+	}
+
+	/** The statement of a current account: booking date and value date of a booking stand one below the other. */
+	private static ArtificialStatementLayout currentAccount(ArtificialStatementLayout layout) {
+		return layout.stacked().accountLine("Girokonto Nummer 2233445566").title("Kontoauszug März 2031").date("02.04.2031")
+			.headerLine("IBAN", IBAN).bankCode(null)
+			.balances("1.000,00 Euro", "1.390,06 Euro").tableBalance("1.390,06")
+			.page("1 von 2",
+				dated("03.03.2031", "01.03.2031", "-300,00", List.of("Dauerauftrag/Terminueberw.", "Example Dance School"), "Course of Erika"),
+				// The purpose begins on the line of the value date and states amounts.
+				dated("04.03.2031", "04.03.2031", "-109,94", List.of("Lastschrift", "Example Insurance"),
+					"72000001.7 Kranken 27,60 Leben 82,34", "Mandat: M-TEST-1", "Referenz: R 4711"),
+				dated("31.03.2031", "28.03.2031", "-10,00", List.of("Ueberweisung", "Max Mustermann"), "Übertrag"))
+			.page("2 von 2",
+				continuation("Fortsetzung"),
+				dated("01.04.2031", "02.04.2031", "811,49", List.of("Gutschrift", "Example Works")),
+				dated("02.04.2031", "31.03.2031", "-1,49", List.of("Entgelt", "Mustermann"), "GIROCARD", "(DEBITKARTE)"));
+	}
+
+	private static void assertCurrentAccount(ParseResult result) {
+		assertPassed(result, CHECKS);
+		assertEquals(LocalDate.of(2031, 4, 2), result.date());
+		assertEquals(Boolean.TRUE, result.fields().get("ibanPrinted"));
+		assertEquals("Girokonto", result.fields().get("accountType"));
+		assertEquals("""
+			2031-03-03 2031-03-01 StandingOrder Dauerauftrag/Terminueberw. | Example Dance School | Course of Erika | -300
+			2031-03-04 2031-03-04 DirectDebit Lastschrift | Example Insurance | 72000001.7 Kranken 27,60 Leben 82,34 / Mandat: M-TEST-1 / Referenz: R 4711 | -109.94
+			2031-03-31 2031-03-28 Transfer Ueberweisung | Max Mustermann | Übertrag / Fortsetzung | -10
+			2031-04-01 2031-04-02 Credit Gutschrift | Example Works | - | 811.49
+			2031-04-02 2031-03-31 Fee Entgelt | Mustermann | GIROCARD / (DEBITKARTE) | -1.49""",
+			result.transactions().stream().map(TestBankStatementParser::line).collect(Collectors.joining("\n")));
+	}
+
+	private static String line(ProposedTransaction transaction) {
+		ProposedPosting posting = transaction.postings().get(0);
+		assertEquals(ACCOUNT, posting.account());
+		String purpose = posting.purpose() == null || posting.purpose().isEmpty() ? "-" : posting.purpose().replace("\n", " / ");
+		return posting.bookingDate() + " " + posting.valueDate() + " " + transaction.kind() + " " + posting.bookingText() + " | "
+			+ posting.counterparty() + " | " + purpose + " | " + posting.amount().stripTrailingZeros().toPlainString();
+	}
+
+	/** The statement of a current account, printed in runs and word by word. */
+	public void testCurrentAccount() throws DocumentParseException {
+		ParseResult runs = parse(currentAccount(statement()));
+		assertCurrentAccount(runs);
+		ParseResult words = parse(currentAccount(statement().wordwise()));
+		assertCurrentAccount(words);
+		assertEquals(keys(runs), keys(words));
+	}
+
+	/** The page ends between the two dates of a booking. */
+	public void testCurrentAccountDatesOnTwoPages() throws DocumentParseException {
+		ParseResult result = parse(statement().stacked().balances("1.000,00 Euro", "940,00 Euro").tableBalance("940,00")
+			.page("1 von 2", dated("03.03.2031", null, "-50,00", List.of("Lastschrift", "Example Shop")))
+			.page("2 von 2", dated(null, "02.03.2031", null, List.of(), "Order 5"),
+				dated("04.03.2031", "04.03.2031", "-10,00", List.of("Lastschrift", "Example Fuel"), "Fuel")));
+		assertPassed(result, CHECKS);
+		assertEquals("""
+			2031-03-03 2031-03-02 DirectDebit Lastschrift | Example Shop | Order 5 | -50
+			2031-03-04 2031-03-04 DirectDebit Lastschrift | Example Fuel | Fuel | -10""",
+			result.transactions().stream().map(TestBankStatementParser::line).collect(Collectors.joining("\n")));
+	}
+
+	/** A statement that says more or less than its balances is not booked, whatever is wrong with a line. */
+	public void testCurrentAccountIncomplete() throws DocumentParseException {
+		ParseResult result = parse(statement().stacked().balances("1.000,00 Euro", "940,00 Euro").tableBalance("940,00")
+			.page("1 von 1", dated("03.03.2031", "03.03.2031", "-50,00", List.of("Lastschrift", "Example Shop"), "Order 5")));
+		assertEquals(List.of(BALANCE_CHECK), failed(result));
 	}
 
 	public static Test suite() {

@@ -86,6 +86,7 @@ doc -> {
 		"Lastschrift": "DirectDebit",
 		"Lastschrifteinzug": "DirectDebit",
 		"Überweisung": "Transfer",
+		"Ueberweisung": "Transfer",
 		"Echtzeitüberweisung": "Transfer",
 		"Dauerauftrag": "StandingOrder",
 		"Terminüberweisung": "StandingOrder",

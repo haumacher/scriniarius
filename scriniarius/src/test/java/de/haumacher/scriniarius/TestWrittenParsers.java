@@ -399,8 +399,8 @@ public class TestWrittenParsers extends BasicTestCase {
 	public void testAdministration() throws Exception {
 		TLObject document = read(_anna, _area, march());
 		TLObject parser = written(document, ArtificialBank.answer());
-		assertEquals(12, ((List<?>) eval(root(), "scriniariusParsers()")).size());
-		assertEquals(11, ((Number) eval(root(), "scriniariusParsers().filter(p -> scriniariusIsShippedParser($p)).size()")).intValue());
+		assertEquals(13, ((List<?>) eval(root(), "scriniariusParsers()")).size());
+		assertEquals(12, ((Number) eval(root(), "scriniariusParsers().filter(p -> scriniariusIsShippedParser($p)).size()")).intValue());
 		assertNotNull(english(root(), "d -> p -> scriniariusParserResult($d, $p)", document, parser));
 
 		assertTrue(failure(() -> change(root(), "p -> $p.set(`scriniarius:Parser#script`, \"doc -> 1\")", parser)).contains("ERROR_PARSER_FIXED"));

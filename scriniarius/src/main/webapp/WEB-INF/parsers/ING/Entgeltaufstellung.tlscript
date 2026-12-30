@@ -1,0 +1,68 @@
+/*
+ * Parser for the document type "ING:Entgeltaufstellung": the yearly statement of fees of ING-DiBa
+ * for a payment account, in the form the law prescribes for all banks (PDF, several pages).
+ *
+ * It is information, not a statement of movements: every fee and all interest in it is a line of the
+ * statements of the account already. Booking any of it would count it twice. The result therefore has
+ * no transaction and no snapshot; the totals are fields.
+ *
+ * Layout: the title "Entgeltaufstellung", then line by line a label and its value:
+ * "Kontobezeichnung", "Kontokennung" (the IBAN), "Zeitraum Von <date> bis <date>", "Datum", and the
+ * totals "Insgesamt gezahlte Entgelte", "Insgesamt gezahlte Zinsen" and "Insgesamt erhaltene Zinsen",
+ * each with an amount in EUR or "unzutreffend". The tables of the single services below are not read.
+ *
+ * Result structure and functions: see ../README.md.
+ */
+doc -> {
+	spaces = text -> regex("\\s+").regexReplace($text, " ").trim();
+	lines = $doc.bankPages().map(page -> $page.bankRegion().bankText().bankLines()).flatten().map(line -> $spaces($line));
+	bankRequire($lines.filter(line -> $line.toLowerCase() == "entgeltaufstellung"), "the title 'Entgeltaufstellung'");
+
+	// What stands behind the label on the first line that starts with it.
+	valueOf = label -> {
+		found = $lines.filter(line -> $line.toLowerCase().stringStartsWith($label.toLowerCase())).firstElement();
+		$found == null ? null : regex("^:\\s*").regexReplace($found.subString($label.length()).trim(), "");
+	};
+	stated = label -> description -> bankRequire($valueOf($label), $description + " (label '" + $label + "')");
+	amountOf = label -> {
+		text = $valueOf($label);
+		$text == null ? null : {
+			hits = regex("^([+-]?[0-9.]+,[0-9]{2}) ?(?:EUR|Euro|€)$").regexSearch($text);
+			$hits.isEmpty() ? null : $hits.regexGroup(1).firstElement().bankDecimal();
+		};
+	};
+	// A total is an amount, or the document says that there is none.
+	isReadable = label -> $valueOf($label) == null || $amountOf($label) != null || $valueOf($label).toLowerCase() == "unzutreffend";
+	totals = ["Insgesamt gezahlte Entgelte", "Insgesamt gezahlte Zinsen", "Insgesamt erhaltene Zinsen"];
+	unreadable = $totals.filter(label -> !$isReadable($label));
+
+	iban = bankRequire($stated("Kontokennung", "the account").bankIbans(), "the IBAN of the account (label 'Kontokennung')").firstElement();
+	period = $stated("Zeitraum", "the period").bankDates();
+	date = bankRequire($stated("Datum", "the date").bankDates(), "the date of the document (label 'Datum')").firstElement();
+	hasPeriod = $period.size() == 2 && bankDays($period[0], $period[1]) >= 0;
+
+	{
+		"kind": "CostReport",
+		"bank": "ING",
+		"account": {"iban": $iban},
+		"date": $date,
+		"period": $hasPeriod ? {"from": $period[0], "to": $period[1], "stated": true} : null,
+		"fields": {
+			"title": "Entgeltaufstellung",
+			"documentDate": $date,
+			"accountType": $valueOf("Kontobezeichnung"),
+			"iban": $iban,
+			"periodFrom": $hasPeriod ? $period[0] : null,
+			"periodTo": $hasPeriod ? $period[1] : null,
+			"feesPaid": $amountOf($totals[0]),
+			"interestPaid": $amountOf($totals[1]),
+			"interestReceived": $amountOf($totals[2])
+		},
+		"checks": [
+			bankCheck("IBAN check digits", $iban.bankIbanValid(), "IBAN " + $iban),
+			bankCheck("period stated", $hasPeriod, $hasPeriod ? "first and last day" : "no first and last day in the line 'Zeitraum'"),
+			bankCheck("totals readable", $unreadable.isEmpty(),
+				$unreadable.isEmpty() ? "fees and interest" : "no amount read: " + $unreadable.join(", "))
+		]
+	}
+}

@@ -84,6 +84,7 @@ or of the examples changes what the language model writes**; the examples are ru
 | `ING:Ertragsabrechnung` | `Dividend`, `Distribution`, `Interest` | depot | security | printed date | none | - |
 | `ING:Bestandsveraenderung` | `HoldingChange` | depot | security | printed date | none | - |
 | `ING:Kostenaufstellung` | `CostReport` | depot | - | printed date | the line `Berichtszeitraum` | - |
+| `ING:Entgeltaufstellung` | `CostReport` | IBAN | - | printed date | the line `Zeitraum` | - |
 | `ING:Orderstreichung` | `OrderCancellation` | depot | security, if printed | printed date | none | - |
 
 **The period** (`Period`) are the days whose movements the document lists completely, both days included; it
@@ -111,10 +112,11 @@ date, in the language of the reader: "Kontoauszug Januar 2025", "Account stateme
 | `ING:Bestandsdetails` | Detail view of one security of a depot (PDF) | one snapshot of the position of that security, with what it cost if stated |
 | `ING:Jahresdepotauszug` | Depot statement, annual or of a shorter period (PDF, several pages, older and newer printing of the table header; any number of positions, also none) | one snapshot of the depot with all positions |
 | `ING:Umsatzanzeige` | Export of a current account (CSV), in two layouts, in any of the usual charsets and separators | one one-sided transaction per line, the balance as snapshot |
-| `ING:Kontoauszug` | Periodic statement of an account (PDF, one or more pages: "Kontoauszug", "Quartals-Kontoauszug", ...) | one one-sided transaction per booking, the old and the new balance as snapshots |
+| `ING:Kontoauszug` | Periodic statement of an account of a savings or a current account (PDF, one or more pages: "Kontoauszug", "Quartals-Kontoauszug", ...) | one one-sided transaction per booking, the old and the new balance as snapshots |
 | `ING:Bestandsveraenderung` | Notice of shares coming into a depot or leaving it without a trade (PDF): transfer, one side of an exchange or fund merger, split | one one-sided transaction with a quantity and the value 0 |
 | `ING:Depotbewertung` | Valuation of a depot (CSV) | one snapshot of the depot with all positions and what they cost |
 | `ING:Kostenaufstellung` | Yearly cost report of a depot (PDF) | fields only, nothing to book |
+| `ING:Entgeltaufstellung` | Yearly statement of the fees of a payment account (PDF), in the form the law prescribes | fields only, nothing to book |
 | `ING:Orderstreichung` | Confirmation that an order was deleted (PDF) | fields only, nothing to book |
 | `PayPal:Aktivitaeten` | Export of the activities of a PayPal account (CSV, German web site) | one incomplete transaction per line in EUR on the account of the document, with the fee as second posting |
 
