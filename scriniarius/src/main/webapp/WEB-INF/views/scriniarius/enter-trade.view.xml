@@ -91,6 +91,10 @@
 					<label>
 						<en>Units</en>
 						<de>Stück</de>
+						<tooltip>
+							<en>How many units came or went. For a split those that came in addition, negative if there are fewer now.</en>
+							<de>Wie viele Stücke dazukamen oder abgingen. Bei einem Split die, die hinzukamen, negativ, wenn es weniger wurden.</de>
+						</tooltip>
 					</label>
 					<annotations>
 						<format>
@@ -121,6 +125,10 @@
 							<label>
 								<en>Payment, if it is already there</en>
 								<de>Zahlung, falls schon vorhanden</de>
+								<tooltip>
+									<en>The open payment on the bank account that paid the purchase or brought the money of the sale. The amount and the account are known then.</en>
+									<de>Die offene Zahlung auf dem Bankkonto, mit der der Kauf bezahlt oder der Verkauf gutgeschrieben wurde. Betrag und Konto stehen dann schon fest.</de>
+								</tooltip>
 							</label>
 							<inputs>
 								<input channel="dossier"/>
@@ -143,6 +151,10 @@
 							<label>
 								<en>Bank account or cash</en>
 								<de>Bankkonto oder Kasse</de>
+								<tooltip>
+									<en>Where the money came from or went to.</en>
+									<de>Von wo das Geld kam oder wohin es ging.</de>
+								</tooltip>
 							</label>
 							<inputs>
 								<input channel="dossier"/>
@@ -157,6 +169,10 @@
 							<label>
 								<en>Amount with all costs</en>
 								<de>Betrag mit allen Kosten</de>
+								<tooltip>
+									<en>What left the bank account or arrived there, that is with fees and taxes.</en>
+									<de>Was auf dem Bankkonto abging oder ankam, also mit Gebühren und Steuern.</de>
+								</tooltip>
 							</label>
 							<annotations>
 								<format>
@@ -178,6 +194,10 @@
 							<label>
 								<en>Fees in it</en>
 								<de>Darin Gebühren</de>
+								<tooltip>
+									<en>The part of the amount the bank has charged as commission and other costs. It is booked separately.</en>
+									<de>Der Teil des Betrags, den die Bank als Provision und für andere Kosten berechnet hat. Er wird für sich gebucht.</de>
+								</tooltip>
 							</label>
 							<annotations>
 								<format>
@@ -192,6 +212,10 @@
 							<label>
 								<en>Taxes in it</en>
 								<de>Darin Steuern</de>
+								<tooltip>
+									<en>The part of the amount the bank has withheld as taxes. It is booked separately.</en>
+									<de>Der Teil des Betrags, den die Bank als Steuern einbehalten hat. Er wird für sich gebucht.</de>
+								</tooltip>
 							</label>
 							<annotations>
 								<format>

@@ -214,6 +214,10 @@
 								<label>
 									<en>Passed checks</en>
 									<de>Bestandene Prüfungen</de>
+									<tooltip>
+										<en>What agreed when the parser was run on the document it was written for.</en>
+										<de>Was stimmte, als der Parser an dem Dokument lief, für das er geschrieben wurde.</de>
+									</tooltip>
 								</label>
 								<annotations>
 									<multi-line/>

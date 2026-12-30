@@ -46,6 +46,10 @@
 						<label>
 							<en>Amount</en>
 							<de>Betrag</de>
+							<tooltip>
+								<en>What is to be paid each time from now on. The former amounts stay for the time before.</en>
+								<de>Was von nun an jedes Mal zu zahlen ist. Die früheren Beträge bleiben für die Zeit davor.</de>
+							</tooltip>
 						</label>
 						<annotations>
 							<format>
@@ -61,6 +65,10 @@
 						<label>
 							<en>First payment on</en>
 							<de>Erste Zahlung am</de>
+							<tooltip>
+								<en>The day the new amount is to be paid for the first time. The present one holds until then.</en>
+								<de>Der Tag, an dem der neue Betrag zum ersten Mal zu zahlen ist. Bis dahin gilt der bisherige.</de>
+							</tooltip>
 						</label>
 					</value-input>
 					<value-input
@@ -88,6 +96,10 @@
 							<label>
 								<en>Interest rate in % per year</en>
 								<de>Zinssatz in % pro Jahr</de>
+								<tooltip>
+									<en>Holds from the month of the first payment on. Empty: the present one stays.</en>
+									<de>Gilt ab dem Monat der ersten Zahlung. Leer: Der bisherige bleibt.</de>
+								</tooltip>
 							</label>
 							<annotations>
 								<format>

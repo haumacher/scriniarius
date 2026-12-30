@@ -3315,6 +3315,57 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
   $dossier.set(`scriniarius:Dossier#area`, $area);
   $dossier.set(`scriniarius:Dossier#name`, $name.trim());
   $dossier.set(`scriniarius:Dossier#parent`, $parent);
+  scriniariusStartDossier($dossier, $document, $marks, $sameSender);
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusStartDossier">
+						<label>
+							<en>Start a new dossier with a document</en>
+							<de>Neue Akte mit einem Dokument beginnen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Puts a document into a dossier just created for it and gives the dossier marks found in the document (<code>scriniariusAddMarks</code>). What else fits one of them follows with <code>scriniariusPlaceAll</code> on the inbox, in a transaction of its own. The answer is the dossier.</p>]]></en>
+							<de><![CDATA[<p>Legt ein Dokument in eine Akte, die gerade dafür angelegt wurde, und gibt ihr Kennzeichen, die im Dokument gefunden wurden (<code>scriniariusAddMarks</code>). Was sonst zu einem davon passt, folgt mit <code>scriniariusPlaceAll</code> für den Eingang in einer eigenen Transaktion. Die Antwort ist die Akte.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="dossier"
+								mandatory="true"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en>The new dossier.</en>
+									<de>Die neue Akte.</de>
+								</description>
+							</parameter>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+							<parameter name="marks"
+								mandatory="true"
+							>
+								<description>
+									<en>Some of scriniariusFoundMarks for the document.</en>
+									<de>Einige von scriniariusFoundMarks für das Dokument.</de>
+								</description>
+							</parameter>
+							<parameter name="sameSender"
+								mandatory="true"
+								type="tl.core:Boolean"
+							>
+								<description>
+									<en>Whether the numbers count only on documents of the same correspondent.</en>
+									<de>Ob die Nummern nur auf Dokumenten desselben Korrespondenten zählen.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
   scriniariusAddMarks($dossier, $document, $marks, $sameSender);
   /* It replaces the dossiers of an earlier filing; where a person has put the document it stays, too. */
   before = $document.get(`scriniarius:Document#filedDossiers`).toSet();

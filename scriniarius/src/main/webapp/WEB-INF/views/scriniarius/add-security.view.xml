@@ -32,6 +32,10 @@
 					<label>
 						<en>ISIN</en>
 						<de>ISIN</de>
+						<tooltip>
+							<en>The international number of the security, of twelve characters. It or the WKN is needed: settlements know the security by it.</en>
+							<de>Die zwölfstellige internationale Nummer des Wertpapiers. Sie oder die WKN ist nötig: Daran erkennen Abrechnungen das Wertpapier.</de>
+						</tooltip>
 					</label>
 				</value-input>
 				<value-input
@@ -41,6 +45,10 @@
 					<label>
 						<en>WKN</en>
 						<de>WKN</de>
+						<tooltip>
+							<en>The German number of the security, of six characters. It or the ISIN is enough.</en>
+							<de>Die sechsstellige deutsche Nummer des Wertpapiers. Sie oder die ISIN genügt.</de>
+						</tooltip>
 					</label>
 				</value-input>
 			</fields>

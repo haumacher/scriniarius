@@ -92,6 +92,10 @@
 					<label>
 						<en>Payee or payer</en>
 						<de>Empfänger oder Zahler</de>
+						<tooltip>
+							<en>Who got or paid the money. The application can know similar payments by it.</en>
+							<de>Wer das Geld bekommen oder bezahlt hat. Daran kann die Anwendung ähnliche Zahlungen erkennen.</de>
+						</tooltip>
 					</label>
 				</value-input>
 				<value-input
@@ -111,6 +115,10 @@
 					<label>
 						<en>Bank account or cash</en>
 						<de>Bankkonto oder Kasse</de>
+						<tooltip>
+							<en>Where the money came from or went to. Cash is a dossier with an account, such as "Cash".</en>
+							<de>Von wo das Geld kam oder wohin es ging. Eine Kasse ist eine Akte mit Konto, etwa „Bargeld“.</de>
+						</tooltip>
 					</label>
 					<inputs>
 						<input channel="area"/>
@@ -125,6 +133,10 @@
 					<label>
 						<en>What for (empty: open)</en>
 						<de>Wofür (leer: offen)</de>
+						<tooltip>
+							<en>The account that says what the payment has cost or brought in, such as "Groceries". You assign an open payment later.</en>
+							<de>Das Konto, das sagt, was die Zahlung gekostet oder eingebracht hat, etwa „Lebensmittel“. Eine offene Zahlung ordnen Sie später zu.</de>
+						</tooltip>
 					</label>
 					<inputs>
 						<input channel="area"/>
@@ -140,6 +152,10 @@
 					<label>
 						<en>Invoice</en>
 						<de>Rechnung</de>
+						<tooltip>
+							<en>The document that is paid with the payment.</en>
+							<de>Das Dokument, das mit der Zahlung bezahlt ist.</de>
+						</tooltip>
 					</label>
 					<inputs>
 						<input channel="area"/>

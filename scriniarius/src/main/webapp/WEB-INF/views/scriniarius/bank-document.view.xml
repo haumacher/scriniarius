@@ -78,6 +78,10 @@
 				<label>
 					<en>State</en>
 					<de>Zustand</de>
+					<tooltip>
+						<en>Whether the lines of the document are booked.</en>
+						<de>Ob die Zeilen des Dokuments gebucht sind.</de>
+					</tooltip>
 				</label>
 			</value-input>
 			<switch input="account">
@@ -116,6 +120,10 @@
 								<label>
 									<en>Stated account or portfolio</en>
 									<de>Angegebenes Konto oder Depot</de>
+									<tooltip>
+										<en>The IBAN or the number of the portfolio, as the document states it. There is no account or portfolio for it yet.</en>
+										<de>Die IBAN oder die Depotnummer, wie sie im Dokument steht. Es gibt dafür noch kein Konto oder Depot.</de>
+									</tooltip>
 								</label>
 							</value-input>
 						</default>
@@ -134,6 +142,10 @@
 					<label>
 						<en>Covers</en>
 						<de>Umfasst</de>
+						<tooltip>
+							<en>The first and the last day the document covers.</en>
+							<de>Der erste und der letzte Tag, den das Dokument erfasst.</de>
+						</tooltip>
 					</label>
 				</value-input>
 				<value-input
@@ -144,6 +156,10 @@
 					<label>
 						<en>Balance before and after</en>
 						<de>Saldo davor und danach</de>
+						<tooltip>
+							<en>The balance before the first and after the last line. A dash stands for one the document does not state.</en>
+							<de>Der Saldo vor der ersten und nach der letzten Zeile. Ein Strich steht für einen, den das Dokument nicht nennt.</de>
+						</tooltip>
 					</label>
 				</value-input>
 				<value-input
@@ -154,6 +170,10 @@
 					<label>
 						<en>Lines booked</en>
 						<de>Gebuchte Zeilen</de>
+						<tooltip>
+							<en>How many lines of the document are payments on the account.</en>
+							<de>Wie viele Zeilen des Dokuments als Zahlungen auf dem Konto stehen.</de>
+						</tooltip>
 					</label>
 				</value-input>
 			</visible-if>

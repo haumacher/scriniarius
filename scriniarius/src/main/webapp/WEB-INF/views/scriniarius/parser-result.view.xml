@@ -59,6 +59,10 @@
 					<label>
 						<en>Stated account</en>
 						<de>Angegebenes Konto</de>
+						<tooltip>
+							<en>The IBAN or the number of the portfolio, as the document states it.</en>
+							<de>Die IBAN oder die Depotnummer, wie sie im Dokument steht.</de>
+						</tooltip>
 					</label>
 				</value-input>
 				<value-input
@@ -69,6 +73,10 @@
 					<label>
 						<en>Covers</en>
 						<de>Umfasst</de>
+						<tooltip>
+							<en>The first and the last day the document covers.</en>
+							<de>Der erste und der letzte Tag, den das Dokument erfasst.</de>
+						</tooltip>
 					</label>
 				</value-input>
 				<value-input
@@ -79,6 +87,10 @@
 					<label>
 						<en>Balance before and after</en>
 						<de>Saldo davor und danach</de>
+						<tooltip>
+							<en>The balance before the first and after the last line. A dash stands for one the document does not state.</en>
+							<de>Der Saldo vor der ersten und nach der letzten Zeile. Ein Strich steht für einen, den das Dokument nicht nennt.</de>
+						</tooltip>
 					</label>
 				</value-input>
 			</fields>

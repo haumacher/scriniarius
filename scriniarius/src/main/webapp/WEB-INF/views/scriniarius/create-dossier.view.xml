@@ -8,21 +8,11 @@
 		<channel name="withAccount"
 			init="false"
 		/>
-		<channel name="currency"
-			init="'EUR'"
-		/>
-		<channel name="hasBalance"
-			init="false"
-		/>
-		<channel name="iban"/>
-		<channel name="holders"/>
+		<!-- The account the draft has in the form, and its portfolio. -->
+		<channel name="account"/>
+		<channel name="portfolio"/>
 		<channel name="isPortfolio"
 			init="false"
-		/>
-		<channel name="number"/>
-		<derived-channel name="area"
-			expr="$model.get(`scriniarius:Dossier#area`)"
-			inputs="model"
 		/>
 	</channels>
 	<window width="720px">
@@ -50,34 +40,33 @@
 				<label>
 					<en>With account</en>
 					<de>Mit Konto</de>
+					<tooltip>
+						<en>Payments can be booked on the account of a dossier. The dossier then shows them with their sum: what something costs, or what is on a bank account. Without the tick, the dossier only keeps documents.</en>
+						<de>Auf das Konto einer Akte lassen sich Zahlungen buchen. Die Akte zeigt sie dann mit ihrer Summe: was etwas kostet, oder was auf einem Bankkonto ist. Ohne Haken enthält die Akte nur Dokumente.</de>
+					</tooltip>
 				</label>
+				<on-submit>
+					<read-form-object>
+						<with-result as="dossier">
+							<execute-script function="{ edited = if($value != true, null, new(`scriniarius:Account`, transient: true)..set(`scriniarius:Account#area`, $dossier.get(`scriniarius:Dossier#area`))); $dossier.set(`scriniarius:Dossier#account`, $edited); $edited; }">
+								<with-result>
+									<write-channel name="account"/>
+								</with-result>
+							</execute-script>
+						</with-result>
+					</read-form-object>
+				</on-submit>
 			</value-input>
 			<visible-if
-				expr="$withAccount == true"
-				input="withAccount"
+				expr="$account != null"
+				input="account"
 			>
-				<view-ref view="scriniarius/account-settings.view.xml">
-					<bind
-						channel="area"
-						to="area"
-					/>
-					<bind
-						channel="currency"
-						to="currency"
-					/>
-					<bind
-						channel="hasBalance"
-						to="hasBalance"
-					/>
-					<bind
-						channel="iban"
-						to="iban"
-					/>
-					<bind
-						channel="holders"
-						to="holders"
-					/>
-				</view-ref>
+				<object-fields attribute="account">
+					<field attribute="currency"/>
+					<field attribute="hasBalance"/>
+					<field attribute="iban"/>
+					<field attribute="holders"/>
+				</object-fields>
 			</visible-if>
 			<value-input
 				type="tl.core:Boolean"
@@ -86,26 +75,35 @@
 				<label>
 					<en>Is a portfolio</en>
 					<de>Ist ein Depot</de>
+					<tooltip>
+						<en>A portfolio holds securities: each is a dossier of its own below it, with its units, price and gain. Settlements and statements of the bank that state the number of the portfolio are booked here by themselves.</en>
+						<de>Ein Depot enthält Wertpapiere: Jedes ist eine eigene Akte darunter, mit Stückzahl, Kurs und Gewinn. Abrechnungen und Depotauszüge der Bank, die die Depotnummer nennen, werden hier von selbst gebucht.</de>
+					</tooltip>
 				</label>
+				<on-submit>
+					<read-form-object>
+						<with-result as="dossier">
+							<execute-script function="{ edited = if($value != true, null, new(`scriniarius:Portfolio`, transient: true)); $dossier.set(`scriniarius:Dossier#portfolio`, $edited); $edited; }">
+								<with-result>
+									<write-channel name="portfolio"/>
+								</with-result>
+							</execute-script>
+						</with-result>
+					</read-form-object>
+				</on-submit>
 			</value-input>
 			<visible-if
-				expr="$isPortfolio == true"
-				input="isPortfolio"
+				expr="$portfolio != null"
+				input="portfolio"
 			>
-				<value-input
-					type="tl.core:String"
-					value="number"
-				>
-					<label>
-						<en>Portfolio number</en>
-						<de>Depotnummer</de>
-					</label>
-				</value-input>
+				<object-fields attribute="portfolio">
+					<field attribute="number"/>
+				</object-fields>
 			</visible-if>
 			<commands>
 				<generic-command
 					image="css:bi bi-check-lg"
-					inputs="model, withAccount, currency, hasBalance, holders, iban, isPortfolio, number"
+					inputs="model"
 					placement="BUTTON_BAR"
 				>
 					<label>
@@ -118,11 +116,7 @@
 							<en>Created a dossier.</en>
 							<de>Akte angelegt.</de>
 						</commitMessage>
-						<persist-transient>
-							<with-result as="dossier">
-								<execute-script function="{ created = scriniariusSetAccount($dossier, $withAccount, $currency, $hasBalance, $holders, $iban); if($isPortfolio == true, scriniariusSetPortfolio($created, $number), $created); }"/>
-							</with-result>
-						</persist-transient>
+						<persist-transient/>
 						<with-result>
 							<write-channel name="selection"/>
 							<close-dialog/>

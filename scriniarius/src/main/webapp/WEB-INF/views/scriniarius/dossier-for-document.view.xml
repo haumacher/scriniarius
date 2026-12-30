@@ -10,6 +10,8 @@
 
 	For a settlement or a statement of a portfolio that is not there yet, the dossier becomes that portfolio in the same way, with its number.
 
+	The form edits a draft of the dossier, whose account and portfolio are drafts, too.
+
 	The opener starts the reading of the numbers on the "search" channel, right after opening the dialog.
 -->
 <view>
@@ -26,19 +28,45 @@
 			expr="scriniariusPortfolioProposal($model)"
 			inputs="model"
 		/>
-		<channel name="name"
-			init="if($proposal != null, $proposal['name'], $depot['name'])"
-			inputs="proposal, depot"
+		<derived-channel name="proposedAccount"
+			inputs="model, proposal"
+		>
+			<expr><![CDATA[if($proposal == null, null, new(`scriniarius:Account`, transient: true)
+	..set(`scriniarius:Account#area`, $model.get(`scriniarius:Document#area`))
+	..set(`scriniarius:Account#currency`, $proposal['currency'])
+	..set(`scriniarius:Account#iban`, $proposal['iban'])
+	..set(`scriniarius:Account#hasBalance`, true))]]></expr>
+		</derived-channel>
+		<derived-channel name="proposedPortfolio"
+			expr="if($depot == null, null, new(`scriniarius:Portfolio`, transient: true)..set(`scriniarius:Portfolio#number`, $depot['number']))"
+			inputs="depot"
+		/>
+		<derived-channel name="dossier"
+			inputs="model, proposal, depot, proposedAccount, proposedPortfolio"
+		>
+			<expr><![CDATA[new(`scriniarius:Dossier`, transient: true)
+	..set(`scriniarius:Dossier#area`, $model.get(`scriniarius:Document#area`))
+	..set(`scriniarius:Dossier#name`, if($proposal != null, $proposal['name'], $depot['name']))
+	..set(`scriniarius:Dossier#account`, $proposedAccount)
+	..set(`scriniarius:Dossier#portfolio`, $proposedPortfolio)]]></expr>
+		</derived-channel>
+		<!-- The account the draft has in the form, and its portfolio. -->
+		<channel name="account"
+			init="$proposedAccount"
+			inputs="proposedAccount"
+		/>
+		<channel name="portfolio"
+			init="$proposedPortfolio"
+			inputs="proposedPortfolio"
+		/>
+		<channel name="withAccount"
+			init="$proposal != null"
+			inputs="proposal"
 		/>
 		<channel name="isPortfolio"
 			init="$depot != null"
 			inputs="depot"
 		/>
-		<channel name="number"
-			init="$depot['number']"
-			inputs="depot"
-		/>
-		<channel name="parent"/>
 		<!-- A new reading leaves nothing chosen. -->
 		<channel name="chosen"
 			init="null"
@@ -47,30 +75,10 @@
 		<channel name="sameSender"
 			init="false"
 		/>
-		<channel name="withAccount"
-			init="$proposal != null"
-			inputs="proposal"
-		/>
-		<channel name="currency"
-			init="$proposal['currency']"
-			inputs="proposal"
-		/>
-		<channel name="hasBalance"
-			init="true"
-		/>
-		<channel name="iban"
-			init="$proposal['iban']"
-			inputs="proposal"
-		/>
-		<channel name="holders"/>
-		<derived-channel name="area"
-			expr="$model.get(`scriniarius:Document#area`)"
-			inputs="model"
-		/>
 		<!-- 'needed', 'offered' or 'none'. -->
 		<derived-channel name="marks"
-			expr="if($isPortfolio == true, 'none', if($withAccount != true, 'needed', if($iban.isEmpty(), 'offered', 'none')))"
-			inputs="withAccount, iban, isPortfolio"
+			expr="if($portfolio != null, 'none', if($account == null, 'needed', if($proposal['iban'].isEmpty(), 'offered', 'none')))"
+			inputs="account, proposal, portfolio"
 		/>
 	</channels>
 	<window width="720px">
@@ -78,32 +86,16 @@
 			<en>New dossier for the document</en>
 			<de>Neue Akte für das Dokument</de>
 		</title>
-		<inset>
+		<form
+			initial-edit-mode="true"
+			input="dossier"
+			mode-switch="false"
+			with-inset="true"
+		>
 			<stack gap="default">
 				<fields>
-					<value-input
-						mandatory="true"
-						type="tl.core:String"
-						value="name"
-					>
-						<label>
-							<en>Name</en>
-							<de>Name</de>
-						</label>
-					</value-input>
-					<value-input
-						type="scriniarius:Dossier"
-						value="parent"
-					>
-						<label>
-							<en>Part of</en>
-							<de>Teil von</de>
-						</label>
-						<inputs>
-							<input channel="model"/>
-						</inputs>
-						<options>all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#area`) == $model.get(`scriniarius:Document#area`)).sort((d -> $d.get(`scriniarius:Dossier#path`)).comparator())</options>
-					</value-input>
+					<field attribute="name"/>
+					<field attribute="parent"/>
 				</fields>
 				<visible-if
 					expr="$proposal != null"
@@ -117,36 +109,35 @@
 							<label>
 								<en>With account</en>
 								<de>Mit Konto</de>
+								<tooltip>
+									<en>Payments can be booked on the account of a dossier. The dossier then shows them with their sum: what something costs, or what is on a bank account. Without the tick, the dossier only keeps documents.</en>
+									<de>Auf das Konto einer Akte lassen sich Zahlungen buchen. Die Akte zeigt sie dann mit ihrer Summe: was etwas kostet, oder was auf einem Bankkonto ist. Ohne Haken enthält die Akte nur Dokumente.</de>
+								</tooltip>
 							</label>
+							<on-submit inputs="proposedAccount">
+								<read-form-object>
+									<with-result as="dossier">
+										<execute-script function="{ edited = if($value == true, $proposedAccount, null); $dossier.set(`scriniarius:Dossier#account`, $edited); $edited; }">
+											<with-result>
+												<write-channel name="account"/>
+											</with-result>
+										</execute-script>
+									</with-result>
+								</read-form-object>
+							</on-submit>
 						</value-input>
 					</fields>
 				</visible-if>
 				<visible-if
-					expr="$withAccount == true"
-					input="withAccount"
+					expr="$account != null"
+					input="account"
 				>
-					<view-ref view="scriniarius/account-settings.view.xml">
-						<bind
-							channel="area"
-							to="area"
-						/>
-						<bind
-							channel="currency"
-							to="currency"
-						/>
-						<bind
-							channel="hasBalance"
-							to="hasBalance"
-						/>
-						<bind
-							channel="iban"
-							to="iban"
-						/>
-						<bind
-							channel="holders"
-							to="holders"
-						/>
-					</view-ref>
+					<object-fields attribute="account">
+						<field attribute="currency"/>
+						<field attribute="hasBalance"/>
+						<field attribute="iban"/>
+						<field attribute="holders"/>
+					</object-fields>
 				</visible-if>
 				<visible-if
 					expr="$depot != null"
@@ -160,23 +151,32 @@
 							<label>
 								<en>Is a portfolio</en>
 								<de>Ist ein Depot</de>
+								<tooltip>
+									<en>A portfolio holds securities: each is a dossier of its own below it, with its units, price and gain. Settlements and statements of the bank that state the number of the portfolio are booked here by themselves.</en>
+									<de>Ein Depot enthält Wertpapiere: Jedes ist eine eigene Akte darunter, mit Stückzahl, Kurs und Gewinn. Abrechnungen und Depotauszüge der Bank, die die Depotnummer nennen, werden hier von selbst gebucht.</de>
+								</tooltip>
 							</label>
+							<on-submit inputs="proposedPortfolio">
+								<read-form-object>
+									<with-result as="dossier">
+										<execute-script function="{ edited = if($value == true, $proposedPortfolio, null); $dossier.set(`scriniarius:Dossier#portfolio`, $edited); $edited; }">
+											<with-result>
+												<write-channel name="portfolio"/>
+											</with-result>
+										</execute-script>
+									</with-result>
+								</read-form-object>
+							</on-submit>
 						</value-input>
-						<visible-if
-							expr="$isPortfolio == true"
-							input="isPortfolio"
-						>
-							<value-input
-								type="tl.core:String"
-								value="number"
-							>
-								<label>
-									<en>Portfolio number</en>
-									<de>Depotnummer</de>
-								</label>
-							</value-input>
-						</visible-if>
 					</fields>
+				</visible-if>
+				<visible-if
+					expr="$portfolio != null"
+					input="portfolio"
+				>
+					<object-fields attribute="portfolio">
+						<field attribute="number"/>
+					</object-fields>
 				</visible-if>
 				<visible-if
 					expr="$marks != 'none'"
@@ -222,36 +222,30 @@
 					</stack>
 				</visible-if>
 			</stack>
-		</inset>
-		<actions>
-			<button>
-				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
-					image="css:bi bi-x-lg"
-				>
-					<label>
-						<en>Cancel</en>
-						<de>Abbrechen</de>
-					</label>
-				</action>
-			</button>
-			<button appearance="primary">
-				<action class="com.top_logic.layout.view.command.GenericViewCommand"
+			<commands>
+				<generic-command
 					image="css:bi bi-check-lg"
-					inputs="model, name, parent, marks, chosen, sameSender, withAccount, currency, hasBalance, holders, iban, isPortfolio, number"
+					inputs="dossier as draft, model, marks, chosen, sameSender"
+					placement="BUTTON_BAR"
 				>
 					<label>
 						<en>Create</en>
 						<de>Anlegen</de>
 					</label>
 					<executability>
-						<disabled-if expr="if($name == null or $name.trim() == '', #('Enter a name.'@en, 'Geben Sie einen Namen ein.'@de), if($marks == 'needed' and $chosen.isEmpty(), #('Choose at least one mark.'@en, 'Wählen Sie mindestens ein Kennzeichen.'@de), null))"/>
+						<disabled-if expr="if($marks == 'needed' and $chosen.isEmpty(), #('Choose at least one mark.'@en, 'Wählen Sie mindestens ein Kennzeichen.'@de), null)"/>
 					</executability>
+					<store-form-state/>
 					<with-transaction>
 						<commitMessage>
 							<en>Created a dossier for a document.</en>
 							<de>Akte für ein Dokument angelegt.</de>
 						</commitMessage>
-						<execute-script function="{ created = scriniariusSetAccount(scriniariusDossierFor($model, $name, $parent, if($marks == 'none', [], $chosen), $sameSender), $withAccount, $currency, $hasBalance, $holders, $iban); if($isPortfolio == true, scriniariusSetPortfolio($created, $number), $created); }"/>
+						<persist-transient>
+							<with-result as="created">
+								<execute-script function="scriniariusStartDossier($created, $model, if($marks == 'none', [], $chosen), $sameSender)"/>
+							</with-result>
+						</persist-transient>
 						<with-result as="created">
 							<!-- In a transaction of its own: the filing knows only the dossiers that are stored. -->
 							<with-transaction>
@@ -265,6 +259,18 @@
 							<notify expr="#('Documents in the dossier &quot;{0}&quot;: {1}'@en, 'Dokumente in der Akte „{0}“: {1}'@de).fill(label($created), $created.get(`scriniarius:Dossier#documents`).size())"/>
 						</with-result>
 					</with-transaction>
+				</generic-command>
+			</commands>
+		</form>
+		<actions>
+			<button>
+				<action class="com.top_logic.layout.view.command.CancelDialogCommand"
+					image="css:bi bi-x-lg"
+				>
+					<label>
+						<en>Cancel</en>
+						<de>Abbrechen</de>
+					</label>
 				</action>
 			</button>
 		</actions>
