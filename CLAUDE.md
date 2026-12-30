@@ -62,6 +62,7 @@ bin/build-deb.sh
 ## Conventions
 
 - **Texts exist in English and German.** Java messages are declared in `I18NConstants` with `@en` and `@de` in the Javadoc, from which the build generates `META-INF/messages_en.properties`. `messages_de.properties` is not reliably taken from `@de`: read new entries and correct them there. Texts of the model are in `conf/resources/model.*.messages_*.properties`.
+- **Every form field that does not explain itself has a tooltip**: at the attribute in the model, or in the label of a `<value-input>`. What belongs to an object is edited with `<field>`, also if the object is new.
 - **The help** (`help/en` and `help/de`) has a page per page of the application; change it with the behavior. `TestScriniariusHelp` checks the pages and links.
 - **A change of the model may need a migration** in `kbase/migration/<module>`. Read the README there first: migrations must be idempotent, and startup actions run on the newest model.
 - **A configuration variable of the application** has to appear in `packaging/debian/context.xml`; `bin/build-deb.sh` fails otherwise.
