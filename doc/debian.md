@@ -416,8 +416,8 @@ Documents that were waiting to be read or being read are read after the start; t
 before the upgrade.
 
 **From a version before 1.6.0, upgrade to 1.6.0 first** and start it once; a newer version does not start on
-such a database. The version installed is shown by `dpkg -s scriniarius`. The apt repository holds the newest
-two versions only, the package of 1.6.0 is an asset of its release:
+such a database. A version after 1.7.0 says so in the log and leaves the database as it is. The version
+installed is shown by `dpkg -s scriniarius`. The apt repository holds the newest two versions only, the package of 1.6.0 is an asset of its release:
 
 ```bash
 curl -fLO https://github.com/haumacher/scriniarius/releases/download/v1.6.0/scriniarius_1.6.0_all.deb
