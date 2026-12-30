@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 import com.top_logic.basic.util.ResKey;
@@ -76,7 +77,7 @@ final class BankDescription {
 	private static String accountName(ParseResult document) {
 		String type = Stream.of("accountType", "accountName").map(document.fields()::get).filter(String.class::isInstance).map(String.class::cast)
 			.map(String::strip).filter(name -> !name.isEmpty()).findFirst().orElse(null);
-		return type == null ? document.bank() : document.bank() + " " + type;
+		return Stream.of(document.bank(), type).filter(Objects::nonNull).reduce((bank, name) -> bank + " " + name).orElse(null);
 	}
 
 	private static List<Map<String, Object>> numbers(AccountRef account) {

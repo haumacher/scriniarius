@@ -77,7 +77,7 @@ taken from there, see [Values of an electronic invoice](doc:filing#values-of-an-
 - **An XRechnung** is a file with the ending `.xml`, which nobody can read as it is. A readable PDF file is made of it, with the
   items, the taxes and the payment details. The XML file is kept unchanged, see
   [The original file](doc:documents#the-original-file). It is the invoice, the PDF file is only a view of it.
-- [Other](#other-files) XML files are kept, but not read. If an electronic invoice is damaged, the document says so; ask the sender for it again.
+- An XML file with the [transactions of an account](doc:statements#transactions-in-the-format-camt) is booked. [Other](#other-files) XML files are kept, but not read. If an electronic invoice is damaged, the document says so; ask the sender for it again.
 
 ## Scanning
 

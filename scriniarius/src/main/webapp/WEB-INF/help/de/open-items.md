@@ -119,7 +119,8 @@ Ein Auszug, dessen Konto es noch nicht gibt, steht nicht hier, sondern im [Einga
 ## Kein Parser
 
 Das Dokument ist ein Auszug, eine Wertpapierabrechnung oder eine Tabelle im Format CSV, aber Scriniarius kennt die Form nicht. Es wird abgelegt wie jedes andere, nur Zahlungen werden
-nicht daraus gebucht. Es gibt zwei Antworten:
+nicht daraus gebucht. Bietet Ihre Bank die Umsätze auch im [Format CAMT](doc:statements#umsätze-im-format-camt) an, brauchen Sie keinen Parser. Sonst gibt es
+zwei Antworten:
 
 - *Parser schreiben lassen*: Das Sprachmodell schreibt einen Parser, der dieses Dokument und andere derselben Form lesen kann. Das dauert einige
   Minuten. Sie können die Seite inzwischen verlassen.

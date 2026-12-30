@@ -11,17 +11,33 @@ Fügen Sie die Kontoauszüge Ihrer Bank hinzu wie jedes andere Dokument. Was dar
 ## Was gelesen wird
 
 - Kontoauszüge als PDF-Datei, wie die Bank sie bereitstellt. Ein gescannter Auszug wird nicht gebucht.
-- Umsätze, die Sie bei der Bank oder bei PayPal als CSV-Datei exportiert haben.
+- Umsätze, die Sie bei der Bank im Format CAMT exportiert haben, siehe [Umsätze im Format CAMT](#umsätze-im-format-camt). Das geht bei
+  jeder Bank, die es anbietet, etwa bei den Sparkassen.
+- Umsätze, die Sie bei der ING oder bei PayPal als CSV-Datei exportiert haben.
 - Abrechnungen von Wertpapieren. Siehe [Depot](doc:portfolio).
 - Die jährliche Entgeltaufstellung eines Kontos. Sie kommt in die Akte des Kontos, gebucht wird nichts: Die Entgelte stehen schon in den
   Auszügen.
 
 Scriniarius kennt noch nicht jede Bank. Einen Auszug, den es nicht kennt, liest das Sprachmodell wie jedes andere Dokument, und seine
 Zahlungen werden nicht gebucht. Er steht dann unter [Offene Punkte](doc:open-items#kein-parser). Dort können Sie einen Parser
-schreiben lassen: Danach kennt Scriniarius die Auszüge dieser Bank.
+schreiben lassen: Danach kennt Scriniarius die Auszüge dieser Bank. Oder Sie exportieren die Umsätze dort im Format CAMT.
 
 Für bekannte Auszüge braucht Scriniarius kein Sprachmodell. Es prüft, ob die Beträge zu den Salden des Auszugs passen. Passen sie nicht,
 wird nichts gebucht. Am Dokument und unter [Offene Punkte](doc:open-items#auszug-nicht-gebucht) steht, warum.
+
+## Umsätze im Format CAMT
+
+CAMT ist ein Format für Umsätze, das bei allen Banken gleich ist. Scriniarius liest es, ohne die Bank zu kennen.
+
+1. Öffnen Sie im Online-Banking die Umsätze des Kontos, wählen Sie den Zeitraum und exportieren Sie sie. Bietet die Bank mehrere Formate an,
+   nehmen Sie eines, das CAMT heißt und eine XML- oder ZIP-Datei ergibt, zum Beispiel *CAMT V8* oder *CAMT.052*. *CSV-CAMT* und *MT940* sind
+   andere Formate, die Scriniarius nicht liest.
+2. Fügen Sie die Datei hinzu, wie sie ist. Eine ZIP-Datei brauchen Sie nicht zu entpacken.
+
+- Vorgemerkte Umsätze werden nicht gebucht. Sie kommen mit einem späteren Export.
+- Ein Zeitraum darf sich mit einem anderen Export oder mit Auszügen in PDF überschneiden: Was schon gebucht ist, wird nicht noch einmal gebucht.
+- Exportieren Sie jedes Konto für sich. Eine Datei mit mehreren Konten wird nicht gebucht.
+- Für diese Dateien gibt es keine Vorschau. Was darin steht, sehen Sie an den Zahlungen des Kontos.
 
 ## Der erste Auszug eines Kontos
 

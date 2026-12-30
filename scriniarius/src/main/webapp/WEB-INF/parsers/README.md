@@ -8,6 +8,9 @@ The scripts are part of the application and change with it only. Together with t
 document of it. Where this file speaks of the *booking step*, it means the part of the application that
 turns a result into bookings: `de.haumacher.scriniarius.account.BankImport`.
 
+Transactions in the format CAMT (ISO 20022, messages `camt.052` and `camt.053`, as XML or several of them as ZIP) need no
+script: the format is the same for all banks, and `CamtReader` reads it in Java into the same structure of a result.
+
 ## Where a script lives
 
 The document type `<bank>:<type>` is parsed by the file
@@ -23,7 +26,7 @@ consist of ASCII letters, digits, `_`, `-` and single dots (so the activities of
 
 ## Reading a file
 
-`BankDocuments.read(file)` returns the `ParseResult` of the one script that fits, or nothing. It needs an
+`BankDocuments.read(file)` returns the `ParseResult` of `CamtReader` or of the one script that fits, or nothing. It needs an
 interaction context, as every evaluation of TL-Script does.
 
 1. **The first bytes** decide between PDF, text and everything else (images, office files), whatever the

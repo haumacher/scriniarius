@@ -37,8 +37,8 @@ a contract.
   proposes a new contract, a new amount or the end of one, and the advance payments an annual bill deducts are compared with what was paid.
   A loan is a contract with a remaining debt: its account shows what you still owe, and the interest is calculated until the yearly statement of
   the bank is there.
-- **Let the statements of your bank book themselves.** Payments come from account statements (PDF) and exports (CSV) of the banks it
-  knows, each once, and a missing statement is pointed out. What needs a decision is listed in one place, with the answers beside it.
+- **Let the statements of your bank book themselves.** Payments come from the transactions any bank exports in the format CAMT (XML or ZIP),
+  and from account statements (PDF) and exports (CSV) of the banks it knows, each once, and a missing statement is pointed out. What needs a decision is listed in one place, with the answers beside it.
   Say once that payments to a shop always belong to an account, and the next ones are assigned by themselves.
 - **Know which securities you hold.** A portfolio is a dossier with the number of the bank, and each security a dossier below it. Settlements book
   purchases, sales and income by themselves and find the debit on the bank account, whichever comes first. If a yearly statement shows other
@@ -174,7 +174,7 @@ it is there; see [doc/debian.md](doc/debian.md#office-files). Older formats (`.d
 ## Other files
 
 The archive takes any file, however it gets there. PDF files, images (JPEG, PNG, GIF, TIFF, WebP, HEIC, BMP), the office and text files above
-and electronic invoices are read. Everything else is stored as it is: it is never sent to the language model, not even its name, and never
+and electronic invoices are read, and the transactions of an account in the format CAMT (`camt.052` or `camt.053`, XML or ZIP) are booked. Everything else is stored as it is: it is never sent to the language model, not even its name, and never
 waits. In a dossier it is *Filed*, in the inbox it says *No dossier found*. Its title is the file name; the rest is entered by hand. The
 content has to be what the file claims to be: a `.pdf` that is none is stored like any other file.
 
@@ -195,7 +195,7 @@ model. Data that is damaged does not keep the PDF file from being read like any 
 
 An XRechnung in XML, an invoice or credit note in the format UBL or CII, can be added in every way a PDF file can. The content decides,
 not the name of the file. The application makes a readable PDF file of it, in the language of the user, and keeps the XML unchanged as the
-original; it needs no LibreOffice for that. Other XML files are stored without being read. The XML is read without document types, entities and
+original; it needs no LibreOffice for that. Of the other XML files, only the transactions of an account in the format CAMT are read. The XML is read without document types, entities and
 anything from outside, and within limits. Whether an invoice is formally valid is not checked.
 
 The amount is the one still to be paid, or the total with taxes if the invoice is paid already. That of a credit note is positive, as it

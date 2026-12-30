@@ -34,7 +34,7 @@ public class TestMusterHousehold extends BasicTestCase {
 
 	private static final Pattern CASE = Pattern.compile("^## ([0-9]+\\.[0-9]+) ", Pattern.MULTILINE);
 
-	private static final Pattern DOCUMENT = Pattern.compile("[\\w-]+\\.(?:pdf|csv)");
+	private static final Pattern DOCUMENT = Pattern.compile("[\\w-]+\\.(?:pdf|csv|xml)");
 
 	private static final Pattern IBAN = Pattern.compile("DE[0-9]{2}(?: [0-9]{4}){4} [0-9]{2}");
 

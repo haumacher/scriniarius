@@ -22,6 +22,7 @@ import com.top_logic.model.util.TLModelUtil;
 
 import de.haumacher.scriniarius.account.IbanCheck;
 import de.haumacher.scriniarius.bank.parser.ArtificialDepotLetters;
+import de.haumacher.scriniarius.bank.parser.ArtificialCamt;
 import de.haumacher.scriniarius.bank.parser.ArtificialPayPalCsv;
 
 /**
@@ -214,6 +215,42 @@ public class TestBankImport extends BasicTestCase {
 
 	private static BinaryData exported() {
 		return export("15.02.", "01.01.", "15.02.", "2239.50", SALARY, RENT, POWER);
+	}
+
+	/** The files of the format CAMT and the statements in PDF, in both orders: no line is booked twice. */
+	public void testCamtOverStatements() {
+		for (boolean camtFirst : new boolean[] { true, false }) {
+			if (camtFirst) {
+				addCamt();
+				assertEquals(3, count("Payment"));
+				assertEquals(2239.5, balance(_current));
+			}
+			add(_anna, _area, january());
+			add(_anna, _area, february());
+			if (!camtFirst) {
+				addCamt();
+			}
+			assertEquals(4, count("Payment"));
+			assertEquals(9, count("PostingSource"));
+			assertEquals(JANUARY + FEBRUARY, lines(_current));
+
+			setUpAgain();
+		}
+	}
+
+	/** A report with all, and the statements of the days of January. */
+	private void addCamt() {
+		assertEquals("booked", state(add(_anna, _area, xml(camt("052", "1000", SALARY, RENT, POWER)))));
+		assertEquals("booked", state(add(_anna, _area, zip(camt("053", "1000", SALARY), camt("053", "3000", RENT).withVersion(2)))));
+	}
+
+	/** What contradicts itself is not booked, and the reason says what to do. */
+	public void testCamtNotBooked() {
+		assertEquals("failed: The lines do not add up: 1,000.00 and lines of 1,939.50 make 2,939.50, but the document states 2,239.50.",
+			state(add(_anna, _area, xml(camt("052", "1000", SALARY, RENT, POWER).with(camt("052", "0", SALARY, POWER).entries())))));
+		assertContains("Export each account by itself.",
+			state(add(_anna, _area, zip(camt("053", "1000", SALARY), camt("053", "3000", RENT).withAccount(ArtificialCamt.iban(OTHER_IBAN))))));
+		assertEquals(0, count("Payment"));
 	}
 
 	private void setUpAgain() {

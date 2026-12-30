@@ -31,6 +31,7 @@ import com.top_logic.util.TLContext;
 import com.top_logic.util.TLContextManager;
 
 import de.haumacher.scriniarius.bank.parser.ArtificialAccountCsv;
+import de.haumacher.scriniarius.bank.parser.ArtificialCamt;
 import de.haumacher.scriniarius.bank.parser.ArtificialIbanAccountCsv;
 import de.haumacher.scriniarius.bank.parser.ArtificialStatementLayout;
 
@@ -104,6 +105,23 @@ final class BankSamples {
 				german(new BigDecimal(line.amount())))).toList())
 			.withIban(IBAN).toBytes();
 		return BinaryDataFactory.createBinaryData(content, "text/csv", "export-" + to + ".csv");
+	}
+
+	/** A report or statement of any bank in the format CAMT with the balances before and after its lines, the oldest line first. */
+	static ArtificialCamt camt(String type, String opening, Line... lines) {
+		String last = parse(lines[lines.length - 1].day()).toString();
+		return ArtificialCamt.message(type, 8, last + "T20:00:00")
+			.withBalance("PRCD", parse(lines[0].day()).minusDays(1).toString(), opening)
+			.withBalance("CLBD", last, new BigDecimal(opening).add(sum(List.of(lines))).toPlainString())
+			.with(Arrays.stream(lines).map(line -> ArtificialCamt.payment(line.amount(), parse(line.day()).toString(), "LASTSCHRIFT", line.payee(), line.purpose())).toList());
+	}
+
+	static BinaryData xml(ArtificialCamt message) {
+		return BinaryDataFactory.createBinaryData(message.toBytes(), "text/xml", "camt.xml");
+	}
+
+	static BinaryData zip(ArtificialCamt... messages) {
+		return BinaryDataFactory.createBinaryData(ArtificialCamt.zip(messages), "application/zip", "camt.zip");
 	}
 
 	private static String cut(String text) {

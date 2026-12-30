@@ -9,6 +9,8 @@ Dokumente:
 - `girokonto-2024-12.pdf`, `girokonto-2025-01.pdf`, `girokonto-2025-02.pdf`, `girokonto-2025-03.pdf`: die Auszüge von
   Dezember 2024 bis März 2025
 - `girokonto-umsaetze.csv`: die Umsätze vom 01.01. bis zum 14.02.2025, bei der Bank exportiert
+- `girokonto-umsaetze-2025-01.xml`: die Umsätze vom Januar 2025 im Format CAMT, das bei allen Banken gleich ist. Die Datei nennt wie viele
+  keine Bank, deshalb bekommt das Dokument keinen Korrespondenten
 - `girokonto-2025-04-fehlerhaft.pdf`: ein Auszug, dessen Beträge nicht den neuen Saldo ergeben
 - `vereinskonto-2025-01.pdf`: ein Auszug des Vereins
 - `sparbank-umsaetze.csv`, `sparbank-2025-01.pdf`: Umsätze und Auszug einer Bank, die Scriniarius nicht kennt
@@ -61,6 +63,8 @@ Sekunden gelesen, auch wenn die Rechnungen aus dem ersten Ordner noch auf das Sp
 2. „Familienkonto“, *Zahlungen*: die Zahlung vom 13.02.2025 an „Geldautomat Musterplatz“ mit einem Doppelklick öffnen.
    → *Angegeben in* nennt beide Dokumente: „Kontoauszug Februar 2025“ und „Kontoumsätze Januar–Februar 2025“.
 3. Über der Zahlung auf *Zahlungen* klicken: zurück zur Liste.
+4. *Eingang*, *Hochladen*: `girokonto-umsaetze-2025-01.xml`.
+   → „Kontoumsätze Januar 2025“ liegt in „Familienkonto“. Wieder ist nichts doppelt: 26 offene Punkte, Saldo 5.675,66 EUR.
 
 ## 2.7 Ein älterer Auszug
 
@@ -154,7 +158,7 @@ Hier fängt der nächste Ordner an.
 | Kein Parser | 1 | 0 |
 | Eingang | 0 | 0 |
 
-In „Familienkonto“ liegen vier Auszüge und die exportierten Umsätze, in „Sparkonto“ die Umsätze der Sparbank. „Haus“ und
+In „Familienkonto“ liegen vier Auszüge und zweimal exportierte Umsätze, in „Sparkonto“ die Umsätze der Sparbank. „Haus“ und
 „Sparkonto“ haben kein Konto.
 
 ## Mit Sprachmodell

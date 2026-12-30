@@ -29,6 +29,8 @@ import com.top_logic.ai.core.pdf.PdfDocuments;
 import com.top_logic.ai.core.pdf.PdfException;
 import com.top_logic.basic.Logger;
 
+import de.haumacher.scriniarius.xml.XmlElement;
+
 /**
  * Finds the data of the invoice among the files embedded in a PDF file.
  *
@@ -162,7 +164,7 @@ final class PdfInvoiceData {
 			throw new IOException("Unusual compression");
 		}
 		try (InputStream raw = stream.createRawInputStream()) {
-			return packed ? inflate(raw) : checked(raw.readNBytes(InvoiceXml.MAX_SIZE + 1));
+			return packed ? inflate(raw) : checked(raw.readNBytes(XmlElement.MAX_SIZE + 1));
 		}
 	}
 
@@ -174,7 +176,7 @@ final class PdfInvoiceData {
 			byte[] buffer = new byte[8192];
 			for (int read = in.read(buffer); read >= 0; read = in.read(buffer)) {
 				result.write(buffer, 0, read);
-				if (result.size() > InvoiceXml.MAX_SIZE) {
+				if (result.size() > XmlElement.MAX_SIZE) {
 					break;
 				}
 			}
@@ -188,7 +190,7 @@ final class PdfInvoiceData {
 	}
 
 	private static byte[] checked(byte[] content) throws IOException {
-		if (content.length > InvoiceXml.MAX_SIZE) {
+		if (content.length > XmlElement.MAX_SIZE) {
 			throw new IOException("Too large");
 		}
 		return content;

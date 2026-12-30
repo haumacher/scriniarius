@@ -173,7 +173,7 @@ final class MusterHousehold {
 		Path file = MusterFiles.HOUSEHOLD.resolve(path);
 		try {
 			return (TLObject) change("area -> d -> file -> scriniariusUpload($area, $d, $file)", area, dossier == null ? null : dossier(dossier),
-				BinaryDataFactory.createBinaryData(Files.readAllBytes(file), path.endsWith(".csv") ? "text/csv" : "application/pdf",
+				BinaryDataFactory.createBinaryData(Files.readAllBytes(file), path.endsWith(".csv") ? "text/csv" : path.endsWith(".xml") ? "text/xml" : "application/pdf",
 					file.getFileName().toString()));
 		} catch (IOException ex) {
 			throw new UncheckedIOException(ex);

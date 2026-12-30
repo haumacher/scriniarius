@@ -19,6 +19,7 @@ import de.haumacher.scriniarius.invoice.Invoice.Reference;
 import de.haumacher.scriniarius.invoice.Invoice.ReferenceKind;
 import de.haumacher.scriniarius.invoice.Invoice.Tax;
 import de.haumacher.scriniarius.invoice.Invoice.Totals;
+import de.haumacher.scriniarius.xml.XmlElement;
 
 /**
  * Reads an invoice in the format CII of UN/CEFACT, and the similar one of ZUGFeRD 1.
@@ -32,12 +33,12 @@ final class CiiReader {
 		// No instances.
 	}
 
-	static Invoice read(InvoiceXml root) {
-		InvoiceXml document = root.at("ExchangedDocument|HeaderExchangedDocument");
-		InvoiceXml transaction = root.at("SupplyChainTradeTransaction|SpecifiedSupplyChainTradeTransaction");
-		InvoiceXml agreement = transaction.at("ApplicableHeaderTradeAgreement|ApplicableSupplyChainTradeAgreement");
-		InvoiceXml delivery = transaction.at("ApplicableHeaderTradeDelivery|ApplicableSupplyChainTradeDelivery");
-		InvoiceXml settlement = transaction.at("ApplicableHeaderTradeSettlement|ApplicableSupplyChainTradeSettlement");
+	static Invoice read(XmlElement root) {
+		XmlElement document = root.at("ExchangedDocument|HeaderExchangedDocument");
+		XmlElement transaction = root.at("SupplyChainTradeTransaction|SpecifiedSupplyChainTradeTransaction");
+		XmlElement agreement = transaction.at("ApplicableHeaderTradeAgreement|ApplicableSupplyChainTradeAgreement");
+		XmlElement delivery = transaction.at("ApplicableHeaderTradeDelivery|ApplicableSupplyChainTradeDelivery");
+		XmlElement settlement = transaction.at("ApplicableHeaderTradeSettlement|ApplicableSupplyChainTradeSettlement");
 		String type = document.text("TypeCode");
 		String currency = settlement.text("InvoiceCurrencyCode");
 		return new Invoice(
@@ -64,7 +65,7 @@ final class CiiReader {
 				.filter(attached -> SUPPORTING_DOCUMENT.equals(attached.text("TypeCode"))).map(CiiReader::attachment).toList());
 	}
 
-	private static List<Reference> references(InvoiceXml agreement, InvoiceXml delivery, InvoiceXml settlement) {
+	private static List<Reference> references(XmlElement agreement, XmlElement delivery, XmlElement settlement) {
 		return Stream.of(
 			references(ReferenceKind.ORDER, agreement.all("BuyerOrderReferencedDocument")),
 			references(ReferenceKind.SALES_ORDER, agreement.all("SellerOrderReferencedDocument")),
@@ -75,7 +76,7 @@ final class CiiReader {
 			.flatMap(List::stream).toList();
 	}
 
-	private static List<Reference> references(ReferenceKind kind, List<InvoiceXml> documents) {
+	private static List<Reference> references(ReferenceKind kind, List<XmlElement> documents) {
 		return documents.stream()
 			.filter(document -> document.text("IssuerAssignedID|ID") != null)
 			.map(document -> new Reference(kind, document.text("IssuerAssignedID|ID"),
@@ -83,12 +84,12 @@ final class CiiReader {
 			.toList();
 	}
 
-	private static Party party(InvoiceXml party) {
+	private static Party party(XmlElement party) {
 		if (!party.exists()) {
 			return null;
 		}
-		InvoiceXml address = party.at("PostalTradeAddress");
-		InvoiceXml contact = party.at("DefinedTradeContact");
+		XmlElement address = party.at("PostalTradeAddress");
+		XmlElement contact = party.at("DefinedTradeContact");
 		return new Party(
 			party.text("Name"),
 			party.text("SpecifiedLegalOrganization/TradingBusinessName"),
@@ -104,16 +105,16 @@ final class CiiReader {
 			contact.text("EmailURIUniversalCommunication/URIID"));
 	}
 
-	private static String registration(InvoiceXml party, String scheme) {
+	private static String registration(XmlElement party, String scheme) {
 		return party.all("SpecifiedTaxRegistration/ID").stream()
-			.filter(id -> scheme.equals(id.attribute("schemeID"))).map(InvoiceXml::text).findFirst().orElse(null);
+			.filter(id -> scheme.equals(id.attribute("schemeID"))).map(XmlElement::text).findFirst().orElse(null);
 	}
 
-	private static Line line(InvoiceXml line) {
-		InvoiceXml product = line.at("SpecifiedTradeProduct");
-		InvoiceXml price = line.at("SpecifiedLineTradeAgreement|SpecifiedSupplyChainTradeAgreement").at("NetPriceProductTradePrice");
-		InvoiceXml quantity = line.at("SpecifiedLineTradeDelivery|SpecifiedSupplyChainTradeDelivery").at("BilledQuantity");
-		InvoiceXml settlement = line.at("SpecifiedLineTradeSettlement|SpecifiedSupplyChainTradeSettlement");
+	private static Line line(XmlElement line) {
+		XmlElement product = line.at("SpecifiedTradeProduct");
+		XmlElement price = line.at("SpecifiedLineTradeAgreement|SpecifiedSupplyChainTradeAgreement").at("NetPriceProductTradePrice");
+		XmlElement quantity = line.at("SpecifiedLineTradeDelivery|SpecifiedSupplyChainTradeDelivery").at("BilledQuantity");
+		XmlElement settlement = line.at("SpecifiedLineTradeSettlement|SpecifiedSupplyChainTradeSettlement");
 		List<String> notes = line.texts("AssociatedDocumentLineDocument/IncludedNote/Content");
 		return new Line(
 			line.text("AssociatedDocumentLineDocument/LineID"),
@@ -131,7 +132,7 @@ final class CiiReader {
 				.text("LineTotalAmount")));
 	}
 
-	private static Allowance allowance(InvoiceXml allowance) {
+	private static Allowance allowance(XmlElement allowance) {
 		return new Allowance(
 			"true".equals(allowance.text("ChargeIndicator/Indicator")),
 			allowance.text("Reason"),
@@ -139,7 +140,7 @@ final class CiiReader {
 			Values.decimal(allowance.text("CategoryTradeTax/RateApplicablePercent|ApplicablePercent")));
 	}
 
-	private static Tax tax(InvoiceXml tax) {
+	private static Tax tax(XmlElement tax) {
 		return new Tax(
 			tax.text("CategoryCode"),
 			Values.decimal(tax.text("RateApplicablePercent|ApplicablePercent")),
@@ -148,7 +149,7 @@ final class CiiReader {
 			tax.text("ExemptionReason"));
 	}
 
-	private static Totals totals(InvoiceXml totals, String currency) {
+	private static Totals totals(XmlElement totals, String currency) {
 		return new Totals(
 			Values.decimal(totals.text("LineTotalAmount")),
 			Values.decimal(totals.text("AllowanceTotalAmount")),
@@ -162,16 +163,16 @@ final class CiiReader {
 	}
 
 	/** The tax can be stated in the currency of the tax office as well. */
-	static String inCurrency(List<InvoiceXml> amounts, String currency) {
+	static String inCurrency(List<XmlElement> amounts, String currency) {
 		return amounts.stream()
 			.filter(amount -> amount.attribute("currencyID") == null || amount.attribute("currencyID").equals(currency))
-			.map(InvoiceXml::text).findFirst().orElse(null);
+			.map(XmlElement::text).findFirst().orElse(null);
 	}
 
-	private static Payment payment(InvoiceXml settlement) {
-		List<InvoiceXml> all = settlement.all("SpecifiedTradePaymentTerms");
+	private static Payment payment(XmlElement settlement) {
+		List<XmlElement> all = settlement.all("SpecifiedTradePaymentTerms");
 		// Terms with a discount may state the end of that.
-		List<InvoiceXml> full = all.stream().filter(terms -> !terms.at("ApplicableTradePaymentDiscountTerms").exists()).toList();
+		List<XmlElement> full = all.stream().filter(terms -> !terms.at("ApplicableTradePaymentDiscountTerms").exists()).toList();
 		List<LocalDate> dates = full.stream().map(terms -> date(terms.at("DueDateDateTime"))).toList();
 		List<String> texts = settlement.texts("SpecifiedTradePaymentTerms/Description");
 		return new Payment(
@@ -183,7 +184,7 @@ final class CiiReader {
 				.map(means -> means(means, settlement.text("SpecifiedTradePaymentTerms/DirectDebitMandateID"))).toList());
 	}
 
-	private static Means means(InvoiceXml means, String mandate) {
+	private static Means means(XmlElement means, String mandate) {
 		String debited = means.text("PayerPartyDebtorFinancialAccount/IBANID");
 		return new Means(
 			means.text("TypeCode"),
@@ -196,18 +197,18 @@ final class CiiReader {
 			debited);
 	}
 
-	private static Attachment attachment(InvoiceXml document) {
+	private static Attachment attachment(XmlElement document) {
 		String name = document.all("AttachmentBinaryObject").stream().map(file -> file.attribute("filename"))
 			.filter(file -> file != null).findFirst().orElse(document.text("IssuerAssignedID"));
 		return new Attachment(name, document.text("Name"), document.text("URIID"));
 	}
 
-	private static Period period(InvoiceXml period) {
+	private static Period period(XmlElement period) {
 		return Values.period(date(period.at("StartDateTime")), date(period.at("EndDateTime")));
 	}
 
-	private static LocalDate date(InvoiceXml element) {
-		InvoiceXml date = element.at("DateTimeString");
+	private static LocalDate date(XmlElement element) {
+		XmlElement date = element.at("DateTimeString");
 		return Values.codedDate(date.text(), date.attribute("format"));
 	}
 

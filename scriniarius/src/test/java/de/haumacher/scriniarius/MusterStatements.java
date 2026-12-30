@@ -5,7 +5,9 @@ package de.haumacher.scriniarius;
 
 import java.awt.Color;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -15,6 +17,8 @@ import java.util.Locale;
 import java.util.Map;
 
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+
+import de.haumacher.scriniarius.bank.parser.ArtificialCamt;
 
 /**
  * The bank documents of the invented Muster household, phases 2 to 6: what is on its accounts, and the statements and exports that
@@ -319,6 +323,7 @@ final class MusterStatements {
 		files.put(FOLDER + "girokonto-2025-03.pdf", statement(FAMILY, MARCH, MARCH.closing()));
 		files.put(FOLDER + "girokonto-2025-04-fehlerhaft.pdf", statement(FAMILY, APRIL_DRAFT, APRIL_DRAFT.closing() - ERROR));
 		files.put(FOLDER + "girokonto-umsaetze.csv", export(FAMILY, LocalDate.of(2025, 2, 14), JANUARY, FEBRUARY));
+		files.put(FOLDER + "girokonto-umsaetze-2025-01.xml", camt(FAMILY, JANUARY));
 		files.put(FOLDER + "vereinskonto-2025-01.pdf", statement(CLUB, CLUB_JANUARY, CLUB_JANUARY.closing()));
 		files.put(FOLDER + "sparbank-umsaetze.csv", unknownExport(SAVINGS_JANUARY));
 		files.put(FOLDER + "sparbank-2025-01.pdf", unknownStatement(SAVINGS, SAVINGS_JANUARY));
@@ -515,6 +520,25 @@ final class MusterStatements {
 			"Buchung;Wertstellungsdatum;Auftraggeber/Empfänger;Buchungstext;Verwendungszweck;Referenz;Saldo;Währung;Betrag;Währung"));
 		result.addAll(rows);
 		return text(result);
+	}
+
+	/**
+	 * The export of a month in the format all banks have in common, made on the day after it. The last line comes first. Like many
+	 * of these files, it does not name the bank.
+	 */
+	private static byte[] camt(Account account, Statement statement) {
+		List<ArtificialCamt.Entry> entries = new ArrayList<>(statement.lines().stream()
+			.map(line -> ArtificialCamt.payment(amount(line.cents()), line.day().toString(), line.kind(), line.payee(), line.purpose())).toList());
+		Collections.reverse(entries);
+		String xml = ArtificialCamt.message("052", 8, statement.to().plusDays(1) + "T08:30:00")
+			.withAccount(ArtificialCamt.iban(account.iban().replace(" ", ""))).withBank(null)
+			.withBalance("PRCD", statement.from().minusDays(1).toString(), amount(statement.opening()))
+			.withBalance("CLBD", statement.to().toString(), amount(statement.closing())).with(entries).toXml();
+		return xml.replace("Erika Beispiel", account.holder().get(0)).getBytes(StandardCharsets.UTF_8);
+	}
+
+	private static String amount(long cents) {
+		return BigDecimal.valueOf(cents, 2).toPlainString();
 	}
 
 	/** An export with columns no parser knows. */
