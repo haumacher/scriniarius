@@ -342,16 +342,16 @@ public class TestIncomeSettlementParser extends BasicTestCase {
 			.end("Endbetrag zu Ihren Lasten", "1.242,00").note("Veräußerungsgewinn EUR 240,50")));
 	}
 
-	/** A character of the code in the left margin stood in front of a label, which was not found then. */
-	public void testCodeInMargin() throws DocumentParseException {
-		ParseResult income = parse(dividend().marginCode());
+	/** A value printed slightly above its label was read before it, and the label was not found at the start of the line. */
+	public void testValueAboveLabel() throws DocumentParseException {
+		ParseResult income = parse(dividend().raisedValues());
 		assertPassed(income, CHECKS);
 		assertEquals(parse(dividend()).transactions(), income.transactions());
 
 		ArtificialSettlementLayout order = order("Kauf", "Stück", "12,00", "EUR", "103,50").eur("Kurswert", "1.242,00")
 			.end("Endbetrag zu Ihren Lasten", "1.242,00");
 		List<ProposedTransaction> plain = DocumentParser.getInstance().parse(ORDER, order.toPdf()).transactions();
-		assertEquals(plain, DocumentParser.getInstance().parse(ORDER, order.marginCode().toPdf()).transactions());
+		assertEquals(plain, DocumentParser.getInstance().parse(ORDER, order.raisedValues().toPdf()).transactions());
 	}
 
 	/** A dividend in a foreign currency for a depot of two holders. */

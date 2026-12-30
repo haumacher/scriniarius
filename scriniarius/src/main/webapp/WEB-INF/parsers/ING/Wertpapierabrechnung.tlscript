@@ -97,8 +97,7 @@ doc -> {
 			"page": $current,
 			"end": $end,
 			"text": $current
-				// Not the code in the left margin: its characters stand in front of some lines.
-				.bankRegion(left: $title.bankLeft() - 5, top: $start, bottom: $end == null ? null : $end.bankBottom() + 2)
+				.bankRegion(top: $start, bottom: $end == null ? null : $end.bankBottom() + 2)
 				.bankText()
 		}
 	});

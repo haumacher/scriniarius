@@ -24,7 +24,6 @@ import com.top_logic.util.Resources;
 
 import de.haumacher.scriniarius.account.BankImport.Undecided;
 import de.haumacher.scriniarius.bank.parser.result.AccountRef;
-import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 import de.haumacher.scriniarius.bank.parser.result.ProposedPosting;
 import de.haumacher.scriniarius.bank.parser.result.ProposedPosting.Security;
@@ -68,9 +67,6 @@ final class SecurityImport {
 	private static final String REFERENCE = "reference";
 
 	private static final String EXECUTION_TIME = "executionTime";
-
-	/** The kinds without anything to be booked. */
-	private static final Set<DocumentKind> WITHOUT_BOOKING = Set.of(DocumentKind.COST_REPORT, DocumentKind.ORDER_CANCELLATION);
 
 	/**
 	 * A posting as the document states it.
@@ -136,7 +132,7 @@ final class SecurityImport {
 		TLObject booked = (TLObject) part.tValueByName(Portfolios.PORTFOLIO);
 		TLObject portfolio = booked == null ? portfolio(document, BankImport.stated(result.account())) : booked;
 		if (portfolio == null) {
-			if (WITHOUT_BOOKING.contains(result.kind())) {
+			if (result.transactions().isEmpty() && result.snapshots().isEmpty()) {
 				BankImport.conclude(part, "nothingToBook", List.of());
 				return;
 			}

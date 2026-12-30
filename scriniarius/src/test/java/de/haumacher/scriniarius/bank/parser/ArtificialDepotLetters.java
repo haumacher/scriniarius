@@ -101,8 +101,17 @@ public final class ArtificialDepotLetters {
 
 	/** The confirmation of a deleted order; the sentence says what happened to it. */
 	public static byte[] orderLetter(String sentence) {
+		return orderLetter("Order Streichung - Kauf", sentence, "7,50 EUR", true);
+	}
+
+	/** The confirmation of an accepted order. The subscription of a new share has no last day and no venue. */
+	public static byte[] orderAccepted(String type, String sentence, String limit, boolean isTraded) {
+		return orderLetter("Order Anlage - " + type, sentence, limit, isTraded);
+	}
+
+	private static byte[] orderLetter(String title, String sentence, String limit, boolean isTraded) {
 		ArtificialPdf pdf = header(new ArtificialPdf(), "1 von 1");
-		pdf.text(66.6f, 283.2f, "Order Streichung - Kauf");
+		pdf.text(66.6f, 283.2f, title);
 		pdf.text(66.6f, 307f, "Bestätigung für Auftragsnr.").text(236.7f, 307f, "0777888999");
 		pdf.text(66.6f, 319f, "Datum").text(236.7f, 319f, "05.03.2031");
 		pdf.words(66.6f, 343f, sentence);
@@ -110,10 +119,84 @@ public final class ArtificialDepotLetters {
 		pdf.text(66.6f, 379f, "Wertpapierbezeichnung").text(236.7f, 379f, "Artificial Tech Fund");
 		pdf.text(236.7f, 391f, "Inhaber-Anteile");
 		pdf.text(66.6f, 403f, "Nominale").text(236.7f, 403f, "60,00 Stück");
-		pdf.text(66.6f, 415f, "Limit").text(236.7f, 415f, "7,50 EUR");
-		pdf.text(66.6f, 427f, "Gültig bis").text(236.7f, 427f, "31.03.2031");
-		pdf.text(66.6f, 439f, "Handelsplatz").text(236.7f, 439f, "Testhandel");
+		pdf.text(66.6f, 415f, "Limit").text(236.7f, 415f, limit);
+		if (isTraded) {
+			pdf.text(66.6f, 427f, "Gültig bis").text(236.7f, 427f, "31.03.2031");
+			pdf.text(66.6f, 439f, "Handelsplatz").text(236.7f, 439f, "Testhandel");
+		}
 		return pdf.toPdf();
+	}
+
+	/**
+	 * The taxes on a fund that pays out nothing, for a depot of two holders: 200 units at 1,50, 300,00 in all, and 29,22 of
+	 * taxes for each of them.
+	 *
+	 * @param end
+	 *        The end amount as printed.
+	 */
+	public static byte[] advanceTax(String lumpSum, String end) {
+		return advanceTax(lumpSum, end, "DE43 1234 5678 9012 3456 78");
+	}
+
+	/** The same, debited from the given account. */
+	public static byte[] advanceTax(String lumpSum, String end, String iban) {
+		ArtificialPdf pdf = advanceTaxHead("1 von 2");
+		pdf.text(66.6f, 368.6f, "Vorabpauschale per Stück").text(236.7f, 368.6f, "1,50 EUR");
+		pdf.text(66.6f, 380.4f, "Vorabpauschale mit Teilfreist. per St.").text(236.7f, 380.4f, "1,05 EUR");
+		float y = advanceTaxDays(pdf, 392.2f);
+		for (int holder = 0; holder < 2; holder++) {
+			y = tax(pdf, y, "KapSt anteilig 50,00 %", "24,51 %", "25,74");
+			y = tax(pdf, y, "Kirchensteuer", "8,00 %", "2,06");
+			y = tax(pdf, y, "Solidaritätszuschlag", "5,50 %", "1,42");
+		}
+		pdf.text(66.6f, y + 8f, "Gesamtbetrag zu Ihren Lasten").text(236.7f, y + 8f, "EUR").right(401f, y + 7f, end);
+		pdf.text(66.6f, y + 32f, "Abrechnungs-IBAN").text(236.7f, y + 32f, iban);
+		pdf.text(66.6f, y + 44f, "Valuta").text(236.7f, y + 44f, "03.01.2031");
+		pdf.words(66.6f, y + 60f, "Jahressteuerbescheinigung folgt.");
+		header(pdf.newPage(), "2 von 2");
+		pdf.text(66.6f, 306f, "ISIN (WKN)").text(330f, 306f, ISIN + " (TEST01)");
+		pdf.text(66.6f, 330f, "Vorabpauschale gem. § 18 InvStG").right(401f, 330f, lumpSum + " EUR");
+		pdf.text(66.6f, 342f, "abzgl. Teilfreistellungsbetrag 30,00 %").right(401f, 342f, "90,00 EUR");
+		pdf.text(66.6f, 354f, "Vorabpauschale nach Teilfreistellung").right(401f, 354f, "210,00 EUR");
+		return pdf.toPdf();
+	}
+
+	/** Nothing is to be paid: the holders have an allowance, or the lump sum is 0. */
+	public static byte[] advanceTaxOfNothing(boolean isAllowance) {
+		ArtificialPdf pdf = advanceTaxHead("1 von 1");
+		float y = 368.6f;
+		if (isAllowance) {
+			pdf.text(66.6f, y, "Vorabpauschale per Stück").text(236.7f, y, "1,50 EUR");
+			y = advanceTaxDays(pdf, y + 12f);
+		} else {
+			y = advanceTaxDays(pdf, y);
+			y = tax(pdf, y, "Vorabpauschale gem. § 18 InvStG", "", "0,00");
+			y = tax(pdf, y, "KapSt-pflichtiger Kapitalertrag", "", "0,00");
+		}
+		pdf.text(66.6f, y + 8f, "Gesamtbetrag zu Ihren Gunsten").text(236.7f, y + 8f, "EUR").right(401f, y + 7f, "0,00");
+		pdf.text(66.6f, y + 32f, "Abrechnungs-IBAN").text(236.7f, y + 32f, "DE43 1234 5678 9012 3456 78");
+		return pdf.toPdf();
+	}
+
+	private static ArtificialPdf advanceTaxHead(String page) {
+		ArtificialPdf pdf = header(new ArtificialPdf(), page);
+		pdf.text(66.6f, 283.2f, "Vorabpauschale");
+		// The bank prints some values slightly above their label.
+		pdf.text(66.6f, 306f, "ISIN (WKN)").text(236.7f, 306f, ISIN + " (TEST01)");
+		pdf.text(66.6f, 317.8f, "Wertpapierbezeichnung").text(236.7f, 316.8f, "Artificial Tech Fund");
+		pdf.text(236.7f, 328.6f, "Inhaber-Anteile");
+		return pdf.text(66.6f, 356.8f, "Nominale").text(236.7f, 356.8f, "200,00 Stück");
+	}
+
+	private static float advanceTaxDays(ArtificialPdf pdf, float y) {
+		pdf.text(66.6f, y, "Ex-Tag").text(236.7f, y, "02.01.2031");
+		pdf.text(66.6f, y + 12f, "Zahltag").text(236.7f, y + 12f, "02.01.2031");
+		return y + 36f;
+	}
+
+	private static float tax(ArtificialPdf pdf, float y, String label, String rate, String amount) {
+		pdf.text(66.6f, y, label).right(234f, y, rate.isEmpty() ? " " : rate).text(236.7f, y + 1f, "EUR").right(401f, y, amount);
+		return y + 11.8f;
 	}
 
 	/** The cost report: 10,00 + 20,00 for two securities, the second one on the second page. */

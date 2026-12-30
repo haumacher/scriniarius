@@ -1,0 +1,179 @@
+/*
+ * Parser for the document type "ING:Vorabpauschale": the settlement of the taxes ING-DiBa takes once
+ * a year for a fund that has paid out little or nothing ("Vorabpauschale", section 18 of the German
+ * InvStG; file name "Ertragsabrechnung").
+ *
+ * The investor gets nothing: the lump sum only is what the taxes are calculated from. So it is a
+ * field ("lumpSum"), and what is booked are the taxes.
+ *
+ * Layout: that of Ertragsabrechnung.tlscript - the depot header on the upper right, and a main block
+ * of one field per line from the title down. It is read by its labels, not by positions:
+ *  - The first line of the main block is "Vorabpauschale" and nothing else. Other documents have the
+ *    word, too, in front of an amount.
+ *  - "ISIN (WKN)", "Wertpapierbezeichnung", "Nominale", "Ex-Tag", "Zahltag", "Abrechnungs-IBAN" and
+ *    "Valuta" as in a settlement of an income. Without an amount to be paid there is no "Valuta".
+ *  - Every line with an amount ("<label> EUR <number>") between the security and the end amount is
+ *    a tax, unless its label is one of "infoLabels". A depot of two holders has each tax twice.
+ *  - The end amount: the line with "zu Ihren Lasten" (debited), or "zu Ihren Gunsten" (credited: a
+ *    correction, or 0,00 if there is nothing to be paid, because of the allowance of the holders or
+ *    since the lump sum is 0).
+ *  - The lump sum as a whole ("Vorabpauschale gem. ..."): on the main block or on the next page.
+ *
+ * Result: one balanced transaction with the taxes on the category "tax", which name the security,
+ * and the end amount on the settlement account. There is none if nothing is to be paid. The check
+ * "taxes = end amount" decides whether all lines were understood, the check "quantity * lump sum per
+ * unit = lump sum" compares what the document prints of both.
+ *
+ * Result structure and functions: see ../README.md.
+ */
+doc -> {
+	taxLabels = ["kapitalertragsteuer", "kapitalertragssteuer", "kapst", "abgeltungsteuer", "abgeltungssteuer",
+		"solidaritätszuschlag", "solz", "kirchensteuer", "kist"];
+	// Lines with an amount that is not to be paid.
+	infoLabels = ["Vorabpauschale", "KapSt-pflichtig", "Bemessungsgrundlage", "Steuerbemessungsgrundlage", "Zwischensumme",
+		"Sparer-Pauschbetrag", "abzgl. Teilfreistellung"];
+	amountLine = regex("^(.*?)\\s+([A-Z]{3})\\s+([+-]?\\s*[0-9.]+(?:,[0-9]+)?)$");
+	startsWithOne = text -> labels -> !$labels
+		.filter(label -> $text.toLowerCase().stringStartsWith($label.toLowerCase()))
+		.isEmpty();
+	fieldOf = fields -> labels -> $labels.map(label -> $fields[$label]).filter(value -> $value != null).firstElement();
+	unitAmount = text -> $text == null || $text.trim() == ""
+		? null
+		: (regex("^[+-]?\\s*[0-9]").regexSearch($text.trim()).isEmpty() ? $text.bankQuantity() : $text.bankAmount());
+
+	page = $doc.bankPage(0);
+	title = $page.bankRegion().bankLabel(["Vorabpauschale"]);
+	holder = $page.bankRegion(bottom: $title.bankTop()).bankLabel(["Depotinhaber"]);
+	header = $page
+		.bankRegion(left: $holder.bankLeft() - 5, top: $holder.bankTop() - 5, bottom: $title.bankTop() - 10)
+		.bankText()
+		.bankFields(["Depotinhaber:", "Depotinhaber", "Direkt-Depot Nr.:", "Direkt-Depot Nr.", "Depot Nr.:", "Depot Nr.",
+			"Depotnummer:", "Depotnummer", "Datum:", "Datum", "Seite:", "Seite"], ["Depotinhaber:", "Depotinhaber"]);
+	depot = bankRequire(
+		$fieldOf($header, ["Direkt-Depot Nr.:", "Direkt-Depot Nr.", "Depot Nr.:", "Depot Nr.", "Depotnummer:", "Depotnummer"]),
+		"the number of the depot (label 'Direkt-Depot Nr.')");
+	date = bankRequire($fieldOf($header, ["Datum:", "Datum"]), "the date of the document (label 'Datum')").bankDate();
+
+	text = $page.bankRegion(top: $title.bankTop() - 3).bankText();
+	lines = $text.bankLines();
+	titleText = bankRequire($lines.subList(0, 1).filter(line -> $line.trim() == "Vorabpauschale"),
+		"the title 'Vorabpauschale' on a line of its own").firstElement();
+	perUnitLabels = ["Vorabpauschale per Stück", "Vorabpauschale pro Stück", "Vorabpauschale je Stück", "Vorabpauschale pro Anteil"];
+	main = $text.bankFields(concat(["ISIN (WKN)", "ISIN", "Wertpapierbezeichnung", "Nominale", "Vorabpauschale", "Ex-Tag",
+		"Ex-Datum", "Zahltag", "Zahlungstag", "Abrechnungs-IBAN", "Valuta"], $perUnitLabels), ["Wertpapierbezeichnung"]);
+	security = bankRequire($fieldOf($main, ["ISIN (WKN)", "ISIN"]), "the security (label 'ISIN (WKN)')").bankIsinWkn();
+	securityName = $main.bankField("Wertpapierbezeichnung").bankLines().join(" ");
+	instrument = {"isin": $security["isin"], "wkn": $security["wkn"], "name": $securityName};
+	quantity = $unitAmount($main["Nominale"]);
+	perUnit = $unitAmount($fieldOf($main, $perUnitLabels));
+	exDateText = $fieldOf($main, ["Ex-Tag", "Ex-Datum"]);
+	payDateText = $fieldOf($main, ["Zahltag", "Zahlungstag"]);
+	payDate = $payDateText == null ? null : $payDateText.bankDate();
+	valueDate = $main["Valuta"] == null ? $payDate : $main["Valuta"].bankDate();
+	iban = $main.bankField("Abrechnungs-IBAN").bankIban();
+
+	// The end amount is debited ("Lasten") or credited ("Gunsten"). A debited one has a minus, or none.
+	endLines = $lines.filter(line -> ($line.toLowerCase().stringContains("zu ihren lasten")
+		|| $line.toLowerCase().stringContains("zu ihren gunsten")) && !$amountLine.regexSearch($line).isEmpty());
+	endLine = bankRequire($endLines, "the end amount (a line with 'zu Ihren Lasten' or 'zu Ihren Gunsten')").firstElement();
+	debit = $endLine.toLowerCase().stringContains("zu ihren lasten");
+	endHit = $amountLine.regexSearch($endLine);
+	currency = $endHit.regexGroup(2).firstElement();
+	printedEnd = $endHit.regexGroup(3).firstElement().bankDecimal();
+	netAmount = $printedEnd < 0 ? -$printedEnd : $printedEnd;
+
+	taxes = $lines.subList(1, $lines.elementIndex($endLine))
+		.filter(line -> !$startsWithOne($line, $infoLabels) && !$amountLine.regexSearch($line).isEmpty())
+		.map(line -> {
+			hit = $amountLine.regexSearch($line);
+			{
+				"label": $hit.regexGroup(1).firstElement(),
+				"currency": $hit.regexGroup(2).firstElement(),
+				"amount": $hit.regexGroup(3).firstElement().bankDecimal()
+			}
+		})
+		.filter(tax -> $tax["amount"] != 0);
+	sum = $taxes.isEmpty() ? 0 : $taxes.map(tax -> $tax["amount"]).sum();
+	// Printed with their sign or without: paid, if the end amount is debited.
+	paid = tax -> ($sum < 0 ? -$tax["amount"] : $tax["amount"]) * ($debit ? 1 : -1);
+	unknown = $taxes.filter(tax -> !$startsWithOne($tax["label"], $taxLabels)).map(tax -> $tax["label"]);
+	foreign = concat([$currency], $taxes.map(tax -> $tax["currency"])).filter(used -> $used != "EUR");
+
+	// "Vorabpauschale gem. § 18 InvStG 549,71 EUR" on the next page, or "... EUR 0,00" in the main block.
+	allLines = $doc.bankPages().map(current -> $current.bankRegion().bankText().bankLines()).flatten();
+	lumpSums = regex("(?m)^Vorabpauschale gem\\..*?\\s(?:EUR\\s+([0-9.]+,[0-9]+)|([0-9.]+,[0-9]+)\\s+EUR)$").regexSearch($allLines.join("\n"));
+	lumpSumTexts = concat($lumpSums.regexGroup(1), $lumpSums.regexGroup(2)).filter(found -> $found != null && $found != "");
+	lumpSum = $lumpSumTexts.isEmpty() ? null : $lumpSumTexts.firstElement().bankDecimal();
+	comparable = $lumpSum != null && $quantity != null && $perUnit != null && $perUnit["unit"] == "EUR";
+
+	{
+		"kind": "AdvanceTax",
+		"bank": "ING",
+		"account": {"depot": $depot},
+		"subject": $securityName,
+		"date": $date,
+		"fields": {
+			"documentDate": $date,
+			"title": $titleText,
+			"isin": $security["isin"],
+			"wkn": $security["wkn"],
+			"securityName": $securityName,
+			"quantity": $quantity == null ? null : $quantity["amount"],
+			"quantityUnit": $quantity == null ? null : $quantity["unit"],
+			"lumpSumPerUnit": $perUnit == null ? null : $perUnit["amount"],
+			"lumpSum": $lumpSum,
+			"exDate": $exDateText == null ? null : $exDateText.bankDate(),
+			"paymentDate": $payDate,
+			"netTotal": $netAmount,
+			"netDirection": $debit ? "Lasten" : "Gunsten",
+			"settlementIban": $iban,
+			"valueDate": $valueDate,
+			"depotId": $depot,
+			"depotHolders": bankRequire($fieldOf($header, ["Depotinhaber:", "Depotinhaber"]), "the holders of the depot").bankLines(),
+			"taxes": $taxes
+		},
+		"transactions": $taxes.isEmpty() && $netAmount == 0
+			? []
+			: [
+				{
+					"executedAt": bankRequire($payDate == null ? $valueDate : $payDate, "the day of the payment (label 'Zahltag')"),
+					"kind": "Tax",
+					"description": $titleText + " " + $securityName,
+					"postings": concat(
+						$taxes.map(tax -> {
+							"account": {"category": "tax", "label": $tax["label"]},
+							"amount": $paid($tax),
+							"value": $paid($tax),
+							"memo": $titleText + ": " + $tax["label"],
+							"instrument": $instrument
+						}),
+						[{
+							"account": {"iban": $iban},
+							"amount": $debit ? -$netAmount : $netAmount,
+							"value": $debit ? -$netAmount : $netAmount,
+							"valueDate": $valueDate
+						}]
+					)
+				}
+			],
+		"checks": [
+			bankCheck("amounts in EUR", $foreign.isEmpty(), $foreign.isEmpty() ? "all amounts in EUR" : "an amount in " + $foreign.firstElement()),
+			bankCheck("taxes are known", $unknown.isEmpty(), $unknown.isEmpty() ? "all lines are taxes" : "unknown: " + $unknown.join(", ")),
+			$comparable
+				? bankCheckNear(
+					"quantity * lump sum per unit = lump sum",
+					"quantity * lump sum per unit", round($quantity["amount"] * $perUnit["amount"], 2),
+					"lump sum", $lumpSum,
+					0.02)
+				: bankCheck(
+					"quantity * lump sum per unit = lump sum",
+					true,
+					"not compared: the document does not print all of them"),
+			bankCheckNear(
+				"taxes = end amount",
+				"taxes", round($sum < 0 ? -$sum : $sum, 2),
+				"end amount", $netAmount,
+				0.001)
+		]
+	}
+}

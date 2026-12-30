@@ -33,7 +33,7 @@ public class ArtificialSettlementLayout {
 
 	private boolean _footer = true;
 
-	private boolean _marginCode;
+	private boolean _raisedValues;
 
 	private String _depotLabel = "Direkt-Depot Nr.";
 
@@ -146,9 +146,9 @@ public class ArtificialSettlementLayout {
 		return this;
 	}
 
-	/** A code of the print shop runs down the left margin, so that some of its characters stand beside the lines. */
-	public ArtificialSettlementLayout marginCode() {
-		_marginCode = true;
+	/** The bank prints a value, or the label of an amount, slightly above the rest of its line. */
+	public ArtificialSettlementLayout raisedValues() {
+		_raisedValues = true;
 		return this;
 	}
 
@@ -192,17 +192,12 @@ public class ArtificialSettlementLayout {
 				pdf.text(66.6f, y, row.label());
 			}
 			if (row.value() != null && !row.value().isEmpty()) {
-				pdf.text(236.7f, y, row.value());
+				pdf.text(236.7f, _raisedValues ? y - 1f : y, row.value());
 			}
 			if (row.number() != null) {
 				pdf.right(401f, y, row.number());
 			}
 			y += 12f;
-		}
-		if (_marginCode) {
-			for (int n = 0; n < 60; n++) {
-				pdf.text(20f, 280f + 6f * n, String.valueOf(n % 10));
-			}
 		}
 		y += 4.5f;
 		for (String note : _notes) {

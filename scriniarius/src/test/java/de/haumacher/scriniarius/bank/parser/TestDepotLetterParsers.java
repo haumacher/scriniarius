@@ -17,6 +17,7 @@ import test.com.top_logic.basic.BasicTestCase;
 
 import de.haumacher.scriniarius.bank.parser.DocumentParseException.Reason;
 import de.haumacher.scriniarius.bank.parser.result.AccountRef;
+import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 import de.haumacher.scriniarius.bank.parser.result.ProposedPosting;
 import de.haumacher.scriniarius.bank.parser.result.ProposedSnapshotPosition;
@@ -37,6 +38,13 @@ public class TestDepotLetterParsers extends BasicTestCase {
 	private static final String MOVEMENT = "ING:Bestandsveraenderung";
 
 	private static final String ORDER = "ING:Orderstreichung";
+
+	private static final String ACCEPTED = "ING:Auftragsbestaetigung";
+
+	private static final String ADVANCE_TAX = "ING:Vorabpauschale";
+
+	private static final String[] TAX_CHECKS = { "amounts in EUR", "taxes are known", "quantity * lump sum per unit = lump sum",
+		"taxes = end amount" };
 
 	private static final String COSTS = "ING:Kostenaufstellung";
 
@@ -117,6 +125,79 @@ public class TestDepotLetterParsers extends BasicTestCase {
 		assertNumber("7.5", result.fields().get("limit"));
 
 		assertFailed(parse(ORDER, orderLetter("Ihre Order vom 16.02.2031 wurde teilweise ausgeführt.")), "order was deleted");
+	}
+
+	/** An order that was accepted is no trade yet: nothing is booked. */
+	public void testOrderAccepted() throws DocumentParseException {
+		String sentence = "Ihren Auftrag vom 16.02.2031 haben wir wie folgt vorgemerkt:";
+		ParseResult result = parse(ACCEPTED, orderAccepted("Verkauf", sentence, "7,50 EUR", true));
+		assertPassed(result, "order was accepted", "ISIN check digit");
+		assertEquals(DocumentKind.ORDER_CONFIRMATION, result.kind());
+		assertTrue(result.transactions().isEmpty() && result.snapshots().isEmpty());
+		assertEquals(new AccountRef.Depot(DEPOT), result.account());
+		assertEquals("Order Anlage - Verkauf", result.fields().get("title"));
+		assertEquals("0777888999", result.fields().get("orderNumber"));
+		assertEquals(LocalDate.of(2031, 2, 16), result.fields().get("orderedAt"));
+		assertEquals(LocalDate.of(2031, 3, 5), result.fields().get("acceptedAt"));
+		assertEquals(LocalDate.of(2031, 3, 31), result.fields().get("validUntil"));
+		assertEquals("Artificial Tech Fund Inhaber-Anteile", result.subject());
+		assertNumber("60", result.fields().get("quantity"));
+		assertNumber("7.5", result.fields().get("limit"));
+
+		// The subscription of a new share.
+		result = parse(ACCEPTED, orderAccepted("Kauf Zeichnung", sentence, "80,00 USD", false));
+		assertEquals(List.of(), result.failedChecks());
+		assertEquals("USD", result.fields().get("limitCurrency"));
+		assertNull(result.fields().get("validUntil"));
+		assertNull(result.fields().get("tradingVenue"));
+
+		assertFailed(parse(ACCEPTED, orderAccepted("Kauf", "Ihre Order vom 16.02.2031 wurde abgelehnt.", "7,50 EUR", true)),
+			"order was accepted");
+	}
+
+	/** The taxes on a fund that pays out nothing: they are booked, and the sum they are calculated from is not. */
+	public void testAdvanceTax() throws DocumentParseException {
+		ParseResult result = parse(ADVANCE_TAX, advanceTax("300,00", "- 58,44"));
+		assertPassed(result, TAX_CHECKS);
+		assertEquals(DocumentKind.ADVANCE_TAX, result.kind());
+		assertEquals(new AccountRef.Depot(DEPOT), result.account());
+		assertEquals("Artificial Tech Fund Inhaber-Anteile", result.subject());
+		assertNumber("300", result.fields().get("lumpSum"));
+		assertNumber("1.5", result.fields().get("lumpSumPerUnit"));
+		assertEquals(1, result.transactions().size());
+		ProposedTransaction tx = result.transactions().get(0);
+		assertTrue(tx.postings().toString(), tx.balanced());
+		assertEquals("Tax", tx.kind());
+		assertEquals(LocalDate.of(2031, 1, 2), tx.executedAt());
+		assertEquals(7, tx.postings().size());
+		for (ProposedPosting tax : tx.postings().subList(0, 6)) {
+			assertEquals("tax", ((AccountRef.Category) tax.account()).category());
+			assertEquals(new ProposedPosting.Security(ISIN, "TEST01", "Artificial Tech Fund Inhaber-Anteile"), tax.instrument());
+		}
+		assertNumber("25.74", tx.postings().get(0).value());
+		assertEquals("KapSt anteilig 50,00 % 24,51 %", ((AccountRef.Category) tx.postings().get(0).account()).label());
+		assertEquals(new AccountRef.Iban("DE43123456789012345678"), tx.postings().get(6).account());
+		assertNumber("-58.44", tx.postings().get(6).value());
+		assertEquals(LocalDate.of(2031, 1, 3), tx.postings().get(6).valueDate());
+
+		// A debited amount without its minus is the same.
+		assertEquals(result.transactions(), parse(ADVANCE_TAX, advanceTax("300,00", "58,44")).transactions());
+	}
+
+	/** Nothing to be paid is nothing to be booked. */
+	public void testAdvanceTaxOfNothing() throws DocumentParseException {
+		for (boolean isAllowance : new boolean[] { true, false }) {
+			ParseResult result = parse(ADVANCE_TAX, advanceTaxOfNothing(isAllowance));
+			assertPassed(result, TAX_CHECKS);
+			assertTrue(result.transactions().isEmpty() && result.snapshots().isEmpty());
+			assertNumber("0", result.fields().get("netTotal"));
+			assertNumber("200", result.fields().get("quantity"));
+		}
+	}
+
+	public void testAdvanceTaxFailsSafely() throws DocumentParseException {
+		assertFailed(parse(ADVANCE_TAX, advanceTax("300,00", "- 68,44")), "taxes = end amount");
+		assertFailed(parse(ADVANCE_TAX, advanceTax("310,00", "- 58,44")), "quantity * lump sum per unit = lump sum");
 	}
 
 	public void testCostReport() throws DocumentParseException {
@@ -261,6 +342,8 @@ public class TestDepotLetterParsers extends BasicTestCase {
 		Map<String, byte[]> documents = new LinkedHashMap<>();
 		documents.put(MOVEMENT, transferIn("1", "5 Stück", "05.03.2031"));
 		documents.put(ORDER, orderLetter("Ihre Order vom 16.02.2031 wurde gelöscht."));
+		documents.put(ACCEPTED, orderAccepted("Kauf", "Ihren Auftrag vom 16.02.2031 haben wir wie folgt vorgemerkt:", "7,50 EUR", true));
+		documents.put(ADVANCE_TAX, advanceTax("300,00", "- 58,44"));
 		documents.put(COSTS, costReport("30,00 EUR"));
 		documents.put(FEES, accountFees(ValueParsers.germanIban("50010517", "2233445566"), "17,88 EUR"));
 		documents.put(VALUATION, valuation("1.000,00", WITH_COST));

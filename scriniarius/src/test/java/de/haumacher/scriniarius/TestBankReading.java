@@ -175,6 +175,9 @@ public class TestBankReading extends BasicTestCase {
 			"ING/Orderstreichung", ArtificialDepotLetters.orderLetter("Ihre Order vom 16.02.2031 wurde gelöscht."),
 			"ING/Umsatzanzeige", ArtificialAccountCsv.EXPORT.toBytes(),
 			"ING/Wertpapierabrechnung", ArtificialBuySettlement.SINGLE_ORDER.toPdf()));
+		files.put("ING/Auftragsbestaetigung",
+			ArtificialDepotLetters.orderAccepted("Kauf", "Ihren Auftrag vom 16.02.2031 haben wir wie folgt vorgemerkt:", "7,50 EUR", true));
+		files.put("ING/Vorabpauschale", ArtificialDepotLetters.advanceTax("300,00", "- 58,44"));
 		files.put("ING/Entgeltaufstellung", ArtificialDepotLetters.accountFees(IBAN, "17,88 EUR"));
 		files.put("PayPal/Aktivitaeten", ArtificialPayPalCsv.EXPORT.toBytes());
 		Path directory = Path.of("src/main/webapp/WEB-INF/parsers");

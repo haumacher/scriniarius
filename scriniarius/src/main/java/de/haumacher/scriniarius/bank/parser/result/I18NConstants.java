@@ -73,6 +73,12 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey INTEREST;
 
 	/**
+	 * @en Advance tax of a fund
+	 * @de Vorabpauschale
+	 */
+	public static ResKey ADVANCE_TAX;
+
+	/**
 	 * @en Change of holdings
 	 * @de Bestandsveränderung
 	 */
@@ -83,6 +89,12 @@ public class I18NConstants extends I18NConstantsBase {
 	 * @de Kosteninformation
 	 */
 	public static ResKey COST_REPORT;
+
+	/**
+	 * @en Order confirmation
+	 * @de Auftragsbestätigung
+	 */
+	public static ResKey ORDER_CONFIRMATION;
 
 	/**
 	 * @en Cancelled order
