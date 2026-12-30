@@ -111,6 +111,36 @@ public class TestWebDavServlet extends BasicTestCase {
 	}
 
 	/**
+	 * Storing a file asks for the names in its folder once. Asked several times per request, a large upload got slower with every file
+	 * that was in the inbox already.
+	 */
+	public void testStoringListsFolderOnce() throws Exception {
+		FilingFixture.change(FilingFixture.root(), "{ `scriniarius#ROOT`.set(`scriniarius:Archive#readingHalted`, true); null; }");
+		try {
+			for (int n = 1; n <= 3; n++) {
+				assertEquals(201, send(_writeToken, "PUT", INBOX + "/file" + n + ".txt", Map.of(), "Content " + n)._status);
+			}
+			withConfig("node-name", ExprFormat.INSTANCE.getValue("node-name",
+				"node -> { name = scriniariusFileName($node); log(\"Asked for \" + $name); $name; }"), () -> {
+					CollectingLogListener asked = new CollectingLogListener(Set.of(Level.INFO), true);
+					try {
+						assertEquals(201, send(_writeToken, "PUT", INBOX + "/file4.txt", Map.of(), "Content 4")._status);
+					} finally {
+						asked.deactivate();
+					}
+					String mark = "Asked for ";
+					assertEquals(List.of("file1", "file2", "file3"), asked.getLogEntries().stream().map(LogEntry::getMessage)
+						.filter(message -> message.contains(mark)).map(message -> message.substring(message.indexOf(mark) + mark.length()))
+						.sorted().toList());
+				});
+			assertListed(INBOX, "file4.txt");
+		} finally {
+			HistoryUtils.updateSessionRevision();
+			FilingFixture.change(FilingFixture.root(), "{ `scriniarius#ROOT`.set(`scriniarius:Archive#readingHalted`, null); null; }");
+		}
+	}
+
+	/**
 	 * A statement of a bank that comes this way is read by its parser. Once it is booked, a file manager cannot delete it, since it
 	 * cannot ask what is to become of the payments.
 	 */
