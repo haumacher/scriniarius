@@ -396,7 +396,7 @@ public class TestBankDocuments extends BasicTestCase {
 	}
 
 	public void testSignatures() throws IOException {
-		assertEquals(11, ParserScripts.documentTypes().size());
+		assertEquals(12, ParserScripts.documentTypes().size());
 		for (String type : ParserScripts.documentTypes()) {
 			assertNotNull(type, ParserScripts.INSTANCE.signature(type));
 		}
