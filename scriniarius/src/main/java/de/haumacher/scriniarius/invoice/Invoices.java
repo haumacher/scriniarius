@@ -10,6 +10,8 @@ import java.util.Locale;
 import com.top_logic.ai.core.pdf.PdfDocuments;
 import com.top_logic.basic.io.binary.BinaryData;
 
+import de.haumacher.scriniarius.xml.XmlElement;
+
 /**
  * Tells which files are electronic invoices, and reads them.
  */
@@ -37,7 +39,7 @@ public final class Invoices {
 		}
 		try (InputStream in = file.getStream()) {
 			// Most files need not be read as a whole.
-			if (!InvoiceXml.beginsLikeXml(in.readNBytes(InvoiceXml.HEAD))) {
+			if (!XmlElement.beginsLikeXml(in.readNBytes(XmlElement.HEAD))) {
 				return false;
 			}
 		}

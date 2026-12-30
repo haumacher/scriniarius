@@ -20,6 +20,7 @@ import de.haumacher.scriniarius.invoice.Invoice.Reference;
 import de.haumacher.scriniarius.invoice.Invoice.ReferenceKind;
 import de.haumacher.scriniarius.invoice.Invoice.Tax;
 import de.haumacher.scriniarius.invoice.Invoice.Totals;
+import de.haumacher.scriniarius.xml.XmlElement;
 
 /**
  * Reads an invoice or a credit note in the format UBL.
@@ -39,11 +40,11 @@ final class UblReader {
 		// No instances.
 	}
 
-	static Invoice read(InvoiceXml root) {
+	static Invoice read(XmlElement root) {
 		String type = root.text("InvoiceTypeCode|CreditNoteTypeCode");
 		String currency = root.text("DocumentCurrencyCode");
-		InvoiceXml seller = root.at("AccountingSupplierParty/Party");
-		InvoiceXml payee = root.at("PayeeParty");
+		XmlElement seller = root.at("AccountingSupplierParty/Party");
+		XmlElement payee = root.at("PayeeParty");
 		return new Invoice(
 			root.at("CreditNoteLine").exists() || root.at("CreditNoteTypeCode").exists() || Invoice.isCreditNote(type),
 			Invoice.isSelfBilled(type),
@@ -68,7 +69,7 @@ final class UblReader {
 				.filter(attached -> !INVOICED_OBJECT.equals(attached.text("DocumentTypeCode"))).map(UblReader::attachment).toList());
 	}
 
-	private static List<Reference> references(InvoiceXml root) {
+	private static List<Reference> references(XmlElement root) {
 		return Stream.of(
 			references(ReferenceKind.ORDER, root.all("OrderReference"), "ID"),
 			references(ReferenceKind.SALES_ORDER, root.all("OrderReference"), "SalesOrderID"),
@@ -79,27 +80,27 @@ final class UblReader {
 			.flatMap(List::stream).toList();
 	}
 
-	private static List<Reference> references(ReferenceKind kind, List<InvoiceXml> documents, String number) {
+	private static List<Reference> references(ReferenceKind kind, List<XmlElement> documents, String number) {
 		return documents.stream()
 			.filter(document -> document.text(number) != null)
 			.map(document -> new Reference(kind, document.text(number), Values.xmlDate(document.text("IssueDate"))))
 			.toList();
 	}
 
-	private static Party party(InvoiceXml party) {
+	private static Party party(XmlElement party) {
 		if (!party.exists()) {
 			return null;
 		}
-		InvoiceXml address = party.at("PostalAddress");
-		InvoiceXml legal = party.at("PartyLegalEntity");
-		InvoiceXml contact = party.at("Contact");
+		XmlElement address = party.at("PostalAddress");
+		XmlElement legal = party.at("PartyLegalEntity");
+		XmlElement contact = party.at("Contact");
 		String name = legal.text("RegistrationName");
 		String tradingName = party.text("PartyName/Name");
 		return new Party(
 			name == null ? tradingName : name,
 			name == null ? null : tradingName,
 			party.all("PartyIdentification/ID").stream().filter(id -> id.attribute("schemeID") == null)
-				.map(InvoiceXml::text).filter(id -> id != null).findFirst().orElse(null),
+				.map(XmlElement::text).filter(id -> id != null).findFirst().orElse(null),
 			address.exists() ? new Address(
 				Stream.of("StreetName", "AdditionalStreetName", "AddressLine/Line").flatMap(line -> address.texts(line).stream()).toList(),
 				address.text("PostalZone"), address.text("CityName"), address.text("CountrySubentity"),
@@ -113,15 +114,15 @@ final class UblReader {
 			contact.text("ElectronicMail"));
 	}
 
-	private static String taxNumber(InvoiceXml party, boolean vat) {
+	private static String taxNumber(XmlElement party, boolean vat) {
 		return party.all("PartyTaxScheme").stream()
 			.filter(scheme -> "VAT".equals(scheme.text("TaxScheme/ID")) == vat)
 			.map(scheme -> scheme.text("CompanyID")).filter(number -> number != null).findFirst().orElse(null);
 	}
 
-	private static Line line(InvoiceXml line) {
-		InvoiceXml item = line.at("Item");
-		InvoiceXml quantity = line.at("InvoicedQuantity|CreditedQuantity");
+	private static Line line(XmlElement line) {
+		XmlElement item = line.at("Item");
+		XmlElement quantity = line.at("InvoicedQuantity|CreditedQuantity");
 		List<String> notes = line.texts("Note");
 		return new Line(
 			line.text("ID"),
@@ -138,7 +139,7 @@ final class UblReader {
 			Values.decimal(line.text("LineExtensionAmount")));
 	}
 
-	private static Allowance allowance(InvoiceXml allowance) {
+	private static Allowance allowance(XmlElement allowance) {
 		return new Allowance(
 			"true".equals(allowance.text("ChargeIndicator")),
 			allowance.text("AllowanceChargeReason"),
@@ -147,13 +148,13 @@ final class UblReader {
 	}
 
 	/** The tax can be stated in the currency of the tax office as well. */
-	private static InvoiceXml taxTotal(InvoiceXml root, String currency) {
-		List<InvoiceXml> all = root.all("TaxTotal");
+	private static XmlElement taxTotal(XmlElement root, String currency) {
+		List<XmlElement> all = root.all("TaxTotal");
 		return all.stream().filter(total -> CiiReader.inCurrency(total.all("TaxAmount"), currency) != null).findFirst()
 			.orElse(root.at("TaxTotal"));
 	}
 
-	private static Tax tax(InvoiceXml tax) {
+	private static Tax tax(XmlElement tax) {
 		return new Tax(
 			tax.text("TaxCategory/ID"),
 			Values.decimal(tax.text("TaxCategory/Percent")),
@@ -162,8 +163,8 @@ final class UblReader {
 			tax.text("TaxCategory/TaxExemptionReason"));
 	}
 
-	private static Totals totals(InvoiceXml root, String currency) {
-		InvoiceXml totals = root.at("LegalMonetaryTotal");
+	private static Totals totals(XmlElement root, String currency) {
+		XmlElement totals = root.at("LegalMonetaryTotal");
 		return new Totals(
 			Values.decimal(totals.text("LineExtensionAmount")),
 			Values.decimal(totals.text("AllowanceTotalAmount")),
@@ -176,7 +177,7 @@ final class UblReader {
 			Values.decimal(totals.text("PayableAmount")));
 	}
 
-	private static Payment payment(InvoiceXml root, InvoiceXml seller, InvoiceXml payee) {
+	private static Payment payment(XmlElement root, XmlElement seller, XmlElement payee) {
 		// An invoice states it at its beginning, a credit note with the way to pay.
 		List<LocalDate> dates = Stream.of("DueDate", "PaymentMeans/PaymentDueDate", "PaymentTerms/PaymentDueDate")
 			.flatMap(path -> root.texts(path).stream()).map(Values::xmlDate).toList();
@@ -186,12 +187,12 @@ final class UblReader {
 			terms,
 			root.text("PaymentMeans/PaymentID"),
 			Stream.of(seller, payee).flatMap(party -> party.all("PartyIdentification/ID").stream())
-				.filter(id -> SEPA.equals(id.attribute("schemeID"))).map(InvoiceXml::text).filter(id -> id != null)
+				.filter(id -> SEPA.equals(id.attribute("schemeID"))).map(XmlElement::text).filter(id -> id != null)
 				.findFirst().orElse(null),
 			root.all("PaymentMeans").stream().map(UblReader::means).toList());
 	}
 
-	private static Means means(InvoiceXml means) {
+	private static Means means(XmlElement means) {
 		return new Means(
 			means.text("PaymentMeansCode"),
 			means.at("PaymentMeansCode").attribute("name"),
@@ -203,13 +204,13 @@ final class UblReader {
 			means.text("PaymentMandate/PayerFinancialAccount/ID"));
 	}
 
-	private static Attachment attachment(InvoiceXml document) {
+	private static Attachment attachment(XmlElement document) {
 		String name = document.at("Attachment/EmbeddedDocumentBinaryObject").attribute("filename");
 		return new Attachment(name == null ? document.text("ID") : name, document.text("DocumentDescription"),
 			document.text("Attachment/ExternalReference/URI"));
 	}
 
-	private static Period period(InvoiceXml period) {
+	private static Period period(XmlElement period) {
 		return Values.period(Values.xmlDate(period.text("StartDate")), Values.xmlDate(period.text("EndDate")));
 	}
 

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.052.001.08">
+<BkToCstmrAcctRpt><GrpHdr><MsgId>M1</MsgId><CreDtTm>2025-02-01T08:30:00</CreDtTm></GrpHdr>
+<Rpt><Id>1</Id><CreDtTm>2025-02-01T08:30:00</CreDtTm>
+<Acct><Id><IBAN>DE17999000020000000200</IBAN></Id><Ccy>EUR</Ccy><Ownr><Nm>Anna und Jonas Muster</Nm></Ownr><Svcr><FinInstnId><BICFI>TESTDE00XXX</BICFI></FinInstnId></Svcr></Acct>
+<Bal><Tp><CdOrPrtry><Cd>PRCD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">2884.25</Amt><CdtDbtInd>CRDT</CdtDbtInd><Dt><Dt>2024-12-31</Dt></Dt></Bal>
+<Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">3973.31</Amt><CdtDbtInd>CRDT</CdtDbtInd><Dt><Dt>2025-01-31</Dt></Dt></Bal>
+<Ntry><Amt Ccy="EUR">2500.00</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2025-01-30</Dt></BookgDt><ValDt><Dt>2025-01-30</Dt></ValDt><AcctSvcrRef>NONREF</AcctSvcrRef><BkTxCd><Prtry><Cd>NMSC+000</Cd><Issr>DK</Issr></Prtry></BkTxCd>
+<NtryDtls><TxDtls><Refs><EndToEndId>NOTPROVIDED</EndToEndId></Refs><Amt Ccy="EUR">2500.00</Amt><CdtDbtInd>CRDT</CdtDbtInd>
+<RltdPties><Dbtr><Pty><Nm>Muster AG</Nm></Pty></Dbtr><Cdtr><Pty><Nm>Anna und Jonas Muster</Nm></Pty></Cdtr></RltdPties><RmtInf><Ustrd>Gehalt Januar 2025</Ustrd></RmtInf></TxDtls></NtryDtls><AddtlNtryInf>Gehalt/Rente</AddtlNtryInf></Ntry>
+<Ntry><Amt Ccy="EUR">71.15</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2025-01-24</Dt></BookgDt><ValDt><Dt>2025-01-24</Dt></ValDt><AcctSvcrRef>NONREF</AcctSvcrRef><BkTxCd><Prtry><Cd>NMSC+000</Cd><Issr>DK</Issr></Prtry></BkTxCd>
+<NtryDtls><TxDtls><Refs><EndToEndId>NOTPROVIDED</EndToEndId></Refs><Amt Ccy="EUR">71.15</Amt><CdtDbtInd>DBIT</CdtDbtInd>
+<RltdPties><Dbtr><Pty><Nm>Anna und Jonas Muster</Nm></Pty></Dbtr><Cdtr><Pty><Nm>Supermarkt Musterkorb</Nm></Pty></Cdtr></RltdPties><RmtInf><Ustrd>Einkauf mit Karte</Ustrd></RmtInf></TxDtls></NtryDtls><AddtlNtryInf>Lastschrift</AddtlNtryInf></Ntry>
+<Ntry><Amt Ccy="EUR">55.00</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2025-01-15</Dt></BookgDt><ValDt><Dt>2025-01-15</Dt></ValDt><AcctSvcrRef>NONREF</AcctSvcrRef><BkTxCd><Prtry><Cd>NMSC+000</Cd><Issr>DK</Issr></Prtry></BkTxCd>
+<NtryDtls><TxDtls><Refs><EndToEndId>NOTPROVIDED</EndToEndId></Refs><Amt Ccy="EUR">55.00</Amt><CdtDbtInd>DBIT</CdtDbtInd>
+<RltdPties><Dbtr><Pty><Nm>Anna und Jonas Muster</Nm></Pty></Dbtr><Cdtr><Pty><Nm>Garagenhof Musterring</Nm></Pty></Cdtr></RltdPties><RmtInf><Ustrd>Miete Stellplatz 12, Januar 2025</Ustrd></RmtInf></TxDtls></NtryDtls><AddtlNtryInf>Dauerauftrag</AddtlNtryInf></Ntry>
+<Ntry><Amt Ccy="EUR">185.00</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2025-01-10</Dt></BookgDt><ValDt><Dt>2025-01-10</Dt></ValDt><AcctSvcrRef>NONREF</AcctSvcrRef><BkTxCd><Prtry><Cd>NMSC+000</Cd><Issr>DK</Issr></Prtry></BkTxCd>
+<NtryDtls><TxDtls><Refs><EndToEndId>NOTPROVIDED</EndToEndId></Refs><Amt Ccy="EUR">185.00</Amt><CdtDbtInd>DBIT</CdtDbtInd>
+<RltdPties><Dbtr><Pty><Nm>Anna und Jonas Muster</Nm></Pty></Dbtr><Cdtr><Pty><Nm>Musterschutz Versicherung AG</Nm></Pty></Cdtr></RltdPties><RmtInf><Ustrd>Verträge WG 204, ZZ 333, PH 118</Ustrd></RmtInf></TxDtls></NtryDtls><AddtlNtryInf>Lastschrift</AddtlNtryInf></Ntry>
+<Ntry><Amt Ccy="EUR">39.99</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2025-01-08</Dt></BookgDt><ValDt><Dt>2025-01-08</Dt></ValDt><AcctSvcrRef>NONREF</AcctSvcrRef><BkTxCd><Prtry><Cd>NMSC+000</Cd><Issr>DK</Issr></Prtry></BkTxCd>
+<NtryDtls><TxDtls><Refs><EndToEndId>NOTPROVIDED</EndToEndId></Refs><Amt Ccy="EUR">39.99</Amt><CdtDbtInd>DBIT</CdtDbtInd>
+<RltdPties><Dbtr><Pty><Nm>Anna und Jonas Muster</Nm></Pty></Dbtr><Cdtr><Pty><Nm>Versandhaus Musterpaket</Nm></Pty></Cdtr></RltdPties><RmtInf><Ustrd>Bestellung 302-1187</Ustrd></RmtInf></TxDtls></NtryDtls><AddtlNtryInf>Lastschrift</AddtlNtryInf></Ntry>
+<Ntry><Amt Ccy="EUR">95.00</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2025-01-06</Dt></BookgDt><ValDt><Dt>2025-01-06</Dt></ValDt><AcctSvcrRef>NONREF</AcctSvcrRef><BkTxCd><Prtry><Cd>NMSC+000</Cd><Issr>DK</Issr></Prtry></BkTxCd>
+<NtryDtls><TxDtls><Refs><EndToEndId>NOTPROVIDED</EndToEndId></Refs><Amt Ccy="EUR">95.00</Amt><CdtDbtInd>DBIT</CdtDbtInd>
+<RltdPties><Dbtr><Pty><Nm>Anna und Jonas Muster</Nm></Pty></Dbtr><Cdtr><Pty><Nm>Stadtwerke Musterstadt</Nm></Pty></Cdtr></RltdPties><RmtInf><Ustrd>Vertrag 4711, Abschlag Strom Januar 2025</Ustrd></RmtInf></TxDtls></NtryDtls><AddtlNtryInf>Lastschrift</AddtlNtryInf></Ntry>
+<Ntry><Amt Ccy="EUR">64.80</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2025-01-03</Dt></BookgDt><ValDt><Dt>2025-01-03</Dt></ValDt><AcctSvcrRef>NONREF</AcctSvcrRef><BkTxCd><Prtry><Cd>NMSC+000</Cd><Issr>DK</Issr></Prtry></BkTxCd>
+<NtryDtls><TxDtls><Refs><EndToEndId>NOTPROVIDED</EndToEndId></Refs><Amt Ccy="EUR">64.80</Amt><CdtDbtInd>DBIT</CdtDbtInd>
+<RltdPties><Dbtr><Pty><Nm>Anna und Jonas Muster</Nm></Pty></Dbtr><Cdtr><Pty><Nm>Supermarkt Musterkorb</Nm></Pty></Cdtr></RltdPties><RmtInf><Ustrd>Einkauf mit Karte</Ustrd></RmtInf></TxDtls></NtryDtls><AddtlNtryInf>Lastschrift</AddtlNtryInf></Ntry>
+<Ntry><Amt Ccy="EUR">900.00</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2025-01-02</Dt></BookgDt><ValDt><Dt>2025-01-02</Dt></ValDt><AcctSvcrRef>NONREF</AcctSvcrRef><BkTxCd><Prtry><Cd>NMSC+000</Cd><Issr>DK</Issr></Prtry></BkTxCd>
+<NtryDtls><TxDtls><Refs><EndToEndId>NOTPROVIDED</EndToEndId></Refs><Amt Ccy="EUR">900.00</Amt><CdtDbtInd>DBIT</CdtDbtInd>
+<RltdPties><Dbtr><Pty><Nm>Anna und Jonas Muster</Nm></Pty></Dbtr><Cdtr><Pty><Nm>Beispielbank Baufinanzierung</Nm></Pty></Cdtr></RltdPties><RmtInf><Ustrd>Darlehen 990088, Rate Januar 2025</Ustrd></RmtInf></TxDtls></NtryDtls><AddtlNtryInf>Lastschrift</AddtlNtryInf></Ntry>
+</Rpt></BkToCstmrAcctRpt></Document>

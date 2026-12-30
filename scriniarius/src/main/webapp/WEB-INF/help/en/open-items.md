@@ -118,7 +118,8 @@ A statement whose account does not exist yet is not here but in the [inbox](doc:
 ## No parser
 
 The document is a statement, a settlement of securities or a table in the format CSV, but Scriniarius does not know its form. It is filed
-like any other, only no payments are booked from it. There are two answers:
+like any other, only no payments are booked from it. If your bank offers the transactions in the [format CAMT](doc:statements#transactions-in-the-format-camt), too, you need no
+parser. Otherwise there are two answers:
 
 - *Have a parser written*: the language model writes a parser that can read this document and others of the same form. This takes several
   minutes. You can leave the page meanwhile.

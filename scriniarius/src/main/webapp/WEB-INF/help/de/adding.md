@@ -82,7 +82,7 @@ werden von dort übernommen, siehe
 - **Eine XRechnung** ist eine Datei mit der Endung `.xml`, die so niemand lesen kann. Aus ihr wird eine lesbare PDF-Datei gemacht,
   mit den Positionen, den Steuern und den Angaben zur Zahlung. Die XML-Datei bleibt unverändert erhalten, siehe
   [Die Originaldatei](doc:documents#die-originaldatei). Sie ist die Rechnung, die PDF-Datei ist nur eine Ansicht davon.
-- [Andere](#andere-dateien) XML-Dateien werden aufbewahrt, aber nicht gelesen. Ist eine elektronische Rechnung beschädigt, steht das am Dokument; bitten Sie dann den
+- Eine XML-Datei mit den [Umsätzen eines Kontos](doc:statements#umsätze-im-format-camt) wird gebucht. [Andere](#andere-dateien) XML-Dateien werden aufbewahrt, aber nicht gelesen. Ist eine elektronische Rechnung beschädigt, steht das am Dokument; bitten Sie dann den
   Absender, sie noch einmal zu schicken.
 
 ## Scannen

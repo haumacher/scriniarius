@@ -188,6 +188,12 @@ final class MusterBankDocuments implements Phase {
 		TestCase.assertEquals("[Kontoauszug Februar 2025, Kontoumsätze Januar–Februar 2025]", String.valueOf(_household.eval("""
 			p -> $p.get(`scriniarius:Payment#postings`).flatMap(x -> $x.get(`scriniarius:Posting#sources`))
 			  .map(s -> label($s.get(`scriniarius:PostingSource#document`))).sort()""", BankSamples.payment("Geldautomat Musterplatz"))));
+
+		TLObject camt = add(_household._family, null, "girokonto-umsaetze-2025-01.xml");
+		TestCase.assertEquals("Kontoumsätze Januar 2025", title(camt));
+		TestCase.assertEquals(BANK, _household.dossiers(camt));
+		assertAccount(OPENING_JANUARY + JANUARY_LINES + FEBRUARY_BEGIN + FEBRUARY_END + MARCH_LINES);
+		assertItems("payment: 26");
 	}
 
 	private void olderStatement() throws Exception {

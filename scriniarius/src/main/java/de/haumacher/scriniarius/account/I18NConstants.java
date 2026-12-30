@@ -154,6 +154,30 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey CHECK_READABLE;
 
 	/**
+	 * @en The file is damaged, too large, or contains something else than transactions.
+	 * @de Die Datei ist beschädigt, zu groß oder enthält noch etwas anderes als Umsätze.
+	 */
+	public static ResKey CHECK_FILE;
+
+	/**
+	 * @en The file has transactions of several accounts. Export each account by itself.
+	 * @de Die Datei enthält Umsätze mehrerer Konten. Exportieren Sie jedes Konto für sich.
+	 */
+	public static ResKey CHECK_ONE_ACCOUNT;
+
+	/**
+	 * @en A line has no readable amount or no date.
+	 * @de Eine Zeile hat keinen lesbaren Betrag oder kein Datum.
+	 */
+	public static ResKey CHECK_LINES;
+
+	/**
+	 * @en The same line is in several parts of the file, and without balances nobody can say whether it was paid twice.
+	 * @de Dieselbe Zeile steht in mehreren Teilen der Datei, und ohne Salden lässt sich nicht sagen, ob sie doppelt gezahlt wurde.
+	 */
+	public static ResKey CHECK_REPEATED;
+
+	/**
 	 * @en The number of an account or a security is not valid: its check digits do not fit.
 	 * @de Die Nummer eines Kontos oder Wertpapiers ist ungültig: Die Prüfziffern passen nicht.
 	 */
@@ -494,6 +518,30 @@ public class I18NConstants extends I18NConstantsBase {
 	 * @de Die Beträge aller Zeilen sind lesbar
 	 */
 	public static ResKey PASSED_READABLE;
+
+	/**
+	 * @en All parts of the file can be read
+	 * @de Alle Teile der Datei sind lesbar
+	 */
+	public static ResKey PASSED_FILE;
+
+	/**
+	 * @en All transactions are of the same account
+	 * @de Alle Umsätze gehören zum selben Konto
+	 */
+	public static ResKey PASSED_ONE_ACCOUNT;
+
+	/**
+	 * @en Each line has an amount and a date
+	 * @de Jede Zeile hat einen Betrag und ein Datum
+	 */
+	public static ResKey PASSED_LINES;
+
+	/**
+	 * @en No line is in several parts of the file
+	 * @de Keine Zeile steht in mehreren Teilen der Datei
+	 */
+	public static ResKey PASSED_REPEATED;
 
 	/**
 	 * @en The check digits of the numbers of accounts and securities are right
