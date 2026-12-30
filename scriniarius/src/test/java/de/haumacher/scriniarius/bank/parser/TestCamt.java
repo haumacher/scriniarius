@@ -8,9 +8,11 @@ import static de.haumacher.scriniarius.bank.parser.ArtificialCamt.*;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.TimeZone;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
@@ -219,6 +221,21 @@ public class TestCamt extends TestCase {
 			read(message.withPeriod("2031-01-01T00:00:00", "2031-02-28T23:59:59")).period());
 		assertEquals("Nothing was booked.", period("2031-01-01", "2031-01-31", true),
 			read(message.with().withPeriod("2031-01-01T00:00:00", "2031-01-31T23:59:59")).period());
+	}
+
+	/** The days are those of the bank, wherever the server is. */
+	public void testTimeZoneOfServer() {
+		TimeZone before = TimeZone.getDefault();
+		try {
+			for (String zone : List.of("UTC", "Europe/Berlin", "Asia/Tokyo", "America/New_York")) {
+				TimeZone.setDefault(TimeZone.getTimeZone(zone));
+				ParseResult result = read(message("052", 8, "2031-01-31T23:45:00+01:00").with(PAY).withPeriod("2031-01-01T00:00:00+01:00", "2031-01-31T23:59:59+01:00"));
+				assertEquals(zone, period("2031-01-01", "2031-01-31", true), result.period());
+				assertEquals(zone, LocalDateTime.of(2031, 1, 31, 23, 45), result.fields().get("exportedAt"));
+			}
+		} finally {
+			TimeZone.setDefault(before);
+		}
 	}
 
 	/** The statements of the days of a month, in whatever order. */
