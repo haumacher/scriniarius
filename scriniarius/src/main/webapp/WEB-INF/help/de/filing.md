@@ -22,7 +22,7 @@ Ein Sprachmodell liest jedes neue Dokument. Dem, was darin steht, entnimmt es
 Der Betrag ist, was zu zahlen ist oder gezahlt wurde. Ein Guthaben, eine Versicherungssumme oder schon abgezogene Kosten sind keiner,
 können aber unter den Werten stehen.
 
-Die Art ist eine von denen, die die Administratoren [pflegen](doc:admin/access-control/kinds), ausgewählt nach ihrer Erläuterung: eine
+Die Art ist eine von denen, die die Administratoren [pflegen](doc:admin/documents/kinds), ausgewählt nach ihrer Erläuterung: eine
 Rechnung, ein Vertrag, ein Bescheid. Passt keine, hat das Dokument keine Art. Sein Symbol ist das seiner Art.
 
 Das Datum eines Dokuments ist der Tag, an dem es ausgestellt wurde. Nennt das Dokument ihn nicht, nimmt die Ablage ein anderes Datum aus
@@ -60,7 +60,7 @@ und haben keine Zusammenfassung. Der erste Auszug eines Kontos wartet hier auf *
 ### Der Titel
 
 Die Dokumente einer Reihe heißen gleich, zum Beispiel `Rechnung Webhosting 08/2026 – Beispiel Hosting GmbH`. Wie, bestimmt das
-[Titelmuster](doc:admin/access-control/kinds#das-titelmuster) der Art: Es setzt den Titel aus Art, Gegenstand, Zeitraum und
+[Titelmuster](doc:admin/documents/kinds#das-titelmuster) der Art: Es setzt den Titel aus Art, Gegenstand, Zeitraum und
 Korrespondent zusammen. Hat die Art kein Muster, oder fehlt dem Dokument der Gegenstand, nach dem das Muster fragt, gibt das Sprachmodell den Titel.
 Ein bekannter Auszug heißt nach seiner Zeit, etwa `Kontoauszug Januar 2031`.
 

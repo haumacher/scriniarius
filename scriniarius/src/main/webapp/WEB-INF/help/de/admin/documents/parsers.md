@@ -1,6 +1,6 @@
 ---
 description: Die Seite Parser - welche Dokumente von Banken gelesen werden können, einen vom Sprachmodell geschriebenen Parser prüfen und freigeben, neu schreiben lassen, abschalten, neue Arten von Dokumenten.
-order: 24
+order: 20
 ---
 
 # Parser
@@ -8,6 +8,9 @@ order: 24
 Ein Parser liest die [Auszüge](doc:statements) einer Bank ohne das Sprachmodell. Einige gehören zur Anwendung. Weitere schreibt das Sprachmodell,
 wenn jemand [einen anfordert](doc:open-items#kein-parser). Sie werden für nichts verwendet, bis ein Administrator sie hier freigibt. Die Zahl an
 der Seite sagt, wie viele warten.
+
+Wählen Sie einen Parser aus, um sein Skript zu sehen und woran er ein Dokument erkennt. Die der Anwendung lassen sich nicht ändern. Sie kommen
+mit einer neuen Version.
 
 ## Einen Parser freigeben
 

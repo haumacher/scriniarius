@@ -126,7 +126,7 @@ nicht daraus gebucht. Es gibt zwei Antworten:
 - *Braucht keinen Parser*: Der Punkt ist erledigt. Wird das Dokument erneut gelesen oder seine Datei ersetzt, kommt er wieder.
 
 Ist der Parser geschrieben, sehen Sie, was er liest: den Zeitraum, die Salden und die Zahlungen. Vergleichen Sie das mit dem Dokument. Gebucht
-wird erst, wenn ein [Administrator](doc:admin/access-control/parsers) den Parser freigibt. Dann wird das Dokument von selbst erneut gelesen,
+wird erst, wenn ein [Administrator](doc:admin/documents/parsers) den Parser freigibt. Dann wird das Dokument von selbst erneut gelesen,
 ebenso andere derselben Form.
 
 Gibt es am Ende keinen Parser, steht am Punkt der Grund, und *Erneut versuchen* beginnt von vorn. Das Dokument braucht einen eigenen Text; ein Scan

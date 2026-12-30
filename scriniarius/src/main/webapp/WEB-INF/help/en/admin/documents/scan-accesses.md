@@ -1,6 +1,6 @@
 ---
 description: The page Scan accesses - letting a scanner send its scans by itself over SFTP, what to enter at the scanner, and deleting an access.
-order: 22
+order: 40
 ---
 
 # Scan accesses

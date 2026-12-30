@@ -3,6 +3,7 @@
  */
 package de.haumacher.scriniarius.account;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -185,11 +186,39 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 		}
 		List<TLObject> result = new ArrayList<>(Parsers.all());
 		for (String type : ParserScripts.documentTypes()) {
-			TLObject shipped = TransientObjectFactory.INSTANCE.createObject((TLClass) TLModelUtil.findType(Parsers.TYPE));
-			shipped.tUpdateByName(Parsers.DOCUMENT_TYPE, type);
-			shipped.tUpdateByName(Parsers.STATE, Parsers.state(Parsers.ACTIVE));
-			result.add(shipped);
+			result.add(shipped(type));
 		}
+		return result;
+	}
+
+	private static TLObject shipped(String type) {
+		TLObject shipped = TransientObjectFactory.INSTANCE.createObject((TLClass) TLModelUtil.findType(Parsers.TYPE));
+		shipped.tUpdateByName(Parsers.DOCUMENT_TYPE, type);
+		shipped.tUpdateByName(Parsers.STATE, Parsers.state(Parsers.ACTIVE));
+		return shipped;
+	}
+
+	/**
+	 * A parser of the application with its script and with what it knows a document by.
+	 *
+	 * @param parser
+	 *        One of <code>scriniariusParsers</code>.
+	 * @return A transient object of the type <code>scriniarius:Parser</code>. Nothing for a written parser, and for anybody
+	 *         but administrators.
+	 */
+	@Label("Parser of the application with its script")
+	@SideEffectFree
+	public static TLObject shippedParser(@Mandatory TLObject parser) throws IOException {
+		if (!Parsers.isKeeper() || !isShippedParser(parser)) {
+			return null;
+		}
+		String type = (String) parser.tValueByName(Parsers.DOCUMENT_TYPE);
+		if (!ParserScripts.documentTypes().contains(type)) {
+			return null;
+		}
+		TLObject result = shipped(type);
+		result.tUpdateByName(Parsers.SIGNATURE, ParserScripts.INSTANCE.signatureText(type));
+		result.tUpdateByName(Parsers.SCRIPT, ParserScripts.INSTANCE.script(type));
 		return result;
 	}
 

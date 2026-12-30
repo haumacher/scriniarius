@@ -121,7 +121,7 @@ sich, ob Sie nach einem [neuen Vertrag](doc:open-items#neuer-vertrag) oder der [
 
 Unter *Werte*, bei den Terminen, steht, was das Dokument außer seinem Betrag nennt, etwa den Vertragswert und den Rückkaufswert einer
 Standmitteilung. Welche Werte es gibt, hängt von seiner Art ab; die Administratoren
-[bestimmen](doc:admin/access-control/kinds#die-werte) sie. Hat das Dokument keine, fehlt die Tabelle.
+[bestimmen](doc:admin/documents/kinds#die-werte) sie. Hat das Dokument keine, fehlt die Tabelle.
 
 Fehlt ein Wert oder wurde er falsch gelesen, drücken Sie *Bearbeiten*:
 

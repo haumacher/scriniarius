@@ -1,6 +1,6 @@
 ---
 description: Die Seite Arten - die Dokumentarten, aus denen die Ablage wählt, ihre Erläuterungen, Namen, Symbole, Werte und Titelmuster, und eine Art löschen.
-order: 22
+order: 10
 ---
 
 # Arten

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!-- The kinds of documents, one list for all areas, for administrators. -->
-<view help="admin/access-control/kinds">
+<view help="admin/documents/kinds">
 	<channels>
 		<channel name="selected"/>
 		<channel name="editing"/>

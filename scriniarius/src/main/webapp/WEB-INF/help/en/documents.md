@@ -114,7 +114,7 @@ a [new contract](doc:open-items#new-contract) or a [change of one](doc:open-item
 
 *Values* below the dates lists what the document states besides its amount, such as the contract value and the surrender value of an
 insurance statement. Which values there are depends on its kind; the administrators
-[keep](doc:admin/access-control/kinds#the-values) them. The table stays away if the document has none.
+[keep](doc:admin/documents/kinds#the-values) them. The table stays away if the document has none.
 
 If a value is missing or was read wrongly, press *Edit*:
 

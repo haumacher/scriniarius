@@ -363,7 +363,7 @@ log says so, and Scriniarius runs without it.
 **The reverse proxy does not cover this port.** Tomcat's process opens it on all interfaces. Let the
 firewall admit it from the local network only.
 
-With the port open, the administration has the page *Access control › Scan accesses*. An access belongs to a
+With the port open, the administration has the page *Documents › Scan accesses*. An access belongs to a
 scanner, not to a user; an administrator sets it up there:
 
 1. *New access* asks for a name, which is the login name of the scanner (letters from A to Z, digits, `.`,
@@ -423,7 +423,7 @@ downloaded key of the server in the type it is set to.
 
 ### Mailboxes
 
-An administrator sets up mailboxes in *Administration › Access control › Mailboxes*; the help of the page describes it.
+An administrator sets up mailboxes in *Administration › Documents › Mailboxes*; the help of the page describes it.
 Nothing has to be set in `context.xml`. The server has to reach the mail server, usually at port 993.
 
 - **The passwords** are in the database, encrypted with the key `scriniarius_mail_key`. Scriniarius makes this key

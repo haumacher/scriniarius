@@ -1,6 +1,6 @@
 ---
 description: Die Seite Scan-Zugänge - einen Scanner seine Scans selbst über SFTP senden lassen, was am Scanner einzugeben ist und einen Zugang löschen.
-order: 22
+order: 40
 ---
 
 # Scan-Zugänge
