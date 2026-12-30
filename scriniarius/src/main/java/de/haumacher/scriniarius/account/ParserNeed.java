@@ -28,6 +28,8 @@ final class ParserNeed {
 	/** The names of the kinds the parsers read, as the archive is delivered with them. An administrator may rename them. */
 	private static final Set<String> KINDS = Set.of("statement", "securities settlement");
 
+	private static final Set<String> STATEMENT = Set.of("statement");
+
 	private static final String TABLE = "text/csv";
 
 	private ParserNeed() {
@@ -49,11 +51,21 @@ final class ParserNeed {
 		if (document.tValueByName(ParserRequests.PARSER_REQUEST) != null) {
 			return true;
 		}
+		return isOfKind(document, KINDS) || hasTable(document);
+	}
+
+	/** Whether the document lists what was paid to and by others: a statement by its kind, or a table. */
+	static boolean isStatement(TLObject document) {
+		return isOfKind(document, STATEMENT) || hasTable(document);
+	}
+
+	private static boolean isOfKind(TLObject document, Set<String> kinds) {
 		TLObject kind = (TLObject) document.tValueByName("kind");
-		if (kind != null && kind.tValueByName("name") instanceof ResKey name
-			&& KINDS.contains(Resources.getInstance(Locale.ENGLISH).getString(name).strip().toLowerCase(Locale.ROOT))) {
-			return true;
-		}
+		return kind != null && kind.tValueByName("name") instanceof ResKey name
+			&& kinds.contains(Resources.getInstance(Locale.ENGLISH).getString(name).strip().toLowerCase(Locale.ROOT));
+	}
+
+	private static boolean hasTable(TLObject document) {
 		return document.tValueByName("file") instanceof BinaryData file && isTable(file);
 	}
 

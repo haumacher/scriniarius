@@ -65,6 +65,8 @@ Rolle. Die *Bezeichnung* ist für Sie, etwa „Zähler“.
 - **Ein Kennzeichen genügt.** Wechseln Sie den Anbieter, ergänzen Sie die Nummer des neuen Vertrags, und die Akte läuft weiter.
 - **Die Kennzeichen der übergeordneten Akte gelten mit.** Hat „Haus“ das Kennzeichen „Mühlgasse 1“, nehmen ihre Unterakten nur
   Dokumente mit dieser Adresse.
+- **Bei Auszügen zählen nur die eigenen Nummern,** etwa die des Kontos. Die Vertrags- und Kundennummern der einzelnen Zahlungen führen
+  den Auszug nicht in andere Akten.
 - **Die unterste Akte zählt.** Ein Dokument, das zu „Haus“ und zu „Haus / Strom“ passt, kommt in „Haus / Strom“.
 - **Eine Akte ohne Kennzeichen** bekommt nur, was Sie selbst hineinlegen.
 - **Hat die Akte ein Konto,** kommen auch [passende Zahlungen](doc:accounts#zahlungen-von-selbst-zuordnen) darauf.

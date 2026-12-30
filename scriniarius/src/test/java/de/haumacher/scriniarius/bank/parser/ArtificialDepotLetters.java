@@ -134,6 +134,24 @@ public final class ArtificialDepotLetters {
 		return pdf.toPdf();
 	}
 
+	/** The yearly statement of the fees of the account with the given IBAN, for 2030. */
+	public static byte[] accountFees(String iban, String fees) {
+		ArtificialPdf pdf = new ArtificialPdf();
+		pdf.text(66.6f, 60f, "Erika Mustermann").words(66.6f, 80f, "Internet: www.ing.de");
+		pdf.size(14f).text(66.6f, 120f, "Entgeltaufstellung").size(9f);
+		pdf.text(66.6f, 200f, "Kontobezeichnung").text(200f, 200f, "Girokonto");
+		pdf.text(66.6f, 212f, "Kontokennung").words(200f, 212f, iban.replaceAll("(.{4})(?=.)", "$1 "));
+		pdf.text(66.6f, 224f, "Zeitraum").words(200f, 224f, "Von 01.01.2030 bis 31.12.2030");
+		pdf.text(66.6f, 236f, "Datum").text(200f, 236f, "05.01.2031");
+		pdf.words(66.6f, 260f, "Angaben zu einzelnen Transaktionen sowie den Saldo Ihres Kontos entnehmen Sie bitte Ihren Kontoauszügen.");
+		amount(pdf, 300f, "Insgesamt gezahlte Entgelte", fees);
+		amount(pdf, 312f, "Insgesamt gezahlte Zinsen", "1,20 EUR");
+		amount(pdf, 324f, "Insgesamt erhaltene Zinsen", "unzutreffend");
+		pdf.newPage().words(66.6f, 80f, "Aufstellung der für das Konto gezahlten Entgelte");
+		pdf.words(66.6f, 100f, "Girocard 12 1,49 Euro 12 17,88 Euro");
+		return pdf.toPdf();
+	}
+
 	private static void security(ArtificialPdf pdf, float y, String name, String isin, String service, String product,
 			String total) {
 		pdf.text(66.6f, y, name).text(66.6f, y + 12f, "ISIN " + isin);

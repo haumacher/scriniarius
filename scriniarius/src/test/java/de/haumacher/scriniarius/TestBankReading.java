@@ -174,6 +174,7 @@ public class TestBankReading extends BasicTestCase {
 			"ING/Orderstreichung", ArtificialDepotLetters.orderLetter("Ihre Order vom 16.02.2031 wurde gelöscht."),
 			"ING/Umsatzanzeige", ArtificialAccountCsv.EXPORT.toBytes(),
 			"ING/Wertpapierabrechnung", ArtificialBuySettlement.SINGLE_ORDER.toPdf()));
+		files.put("ING/Entgeltaufstellung", ArtificialDepotLetters.accountFees(IBAN, "17,88 EUR"));
 		files.put("PayPal/Aktivitaeten", ArtificialPayPalCsv.EXPORT.toBytes());
 		Path directory = Path.of("src/main/webapp/WEB-INF/parsers");
 		try (Stream<Path> scripts = Files.walk(directory)) {
@@ -242,6 +243,48 @@ public class TestBankReading extends BasicTestCase {
 
 		assertEquals("filed: Giro, Papers", eval(root(), """
 			d -> "filed: " + $d.get(`scriniarius:Document#dossiers`).map(x -> $x.get(`scriniarius:Dossier#name`)).sort().join(", ")""", document));
+	}
+
+	/** The fees of a year belong to the account, but book nothing and stand for no statement, whether the account is there before or after. */
+	public void testAccountFees() throws Exception {
+		TLObject early = upload(fees("17,88 EUR"), null);
+		upload(january(), null);
+		upload(march(), null);
+		read();
+		assertEquals("unmatched", filing(early));
+		assertEquals("Kosteninformation 2030", value(early, "name"));
+		assertEquals(kind("Letter"), value(early, "kind"));
+
+		TLObject account = account("Giro", IBAN);
+		assertEquals("filed: Giro", filing(early));
+		assertEquals("nothingToBook", state(early));
+		String lines = lines(account);
+		assertTrue(lines, lines.startsWith("2030-12-31 Opening balance 100.00 = 100.00") && lines.contains("Statement missing"));
+
+		TLObject late = upload(fees("18,00 EUR"), null);
+		awaitRead();
+		assertEquals("filed: Giro", filing(late));
+		assertEquals("nothingToBook", state(late));
+		assertEquals(lines, lines(account));
+		assertEquals(List.of(), _asked);
+	}
+
+	private static BinaryData fees(String amount) {
+		return BinaryDataFactory.createBinaryData(ArtificialDepotLetters.accountFees(IBAN, amount), "application/pdf", "Entgeltaufstellung.pdf");
+	}
+
+	/** What a statement says about its payments is no reason to file it with those who were paid. */
+	public void testMarksOfPayees() throws Exception {
+		account("Giro", IBAN);
+		dossiers(_area, List.of("Insurance", "Hosting"));
+		mark(_area, "Insurance", "72000001.7", null);
+		mark(_area, "Hosting", "K 1234567", null);
+		TLObject document = upload(statement("01.01.", "31.01.", "2000.00", line("03.01.", "Example Insurance", "72000001.7 Life", "-80.00"),
+			line("05.01.", "Example Hosting", "Customer K1234567", "-5.00")), null);
+		read();
+
+		assertTrue(String.valueOf(value(document, "fullText")).contains("K1234567"));
+		assertEquals("filed: Giro", filing(document));
 	}
 
 	/** While the model does not answer, a statement does not wait behind a letter. */

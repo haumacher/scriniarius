@@ -3012,8 +3012,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 							<de>Text, in dem eine Nummer gesucht wird</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>What the number of a mark is looked for in: the text of the document and its numbers. A number a person has corrected counts, too, although the text was read wrongly.</p>]]></en>
-							<de><![CDATA[<p>Worin die Nummer eines Kennzeichens gesucht wird: der Text des Dokuments und seine Nummern. So zählt auch eine Nummer, die eine Person berichtigt hat, obwohl der Text falsch gelesen wurde.</p>]]></de>
+							<en><![CDATA[<p>What the number of a mark is looked for in: the text of the document and its numbers. A number a person has corrected counts, too, although the text was read wrongly. Of a statement (<code>scriniariusIsStatement</code>) only its numbers count: its text has those of everybody who was paid.</p>]]></en>
+							<de><![CDATA[<p>Worin die Nummer eines Kennzeichens gesucht wird: der Text des Dokuments und seine Nummern. So zählt auch eine Nummer, die eine Person berichtigt hat, obwohl der Text falsch gelesen wurde. Bei einem Auszug (<code>scriniariusIsStatement</code>) zählen nur seine Nummern: In seinem Text stehen die von allen, an die etwas bezahlt wurde.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -3026,7 +3026,7 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 								</description>
 							</parameter>
 						</parameters>
-						<implementation><![CDATA[concat([$document.get(`scriniarius:Document#fullText`)],
+						<implementation><![CDATA[concat([if(scriniariusIsStatement($document), null, $document.get(`scriniarius:Document#fullText`))],
   $document.get(`scriniarius:Document#numbers`).map(n -> $n.get(`scriniarius:DocumentNumber#number`)))
   .filter(text -> $text != null).join("\n\n")]]></implementation>
 					</configured-script>

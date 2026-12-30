@@ -63,6 +63,8 @@ number must be written in the document; spaces, hyphens and slashes in it do not
 - **One mark is enough.** If you change the supplier, add the number of the new contract, and the dossier goes on.
 - **The marks of the dossier above hold as well.** If "House" has the mark "Mill Lane 1", its sub-dossiers take only documents
   with that address.
+- **Of a statement only its own numbers count,** such as that of the account. The contract and customer numbers of the single payments do
+  not put the statement into other dossiers.
 - **The lowest dossier counts.** A document that fits "House" and "House / Electricity" goes into "House / Electricity".
 - **A dossier without marks** gets only what you put into it yourself.
 - **If the dossier has an account,** [payments that fit](doc:accounts#assigning-payments-by-themselves) are assigned to it, too.

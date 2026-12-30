@@ -199,16 +199,24 @@ public final class BankImport {
 			conclude(part, "failed", problems);
 			return part;
 		}
+		if (isAboutAccount(result)) {
+			// It is no part of the statements of the account, so that none of them seems to be there because of it.
+			TLObject account = account(document, result.account());
+			if (account == null) {
+				unknownAccount(document, part, result);
+			} else {
+				conclude(part, "nothingToBook", List.of());
+				file(document, account.tContainer());
+			}
+			return part;
+		}
 		if (!BankDescription.isAccount(result.kind())) {
 			SecurityImport.book(document, part, result, decisions);
 			return part;
 		}
 		TLObject account = booked == null ? account(document, result.account()) : booked;
 		if (account == null) {
-			((TLObject) document.tValueByName(Payments.AREA)).tTouch();
-			String iban = stated(result.account());
-			conclude(part, "noAccount",
-				List.of(iban == null ? I18NConstants.NOT_BOOKED_NO_DOSSIER : I18NConstants.NOT_BOOKED_NO_ACCOUNT__IBAN.fill(iban)));
+			unknownAccount(document, part, result);
 			return part;
 		}
 		Object currency = account.tValueByName(Payments.CURRENCY);
@@ -227,6 +235,19 @@ public final class BankImport {
 		}
 		Settlements.match((TLObject) document.tValueByName(Payments.AREA));
 		return part;
+	}
+
+	/** Whether the document tells something about an account, but nothing to be booked: the fees of a year. */
+	private static boolean isAboutAccount(ParseResult result) {
+		return !BankDescription.isAccount(result.kind()) && result.account() instanceof AccountRef.Iban && result.transactions().isEmpty() && result.snapshots().isEmpty();
+	}
+
+	/** The document waits for its account. */
+	private static void unknownAccount(TLObject document, TLObject part, ParseResult result) {
+		((TLObject) document.tValueByName(Payments.AREA)).tTouch();
+		String iban = stated(result.account());
+		conclude(part, "noAccount",
+			List.of(iban == null ? I18NConstants.NOT_BOOKED_NO_DOSSIER : I18NConstants.NOT_BOOKED_NO_ACCOUNT__IBAN.fill(iban)));
 	}
 
 	/**

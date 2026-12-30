@@ -28,6 +28,8 @@ final class BankDescription {
 
 	private static final String SETTLEMENT = "Securities settlement";
 
+	private static final String LETTER = "Letter";
+
 	private BankDescription() {
 		// Static utility.
 	}
@@ -40,7 +42,7 @@ final class BankDescription {
 		result.put("date", text(document.date()));
 		result.put("from", until == null ? null : text(DocumentTitle.firstDay(document)));
 		result.put("until", text(until));
-		result.put("kind", kind(document.kind()));
+		result.put("kind", isAccountFees(document) ? LETTER : kind(document.kind()));
 		result.put("bank", document.bank());
 		result.put("numbers", numbers(document.account()));
 		result.put("iban", document.account() instanceof AccountRef.Iban iban ? iban.iban() : null);
@@ -48,6 +50,11 @@ final class BankDescription {
 		result.put("isAccount", Boolean.valueOf(isAccount));
 		result.put("accountName", isAccount ? accountName(document) : null);
 		return result;
+	}
+
+	/** The fees of an account in a year: unlike a statement, that is not its state. */
+	private static boolean isAccountFees(ParseResult document) {
+		return document.kind() == DocumentKind.COST_REPORT && document.account() instanceof AccountRef.Iban;
 	}
 
 	static boolean isAccount(DocumentKind kind) {

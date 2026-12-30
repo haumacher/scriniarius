@@ -13,6 +13,8 @@ Fügen Sie die Kontoauszüge Ihrer Bank hinzu wie jedes andere Dokument. Was dar
 - Kontoauszüge als PDF-Datei, wie die Bank sie bereitstellt. Ein gescannter Auszug wird nicht gebucht.
 - Umsätze, die Sie bei der Bank oder bei PayPal als CSV-Datei exportiert haben.
 - Abrechnungen von Wertpapieren. Siehe [Depot](doc:portfolio).
+- Die jährliche Entgeltaufstellung eines Kontos. Sie kommt in die Akte des Kontos, gebucht wird nichts: Die Entgelte stehen schon in den
+  Auszügen.
 
 Scriniarius kennt noch nicht jede Bank. Einen Auszug, den es nicht kennt, liest das Sprachmodell wie jedes andere Dokument, und seine
 Zahlungen werden nicht gebucht. Er steht dann unter [Offene Punkte](doc:open-items#kein-parser). Dort können Sie einen Parser

@@ -51,7 +51,7 @@ public enum DocumentKind {
 	/** The notice of shares that came or went without a trade. */
 	HOLDING_CHANGE("HoldingChange", I18NConstants.HOLDING_CHANGE),
 
-	/** The report on the costs of a depot. */
+	/** The report on the costs of a depot or of an account. */
 	COST_REPORT("CostReport", I18NConstants.COST_REPORT),
 
 	/** The confirmation that an order was deleted. */

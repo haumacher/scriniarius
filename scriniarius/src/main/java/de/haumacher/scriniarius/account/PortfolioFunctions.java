@@ -168,10 +168,11 @@ public class PortfolioFunctions extends TLScriptFunctions {
 		if (BankFunctions.isHidden(document, usesSecurity) || BankRecords.part(document) == null) {
 			return null;
 		}
-		if (!BankRecords.isOfAccount(BankRecords.part(document))) {
+		TLObject account = BankImport.accountOf(document);
+		// The fees of an account are none of its statements, but belong to it.
+		if (account == null && !BankRecords.isOfAccount(BankRecords.part(document))) {
 			return SecurityImport.dossierOf(document);
 		}
-		TLObject account = BankImport.accountOf(document);
 		return account == null ? null : account.tContainer();
 	}
 

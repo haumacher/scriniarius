@@ -1,7 +1,7 @@
 /*
  * Parser for the document type "ING:Kontoauszug": the periodic statement of an account of
  * ING-DiBa as PDF ("Kontoauszug", "Quartals-Kontoauszug <year>", ...), as the bank sends it for a
- * savings account ("Extra-Konto"). The script reads the family of this layout, not one document:
+ * savings account ("Extra-Konto") and for a current account ("Girokonto"). The script reads the family of this layout, not one document:
  * it is liberal in reading and strict in checking. What it cannot read as a booking never becomes
  * one silently: the check "opening balance + bookings = closing balance" fails for every booking
  * that was lost, read twice or read with a wrong sign. Only a document that is no such statement at
@@ -29,6 +29,8 @@
  * The table
  *  - Every page with a header row (a date column "Valuta" and/or "Buchung", a text column
  *    "Vorgang", an amount column "Euro", or their alternatives, on one line) contributes rows.
+ *    In the statement of a current account, "Valuta" stands on the line below "Buchung", in the
+ *    same column: the first line of a booking has the booking date, the second one the value date.
  *    The columns are taken from the header row of each page, so a page may be shifted. Pages
  *    without header row (legal notes) are ignored.
  *  - The table ends with the line "Neuer Saldo" on whichever page it is; on the other pages it
@@ -36,6 +38,8 @@
  *    the end of the page.
  *  - A booking starts with a line that has a date in the leftmost date column. The lines below
  *    without such a date continue it, also across a page break (the first lines of the next page).
+ *    With the two dates one below the other, of the lines with a date that follow each other every
+ *    second one is the second line of a booking, and so is the first line of a page without amount.
  *  - Dates and texts are left-aligned: a run belongs to the column it starts in. Amounts are
  *    right-aligned below the header of their column.
  *  - A line without date whose text starts with a carry-over word ("Übertrag", ...) is a
@@ -92,8 +96,8 @@ doc -> {
 	pageLabels = ["Seite", "Blatt"];
 	bookingDateHeaders = ["Buchung", "Buchungstag", "Buchungsdatum"];
 	valueDateHeaders = ["Valuta", "Wertstellung"];
-	textHeaders = ["Vorgang", "Buchungstext", "Verwendungszweck", "Erläuterung"];
-	amountHeaders = ["Euro", "EUR", "Betrag"];
+	textHeaders = ["Buchung / Verwendungszweck", "Vorgang", "Buchungstext", "Verwendungszweck", "Erläuterung"];
+	amountHeaders = ["Betrag (EUR)", "Euro", "EUR", "Betrag"];
 	carryOverWords = ["Übertrag", "Saldo Übertrag", "Zwischensaldo", "Zwischensumme"];
 	closingAmountLabels = ["Abschlussbetrag"];
 	closingBookingTexts = ["Abschluss"];
@@ -109,6 +113,7 @@ doc -> {
 		"Lastschrift": "DirectDebit",
 		"Lastschrifteinzug": "DirectDebit",
 		"Überweisung": "Transfer",
+		"Ueberweisung": "Transfer",
 		"Echtzeitüberweisung": "Transfer",
 		"Dauerauftrag": "StandingOrder",
 		"Terminüberweisung": "StandingOrder",
@@ -118,7 +123,7 @@ doc -> {
 		"Bargeldauszahlung": "Cash"
 	};
 	// Further booking texts, to find the booking text in a first line printed word by word.
-	bookingTexts = concat($kinds.keySet().toList(), ["Umbuchung", "Zins//Dividende WP", "Zins / Dividende WP"]);
+	bookingTexts = concat($kinds.keySet().toList(), ["Dauerauftrag/Terminueberw.", "Umbuchung", "Zins//Dividende WP", "Zins / Dividende WP"]);
 	// The entries that define a line, as in "ING:Umsatzanzeige".
 	keyColumns = ["bookingDate", "valueDate", "counterparty", "bookingText", "purpose", "amount", "currency"];
 	// Separator that keeps the runs of a line of a cell apart; no text of a PDF contains it.
@@ -246,34 +251,64 @@ doc -> {
 			bookingHeader = $line.bankFindLabel($bookingDateHeaders);
 			valueHeader = $line.bankFindLabel($valueDateHeaders);
 			textHeader = $line.bankLabel($textHeaders);
+			headerHeight = $textHeader.bankBottom() - $textHeader.bankTop();
+			// The header of the value date below that of the booking date: then the dates of a booking stand so, too.
+			valueBelow = $bookingHeader == null || $valueHeader != null ? null : $page
+				.bankRegion(left: $bookingHeader.bankLeft() - 3, top: $bookingHeader.bankBottom(),
+					right: $textHeader.bankLeft() - 1, bottom: $bookingHeader.bankBottom() + 3 * $headerHeight)
+				.bankFindLabel($valueDateHeaders);
+			tableTop = ($valueBelow == null ? $textHeader : $valueBelow).bankBottom() + 2;
 			amountHeader = $line.bankLabel($amountHeaders);
 			// The leftmost date column starts a row.
 			keyColumn = $bookingHeader != null && ($valueHeader == null || $bookingHeader.bankLeft() < $valueHeader.bankLeft())
 				? "bookingDate"
 				: "valueDate";
-			endLabel = $page.bankRegion(top: $textHeader.bankBottom() + 2).bankFindLabel($newBalanceLabels);
+			endLabel = $page.bankRegion(top: $tableTop).bankFindLabel($newBalanceLabels);
 			amountLeft = $amountHeader.bankRight() - 100;
 			// A column that is not printed lies beyond the page.
 			beyond = $page.bankPageWidth() + 1000;
 			// Without closing line the table reaches to the small print of the footer, or the end of the page.
+			// A code in the left margin is no footer.
 			smallPrint = $page
-				.bankRegion(top: $textHeader.bankBottom() + 2)
-				.bankFindSmallRun(($textHeader.bankBottom() - $textHeader.bankTop()) * 0.8);
+				.bankRegion(left: ($keyColumn == "bookingDate" ? $bookingHeader : $valueHeader).bankLeft() - 2, top: $tableTop)
+				.bankFindSmallRun($headerHeight * 0.8);
 			tableBottom = $endLabel != null
 				? $endLabel.bankTop() - 3
 				: ($smallPrint == null ? $page.bankPageHeight() : $smallPrint.bankTop() - 1);
 			// Dates and texts are left-aligned: a run belongs to the column it starts in.
 			printed = $page
-				.bankRegion(top: $textHeader.bankBottom() + 2, bottom: max($tableBottom, $textHeader.bankBottom() + 3))
+				.bankRegion(top: $tableTop, bottom: max($tableBottom, $tableTop + 1))
 				.bankTable({
 					"bookingDate": $bookingHeader == null ? $beyond : $bookingHeader.bankLeft() - 2,
 					"valueDate": $valueHeader == null ? $beyond + 1 : $valueHeader.bankLeft() - 2,
 					"text": $textHeader.bankLeft() - 2,
 					"amount": $amountLeft
 				}, null, $runSeparator, ["bookingDate", "valueDate", "text"]);
+			// The second lines of bookings: they have a date where a booking starts, which is its value date.
+			dated = count(0, $printed.size()).filter(number -> {
+				key = $printed[$number][$keyColumn];
+				$key != null && $key.bankFindDate($dateReference) != null;
+			});
+			seconds = $valueBelow == null ? [] : {
+				continued = !$dated.isEmpty() && $dated.firstElement() == 0 && $printed[0]["amount"] == null;
+				firsts = $dated.filter(number -> !$dated.containsElement($number - 1));
+				$dated.filter(number -> {
+					first = $firsts.filter(start -> $start <= $number).max();
+					distance = $number - $first + ($first == 0 && $continued ? 1 : 0);
+					$distance % 2 == 1;
+				});
+			};
 			lines = count(0, $printed.size()).map(number -> {
 				row = $printed[$number];
-				{
+				$seconds.containsElement($number) ? {
+					"page": $index,
+					"line": $number,
+					"key": null,
+					"bookingDate": null,
+					"valueDate": $row[$keyColumn],
+					"text": $row["text"],
+					"amount": $row["amount"]
+				} : {
 					"page": $index,
 					"line": $number,
 					"key": $row[$keyColumn],
@@ -288,7 +323,7 @@ doc -> {
 			starts = $lines
 				.filter(row -> $row["key"] != null && $row["key"].bankFindDate($dateReference) != null)
 				.map(row -> $row["line"]);
-			isCarryOver = row -> $row["key"] == null && $row["text"] != null
+			isCarryOver = row -> $row["key"] == null && $row["valueDate"] == null && $row["text"] != null
 				&& !$carryOverWords
 					.filter(word -> $lower($spaces($row["text"])).stringStartsWith($lower($word)))
 					.isEmpty()
@@ -311,7 +346,7 @@ doc -> {
 						"page": $row["page"],
 						"key": null,
 						"bookingDate": null,
-						"valueDate": null,
+						"valueDate": $row["valueDate"],
 						"text": [$row["text"], $row["amount"]].filter(text -> $text != null).join($runSeparator),
 						"amount": null
 					})

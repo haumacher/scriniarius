@@ -40,6 +40,8 @@ public class TestDepotLetterParsers extends BasicTestCase {
 
 	private static final String COSTS = "ING:Kostenaufstellung";
 
+	private static final String FEES = "ING:Entgeltaufstellung";
+
 	private static final String VALUATION = "ING:Depotbewertung";
 
 	private static final String STATEMENT = "ING:Jahresdepotauszug";
@@ -133,6 +135,23 @@ public class TestDepotLetterParsers extends BasicTestCase {
 		assertNumber("20", second.get("totalCosts"));
 
 		assertEquals(2, parse(COSTS, costReport("31,00 EUR")).failedChecks().size());
+	}
+
+	/** The fees of an account are in its statements already: nothing is booked. */
+	public void testAccountFees() throws DocumentParseException {
+		String iban = ValueParsers.germanIban("50010517", "2233445566");
+		ParseResult result = parse(FEES, accountFees(iban, "17,88 EUR"));
+		assertPassed(result, "IBAN check digits", "period stated", "totals readable");
+		assertTrue(result.transactions().isEmpty() && result.snapshots().isEmpty());
+		assertEquals(new AccountRef.Iban(iban), result.account());
+		assertEquals(LocalDate.of(2031, 1, 5), result.date());
+		assertEquals(LocalDate.of(2030, 1, 1), result.period().from());
+		assertEquals(LocalDate.of(2030, 12, 31), result.period().to());
+		assertNumber("17.88", result.fields().get("feesPaid"));
+		assertNumber("1.2", result.fields().get("interestPaid"));
+		assertNull(result.fields().get("interestReceived"));
+
+		assertFailed(parse(FEES, accountFees(iban, "siehe unten")), "totals readable");
 	}
 
 	public void testValuation() throws DocumentParseException {
@@ -243,6 +262,7 @@ public class TestDepotLetterParsers extends BasicTestCase {
 		documents.put(MOVEMENT, transferIn("1", "5 Stück", "05.03.2031"));
 		documents.put(ORDER, orderLetter("Ihre Order vom 16.02.2031 wurde gelöscht."));
 		documents.put(COSTS, costReport("30,00 EUR"));
+		documents.put(FEES, accountFees(ValueParsers.germanIban("50010517", "2233445566"), "17,88 EUR"));
 		documents.put(VALUATION, valuation("1.000,00", WITH_COST));
 		documents.put(STATEMENT, olderStatement("1,25"));
 		documents.put(INCOME, olderDividend("BLZ"));
