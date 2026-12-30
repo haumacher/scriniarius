@@ -387,7 +387,7 @@ public class TestOfficeFiles extends BasicTestCase {
 			// As the service does it.
 			try (Transaction tx = PersistencyLayer.getKnowledgeBase().beginTransaction()) {
 				document.tUpdateByName("file", pdf);
-				Thread other = new Thread(() -> replace(document, OfficeSamples.sent(odt("Two"), "two.odt")));
+				Thread other = new Thread(() -> write(document, OfficeSamples.sent(odt("Two"), "two.odt")));
 				other.start();
 				join(other);
 				tx.commit();
@@ -507,8 +507,14 @@ public class TestOfficeFiles extends BasicTestCase {
 		fail("This file is not taken: " + file.getName());
 	}
 
-	/** Writes the file of the document, as a file manager does. */
+	/** Writes the file of the document, as a file manager does, and lets the test see the change. */
 	private void replace(TLObject document, BinaryData content) {
+		write(document, content);
+		HistoryUtils.updateSessionRevision();
+	}
+
+	/** Writes the file of the document in a session of its own, also in a thread that has none. */
+	private void write(TLObject document, BinaryData content) {
 		TLContextManager.inPersonContext(_user, () -> {
 			WebDavService service = WebDavService.getInstance();
 			WebDavService.Node node = service.children(service.resolve(List.of(FilingFixture.AREA, "inbox"))).stream()
@@ -516,7 +522,6 @@ public class TestOfficeFiles extends BasicTestCase {
 			service.writeFile(node, content);
 			return null;
 		});
-		HistoryUtils.updateSessionRevision();
 	}
 
 	/** The names a file manager shows in the inbox. */
