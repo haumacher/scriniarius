@@ -9,7 +9,9 @@ set -e
 #   descriptor whose entries reach the app as JNDI values (java:comp/env/tl/<name>, which TopLogic reads
 #   before system properties and environment variables). Tomcat's descriptor of the app is a symbolic
 #   link to it: creating the link deploys the app, and only the app; saving the file deploys it again.
-# - The secrets are files in $DATA_DIR/secrets, one per secret; the one of the database is generated here.
+# - The secrets are files in $DATA_DIR/secrets, one per secret. The database has no password: H2 encrypts
+#   nothing with it, and whoever can read the database could read the password beside it. One created by a
+#   version up to 1.7 has one, secrets/h2_passwd, and keeps it.
 # - tomcat10.service runs with ProtectSystem=strict. The drop-in grants the data directory and the log
 #   directory for the next start of Tomcat; a Tomcat that runs already gets them bound into its
 #   namespace with "systemctl bind" (systemd >= 248), instead of a restart.
@@ -29,16 +31,6 @@ JAVA_NEEDED=21
 CONTEXT_FILE=/etc/scriniarius/context.xml
 CONTEXT_DIR=/etc/tomcat10/Catalina/localhost
 CONTEXT=$CONTEXT_DIR/scriniarius.xml
-
-# Writes the password of the database as the secret h2_passwd.
-write_db_password() {
-	(
-		umask 077
-		printf '%s' "$1" > "$SECRETS/.h2_passwd.new"
-	)
-	chown tomcat:tomcat "$SECRETS/.h2_passwd.new"
-	mv "$SECRETS/.h2_passwd.new" "$SECRETS/h2_passwd"
-}
 
 # Moves one backup to $BACKUPS, which may be on another file system: the old file is deleted only when
 # the new one is complete.
@@ -143,18 +135,6 @@ if [ "$1" = "configure" ]; then
 	NEW_DB=
 	if [ ! -e "$DB" ]; then
 		NEW_DB=1
-	fi
-	if [ ! -e "$SECRETS/h2_passwd" ]; then
-		if [ -n "$NEW_DB" ]; then
-			# The first start creates the database with it.
-			write_db_password "$(tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 24)"
-		else
-			# A database created without password, or a mistake of the administrator: a generated
-			# password could not fit either way.
-			echo "Scriniarius: $DB exists without $SECRETS/h2_passwd:" >&2
-			echo "Scriniarius: it is opened without a password. If it has one, write it into that file" >&2
-			echo "Scriniarius: (owner tomcat, mode 0600), then: dpkg-reconfigure scriniarius" >&2
-		fi
 	fi
 
 	install -d -o root -g tomcat -m 2775 /etc/tomcat10/Catalina "$CONTEXT_DIR"

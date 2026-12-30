@@ -6,9 +6,9 @@
 
 	Whoever copies the directory "var" of the data has everything Scriniarius needs: the files of the
 	larger documents are there anyway, and the task "Backup" puts an archive into var/backup with all that
-	is elsewhere, first of all a consistent copy of the open database. The secrets are part of it, since the
-	database does not open without its password: only the owner may read an archive. Getting "var" off the
-	machine is up to the backup of the host.
+	is elsewhere, first of all a consistent copy of the open database. The secrets are part of it, such as
+	the keys of the language models and the password of a database that has one: only the owner may read an
+	archive. Getting "var" off the machine is up to the backup of the host.
 
 	The files of the documents need no copy: each is written once under a name of its own, so those a
 	database refers to are there when they are copied after the archive was written. Only the task
