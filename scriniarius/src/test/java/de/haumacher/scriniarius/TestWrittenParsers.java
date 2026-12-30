@@ -399,8 +399,8 @@ public class TestWrittenParsers extends BasicTestCase {
 	public void testAdministration() throws Exception {
 		TLObject document = read(_anna, _area, march());
 		TLObject parser = written(document, ArtificialBank.answer());
-		assertEquals(13, ((List<?>) eval(root(), "scriniariusParsers()")).size());
-		assertEquals(12, ((Number) eval(root(), "scriniariusParsers().filter(p -> scriniariusIsShippedParser($p)).size()")).intValue());
+		assertEquals(15, ((List<?>) eval(root(), "scriniariusParsers()")).size());
+		assertEquals(14, ((Number) eval(root(), "scriniariusParsers().filter(p -> scriniariusIsShippedParser($p)).size()")).intValue());
 		String shipped = "scriniariusShippedParser(scriniariusParsers().filter(p -> $p.get(`scriniarius:Parser#documentType`) == \"ING:Kontoauszug\").firstElement())";
 		assertTrue(String.valueOf(eval(root(), shipped + ".get(`scriniarius:Parser#script`)")).contains("\"bank\": \"ING\""));
 		assertTrue(String.valueOf(eval(root(), shipped + ".get(`scriniarius:Parser#signature`)")).startsWith("pdf"));

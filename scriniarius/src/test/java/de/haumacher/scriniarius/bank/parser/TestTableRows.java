@@ -213,12 +213,12 @@ public class TestTableRows extends TestCase {
 		TextRun label = page.anchor("Wertpapier");
 		PageRegion region = PageRegion.of(page, null, Double.valueOf(label.y() - 10), null,
 			Double.valueOf(label.bottom() + 10));
-		// The name printed slightly above its label is on the line of the label.
+		// The name printed slightly above its label is on the line of the label, and behind it.
 		List<List<TextRun>> lines = page.linesInRegion(region.area());
 		assertEquals(1, lines.size());
-		assertEquals(List.of("Artificial Europe Test ETF A", "Wertpapier"),
+		assertEquals(List.of("Wertpapier", "Artificial Europe Test ETF A"),
 			lines.get(0).stream().map(TextRun::text).toList());
-		assertEquals("Artificial Europe Test ETF A Wertpapier", region.text());
+		assertEquals("Wertpapier Artificial Europe Test ETF A", region.text());
 	}
 
 	public void testInvalidColumns() throws IOException {
