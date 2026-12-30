@@ -94,6 +94,10 @@
 					<label>
 						<en>Account</en>
 						<de>Konto</de>
+						<tooltip>
+							<en>What the payment was for. You can choose from the dossiers with an account.</en>
+							<de>Wofür die Zahlung war. Zur Wahl stehen die Akten mit Konto.</de>
+						</tooltip>
 					</label>
 					<inputs>
 						<input channel="payments"/>
@@ -124,6 +128,10 @@
 							<label>
 								<en>Yes, always</en>
 								<de>Ja, immer</de>
+								<tooltip>
+									<en>The dossier keeps the payee as a mark. Payments to them are assigned to it by themselves from now on.</en>
+									<de>Die Akte merkt sich den Empfänger als Kennzeichen. Seine Zahlungen werden ihr künftig von selbst zugeordnet.</de>
+								</tooltip>
 							</label>
 						</value-input>
 					</fields>
@@ -141,6 +149,10 @@
 							<label>
 								<en>Name contains</en>
 								<de>Name enthält</de>
+								<tooltip>
+									<en>The mark fits every payment whose payee or payer has this text in the name. Shorten it to what always stays the same.</en>
+									<de>Das Kennzeichen passt auf jede Zahlung, deren Empfänger oder Zahler diesen Text im Namen hat. Kürzen Sie ihn auf das, was immer gleich bleibt.</de>
+								</tooltip>
 							</label>
 						</value-input>
 						<text input="effectText"/>

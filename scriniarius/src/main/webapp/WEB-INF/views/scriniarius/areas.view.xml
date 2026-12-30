@@ -115,6 +115,10 @@
 								<label>
 									<en>Members</en>
 									<de>Mitglieder</de>
+									<tooltip>
+										<en>Who works with the area and everything in it.</en>
+										<de>Wer mit dem Bereich und allem darin arbeitet.</de>
+									</tooltip>
 								</label>
 							</value-input>
 						</case>

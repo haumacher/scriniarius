@@ -232,6 +232,10 @@
 							<label>
 								<en>Files taken</en>
 								<de>Übernommene Dateien</de>
+								<tooltip>
+									<en>Which attachments become documents. An attachment of another kind is left out.</en>
+									<de>Welche Anhänge Dokumente werden. Ein Anhang einer anderen Art wird ausgelassen.</de>
+								</tooltip>
 							</label>
 						</value-input>
 					</visible-if>

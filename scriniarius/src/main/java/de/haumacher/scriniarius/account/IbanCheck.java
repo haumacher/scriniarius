@@ -6,6 +6,7 @@ package de.haumacher.scriniarius.account;
 import java.util.Locale;
 
 import com.top_logic.basic.util.ResKey;
+import com.top_logic.model.TLFormObjectBase;
 import com.top_logic.model.TLObject;
 import com.top_logic.model.TLStructuredTypePart;
 import com.top_logic.model.annotate.util.ConstraintCheck;
@@ -30,8 +31,9 @@ public class IbanCheck implements ConstraintCheck {
 		}
 		TLObject area = (TLObject) account.tValueByName(Payments.AREA);
 		if (area != null) {
+			TLObject stored = TLFormObjectBase.editedObject(account);
 			for (TLObject other : BankRecords.withIban(area, iban)) {
-				if (!other.tIdLocal().equals(account.tIdLocal())) {
+				if (other != stored) {
 					return I18NConstants.ERROR_IBAN_TAKEN__IBAN_ACCOUNT.fill(iban, other);
 				}
 			}

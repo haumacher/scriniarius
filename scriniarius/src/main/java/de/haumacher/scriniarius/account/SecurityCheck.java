@@ -4,6 +4,7 @@
 package de.haumacher.scriniarius.account;
 
 import com.top_logic.basic.util.ResKey;
+import com.top_logic.model.TLFormObjectBase;
 import com.top_logic.model.TLObject;
 import com.top_logic.model.TLStructuredTypePart;
 import com.top_logic.model.annotate.util.ConstraintCheck;
@@ -43,8 +44,9 @@ public class SecurityCheck implements ConstraintCheck {
 		if (portfolio == null) {
 			return I18NConstants.ERROR_SECURITY_WITHOUT_PORTFOLIO__DOSSIER.fill(dossier);
 		}
+		TLObject stored = TLFormObjectBase.editedObject(account);
 		return Portfolios.securities(portfolio).stream()
-			.filter(other -> !other.tIdLocal().equals(account.tIdLocal()) && number.equals(Portfolios.normalize(other.tValue(attribute)))).findFirst()
+			.filter(other -> other != stored && number.equals(Portfolios.normalize(other.tValue(attribute)))).findFirst()
 			.map(other -> (ResKey) I18NConstants.ERROR_SECURITY_TAKEN__NUMBER_DOSSIER.fill(number, other.tContainer())).orElse(null);
 	}
 

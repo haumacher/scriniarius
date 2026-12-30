@@ -4,8 +4,11 @@
 	The dialog showing the properties of the dossier in the "model" channel, where they are edited.
 
 	The box "With account" gives the dossier an account or takes it away when the form is saved. Taking it away asks before,
-	as deleting the dossier does. The settings of an account that is there are fields of the form, those of a new one are not
-	(account-settings.view.xml). The box "Is a portfolio" works the same way. A security has its numbers instead of an IBAN. A contract keeps its account, which is none of a bank: neither the box nor an IBAN is offered.
+	as deleting the dossier does. A new account is a part of the edited dossier like the one that is there: its settings are
+	fields of the form, and it is stored with the dossier. The box "Is a portfolio" works the same way.
+
+	A security has its numbers instead of an IBAN. A contract keeps its account, which is none of a bank: neither the box nor
+	an IBAN is offered.
 -->
 <view>
 	<channels>
@@ -39,31 +42,19 @@
 			init="$portfolio != null"
 			inputs="portfolio, editing"
 		/>
-		<channel name="number"/>
-		<derived-channel name="portfolioSettings"
-			expr="if($isPortfolio != true, 'none', if($portfolio == null, 'new', 'existing'))"
-			inputs="isPortfolio, portfolio"
+		<!-- The same for the portfolio. -->
+		<channel name="editedPortfolio"
+			init="$portfolio"
+			inputs="portfolio, editing"
 		/>
 		<channel name="withAccount"
 			init="$account != null"
 			inputs="account, editing"
 		/>
-		<!-- Which settings are shown: those of the account that is there, or those of one to be created. -->
-		<derived-channel name="settings"
-			expr="if($withAccount != true, 'none', if($account == null, 'new', 'existing'))"
-			inputs="withAccount, account"
-		/>
-		<channel name="currency"
-			init="'EUR'"
-		/>
-		<channel name="hasBalance"
-			init="false"
-		/>
-		<channel name="iban"/>
-		<channel name="holders"/>
-		<derived-channel name="area"
-			expr="$model.get(`scriniarius:Dossier#area`)"
-			inputs="model"
+		<!-- The account the edited dossier has in the form: the one that is there, a new one, or none. -->
+		<channel name="editedAccount"
+			init="$account"
+			inputs="account, editing"
 		/>
 	</channels>
 	<window width="720px">
@@ -87,14 +78,6 @@
 						<de>Akte geändert.</de>
 					</commitMessage>
 					<store-form-state/>
-					<execute-script
-						function="scriniariusSetAccount($dossier, $withAccount, $currency, $hasBalance, $holders, $iban)"
-						inputs="model as dossier, withAccount, currency, hasBalance, holders, iban"
-					/>
-					<execute-script
-						function="if($isPortfolio == true, if($dossier.get(`scriniarius:Dossier#portfolio`) == null, scriniariusSetPortfolio($dossier, $number), $dossier), $dossier.set(`scriniarius:Dossier#portfolio`, null))"
-						inputs="model as dossier, isPortfolio, number"
-					/>
 				</with-transaction>
 				<leave-edit-mode/>
 			</save-action>
@@ -118,57 +101,49 @@
 						<label>
 							<en>With account</en>
 							<de>Mit Konto</de>
+							<tooltip>
+								<en>Payments can be booked on the account of a dossier. The dossier then shows them with their sum: what something costs, or what is on a bank account. Without the tick, the dossier only keeps documents.</en>
+								<de>Auf das Konto einer Akte lassen sich Zahlungen buchen. Die Akte zeigt sie dann mit ihrer Summe: was etwas kostet, oder was auf einem Bankkonto ist. Ohne Haken enthält die Akte nur Dokumente.</de>
+							</tooltip>
 						</label>
+						<on-submit inputs="account">
+							<read-form-object>
+								<with-result as="dossier">
+									<execute-script function="{ edited = if($value != true, null, if($account != null, $account, new(`scriniarius:Account`, transient: true)..set(`scriniarius:Account#area`, $dossier.get(`scriniarius:Dossier#area`)))); $dossier.set(`scriniarius:Dossier#account`, $edited); $edited; }">
+										<with-result>
+											<write-channel name="editedAccount"/>
+										</with-result>
+									</execute-script>
+								</with-result>
+							</read-form-object>
+						</on-submit>
 					</value-input>
 				</fields>
 			</visible-if>
-			<switch input="settings">
-				<case test="$settings == 'existing'">
-					<object-fields attribute="account">
-						<switch input="isSecurity">
-							<case test="$isSecurity == true">
-								<field attribute="isin"/>
-								<field attribute="wkn"/>
-							</case>
-							<default>
-								<field attribute="currency"/>
-								<field attribute="hasBalance"/>
-								<visible-if
-									expr="!$isContract"
-									input="isContract"
-								>
-									<field attribute="iban"/>
-								</visible-if>
-							</default>
-						</switch>
-						<field attribute="holders"/>
-					</object-fields>
-				</case>
-				<case test="$settings == 'new'">
-					<view-ref view="scriniarius/account-settings.view.xml">
-						<bind
-							channel="area"
-							to="area"
-						/>
-						<bind
-							channel="currency"
-							to="currency"
-						/>
-						<bind
-							channel="hasBalance"
-							to="hasBalance"
-						/>
-						<bind
-							channel="iban"
-							to="iban"
-						/>
-						<bind
-							channel="holders"
-							to="holders"
-						/>
-					</view-ref>
-				</case>
-			</switch>
+			<visible-if
+				expr="$editedAccount != null"
+				input="editedAccount"
+			>
+				<object-fields attribute="account">
+					<switch input="isSecurity">
+						<case test="$isSecurity == true">
+							<field attribute="isin"/>
+							<field attribute="wkn"/>
+						</case>
+						<default>
+							<field attribute="currency"/>
+							<field attribute="hasBalance"/>
+							<visible-if
+								expr="!$isContract"
+								input="isContract"
+							>
+								<field attribute="iban"/>
+							</visible-if>
+						</default>
+					</switch>
+					<field attribute="holders"/>
+				</object-fields>
+			</visible-if>
 			<visible-if
 				expr="$canBePortfolio"
 				input="canBePortfolio"
@@ -181,31 +156,42 @@
 						<label>
 							<en>Is a portfolio</en>
 							<de>Ist ein Depot</de>
+							<tooltip>
+								<en>A portfolio holds securities: each is a dossier of its own below it, with its units, price and gain. Settlements and statements of the bank that state the number of the portfolio are booked here by themselves.</en>
+								<de>Ein Depot enthält Wertpapiere: Jedes ist eine eigene Akte darunter, mit Stückzahl, Kurs und Gewinn. Abrechnungen und Depotauszüge der Bank, die die Depotnummer nennen, werden hier von selbst gebucht.</de>
+							</tooltip>
 						</label>
+						<on-submit inputs="portfolio">
+							<read-form-object>
+								<with-result as="dossier">
+									<execute-script function="{ edited = if($value != true, null, if($portfolio != null, $portfolio, new(`scriniarius:Portfolio`, transient: true))); $dossier.set(`scriniarius:Dossier#portfolio`, $edited); $edited; }">
+										<with-result>
+											<write-channel name="editedPortfolio"/>
+										</with-result>
+									</execute-script>
+								</with-result>
+							</read-form-object>
+						</on-submit>
 					</value-input>
 				</fields>
 			</visible-if>
-			<switch input="portfolioSettings">
-				<case test="$portfolioSettings == 'existing'">
-					<object-fields attribute="portfolio">
-						<field attribute="number"/>
+			<visible-if
+				expr="$editedPortfolio != null"
+				input="editedPortfolio"
+			>
+				<object-fields attribute="portfolio">
+					<field attribute="number"/>
+					<!-- Created with the first document that needs them, and chosen only then. -->
+					<visible-if
+						expr="$portfolio != null"
+						input="portfolio"
+					>
 						<field attribute="income"/>
 						<field attribute="fees"/>
 						<field attribute="taxes"/>
-					</object-fields>
-				</case>
-				<case test="$portfolioSettings == 'new'">
-					<value-input
-						type="tl.core:String"
-						value="number"
-					>
-						<label>
-							<en>Portfolio number</en>
-							<de>Depotnummer</de>
-						</label>
-					</value-input>
-				</case>
-			</switch>
+					</visible-if>
+				</object-fields>
+			</visible-if>
 		</form>
 		<actions>
 			<button>

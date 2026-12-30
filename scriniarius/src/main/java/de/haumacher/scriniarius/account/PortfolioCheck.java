@@ -6,6 +6,7 @@ package de.haumacher.scriniarius.account;
 import java.util.List;
 
 import com.top_logic.basic.util.ResKey;
+import com.top_logic.model.TLFormObjectBase;
 import com.top_logic.model.TLObject;
 import com.top_logic.model.TLStructuredTypePart;
 import com.top_logic.model.annotate.util.ConstraintCheck;
@@ -30,8 +31,9 @@ public class PortfolioCheck implements ConstraintCheck {
 		if (area == null || number.isBlank()) {
 			return null;
 		}
+		TLObject stored = TLFormObjectBase.editedObject(portfolio);
 		List<TLObject> others = Portfolios.withNumber(area, number).stream()
-			.filter(dossier -> !Portfolios.portfolio(dossier).tIdLocal().equals(portfolio.tIdLocal())).toList();
+			.filter(dossier -> Portfolios.portfolio(dossier) != stored).toList();
 		return others.isEmpty() ? null : I18NConstants.ERROR_PORTFOLIO_TAKEN__NUMBER_DOSSIER.fill(number, others.get(0));
 	}
 

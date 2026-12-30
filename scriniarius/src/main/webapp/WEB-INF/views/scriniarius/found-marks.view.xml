@@ -97,6 +97,10 @@
 					<label>
 						<en>Only from the same correspondent</en>
 						<de>Nur vom selben Korrespondenten</de>
+						<tooltip>
+							<en>The chosen numbers count only on documents of the same correspondent. That helps with short numbers somebody else may use, too.</en>
+							<de>Die gewählten Nummern zählen nur auf Dokumenten desselben Korrespondenten. Das hilft bei kurzen Nummern, die auch jemand anderes verwenden kann.</de>
+						</tooltip>
 					</label>
 				</value-input>
 			</fields>

@@ -762,6 +762,10 @@
 								<label>
 									<en>Paid</en>
 									<de>Bezahlt</de>
+									<tooltip>
+										<en>Whether the invoice is paid, when, and what is still open. It follows from its payments.</en>
+										<de>Ob die Rechnung bezahlt ist, wann, und was noch offen ist. Das ergibt sich aus ihren Zahlungen.</de>
+									</tooltip>
 								</label>
 							</value-input>
 						</visible-if>
@@ -777,6 +781,10 @@
 								<label>
 									<en>Refund</en>
 									<de>Erstattung</de>
+									<tooltip>
+										<en>Whether the money of the credit note has arrived. It follows from its payments.</en>
+										<de>Ob das Geld aus der Gutschrift angekommen ist. Das ergibt sich aus ihren Zahlungen.</de>
+									</tooltip>
 								</label>
 							</value-input>
 						</visible-if>
@@ -925,6 +933,10 @@
 										<label>
 											<en>Original file</en>
 											<de>Originaldatei</de>
+											<tooltip>
+												<en>The file this document was made of, unchanged.</en>
+												<de>Die Datei, aus der dieses Dokument entstanden ist, unverändert.</de>
+											</tooltip>
 										</label>
 									</value-input>
 								</fields>

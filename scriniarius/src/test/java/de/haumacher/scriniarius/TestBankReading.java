@@ -379,10 +379,22 @@ public class TestBankReading extends BasicTestCase {
 		return eval(_anna, "d -> scriniariusAccountProposal($d)", document);
 	}
 
-	/** What the dialog "New dossier" does with what it proposes. */
+	/** What the dialog "New dossier" does with what it proposes: it stores a draft of the dossier with its account. */
 	private void create(TLObject document) {
 		TLObject dossier = (TLObject) change(_anna, """
-			d -> p -> scriniariusSetAccount(scriniariusDossierFor($d, $p["name"], null, [], false), true, $p["currency"], true, [], $p["iban"])""",
+			d -> p -> {
+			  area = $d.get(`scriniarius:Document#area`);
+			  account = new(`scriniarius:Account`, transient: true)
+			    ..set(`scriniarius:Account#area`, $area)
+			    ..set(`scriniarius:Account#currency`, $p["currency"])
+			    ..set(`scriniarius:Account#iban`, $p["iban"])
+			    ..set(`scriniarius:Account#hasBalance`, true);
+			  draft = new(`scriniarius:Dossier`, transient: true)
+			    ..set(`scriniarius:Dossier#area`, $area)
+			    ..set(`scriniarius:Dossier#name`, $p["name"])
+			    ..set(`scriniarius:Dossier#account`, $account);
+			  scriniariusStartDossier($draft.copy(transient: false), $d, [], false);
+			}""",
 			document, proposal(document));
 		change(_anna, "x -> scriniariusPlaceAll(scriniariusInbox($x.get(`scriniarius:Dossier#area`)))", dossier);
 	}
