@@ -43,6 +43,7 @@ import de.haumacher.scriniarius.bank.parser.ArtificialBuySettlement;
 import de.haumacher.scriniarius.bank.parser.ArtificialDepotLetters;
 import de.haumacher.scriniarius.bank.parser.ArtificialHoldings;
 import de.haumacher.scriniarius.bank.parser.ArtificialPayPalCsv;
+import de.haumacher.scriniarius.bank.parser.ArtificialStatementLayout;
 import de.haumacher.scriniarius.filing.ReadingService;
 
 /**
@@ -243,6 +244,31 @@ public class TestBankReading extends BasicTestCase {
 
 		assertEquals("filed: Giro, Papers", eval(root(), """
 			d -> "filed: " + $d.get(`scriniarius:Document#dossiers`).map(x -> $x.get(`scriniarius:Dossier#name`)).sort().join(", ")""", document));
+	}
+
+	/** The statements of a current account print no period: they follow each other by their balances, and a missing one is noticed. */
+	public void testCurrentAccount() throws Exception {
+		TLObject first = upload(current("31.01.2031", "100,00", "50,00", "05.01.2031", "-50,00"), null);
+		TLObject third = upload(current("31.03.2031", "20,00", "10,00", "05.03.2031", "-10,00"), null);
+		read();
+		TLObject account = account("Giro", IBAN);
+		assertEquals("booked", state(first));
+		assertEquals("booked", state(third));
+		assertTrue(lines(account), lines(account).contains("Statement missing"));
+
+		TLObject second = upload(current("28.02.2031", "50,00", "20,00", "05.02.2031", "-30,00"), null);
+		awaitRead();
+		assertEquals("filed: Giro", filing(second));
+		assertFalse(lines(account), lines(account).contains("missing") || lines(account).contains("iffers"));
+		assertEquals(List.of(), _asked);
+	}
+
+	private static BinaryData current(String date, String before, String after, String day, String amount) {
+		byte[] pdf = new ArtificialStatementLayout().stacked().accountLine("Girokonto Nummer 2233445566").title("Kontoauszug").footerLine("Internet: www.ing.de").date(date)
+			.balances(before + " Euro", after + " Euro").tableBalance(after)
+			.page("1 von 1", ArtificialStatementLayout.dated(day, day, amount, List.of("Lastschrift", "Example Shop"), "Order"))
+			.toPdf();
+		return BinaryDataFactory.createBinaryData(pdf, "application/pdf", "Girokonto.pdf");
 	}
 
 	/** The fees of a year belong to the account, but book nothing and stand for no statement, whether the account is there before or after. */
