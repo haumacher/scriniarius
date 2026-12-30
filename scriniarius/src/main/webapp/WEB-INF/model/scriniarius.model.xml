@@ -406,8 +406,10 @@
 				<classifier name="dividend"/>
 				<classifier name="distribution"/>
 				<classifier name="interest"/>
+				<classifier name="advanceTax"/>
 				<classifier name="holdingChange"/>
 				<classifier name="costReport"/>
+				<classifier name="orderConfirmation"/>
 				<classifier name="orderCancellation"/>
 			</enum>
 

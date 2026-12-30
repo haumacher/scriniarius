@@ -19,6 +19,7 @@ import junit.framework.Test;
 import test.com.top_logic.basic.BasicTestCase;
 
 import com.top_logic.basic.io.binary.BinaryData;
+import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.model.TLObject;
 import com.top_logic.model.TLStructuredTypePart;
@@ -300,6 +301,24 @@ public class TestPortfolios extends BasicTestCase {
 		assertEquals("""
 			2031-01-02 Purchase +20.00 @50.00 -1000.00 EUR = 20.00
 			2031-03-14 Dividende 24.00 EUR = 20.00""", sheet(SHARE));
+	}
+
+	/** The taxes on a fund that pays out nothing are for the security, and find the debit of the bank account. */
+	public void testAdvanceTax() {
+		portfolio();
+		change(_anna, "p -> n -> $p.get(`scriniarius:Dossier#portfolio`).set(`scriniarius:Portfolio#number`, $n)", dossier("Portfolio"), ArtificialDepotLetters.DEPOT);
+		add(_anna, _area, statement("01.01.", "31.01.", "100", line("03.01.", "Wertpapiere", "Vorabpauschale", "-58.44")));
+		TLObject document = add(_anna, _area, BinaryDataFactory.createBinaryData(ArtificialDepotLetters.advanceTax("300,00", "- 58,44", IBAN), "application/pdf", "tax.pdf"));
+		assertEquals("booked", state(document));
+		assertContains("Current account -58.44", payments());
+		assertContains("assigned", payments());
+		assertEquals("advanceTax", eval(root(), "d -> $d.get(`scriniarius:Document#bankDocument`).get(`scriniarius:BankDocument#kind`).get(`tl.model:TLClassifier#name`)", document));
+
+		for (boolean isAllowance : new boolean[] { true, false }) {
+			TLObject nothing = add(_anna, _area, BinaryDataFactory.createBinaryData(ArtificialDepotLetters.advanceTaxOfNothing(isAllowance), "application/pdf", "none.pdf"));
+			assertEquals("nothingToBook", state(nothing));
+		}
+		assertEquals(1, count("Payment"));
 	}
 
 	/** Another dossier for the income: what is booked moves there. */

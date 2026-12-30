@@ -33,6 +33,8 @@ public class ArtificialSettlementLayout {
 
 	private boolean _footer = true;
 
+	private boolean _raisedValues;
+
 	private String _depotLabel = "Direkt-Depot Nr.";
 
 	private String _depot = "1234567890";
@@ -144,6 +146,12 @@ public class ArtificialSettlementLayout {
 		return this;
 	}
 
+	/** The bank prints a value, or the label of an amount, slightly above the rest of its line. */
+	public ArtificialSettlementLayout raisedValues() {
+		_raisedValues = true;
+		return this;
+	}
+
 	/** The labels of the depot header without colon, and another label for the depot number. */
 	public ArtificialSettlementLayout plainHeader(String depotLabel) {
 		_colons = false;
@@ -184,7 +192,7 @@ public class ArtificialSettlementLayout {
 				pdf.text(66.6f, y, row.label());
 			}
 			if (row.value() != null && !row.value().isEmpty()) {
-				pdf.text(236.7f, y, row.value());
+				pdf.text(236.7f, _raisedValues ? y - 1f : y, row.value());
 			}
 			if (row.number() != null) {
 				pdf.right(401f, y, row.number());

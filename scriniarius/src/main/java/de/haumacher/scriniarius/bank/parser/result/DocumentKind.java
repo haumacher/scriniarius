@@ -48,11 +48,17 @@ public enum DocumentKind {
 	/** The credit of the interest of a security. */
 	INTEREST("Interest", I18NConstants.INTEREST),
 
+	/** The settlement of the taxes that are due before a fund pays out anything. */
+	ADVANCE_TAX("AdvanceTax", I18NConstants.ADVANCE_TAX),
+
 	/** The notice of shares that came or went without a trade. */
 	HOLDING_CHANGE("HoldingChange", I18NConstants.HOLDING_CHANGE),
 
 	/** The report on the costs of a depot or of an account. */
 	COST_REPORT("CostReport", I18NConstants.COST_REPORT),
+
+	/** The confirmation that an order was accepted. What is executed of it has a settlement. */
+	ORDER_CONFIRMATION("OrderConfirmation", I18NConstants.ORDER_CONFIRMATION),
 
 	/** The confirmation that an order was deleted. */
 	ORDER_CANCELLATION("OrderCancellation", I18NConstants.ORDER_CANCELLATION);

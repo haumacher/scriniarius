@@ -4,10 +4,10 @@
  * "Ertragsabrechnung", "Ausschüttung", ...) or the interest of a bond ("Zinsgutschrift").
  *
  * The script is the sibling of Wertpapierabrechnung.tlscript: the same depot header on the upper
- * right, and a main block of one field per line from the title down to "Valuta". A dividend without
- * taxes of the older printing (account number instead of IBAN) was available as sample; taxes,
- * foreign currency, distributions and interest are ASSUMED from the family. What a real document
- * prints differently shows as a document that does not fit (naming the label that is missing) or as
+ * right, and a main block of one field per line from the title down to "Valuta". Dividends and
+ * distributions of the current printing, also in a foreign currency and with the taxes of two
+ * holders, and a dividend of the older one (account number instead of IBAN) were available;
+ * interest is ASSUMED from the family. What a real document prints differently shows as a document that does not fit (naming the label that is missing) or as
  * a failed check, never as a wrong booking.
  *
  * The script reads the main block by its labels, not by positions:
@@ -77,7 +77,7 @@ doc -> {
 	};
 	perUnitLabels = ["Zins-/Dividendensatz", "Dividendensatz", "Zinssatz", "Dividende pro Stück", "Dividende je Stück",
 		"Ausschüttung pro Stück", "Ausschüttung je Stück", "Ausschüttung pro Anteil", "Ausschüttung je Anteil",
-		"Ertrag pro Stück", "Ertrag je Stück", "Ertrag pro Anteil", "Ertrag je Anteil"];
+		"Ertrag pro Stück", "Ertrag je Stück", "Ertrag pro Anteil", "Ertrag je Anteil", "Ertragsausschüttung per Stück"];
 	grossLabels = ["Brutto", "Bruttobetrag", "Bruttoertrag", "Bruttodividende", "Bruttoausschüttung"];
 	// Lines with an amount that are sums of other lines, or the gross amount again.
 	sumLabels = ["Zwischensumme", "Brutto", "Netto", "Ausmachender Betrag", "Bemessungsgrundlage",

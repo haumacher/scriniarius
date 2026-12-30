@@ -86,9 +86,11 @@ or of the examples changes what the language model writes**; the examples are ru
 | `ING:Bestandsdetails` | `Holding` | depot | security | the day of the view | none | - |
 | `ING:Wertpapierabrechnung` | `Purchase`, `Sale` | depot | security | printed date | none | - |
 | `ING:Ertragsabrechnung` | `Dividend`, `Distribution`, `Interest` | depot | security | printed date | none | - |
+| `ING:Vorabpauschale` | `AdvanceTax` | depot | security | printed date | none | - |
 | `ING:Bestandsveraenderung` | `HoldingChange` | depot | security | printed date | none | - |
 | `ING:Kostenaufstellung` | `CostReport` | depot | - | printed date | the line `Berichtszeitraum` | - |
 | `ING:Entgeltaufstellung` | `CostReport` | IBAN | - | printed date | the line `Zeitraum` | - |
+| `ING:Auftragsbestaetigung` | `OrderConfirmation` | depot | security, if printed | printed date | none | - |
 | `ING:Orderstreichung` | `OrderCancellation` | depot | security, if printed | printed date | none | - |
 
 **The period** (`Period`) are the days whose movements the document lists completely, both days included; it
@@ -112,7 +114,8 @@ date, in the language of the reader: "Kontoauszug Januar 2025", "Account stateme
 | Document type | Document | Result |
 |---|---|---|
 | `ING:Wertpapierabrechnung` | Settlement of a securities order (PDF, one or more pages): buy or sell, shares or bonds, also in a foreign currency | one balanced transaction |
-| `ING:Ertragsabrechnung` | Settlement of an income of a security (PDF): dividend, distribution, interest. Only a dividend without taxes was available as sample | one balanced transaction without a posting on the position; income and taxes name the security |
+| `ING:Ertragsabrechnung` | Settlement of an income of a security (PDF): dividend, distribution, interest | one balanced transaction without a posting on the position; income and taxes name the security |
+| `ING:Vorabpauschale` | Settlement of the taxes that are due once a year for a fund that pays out little or nothing (PDF) | one balanced transaction with the taxes, which name the security; none if nothing is to be paid |
 | `ING:Bestandsdetails` | Detail view of one security of a depot (PDF) | one snapshot of the position of that security, with what it cost if stated |
 | `ING:Jahresdepotauszug` | Depot statement, annual or of a shorter period (PDF, several pages, older and newer printing of the table header; any number of positions, also none) | one snapshot of the depot with all positions |
 | `ING:Umsatzanzeige` | Export of a current account (CSV), in two layouts, in any of the usual charsets and separators | one one-sided transaction per line, the balance as snapshot |
@@ -121,6 +124,7 @@ date, in the language of the reader: "Kontoauszug Januar 2025", "Account stateme
 | `ING:Depotbewertung` | Valuation of a depot (CSV) | one snapshot of the depot with all positions and what they cost |
 | `ING:Kostenaufstellung` | Yearly cost report of a depot (PDF) | fields only, nothing to book |
 | `ING:Entgeltaufstellung` | Yearly statement of the fees of a payment account (PDF), in the form the law prescribes | fields only, nothing to book |
+| `ING:Auftragsbestaetigung` | Confirmation that an order was accepted (PDF). What is executed of it has a settlement | fields only, nothing to book |
 | `ING:Orderstreichung` | Confirmation that an order was deleted (PDF) | fields only, nothing to book |
 | `PayPal:Aktivitaeten` | Export of the activities of a PayPal account (CSV, German web site) | one incomplete transaction per line in EUR on the account of the document, with the fee as second posting |
 
@@ -330,8 +334,8 @@ document does, also where it needs no text for its own key.
 
 `ING:Ertragsabrechnung` (dividend, distribution, interest of a security) is the sibling of
 `ING:Wertpapierabrechnung`: the same depot header, a main block of one field per line from the title
-down to `Valuta`. The only sample was a dividend without taxes in an older printing; everything else
-is assumed:
+down to `Valuta`. Dividends and distributions of the current printing, with taxes for two holders and in a foreign
+currency, and a dividend of an older one were available; interest is assumed:
 
 - **Title**: the first line of the main block, one of the list `titles` of the script
   (`Dividendengutschrift`, `Ertragsgutschrift`, `Ertragsabrechnung`, `Ausschüttung`,
@@ -371,6 +375,11 @@ is assumed:
   amount; tolerant of the rounding of the income per unit); `gross amount - deductions = end
   amount`. An informational line with an amount that is no deduction therefore fails the last
   check: the document is stopped, not booked wrongly.
+
+`ING:Vorabpauschale` books the taxes on a fund for which the investor gets nothing. The lump sum they are calculated from is
+the field `lumpSum` and no income: whoever sells the fund later is taxed for that much less, which is not calculated here.
+Every line with an amount between the security and the end amount has to be a known tax (`taxes are known`), and together they
+have to be the end amount (`taxes = end amount`). With an end amount of 0,00 there is no transaction.
 
 `ING:Jahresdepotauszug` and `ING:Bestandsdetails` find their labels tolerant of case, spacing and
 a colon. The statement reads a position that is split by a page break as one, ends the table of a

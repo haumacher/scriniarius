@@ -131,7 +131,7 @@ public class TestAccountsMigration extends BasicTestCase {
 
 	private static void migrate(PooledConnection connection) {
 		for (String name : List.of("Accounts_and_payments", "Bank_documents", "Reading_bank_documents", "Marks_of_payments", "Invoices_and_payments", "Contracts", "Contracts_and_payments",
-			"Contracts_from_documents", "Loans", "Portfolios")) {
+			"Contracts_from_documents", "Loans", "Portfolios", "Taxes_and_orders")) {
 			TestKindsMigration.run(connection, migration(name).getProcessors());
 		}
 	}

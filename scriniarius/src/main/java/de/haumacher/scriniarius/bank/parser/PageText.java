@@ -179,8 +179,8 @@ public final class PageText {
 	 * The text of a rectangular region.
 	 *
 	 * <p>
-	 * A run belongs to the region if its center is inside. The runs are sorted by (y, x); runs on
-	 * the same line (tolerance: half the glyph height) are joined by a space, lines by a newline.
+	 * A run belongs to the region if its center is inside. The runs of a line (tolerance:
+	 * half the glyph height) are joined from left to right by a space, the lines from top to bottom by a newline.
 	 * </p>
 	 */
 	public String textInRegion(Rectangle2D area) {
@@ -205,9 +205,8 @@ public final class PageText {
 	 * The runs of a rectangular region grouped to lines.
 	 *
 	 * <p>
-	 * A run belongs to the region if its center is inside. The runs are sorted by (y, x); a run is on
-	 * the line of the run before it, if their vertical positions differ by less than half the glyph
-	 * height.
+	 * A run belongs to the region if its center is inside. A run is on the line of the
+	 * one printed next above it, if their vertical positions differ by less than half the glyph height.
 	 * </p>
 	 *
 	 * @return The lines from top to bottom, each with its runs from left to right.
@@ -230,6 +229,8 @@ public final class PageText {
 			line.add(r);
 			prev = r;
 		}
+		// Up to here, what is printed slightly higher comes first, also if it is on the right.
+		lines.forEach(runs -> runs.sort(Comparator.comparingDouble(TextRun::x)));
 		return lines;
 	}
 
