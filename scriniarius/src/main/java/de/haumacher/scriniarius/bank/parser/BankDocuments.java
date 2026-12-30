@@ -31,6 +31,10 @@ import de.haumacher.scriniarius.bank.parser.result.ParseResult;
  * </p>
  *
  * <p>
+ * The lines of an account in the format CAMT need no script: it is the same for all banks, see {@link CamtReader}.
+ * </p>
+ *
+ * <p>
  * A file that cannot be read is no document of a bank either: the reason is in the log, and nothing fails.
  * The content of a document is never written to the log.
  * </p>
@@ -67,7 +71,7 @@ public final class BankDocuments {
 	}
 
 	/**
-	 * Reads a file with the parser script that fits it.
+	 * Reads a file in the format CAMT, or with the parser script that fits it.
 	 *
 	 * <p>
 	 * Needs an interaction context, see {@link DocumentParser}. If the thread is interrupted, the answer may
@@ -91,7 +95,8 @@ public final class BankDocuments {
 	 *        The parsers that are not shipped with the application. They are tried only if no shipped one fits.
 	 */
 	public static ParseResult read(BinaryData file, List<WrittenParser> written) {
-		return readWith(file, written.isEmpty() ? List.of(shipped()) : List.of(shipped(), further(written)));
+		ParseResult standard = readStandard(file);
+		return standard != null ? standard : readWith(file, written.isEmpty() ? List.of(shipped()) : List.of(shipped(), further(written)));
 	}
 
 	/**
@@ -108,6 +113,9 @@ public final class BankDocuments {
 	 */
 	public static boolean mayBe(BinaryData file, List<WrittenParser> written) {
 		try {
+			if (CamtFile.isCamt(file)) {
+				return true;
+			}
 			byte[] content = content(file);
 			if (content == null) {
 				return false;
@@ -164,6 +172,19 @@ public final class BankDocuments {
 			}
 		}
 		return new Parsers(signatures, scripts::get, true);
+	}
+
+	/** Reads a file in the format all banks have in common, <code>null</code> for any other one. */
+	private static ParseResult readStandard(BinaryData file) {
+		try {
+			return CamtFile.isCamt(file) ? CamtReader.read(file) : null;
+		} catch (IOException ex) {
+			Logger.info("A file is not looked at as a document of a bank: " + ex.getMessage(), BankDocuments.class);
+			return null;
+		} catch (RuntimeException ex) {
+			Logger.error("A file could not be checked for a document of a bank.", ex, BankDocuments.class);
+			return null;
+		}
 	}
 
 	/** Reads the file with the first of the groups of parsers one of which fits. */

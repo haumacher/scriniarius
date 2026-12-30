@@ -15,6 +15,7 @@ import com.top_logic.basic.util.ResKey;
 import com.top_logic.basic.util.ResourcesModule;
 import com.top_logic.util.Resources;
 
+import de.haumacher.scriniarius.bank.parser.CamtReader;
 import de.haumacher.scriniarius.bank.parser.DocumentChecks;
 import de.haumacher.scriniarius.bank.parser.result.CheckResult;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
@@ -46,6 +47,10 @@ final class BankProblems {
 		Map.entry("foreign currency lines converted", I18NConstants.CHECK_CONVERSION),
 		Map.entry("amounts readable", I18NConstants.CHECK_READABLE),
 		Map.entry(DocumentChecks.NUMBERS, I18NConstants.CHECK_NUMBERS),
+		Map.entry(CamtReader.READABLE, I18NConstants.CHECK_FILE),
+		Map.entry(CamtReader.ONE_ACCOUNT, I18NConstants.CHECK_ONE_ACCOUNT),
+		Map.entry(CamtReader.LINES, I18NConstants.CHECK_LINES),
+		Map.entry(CamtReader.REPEATED, I18NConstants.CHECK_REPEATED),
 		Map.entry("IBAN check digits", I18NConstants.CHECK_IDENTIFIERS),
 		Map.entry(DocumentChecks.IDENTIFIERS, I18NConstants.CHECK_IDENTIFIERS),
 		Map.entry("all pages present", I18NConstants.CHECK_PAGES),
@@ -85,6 +90,10 @@ final class BankProblems {
 		Map.entry(I18NConstants.CHECK_CONVERSION, I18NConstants.PASSED_CONVERSION),
 		Map.entry(I18NConstants.CHECK_NUMBERS, I18NConstants.PASSED_NUMBERS),
 		Map.entry(I18NConstants.CHECK_READABLE, I18NConstants.PASSED_READABLE),
+		Map.entry(I18NConstants.CHECK_FILE, I18NConstants.PASSED_FILE),
+		Map.entry(I18NConstants.CHECK_ONE_ACCOUNT, I18NConstants.PASSED_ONE_ACCOUNT),
+		Map.entry(I18NConstants.CHECK_LINES, I18NConstants.PASSED_LINES),
+		Map.entry(I18NConstants.CHECK_REPEATED, I18NConstants.PASSED_REPEATED),
 		Map.entry(I18NConstants.CHECK_IDENTIFIERS, I18NConstants.PASSED_IDENTIFIERS),
 		Map.entry(I18NConstants.CHECK_PAGES, I18NConstants.PASSED_PAGES),
 		Map.entry(I18NConstants.CHECK_PERIOD, I18NConstants.PASSED_PERIOD),

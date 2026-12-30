@@ -358,6 +358,39 @@ public class TestBankReading extends BasicTestCase {
 		assertNull("There is one now.", proposal(first));
 	}
 
+	/** Files in the format CAMT of any bank, as XML and as ZIP, are read, booked and filed without the language model. */
+	public void testCamt() throws Exception {
+		TLObject first = upload(xml(camt("052", "100.00", RENT, PAY)), null);
+		TLObject second = upload(zip(camt("053", "1800.00", line("03.02.", "Example Housing", "Rent February", "-800.00")),
+			camt("053", "1000.00", line("28.02.", "Example Works", "Pay February", "2500.00"))), null);
+		TLObject other = upload(BinaryDataFactory.createBinaryData("<Other/>".getBytes(StandardCharsets.UTF_8), "text/xml", "other.xml"), null);
+		read();
+		assertEquals("The language model is not asked.", List.of(), _asked);
+		assertEquals("Kontoumsätze Januar 2031", value(first, "name"));
+		assertEquals("Kontoauszug Februar 2031", value(second, "name"));
+		assertEquals("Statement", english(root(), "d -> label($d.get(`scriniarius:Document#kind`))", first));
+		assertEquals("Testbank", english(root(), "d -> label($d.get(`scriniarius:Document#correspondent`))", first));
+		assertEquals("{name=Testbank, iban=" + IBAN + ", currency=EUR}", String.valueOf(proposal(first)));
+		assertEquals("Stored as any other file.", "none", state(other));
+
+		create(first);
+		assertEquals("filed: Testbank", filing(first));
+		assertEquals("filed: Testbank", filing(second));
+		assertEquals("booked", state(first));
+		assertEquals("booked", state(second));
+		assertEquals(4, count("Payment"));
+	}
+
+	/** A file that does not say which bank it is of. */
+	public void testCamtWithoutBank() throws Exception {
+		TLObject document = upload(xml(camt("052", "100.00", RENT, PAY).withBank(null)), null);
+		read();
+		assertNull(value(document, "correspondent"));
+		assertEquals("{name=null, iban=" + IBAN + ", currency=EUR}", String.valueOf(proposal(document)));
+		account("Giro", IBAN);
+		assertEquals("booked", state(document));
+	}
+
 	/** An export that names no account is booked in the dossier made for it. */
 	public void testNewDossierWithoutIban() throws Exception {
 		TLObject document = upload(BinaryDataFactory.createBinaryData(ArtificialPayPalCsv.EXPORT.toBytes(), "text/csv", "PayPal.CSV"), null);

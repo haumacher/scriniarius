@@ -11,17 +11,33 @@ any typing.
 ## What is read
 
 - Account statements as PDF files, as the bank provides them. A scanned statement is not booked.
-- Transactions you exported at the bank or at PayPal as a CSV file.
+- Transactions you exported at the bank in the format CAMT, see [Transactions in the format CAMT](#transactions-in-the-format-camt). This works
+  with every bank that offers it, the German Sparkassen for example.
+- Transactions you exported at ING or at PayPal as a CSV file.
 - Settlements of securities. See [Portfolio](doc:portfolio).
 - The yearly statement of the fees of an account. It goes into the dossier of the account, and nothing is booked: the fees are on the
   statements already.
 
 Scriniarius does not know every bank yet. A statement it does not know is read by the language model like any other document, and its
 payments are not booked. You find it in the [open items](doc:open-items#no-parser) then, where you can have a
-parser written for it: afterwards Scriniarius knows the statements of this bank.
+parser written for it: afterwards Scriniarius knows the statements of this bank. Or you export the transactions there in the format CAMT.
 
 For statements it knows, Scriniarius needs no language model. It checks whether the amounts fit the balances of the statement. If they do
 not, nothing is booked. The document and the [open items](doc:open-items#statement-not-booked) say why.
+
+## Transactions in the format CAMT
+
+CAMT is a format for transactions that is the same for all banks. Scriniarius reads it without knowing the bank.
+
+1. In the online banking, open the transactions of the account, choose the time and export them. If the bank offers several formats, take one that
+   is called CAMT and gives an XML or a ZIP file, *CAMT V8* or *CAMT.052* for example. *CSV-CAMT* and *MT940* are other formats, which
+   Scriniarius does not read.
+2. Add the file as it is. There is no need to unpack a ZIP file.
+
+- Pending transactions are not booked. They come with a later export.
+- The time may overlap with another export or with statements in PDF: what is booked already is not booked again.
+- Export each account by itself. A file with several accounts is not booked.
+- There is no preview of these files. You see what they say in the payments of the account.
 
 ## The first statement of an account
 

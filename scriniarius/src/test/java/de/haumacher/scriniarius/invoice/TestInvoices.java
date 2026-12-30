@@ -25,6 +25,8 @@ import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.util.ResKey;
 import com.top_logic.basic.util.ResourcesModule;
 
+import de.haumacher.scriniarius.xml.XmlElement;
+
 /**
  * Reading of the data of electronic invoices, without the archive.
  */
@@ -103,7 +105,7 @@ public class TestInvoices extends BasicTestCase {
 		assertNull(inPdf(Map.of("factur-x.xml", "<note/>".getBytes(StandardCharsets.UTF_8)), true, true));
 		assertNull(inPdf(Map.of("factur-x.xml", new byte[0]), true, true));
 		// Packed, these are some kilobytes.
-		assertNull(inPdf(Map.of("factur-x.xml", new byte[InvoiceXml.MAX_SIZE + 1]), true, true));
+		assertNull(inPdf(Map.of("factur-x.xml", new byte[XmlElement.MAX_SIZE + 1]), true, true));
 	}
 
 	/** The root element with its namespace decides, not the name, the type or the encoding. */
@@ -151,7 +153,7 @@ public class TestInvoices extends BasicTestCase {
 		String end = "</ubl:Invoice>";
 		assertTrue(text.contains(end));
 		assertRefused(I18NConstants.ERROR_TOO_LARGE, text.replace(end, "<a>".repeat(60) + "</a>".repeat(60) + end));
-		assertRefused(I18NConstants.ERROR_TOO_LARGE, text.replace(end, "<a/>".repeat(InvoiceXml.MAX_ELEMENTS) + end));
+		assertRefused(I18NConstants.ERROR_TOO_LARGE, text.replace(end, "<a/>".repeat(XmlElement.MAX_ELEMENTS) + end));
 	}
 
 	/** What cannot be read is missing, and the rest is there. */
