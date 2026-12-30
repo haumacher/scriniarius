@@ -30,8 +30,11 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import com.top_logic.base.administration.MaintenanceWindowManager;
 import com.top_logic.basic.IdentifierUtil;
+import com.top_logic.basic.InteractionContext;
 import com.top_logic.basic.Logger;
 import com.top_logic.basic.TLID;
+import com.top_logic.basic.col.TypedAnnotatable;
+import com.top_logic.basic.col.TypedAnnotatable.Property;
 import com.top_logic.basic.config.InstantiationContext;
 import com.top_logic.basic.config.annotation.Label;
 import com.top_logic.basic.config.annotation.Name;
@@ -44,6 +47,7 @@ import com.top_logic.basic.mime.MimeTypesModule;
 import com.top_logic.basic.module.ConfiguredManagedClass;
 import com.top_logic.basic.module.ServiceDependencies;
 import com.top_logic.basic.module.TypedRuntimeModule;
+import com.top_logic.basic.thread.ThreadContextManager;
 import com.top_logic.basic.util.ResKey;
 import com.top_logic.element.accesstoken.AccessTokenPermissions;
 import com.top_logic.knowledge.service.HistoryUtils;
@@ -155,6 +159,8 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 
 	/** How long the shutdown waits for a deletion that is running, in seconds. */
 	private static final int SHUTDOWN_SECONDS = 60;
+
+	private static final Property<Listings> LISTINGS = TypedAnnotatable.property(Listings.class, "webdavListings");
 
 	/** What stands for an empty file the application does not know of. */
 	private static final Object PLACEHOLDER = new Object();
@@ -373,6 +379,11 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		public ResKey getReason() {
 			return _reason;
 		}
+	}
+
+	/** What the scripts gave for the folders an interaction has looked into, by path and account, as of a revision. */
+	private record Listings(long revision, Map<List<String>, List<Node>> nodes) {
+		// Pure data.
 	}
 
 	private record Alias(TLID object, long since) {
@@ -858,8 +869,35 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		return result;
 	}
 
-	/** The nodes the scripts of the application give for the given folder. */
+	/**
+	 * The nodes the scripts of the application give for the given folder, as a list of its own for each caller.
+	 *
+	 * <p>
+	 * One request looks into the same folder several times, and the scripts are asked for every file in it. Within an interaction,
+	 * they are asked again only when something was committed since.
+	 * </p>
+	 */
 	private List<Node> scriptChildren(Node folder) {
+		InteractionContext interaction = ThreadContextManager.getInteraction();
+		if (interaction == null) {
+			return askChildren(folder);
+		}
+		long revision = HistoryUtils.getSessionRevision().getCommitNumber();
+		Listings listings = interaction.get(LISTINGS);
+		if (listings == null || listings.revision() != revision) {
+			listings = new Listings(revision, new HashMap<>());
+			interaction.set(LISTINGS, listings);
+		}
+		List<String> key = append(folder.getPath(), accountKey());
+		List<Node> known = listings.nodes().get(key);
+		if (known == null) {
+			known = askChildren(folder);
+			listings.nodes().put(key, known);
+		}
+		return new ArrayList<>(known);
+	}
+
+	private List<Node> askChildren(Node folder) {
 		Object model = folder.getModel();
 		Object value;
 		if (model == null) {

@@ -83,9 +83,15 @@
 }]]></roots>
 				<children><![CDATA[node -> {
   byName = list -> $list.sort((d -> $d.get(`scriniarius:Dossier#name`)).comparator());
-  files = documents -> $documents
-    .filter(d -> scriniariusShownFile($d) != null)
-    .sort((d -> scriniariusFileName($d)).comparator());
+  /* The pattern is looked up once and each name is made once: a comparator makes it for every comparison. */
+  files = documents -> {
+    pattern = scriniariusFileNamePattern();
+    $documents
+      .filter(d -> scriniariusShownFile($d) != null)
+      .map(d -> { "document": $d, "name": scriniariusFileName($d, $pattern) })
+      .sort((entry -> $entry["name"]).comparator())
+      .map(entry -> $entry["document"]);
+  };
   if($node.instanceOf(`scriniarius:Dossier`),
     concat($byName($node.get(`scriniarius:Dossier#children`)), $files($node.get(`scriniarius:Dossier#documents`))),
     if($node.instanceOf(`scriniarius:Document`), [], {
