@@ -158,6 +158,47 @@ dpkg-reconfigure scriniarius
 Keep `/root/h2_passwd` as long as you keep backups made before: going back to one needs the file in `secrets`
 again. The copy of the database can be deleted once Scriniarius runs.
 
+### Data on another partition
+
+The files of the documents, the search index and the backups are in `/var/lib/scriniarius/var` and may be on another
+partition. The database stays in `/var/lib/scriniarius`.
+
+**A partition mounted at `/var/lib/scriniarius/var`** needs no setting. Mount it while Tomcat is stopped, and let the
+directory belong to `tomcat`.
+
+**A symbolic link** needs write access for Tomcat, since the package grants it for `/var/lib/scriniarius` only.
+Without it, Scriniarius does not start, and the log says, though the partition itself can be written:
+
+```
+Cannot open the search index in /var/lib/scriniarius/var/tl-search: /data/scriniarius/tl-search/...: Read-only file system
+```
+
+Grant it for the target of the link in a drop-in of your own, which an upgrade of the package keeps. As `root`, here
+with the target `/data/scriniarius`:
+
+```bash
+mkdir -p /etc/systemd/system/tomcat10.service.d
+printf '[Service]\nReadWritePaths=/data/scriniarius\n' > /etc/systemd/system/tomcat10.service.d/scriniarius-data.conf
+systemctl daemon-reload
+systemctl restart tomcat10
+```
+
+This restarts the other applications of the same Tomcat, too. If the target is missing when Tomcat starts, for example
+because the partition is not mounted, Tomcat does not start at all.
+
+To move the data there, stop Tomcat first, and grant the access as above instead of starting it:
+
+```bash
+systemctl stop tomcat10
+install -d -o tomcat -g tomcat -m 0750 /data/scriniarius
+cp -a /var/lib/scriniarius/var/. /data/scriniarius/
+mv /var/lib/scriniarius/var /var/lib/scriniarius/var.old   # delete it once Scriniarius runs
+ln -s /data/scriniarius /var/lib/scriniarius/var
+```
+
+If the message stays, the partition may be mounted read-only (`findmnt -T /data/scriniarius -o TARGET,OPTIONS`), for
+example after an error of the file system. *Permission denied* instead means that `tomcat` may not write there.
+
 ## Reverse proxy
 
 TLS and a public host name belong to a reverse proxy in front of Tomcat on the same host:
@@ -519,10 +560,8 @@ What to observe:
   Documents added after the archive was written are missing after a restore.
 - `var/tl-search`, the search index, can be left out: Scriniarius builds it anew. `var/models`, the embedding
   model, can be left out, too, if it can be downloaded again.
-- `var` may be a mount or a symbolic link to another file system. Then let the backup of the host follow it.
-  A link that leads out of `/var/lib/scriniarius` needs write access for Tomcat: name its target in a
-  drop-in of your own (`systemctl edit tomcat10`: `[Service]`, `ReadWritePaths=/path/to/target`) and restart
-  Tomcat.
+- `var` may be a mount or a symbolic link to [another partition](#data-on-another-partition). Then let the backup of the
+  host follow it.
 - An archive needs room for about twice the size of the database while it is written.
 - The night is skipped if Scriniarius does not run at 1:30.
 - The scheduler cancels a backup after 20 minutes (`max-tasktime` of the service *Scheduler*). Copying a
@@ -797,6 +836,12 @@ On 2026-12-30 with a package of the version 1.8.0-SNAPSHOT, in containers with D
 
 - **Installation** without a password of the database, a purge, and an installation on the kept data.
 - **Upgrade from 1.7.0**: the database keeps its password. Then the password was removed with the commands above.
+
+On 2026-12-30 with the package of 1.8.0, in containers with Debian 13 and systemd:
+
+- **Data on another partition**: `var` moved behind a symbolic link with the commands above. Without the grant, the
+  message named there; with it, Scriniarius runs, and `dpkg-reconfigure` puts its backup there. With the target missing,
+  Tomcat does not start. A directory mounted at `var` works without a setting.
 
 Not verified: a backup started by the clock at 1:30, the backup and the restore of a large archive, scanning with a real scanner under Tomcat's systemd restrictions, the inbox folder
 with the package, the Samba share and a scanner that stores into it, the SFTP port with the package and
