@@ -11,7 +11,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -483,12 +482,13 @@ public final class CamtReader {
 		}
 	}
 
+	/** A time as the bank has written it: its day is the one of the bank, not that of the server. */
 	private static LocalDateTime time(String text) {
 		if (text == null) {
 			return null;
 		}
 		try {
-			return OffsetDateTime.parse(text).atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
+			return OffsetDateTime.parse(text).toLocalDateTime();
 		} catch (DateTimeException ex) {
 			// It may have no time zone.
 		}
