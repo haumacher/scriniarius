@@ -58,7 +58,7 @@ tree shows it as long as it is selected.
 
 By its *Marks* the filing knows which documents belong to a dossier. A mark has a *Number*, a *Correspondent*, or both. The
 number must be written in the document; spaces, hyphens and slashes in it do not matter. The *Label* is for you, such as
-"Meter".
+"Meter". *Purpose contains* and *Purpose does not contain* are [for payments only](doc:accounts#only-payments-with-a-certain-purpose).
 
 - **One mark is enough.** If you change the supplier, add the number of the new contract, and the dossier goes on.
 - **The marks of the dossier above hold as well.** If "House" has the mark "Mill Lane 1", its sub-dossiers take only documents

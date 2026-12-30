@@ -159,6 +159,24 @@ public class TestMarks extends BasicTestCase {
 		assertEquals("unmatched", state(file(UTILITIES, "2022-01-03", null, "Hill Road 2\nMeter 204711")));
 	}
 
+	/** What a mark says about the purpose of payments does not matter for documents: neither for its dossier nor for those below. */
+	public void testPurposeOfPayments() {
+		dossiers("House / Power", "Salary");
+		mark("House / Power", "204711", null);
+		mark("Salary", null, UTILITIES);
+		change("""
+			area -> {
+			  named = name -> all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#area`) == $area && $d.get(`scriniarius:Dossier#path`) == $name).singleElement();
+			  house = $named("House");
+			  $house.add(`scriniarius:Dossier#marks`, new(`scriniarius:Mark`, $house)..set(`scriniarius:Mark#purpose`, "Rent"));
+			  $named("Salary").get(`scriniarius:Dossier#marks`).foreach(m -> $m.set(`scriniarius:Mark#notPurpose`, "Expenses"));
+			}""", _area);
+
+		assertFiled(file(COUNTY, "2022-01-01", null, "Meter 204711"), "House / Power");
+		assertFiled(file(UTILITIES, "2022-01-02", null, "Refund of expenses"), "Salary");
+		assertEquals("unmatched", state(file(COUNTY, "2022-01-03", null, "Rent")));
+	}
+
 	/** A document that fits dossiers beside each other is in all of them. */
 	public void testSeveralDossiers() {
 		dossiers("Power", "Taxes 2026");

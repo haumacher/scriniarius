@@ -21,9 +21,11 @@ import com.top_logic.basic.sql.PooledConnection;
  */
 public class TestAccountsMigration extends BasicTestCase {
 
-	private static final String TYPES = "Account|AccountLine|Payment|Posting|PaymentState|PostingSource|BankDocument|UndecidedLine|BankDocumentKind|BankDocumentState|Dossier|Document|PaymentMethod|Contract|ContractStep|PaymentInterval|LetterState|Portfolio|StatedPosition|HoldingChange";
+	private static final String TYPES = "Account|AccountLine|Payment|Posting|PaymentState|PostingSource|BankDocument|UndecidedLine|BankDocumentKind|BankDocumentState|Dossier|Document|PaymentMethod|Contract|ContractStep|PaymentInterval|LetterState|Mark|Portfolio|StatedPosition|HoldingChange";
 
 	private static final String FORMER = """
+		<delete-property name="scriniarius:Mark#purpose"/>
+		<delete-property name="scriniarius:Mark#notPurpose"/>
 		<delete-reference name="scriniarius:Dossier#portfolio"/>
 		<delete-class name="scriniarius:Portfolio"/>
 		<delete-reference name="scriniarius:BankDocument#portfolio"/>
@@ -117,10 +119,10 @@ public class TestAccountsMigration extends BasicTestCase {
 		inFormer(connection -> {
 			migrate(connection);
 			List<String> model = model(connection, TYPES);
-			assertEquals(20, model.size());
+			assertEquals(21, model.size());
 
 			TestKindsMigration.run(connection, processors(FORMER));
-			assertEquals(2, model(connection, TYPES).size());
+			assertEquals(3, model(connection, TYPES).size());
 
 			for (int time = 0; time < 2; time++) {
 				migrate(connection);
@@ -131,7 +133,7 @@ public class TestAccountsMigration extends BasicTestCase {
 
 	private static void migrate(PooledConnection connection) {
 		for (String name : List.of("Accounts_and_payments", "Bank_documents", "Reading_bank_documents", "Marks_of_payments", "Invoices_and_payments", "Contracts", "Contracts_and_payments",
-			"Contracts_from_documents", "Loans", "Portfolios", "Taxes_and_orders")) {
+			"Contracts_from_documents", "Loans", "Portfolios", "Taxes_and_orders", "Marks_by_purpose")) {
 			TestKindsMigration.run(connection, migration(name).getProcessors());
 		}
 	}

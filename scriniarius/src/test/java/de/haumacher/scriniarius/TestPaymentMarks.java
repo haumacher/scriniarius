@@ -504,6 +504,87 @@ public class TestPaymentMarks extends BasicTestCase {
 		assertEquals("[0.0, Fits no other open payment. Staying open, since another account fits, too: 1, null]", effect("Groceries", "Musterkorb", 5));
 	}
 
+	/** The employer pays the salary and refunds expenses: only the salary belongs to its account. */
+	public void testPurpose() {
+		accountAt("Contracts", null);
+		add(_anna, _area, january(
+			line("02.01.", "Muster AG", "LOHN / GEHALT 01/31", "100"),
+			line("03.01.", "Muster AG", "Auslagen bis Dezember", "10"),
+			line("04.01.", "Muster AG", "Gehalt 01/2031", "100"),
+			line("05.01.", "Muster AG", "Bonus", "20"),
+			line("06.01.", "Muster AG", "Gehalt und / oder Auslagen", "30"),
+			line("07.01.", "Somebody", "Gehalt", "40")));
+		assertEquals("[4.0, Fits 4 other open payments., null]", effect("Contracts", "Muster AG", null, null, 4));
+		assertEquals("[2.0, Fits 2 other open payments., null]", effect("Contracts", "Muster AG", "gehalt", " ", 4));
+		assertEquals("[2.0, Fits 2 other open payments., null]", effect("Contracts", "Muster AG", null, "Auslagen", 4));
+		assertEquals("[1.0, Fits 1 other open payment., null]", effect("Contracts", "Muster AG", "Gehalt", "Auslagen", 4));
+		assertEquals("[2.0, Fits 2 other open payments., null]", effect("Contracts", "Muster AG", "Gehalt|Bonus", "Auslagen", 4));
+		assertEquals("[2.0, Fits 2 other open payments., null]", effect("Contracts", "Muster AG", "^(?!.*Auslagen)", null, 4));
+		assertEquals("[0.0, null, The purpose does not contain \"Bonus\": Gehalt 01/2031]", effect("Contracts", "Muster AG", "Bonus", null, 4));
+		assertEquals("[0.0, null, The purpose contains \"\\d{4}\": Gehalt 01/2031]", effect("Contracts", "Muster AG", null, "\\d{4}", 4));
+		assertEquals("[0.0, null, \"Gehalt (\" is no regular expression. Write a \\ before a character like ( or + that is meant as it is.]",
+			effect("Contracts", "Muster AG", "Gehalt (", null, 4));
+
+		change(_anna, "d -> scriniariusLearnPayee($d, 'Muster AG', ' Gehalt|Bonus ', 'Auslagen')", dossier("Contracts"));
+		assertPayments("""
+			02 Muster AG: Contracts (Muster AG, Gehalt|Bonus)
+			03 Muster AG: open
+			04 Muster AG: Contracts (Muster AG, Gehalt|Bonus)
+			05 Muster AG: Contracts (Muster AG, Gehalt|Bonus)
+			06 Muster AG: open
+			07 Somebody: open""");
+
+		// The expenses go somewhere else, and the same again adds no second mark.
+		assertEquals("Muster AG", question("Groceries", 3));
+		for (int time = 0; time < 2; time++) {
+			change(_anna, "d -> scriniariusLearnPayee($d, 'Muster AG', 'Auslagen', null)", dossier("Groceries"));
+		}
+		assertEquals(2, count("Mark"));
+		assertEquals(1, count("Correspondent"));
+		add(_anna, _area, february("990", line("02.02.", "Muster AG", "Auslagen Januar", "5"), line("03.02.", "Muster AG", "Gehalt 02/2031", "100")));
+		assertPayments("""
+			02 Muster AG: Contracts (Muster AG, Gehalt|Bonus)
+			02 Muster AG: Groceries (Muster AG, Auslagen)
+			03 Muster AG: Contracts (Muster AG, Gehalt|Bonus)
+			03 Muster AG: Groceries (Muster AG, Auslagen)
+			04 Muster AG: Contracts (Muster AG, Gehalt|Bonus)
+			05 Muster AG: Contracts (Muster AG, Gehalt|Bonus)
+			06 Muster AG: Groceries (Muster AG, Auslagen)
+			07 Somebody: open""");
+	}
+
+	/** A change of what the purpose must contain is a change of the mark: open payments are compared again. */
+	public void testPurposeChanged() {
+		accountAt("Contracts", null);
+		add(_anna, _area, january(line("02.01.", "Muster AG", "Gehalt", "100"), line("03.01.", "Somebody", "Miete (Garage)", "-10")));
+		change(_anna, "d -> scriniariusLearnPayee($d, 'Muster AG', 'Lohn', null)", dossier("Contracts"));
+		assertPayments("02 Muster AG: open\n03 Somebody: open");
+		change(_anna, "d -> $d.get(`scriniarius:Dossier#marks`).foreach(m -> $m.set(`scriniarius:Mark#purpose`, 'Gehalt'))", dossier("Contracts"));
+		assertPayments("02 Muster AG: Contracts (Muster AG, Gehalt)\n03 Somebody: open");
+
+		// The purpose alone, with characters that mean something in an expression.
+		change(_anna, "d -> $d.add(`scriniarius:Dossier#marks`, new(`scriniarius:Mark`, $d)..set(`scriniarius:Mark#purpose`, 'miete (garage)'))", dossier("Groceries"));
+		assertPayments("02 Muster AG: Contracts (Muster AG, Gehalt)\n03 Somebody: Groceries (miete (garage))");
+	}
+
+	/** What cannot be meant is refused, whoever enters it. */
+	public void testPurposeRefused() {
+		String add = "d -> purpose -> not -> $d.add(`scriniarius:Dossier#marks`, new(`scriniarius:Mark`, $d)..set(`scriniarius:Mark#purpose`, $purpose)..set(`scriniarius:Mark#notPurpose`, $not))";
+		for (String[] texts : new String[][] { { "Gehalt (", null }, { "Gehalt", "[a" }, { null, "Auslagen" }, { ".*", null }, { "^(?!.*Auslagen)", null } }) {
+			assertRefused(() -> change(_anna, add, dossier("Groceries"), texts[0], texts[1]));
+		}
+		assertEquals(0, count("Mark"));
+	}
+
+	/** Merging correspondents joins only marks that say the same about the purpose. */
+	public void testPurposeMerged() {
+		change(_anna, "d -> { scriniariusLearnPayee($d, 'Muster AG', 'Gehalt', null); scriniariusLearnPayee($d, 'Muster Holding', 'Gehalt', null); "
+			+ "scriniariusLearnPayee($d, 'Muster Holding', 'Bonus', null); }", dossier("Groceries"));
+		assertEquals(3, count("Mark"));
+		change(root(), "a -> b -> scriniariusMerge($a, $b)", correspondent("Muster Holding"), correspondent("Muster AG"));
+		assertEquals("[Bonus, Gehalt]", String.valueOf(eval(root(), "all(`scriniarius:Mark`).map(m -> $m.get(`scriniarius:Mark#purpose`)).sort()")));
+	}
+
 	/** Who may not write in the area cannot learn there. */
 	public void testAccess() {
 		BasicTestCase.assertEquals(null, eval(_ben, "d -> scriniariusPayeeEffect([], $d, 'REWE')", dossier("Groceries")));
@@ -590,9 +671,13 @@ public class TestPaymentMarks extends BasicTestCase {
 	}
 
 	private String effect(String dossier, String text, int... days) {
-		return String.valueOf(english(_anna, "list -> d -> text -> { e = scriniariusPayeeEffect($list, $d, $text); "
+		return effect(dossier, text, null, null, days);
+	}
+
+	private String effect(String dossier, String text, String purpose, String notPurpose, int... days) {
+		return String.valueOf(english(_anna, "list -> d -> text -> purpose -> not -> { e = scriniariusPayeeEffect($list, $d, $text, $purpose, $not); "
 			+ "[$e['number'], if($e['message'] == null, null, toString($e['message'])), if($e['refusal'] == null, null, toString($e['refusal']))]; }", onDays(days),
-			dossier(dossier), text));
+			dossier(dossier), text, purpose, notPurpose));
 	}
 
 	private static List<TLObject> onDays(int... days) {

@@ -66,6 +66,19 @@ Mit *Ja, immer* sehen Sie, auf wie viele andere offene Zahlungen das passt. Sie 
 - Gemerkt wird ein [Kennzeichen](doc:dossiers#kennzeichen) der Akte. Auch Dokumente dieses Korrespondenten kommen dann dorthin.
   Soll das nicht mehr gelten, entfernen Sie das Kennzeichen mit *Akte bearbeiten*. Zugeordnete Zahlungen bleiben, wo sie sind.
 
+## Nur Zahlungen mit einem bestimmten Verwendungszweck
+
+Ihr Arbeitgeber zahlt das Gehalt, erstattet aber auch Auslagen. Dafür hat ein Kennzeichen auch *Verwendungszweck enthält* und
+*Verwendungszweck enthält nicht*, im Dialog nach *Ja, immer* und unter *Akte bearbeiten*. Geben Sie beim Gehalt „Auslagen“ als das an, was
+nicht enthalten ist, oder „Gehalt“ als das, was enthalten ist. Der Dialog sagt, auf wie viele offene Zahlungen das passt.
+
+- Es genügt, wenn der Text irgendwo im Verwendungszweck vorkommt; Groß- und Kleinschreibung spielt keine Rolle.
+- Der Text kann ein regulärer Ausdruck sein: „Gehalt|Bonus“ passt auf beide Wörter, „Gehalt \d\d/\d{4}“ nur auf ein Gehalt mit seinem Monat.
+- Beides gilt nur für Zahlungen. Dokumente des Korrespondenten kommen in die Akte, was immer hier steht.
+- Was nicht vorkommen darf, genügt nicht allein: Das Kennzeichen braucht auch einen Korrespondenten, eine Nummer oder das, was enthalten ist.
+
+## Eigene Kennzeichen
+
 Kennzeichen, die Sie selbst eintragen, wirken genauso: ein Korrespondent auf den Empfänger, eine Nummer auf den Verwendungszweck und die
 Referenzen der Bank. Passen mehrere Konten, [entscheiden Sie](doc:open-items#zahlung-ohne-zuordnung).
 

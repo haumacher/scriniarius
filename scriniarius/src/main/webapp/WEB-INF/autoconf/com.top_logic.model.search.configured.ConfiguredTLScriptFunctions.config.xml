@@ -1842,10 +1842,12 @@
     $marks.foreach(m -> $m.set(`scriniarius:Mark#correspondent`, $into));
     /* Spaces and hyphens in a number do not matter, as when the filing looks for it. */
     sameNumber = a -> b -> if($a == null || $b == null, $a == $b, scriniariusHasNumber($a, $b) && scriniariusHasNumber($b, $a));
+    samePurpose = a -> b -> $a.get(`scriniarius:Mark#purpose`) == $b.get(`scriniarius:Mark#purpose`)
+      && $a.get(`scriniarius:Mark#notPurpose`) == $b.get(`scriniarius:Mark#notPurpose`);
     $dossiers.foreach(dossier -> $dossier.get(`scriniarius:Dossier#marks`)
       .filter(m -> $m.get(`scriniarius:Mark#correspondent`) == $into)
       .reduce([], kept -> m -> {
-        first = $kept.filter(k -> $sameNumber($k.get(`scriniarius:Mark#number`), $m.get(`scriniarius:Mark#number`))).firstElement();
+        first = $kept.filter(k -> $samePurpose($k, $m) && $sameNumber($k.get(`scriniarius:Mark#number`), $m.get(`scriniarius:Mark#number`))).firstElement();
         if($first == null, concat($kept, [$m]), {
           if($first.get(`scriniarius:Mark#label`) == null, $first.set(`scriniarius:Mark#label`, $m.get(`scriniarius:Mark#label`)));
           $m.delete();
@@ -2745,8 +2747,8 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 							<de>Akten mit einem Kennzeichen, das zu einem Dokument passt</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The dossiers of the area of a document whose marks it fits. One of the marks of the dossier has to fit, and one of the marks of each dossier above it that has any. A mark fits if the document states its number, in its text or among its numbers, and the document comes from its correspondent; a mark with only one of them asks for that one. The number and the partner of a contract are a mark of its dossier, too, also after its end. If a dossier and one below it both fit, only the lower one is in the answer. The language model is not asked.</p>]]></en>
-							<de><![CDATA[<p>Die Akten im Bereich eines Dokuments, zu deren Kennzeichen es passt. Eines der Kennzeichen der Akte muss passen, und eines der Kennzeichen jeder übergeordneten Akte, die welche hat. Ein Kennzeichen passt, wenn das Dokument seine Nummer nennt, im Text oder unter seinen Nummern, und das Dokument von seinem Korrespondenten kommt; ein Kennzeichen mit nur einem von beiden verlangt nur dieses. Auch Nummer und Partner eines Vertrags sind ein Kennzeichen seiner Akte, auch nach seinem Ende. Passen eine Akte und eine unter ihr, ist nur die untere in der Antwort. Das Sprachmodell wird nicht gefragt.</p>]]></de>
+							<en><![CDATA[<p>The dossiers of the area of a document whose marks it fits. One of the marks of the dossier has to fit, and one of the marks of each dossier above it that has any. A mark fits if the document states its number, in its text or among its numbers, and the document comes from its correspondent; a mark with only one of them asks for that one. What it says about the purpose is for payments and does not matter here. The number and the partner of a contract are a mark of its dossier, too, also after its end. If a dossier and one below it both fit, only the lower one is in the answer. The language model is not asked.</p>]]></en>
+							<de><![CDATA[<p>Die Akten im Bereich eines Dokuments, zu deren Kennzeichen es passt. Eines der Kennzeichen der Akte muss passen, und eines der Kennzeichen jeder übergeordneten Akte, die welche hat. Ein Kennzeichen passt, wenn das Dokument seine Nummer nennt, im Text oder unter seinen Nummern, und das Dokument von seinem Korrespondenten kommt; ein Kennzeichen mit nur einem von beiden verlangt nur dieses. Was es über den Verwendungszweck sagt, gilt für Zahlungen und spielt hier keine Rolle. Auch Nummer und Partner eines Vertrags sind ein Kennzeichen seiner Akte, auch nach seinem Ende. Passen eine Akte und eine unter ihr, ist nur die untere in der Antwort. Das Sprachmodell wird nicht gefragt.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -2773,7 +2775,9 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
   marks = d -> {
     contract = $d.get(`scriniarius:Dossier#contract`);
     concat(
-      $d.get(`scriniarius:Dossier#marks`).map(m -> { "number": $m.get(`scriniarius:Mark#number`), "correspondent": $m.get(`scriniarius:Mark#correspondent`) }),
+      /* One that asks for the purpose only is for payments and says nothing about documents. */
+      $d.get(`scriniarius:Dossier#marks`).filter(m -> $m.get(`scriniarius:Mark#number`) != null || $m.get(`scriniarius:Mark#correspondent`) != null)
+        .map(m -> { "number": $m.get(`scriniarius:Mark#number`), "correspondent": $m.get(`scriniarius:Mark#correspondent`) }),
       if($contract == null, [], [{ "number": $contract.get(`scriniarius:Contract#number`), "correspondent": $contract.get(`scriniarius:Contract#partner`) }]));
   };
   above = d -> $d.recursion(x -> $x.get(`scriniarius:Dossier#parent`));

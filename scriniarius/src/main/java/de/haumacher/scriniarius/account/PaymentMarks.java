@@ -58,6 +58,12 @@ final class PaymentMarks {
 
 	static final String CORRESPONDENT = "correspondent";
 
+	/** What the purpose has to contain. */
+	static final String CONTAINS = "purpose";
+
+	/** What the purpose must not contain. */
+	static final String CONTAINS_NOT = "notPurpose";
+
 	private static final String PARENT = "parent";
 
 	/** What the bank states about a payment and a number is looked for in. */
@@ -70,12 +76,16 @@ final class PaymentMarks {
 	 * @param correspondent
 	 *        The names one of which the payee must have, <code>null</code>
 	 *        if any payee will do.
+	 * @param contains
+	 *        What the purpose must contain, <code>null</code> for any.
+	 * @param containsNot
+	 *        What the purpose must not contain, <code>null</code> for nothing.
 	 * @param last
 	 *        The last day it may have been made, <code>null</code> if that does not matter.
 	 * @param text
 	 *        What a reader is told as the reason.
 	 */
-	private record Mark(String number, List<PayeeNames.Name> correspondent, LocalDate last, String text) {
+	private record Mark(String number, List<PayeeNames.Name> correspondent, PurposeRule contains, PurposeRule containsNot, LocalDate last, String text) {
 		// Pure value.
 	}
 
@@ -100,10 +110,10 @@ final class PaymentMarks {
 	}
 
 	/** What is compared with the marks. */
-	private record Facts(Set<String> numbers, List<String> payee, boolean isCut, LocalDate day) {
+	private record Facts(Set<String> numbers, List<String> payee, boolean isCut, String purpose, LocalDate day) {
 
 		boolean fit(Mark mark) {
-			return isInTime(mark) && names(mark) && (mark.correspondent() == null || mark.correspondent().stream().anyMatch(this::isTo));
+			return isInTime(mark) && names(mark) && (mark.correspondent() == null || mark.correspondent().stream().anyMatch(this::isTo)) && isFor(mark);
 		}
 
 		boolean isInTime(Mark mark) {
@@ -112,6 +122,10 @@ final class PaymentMarks {
 
 		boolean names(Mark mark) {
 			return mark.number() == null || numbers.contains(mark.number());
+		}
+
+		boolean isFor(Mark mark) {
+			return (mark.contains() == null || mark.contains().isIn(purpose)) && (mark.containsNot() == null || mark.containsNot().isNotIn(purpose));
 		}
 
 		boolean isTo(PayeeNames.Name name) {
@@ -160,7 +174,7 @@ final class PaymentMarks {
 				MetaElementUtil.preloadAttribute(context, dossiers, attribute);
 			}
 			List<TLObject> marks = dossiers.stream().flatMap(dossier -> Payments.objects(dossier.tValueByName(MARKS)).stream()).toList();
-			for (String attribute : List.of(NUMBER, LABEL, CORRESPONDENT)) {
+			for (String attribute : List.of(NUMBER, LABEL, CORRESPONDENT, CONTAINS, CONTAINS_NOT)) {
 				MetaElementUtil.preloadAttribute(context, marks, attribute);
 			}
 			List<TLObject> contracts = dossiers.stream().map(Contracts::contract).filter(Objects::nonNull).toList();
@@ -189,24 +203,29 @@ final class PaymentMarks {
 
 	/** <code>null</code> for a mark that asks for nothing. */
 	private static Mark mark(TLObject area, TLObject mark) {
-		return mark(area, (String) mark.tValueByName(NUMBER), (TLObject) mark.tValueByName(CORRESPONDENT), null, (String) mark.tValueByName(LABEL));
+		return asksForNothing(mark) ? null : mark(area, (String) mark.tValueByName(NUMBER), (TLObject) mark.tValueByName(CORRESPONDENT),
+			PurposeRule.of(mark.tValueByName(CONTAINS)), PurposeRule.of(mark.tValueByName(CONTAINS_NOT)), null, (String) mark.tValueByName(LABEL));
+	}
+
+	/** Whether a mark names nothing a payment has to have. What it must not have is not enough. */
+	static boolean asksForNothing(TLObject mark) {
+		PurposeRule contains = PurposeRule.of(mark.tValueByName(CONTAINS));
+		return mark.tValueByName(NUMBER) == null && mark.tValueByName(CORRESPONDENT) == null && (contains == null || !contains.isSelective());
 	}
 
 	private static Mark ofContract(TLObject area, TLObject contract) {
 		LocalDate end = Days.of(contract.tValueByName(Contracts.END));
-		return mark(area, (String) contract.tValueByName(Contracts.NUMBER), Contracts.partner(contract),
+		String number = (String) contract.tValueByName(Contracts.NUMBER);
+		return number == null && Contracts.partner(contract) == null ? null : mark(area, number, Contracts.partner(contract), null, null,
 			end == null ? null : end.plusDays(Contracts.DAYS_AFTER_END), null);
 	}
 
-	private static Mark mark(TLObject area, String number, TLObject correspondent, LocalDate last, String label) {
-		if (number == null && correspondent == null) {
-			return null;
-		}
+	private static Mark mark(TLObject area, String number, TLObject correspondent, PurposeRule contains, PurposeRule containsNot, LocalDate last, String label) {
 		String text = number == null ? null : label == null || label.isBlank() ? number : label + " " + number;
 		// The names of another area do not count, as no document of this area is of its correspondents.
 		return new Mark(number, correspondent == null ? null : correspondent.tValueByName(Payments.AREA) != area ? List.of()
-			: names(correspondent).stream().map(PayeeNames::name).toList(), last,
-			Stream.of(correspondent == null ? null : names(correspondent).get(0), text).filter(Objects::nonNull).collect(Collectors.joining(", ")));
+			: names(correspondent).stream().map(PayeeNames::name).toList(), contains, containsNot, last,
+			Stream.of(correspondent == null ? null : names(correspondent).get(0), text, contains == null ? null : contains.toString()).filter(Objects::nonNull).collect(Collectors.joining(", ")));
 	}
 
 	/** The name of the correspondent and its further names. */
@@ -217,12 +236,12 @@ final class PaymentMarks {
 		return result;
 	}
 
-	/** These marks and a further one of the dossier: a correspondent with the given names. */
-	PaymentMarks with(TLObject dossier, List<String> names) {
+	/** These marks and a further one of the dossier: a correspondent with the given names, and what is said about the purpose. */
+	PaymentMarks with(TLObject dossier, List<String> names, PurposeRule contains, PurposeRule containsNot) {
 		Map<TLObject, Dossier> result = new LinkedHashMap<>(_dossiers);
 		result.computeIfPresent(dossier, (object, present) -> {
 			List<Mark> marks = new ArrayList<>(present.marks());
-			marks.add(new Mark(null, names.stream().map(PayeeNames::name).toList(), null, names.get(0)));
+			marks.add(new Mark(null, names.stream().map(PayeeNames::name).toList(), contains, containsNot, null, names.get(0)));
 			return new Dossier(object, present.parent(), present.account(), present.iban(), present.contract(), marks);
 		});
 		return new PaymentMarks(result);
@@ -300,7 +319,7 @@ final class PaymentMarks {
 		String text = text(payment, sources);
 		Set<String> numbers = _numbers.isEmpty() || text.isEmpty() ? Set.of() : MarkFunctions.numbersIn(text, _numbers);
 		String payee = (String) payment.tValueByName(BankRecords.PAYEE);
-		return new Facts(numbers, PayeeNames.words(payee), PayeeNames.mayBeCut(payee), Days.of(payment.tValueByName(Payments.DATE)));
+		return new Facts(numbers, PayeeNames.words(payee), PayeeNames.mayBeCut(payee), (String) payment.tValueByName(BankRecords.PURPOSE), Days.of(payment.tValueByName(Payments.DATE)));
 	}
 
 	/** The dossiers one of whose marks fits, with that mark, whatever those above ask for. */

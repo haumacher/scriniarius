@@ -52,9 +52,17 @@
 			init="$question['text']"
 			inputs="question"
 		/>
+		<channel name="purpose"
+			init="null"
+			inputs="question"
+		/>
+		<channel name="notPurpose"
+			init="null"
+			inputs="question"
+		/>
 		<derived-channel name="effect"
-			expr="if($learn == true, scriniariusPayeeEffect($payments, $dossier, $text), null)"
-			inputs="payments, dossier, learn, text"
+			expr="if($learn == true, scriniariusPayeeEffect($payments, $dossier, $text, $purpose, $notPurpose), null)"
+			inputs="payments, dossier, learn, text, purpose, notPurpose"
 			observed-types="scriniarius:Payment, scriniarius:Mark, scriniarius:Correspondent"
 		/>
 		<derived-channel name="effectText"
@@ -155,6 +163,32 @@
 								</tooltip>
 							</label>
 						</value-input>
+						<value-input
+							type="tl.core:String"
+							value="purpose"
+						>
+							<label>
+								<en>Purpose contains</en>
+								<de>Verwendungszweck enthält</de>
+								<tooltip>
+									<en>Only payments with this text in the purpose, such as "Salary". It may be a regular expression: "Salary|Bonus" fits both. Empty: any purpose.</en>
+									<de>Nur Zahlungen mit diesem Text im Verwendungszweck, z. B. „Gehalt“. Er kann ein regulärer Ausdruck sein: „Gehalt|Bonus“ passt auf beides. Leer: jeder Verwendungszweck.</de>
+								</tooltip>
+							</label>
+						</value-input>
+						<value-input
+							type="tl.core:String"
+							value="notPurpose"
+						>
+							<label>
+								<en>Purpose does not contain</en>
+								<de>Verwendungszweck enthält nicht</de>
+								<tooltip>
+									<en>No payments with this text in the purpose, such as "Expenses". It may be a regular expression, too.</en>
+									<de>Keine Zahlungen mit diesem Text im Verwendungszweck, z. B. „Auslagen“. Auch er kann ein regulärer Ausdruck sein.</de>
+								</tooltip>
+							</label>
+						</value-input>
 						<text input="effectText"/>
 						<text tone="helper">
 							<label>
@@ -180,7 +214,7 @@
 			<button appearance="primary">
 				<action class="com.top_logic.layout.view.command.GenericViewCommand"
 					image="css:bi bi-check-lg"
-					inputs="payments, dossier, from, refusal, learn, text, effect"
+					inputs="payments, dossier, from, refusal, learn, text, purpose, notPurpose, effect"
 				>
 					<label>
 						<en>Assign</en>
@@ -198,7 +232,7 @@
 						<execute-script function="scriniariusMovePayments($payments, $dossier, $from)"/>
 						<if test="$learn == true">
 							<then>
-								<execute-script function="scriniariusLearnPayee($dossier, $text)"/>
+								<execute-script function="scriniariusLearnPayee($dossier, $text, $purpose, $notPurpose)"/>
 							</then>
 						</if>
 						<with-result>
