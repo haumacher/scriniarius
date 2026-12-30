@@ -205,7 +205,11 @@
 					>
 						<field attribute="documentType"/>
 						<field attribute="signature"/>
-						<field attribute="script"/>
+						<field attribute="script">
+							<input-control class="com.top_logic.layout.react.codeedit.CodeEditorControlProvider"
+								language="PLAIN"
+							/>
+						</field>
 					</form>
 				</visible-if>
 				<visible-if
@@ -263,7 +267,11 @@
 							with-inset="true"
 						>
 							<field attribute="signature"/>
-							<field attribute="script"/>
+							<field attribute="script">
+								<input-control class="com.top_logic.layout.react.codeedit.CodeEditorControlProvider"
+									language="PLAIN"
+								/>
+							</field>
 						</form>
 					</stack>
 				</visible-if>
