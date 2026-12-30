@@ -68,7 +68,7 @@ public class TestFilingFunctions extends TestCase {
 	private static ModelPerception model(List<String> input, PdfInput pdfInput) {
 		return new ModelPerception("m", new ModelInfo("m", null, null,
 			new ModelInfo.ModelCapabilities(false, true, true, false, false,
-				new ModelInfo.ModelModalities(input, List.of("text")), null),
+				new ModelInfo.ModelModalities(input, List.of("text")), null, ModelInfo.ReasoningOptions.NONE),
 			null, null, false, null), pdfInput);
 	}
 

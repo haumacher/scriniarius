@@ -458,7 +458,12 @@ public class TestForeignArea extends BasicTestCase {
 		return TLContextManager.inPersonContext(account, () -> {
 			KnowledgeBase kb = PersistencyLayer.getKnowledgeBase();
 			List<String> changes = new ArrayList<>();
+			Thread caller = Thread.currentThread();
 			CommitChecker checker = event -> {
+				if (Thread.currentThread() != caller) {
+					// Not of the call: the engine records the usage of the language model in the background.
+					return;
+				}
 				if (!event.getCreatedObjectKeys().isEmpty() || !event.getUpdatedObjectKeys().isEmpty() || !event.getDeletedObjectKeys().isEmpty()) {
 					changes.add(CHANGED);
 					if (further != null) {

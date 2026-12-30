@@ -233,8 +233,8 @@ What was replaced or deleted stays in the database for 90 days. A deleted docume
 3:00, everything older is discarded, so former content is gone after 97 days at the latest and its file one night later. What is there
 now, and all that has happened in the last 90 days, stays as it is.
 
-Only the answers of the language model, which the engine records in *Administration - AI - Activity* with the text of the document, stay
-until somebody deletes them.
+Only what the language model was asked and what it answered, which the engine records in *Administration - AI - Activity* with the text
+of the document, stays until somebody deletes it.
 
 This takes a few seconds to minutes. Meanwhile, everybody is signed out, and the file access, SFTP, the mailboxes and the folder on the
 server take nothing: who sends a file gets an error and can try again. Afterwards everything goes on by itself.

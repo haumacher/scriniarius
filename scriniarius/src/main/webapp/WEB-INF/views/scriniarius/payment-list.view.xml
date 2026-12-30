@@ -8,9 +8,8 @@
 	"index": one reading of the account (scriniariusPaymentLines), done when the page is shown and when a payment changes.
 
 	Between them are the lines calculated from statements of a bank: the opening balance, a missing statement, a
-	difference. Such a line is a transient AccountLine with the texts it shows. It is no payment: "picked", "shown" and "open"
-	stand between the lists and the channels of the page and leave it out, so that no command ever gets one. It cannot be
-	dragged either.
+	difference. Such a line is a transient AccountLine with the texts it shows. It is no payment: it cannot be selected,
+	opened or dragged, and "shown" leaves it out of the rows the page knows, so that no command ever gets one.
 
 	For a contract, the payments that are to come or did not come are such lines, too, and the column "Plan" says which day of the
 	plan a payment is for. What the contract is about stands above the list (contract-state.view.xml).
@@ -28,20 +27,10 @@
 		<channel name="selection"/>
 		<channel name="displayed"/>
 		<channel name="opened"/>
-		<derived-channel name="picked"
-			expr="$selection"
-			inputs="selection"
-			reverse="$value.filter(row -> $row.instanceOf(`scriniarius:Payment`))"
-		/>
 		<derived-channel name="shown"
 			expr="$displayed"
 			inputs="displayed"
 			reverse="$value.filter(row -> $row.instanceOf(`scriniarius:Payment`))"
-		/>
-		<derived-channel name="open"
-			expr="$opened"
-			inputs="opened"
-			reverse="if($value != null and $value.instanceOf(`scriniarius:Payment`), $value, null)"
 		/>
 		<!-- Each line with the object that is its row. -->
 		<derived-channel name="lines"
@@ -366,7 +355,7 @@ entries: scriniariusDistinctNames($dossier.recursion(d -> $d.get(`scriniarius:Do
 					inputs="rows, index"
 					observed-types="scriniarius:Payment"
 					row-role="{ computed = $index[$row]['line']['computed']; if($computed == 'missing' or $computed == 'differs' or $computed == 'failed', 'error', if($computed == 'expected' or $computed == 'unclear' or $computed == 'interest', 'info', null)); }"
-					selection="picked"
+					selection="selection"
 					selection-mode="multi"
 					types="scriniarius:Payment"
 				>
@@ -473,6 +462,7 @@ entries: scriniariusDistinctNames($dossier.recursion(d -> $d.get(`scriniarius:Do
 						/>
 					</columns>
 					<rows>$rows</rows>
+					<selectable>$row.instanceOf(`scriniarius:Payment`)</selectable>
 					<!-- Dropped on a dossier of dossiers.view.xml. -->
 					<drag kind="payment">
 						<row-executability>
@@ -484,7 +474,7 @@ entries: scriniariusDistinctNames($dossier.recursion(d -> $d.get(`scriniarius:Do
 							<en>Open</en>
 							<de>Öffnen</de>
 						</label>
-						<write-channel name="open"/>
+						<write-channel name="opened"/>
 					</on-activate>
 				</table>
 			</regular>

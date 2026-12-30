@@ -80,7 +80,7 @@ public class FilingFunctions extends TLScriptFunctions {
 	public static String chatInArea(@Mandatory TLObject area, @Mandatory List<Object> messages, String model,
 			Object responseFormat, Collection<String> tools, Integer maxTokens) {
 		try (ThreadLocalBinding<TLObject>.Handle binding = AREA.bind(area)) {
-			return AIScriptFunctions.chat(messages, model, responseFormat, tools, maxTokens);
+			return AIScriptFunctions.chat(messages, model, responseFormat, tools, maxTokens, null);
 		}
 	}
 
