@@ -17,6 +17,7 @@ import com.top_logic.knowledge.service.migration.MigrationUtil;
 import com.top_logic.model.migration.Util;
 import com.top_logic.model.migration.data.MigrationException;
 import com.top_logic.model.migration.data.Type;
+import com.top_logic.util.TLContext;
 
 /**
  * A {@link MigrationService} that refuses a database from before 1.6.0 while it is still unchanged.
@@ -72,7 +73,11 @@ public class CheckedMigrationService extends MigrationService {
 			// No data of the application.
 			return false;
 		}
-		Type archive = util.getTLTypeOrNull(connection, util.getTLModuleOrFail(connection, MODULE), TYPE);
+		if (util.getTLModule(connection, TLContext.TRUNK_ID, MODULE) == null) {
+			// A new installation: the versions are stored already, the types are not.
+			return false;
+		}
+		Type archive = util.getTLTypeOrNull(connection, TLContext.TRUNK_ID, MODULE, TYPE);
 		return archive == null || util.getTLTypePart(connection, archive, ATTRIBUTE) == null;
 	}
 

@@ -32,7 +32,8 @@ import com.top_logic.basic.io.FileUtilities;
 import de.haumacher.scriniarius.update.StartedApplication;
 
 /**
- * Updates a database of the oldest version that can be updated to the present one ({@code update/README.md}).
+ * Updates a database of the oldest version that can be updated to the present one ({@code update/README.md}), refuses an older
+ * one, and starts on an empty one.
  */
 public class TestUpdate extends TestCase {
 
@@ -73,6 +74,19 @@ public class TestUpdate extends TestCase {
 
 		assertEquals(content, start("second"));
 		assertEquals(newModel, model());
+	}
+
+	/** A new installation starts on an empty database, and once more on what the first start has made. */
+	public void testNewDatabase() throws Exception {
+		FileUtilities.deleteR(DIRECTORY.toFile());
+		Files.createDirectories(DIRECTORY);
+
+		String content = start("new");
+		assertTrue(content, content.contains("Area: "));
+		List<String> model = model();
+
+		assertEquals(content, start("again"));
+		assertEquals(model, model());
 	}
 
 	/** A database that is too old is refused with what to do, and 1.6.0 can still update it: nothing in it has changed. */
