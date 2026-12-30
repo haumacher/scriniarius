@@ -57,7 +57,7 @@ installs without deploying and says so.
 | `/etc/tomcat10/Catalina/localhost/scriniarius.xml` | A symbolic link to it, created by `postinst`. The link deploys the app. |
 | `/usr/lib/systemd/system/tomcat10.service.d/scriniarius.conf` | Write access to the data and the log from Tomcat's next start (`ReadWritePaths`); nothing else. |
 | `/var/lib/scriniarius` | The data (owner `tomcat`, mode 0750): the database `h2.mv.db`, the files of larger documents (`var/blobs/`; small ones are in the database), the search index (`var/tl-search/`), the backups (`var/backup/`, see [Backups](#backups)), the keys of the SFTP server (`sftp/`, if it is switched on). |
-| `/var/lib/scriniarius/secrets` | The secrets, one file per secret named as it (owner `tomcat`, mode 0600, the directory 0700; `tl_secrets_dir`): the generated password of the database `h2_passwd`, and those set on the page *Administration › System › Secrets*, used from the next request on. |
+| `/var/lib/scriniarius/secrets` | The secrets, one file per secret named as it (owner `tomcat`, mode 0600, the directory 0700; `tl_secrets_dir`): those set on the page *Administration › System › Secrets*, used from the next request on, and `h2_passwd`, if the [database has a password](#database-and-secrets). |
 | `/var/lib/scriniarius/autoconf` | What an administrator saves in the UI: the services changed in the service editor (`*.config.xml`) and the variables of the page *Configuration and environment* (`variables.properties`), owner `tomcat`, mode 0750. Set as `tl_autoconf_dir` in `context.xml`. Loaded after the configuration of the war, so it survives an upgrade and `dpkg-reconfigure`, and stays at a purge. |
 | `/var/log/scriniarius` | The logs of the app (owner `tomcat`, group `adm`, mode 2750 as Tomcat's own logs), see below. |
 
@@ -129,12 +129,34 @@ undeployment) stay in Tomcat's log (`/var/log/tomcat10`, the journal).
 ### Database and secrets
 
 The war of the package uses the engine's H2 connection pool (`db-h2.xml`): the database file is
-`h2_name` of `context.xml`, its password the named secret `h2_passwd`. TopLogic 8 ships no default
-for it (a development database is created without password); the package generates one, 24 random
-characters, into `/var/lib/scriniarius/secrets/h2_passwd`, and the first start creates the database with
-it. The database opens only with that password: a copy of the database needs a copy of that file. When a
-database exists without that file, the package generates no password and says so; the database is
-opened without one.
+`h2_name` of `context.xml`. **It has no password**: H2 encrypts nothing with it, so a password beside the
+database protects nothing, but whoever loses it is locked out. What protects the data are the rights of the
+directory: only `tomcat` and `root` can read it. The log has a warning at each start that `h2_passwd` is not
+set; it has no meaning.
+
+**A database created by a version up to 1.7 has a password**, which the package generated into
+`/var/lib/scriniarius/secrets/h2_passwd`. It keeps it and opens only with that file, so a copy of the database
+needs a copy of the file. *Wrong user name or password* in the log means that the file is missing or does not
+fit, or that the user is another one (`h2_user` of `context.xml`; the package uses `toplogic`, a development
+checkout `user`).
+
+To remove the password, as `root`:
+
+```bash
+cp /var/lib/tomcat10/webapps/scriniarius/WEB-INF/lib/h2.jar /root/h2.jar
+rm /etc/tomcat10/Catalina/localhost/scriniarius.xml   # only the link
+while [ -e /var/lib/tomcat10/webapps/scriniarius ]; do sleep 1; done
+cd /var/lib/scriniarius
+cp -a h2.mv.db /root/h2.mv.db.with-password
+java -cp /root/h2.jar org.h2.tools.Shell -url "jdbc:h2:/var/lib/scriniarius/h2;IFEXISTS=TRUE" \
+  -user toplogic -password "$(cat secrets/h2_passwd)" -sql "ALTER USER toplogic SET PASSWORD ''" \
+  && mv secrets/h2_passwd /root/h2_passwd
+chown tomcat:tomcat h2.*
+dpkg-reconfigure scriniarius
+```
+
+Keep `/root/h2_passwd` as long as you keep backups made before: going back to one needs the file in `secrets`
+again. The copy of the database can be deleted once Scriniarius runs.
 
 ## Reverse proxy
 
@@ -385,9 +407,9 @@ The checkout must be on the same version as the package or an older one. As `roo
    `scriniarius/tmp/app-data/var`.
 3. In `/etc/scriniarius/context.xml`, uncomment the entry `h2_user` with the value `user`: a development
    database is created with that user, the package uses `toplogic`.
-4. Replace `/var/lib/scriniarius/secrets/h2_passwd` by `~/.top-logic/secrets/h2_passwd` of the developer,
-   or delete it if there is none: that database has no password. Copy the other secrets the
-   installation needs from the same folder.
+4. If the developer has a file `~/.top-logic/secrets/h2_passwd`, the database has that password: copy the
+   file to `/var/lib/scriniarius/secrets/`. Otherwise there must be no `h2_passwd` in that directory. Copy
+   the other secrets the installation needs from the same folder.
 5. Copy `scriniarius/local-conf/*.config.xml` and, if present, `variables.properties` to
    `/var/lib/scriniarius/autoconf`.
 6. `chown -R tomcat:tomcat /var/lib/scriniarius`, `chmod 600 /var/lib/scriniarius/secrets/*`, then
@@ -417,7 +439,8 @@ before the upgrade.
 
 **From a version before 1.6.0, upgrade to 1.6.0 first** and start it once; a newer version does not start on
 such a database. A version after 1.7.0 says so in the log and leaves the database as it is. The version
-installed is shown by `dpkg -s scriniarius`. The apt repository holds the newest two versions only, the package of 1.6.0 is an asset of its release:
+installed is shown by `dpkg -s scriniarius`. The apt repository holds the newest two versions only, the
+package of 1.6.0 is an asset of its release:
 
 ```bash
 curl -fLO https://github.com/haumacher/scriniarius/releases/download/v1.6.0/scriniarius_1.6.0_all.deb
@@ -465,8 +488,9 @@ Take the app away (`sudo rm /etc/tomcat10/Catalina/localhost/scriniarius.xml`, o
 until it is undeployed (`/var/lib/tomcat10/webapps/scriniarius` is gone), restore the file
 (`gunzip -c <backup> > /var/lib/scriniarius/h2.mv.db`, owner `tomcat`), and create the link again with
 `sudo dpkg-reconfigure scriniarius`. Documents added after the backup are then unknown to the
-database. A backup is opened by the version named in its name (`apt install scriniarius=<version>`, as long
-as the repository still holds it) or a newer one.
+database. If the password of the database was [removed](#database-and-secrets) after the backup, put its
+file back into `secrets` first. A backup is opened by the version named in its name
+(`apt install scriniarius=<version>`, as long as the repository still holds it) or a newer one.
 
 ## Backups
 
@@ -480,7 +504,7 @@ contains what is not in `var`:
 
 - `h2.mv.db`, a consistent copy of the database. **Never copy `/var/lib/scriniarius/h2.mv.db` itself** while
   Scriniarius runs: such a copy may not open.
-- `secrets/`, with the password of the database, without which it does not open,
+- `secrets/`, with the password of the database, if it has one, without which it does not open,
   and the key of the passwords of the [mailboxes](#mailboxes),
 - `autoconf/`, what was set in the UI,
 - `sftp/`, the keys of the SFTP server, if there are any,
@@ -530,7 +554,7 @@ On a new machine or on the same one, as `root`, with the copy of `var` in `/path
 
    ```bash
    cd /var/lib/scriniarius
-   rm -rf h2.mv.db var/tl-search
+   rm -rf h2.mv.db var/tl-search secrets/h2_passwd
    cp -a /path/to/copy/. var/
    archive=$(ls -t var/backup/scriniarius-*.tar.gz | head -n 1)   # the newest, or another one
    tar -xzf "$archive" --exclude=context.xml
@@ -624,10 +648,10 @@ or deleted first. Then, as an administrator:
   the war is deleted. The settings, the passwords, the data and the logs stay; installing the package
   again continues with them.
 - `sudo apt purge scriniarius` also deletes the settings (`/etc/scriniarius`), the logs
-  (`/var/log/scriniarius`) and all secrets but the password of the database.
+  (`/var/log/scriniarius`) and all secrets but the password of the database, if it has one.
 - **The data in `/var/lib/scriniarius` are never deleted by the package**: the database with its password
-  (`secrets/h2_passwd`), the backups, the documents and the settings of the UI (`autoconf`). The nightly
-  backups in `var/backup` contain all secrets, also those a purge deletes. A later
+  (`secrets/h2_passwd`), if it has one, the backups, the documents and the settings of the UI (`autoconf`).
+  The nightly backups in `var/backup` contain all secrets, also those a purge deletes. A later
   installation uses the database again; the accounts keep their passwords. Delete the directory by hand
   to remove the data.
 
@@ -768,6 +792,11 @@ On 2026-12-27 with a package of the version 1.7.0-SNAPSHOT, in a container with 
 - **Text recognition**: installed with the recommended packages of Tesseract, without a language model. Pictures of invented
   German and French letters, one upside down and two askew, were recognized by the Tomcat of the package under its restrictions
   and found by the search, with nothing left in the temporary directory.
+
+On 2026-12-30 with a package of the version 1.8.0-SNAPSHOT, in containers with Debian 13, without systemd and with an empty archive:
+
+- **Installation** without a password of the database, a purge, and an installation on the kept data.
+- **Upgrade from 1.7.0**: the database keeps its password. Then the password was removed with the commands above.
 
 Not verified: a backup started by the clock at 1:30, the backup and the restore of a large archive, scanning with a real scanner under Tomcat's systemd restrictions, the inbox folder
 with the package, the Samba share and a scanner that stores into it, the SFTP port with the package and
