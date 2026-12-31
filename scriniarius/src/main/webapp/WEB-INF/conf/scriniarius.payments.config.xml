@@ -7,8 +7,8 @@
 	changing something: the choices, the reason why something is not possible, and what the dialog "Split payment" does
 	with its rows. These are plain values until "Apply": nothing is stored before.
 
-	Who assigns payments to an account can have the application learn the payee: it adds a mark to the dossier
-	(scriniariusLearnPayee). What fits a mark is decided by de.haumacher.scriniarius.account.PaymentMarks, and assigned
+	Who assigns payments to an account can have the application learn the payee or the mandate of a debit: it adds a mark to the
+	dossier (scriniariusLearnPayee, scriniariusLearnMandate). What fits a mark is decided by de.haumacher.scriniarius.account.PaymentMarks, and assigned
 	whenever a payment comes or a mark changes (AutomaticAssignment there).
 
 	The lines of the list are read by scriniariusPaymentLines (de.haumacher.scriniarius.account.AccountFunctions).
@@ -462,6 +462,70 @@
       && $m.get(`scriniarius:Mark#purpose`) == $contains && $m.get(`scriniarius:Mark#notPurpose`) == $containsNot).firstElement();
   if($present != null, $present, {
     mark = new(`scriniarius:Mark`, $dossier)..set(`scriniarius:Mark#correspondent`, $correspondent)
+      ..set(`scriniarius:Mark#purpose`, $contains)..set(`scriniarius:Mark#notPurpose`, $containsNot);
+    $dossier.add(`scriniarius:Dossier#marks`, $mark);
+    $mark;
+  });
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusLearnMandate">
+						<label>
+							<en>Always assign debits with a mandate to an account</en>
+							<de>Abbuchungen mit einem Mandat immer einem Konto zuordnen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Adds a mark to the dossier: the number of the mandate somebody debits with. With that, all open payments with this mandate are assigned to the account of the dossier, unless a person has decided about them, and so are later ones. That is the right mark for a contract whose payee has several with the user, or has another name than on its letters. Documents that state the mandate belong into the dossier, too; those of the inbox follow with <code>scriniariusPlaceAll</code> in a transaction of its own. <code>scriniariusPayeeQuestion</code> has the mandate of payments, <code>scriniariusMandateEffect</code> tells how many it fits. <code>purpose</code> and <code>notPurpose</code> are those of <code>scriniariusLearnPayee</code>. The answer is the mark.</p>]]></en>
+							<de><![CDATA[<p>Ergänzt die Akte um ein Kennzeichen: die Nummer des Mandats, mit dem jemand abbucht. Damit werden alle offenen Zahlungen mit diesem Mandat dem Konto der Akte zugeordnet, außer wenn eine Person über sie entschieden hat, und spätere ebenso. Das ist das richtige Kennzeichen für einen Vertrag, wenn der Empfänger mehrere mit dem Nutzer hat oder anders heißt als auf seinen Briefen. Auch Dokumente, die das Mandat nennen, gehören dann in die Akte; die des Eingangs folgen mit <code>scriniariusPlaceAll</code> in einer eigenen Transaktion. <code>scriniariusPayeeQuestion</code> nennt das Mandat von Zahlungen, <code>scriniariusMandateEffect</code> sagt, auf wie viele es passt. <code>purpose</code> und <code>notPurpose</code> sind die von <code>scriniariusLearnPayee</code>. Die Antwort ist das Kennzeichen.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="dossier"
+								mandatory="true"
+								type="scriniarius:Dossier"
+							>
+								<description>
+									<en>The dossier with the account.</en>
+									<de>Die Akte mit dem Konto.</de>
+								</description>
+							</parameter>
+							<parameter name="mandate"
+								mandatory="true"
+								type="tl.core:String"
+							>
+								<description>
+									<en>The number of the mandate, as the bank states it.</en>
+									<de>Die Nummer des Mandats, wie die Bank sie nennt.</de>
+								</description>
+							</parameter>
+							<parameter name="purpose"
+								type="tl.core:String"
+							>
+								<description>
+									<en>What the purpose has to contain, a text or a regular expression. Nothing for any purpose.</en>
+									<de>Was der Verwendungszweck enthalten muss, ein Text oder ein regulärer Ausdruck. Nichts für jeden Verwendungszweck.</de>
+								</description>
+							</parameter>
+							<parameter name="notPurpose"
+								type="tl.core:String"
+							>
+								<description>
+									<en>What the purpose must not contain, a text or a regular expression.</en>
+									<de>Was der Verwendungszweck nicht enthalten darf, ein Text oder ein regulärer Ausdruck.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  if($dossier == null, throw(#('Choose an account.'@en, 'Wählen Sie ein Konto.'@de)));
+  number = scriniariusStated($mandate);
+  if($number == null, throw(#('The payment names no mandate.'@en, 'Die Zahlung nennt kein Mandat.'@de)));
+  contains = scriniariusStated($purpose);
+  containsNot = scriniariusStated($notPurpose);
+  present = $dossier.get(`scriniarius:Dossier#marks`)
+    .filter(m -> $m.get(`scriniarius:Mark#number`) == $number && $m.get(`scriniarius:Mark#correspondent`) == null
+      && $m.get(`scriniarius:Mark#purpose`) == $contains && $m.get(`scriniarius:Mark#notPurpose`) == $containsNot).firstElement();
+  if($present != null, $present, {
+    mark = new(`scriniarius:Mark`, $dossier)
+      ..set(`scriniarius:Mark#label`, toString(#('Mandate ID'@en, 'Mandats-ID'@de)))..set(`scriniarius:Mark#number`, $number)
       ..set(`scriniarius:Mark#purpose`, $contains)..set(`scriniarius:Mark#notPurpose`, $containsNot);
     $dossier.add(`scriniarius:Dossier#marks`, $mark);
     $mark;

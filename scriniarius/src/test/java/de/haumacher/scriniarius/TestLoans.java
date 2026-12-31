@@ -259,7 +259,6 @@ public class TestLoans extends BasicTestCase {
 		TLObject interest = interestPayment();
 		assertEquals("[]", eval(_anna, "a -> scriniariusOpenPayments($a)", _area).toString());
 		assertNull(eval(_anna, "d -> p -> scriniariusContractDifference($d, $p)", dossier("House"), interest));
-		assertNull(eval(_anna, "p -> scriniariusPaymentInvoices($p)", interest));
 		assertNull(eval(_anna, "p -> scriniariusPaymentContracts($p)", interest));
 		assertRefused("interest of the loan", "p -> a -> scriniariusAssignPayment($p, $a.get(`scriniarius:Dossier#account`))", interest, dossier("Giro"));
 		dossiers(_area, List.of("Costs"));

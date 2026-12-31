@@ -358,24 +358,18 @@ public class TestContractPayments extends BasicTestCase {
 
 	// Invoices
 
-	/** What a contract expects is no part of a bill with another amount. A bill with just this amount wins. */
+	/** A payment to the partner that is not what the contract expects stays open, also if there is a bill somewhere else. */
 	public void testInvoices() {
 		contract("Home", "WG 204", "95", "05.01.2031", "monthly");
 		invoice("Damage", 80, "Repairs");
-		january(insurance("06.01.", "Beitrag", "95"), insurance("20.01.", "Schaden", "80"));
+		january(insurance("06.01.", "Beitrag", "95"), insurance("20.01.", "Schaden RE-2031-0117", "80"));
 		assertPayments("""
 			06.01. 95: Home 95 (Musterschutz Versicherung AG)
-			20.01. 80: Repairs 80 for Damage (Musterschutz Versicherung AG)""");
-		assertOpen("");
-	}
-
-	/** The statement first, then the bill, then the contract. */
-	public void testInvoiceThenContract() {
-		january(insurance("06.01.", "Beitrag", "95"));
-		invoice("Damage", 80, "Repairs");
-		assertOpen("paymentDiffers The payment seems to be for this invoice, but the amount differs. · Beitrag");
-		contract("Home", "WG 204", "95", "05.01.2031", "monthly");
-		assertPayments("06.01. 95: Home 95 (Musterschutz Versicherung AG)");
+			20.01. 80: open""");
+		change(_anna, "p -> d -> scriniariusMovePayments([$p], $d, null)", onDay("20.01."), dossier("Repairs"));
+		assertPayments("""
+			06.01. 95: Home 95 (Musterschutz Versicherung AG)
+			20.01. 80: Repairs 80 for Damage""");
 		assertOpen("");
 	}
 
@@ -384,7 +378,7 @@ public class TestContractPayments extends BasicTestCase {
 		contract("Home", "WG 204", "95", "05.01.2031", "monthly");
 		invoice("Final bill", 120, "Home");
 		january(insurance("06.01.", "RE-2031-0117 zu WG 204", "120"));
-		assertEquals("06.01. 120: Home 120 for Final bill (Musterschutz Versicherung AG, RE-2031-0117)", payments());
+		assertEquals("06.01. 120: Home 120 for Final bill (Musterschutz Versicherung AG, WG 204)", payments());
 		assertOpen("");
 	}
 

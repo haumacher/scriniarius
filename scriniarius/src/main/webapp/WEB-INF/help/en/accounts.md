@@ -57,12 +57,17 @@ they change the whole payment. If it is split, you are asked first.
 
 ## Assigning payments by themselves
 
-When you assign a payment, Scriniarius asks in the same dialog whether payments to this payee always belong to this account. With
-*Yes, always* you see how many other open payments that fits. They are assigned at once, and new ones by themselves later.
+A payment belongs to the dossier whose [marks](doc:dossiers#marks) fit it. If that is exactly one with an account, it is booked there. If
+none fits, or several do, it stays open, and [you decide](doc:open-items#payment-without-assignment).
 
+The dossier can learn the mark from a payment: when you assign one, Scriniarius asks in the same dialog whether such payments always belong to this
+account. With *Yes, always* you see how many other open payments that fits. They are assigned at once, and new ones by themselves later.
+
+- *Known by* is there for a debit. The *Mandate ID* stands for one contract, also if the payee has several with you, such as for three mobile
+  phones. With a payment by card in a shop, each purchase has one of its own: then take the payee.
 - *Name contains* is the part of the payee that matters. It has to occur as whole words, in capitals or not.
 - Without the check mark nothing is remembered, and the question comes again the next time.
-- What is remembered is a [mark](doc:dossiers#marks) of the dossier. Documents of this correspondent are filed there, too. To
+- What is remembered is a mark of the dossier. Documents of this correspondent or with this mandate ID are filed there, too. To
   end it, remove the mark with *Edit dossier*. Payments that are assigned stay where they are.
 
 ## Only payments with a certain purpose
@@ -104,18 +109,27 @@ If you change the amount of a split payment, its parts stay as they are. The dif
 
 ## The invoice
 
-Invoice and payment find each other by themselves, whichever is there first. The invoice is recognized by its number in the purpose or by the
-payee, and the amount has to be right. The payment is then booked on the account of the [dossier](doc:dossiers) the invoice is in. This goes
-before the marks. What you have assigned yourself stays where it is.
+When a payment is booked on the account of a [dossier](doc:dossiers), Scriniarius looks in this dossier for its invoice, whichever of the two came
+first, and whether you have assigned the payment or a mark has. It does not look in other dossiers.
+
+- **By the number of the invoice:** the invoice is the document whose *Invoice number* is in the purpose.
+- **By the mandate ID and the day:** if a letter announces a debit without the number of an invoice, it has to state the mandate ID of the debit, and the
+  day has to be the one of *Due*.
+- **Only if there is no doubt:** if two documents fit, or if there are two debits with this mandate ID on that day, nothing is linked. Then choose the
+  invoice with *Edit* at the payment.
+
+The amount does not decide which invoice it is. It only says whether that is paid completely.
 
 - **Discount:** if the invoice grants a discount and the payment is in time, the reduced amount counts as paid completely.
-- **Part payments:** an invoice can have several payments. The document says what is still open.
+- **Part payments:** an invoice can have several payments. The document says what is still open or was too much. If you need not
+  pay the rest, choose *Mark as paid*.
 - **Another dossier:** if you move the invoice, the payment goes along. If you take it out of the dossier, the payment is open again and keeps
   its invoice.
 - **Money you receive** is linked by itself only with a credit, which then says *Refunded on*.
 
-An opened payment links to its *Invoice*, and the document shows with *Paid by* the payments it belongs to. You can also choose the invoice
-with *Edit* at the payment. If something is not clear, [you are asked](doc:open-items#invoice-of-a-payment).
+An opened payment links to its *Invoice*, and the document shows with *Paid by* the payments it belongs to. If you choose the
+invoice of an open payment yourself, the payment is booked on the account of the dossier the invoice is in. What may be missing for that is described in
+[Open items](doc:open-items#no-account-for-the-invoice).
 
 ### Is the invoice paid?
 
@@ -138,8 +152,8 @@ it is still in your purse.
 
 - **Paid less:** the rest of the invoice stays open, unless it is the discount and you were in time.
 - **Not paid in cash after all:** delete the payment. The amount is on "Cash" again, and the invoice is open.
-- **The invoice is on a statement, too:** if the payment there names its number, [you are asked](doc:open-items#invoice-of-a-payment). If the
-  cash payment was a mistake, delete it.
+- **The invoice is on a statement, too:** if the payment there names its number, the document says how much is too much. If
+  the cash payment was a mistake, delete it.
 
 ## A payment in further dossiers
 

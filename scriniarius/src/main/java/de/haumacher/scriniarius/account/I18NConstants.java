@@ -652,24 +652,6 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey1 INVOICE_OVERPAID__AMOUNT;
 
 	/**
-	 * @en The amount fits: {0}
-	 * @de Der Betrag passt: {0}
-	 */
-	public static ResKey1 INVOICE_FITS__AMOUNT;
-
-	/**
-	 * @en The invoice is {0}, so {1} would be left
-	 * @de Die Rechnung lautet auf {0}, es fehlen also {1}
-	 */
-	public static ResKey2 INVOICE_LESS__AMOUNT_REST;
-
-	/**
-	 * @en The invoice is {0}, so {1} would be too much
-	 * @de Die Rechnung lautet auf {0}, das sind also {1} zu viel
-	 */
-	public static ResKey2 INVOICE_MORE__AMOUNT_OVER;
-
-	/**
 	 * @en It is for the invoice "{0}". It is booked as soon as that is in a dossier with an account.
 	 * @de Sie gehört zur Rechnung „{0}“. Sie wird gebucht, sobald diese in einer Akte mit Konto liegt.
 	 */
@@ -692,42 +674,6 @@ public class I18NConstants extends I18NConstantsBase {
 	 * @de Sie gehört zur Rechnung „{0}“. Mehrere ihrer Akten haben ein Konto: {1}. Wohin gehört sie?
 	 */
 	public static ResKey2 INVOICE_SEVERAL_ACCOUNTS__INVOICE_DOSSIERS;
-
-	/**
-	 * @en This invoice fits. Is the payment for it?
-	 * @de Diese Rechnung passt. Gehört die Zahlung dazu?
-	 */
-	public static ResKey ASK_INVOICE;
-
-	/**
-	 * @en Several invoices fit. Which one is the payment for?
-	 * @de Mehrere Rechnungen passen. Zu welcher gehört die Zahlung?
-	 */
-	public static ResKey ASK_WHICH_INVOICE;
-
-	/**
-	 * @en This invoice fits, but another payment fits it, too. Is this one for it?
-	 * @de Diese Rechnung passt, aber auch eine andere Zahlung passt dazu. Gehört diese hier dazu?
-	 */
-	public static ResKey ASK_INVOICE_SHARED;
-
-	/**
-	 * @en The payment seems to be for this invoice, but the amount differs.
-	 * @de Die Zahlung gehört wohl zu dieser Rechnung, aber der Betrag weicht ab.
-	 */
-	public static ResKey ASK_INVOICE_DIFFERS;
-
-	/**
-	 * @en The payment seems to be for one of these invoices, but the amount differs.
-	 * @de Die Zahlung gehört wohl zu einer dieser Rechnungen, aber der Betrag weicht ab.
-	 */
-	public static ResKey ASK_INVOICES_DIFFER;
-
-	/**
-	 * @en Payment differs from invoice
-	 * @de Zahlung weicht von Rechnung ab
-	 */
-	public static ResKey OPEN_PAYMENT_DIFFERS;
 
 	/**
 	 * @en Automatically assigned: {0}, since it pays the invoice "{1}", because of {2}

@@ -106,8 +106,8 @@ Nummern dieser Liste ebenso wie über seinen Text.
 ## Angaben zur Zahlung
 
 Bei einer Rechnung stehen beim Betrag auch *Rechnungsnummer* und *Zahlungsart*, wenn das Dokument sie nennt, und bei Skonto der Prozentsatz und der letzte Tag dafür.
-*Rechnungssumme* ist die ganze Summe, wenn sie vom Betrag abweicht, etwa bei einer Jahresabrechnung vor Abzug der Abschläge. An diesen Angaben findet
-die Rechnung [ihre Zahlung](doc:accounts#die-rechnung). Berichtigen Sie sie mit *Bearbeiten*, wird neu gesucht.
+*Rechnungssumme* ist die ganze Summe, wenn sie vom Betrag abweicht, etwa bei einer Jahresabrechnung vor Abzug der Abschläge. An der
+*Rechnungsnummer*, bei einer angekündigten Abbuchung an der Mandats-ID und *Fällig*, findet die Rechnung [ihre Zahlung](doc:accounts#die-rechnung) in derselben Akte. Berichtigen Sie sie mit *Bearbeiten*, wird neu gesucht.
 
 *Guthaben* sagt, dass der Betrag nicht zu zahlen ist, sondern zu Ihnen zurückkommt.
 

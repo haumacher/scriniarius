@@ -35,8 +35,8 @@ import de.haumacher.scriniarius.filing.MarkFunctions;
  * <li>The correspondent of a mark is compared with the payee, by each of its names ({@link PayeeNames}). The number is
  * looked for in the purpose and in the references the bank states, the account of the other side among them. A mark with
  * both asks for both.</li>
- * <li>The number and the partner of a contract are a mark of its dossier, too. After its end, a payment fits only for some more
- * days ({@link Contracts#DAYS_AFTER_END}).</li>
+ * <li>The number and the partner of a contract are a mark of its dossier, too. After its end, a debit fits only for some more
+ * days ({@link Contracts#DAYS_AFTER_END}), money that comes back also later.</li>
  * <li>One mark of the dossier has to fit, and one of each dossier above it that has any.</li>
  * <li>The payment goes to the account of the lowest dossier that fits. A dossier without account does not count for that,
  * and neither does the account the money comes from.</li>
@@ -81,7 +81,8 @@ final class PaymentMarks {
 	 * @param containsNot
 	 *        What the purpose must not contain, <code>null</code> for nothing.
 	 * @param last
-	 *        The last day it may have been made, <code>null</code> if that does not matter.
+	 *        The last day it may have been made, <code>null</code> if that does not matter. Money that comes back
+	 *        may be later if it names the number, such as that of the final bill of a contract.
 	 * @param text
 	 *        What a reader is told as the reason.
 	 */
@@ -109,11 +110,16 @@ final class PaymentMarks {
 		// Pure value.
 	}
 
-	/** What is compared with the marks. */
-	private record Facts(Set<String> numbers, List<String> payee, boolean isCut, String purpose, LocalDate day) {
+	/**
+	 * What is compared with the marks.
+	 *
+	 * @param isRefund
+	 *        Whether money has come in.
+	 */
+	private record Facts(Set<String> numbers, List<String> payee, boolean isCut, String purpose, LocalDate day, boolean isRefund) {
 
 		boolean fit(Mark mark) {
-			return isInTime(mark) && names(mark) && (mark.correspondent() == null || mark.correspondent().stream().anyMatch(this::isTo)) && isFor(mark);
+			return (isInTime(mark) || isRefund && mark.number() != null) && names(mark) && (mark.correspondent() == null || mark.correspondent().stream().anyMatch(this::isTo)) && isFor(mark);
 		}
 
 		boolean isInTime(Mark mark) {
@@ -236,12 +242,19 @@ final class PaymentMarks {
 		return result;
 	}
 
-	/** These marks and a further one of the dossier: a correspondent with the given names, and what is said about the purpose. */
-	PaymentMarks with(TLObject dossier, List<String> names, PurposeRule contains, PurposeRule containsNot) {
+	/**
+	 * These marks and a further one of the dossier.
+	 *
+	 * @param number
+	 *        What the payment has to name, <code>null</code> for nothing.
+	 * @param names
+	 *        The names of a correspondent, <code>null</code> for any payee.
+	 */
+	PaymentMarks with(TLObject dossier, String number, List<String> names, PurposeRule contains, PurposeRule containsNot) {
 		Map<TLObject, Dossier> result = new LinkedHashMap<>(_dossiers);
 		result.computeIfPresent(dossier, (object, present) -> {
 			List<Mark> marks = new ArrayList<>(present.marks());
-			marks.add(new Mark(null, names.stream().map(PayeeNames::name).toList(), contains, containsNot, null, names.get(0)));
+			marks.add(new Mark(number, names == null ? null : names.stream().map(PayeeNames::name).toList(), contains, containsNot, null, names == null ? number : names.get(0)));
 			return new Dossier(object, present.parent(), present.account(), present.iban(), present.contract(), marks);
 		});
 		return new PaymentMarks(result);
@@ -300,7 +313,7 @@ final class PaymentMarks {
 	}
 
 	/** The postings of the accounts the money comes from. */
-	private static List<TLObject> sources(TLObject payment) {
+	static List<TLObject> sources(TLObject payment) {
 		return Payments.postings(payment).stream().filter(posting -> !Payments.isAssigned(posting) && Payments.account(posting) != null).toList();
 	}
 
@@ -319,7 +332,8 @@ final class PaymentMarks {
 		String text = text(payment, sources);
 		Set<String> numbers = _numbers.isEmpty() || text.isEmpty() ? Set.of() : MarkFunctions.numbersIn(text, _numbers);
 		String payee = (String) payment.tValueByName(BankRecords.PAYEE);
-		return new Facts(numbers, PayeeNames.words(payee), PayeeNames.mayBeCut(payee), (String) payment.tValueByName(BankRecords.PURPOSE), Days.of(payment.tValueByName(Payments.DATE)));
+		return new Facts(numbers, PayeeNames.words(payee), PayeeNames.mayBeCut(payee), (String) payment.tValueByName(BankRecords.PURPOSE), Days.of(payment.tValueByName(Payments.DATE)),
+			Payments.total(payment) < 0);
 	}
 
 	/** The dossiers one of whose marks fits, with that mark, whatever those above ask for. */

@@ -370,7 +370,7 @@ public class TestContractDocuments extends BasicTestCase {
 		Runnable payments = () -> {
 			january(power("03.01.", "95"));
 			february(power("03.02.", "95"));
-			march(line("10.03.", PARTNER, "Nachzahlung RE-77", "-60"));
+			march(line("10.03.", PARTNER, "Nachzahlung RE-77, Vertrag V 4711", "-60"));
 		};
 		for (List<Runnable> order : List.of(List.of(bill, payments), List.of(payments, bill))) {
 			clear();
@@ -381,6 +381,17 @@ public class TestContractDocuments extends BasicTestCase {
 			assertEquals("Paid on Mar 10, 2031", english(_anna, "d -> scriniariusInvoiceStatus($d)", document("Bill")));
 			assertEquals(250.0, balance("Power"));
 		}
+	}
+
+	/** The payment names the bill, but not the contract: a person says where it belongs, and then it pays the bill. */
+	public void testBillWithoutNumber() {
+		contract("Power", "V 4711", 95, "2031-01-03");
+		TLObject bill = letter("Bill", "2031-03-05", "number", "V 4711", "amount", 60, "invoice", "RE-77", "dossier", "Power");
+		march(line("10.03.", PARTNER, "Nachzahlung RE-77", "-60"));
+		assertEquals("payment Musterstrom GmbH: Nachzahlung RE-77", open("payment"));
+		change(_anna, "p -> d -> scriniariusMovePayments([$p], $d, null)", payment(PARTNER), dossier("Power"));
+		assertEquals("Paid on Mar 10, 2031", english(_anna, "d -> scriniariusInvoiceStatus($d)", bill));
+		assertEquals(60.0, balance("Power"));
 	}
 
 	/** One was not paid. As long as statements are missing, nobody is asked. */

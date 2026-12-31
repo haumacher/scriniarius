@@ -74,7 +74,7 @@ correct a wrong amount with *Edit contract*.
 ## The annual bill
 
 An annual bill deducts what you have paid in advance. Only the rest is to be paid, and only the rest is an open invoice. When you pay it, it is
-booked on the contract as an additional payment.
+booked on the contract as an additional payment, if the payment names the number of the contract. Otherwise, assign it.
 
 If the bill lies in the dossier of the contract and states its period, Scriniarius compares what it deducts with what you have paid in that
 time. The document says whether that agrees or how much it differs. If it differs and all statements of that time are there, it is
@@ -115,6 +115,6 @@ When the debt is nearly paid off, the last payment that is expected is only the 
 ## Ending a contract
 
 If a letter confirms the end, you are [asked](doc:open-items#change-of-a-contract). Otherwise, choose *Edit contract* and enter the *End*. Nothing is expected after it. The last debit may come up to 14 days later. One that comes later still
-is not booked by itself, but is among the [open items](doc:open-items). Documents, such as the final bill, are still filed here.
+is not booked by itself, but is among the [open items](doc:open-items). Money that comes back and names the number of the contract is booked here also later. Documents, such as the final bill, are still filed here.
 
 *No longer a contract* makes it an ordinary dossier again. Its account and the payments stay.

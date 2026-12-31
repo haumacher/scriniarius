@@ -19,6 +19,8 @@ import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.model.TLObject;
 
+import de.haumacher.scriniarius.bank.parser.ArtificialCamt;
+
 /**
  * Tests payments that find their account by the marks of the dossiers, transfers between own accounts, and marks learned
  * when a person assigns a payment. No language model is asked.
@@ -491,6 +493,56 @@ public class TestPaymentMarks extends BasicTestCase {
 		change(_anna, "p -> a -> b -> scriniariusSplitPayment($p, [{ 'account': $a, 'amount': 20 }, { 'account': $b, 'amount': 20 }])", onDay(14), accountOf("House"),
 			accountOf("Groceries"));
 		assertNull(question("House", 14));
+	}
+
+	/** Three contracts with one payee, whose debits have a mandate for each: that is what tells them apart. */
+	public void testMandate() {
+		correspondents(_area, List.of("Mobilfunk Muster GmbH"));
+		accountAt("Contracts", null);
+		accountAt("House", null);
+		debits(debit("02.01.", "M-1"), debit("03.01.", "M-2"), debit("04.01.", "M-1"), debit("05.01.", null), debit("06.01.", "M-3"));
+		assertEquals("[Mobilfunk Muster GmbH, M-1, true, null]", questions("Contracts", 2));
+		assertEquals("[Mobilfunk Muster GmbH, M-1, true, null]", questions("Contracts", 2, 4));
+		assertEquals("A mandate used once", "[Mobilfunk Muster GmbH, M-2, false, null]", questions("Contracts", 3));
+		assertEquals("Different mandates", "[Mobilfunk Muster GmbH, null, false, null]", questions("Contracts", 2, 3));
+		assertEquals("[Mobilfunk Muster GmbH, null, false, null]", questions("Contracts", 5));
+
+		String effect = "list -> d -> not -> { e = scriniariusMandateEffect($list, $d, 'M-1', null, $not); [$e['number'], toString($e['message']), if($e['refusal'] == null, null, toString($e['refusal']))]; }";
+		assertEquals("[1.0, Fits 1 other open payment., null]", String.valueOf(english(_anna, effect, onDays(2), dossier("Contracts"), null)));
+		assertEquals("[0.0, , The purpose contains \"Tarif\": Tarif S]", String.valueOf(english(_anna, effect, onDays(2), dossier("Contracts"), "Tarif")));
+		assertNull(eval(_ben, "list -> d -> scriniariusMandateEffect($list, $d, 'M-1')", onDays(2), dossier("Contracts")));
+
+		// Learned twice, it is one mark.
+		for (int time = 0; time < 2; time++) {
+			change(_anna, "d -> scriniariusLearnMandate($d, 'M-1')", dossier("Contracts"));
+		}
+		change(_anna, "d -> scriniariusLearnMandate($d, 'M-2')", dossier("House"));
+		assertEquals("[M-1, M-2]", eval(root(), "all(`scriniarius:Mark`).map(m -> $m.get(`scriniarius:Mark#number`)).sort()").toString());
+		assertPayments("""
+			02 Mobilfunk Muster GmbH: Contracts (Mandats-ID M-1)
+			03 Mobilfunk Muster GmbH: House (Mandats-ID M-2)
+			04 Mobilfunk Muster GmbH: Contracts (Mandats-ID M-1)
+			05 Mobilfunk Muster GmbH: open
+			06 Mobilfunk Muster GmbH: open""");
+		assertNull("The mark is there.", eval(_anna, "list -> d -> scriniariusPayeeQuestion($list, $d)", onDays(2), dossier("Contracts")));
+		assertRefused(() -> change(_anna, "d -> scriniariusLearnMandate($d, ' ')", dossier("Contracts")));
+		assertRefused(() -> change(_ben, "d -> scriniariusLearnMandate($d, 'M-3')", dossier("Contracts")));
+	}
+
+	private String questions(String dossier, int... days) {
+		return String.valueOf(eval(_anna, "list -> d -> { q = scriniariusPayeeQuestion($list, $d); [$q['text'], $q['mandate'], $q['recurring'], $q['message']]; }", onDays(days),
+			dossier(dossier)));
+	}
+
+	private static ArtificialCamt.Entry debit(String day, String mandate) {
+		return new ArtificialCamt.Entry("-20", parse(day).toString(), "LASTSCHRIFT", new ArtificialCamt.Detail("NOTPROVIDED", mandate, null, null, null, null,
+			new ArtificialCamt.Party("Mobilfunk Muster GmbH", null, null), "Tarif S", ""));
+	}
+
+	private void debits(ArtificialCamt.Entry... entries) {
+		TLObject file = add(_anna, _area, xml(ArtificialCamt.message("053", 8, "2031-01-31T20:00:00").withBalance("PRCD", "2031-01-01", "1000")
+			.withBalance("CLBD", "2031-01-31", String.valueOf(1000 - 20 * entries.length)).with(entries)));
+		assertEquals("booked", BankSamples.state(file));
 	}
 
 	/** Payments that other marks fit, too, stay open: the person is told so beforehand. */

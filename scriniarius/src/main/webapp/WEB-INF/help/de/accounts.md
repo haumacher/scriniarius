@@ -57,13 +57,19 @@ Auf der Seite des Kontos, dem eine Zahlung zugeordnet ist, ändern beide Befehle
 
 ## Zahlungen von selbst zuordnen
 
-Ordnen Sie eine Zahlung zu, fragt Scriniarius im selben Dialog, ob Zahlungen an diesen Empfänger immer auf dieses Konto gehören.
-Mit *Ja, immer* sehen Sie, auf wie viele andere offene Zahlungen das passt. Sie werden gleich mit zugeordnet, neue später von selbst.
+Eine Zahlung gehört in die Akte, deren [Kennzeichen](doc:dossiers#kennzeichen) zu ihr passen. Ist es genau eine mit einem Konto, wird sie dort
+gebucht. Passt keine oder passen mehrere, bleibt sie offen, und [Sie entscheiden](doc:open-items#zahlung-ohne-zuordnung).
 
+Das Kennzeichen kann die Akte aus einer Zahlung lernen: Ordnen Sie eine Zahlung zu, fragt Scriniarius im selben Dialog, ob solche Zahlungen immer auf
+dieses Konto gehören. Mit *Ja, immer* sehen Sie, auf wie viele andere offene Zahlungen das passt. Sie werden gleich mit zugeordnet, neue später
+von selbst.
+
+- *Erkannt an* steht bei einer Abbuchung zur Wahl. Die *Mandats-ID* steht für einen Vertrag, auch wenn der Empfänger mehrere mit Ihnen hat, etwa für
+  drei Handys. Bei einer Kartenzahlung im Laden hat jeder Einkauf seine eigene: Nehmen Sie dann den Empfänger.
 - *Name enthält* ist der Teil des Empfängers, auf den es ankommt. Er muss als ganzes Wort vorkommen; Groß- und Kleinschreibung
   spielt keine Rolle.
 - Ohne den Haken wird nichts gemerkt, und die Frage kommt beim nächsten Mal wieder.
-- Gemerkt wird ein [Kennzeichen](doc:dossiers#kennzeichen) der Akte. Auch Dokumente dieses Korrespondenten kommen dann dorthin.
+- Gemerkt wird ein Kennzeichen der Akte. Auch Dokumente dieses Korrespondenten oder mit dieser Mandats-ID kommen dann dorthin.
   Soll das nicht mehr gelten, entfernen Sie das Kennzeichen mit *Akte bearbeiten*. Zugeordnete Zahlungen bleiben, wo sie sind.
 
 ## Nur Zahlungen mit einem bestimmten Verwendungszweck
@@ -105,18 +111,27 @@ Mit *Aufteilen* ändern Sie die Teile auch später. Entfernen Sie Zeilen, bis ei
 
 ## Die Rechnung
 
-Rechnung und Zahlung finden sich von selbst, egal welche zuerst da ist. Erkannt wird die Rechnung an ihrer Nummer im Verwendungszweck oder am
-Empfänger, und der Betrag muss stimmen. Die Zahlung wird dann auf das Konto der [Akte](doc:dossiers) gebucht, in der die Rechnung liegt. Das geht
-den Kennzeichen vor. Was Sie selbst zugeordnet haben, bleibt, wo es ist.
+Ist eine Zahlung auf dem Konto einer [Akte](doc:dossiers) gebucht, sucht Scriniarius in dieser Akte die Rechnung dazu, egal ob die Zahlung oder die
+Rechnung zuerst da war und ob Sie die Zahlung zugeordnet haben oder ein Kennzeichen. In anderen Akten wird nicht gesucht.
+
+- **An der Rechnungsnummer:** Die Rechnung ist das Dokument, dessen *Rechnungsnummer* im Verwendungszweck steht.
+- **An der Mandats-ID und dem Tag:** Kündigt ein Brief eine Abbuchung an, ohne eine Rechnungsnummer zu nennen, muss er die Mandats-ID der Abbuchung nennen und
+  ihr Tag muss unter *Fällig* stehen.
+- **Nur, wenn es eindeutig ist:** Passen zwei Dokumente oder gibt es an dem Tag zwei Abbuchungen mit dieser Mandats-ID, wird nichts verknüpft. Wählen Sie
+  die Rechnung dann mit *Bearbeiten* an der Zahlung.
+
+Der Betrag entscheidet nicht, welche Rechnung es ist. Er sagt nur, ob sie ganz bezahlt ist.
 
 - **Skonto:** Nennt die Rechnung Skonto und kommt die Zahlung rechtzeitig, zählt der verminderte Betrag als ganz bezahlt.
-- **Teilzahlungen:** Eine Rechnung kann mehrere Zahlungen haben. Am Dokument steht, was noch offen ist.
+- **Teilzahlungen:** Eine Rechnung kann mehrere Zahlungen haben. Am Dokument steht, was noch offen ist oder zu viel war. Müssen Sie den Rest nicht mehr
+  zahlen, wählen Sie *Als bezahlt markieren*.
 - **Andere Akte:** Verschieben Sie die Rechnung, geht die Zahlung mit. Nehmen Sie sie aus der Akte heraus, ist die Zahlung wieder offen und
   behält ihre Rechnung.
 - **Geld, das Sie bekommen,** wird von selbst nur mit einem Guthaben verbunden. Am Dokument steht dann *Erstattet am*.
 
-Eine geöffnete Zahlung führt mit einem Link zu ihrer *Rechnung*, und am Dokument stehen unter *Bezahlt durch* die Zahlungen dazu. Sie können die
-Rechnung auch mit *Bearbeiten* an der Zahlung wählen. Ist etwas unklar, [werden Sie gefragt](doc:open-items#rechnung-zu-einer-zahlung).
+Eine geöffnete Zahlung führt mit einem Link zu ihrer *Rechnung*, und am Dokument stehen unter *Bezahlt durch* die Zahlungen dazu. Wählen Sie die
+Rechnung einer offenen Zahlung selbst, wird diese auf das Konto der Akte gebucht, in der die Rechnung liegt. Was dafür fehlen kann, steht unter
+[Offene Punkte](doc:open-items#kein-konto-für-die-rechnung).
 
 ### Ist die Rechnung bezahlt?
 
@@ -139,8 +154,8 @@ ausgegeben oder noch im Portemonnaie.
 
 - **Weniger bezahlt:** Der Rest der Rechnung bleibt offen, es sei denn, es ist das Skonto und Sie waren rechtzeitig.
 - **Doch nicht bar bezahlt:** Löschen Sie die Zahlung. Der Betrag ist wieder auf „Bargeld“ und die Rechnung offen.
-- **Die Rechnung steht auch auf einem Auszug:** Nennt die Zahlung dort ihre Nummer, [werden Sie gefragt](doc:open-items#rechnung-zu-einer-zahlung).
-  War die Barzahlung ein Irrtum, löschen Sie sie.
+- **Die Rechnung steht auch auf einem Auszug:** Nennt die Zahlung dort ihre Nummer, steht am Dokument, wie viel es zu viel war. War die
+  Barzahlung ein Irrtum, löschen Sie sie.
 
 ## Eine Zahlung in weiteren Akten
 

@@ -5,189 +5,177 @@ package de.haumacher.scriniarius.account;
 
 import java.time.LocalDate;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.top_logic.element.meta.MetaElementUtil;
-import com.top_logic.model.export.PreloadContext;
 import com.top_logic.model.TLObject;
+import com.top_logic.model.export.PreloadContext;
 
-import de.haumacher.scriniarius.account.InvoiceMatching.Decision;
-import de.haumacher.scriniarius.account.InvoiceMatching.Payment;
+import de.haumacher.scriniarius.filing.MarkFunctions;
 
 /**
- * Finds the invoices of payments of an area ({@link InvoiceMatching}).
+ * Finds the invoice of a payment in the dossiers the payment belongs to.
  *
  * <p>
- * The cost: the invoices of the time of the payments are read once, however many payments are compared with them. What was
- * paid for an invoice is read only if it may be the one of a payment.
+ * The number of an invoice is unique for whoever has written it, not in an archive. So the dossier comes first
+ * ({@link PaymentMarks}), and only its documents are looked at:
+ * </p>
+ *
+ * <ul>
+ * <li>The payment is for the invoice whose number it names.</li>
+ * <li>A letter that announces a direct debit without a number of an invoice is recognized by the mandate and the day, if there
+ * is no other debit with the same mandate on that day.</li>
+ * <li>If that is not exactly one document, it is none.</li>
+ * </ul>
+ *
+ * <p>
+ * The amount never decides. It says how much of the invoice is paid ({@link InvoiceBalance}). Only its direction counts: money
+ * that came in pays no invoice, but may be what a credit promises.
+ * </p>
+ *
+ * <p>
+ * This is for one commit: the invoices of a dossier are read once, and so are the debits of a bank account, if there is a letter
+ * that needs them.
  * </p>
  */
 final class PaymentInvoices {
 
-	/** How long before a payment its invoice may have been written: {@link InvoiceMatching#LATE_DAYS_NUMBER} after a due date of a month. */
-	private static final int OLDEST_DAYS = InvoiceMatching.LATE_DAYS_NUMBER + 35;
+	private static final String MANDATE = "mandateReference";
 
-	private static final int MARGIN_DAYS = 100;
+	private static final String FULL_TEXT = "fullText";
 
-	private final TLObject _area;
-
-	/** The invoices the running transaction has changed. The database does not find them. */
-	private final Set<TLObject> _changed = new LinkedHashSet<>();
-
-	private final Map<TLObject, Payment<TLObject, TLObject>> _facts = new HashMap<>();
-
-	private final Map<TLObject, Object> _currencies = new HashMap<>();
-
-	private LocalDate _from;
-
-	private LocalDate _until;
-
-	private Set<TLObject> _found;
-
-	/** All invoices by currency, to recognize them. What was paid for them is not asked, it changes with each payment. */
-	private final Map<Object, InvoiceMatching<TLObject, TLObject>> _all = new HashMap<>();
-
-	PaymentInvoices(TLObject area) {
-		_area = area;
-	}
-
-	/** Takes a changed document into account. */
-	void add(TLObject document) {
-		// The facts of those the database has found are the ones after the change: all changes are there when the first handler runs.
-		if (_changed.add(document) && _found != null && !_found.contains(document)) {
-			_all.clear();
-		}
-	}
-
-	/** Reads the payment again when it is compared next. */
-	void forget(TLObject payment) {
-		_facts.remove(payment);
-	}
+	private static final Pattern LEADING_ZEROS = Pattern.compile("(?<![\\p{N}.,])0+(?=\\p{N})");
 
 	/**
-	 * Payments and the invoices they may be for.
+	 * What an invoice is recognized by.
 	 *
-	 * @param payments
-	 *        All that name an invoice of the group, or are to its payee.
+	 * @param numbers
+	 *        How it is called. Usually one.
 	 */
-	record Group(Set<TLObject> payments, Set<TLObject> invoices) {
+	private record Invoice(TLObject document, Object currency, boolean isCredit, LocalDate due, List<String> numbers) {
+
+		boolean isNamedIn(String text) {
+			return numbers.stream().anyMatch(number -> hasNumber(text, number));
+		}
+
+	}
+
+	/** A mandate and the day something was debited with it. */
+	private record Debit(String mandate, LocalDate day) {
 		// Pure value.
 	}
 
-	/**
-	 * What decides about a payment: the invoices it may be for, the other payments that may be for one of these, and so on.
-	 * No other payment and no other invoice makes a difference.
-	 *
-	 * @param payments
-	 *        All open payments. Asked for only if an invoice is recognized.
-	 */
-	Group related(Supplier<List<TLObject>> payments, TLObject payment) {
-		Set<TLObject> related = new LinkedHashSet<>(Set.of(payment));
-		Set<TLObject> invoices = new LinkedHashSet<>();
-		Object currency = knownCurrency(payment);
-		if (currency != null) {
-			List<TLObject> comparable = null;
-			List<Payment<TLObject, TLObject>> next = List.of(known(payment));
-			while (!next.isEmpty()) {
-				InvoiceMatching<TLObject, TLObject> all = all(currency, next);
-				Set<TLObject> found = next.stream().flatMap(other -> all.recognized(other).stream()).filter(invoice -> !invoices.contains(invoice))
-					.collect(Collectors.toCollection(LinkedHashSet::new));
-				if (found.isEmpty()) {
-					break;
+	private final Map<TLObject, List<Invoice>> _byDossier = new HashMap<>();
+
+	private final Map<TLObject, Map<Debit, Set<TLObject>>> _byAccount = new HashMap<>();
+
+	/** The invoice among the documents of the dossiers, <code>null</code> if there is not exactly one, or if a person has said that it is not for it. */
+	TLObject find(TLObject payment, Collection<TLObject> dossiers) {
+		long spent = Payments.total(payment);
+		Object currency = currency(payment);
+		if (spent == 0 || currency == null) {
+			return null;
+		}
+		List<Invoice> invoices = dossiers.stream().flatMap(dossier -> invoices(dossier).stream()).distinct()
+			.filter(invoice -> invoice.isCredit() == spent < 0 && currency.equals(invoice.currency())).toList();
+		if (invoices.isEmpty()) {
+			return null;
+		}
+		String text = PaymentMarks.text(payment);
+		List<Invoice> found = invoices.stream().filter(invoice -> invoice.isNamedIn(text)).toList();
+		if (found.isEmpty()) {
+			found = announcing(payment, invoices);
+		}
+		return found.size() != 1 || Payments.objects(payment.tValueByName(Payments.NOT_INVOICES)).contains(found.get(0).document()) ? null : found.get(0).document();
+	}
+
+	/** The letters that say this debit will come. */
+	private List<Invoice> announcing(TLObject payment, List<Invoice> invoices) {
+		LocalDate day = Days.of(payment.tValueByName(Payments.DATE));
+		List<Invoice> ofDay = invoices.stream().filter(invoice -> invoice.numbers().isEmpty() && invoice.due() != null && invoice.due().equals(day)).toList();
+		if (ofDay.isEmpty()) {
+			return List.of();
+		}
+		return PaymentMarks.sources(payment).stream().filter(posting -> mandate(posting) != null)
+			.filter(posting -> debits(Payments.account(posting)).getOrDefault(new Debit(mandate(posting), day), Set.of()).size() < 2)
+			.flatMap(posting -> ofDay.stream().filter(invoice -> states(invoice.document(), mandate(posting)))).distinct().toList();
+	}
+
+	/** Whether the document has the number, in its text or among its numbers. */
+	private static boolean states(TLObject document, String number) {
+		return Stream.concat(Stream.of(document.tValueByName(FULL_TEXT)),
+			Payments.objects(document.tValueByName(OpenInvoices.NUMBERS)).stream().map(stated -> stated.tValueByName(PaymentMarks.NUMBER)))
+			.anyMatch(text -> MarkFunctions.hasNumber((String) text, number));
+	}
+
+	/** Some write "000117", others "117". */
+	private static boolean hasNumber(String text, String number) {
+		return MarkFunctions.hasNumber(text, number) || MarkFunctions.hasNumber(withoutZeros(text), withoutZeros(number));
+	}
+
+	private static String withoutZeros(String text) {
+		return LEADING_ZEROS.matcher(text).replaceAll("");
+	}
+
+	private List<Invoice> invoices(TLObject dossier) {
+		return _byDossier.computeIfAbsent(dossier, x -> {
+			TLObject area = (TLObject) dossier.tValueByName(Payments.AREA);
+			List<TLObject> documents = Payments.objects(dossier.tValueByName("documents"));
+			try (PreloadContext context = new PreloadContext()) {
+				OpenInvoices.preload(context, documents);
+				return documents.stream().filter(document -> OpenInvoices.isInvoice(document, area))
+					.map(document -> new Invoice(document, OpenInvoices.currency(document), OpenInvoices.isCredit(document),
+						Days.of(document.tValueByName(OpenInvoices.DUE_DATE)), OpenInvoices.numbers(document)))
+					.toList();
+			}
+		});
+	}
+
+	private Map<Debit, Set<TLObject>> debits(TLObject account) {
+		return _byAccount.computeIfAbsent(account, x -> {
+			List<TLObject> postings = Payments.ofAccount(account);
+			Map<Debit, Set<TLObject>> result = new HashMap<>();
+			try (PreloadContext context = new PreloadContext()) {
+				MetaElementUtil.preloadAttribute(context, postings, MANDATE);
+				List<TLObject> debited = postings.stream().filter(posting -> mandate(posting) != null).toList();
+				MetaElementUtil.reversePreloadAttribute(context, debited, Payments.postingsPart());
+				MetaElementUtil.preloadAttribute(context, debited.stream().map(TLObject::tContainer).filter(Objects::nonNull).toList(), Payments.DATE);
+				for (TLObject posting : debited) {
+					TLObject payment = posting.tContainer();
+					if (payment != null) {
+						result.computeIfAbsent(new Debit(mandate(posting), Days.of(payment.tValueByName(Payments.DATE))), key -> new HashSet<>()).add(payment);
+					}
 				}
-				invoices.addAll(found);
-				comparable = comparable == null ? payments.get() : comparable;
-				InvoiceMatching<TLObject, TLObject> further = new InvoiceMatching<>(OpenInvoices.facts(found, _area, currency));
-				next = comparable.stream().filter(other -> !related.contains(other) && currency.equals(knownCurrency(other))).map(this::known)
-					.filter(other -> !further.recognized(other).isEmpty()).toList();
-				next.forEach(other -> related.add(other.object()));
 			}
-		}
-		return new Group(related, invoices);
-	}
-
-	/** Those of the payments that name the invoice, or are to its payee. */
-	List<TLObject> recognizing(Collection<TLObject> payments, TLObject invoice) {
-		Object currency = OpenInvoices.currency(invoice);
-		InvoiceMatching<TLObject, TLObject> matching = new InvoiceMatching<>(OpenInvoices.facts(List.of(invoice), _area, currency));
-		return payments.stream().filter(payment -> currency.equals(knownCurrency(payment)) && !matching.recognized(known(payment)).isEmpty()).toList();
-	}
-
-	private InvoiceMatching<TLObject, TLObject> all(Object currency, List<Payment<TLObject, TLObject>> payments) {
-		Collection<TLObject> documents = load(payments);
-		return _all.computeIfAbsent(currency, x -> {
-			try (PreloadContext context = new PreloadContext()) {
-				OpenInvoices.preload(context, documents);
-				return new InvoiceMatching<>(OpenInvoices.facts(documents, _area, currency));
-			}
+			return result;
 		});
 	}
 
-	/** That of a payment that can be compared, otherwise <code>null</code>. */
-	private Object knownCurrency(TLObject payment) {
-		return _currencies.computeIfAbsent(payment, x -> payment.tValueByName(Payments.DATE) == null ? null : currency(payment));
+	private static String mandate(TLObject posting) {
+		return (String) posting.tValueByName(MANDATE);
 	}
 
-	private Payment<TLObject, TLObject> known(TLObject payment) {
-		return _facts.computeIfAbsent(payment, PaymentInvoices::facts);
+	/** The mandates the money was debited with, usually one. */
+	static Set<String> mandates(TLObject payment) {
+		return PaymentMarks.sources(payment).stream().map(PaymentInvoices::mandate).filter(Objects::nonNull).collect(Collectors.toCollection(LinkedHashSet::new));
 	}
 
-	/** Decides about all payments together. */
-	Map<TLObject, Decision<TLObject>> decide(Collection<TLObject> payments) {
-		return decide(payments, null);
-	}
-
-	/**
-	 * Decides about the payments.
-	 *
-	 * @param invoices
-	 *        The only documents to look at, <code>null</code> for all of the area.
-	 */
-	Map<TLObject, Decision<TLObject>> decide(Collection<TLObject> payments, Collection<TLObject> invoices) {
-		Map<TLObject, Decision<TLObject>> result = new LinkedHashMap<>();
-		Map<Object, List<TLObject>> byCurrency = payments.stream().filter(payment -> knownCurrency(payment) != null)
-			.collect(Collectors.groupingBy(this::knownCurrency, LinkedHashMap::new, Collectors.toList()));
-		byCurrency.forEach((currency, same) -> {
-			List<Payment<TLObject, TLObject>> facts = same.stream().map(this::known).toList();
-			try (PreloadContext context = new PreloadContext()) {
-				Collection<TLObject> documents = invoices == null ? load(facts) : invoices;
-				OpenInvoices.preload(context, documents);
-				result.putAll(new InvoiceMatching<TLObject, TLObject>(OpenInvoices.facts(documents, _area, currency)).decide(facts));
-			}
-		});
-		return result;
-	}
-
-	private Collection<TLObject> load(List<Payment<TLObject, TLObject>> payments) {
-		LocalDate from = payments.stream().map(Payment::day).min(Comparator.naturalOrder()).orElseThrow().minusDays(OLDEST_DAYS);
-		LocalDate until = payments.stream().map(Payment::day).max(Comparator.naturalOrder()).orElseThrow().plusDays(InvoiceMatching.EARLY_DAYS);
-		if (_found == null || from.isBefore(_from) || until.isAfter(_until)) {
-			// Some more at once: payments are compared one after the other, each may be a few days earlier or later.
-			_from = _found == null || from.isBefore(_from) ? from.minusDays(MARGIN_DAYS) : _from;
-			_until = _found == null || until.isAfter(_until) ? until.plusDays(MARGIN_DAYS) : _until;
-			_found = new LinkedHashSet<>(OpenInvoices.find(_area, _from, _until));
-			_all.clear();
+	/** The mandates of all debits on the accounts the payment comes from, one for each debit. */
+	static List<String> mandatesOfAccounts(TLObject payment) {
+		try (PreloadContext context = new PreloadContext()) {
+			List<TLObject> postings = PaymentMarks.sources(payment).stream().map(Payments::account).distinct().flatMap(account -> Payments.ofAccount(account).stream()).toList();
+			MetaElementUtil.preloadAttribute(context, postings, MANDATE);
+			return postings.stream().map(PaymentInvoices::mandate).filter(Objects::nonNull).toList();
 		}
-		Set<TLObject> result = new LinkedHashSet<>(_found);
-		result.addAll(_changed);
-		result.removeIf(document -> !document.tValid());
-		return result;
-	}
-
-	private static Payment<TLObject, TLObject> facts(TLObject payment) {
-		return new Payment<>(payment, Days.of(payment.tValueByName(Payments.DATE)), Payments.total(payment), (String) payment.tValueByName(BankRecords.PAYEE),
-			PaymentMarks.text(payment), new HashSet<>(Payments.objects(payment.tValueByName(Payments.NOT_INVOICES))));
 	}
 
 	/** That of the account the money comes from. */
@@ -199,7 +187,7 @@ final class PaymentInvoices {
 	/** Loads at once what this class asks the payments for. */
 	static void preload(PreloadContext context, List<TLObject> payments) {
 		PaymentMarks.preload(context, payments);
-		for (String attribute : List.of(Payments.DATE, Payments.NOT_INVOICES)) {
+		for (String attribute : List.of(Payments.INVOICE, Payments.NOT_INVOICES)) {
 			MetaElementUtil.preloadAttribute(context, payments, attribute);
 		}
 	}
@@ -212,13 +200,6 @@ final class PaymentInvoices {
 			TLObject account = Payments.accountOf(dossier);
 			return account != null && !sources.contains(account) && Objects.equals(currency, account.tValueByName(Payments.CURRENCY));
 		}).toList();
-	}
-
-	/** By what the invoice was recognized, as the reason of a mark is written. */
-	static String reason(InvoiceMatching.Candidate<TLObject> candidate) {
-		TLObject correspondent = (TLObject) candidate.invoice().tValueByName(PaymentMarks.CORRESPONDENT);
-		String name = candidate.isPayee() && correspondent != null ? PaymentMarks.names(correspondent).get(0) : null;
-		return Stream.of(name, candidate.number()).filter(Objects::nonNull).collect(Collectors.joining(", "));
 	}
 
 }

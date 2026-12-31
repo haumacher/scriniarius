@@ -52,50 +52,27 @@ enum OpenItemKind {
 
 		@Override
 		OpenItem describe(TLObject payment, PaymentMarks marks) {
-			InvoiceMatching.Decision<TLObject> decision = PaymentQuestions.ofInvoices(payment);
-			ContractMatching.Decision<TLObject> contracts = decision == null ? PaymentQuestions.ofContracts(payment) : null;
+			ContractMatching.Decision<TLObject> contracts = PaymentQuestions.ofContracts(payment);
 			InvoicePaymentFunctions.Place place = InvoicePaymentFunctions.place(payment);
 			TLObject account = origin(payment);
 			String payee = (String) payment.tValueByName(BankRecords.PAYEE);
 			String purpose = (String) payment.tValueByName(BankRecords.PURPOSE);
 			// Of a payment that is split in part, the rest rarely belongs where the marks say.
 			List<TLObject> choices = place != null ? place.book()
-				: contracts != null ? PaymentContractFunctions.choices(contracts) : decision == null && Payments.assigned(payment).isEmpty()
+				: contracts != null ? PaymentContractFunctions.choices(contracts) : Payments.assigned(payment).isEmpty()
 				? PaymentMarkFunctions.sorted(marks.match(payment)) : List.of();
 			String details = payee == null ? null : purpose;
-			if (decision != null || place != null && place.book().size() < 2) {
-				String invoice = Resources.getInstance().getString(decision != null ? PaymentQuestions.question(decision) : place.message());
+			if (place != null && place.book().size() < 2) {
+				String invoice = Resources.getInstance().getString(place.message());
 				details = details == null ? invoice : invoice + " \u00b7 " + details;
 			}
 			if (contracts != null && choices.isEmpty()) {
 				String question = Resources.getInstance().getString(PaymentContractFunctions.summary(payment, contracts));
 				details = details == null ? question : question + " \u00b7 " + details;
 			}
-			OpenItemKind kind = decision != null && PaymentQuestions.isDifferent(decision) ? PAYMENT_DIFFERS : this;
 			// As the page of the account shows it: what was spent is negative.
-			return new OpenItem(kind, payment, payee == null ? purpose : payee, details, choices.size() > 1 ? choices : List.of(),
+			return new OpenItem(this, payment, payee == null ? purpose : payee, details, choices.size() > 1 ? choices : List.of(),
 				Long.valueOf(-Payments.open(payment)), account, (Date) payment.tValueByName(Payments.DATE), null);
-		}
-	},
-
-	/**
-	 * An open payment for an invoice that asks for another amount. It is one of the payments above: whether it differs is found
-	 * out when it is described.
-	 */
-	PAYMENT_DIFFERS("paymentDiffers", I18NConstants.OPEN_PAYMENT_DIFFERS) {
-		@Override
-		List<TLObject> find() {
-			return List.of();
-		}
-
-		@Override
-		List<TLObject> ofArea(PreloadContext context, List<TLObject> found, TLObject area) {
-			return List.of();
-		}
-
-		@Override
-		OpenItem describe(TLObject payment, PaymentMarks marks) {
-			return PAYMENT.describe(payment, marks);
 		}
 	},
 

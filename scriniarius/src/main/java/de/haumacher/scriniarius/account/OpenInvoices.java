@@ -6,13 +6,9 @@ package de.haumacher.scriniarius.account;
 import static com.top_logic.knowledge.search.ExpressionFactory.*;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -29,7 +25,6 @@ import com.top_logic.model.util.TLModelUtil;
 
 import de.haumacher.scriniarius.account.InvoiceBalance.Discount;
 import de.haumacher.scriniarius.account.InvoiceBalance.Part;
-import de.haumacher.scriniarius.account.InvoiceMatching.Invoice;
 import de.haumacher.scriniarius.filing.TypeQueries;
 
 /**
@@ -64,7 +59,7 @@ final class OpenInvoices {
 
 	private static final String FILING_STATE = "filingState";
 
-	private static final String NUMBERS = "numbers";
+	static final String NUMBERS = "numbers";
 
 	/** What is read of each document of a query. */
 	private static final List<String> VALUES = List.of(Payments.AREA, AMOUNT, CURRENCY, DOCUMENT_DATE, DUE_DATE, INVOICE_NUMBER, METHOD, DISCOUNT_PERCENT,
@@ -142,8 +137,12 @@ final class OpenInvoices {
 	 * soon as somebody has entered its amount. Without a language model it waits forever.
 	 */
 	static boolean isInvoice(TLObject document, TLObject area) {
-		return document.tValid() && document.tValueByName(Payments.AREA) == area && document.tValueByName(AMOUNT) instanceof Number amount
-			&& amount.doubleValue() > 0 && document.tValueByName(FILING_STATE) != state("duplicate");
+		return document.tValid() && document.tValueByName(Payments.AREA) == area && hasAmount(document)
+			&& document.tValueByName(FILING_STATE) != state("duplicate");
+	}
+
+	static boolean hasAmount(TLObject document) {
+		return document.tValueByName(AMOUNT) instanceof Number amount && amount.doubleValue() > 0;
 	}
 
 	/** Whether the amount is money for the recipient of the document. */
@@ -153,23 +152,6 @@ final class OpenInvoices {
 
 	private static Object state(String name) {
 		return TLModelUtil.resolveQualifiedName("scriniarius:FilingState#" + name);
-	}
-
-	/** What the invoice says to one that looks for its payment, in the currency of the payments. Without a date, nothing. */
-	static List<Invoice<TLObject>> facts(Collection<TLObject> documents, TLObject area, Object currency) {
-		Map<TLObject, List<PayeeNames.Name>> names = new HashMap<>();
-		List<Invoice<TLObject>> result = new ArrayList<>();
-		for (TLObject document : new LinkedHashSet<>(documents)) {
-			if (!isInvoice(document, area) || !currency.equals(currency(document)) || document.tValueByName(DOCUMENT_DATE) == null) {
-				continue;
-			}
-			TLObject correspondent = (TLObject) document.tValueByName(CORRESPONDENT);
-			result.add(new Invoice<>(document, Days.of(document.tValueByName(DOCUMENT_DATE)), Days.of(document.tValueByName(DUE_DATE)), numbers(document),
-				correspondent == null ? List.of()
-					: names.computeIfAbsent(correspondent, key -> PaymentMarks.names(key).stream().map(PayeeNames::name).toList()),
-				!isCredit(document) && isMethod(document, "directDebit"), !isCredit(document) && isExpected(document), isCredit(document), () -> balance(document)));
-		}
-		return result;
 	}
 
 	/** The one a document does not state is that of the country. */
@@ -210,11 +192,6 @@ final class OpenInvoices {
 	private static long cents(Object amount) {
 		// A language model may have read more decimals.
 		return amount instanceof Number number ? Cents.round(number.doubleValue()) : 0;
-	}
-
-	/** The totals of a payment that settles the invoice, negative for a credit. */
-	static List<Long> settling(TLObject document) {
-		return balance(document).settling().stream().filter(cents -> cents.longValue() > 0).map(cents -> Long.valueOf(signed(document, cents.longValue()))).toList();
 	}
 
 	/** What a payment pays of the document: money that comes in pays a credit. */

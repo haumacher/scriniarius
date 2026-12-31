@@ -4,8 +4,10 @@
 	The dialog assigning the payments in the "payments" channel to the account of a dossier, chosen by its path. The
 	"from" channel holds the dossier whose page lists them: of a split payment, only the part on its account moves.
 
-	If they all are of one payee the dossier does not know, the user is asked whether payments to this payee always go
-	there. Without a yes nothing is remembered, and the question comes again the next time.
+	If they all are of one payee, or debited with one mandate, and the dossier does not know that, the user is asked whether
+	such payments always go there, and by what they are known. The mandate is proposed if it comes again: that is one contract,
+	while a shop gives each payment with a card a mandate of its own. Without a yes nothing is remembered, and the question
+	comes again the next time.
 -->
 <view>
 	<channels>
@@ -40,13 +42,30 @@
 			observed-types="scriniarius:Payment, scriniarius:Mark, scriniarius:Correspondent"
 		/>
 		<derived-channel name="questionText"
-			expr="if($question == null, null, if($question['text'] == null, $question['message'], if(scriniariusPaymentTotal($payments.firstElement()) &lt; 0, #('Always assign payments from &quot;{0}&quot; here?'@en, 'Zahlungen von „{0}“ immer hier zuordnen?'@de), #('Always assign payments to &quot;{0}&quot; here?'@en, 'Zahlungen an „{0}“ immer hier zuordnen?'@de)).fill($question['text'])))"
+			expr="if($question == null, null, if($question['text'] == null and $question['mandate'] == null, $question['message'], if($question['mandate'] != null, #('Always assign such payments here?'@en, 'Solche Zahlungen immer hier zuordnen?'@de), if(scriniariusPaymentTotal($payments.firstElement()) &lt; 0, #('Always assign payments from &quot;{0}&quot; here?'@en, 'Zahlungen von „{0}“ immer hier zuordnen?'@de), #('Always assign payments to &quot;{0}&quot; here?'@en, 'Zahlungen an „{0}“ immer hier zuordnen?'@de)).fill($question['text']))))"
 			inputs="question, payments"
 		/>
 		<!-- A yes is one for the account it was given for. -->
 		<channel name="learn"
 			init="false"
 			inputs="question"
+		/>
+		<!-- What the payments are known by: a line for the mandate and one for the payee. -->
+		<derived-channel name="mandateLine"
+			expr="if($question['mandate'] == null, null, toString(#('Mandate ID {0}'@en, 'Mandats-ID {0}'@de).fill($question['mandate'])))"
+			inputs="question"
+		/>
+		<derived-channel name="payeeLine"
+			expr="if($question['text'] == null, null, toString(#('Payee or payer'@en, 'Empfänger oder Zahler'@de)))"
+			inputs="question"
+		/>
+		<channel name="by"
+			init="if($mandateLine != null and ($question['recurring'] == true or $payeeLine == null), $mandateLine, $payeeLine)"
+			inputs="question, mandateLine, payeeLine"
+		/>
+		<derived-channel name="byMandate"
+			expr="$mandateLine != null and $by == $mandateLine"
+			inputs="by, mandateLine"
 		/>
 		<channel name="text"
 			init="$question['text']"
@@ -61,9 +80,13 @@
 			inputs="question"
 		/>
 		<derived-channel name="effect"
-			expr="if($learn == true, scriniariusPayeeEffect($payments, $dossier, $text, $purpose, $notPurpose), null)"
-			inputs="payments, dossier, learn, text, purpose, notPurpose"
+			expr="if($learn != true, null, if($byMandate, scriniariusMandateEffect($payments, $dossier, $question['mandate'], $purpose, $notPurpose), scriniariusPayeeEffect($payments, $dossier, $text, $purpose, $notPurpose)))"
+			inputs="payments, dossier, learn, question, byMandate, text, purpose, notPurpose"
 			observed-types="scriniarius:Payment, scriniarius:Mark, scriniarius:Correspondent"
+		/>
+		<derived-channel name="alsoDocuments"
+			expr="if($byMandate, #('Documents that state this mandate ID are filed here, too. You find the mark in the dossier and can remove it there.'@en, 'Auch Dokumente, die diese Mandats-ID nennen, werden hier abgelegt. Das Kennzeichen steht in der Akte und lässt sich dort entfernen.'@de), #('Documents of this correspondent are filed here, too. You find the mark in the dossier and can remove it there.'@en, 'Auch Dokumente dieses Korrespondenten werden hier abgelegt. Das Kennzeichen steht in der Akte und lässt sich dort entfernen.'@de))"
+			inputs="byMandate"
 		/>
 		<derived-channel name="effectText"
 			expr="if($effect == null, null, if($effect['refusal'] != null, $effect['refusal'], $effect['message']))"
@@ -125,7 +148,7 @@
 					<text input="questionText"/>
 				</visible-if>
 				<visible-if
-					expr="$question['text'] != null"
+					expr="$question['text'] != null or $question['mandate'] != null"
 					input="question"
 				>
 					<fields>
@@ -137,8 +160,8 @@
 								<en>Yes, always</en>
 								<de>Ja, immer</de>
 								<tooltip>
-									<en>The dossier keeps the payee as a mark. Payments to them are assigned to it by themselves from now on.</en>
-									<de>Die Akte merkt sich den Empfänger als Kennzeichen. Seine Zahlungen werden ihr künftig von selbst zugeordnet.</de>
+									<en>The dossier keeps the mandate or the payee as a mark. Such payments are assigned to it by themselves from now on.</en>
+									<de>Die Akte merkt sich das Mandat oder den Empfänger als Kennzeichen. Solche Zahlungen werden ihr künftig von selbst zugeordnet.</de>
 								</tooltip>
 							</label>
 						</value-input>
@@ -149,20 +172,49 @@
 					input="learn"
 				>
 					<stack gap="default">
-						<value-input
-							mandatory="true"
-							type="tl.core:String"
-							value="text"
+						<visible-if
+							expr="$mandateLine != null"
+							input="mandateLine"
 						>
-							<label>
-								<en>Name contains</en>
-								<de>Name enthält</de>
-								<tooltip>
-									<en>The mark fits every payment whose payee or payer has this text in the name. Shorten it to what always stays the same.</en>
-									<de>Das Kennzeichen passt auf jede Zahlung, deren Empfänger oder Zahler diesen Text im Namen hat. Kürzen Sie ihn auf das, was immer gleich bleibt.</de>
-								</tooltip>
-							</label>
-						</value-input>
+							<value-input
+								mandatory="true"
+								type="tl.core:String"
+								value="by"
+							>
+								<label>
+									<en>Known by</en>
+									<de>Erkannt an</de>
+									<tooltip>
+										<en>A mandate ID stands for one contract, also if the payee has several with you. With a payment by card in a shop, each purchase has one of its own: then choose the payee.</en>
+										<de>Eine Mandats-ID steht für einen Vertrag, auch wenn der Empfänger mehrere mit Ihnen hat. Bei einer Kartenzahlung im Laden hat jeder Einkauf seine eigene: Wählen Sie dann den Empfänger.</de>
+									</tooltip>
+								</label>
+								<inputs>
+									<input channel="mandateLine"/>
+									<input channel="payeeLine"/>
+								</inputs>
+								<options>[$mandateLine, $payeeLine].filter(line -> $line != null)</options>
+							</value-input>
+						</visible-if>
+						<visible-if
+							expr="!$byMandate"
+							input="byMandate"
+						>
+							<value-input
+								mandatory="true"
+								type="tl.core:String"
+								value="text"
+							>
+								<label>
+									<en>Name contains</en>
+									<de>Name enthält</de>
+									<tooltip>
+										<en>The mark fits every payment whose payee or payer has this text in the name. Shorten it to what always stays the same.</en>
+										<de>Das Kennzeichen passt auf jede Zahlung, deren Empfänger oder Zahler diesen Text im Namen hat. Kürzen Sie ihn auf das, was immer gleich bleibt.</de>
+									</tooltip>
+								</label>
+							</value-input>
+						</visible-if>
 						<value-input
 							type="tl.core:String"
 							value="purpose"
@@ -190,12 +242,10 @@
 							</label>
 						</value-input>
 						<text input="effectText"/>
-						<text tone="helper">
-							<label>
-								<en>Documents of this correspondent are filed here, too. You find the mark in the dossier and can remove it there.</en>
-								<de>Auch Dokumente dieses Korrespondenten werden hier abgelegt. Das Kennzeichen steht in der Akte und lässt sich dort entfernen.</de>
-							</label>
-						</text>
+						<text
+							input="alsoDocuments"
+							tone="helper"
+						/>
 					</stack>
 				</visible-if>
 			</stack>
@@ -214,7 +264,7 @@
 			<button appearance="primary">
 				<action class="com.top_logic.layout.view.command.GenericViewCommand"
 					image="css:bi bi-check-lg"
-					inputs="payments, dossier, from, refusal, learn, text, purpose, notPurpose, effect"
+					inputs="payments, dossier, from, refusal, learn, question, byMandate, text, purpose, notPurpose, effect"
 				>
 					<label>
 						<en>Assign</en>
@@ -232,7 +282,7 @@
 						<execute-script function="scriniariusMovePayments($payments, $dossier, $from)"/>
 						<if test="$learn == true">
 							<then>
-								<execute-script function="scriniariusLearnPayee($dossier, $text, $purpose, $notPurpose)"/>
+								<execute-script function="if($byMandate, scriniariusLearnMandate($dossier, $question['mandate'], $purpose, $notPurpose), scriniariusLearnPayee($dossier, $text, $purpose, $notPurpose))"/>
 							</then>
 						</if>
 						<with-result>

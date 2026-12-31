@@ -99,8 +99,8 @@ as by its text.
 ## What is stated about the payment
 
 Beside the amount, an invoice has its *Invoice number* and *Payment by*, if the document states them, and for a discount the percentage and its last day.
-*Invoice total* is the whole total if it differs from the amount, e.g. of an annual bill before the advance payments are deducted. By these, the
-invoice finds [its payment](doc:accounts#the-invoice). If you correct them with *Edit*, it is looked for again.
+*Invoice total* is the whole total if it differs from the amount, e.g. of an annual bill before the advance payments are deducted. By the
+*Invoice number*, or by the mandate ID and *Due* of an announced debit, the invoice finds [its payment](doc:accounts#the-invoice) in the same dossier. If you correct them with *Edit*, it is looked for again.
 
 *Credit* says that the amount is not to be paid but comes back to you.
 

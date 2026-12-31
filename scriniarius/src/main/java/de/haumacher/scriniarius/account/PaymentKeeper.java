@@ -117,8 +117,6 @@ public class PaymentKeeper implements TLLifecycleHandler, TLChangeHandler {
 				AutomaticAssignment.remember(payment);
 				if (attribute.getName().equals(Payments.INVOICE)) {
 					AutomaticAssignment.invoiceChosen(payment, (TLObject) oldValue, commitActions);
-					// What is left of the invoice may fit another payment now.
-					AutomaticAssignment.compareAll((TLObject) payment.tValueByName(Payments.AREA), commitActions);
 				}
 				AutomaticAssignment.compare(payment, commitActions);
 			}

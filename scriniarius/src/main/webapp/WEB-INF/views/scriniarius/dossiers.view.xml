@@ -511,7 +511,7 @@ $draft;
 	scriniariusMovePaymentsRefusal(scriniariusChosen($payments, $list['displayed']), $place, $list['dossier']))]]></refuse-if>
 							<execute-script function="scriniariusChosen($payments, $list['displayed'])">
 								<with-result as="shown">
-									<if test="scriniariusPayeeQuestion($shown, $place)['text'] != null">
+									<if test="{ q = scriniariusPayeeQuestion($shown, $place); $q['text'] != null or $q['mandate'] != null }">
 										<then>
 											<execute-script function="$shown">
 												<with-result>
