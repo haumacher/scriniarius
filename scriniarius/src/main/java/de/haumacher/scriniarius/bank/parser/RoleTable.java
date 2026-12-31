@@ -221,7 +221,7 @@ public final class RoleTable {
 	}
 
 	private static ParseBlockException notFound(Map<Role, ?> roles, String reason) {
-		return new ParseBlockException("Table not found: no line has headers for the columns " + roles.keySet() + ", and "
+		return ParseBlockException.missing("Table not found: no line has headers for the columns " + roles.keySet() + ", and "
 			+ reason);
 	}
 

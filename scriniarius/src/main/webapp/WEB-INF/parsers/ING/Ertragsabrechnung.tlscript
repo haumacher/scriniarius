@@ -83,6 +83,8 @@ doc -> {
 	sumLabels = ["Zwischensumme", "Brutto", "Netto", "Ausmachender Betrag", "Bemessungsgrundlage",
 		"Steuerbemessungsgrundlage", "Umg. z. Dev.-Kurs", "Umgerechnet"];
 	rateLabels = ["Devisenkurs", "Umrechnungskurs", "Wechselkurs", "Umg. z. Dev.-Kurs", "Umgerechnet zum Devisenkurs"];
+	// The gross amount in one of these is rounded to a whole number.
+	withoutCents = ["JPY", "KRW", "CLP", "ISK", "VND"];
 	amountLine = regex("^(.*?)\\s+([A-Z]{3})\\s+([+-]?\\s*[0-9.]+(?:,[0-9]+)?)$");
 	startsWithOne = text -> labels -> !$labels
 		.filter(label -> $text.toLowerCase().stringStartsWith($label.toLowerCase()))
@@ -323,7 +325,7 @@ doc -> {
 					"quantity * income per unit = gross amount",
 					"quantity * income per unit", round($quantity["amount"] * $perUnit["amount"], 2),
 					"gross amount", $originalAmount,
-					round(0.011 + $quantity["amount"] * 0.00005, 3))
+					round(($withoutCents.containsElement($originalCurrency) ? 0.501 : 0.011) + $quantity["amount"] * 0.00005, 3))
 				: bankCheck(
 					"quantity * income per unit = gross amount",
 					true,

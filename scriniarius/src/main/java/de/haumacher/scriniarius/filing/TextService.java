@@ -297,7 +297,7 @@ public class TextService extends ConfiguredManagedClass<TextService.Config> {
 		try (PageTexts texts = PageTexts.open(source.file().getContentType(), source.content())) {
 			return texts.find();
 		} catch (IOException ex) {
-			Logger.info("The text of a file cannot be taken. " + ex.getMessage(), TextService.class);
+			Logger.info("The text of document " + source.document().tIdLocal() + " cannot be taken. " + ex.getMessage(), TextService.class);
 			return NOTHING;
 		}
 	}
@@ -323,7 +323,7 @@ public class TextService extends ConfiguredManagedClass<TextService.Config> {
 						return null;
 					});
 				} catch (RuntimeException failure) {
-					Logger.error("The text of a document could not be stored.", failure, TextService.class);
+					Logger.error("The text of document " + one.source().document().tIdLocal() + " could not be stored.", failure, TextService.class);
 					_withoutText.add(one.source().document());
 				}
 			}
@@ -413,15 +413,15 @@ public class TextService extends ConfiguredManagedClass<TextService.Config> {
 					return;
 				}
 				if (System.nanoTime() - end > 0) {
-					Logger.info("The text of a scan is recognized up to page " + page + " only.", TextService.class);
+					Logger.info("The text of the scan in document " + document.tIdLocal() + " is recognized up to page " + page + " only.", TextService.class);
 					break;
 				}
-				if (!recognize(pages, page, text)) {
+				if (!recognize(document, pages, page, text)) {
 					return;
 				}
 			}
 		} catch (IOException ex) {
-			Logger.info("The text of a scan cannot be recognized. " + ex.getMessage(), TextService.class);
+			Logger.info("The text of the scan in document " + document.tIdLocal() + " cannot be recognized. " + ex.getMessage(), TextService.class);
 		}
 		if (_recognition.isStopped()) {
 			return;
@@ -439,19 +439,19 @@ public class TextService extends ConfiguredManagedClass<TextService.Config> {
 				return null;
 			});
 		} catch (RuntimeException ex) {
-			Logger.error("The recognized text of a document could not be stored.", ex, TextService.class);
+			Logger.error("The recognized text of document " + document.tIdLocal() + " could not be stored.", ex, TextService.class);
 			_unrecognized.add(document);
 		}
 	}
 
 	/** @return Whether to go on: not so if the server cannot recognize text at all. */
-	private boolean recognize(PageTexts pages, int page, StringBuilder text) throws InterruptedException {
+	private boolean recognize(TLObject document, PageTexts pages, int page, StringBuilder text) throws InterruptedException {
 		long timeLimit = getConfig().getPageTimeLimit();
 		BufferedImage picture;
 		try {
 			picture = pages.draw(page, timeLimit);
 		} catch (IOException ex) {
-			Logger.info("Page " + (page + 1) + " of a scan is left out. " + ex.getMessage(), TextService.class);
+			Logger.info("Page " + (page + 1) + " of the scan in document " + document.tIdLocal() + " is left out. " + ex.getMessage(), TextService.class);
 			return true;
 		}
 		try {
@@ -462,7 +462,7 @@ public class TextService extends ConfiguredManagedClass<TextService.Config> {
 			return true;
 		} catch (IOException ex) {
 			if (_tesseract.works()) {
-				Logger.info("Page " + (page + 1) + " of a scan is left out. " + ex.getMessage(), TextService.class);
+				Logger.info("Page " + (page + 1) + " of the scan in document " + document.tIdLocal() + " is left out. " + ex.getMessage(), TextService.class);
 				return true;
 			}
 			setProblem(de.haumacher.scriniarius.text.I18NConstants.PROBLEM_FAILING);
@@ -516,7 +516,7 @@ public class TextService extends ConfiguredManagedClass<TextService.Config> {
 			try (InputStream in = file.getStream()) {
 				return new Source(document, file, in.readAllBytes());
 			} catch (IOException | RuntimeException ex) {
-				Logger.error("The file of a document cannot be read from the storage.", ex, TextService.class);
+				Logger.error("The file of document " + document.tIdLocal() + " cannot be read from the storage.", ex, TextService.class);
 				unreadable[0] = true;
 				return null;
 			}

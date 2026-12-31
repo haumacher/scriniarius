@@ -60,6 +60,20 @@ public class DocumentParseException extends Exception {
 	}
 
 	/**
+	 * What the document does not have, without any text of the document: the message may quote it.
+	 */
+	public String getProblem() {
+		Throwable root = this;
+		for (Throwable cause = getCause(); cause != null && cause != root; cause = cause.getCause()) {
+			if (cause instanceof ParseBlockException failure && failure.getProblem() != null) {
+				return failure.getProblem();
+			}
+			root = cause;
+		}
+		return root.getClass().getSimpleName();
+	}
+
+	/**
 	 * The document type the document should have been parsed as.
 	 */
 	public String getDocumentType() {

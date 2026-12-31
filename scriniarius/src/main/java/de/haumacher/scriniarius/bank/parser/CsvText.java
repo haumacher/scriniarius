@@ -204,7 +204,7 @@ public final class CsvText {
 	private int headerIndex(Collection<String> columns) {
 		int index = findHeaderIndex(columns);
 		if (index < 0) {
-			throw new ParseBlockException("Table header not found: no line has the columns " + columns);
+			throw ParseBlockException.missing("Table header not found: no line has the columns " + columns);
 		}
 		return index;
 	}

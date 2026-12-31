@@ -184,6 +184,18 @@ public class TestDepotLetterParsers extends BasicTestCase {
 		assertEquals(result.transactions(), parse(ADVANCE_TAX, advanceTax("300,00", "58,44")).transactions());
 	}
 
+	/** Units bought during the year: the lump sum is less than what the units give, but at least a twelfth of it. */
+	public void testAdvanceTaxReduced() throws DocumentParseException {
+		for (String lumpSum : new String[] { "300,00", "268,55", "25,00" }) {
+			ParseResult result = parse(ADVANCE_TAX, advanceTaxReduced(lumpSum));
+			assertPassed(result, TAX_CHECKS);
+			assertEquals(1, result.transactions().size());
+		}
+		for (String lumpSum : new String[] { "300,10", "24,00" }) {
+			assertFailed(parse(ADVANCE_TAX, advanceTaxReduced(lumpSum)), "quantity * lump sum per unit = lump sum");
+		}
+	}
+
 	/** Nothing to be paid is nothing to be booked. */
 	public void testAdvanceTaxOfNothing() throws DocumentParseException {
 		for (boolean isAllowance : new boolean[] { true, false }) {
@@ -216,6 +228,11 @@ public class TestDepotLetterParsers extends BasicTestCase {
 		assertNumber("20", second.get("totalCosts"));
 
 		assertEquals(2, parse(COSTS, costReport("31,00 EUR")).failedChecks().size());
+
+		// A security in another currency.
+		result = parse(COSTS, costReport("30,23 EUR", "0,23 EUR", "20,23 EUR"));
+		assertPassed(result, "service costs + product costs = total costs", "costs per security add up", "securities = total costs");
+		assertNumber("0.23", result.fields().get("currencyCosts"));
 	}
 
 	/** The fees of an account are in its statements already: nothing is booked. */

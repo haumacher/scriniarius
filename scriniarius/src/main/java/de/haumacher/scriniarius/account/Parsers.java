@@ -100,10 +100,10 @@ public final class Parsers {
 
 	// Reading
 
-	/** What the file states, <code>null</code> if no shipped and no active parser fits it. */
-	static ParseResult read(BinaryData file) {
+	/** What the file of the document states, <code>null</code> if no shipped and no active parser fits it. */
+	static ParseResult read(TLObject document, BinaryData file) {
 		List<TLObject> active = active();
-		ParseResult result = BankDocuments.read(file, active.stream().map(Parsers::toParser).toList());
+		ParseResult result = BankDocuments.read(file, active.stream().map(Parsers::toParser).toList(), "document " + document.tIdLocal());
 		TLObject written = result == null ? null : writer(active, result);
 		if (written == null || releasedKinds(written).containsAll(kinds(result))) {
 			return result;

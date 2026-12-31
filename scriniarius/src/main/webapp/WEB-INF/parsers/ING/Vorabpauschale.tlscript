@@ -22,7 +22,9 @@
  * Result: one balanced transaction with the taxes on the category "tax", which name the security,
  * and the end amount on the settlement account. There is none if nothing is to be paid. The check
  * "taxes = end amount" decides whether all lines were understood, the check "quantity * lump sum per
- * unit = lump sum" compares what the document prints of both.
+ * unit = lump sum" compares what the document prints of both. For units bought during the year, the lump
+ * sum is reduced by a twelfth for each month before, and the document says no more than that it was: it
+ * then has to be between a twelfth of the product and the whole one.
  *
  * Result structure and functions: see ../README.md.
  */
@@ -104,6 +106,8 @@ doc -> {
 	lumpSums = regex("(?m)^Vorabpauschale gem\\..*?\\s(?:EUR\\s+([0-9.]+,[0-9]+)|([0-9.]+,[0-9]+)\\s+EUR)$").regexSearch($allLines.join("\n"));
 	lumpSumTexts = concat($lumpSums.regexGroup(1), $lumpSums.regexGroup(2)).filter(found -> $found != null && $found != "");
 	lumpSum = $lumpSumTexts.isEmpty() ? null : $lumpSumTexts.firstElement().bankDecimal();
+	isReduced = !$allLines.filter(line -> $line.stringContains("ein Zwölftel für jeden Monat")).isEmpty();
+	product = $quantity == null || $perUnit == null ? null : round($quantity["amount"] * $perUnit["amount"], 2);
 	comparable = $lumpSum != null && $quantity != null && $perUnit != null && $perUnit["unit"] == "EUR";
 
 	{
@@ -159,16 +163,21 @@ doc -> {
 		"checks": [
 			bankCheck("amounts in EUR", $foreign.isEmpty(), $foreign.isEmpty() ? "all amounts in EUR" : "an amount in " + $foreign.firstElement()),
 			bankCheck("taxes are known", $unknown.isEmpty(), $unknown.isEmpty() ? "all lines are taxes" : "unknown: " + $unknown.join(", ")),
-			$comparable
-				? bankCheckNear(
-					"quantity * lump sum per unit = lump sum",
-					"quantity * lump sum per unit", round($quantity["amount"] * $perUnit["amount"], 2),
-					"lump sum", $lumpSum,
-					0.02)
-				: bankCheck(
+			!$comparable
+				? bankCheck(
 					"quantity * lump sum per unit = lump sum",
 					true,
-					"not compared: the document does not print all of them"),
+					"not compared: the document does not print all of them")
+				: ($isReduced
+					? bankCheck(
+						"quantity * lump sum per unit = lump sum",
+						$lumpSum <= $product + 0.02 && $lumpSum >= $product / 12 - 0.02,
+						"quantity * lump sum per unit = " + $product + ", reduced to " + $lumpSum + " for units bought during the year")
+					: bankCheckNear(
+						"quantity * lump sum per unit = lump sum",
+						"quantity * lump sum per unit", $product,
+						"lump sum", $lumpSum,
+						0.02)),
 			bankCheckNear(
 				"taxes = end amount",
 				"taxes", round($sum < 0 ? -$sum : $sum, 2),

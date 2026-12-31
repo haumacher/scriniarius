@@ -97,7 +97,7 @@ public final class BankImport {
 	/** What the document states, <code>null</code> if it is none of a bank. */
 	static ParseResult read(TLObject document) {
 		BinaryData file = file(document);
-		return file == null ? null : Parsers.read(file);
+		return file == null ? null : Parsers.read(document, file);
 	}
 
 	/** The file the parsers read: as it was received, since the PDF of a text file is made by the archive. */

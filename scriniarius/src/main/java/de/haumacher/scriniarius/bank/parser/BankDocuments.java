@@ -36,7 +36,8 @@ import de.haumacher.scriniarius.bank.parser.result.ParseResult;
  *
  * <p>
  * A file that cannot be read is no document of a bank either: the reason is in the log, and nothing fails.
- * The content of a document is never written to the log.
+ * The content of a document is never written to the log. That a parser does not fit is said only if no other one
+ * does: the scripts tell similar documents apart, so that some fail for almost every document.
  * </p>
  */
 public final class BankDocuments {
@@ -66,6 +67,9 @@ public final class BankDocuments {
 	/** How many bytes at the beginning of a text file are searched for a signature: its header is there. */
 	private static final int SIGNATURE_BYTES = 64 * 1024;
 
+	/** What the log calls a file of which nobody says where it belongs. */
+	private static final String UNKNOWN = "a file";
+
 	private BankDocuments() {
 		// Static functions only.
 	}
@@ -85,7 +89,7 @@ public final class BankDocuments {
 	 *         script fits.
 	 */
 	public static ParseResult read(BinaryData file) {
-		return read(file, List.of());
+		return read(file, List.of(), UNKNOWN);
 	}
 
 	/**
@@ -93,10 +97,20 @@ public final class BankDocuments {
 	 *
 	 * @param written
 	 *        The parsers that are not shipped with the application. They are tried only if no shipped one fits.
+	 * @param name
+	 *        What the log calls the file. It must not tell anything of its content.
 	 */
-	public static ParseResult read(BinaryData file, List<WrittenParser> written) {
-		ParseResult standard = readStandard(file);
-		return standard != null ? standard : readWith(file, written.isEmpty() ? List.of(shipped()) : List.of(shipped(), further(written)));
+	public static ParseResult read(BinaryData file, List<WrittenParser> written, String name) {
+		ParseResult standard = readStandard(file, name);
+		return standard != null ? standard
+			: readWith(file, written.isEmpty() ? List.of(shipped()) : List.of(shipped(), further(written)), name);
+	}
+
+	/**
+	 * Like {@link #read(BinaryData, List, String)}, for a file without a name.
+	 */
+	static ParseResult read(BinaryData file, List<WrittenParser> written) {
+		return read(file, written, UNKNOWN);
 	}
 
 	/**
@@ -148,7 +162,7 @@ public final class BankDocuments {
 	/** Like {@link #read(BinaryData)}, with other scripts for a test. */
 	static ParseResult read(BinaryData file, DocumentParser.ScriptSource scripts,
 			Map<String, DocumentSignature> signatures) {
-		return readWith(file, List.of(new Parsers(signatures, scripts, false)));
+		return readWith(file, List.of(new Parsers(signatures, scripts, false)), UNKNOWN);
 	}
 
 	/** Parsers that are tried together: if several of them fit, none is taken. */
@@ -175,36 +189,41 @@ public final class BankDocuments {
 	}
 
 	/** Reads a file in the format all banks have in common, <code>null</code> for any other one. */
-	private static ParseResult readStandard(BinaryData file) {
+	private static ParseResult readStandard(BinaryData file, String name) {
 		try {
 			return CamtFile.isCamt(file) ? CamtReader.read(file) : null;
 		} catch (IOException ex) {
-			Logger.info("A file is not looked at as a document of a bank: " + ex.getMessage(), BankDocuments.class);
+			Logger.info("Not looked at as a document of a bank: " + name + ". " + ex.getMessage(), BankDocuments.class);
 			return null;
 		} catch (RuntimeException ex) {
-			Logger.error("A file could not be checked for a document of a bank.", ex, BankDocuments.class);
+			Logger.error("It could not be checked whether " + name + " is a document of a bank.", ex, BankDocuments.class);
 			return null;
 		}
 	}
 
-	/** Reads the file with the first of the groups of parsers one of which fits. */
-	private static ParseResult readWith(BinaryData file, List<Parsers> groups) {
+	/**
+	 * Reads the file with the first of the groups of parsers one of which fits.
+	 *
+	 * @param name
+	 *        What the log calls the file, <code>null</code> if it need not be known that no parser fits.
+	 */
+	private static ParseResult readWith(BinaryData file, List<Parsers> groups, String name) {
 		try {
 			byte[] content = content(file);
 			if (content == null) {
 				return null;
 			}
 			if (!DocumentText.looksLikePdf(content, null)) {
-				return parse(groups, false, beginning(content), () -> DocumentText.ofText(content));
+				return parse(groups, false, beginning(content), () -> DocumentText.ofText(content), name);
 			}
 			try (PdfPages pages = PdfPages.open(content)) {
-				return parse(groups, true, text(pages.first(SIGNATURE_PAGES)), () -> DocumentText.of(pages.all()));
+				return parse(groups, true, text(pages.first(SIGNATURE_PAGES)), () -> DocumentText.of(pages.all()), name);
 			}
 		} catch (IOException ex) {
-			Logger.info("A file is not looked at as a document of a bank: " + ex.getMessage(), BankDocuments.class);
+			Logger.info("Not looked at as a document of a bank: " + (name == null ? UNKNOWN : name) + ". " + ex.getMessage(), BankDocuments.class);
 			return null;
 		} catch (RuntimeException | StackOverflowError ex) {
-			Logger.error("A file could not be checked for a document of a bank.", ex, BankDocuments.class);
+			Logger.error("It could not be checked whether " + (name == null ? UNKNOWN : name) + " is a document of a bank.", ex, BankDocuments.class);
 			return null;
 		}
 	}
@@ -255,8 +274,9 @@ public final class BankDocuments {
 		DocumentText open() throws IOException;
 	}
 
-	private static ParseResult parse(List<Parsers> groups, boolean pdf, String beginning, Opening document) throws IOException {
+	private static ParseResult parse(List<Parsers> groups, boolean pdf, String beginning, Opening document, String name) throws IOException {
 		DocumentText text = null;
+		List<String> misfits = new ArrayList<>();
 		for (Parsers parsers : groups) {
 			List<String> types = candidates(parsers.signatures(), pdf, beginning);
 			if (types.isEmpty()) {
@@ -265,9 +285,9 @@ public final class BankDocuments {
 			if (text == null) {
 				text = document.open();
 			}
-			List<ParseResult> results = parse(types, text, parsers);
+			List<ParseResult> results = parse(types, text, parsers, misfits);
 			if (results.size() > 1) {
-				Logger.warn("Several parsers fit a document, none is taken: "
+				Logger.warn("Several parsers fit " + (name == null ? UNKNOWN : name) + ", none is taken: "
 					+ results.stream().map(ParseResult::documentType).collect(Collectors.joining(", ")), BankDocuments.class);
 				return null;
 			}
@@ -275,10 +295,14 @@ public final class BankDocuments {
 				return results.get(0);
 			}
 		}
+		if (name != null && !misfits.isEmpty()) {
+			Logger.info("No parser fits " + name + ", though it looks like a document of a bank. " + String.join("; ", misfits), BankDocuments.class);
+		}
 		return null;
 	}
 
-	private static List<ParseResult> parse(List<String> types, DocumentText text, Parsers parsers) {
+	/** @param misfits Gets why which of the parsers does not fit. */
+	private static List<ParseResult> parse(List<String> types, DocumentText text, Parsers parsers, List<String> misfits) {
 		DocumentParser parser = new DocumentParser(parsers.scripts());
 		List<ParseResult> results = new ArrayList<>();
 		for (String type : types) {
@@ -287,8 +311,7 @@ public final class BankDocuments {
 				results.add(parsers.isWritten() ? WrittenParser.checked(text, result) : result);
 			} catch (DocumentParseException ex) {
 				if (ex.getReason() == Reason.EVALUATION_FAILED) {
-					// The message may quote the document.
-					Logger.info("A document looks like " + type + ", but the parser does not fit it.", BankDocuments.class);
+					misfits.add(type + ": " + ex.getProblem());
 				} else {
 					// The message about a malformed result may, too.
 					Logger.error("The parser for " + type + " is broken: " + ex.getReason(),
@@ -301,7 +324,7 @@ public final class BankDocuments {
 
 	/** Whether the given parser alone reads the file, whatever its checks say. */
 	public static boolean fits(BinaryData file, WrittenParser parser) {
-		return readWith(file, List.of(further(List.of(parser)))) != null;
+		return readWith(file, List.of(further(List.of(parser))), null) != null;
 	}
 
 	/** The text at the beginning of a document that signatures are compared with. */

@@ -219,6 +219,20 @@ public class TestIncomeSettlementParser extends BasicTestCase {
 		assertEquals(List.of("amounts in EUR", SUM_CHECK), result.failedChecks().stream().map(CheckResult::name).toList());
 	}
 
+	/** A currency without cents: the gross amount is printed as a whole number of yen, whatever the income per unit gives. */
+	public void testCurrencyWithoutCents() throws DocumentParseException {
+		ParseResult result = parse(printed("Ertragsgutschrift", "200,00").row("Ertragsausschüttung per Stück", "38,436 JPY", null)
+			.row("Zahltag", "14.05.2033", null).row("Brutto", "JPY", "7.687,00").row("Zwischensumme", "JPY", "7.687,00")
+			.eur("Umg. z. Dev.-Kurs (160,000000)", "48,04").end("Gesamtbetrag zu Ihren Gunsten", "48,04", "14.05.2033"));
+		assertPassed(result, CHECKS);
+		assertCategory(transaction(result).postings().get(0), "distribution", "Ertragsgutschrift", "-48.04");
+
+		// More than what rounding explains is still misread.
+		assertEquals(List.of(UNIT_CHECK), parse(printed("Ertragsgutschrift", "200,00").row("Ertragsausschüttung per Stück", "38,436 JPY", null)
+			.row("Brutto", "JPY", "7.689,00").eur("Umg. z. Dev.-Kurs (160,000000)", "48,06").end("Gesamtbetrag zu Ihren Gunsten", "48,06"))
+				.failedChecks().stream().map(CheckResult::name).toList());
+	}
+
 	/** The interest of a bond: a nominal value, a rate in percent that is not compared. */
 	public void testInterest() throws DocumentParseException {
 		ParseResult result = parse(new ArtificialSettlementLayout()
