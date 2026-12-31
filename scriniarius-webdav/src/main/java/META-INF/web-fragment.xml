@@ -9,6 +9,18 @@
 	metadata-complete="true"
 >
 	<name>scriniarius-webdav</name>
+	<!-- Shows the root of the application as the folder of the endpoint: Windows asks for it before it connects a drive. -->
+	<filter>
+		<filter-name>WebDavParentFilter</filter-name>
+		<filter-class>de.haumacher.scriniarius.webdav.WebDavParentFilter</filter-class>
+		<async-supported>true</async-supported>
+	</filter>
+
+	<filter-mapping>
+		<filter-name>WebDavParentFilter</filter-name>
+		<url-pattern>/*</url-pattern>
+	</filter-mapping>
+
 	<!--
 		The WebDAV endpoint. It needs no login: every request carries the login name and an access
 		token as HTTP basic authentication, which the servlet checks.

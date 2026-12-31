@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 import junit.framework.Test;
 
@@ -726,6 +727,70 @@ public class TestWebDavServlet extends BasicTestCase {
 		assertEquals("The same in the file manager.", 207, send(_readToken, "PROPFIND",
 			INBOX + "/" + URLEncoder.encode(expected, StandardCharsets.UTF_8).replace("+", "%20"),
 			Map.of("Depth", "0"), "")._status);
+	}
+
+	/**
+	 * Windows asks for the folder above the endpoint before it asks the user for the password, and calls the address invalid if there is
+	 * none. Everything else at the root is left to the application.
+	 */
+	public void testRootOfTheApplication() throws Exception {
+		for (String root : List.of("/scriniarius", "/scriniarius/")) {
+			Answer options = send(null, "OPTIONS", root, Map.of(), "");
+			assertEquals(200, options._status);
+			assertEquals("1", options._headers.get("DAV"));
+			assertEquals("DAV", options._headers.get("MS-Author-Via"));
+			assertTrue(options._headers.get("Allow").contains("PROPFIND"));
+
+			assertFolders(List.of("/scriniarius/"), send(null, "PROPFIND", root, Map.of("Depth", "0"), ""));
+			assertFolders(List.of("/scriniarius/", BASE + "/"), send(null, "PROPFIND", root, Map.of("Depth", "1"), ""));
+			assertEquals(403, send(null, "PROPFIND", root, Map.of("Depth", "infinity"), "")._status);
+			assertEquals(403, send(null, "PROPFIND", root, Map.of(), "")._status);
+
+			for (String method : List.of("GET", "HEAD", "POST", "PUT", "DELETE", "MKCOL", "PROPPATCH")) {
+				assertTrue(method, send(null, method, root, Map.of(), "")._application);
+			}
+		}
+		for (String uri : List.of("/scriniarius/view/", "/scriniarius/mcp", "/scriniarius/index.html")) {
+			assertTrue(uri, send(null, "OPTIONS", uri, Map.of(), "")._application);
+			assertTrue(uri, send(null, "PROPFIND", uri, Map.of("Depth", "0"), "")._application);
+		}
+		assertEquals("The endpoint itself needs a sign-in.", 401, send(null, "PROPFIND", BASE, Map.of("Depth", "0"), "")._status);
+		assertLogged();
+	}
+
+	private static void assertFolders(List<String> expected, Answer answer) {
+		String list = answer._body.toString();
+		assertEquals(list, 207, answer._status);
+		assertEquals(expected, Pattern.compile("<D:href>([^<]*)</D:href>").matcher(list).results().map(match -> match.group(1)).toList());
+		assertEquals(list, expected.size(), list.split("<D:collection/>", -1).length - 1);
+		assertTimes(list);
+	}
+
+	/** Windows connects no drive if a time has fractions of a second, and HTTP wants two digits for the day. */
+	public void testTimes() throws Exception {
+		assertEquals(201, send(_writeToken, "PUT", INBOX + "/notes.txt", Map.of(), "Text")._status);
+		FilingFixture.awaitRead();
+		HistoryUtils.updateSessionRevision();
+		FilingFixture.change(FilingFixture.root(), """
+			all(`scriniarius:Document`).singleElement()
+				.set(`scriniarius:Document#fileChanged`, dateFormat("yyyy-MM-dd HH:mm:ss.SSS Z").parse("2027-01-02 03:04:05.678 +0000"))""");
+		HistoryUtils.updateSessionRevision();
+
+		String list = send(_readToken, "PROPFIND", INBOX, Map.of("Depth", "1"), "")._body.toString();
+		assertTimes(list);
+		assertTrue(list, list.contains("<D:creationdate>2027-01-02T03:04:05Z</D:creationdate>"));
+		assertTrue(list, list.contains("<D:getlastmodified>Sat, 02 Jan 2027 03:04:05 GMT</D:getlastmodified>"));
+		assertTimes(send(_readToken, "PROPFIND", BASE, Map.of("Depth", "1"), "")._body.toString());
+	}
+
+	private static void assertTimes(String list) {
+		int count = list.split("<D:response>", -1).length - 1;
+		assertTrue(list, count > 0);
+		assertEquals(list, count, Pattern.compile("<D:creationdate>\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ</D:creationdate>")
+			.matcher(list).results().count());
+		assertEquals(list, count, Pattern
+			.compile("<D:getlastmodified>[A-Z][a-z]{2}, \\d\\d [A-Z][a-z]{2} \\d{4} \\d\\d:\\d\\d:\\d\\d GMT</D:getlastmodified>")
+			.matcher(list).results().count());
 	}
 
 	/** The single area is not listed, its folders are; the address with the area answers as before. */
