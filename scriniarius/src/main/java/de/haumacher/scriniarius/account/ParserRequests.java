@@ -138,7 +138,8 @@ public final class ParserRequests {
 		if (!isKeeper && Parsers.draftOf(document) != null) {
 			return I18NConstants.REFUSED_WRITTEN;
 		}
-		if (isRead(document) && !(isKeeper && Parsers.activeOf(document) != null)) {
+		// An administrator may have a better one written, also in place of a shipped one.
+		if (isRead(document) && !(isKeeper && (Parsers.activeOf(document) != null || Parsers.shippedReader(document) != null))) {
 			return I18NConstants.REFUSED_READ;
 		}
 		return FilingFunctions.hasModel() ? null : I18NConstants.REFUSED_NO_MODEL;
@@ -170,9 +171,10 @@ public final class ParserRequests {
 
 	/** A parser has read the document: it needs none any more, unless a better one is being written. */
 	static void settle(TLObject document) {
+		boolean wasMissing = document.tValueByName(PARSER_STATE) != null;
 		BankRecords.update(document, PARSER_STATE, null);
 		TLObject request = of(document);
-		if (request != null && !isRunning(request) && Parsers.draftOf(document) == null) {
+		if (request != null && (wasMissing && isIn(request, WAITING) || !isRunning(request) && Parsers.draftOf(document) == null)) {
 			remove(request);
 		}
 	}
@@ -220,7 +222,7 @@ public final class ParserRequests {
 		TLObject document = request.tContainer();
 		BinaryData file = BankImport.file(document);
 		TLObject active = Parsers.activeOf(document);
-		if (file != null && active == null && Parsers.read(document, file) != null) {
+		if (file != null && active == null && !isRead(document) && Parsers.read(document, file) != null) {
 			remove(request);
 			Parsers.queue(document);
 			return null;

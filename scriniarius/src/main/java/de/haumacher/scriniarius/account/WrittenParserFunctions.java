@@ -62,7 +62,8 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 	}
 
 	/**
-	 * Has the language model write a parser for a document of a bank that no parser can read.
+	 * Has the language model write a parser for a document of a bank that no parser can read, or for an administrator a better
+	 * one.
 	 *
 	 * <p>
 	 * This is done in the background after the commit and may take several minutes; <code>scriniariusParserProgress</code>
@@ -232,6 +233,23 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 	@SideEffectFree
 	public static boolean isShippedParser(@Mandatory TLObject parser) {
 		return parser != null && parser.tTransient();
+	}
+
+	/**
+	 * The parser of the application that reads the document, too, for which another parser was written.
+	 *
+	 * @param parser
+	 *        The written parser.
+	 * @return Nothing if there is none, if the document is not there any more, and for anybody but administrators. Otherwise a
+	 *         dictionary with the <code>documentType</code> of the parser of the application, and whether all its checks
+	 *         <code>passed</code>.
+	 */
+	@Label("Parser of the application for the same document")
+	@SideEffectFree
+	public static Map<String, Object> shippedAlternative(@Mandatory TLObject parser) {
+		ParseResult result = parser == null || parser.tTransient() || !Parsers.isKeeper() ? null : Parsers.shippedFor(parser);
+		return result == null ? null
+			: Map.of("documentType", result.documentType(), "passed", Boolean.valueOf(result.failedChecks().isEmpty()));
 	}
 
 	/**

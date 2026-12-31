@@ -48,9 +48,14 @@ import de.haumacher.scriniarius.filing.TypeQueries;
  * The parsers a language model has written (<code>scriniarius:Parser</code>), and reading with them.
  *
  * <p>
- * Only an active one is used, and only for a document no shipped parser reads: a parser an update brings for the same
- * documents replaces a written one by itself. What a written parser reads is booked as anything else, except for a kind of
- * document nobody has seen when it was released ({@link #kinds(ParseResult)}).
+ * Only an active one is used. An administrator has released it, so it comes before a shipped one that fits the same document,
+ * also before one an update brings later: whether that one is better, the administrator decides by switching the written one off
+ * ({@link #shippedFor(TLObject)}). Where the checks of the one fail and those of the other pass, the other is taken.
+ * </p>
+ *
+ * <p>
+ * What a written parser reads is booked as anything else, except for a kind of document nobody has seen when it was released
+ * ({@link #kinds(ParseResult)}).
  * </p>
  */
 public final class Parsers {
@@ -103,8 +108,13 @@ public final class Parsers {
 	/** What the file of the document states, <code>null</code> if no shipped and no active parser fits it. */
 	static ParseResult read(TLObject document, BinaryData file) {
 		List<TLObject> active = active();
-		ParseResult result = BankDocuments.read(file, active.stream().map(Parsers::toParser).toList(), "document " + document.tIdLocal());
-		TLObject written = result == null ? null : writer(active, result);
+		return BankDocuments.read(file, active.stream().map(Parsers::toParser).toList(), result -> checkKind(active, result),
+			"document " + document.tIdLocal());
+	}
+
+	/** What a written parser has read, with a failed check if it is not released for this kind. */
+	private static ParseResult checkKind(List<TLObject> active, ParseResult result) {
+		TLObject written = writer(active, result);
 		if (written == null || releasedKinds(written).containsAll(kinds(result))) {
 			return result;
 		}
@@ -161,6 +171,23 @@ public final class Parsers {
 		return active().stream().filter(parser -> type.equals(parser.tValueByName(DOCUMENT_TYPE))).findFirst().orElse(null);
 	}
 
+	/**
+	 * What the shipped parser reads that fits the document the parser was written for, too. <code>null</code> if there is none, or
+	 * if the document is gone.
+	 */
+	static ParseResult shippedFor(TLObject parser) {
+		TLObject sample = (TLObject) parser.tValueByName(SAMPLE);
+		BinaryData file = sample == null ? null : BankImport.file(sample);
+		return file == null ? null : BankDocuments.read(file);
+	}
+
+	/** The type of the shipped parser that has read the document, <code>null</code> if none has. */
+	static String shippedReader(TLObject document) {
+		TLObject part = BankRecords.part(document);
+		String type = part == null ? null : (String) part.tValueByName(DOCUMENT_TYPE);
+		return type != null && isShipped(type) ? type : null;
+	}
+
 	// Documents to read
 
 	/** Changes when further documents may be read. */
@@ -196,11 +223,18 @@ public final class Parsers {
 		document.tUpdateByName("filingState", filingState("pending"));
 	}
 
-	/** Has the documents read again that the parser has read, but that are not booked. */
+	/** Has the documents read again that the parser has read, or that it fits and a shipped one has read, but that are not booked. */
 	static void queueFailed(TLObject parser) {
 		Object type = parser.tValueByName(DOCUMENT_TYPE);
-		BankRecords.inState("failed").stream().filter(part -> type.equals(part.tValueByName(DOCUMENT_TYPE))).map(TLObject::tContainer)
-			.filter(document -> document != null).forEach(Parsers::queue);
+		WrittenParser written = toParser(parser);
+		BankRecords.inState("failed").stream().map(TLObject::tContainer).filter(document -> document != null)
+			.filter(document -> type.equals(BankRecords.part(document).tValueByName(DOCUMENT_TYPE)) || shippedReader(document) != null && fits(document, written))
+			.forEach(Parsers::queue);
+	}
+
+	private static boolean fits(TLObject document, WrittenParser parser) {
+		BinaryData file = BankImport.file(document);
+		return file != null && BankDocuments.fits(file, parser);
 	}
 
 	static TLObject filingState(String name) {
@@ -298,12 +332,14 @@ public final class Parsers {
 	 *
 	 * <p>
 	 * Of the newest {@value #REGRESSION_LIMIT} documents of banks, {@value #REGRESSION_PER_TYPE} are tried for each other
-	 * parser. The documents a parser for the same sample has read are left out: this one is to replace it.
+	 * parser. The documents a parser for the same sample has read are left out, and those of the shipped one that has read the
+	 * sample: this one is to replace it.
 	 * </p>
 	 */
 	static String fitsOther(WrittenParser parser, TLObject sample) {
 		Set<Object> own = of(sample).stream().map(former -> former.tValueByName(DOCUMENT_TYPE)).collect(Collectors.toCollection(HashSet::new));
 		own.add(parser.documentType());
+		own.add(shippedReader(sample));
 		TLClass documents = (TLClass) TLModelUtil.findType("scriniarius:BankDocument");
 		Map<String, Integer> tried = new HashMap<>();
 		for (TLObject part : PersistencyLayer.getKnowledgeBase().search(
