@@ -61,11 +61,12 @@
 
 		<!--
 			Has the language model write the parsers somebody has asked for (scriniariusWriteParser), in the background, one
-			after the other. "ask" is a single question with all messages so far, without tools.
+			after the other. "ask" is a single question with all messages so far, without tools. The limit of the output is that of
+			the model: writing a script takes more thinking than filing a document.
 		-->
 		<config service-class="de.haumacher.scriniarius.filing.ParserService">
 			<instance class="de.haumacher.scriniarius.filing.ParserService">
-				<ask><![CDATA[messages -> try({ "answer": aiChat($messages, maxTokens: scriniariusMaxOutputTokens()) }, message -> { "error": $message })]]></ask>
+				<ask><![CDATA[messages -> try({ "answer": aiChat($messages) }, message -> { "error": $message })]]></ask>
 			</instance>
 		</config>
 

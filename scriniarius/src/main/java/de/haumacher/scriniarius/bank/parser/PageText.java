@@ -265,13 +265,27 @@ public final class PageText {
 			if (positions.isEmpty()) {
 				return;
 			}
-			TextPosition first = positions.get(0);
-			TextPosition last = positions.get(positions.size() - 1);
+			// A space may be printed far from its word, even on the other side of the page: the run is where its
+			// visible letters are.
+			int from = 0;
+			int to = positions.size() - 1;
+			while (from < to && isBlank(positions.get(from))) {
+				from++;
+			}
+			while (to > from && isBlank(positions.get(to))) {
+				to--;
+			}
+			TextPosition first = positions.get(from);
+			TextPosition last = positions.get(to);
 			float x = first.getXDirAdj();
 			float y = first.getYDirAdj();
 			float w = (last.getXDirAdj() + last.getWidthDirAdj()) - x;
 			float h = first.getHeightDir();
-			_collected.add(new TextRun(text, x, y, w, h));
+			_collected.add(new TextRun(text.isBlank() ? text : text.strip(), x, y, w, h));
+		}
+
+		private static boolean isBlank(TextPosition position) {
+			return position.getUnicode() == null || position.getUnicode().isBlank();
 		}
 	}
 }

@@ -317,6 +317,14 @@ public class TestWrittenParsers extends BasicTestCase {
 
 		_silent = false;
 		_asked.clear();
+		assertNull(written(document, ""));
+		assertEquals("Not eight times.", 2, _asked.size());
+		String unfinished = text(_anna, document);
+		assertTrue(unfinished, unfinished.startsWith("The language model ended twice without an answer"));
+		assertTrue("The limit is that of the model, not the one of the filing.",
+			ScriptedProvider.requests().get(ScriptedProvider.requests().size() - 1).maxOutputTokens() != 32000);
+
+		_asked.clear();
 		assertNotNull(written(document, ArtificialBank.answer()));
 		assertEquals(WAITS, text(_anna, document));
 		assertEquals("A parser is written already and waits for its release by an administrator.", refusal(_anna, document));

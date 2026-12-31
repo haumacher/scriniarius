@@ -100,6 +100,12 @@ public final class ParserDrafter {
 	/** The number of parsers the model may write for one document. */
 	public static final int MAX_ROUNDS = 8;
 
+	/** How often in a row the model may end without an answer. */
+	static final int MAX_SILENT = 2;
+
+	private static final String BE_BRIEF = "\n\nYour last attempt ended before you had answered: thinking had used up all of its output. "
+		+ "Do not weigh alternatives. Write a simple first version at once: it is run, and you are told what to correct.";
+
 	/** The length of the text of the document that is sent, in characters. The parser is run on all of it. */
 	static final int MAX_TEXT = 40_000;
 
@@ -189,6 +195,7 @@ public final class ParserDrafter {
 		Map<String, Object> request = message("user", request(document, text, order));
 		Map<String, Object> lastAnswer = null;
 		Map<String, Object> lastReport = null;
+		int silent = 0;
 		for (int round = 1; round <= MAX_ROUNDS; round++) {
 			progress.round(round);
 			List<Map<String, Object>> messages = new ArrayList<>(List.of(system, request));
@@ -197,11 +204,20 @@ public final class ParserDrafter {
 				messages.add(lastAnswer);
 				messages.add(lastReport);
 			}
+			if (silent > 0) {
+				Map<String, Object> last = messages.remove(messages.size() - 1);
+				messages.add(message("user", last.get("content") + BE_BRIEF));
+			}
 			String answer = _model.answer(messages);
 			if (answer == null || answer.isBlank()) {
-				// A model may think and then say nothing: the same question again.
+				silent++;
+				Logger.info("Round " + round + " of writing a parser ended without an answer.", ParserDrafter.class);
+				if (silent == MAX_SILENT) {
+					throw new DraftException(Reason.NO_ANSWER);
+				}
 				continue;
 			}
+			silent = 0;
 			WrittenParser parser = parser(answer, order.usedTypes());
 			String report;
 			if (parser == null) {

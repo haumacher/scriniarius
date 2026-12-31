@@ -289,6 +289,7 @@ public final class ParserRequests {
 			case NO_TEXT -> I18NConstants.REFUSED_SCAN;
 			case TOO_LONG -> I18NConstants.NO_PARSER_TOO_LONG;
 			case NO_MODEL -> I18NConstants.NO_PARSER_MODEL;
+			case NO_ANSWER -> I18NConstants.NO_PARSER_NO_ANSWER;
 			case NOT_PASSED -> I18NConstants.NO_PARSER_NOT_PASSED;
 		})));
 	}

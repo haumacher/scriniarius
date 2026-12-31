@@ -22,6 +22,9 @@ public class DraftException extends RuntimeException {
 		/** The language model does not answer. */
 		NO_MODEL,
 
+		/** The language model has used up its output for thinking, or has said nothing, several times in a row. */
+		NO_ANSWER,
+
 		/** None of the parsers the language model has written passes. */
 		NOT_PASSED;
 	}
