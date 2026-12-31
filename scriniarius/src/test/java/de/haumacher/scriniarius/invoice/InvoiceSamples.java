@@ -102,7 +102,7 @@ public class InvoiceSamples {
 					out.beginText();
 					out.setFont(new PDType1Font(FontName.HELVETICA), 12);
 					out.newLineAtOffset(72, 700);
-					out.showText("An invoice, page " + (n + 1));
+					out.showText("An invoice, page " + (n + 1) + ", meter 204711");
 					out.endText();
 				}
 			}

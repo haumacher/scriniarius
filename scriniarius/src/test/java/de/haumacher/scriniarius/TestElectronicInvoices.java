@@ -75,7 +75,7 @@ public class TestElectronicInvoices extends BasicTestCase {
 		_model.clear();
 		_model.putAll(Map.of("title", "\"Read by the model\"", "kind", "\"invoice\"", "sender", "\"Model Ltd.\"",
 			"senderAddress", "\"Model Street 1\\n99999 Modeltown\"", "documentDate", "\"2001-01-01\"", "amount", "1.11",
-			"currency", "\"USD\"", "dueDate", "\"2001-02-02\"", "summary", "\"Summary\"", "pictureText", "\"Meter 204711\""));
+			"currency", "\"USD\"", "dueDate", "\"2001-02-02\"", "summary", "\"Summary\""));
 		_model.put("numbers", "[{\"label\": \"Meter\", \"number\": \"204711\"}]");
 		_model.put("keepUntil", "\"2031-12-31\"");
 		_model.put("periodFrom", "\"2020-10-01\"");
@@ -94,11 +94,12 @@ public class TestElectronicInvoices extends BasicTestCase {
 
 	/** What the data of a ZUGFeRD PDF says wins, the rest is that of the model, and the document says so. */
 	public void testZugferd() throws Exception {
+		_model.put("numbers", "[{\"label\": \"Order\", \"number\": \"AB321\"}]");
 		byte[] content = InvoiceSamples.content(InvoiceSamples.ZUGFERD);
 		TLObject document = read(InvoiceSamples.pdf(content, "bill.pdf"));
 
 		assertValues(document, "2020-11-21", 571.04, "EUR", "2020-12-12");
-		assertEquals(List.of("Rechnungsnummer: RE-20201121/508", "Kundennummer: 2", "Meter: 204711"), numbers(document));
+		assertEquals(List.of("Rechnungsnummer: RE-20201121/508", "Kundennummer: 2", "Order: AB321"), numbers(document));
 		assertEquals("Bei Spiel GmbH", correspondent(document, "name"));
 		assertEquals("Ecke 12\n12345 Stadthausen", correspondent(document, "address"));
 		assertEquals("Read by the model", get(document, "name"));
@@ -182,8 +183,7 @@ public class TestElectronicInvoices extends BasicTestCase {
 	/** A credit note: its amount is positive, as the model reads it as well, and markup in a text is text. */
 	public void testCreditNote() throws Exception {
 		_model.put("numbers", "[{\"label\": \"Gutschrift-Nr.\", \"number\": \"GS 2026 004\"}, "
-			+ "{\"label\": \"Rechnungsnummer\", \"number\": \"RE-2026-771\"}, {\"label\": \"Kunden-Nr.\", \"number\": \"4401\"}]");
-		_model.put("pictureText", "\"GS 2026 004 RE-2026-771 4401\"");
+			+ "{\"label\": \"Rechnungsnummer\", \"number\": \"RE-2026-771\"}, {\"label\": \"Kunden-Nr.\", \"number\": \"4400\"}]");
 		TLObject document = read(InvoiceSamples.sent(InvoiceSamples.content(InvoiceSamples.CREDIT_NOTE), "credit.xml"));
 
 		assertValues(document, "2026-11-20", 47.6, "EUR", "2001-02-02");
@@ -511,7 +511,7 @@ public class TestElectronicInvoices extends BasicTestCase {
 		TLObject document = read(InvoiceSamples.sent(
 			InvoiceSamples.text(InvoiceSamples.CII).replace(">380<", ">389<"), "bill.xml"));
 		assertEquals("[Buyer name]", correspondent(document, "name"));
-		assertEquals(List.of("Rechnungsnummer: 123456XX", "Meter: 204711"), numbers(document));
+		assertEquals(List.of("Rechnungsnummer: 123456XX"), numbers(document));
 	}
 
 	/** The recipient is the buyer of the data, or the seller if the buyer has issued the invoice; without a name in the data, it is the one read. */

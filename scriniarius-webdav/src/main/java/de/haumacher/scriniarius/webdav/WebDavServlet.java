@@ -362,9 +362,13 @@ public class WebDavServlet extends HttpServlet {
 
 	/** Ends the lock of a file that is back in its place, if the program takes it for ended, see above. */
 	private static void endLeftLock(WebDavService service, Conditions conditions, Target target) {
-		Lock lock = service.locks().get(target.lockKey());
+		endLeftLock(service, conditions, target, target.vacated());
+	}
+
+	private static void endLeftLock(WebDavService service, Conditions conditions, Target target, Node file) {
+		Lock lock = service.locks().get(file.getKey());
 		if (lock != null && isLeft(target, lock) && !conditions.names(lock.token())) {
-			service.locks().release(target.lockKey());
+			service.locks().release(file.getKey());
 		}
 	}
 
@@ -534,11 +538,16 @@ public class WebDavServlet extends HttpServlet {
 
 	/**
 	 * Makes the content that of the file that is there, or was there before the program renamed or
-	 * deleted it, or else a new file.
+	 * deleted it, or else a new file. In a folder that keeps its files, it always is a new file.
 	 */
 	private static void store(WebDavService service, HttpServletResponse resp, Conditions conditions, Target target,
 			BinaryData data) {
-		if (target.isPresent()) {
+		if (target.folder().keepsFiles() && (target.isPresent() || target.vacancy() != null)) {
+			Node before = target.isPresent() ? target.node() : target.vacated();
+			Node stored = service.createBeside(target, data);
+			endLeftLock(service, conditions, target, stored);
+			answerStored(resp, !target.isPresent() || !stored.getKey().equals(before.getKey()), stored);
+		} else if (target.isPresent()) {
 			service.writeFile(target.node(), data);
 			answerStored(resp, false, target.node());
 		} else if (target.vacancy() != null) {

@@ -30,9 +30,9 @@ dem Text, das zeigt, in welche Zeit das Dokument gehört, etwa den Tag einer Ver
 das nicht, wird der Tag der Fälligkeit das Datum, zum Beispiel bei der Ankündigung einer Lastschrift. Der letzte Tag für eine Kündigung
 und der Tag, an dem etwas abläuft, werden es nicht. Passt nichts, bleibt das Dokument ohne Datum.
 
-Der Text einer PDF-Datei, die auf jeder Seite Text hat, etwa einer Rechnung aus einer E-Mail, wird genau so übernommen, wie er in der
-Datei steht; das Sprachmodell ergänzt nur, was in ihren Bildern steht. Der Text eines Scans oder eines Fotos ist das, was das
-Sprachmodell dort liest.
+Der Text einer PDF-Datei, die Text enthält, etwa einer Rechnung aus einer E-Mail, wird genau so übernommen, wie er in der Datei steht,
+und nur ihn bekommt das Sprachmodell. Bilder zählen dann nicht, auch nicht eine Seite, die nur aus einem Bild besteht, etwa eine
+Rückseite mit Kleingedrucktem. Der Text eines Scans oder eines Fotos ist das, was das Sprachmodell dort liest.
 
 Gibt es noch keinen passenden Korrespondenten oder kein passendes Schlagwort, wird das Fehlende angelegt. Danach kommt das Dokument
 in jede [Akte](doc:dossiers) mit einem passenden [Kennzeichen](doc:dossiers#kennzeichen), etwa der Nummer eines Zählers oder eines
@@ -188,5 +188,4 @@ Passt keine Art, hat das Dokument danach keine. Nur wenn sich kein Datum findet,
 Sie können auch [mehrere Dokumente](doc:documents#mehrere-dokumente-auf-einmal) auf einmal erneut lesen lassen, etwa damit ältere die Titel
 ihrer Reihe bekommen.
 
-Auch der Text wird neu übernommen. So bekommen Sie zu einer früher hinzugefügten PDF-Datei den genauen Text, wenn sie auf jeder Seite
-Text hat.
+Auch der Text wird neu übernommen. So bekommen Sie zu einer früher hinzugefügten PDF-Datei den genauen Text, wenn sie Text enthält.

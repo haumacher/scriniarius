@@ -41,8 +41,9 @@ tells what time the document belongs to, such as the day of an event or the star
 something is due becomes the date, for example of a notice of a direct debit. The day to cancel by and the day of expiry do not. If
 nothing fits, the document stays without a date.
 
-The text of a PDF file that has text on every page, such as a bill sent by e-mail, is taken from the file exactly as it is; the
-language model only adds what is in its pictures. The text of a scan or a photo is what the language model reads there.
+The text of a PDF file that contains text, such as a bill sent by e-mail, is taken from the file exactly as it is, and it is all the
+language model gets. Pictures do not count then, not even a page that is nothing but a picture, such as a back with small print. The
+text of a scan or a photo is what the language model reads there.
 
 If there is no fitting correspondent or tag yet, a new one is created. Then the document goes into every
 [dossier](doc:dossiers) with a [mark](doc:dossiers#marks) that fits, such as the number of a meter or a contract. Dossiers
@@ -178,4 +179,4 @@ the document has none afterwards. Only if no date is found, the one that is ther
 You can also have [several documents](doc:documents#several-documents-at-once) read again at once, for example to give older ones the titles
 of their series.
 
-The text is taken anew, too. Of a PDF file added earlier, you get the exact text that way, if the file has text on every page.
+The text is taken anew, too. Of a PDF file added earlier, you get the exact text that way, if the file contains text.

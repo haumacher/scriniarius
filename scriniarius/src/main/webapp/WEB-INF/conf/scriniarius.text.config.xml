@@ -9,9 +9,10 @@
 	document has once it is read (Document#fullText).
 
 	The reading does not use Document#fileText, but takes the text out of the file itself
-	(scriniariusOwnText): if every page has text of its own, this text becomes Document#fullText, and the
-	model adds only what is in the pictures. Of any other file, the model copies the text. A page whose
-	letters are mostly invisible is a scan with recognized text, which is often wrong.
+	(scriniariusOwnText): if the file has text of its own, this text becomes Document#fullText, and it is all
+	the model gets. Pictures do not count then, also if a page is nothing but one, such as a back with small
+	print. Of any other file, the model gets the pages and copies the text. A page whose letters are mostly
+	invisible is a scan with recognized text, which is often wrong.
 
 	A scan contains no text. While no model reads it, since none is set up, it does not answer or the
 	reading has failed, Tesseract recognizes the text on the server (Document#recognizedText), page by page

@@ -388,7 +388,7 @@ public class TestWebDavServlet extends BasicTestCase {
 
 	/** What a file manager compares changes with the file only, not with the data of the document. */
 	public void testVersion() throws Exception {
-		String uri = INBOX + "/scan.pdf";
+		String uri = house("scan.pdf");
 		assertEquals(201, send(_writeToken, "PUT", uri, Map.of(), new String(FilingFixture.pdf("One"), StandardCharsets.ISO_8859_1))._status);
 		FilingFixture.awaitRead();
 		String before = version(uri);
@@ -426,9 +426,32 @@ public class TestWebDavServlet extends BasicTestCase {
 		assertLogged();
 	}
 
+	/** Files of the same name in the inbox are documents of their own, also if the first one is read already. */
+	public void testSameNameInTheInbox() throws Exception {
+		String uri = INBOX + "/scan.pdf";
+		assertEquals(201, send(_writeToken, "PUT", uri, Map.of(), pdf("First"))._status);
+		FilingFixture.awaitRead();
+		assertEquals("An empty file comes first.", 204, send(_writeToken, "PUT", uri, Map.of(), "")._status);
+		assertEquals(201, send(_writeToken, "PUT", uri, Map.of(), pdf("Second"))._status);
+		assertEquals(pdf("Second"), send(_readToken, "GET", uri, Map.of(), "")._body.toString());
+		FilingFixture.awaitRead();
+		assertEquals(2, documents("$d.get(`scriniarius:Document#name`) == 'Read by the model'").size());
+
+		assertEquals("Exactly this file is there.", 204, send(_writeToken, "PUT", uri, Map.of(), pdf("Second"))._status);
+		assertEquals(2, documents("true").size());
+		assertLogged();
+	}
+
+	/** The address of a file in a dossier, where it can be replaced. */
+	private static String house(String file) {
+		FilingFixture.dossiers(List.of("House"));
+		HistoryUtils.updateSessionRevision();
+		return BASE + "/Archiv/dossiers/House/" + file;
+	}
+
 	/** New content for a document may be of any type: what cannot be read is stored as it is, and the title stays. */
 	public void testReplacedFile() throws Exception {
-		String uri = INBOX + "/scan.pdf";
+		String uri = house("scan.pdf");
 		assertEquals(201, send(_writeToken, "PUT", uri, Map.of(), pdf("First"))._status);
 		// The reading would change the document meanwhile.
 		FilingFixture.awaitRead();
@@ -462,7 +485,7 @@ public class TestWebDavServlet extends BasicTestCase {
 		Path directory = Files.createTempDirectory("test-webdav-office");
 		OfficeSamples.configure(OfficeSamples.program(directory, FilingFixture.pdf("Converted")).toString(), 60_000);
 		try {
-			String uri = INBOX + "/letter.docx";
+			String uri = house("letter.docx");
 			assertEquals(201, send(_writeToken, "PUT", uri, Map.of(), "")._status);
 			assertEquals(201, send(_writeToken, "PUT", uri, Map.of(), docx("First"))._status);
 			FilingFixture.awaitRead();
@@ -475,7 +498,7 @@ public class TestWebDavServlet extends BasicTestCase {
 			assertEquals(1, documents("true").size());
 
 			// The lock file of Word, which only looks stored.
-			assertEquals(201, send(_writeToken, "PUT", INBOX + "/~$letter.docx", Map.of(), "Anna")._status);
+			assertEquals(201, send(_writeToken, "PUT", BASE + "/Archiv/dossiers/House/~$letter.docx", Map.of(), "Anna")._status);
 			assertEquals(1, documents("true").size());
 		} finally {
 			OfficeSamples.configureDefault();
@@ -485,7 +508,7 @@ public class TestWebDavServlet extends BasicTestCase {
 
 	/** An XRechnung is stored and saved again under its name; another XML file takes its place and is not read. */
 	public void testElectronicInvoice() throws Exception {
-		String uri = INBOX + "/bill.xml";
+		String uri = house("bill.xml");
 		String invoice = new String(InvoiceSamples.content(InvoiceSamples.UBL), StandardCharsets.ISO_8859_1);
 		assertEquals(201, send(_writeToken, "PUT", uri, Map.of(), "")._status);
 		assertEquals(201, send(_writeToken, "PUT", uri, Map.of(), invoice)._status);

@@ -61,7 +61,10 @@ public final class PageTexts implements AutoCloseable {
 	/** How long the text of a single page may take: a few bytes can make a page of endless content. */
 	private static final long MAX_PAGE_NANOS = TimeUnit.SECONDS.toNanos(10);
 
-	/** A page with a picture and fewer letters and digits is a scan with a stamp, a page number or the like. */
+	/**
+	 * A page with a picture and fewer letters and digits is a scan with a stamp, a page number or the like.
+	 * So is a file with such a page and fewer letters on all others.
+	 */
 	private static final int FEW_LETTERS = 50;
 
 	/** Resolution of the pages that are drawn: text of 6 points is recognized as well as with more. */
@@ -81,8 +84,9 @@ public final class PageTexts implements AutoCloseable {
 	 * @param withoutText
 	 *        The pages whose text only a program can recognize, counted from 0.
 	 * @param ownText
-	 *        Whether every page has text of its own, all of which was read. Not so if a page is a scan, also
-	 *        with text a scanner has recognized, is empty, or cannot be read completely.
+	 *        Whether the file has text of its own, all of which was read. Pages that are only a picture or
+	 *        empty do not matter beside one with text. Not so if all pages are scans, also with text a
+	 *        scanner has recognized, or if the text of a page cannot be read completely.
 	 */
 	public record Found(String text, List<Integer> withoutText, boolean ownText) {
 		// Pure data.
@@ -142,7 +146,7 @@ public final class PageTexts implements AutoCloseable {
 			throw new IOException("Damaged.", ex);
 		}
 		String text = clean(stripper._text.toString());
-		return new Found(text.isEmpty() ? null : text, stripper._withoutText, stripper._ownText);
+		return new Found(text.isEmpty() ? null : text, stripper._withoutText, stripper.hasOwnText());
 	}
 
 	/**
@@ -193,7 +197,14 @@ public final class PageTexts implements AutoCloseable {
 
 		private final List<Integer> _withoutText = new ArrayList<>();
 
-		private boolean _ownText;
+		/** Whether all text was read. */
+		private boolean _complete;
+
+		/** The visible letters of the pages that have text of their own. */
+		private long _ownLetters;
+
+		/** Whether a page has a picture. */
+		private boolean _pictures;
 
 		private final long _deadline;
 
@@ -223,17 +234,21 @@ public final class PageTexts implements AutoCloseable {
 			_pageNanos = pageNanos;
 		}
 
+		boolean hasOwnText() {
+			return _complete && _ownLetters > 0 && (_ownLetters >= FEW_LETTERS || !_pictures);
+		}
+
 		@Override
 		protected void processPages(PDPageTree pages) throws IOException {
 			int all = _document.getNumberOfPages();
-			_ownText = all > 0 && all <= MAX_PAGES;
+			_complete = all > 0 && all <= MAX_PAGES;
 			for (int n = 0, cnt = Math.min(MAX_PAGES, all); n < cnt; n++) {
 				if (Thread.currentThread().isInterrupted()) {
 					throw new InterruptedIOException();
 				}
 				if (System.nanoTime() - _deadline > 0 || _text.length() >= MAX_TEXT) {
 					Logger.info("The text of a file is taken up to page " + n + " of " + cnt + " only.", PageTexts.class);
-					_ownText = false;
+					_complete = false;
 					return;
 				}
 				process(n);
@@ -246,7 +261,6 @@ public final class PageTexts implements AutoCloseable {
 			try {
 				PDPage page = _document.getPage(index);
 				if (!page.hasContents()) {
-					_ownText = false;
 					return;
 				}
 				_renderer.check(page);
@@ -260,13 +274,16 @@ public final class PageTexts implements AutoCloseable {
 				}
 			} catch (IOException | RuntimeException | StackOverflowError ex) {
 				Logger.info("The text of page " + (index + 1) + " of a file cannot be read: " + ex, PageTexts.class);
-				_ownText = false;
+				_complete = false;
 			}
 			int visible = _letters - _invisible;
-			if (visible == 0 || visible < _invisible || visible < FEW_LETTERS && _picture || _unknown > visible / 10
-				|| text.getBuffer().length() > MAX_TEXT - _text.length()) {
-				_ownText = false;
+			if (_unknown > visible / 10 || text.getBuffer().length() > MAX_TEXT - _text.length()) {
+				_complete = false;
 			}
+			if (visible >= _invisible && (visible >= FEW_LETTERS || !_picture)) {
+				_ownLetters += visible;
+			}
+			_pictures |= _picture;
 			if (_letters == 0 || _letters < FEW_LETTERS && _picture) {
 				_withoutText.add(Integer.valueOf(index));
 			}
@@ -304,7 +321,7 @@ public final class PageTexts implements AutoCloseable {
 		protected void operatorException(Operator operator, List<COSBase> operands, IOException ex) throws IOException {
 			if (!(ex instanceof EmptyGraphicsStackException)) {
 				// PDFBox leaves out some operators that fail, and with them the text they have.
-				_ownText = false;
+				_complete = false;
 			}
 			super.operatorException(operator, operands, ex);
 		}
@@ -323,7 +340,7 @@ public final class PageTexts implements AutoCloseable {
 		protected void processTextPosition(TextPosition text) {
 			String unicode = text.getUnicode();
 			if (unicode == null || _characters >= MAX_PAGE_TEXT) {
-				_ownText = false;
+				_complete = false;
 				return;
 			}
 			_characters += unicode.length();

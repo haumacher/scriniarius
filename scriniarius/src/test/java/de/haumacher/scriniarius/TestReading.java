@@ -257,8 +257,7 @@ public class TestReading extends BasicTestCase {
 		block.release();
 		awaitState(document, "unmatched");
 
-		// The request brings the new file as a PDF, which does not show its text here.
-		assertEquals(List.of("describe Scan", "assign", "describe", "assign"), _asked);
+		assertEquals(List.of("describe Scan", "assign", "describe Two pages", "assign"), _asked);
 	}
 
 	/** What a reading names was merged into another one meanwhile: the document gets the one that stays. */

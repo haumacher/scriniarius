@@ -65,10 +65,17 @@ Zunächst heißt eine Datei so: `2026-11-27 Stromrechnung.pdf`. Mit dem Datum vo
 | `{kind}` | [Art](doc:filing#was-von-selbst-geschieht), etwa „Rechnung“, in Ihrer Sprache |
 
 Was ein Dokument nicht hat, entfällt: Ohne Datum heißt die Datei `Stromrechnung.pdf`. Eine neue Datei hat ein Datum, wenn [ihr Name damit
-beginnt](doc:adding#ein-datum-im-dateinamen), sonst erst, wenn sie gelesen ist. Speichern Sie eine Datei unter einem Namen, der schon im Ordner steht, ersetzt sie die vorhandene.
+beginnt](doc:adding#ein-datum-im-dateinamen), sonst erst, wenn sie gelesen ist.
 
 *Beispiel* zeigt sofort, was herauskommt. Das Muster gilt nur für Sie; andere Benutzer behalten ihres. Auch eine Datei, die Sie
 beim [Dokument](doc:documents) mit *Herunterladen* holen, heißt so.
+
+Speichern Sie eine Datei unter einem Namen, der schon im Ordner steht, kommt es auf den Ordner an:
+
+- In einer Akte ersetzt sie die vorhandene. So können Sie eine Datei öffnen, ändern und speichern.
+- In *Eingang* wird nie etwas ersetzt. Die neue Datei wird ein eigenes Dokument, und die ältere heißt dort nun zum Beispiel
+  `Abrechnung (2).pdf`. Hat der Bereich genau diese Datei schon, geschieht nichts. Bearbeiten Sie eine Datei deshalb erst, wenn sie in einer
+  Akte liegt: In *Eingang* gibt es nach jedem Speichern ein Dokument mehr.
 
 ### Umbenennen
 

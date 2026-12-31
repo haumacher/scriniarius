@@ -106,9 +106,9 @@ up, or if the reading of the document has failed, Tesseract on the server recogn
 language model has read the document. Without Tesseract, scans are found after the reading only; see
 [doc/debian.md](doc/debian.md#text-recognition). This text is for the search: titles, dates, amounts and dossiers do not come from it.
 
-When the language model reads a PDF file that has text on every page, the text of the document is taken from the file, too, and the
-model only adds what is in the pictures. It copies the text of all other files. A scan whose text the scanner has recognized is one of
-these: that text is often wrong.
+When the language model reads a PDF file that contains text, it gets this text only, which becomes the text of the document, too.
+Pictures do not count then, not even a page that is nothing but one, such as a back with small print. Of all other files, the model gets
+the pages and copies the text. A scan whose text the scanner has recognized is one of these: that text is often wrong.
 
 ## The assistant
 
@@ -306,6 +306,8 @@ with a token for changing it works on the archive:
 
 - A file put into the folder **Inbox** becomes a document that is read and filed. Once
   filed, it is found in its dossier; what could not be filed or may be a duplicate stays in the inbox.
+  Nothing is replaced there: a file with a name that is there already becomes a document of its own, unless
+  the area has exactly this file.
 - A file put into the folder of a **dossier** becomes a document of that dossier. It is read and
   described, but stays where it was put.
 - Moving a document moves it to the other dossier; moved into the inbox, it is filed anew.

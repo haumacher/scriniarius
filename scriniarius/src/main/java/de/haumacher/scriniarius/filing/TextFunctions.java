@@ -36,18 +36,19 @@ public class TextFunctions extends TLScriptFunctions {
 	}
 
 	/**
-	 * The text of a PDF file, if every page of it has text of its own.
+	 * The text of a PDF file that has text of its own.
 	 *
 	 * <p>
-	 * Otherwise nothing: if a page is a scan, also with text a scanner has recognized and stored behind the
-	 * picture, if a page is empty or cannot be read completely, if the file is too long, damaged or protected by
-	 * a password, or if it is no PDF.
+	 * A page that is only a picture, such as a back with small print, or is empty adds nothing. The result is
+	 * nothing if all pages are scans, also with text a scanner has recognized and stored behind the picture, if
+	 * the text of a page cannot be read completely, if the file is too long, damaged or protected by a
+	 * password, or if it is no PDF.
 	 * </p>
 	 *
 	 * @param file
 	 *        The file.
 	 */
-	@Label("Text of a PDF file without scanned pages")
+	@Label("Text of a PDF file that is no scan")
 	@SideEffectFree
 	public static String ownText(@Mandatory BinaryData file) throws IOException {
 		byte[] content;

@@ -165,7 +165,7 @@ final class MusterHousehold {
 
 	/** What the language model says of the documents that are read from now on. */
 	void describe(String title, String kind) {
-		_description = "{\"readable\": true, \"kind\": \"" + kind + "\", \"title\": \"" + title + "\", \"numbers\": [], \"pictureText\": \"\"}";
+		_description = "{\"readable\": true, \"kind\": \"" + kind + "\", \"title\": \"" + title + "\", \"numbers\": []}";
 	}
 
 	/** <i>Upload</i> in the list of documents of a dossier, or in the inbox without one. The reading has only begun then. */
