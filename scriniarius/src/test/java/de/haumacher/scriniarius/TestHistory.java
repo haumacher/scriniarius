@@ -244,7 +244,9 @@ public class TestHistory extends BasicTestCase {
 		change("all(`scriniarius:Document`).foreach(d -> $d.set(`scriniarius:Document#name`, 'Letter'))");
 		Map<String, String> files = files();
 		assertEquals(Set.of("Letter.pdf", "Letter (2).pdf", "Letter (3).pdf", "Letter (4).pdf", "Letter (5).pdf"), files.keySet());
-		assertEquals("(same name 1)", files.get("Letter.pdf"));
+		assertEquals("In the inbox, the newest has the name, and the others are counted by their age.",
+			List.of("(same name 5)", "(same name 1)", "(same name 4)"),
+			List.of(files.get("Letter.pdf"), files.get("Letter (2).pdf"), files.get("Letter (5).pdf")));
 		daysPass(100);
 		change("all(`scriniarius:Document`).foreach(d -> $d.set(`scriniarius:Document#paperLocation`, 'Box'))");
 
