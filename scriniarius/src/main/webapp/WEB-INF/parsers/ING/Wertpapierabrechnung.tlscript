@@ -26,7 +26,8 @@
  *  - Foreign currency: if "Kurswert" is not in EUR, the exchange rate ("Devisenkurs",
  *    "Umrechnungskurs", "Wechselkurs": the last number of that line, units of the foreign currency
  *    per EUR) and, if printed, the gross value in EUR (a further line "Kurswert ..." in EUR) are
- *    read; without such a line the gross value in EUR is the foreign one divided by the rate. The
+ *    read; without such a line the gross value in EUR is the foreign one divided by the rate. The line
+ *    "umger. zum Devisenkurs (USD = <rate>)EUR <number>" of a subscription states the rate in parentheses. The
  *    posting of the security gets "originalAmount", "originalCurrency" and "exchangeRate". The end
  *    amount must be in EUR: it is what is booked (check "amounts in EUR").
  *  - The end amount is debited ("Endbetrag zu Ihren Lasten") or credited ("... Gunsten").
@@ -40,7 +41,7 @@
  *
  * Result: one balanced transaction. What the document says about the trade is on the posting of the
  * security: the order number as reference, the price (if in EUR), the trading venue and, where the
- * document prints a time, the execution time. A sell has a negative amount and value there.
+ * document prints a time, the execution time. Shares of a new issue ("Kauf Zeichnung") have no trading venue. A sell has a negative amount and value there.
  * A sale that states its gain has it there as "statedGain".
  * "Valuta" is the value date of the posting on the settlement account: it is the day the money
  * moves there, the date a statement of that account shows for the same movement. The security and
@@ -62,7 +63,7 @@ doc -> {
 	incomeCategories = ["interest"];
 	// Lines with an amount that are sums of other lines, or the gross value again.
 	sumLabels = ["Zwischensumme", "Kurswert", "Ausmachender Betrag"];
-	rateLabels = ["Devisenkurs", "Umrechnungskurs", "Wechselkurs"];
+	rateLabels = ["Devisenkurs", "Umrechnungskurs", "Wechselkurs", "umger. zum Devisenkurs", "Umg. z. Dev.-Kurs"];
 	amountLine = regex("^(.*?)\\s+([A-Z]{3})\\s+([+-]?\\s*[0-9.]+(?:,[0-9]+)?)$");
 	startsWithOne = text -> labels -> !$labels
 		.filter(label -> $text.toLowerCase().stringStartsWith($label.toLowerCase()))
@@ -184,7 +185,11 @@ doc -> {
 	original = bankRequire($grossLines, "the gross value (label 'Kurswert')").firstElement().subString(8).trim().bankMoney();
 	foreign = $original["currency"] != "EUR";
 	rateLines = $between.filter(line -> $startsWithOne($line, $rateLabels));
-	rateTexts = $rateLines.isEmpty() ? [] : regex("([0-9.]+,[0-9]+)\\s*$").regexSearch($rateLines.firstElement()).regexGroup(1);
+	rateInParentheses = $rateLines.isEmpty()
+		? []
+		: regex("\\(\\s*(?:[A-Z]{3}\\s*=\\s*)?([0-9.]+,[0-9]+)\\s*\\)").regexSearch($rateLines.firstElement()).regexGroup(1);
+	rateAtEnd = $rateLines.isEmpty() ? [] : regex("([0-9.]+,[0-9]+)\\s*$").regexSearch($rateLines.firstElement()).regexGroup(1);
+	rateTexts = !$rateInParentheses.isEmpty() ? $rateInParentheses : $rateAtEnd;
 	rate = $rateTexts.isEmpty() ? null : $rateTexts.firstElement().bankDecimal();
 	amounts = $between
 		.filter(line -> !$startsWithOne($line, $rateLabels) && !$amountLine.regexSearch($line).isEmpty())
@@ -249,7 +254,7 @@ doc -> {
 			"quantityUnit": $quantity["unit"],
 			"price": $price["amount"],
 			"priceCurrency": $price["unit"],
-			"tradingVenue": $main.bankField("Handelsplatz"),
+			"tradingVenue": $main["Handelsplatz"],
 			"executionDate": $executionDate,
 			"executionTime": $execution.bankFindDateTime(),
 			"grossValue": $original["amount"],
@@ -280,7 +285,7 @@ doc -> {
 						"value": $securityValue,
 						"reference": $main.bankField("Ordernummer"),
 						"price": $price["unit"] == "EUR" ? $price["amount"] : null,
-						"tradingVenue": $main.bankField("Handelsplatz"),
+						"tradingVenue": $main["Handelsplatz"],
 						"executionTime": $execution.bankFindDateTime(),
 						"originalAmount": $foreign ? $original["amount"] : null,
 						"originalCurrency": $foreign ? $original["currency"] : null,

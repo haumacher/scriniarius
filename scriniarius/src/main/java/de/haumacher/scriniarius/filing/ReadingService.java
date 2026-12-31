@@ -491,7 +491,7 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 			reading = inContext(account, () -> readByParserScript().execute(document));
 		} catch (RuntimeException ex) {
 			// The others must not wait behind it. Once the model answers, it is tried again.
-			Logger.error("A document could not be tried with the parsers.", ex, ReadingService.class);
+			Logger.error("Document " + document.tIdLocal() + " could not be tried with the parsers.", ex, ReadingService.class);
 		}
 		if (stopped()) {
 			return;
@@ -674,7 +674,7 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 					return;
 				}
 				if (attempt == STORE_ATTEMPTS) {
-					Logger.error("Storing what was read in a document failed.", ex, ReadingService.class);
+					Logger.error("Storing what was read in document " + document.tIdLocal() + " failed.", ex, ReadingService.class);
 					break;
 				}
 			}
@@ -717,7 +717,7 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 			}
 			if (problem == null) {
 				// Tried again after the next start. Whoever needs the numbers before gets them then.
-				Logger.warn("The numbers of a document could not be read: " + ex.getMessage(), ReadingService.class);
+				Logger.warn("The numbers of document " + document.tIdLocal() + " could not be read: " + ex.getMessage(), ReadingService.class);
 			} else {
 				_withoutNumbers.addFirst(document);
 				asRoot(() -> _model.store(problem));

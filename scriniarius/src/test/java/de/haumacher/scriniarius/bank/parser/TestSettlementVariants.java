@@ -214,6 +214,21 @@ public class TestSettlementVariants extends BasicTestCase {
 			result.check("amounts in EUR").message());
 	}
 
+	/** Shares of a new issue, subscribed in a foreign currency: the rate and the converted value are on one line, without a space. */
+	public void testSubscription() throws DocumentParseException {
+		ParseResult result = parse(new ArtificialSettlementLayout().row("Wertpapierabrechnung", "Kauf Zeichnung", null)
+			.row("Ordernummer", "777888999.001", null).row("ISIN (WKN)", "YY0000TEST22 (TEST02)", null)
+			.row("Wertpapierbezeichnung", "Artificial Industries Corp.", null).row(null, "Reg.Shares (Test)/1 YY-,000001", null)
+			.row("Nominale", "Stück", "5,25").row("Kurs", "USD", "120,00")
+			.row("Ausführungstag / -zeit", "11.11.2032 um 12:21:28 Uhr", null).row("Kurswert", "USD", "630,00")
+			.row("Zwischensumme", "USD", "630,00").row("umger. zum Devisenkurs", "(USD = 1,125000)EUR", "560,00")
+			.eur("Provision", "6,40").end("Endbetrag zu Ihren Lasten", "566,40"));
+		assertPassed(result, CHECKS);
+		assertBalanced(result, "5.25", "560", "-566.4");
+		assertEquals(3, transaction(result).postings().size());
+		assertNumber("1.125", (BigDecimal) transaction(result).postings().get(0).bankAttributes().get("exchangeRate"));
+	}
+
 	/**
 	 * The main block continues on a second page below a repeated depot header; the labels of the
 	 * header have no colon and the depot number another label.

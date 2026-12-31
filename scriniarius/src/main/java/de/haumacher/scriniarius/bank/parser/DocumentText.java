@@ -150,7 +150,7 @@ public final class DocumentText {
 	public String text(String charset) {
 		String text = findText(charset);
 		if (text == null) {
-			throw new ParseBlockException("The document is no text in the charset " + Charset.forName(charset).name());
+			throw ParseBlockException.missing("The document is no text in the charset " + Charset.forName(charset).name());
 		}
 		return text;
 	}
@@ -168,7 +168,7 @@ public final class DocumentText {
 	 */
 	public String findText(String charset) {
 		if (_content == null) {
-			throw new ParseBlockException("The document is a PDF, no text file");
+			throw ParseBlockException.missing("The document is a PDF, no text file");
 		}
 		Charset decoderCharset;
 		try {
@@ -196,7 +196,7 @@ public final class DocumentText {
 	 */
 	public PageText page(int index) {
 		if (_content != null) {
-			throw new ParseBlockException("The document is a text file, no PDF: it has no pages");
+			throw ParseBlockException.missing("The document is a text file, no PDF: it has no pages");
 		}
 		if (index < 0 || index >= _pages.size()) {
 			throw new ParseBlockException(

@@ -16,6 +16,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import junit.framework.Test;
@@ -34,8 +35,11 @@ import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 
 import test.com.top_logic.basic.BasicTestCase;
 
+import com.top_logic.basic.Logger.LogEntry;
 import com.top_logic.basic.io.binary.AbstractBinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
+import com.top_logic.basic.logging.Level;
+import com.top_logic.basic.tools.CollectingLogListener;
 
 import de.haumacher.scriniarius.bank.parser.result.AccountRef;
 import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
@@ -393,6 +397,27 @@ public class TestBankDocuments extends BasicTestCase {
 		// A script that is broken or does not fit does not keep the other one from reading.
 		assertEquals("A:Good", readWith(Map.of("A:Good", good, "B:Other", "doc -> bankRequire(null, 'the title')", "C:Broken",
 			"doc -> {", "D:Malformed", "doc -> 'done'")).documentType());
+	}
+
+	/** The log says which file no parser fits and why, nothing of its content, and nothing if another parser reads it. */
+	public void testLogOfMisfits() {
+		String good = "doc -> {" + HEAD + "\"fields\": {\"x\": 1}, \"checks\": []}";
+		String other = "doc -> bankRequire(null, 'the title')";
+		CollectingLogListener log = new CollectingLogListener(Set.of(Level.INFO), true);
+		try {
+			assertNotNull(readWith(Map.of("A:Other", other, "B:Good", good)));
+			assertEquals(List.of(), misfits(log));
+
+			assertNull(readWith(Map.of("A:Other", other, "B:Number", "doc -> 'hello world'.bankDecimal()")));
+			assertEquals(List.of("No parser fits a file, though it looks like a document of a bank. "
+				+ "A:Other: Not found: the title; B:Number: Decimal number expected"), misfits(log));
+		} finally {
+			log.deactivate();
+		}
+	}
+
+	private static List<String> misfits(CollectingLogListener log) {
+		return log.getLogEntries().stream().filter(entry -> entry.getCaller() == BankDocuments.class).map(LogEntry::getMessage).toList();
 	}
 
 	public void testSignatures() throws IOException {

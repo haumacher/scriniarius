@@ -216,6 +216,11 @@ public class TestDepotLetterParsers extends BasicTestCase {
 		assertNumber("20", second.get("totalCosts"));
 
 		assertEquals(2, parse(COSTS, costReport("31,00 EUR")).failedChecks().size());
+
+		// A security in another currency.
+		result = parse(COSTS, costReport("30,23 EUR", "0,23 EUR", "20,23 EUR"));
+		assertPassed(result, "service costs + product costs = total costs", "costs per security add up", "securities = total costs");
+		assertNumber("0.23", result.fields().get("currencyCosts"));
 	}
 
 	/** The fees of an account are in its statements already: nothing is booked. */

@@ -137,7 +137,7 @@ public class ParserFunctions extends TLScriptFunctions {
 		PageText page = pageOf(container);
 		TextRun result = findAnchor(page, text, after);
 		if (result == null) {
-			throw new ParseBlockException("Anchor not found: '" + text + "'" + below(after));
+			throw ParseBlockException.missing("Anchor not found: '" + text + "'" + below(after));
 		}
 		return result;
 	}
@@ -173,7 +173,7 @@ public class ParserFunctions extends TLScriptFunctions {
 		PageText page = pageOf(container);
 		TextRun result = find(page, after, text -> text.startsWith(prefix));
 		if (result == null) {
-			throw new ParseBlockException("Anchor not found: text starting with '" + prefix + "'" + below(after));
+			throw ParseBlockException.missing("Anchor not found: text starting with '" + prefix + "'" + below(after));
 		}
 		return result;
 	}
@@ -446,7 +446,7 @@ public class ParserFunctions extends TLScriptFunctions {
 		PageRegion region = regionOf(area);
 		TextRun result = findLabel(region, labels);
 		if (result == null) {
-			throw new ParseBlockException("Label not found: '" + String.join("' / '", labelTexts(labels)) + "'");
+			throw ParseBlockException.missing("Label not found: '" + String.join("' / '", labelTexts(labels)) + "'");
 		}
 		return result;
 	}
@@ -515,7 +515,7 @@ public class ParserFunctions extends TLScriptFunctions {
 				return value.toString();
 			}
 		}
-		throw new ParseBlockException("There is no value behind the label '" + found.text() + "'");
+		throw new ParseBlockException("There is no value behind the label", found.text());
 	}
 
 	/**
@@ -587,7 +587,7 @@ public class ParserFunctions extends TLScriptFunctions {
 	public static Object require(Object value, @Mandatory String description) {
 		if (value == null || (value instanceof String text && text.isBlank())
 			|| (value instanceof Collection<?> collection && collection.isEmpty())) {
-			throw new ParseBlockException("Not found: " + description);
+			throw ParseBlockException.missing("Not found: " + description);
 		}
 		return value;
 	}
@@ -689,7 +689,7 @@ public class ParserFunctions extends TLScriptFunctions {
 			delimiter = ", ";
 		}
 		message.append("; read as ").append(String.join(", ", tried));
-		throw new ParseBlockException(message.toString());
+		throw ParseBlockException.missing(message.toString());
 	}
 
 	/**
@@ -750,7 +750,7 @@ public class ParserFunctions extends TLScriptFunctions {
 			delimiter = ", ";
 		}
 		message.append("; read as ").append(charset).append(" separated by ").append(String.join(", ", tried));
-		throw new ParseBlockException(message.toString());
+		throw ParseBlockException.missing(message.toString());
 	}
 
 	/**
@@ -973,7 +973,7 @@ public class ParserFunctions extends TLScriptFunctions {
 	public static Object field(@Mandatory Map<?, ?> fields, @Mandatory String label) {
 		Object result = fields.get(label);
 		if (result == null) {
-			throw new ParseBlockException("Field not found: '" + label + "'");
+			throw ParseBlockException.missing("Field not found: '" + label + "'");
 		}
 		return result;
 	}

@@ -108,7 +108,7 @@ public final class ValueParsers {
 	public static BigDecimal decimal(String text) {
 		String value = required(text, "Decimal number");
 		if (!DECIMAL.matcher(value).matches()) {
-			throw new ParseBlockException("Decimal number expected: '" + text + "'");
+			throw new ParseBlockException("Decimal number expected", text);
 		}
 		return new BigDecimal(value.replaceAll("\\s", "").replace(".", "").replace(",", "."));
 	}
@@ -123,7 +123,7 @@ public final class ValueParsers {
 	public static Money money(String text) {
 		Matcher matcher = MONEY.matcher(required(text, "Money"));
 		if (!matcher.matches()) {
-			throw new ParseBlockException("Money (currency and amount) expected: '" + text + "'");
+			throw new ParseBlockException("Money (currency and amount) expected", text);
 		}
 		return new Money(decimal(matcher.group(2)), matcher.group(1));
 	}
@@ -138,7 +138,7 @@ public final class ValueParsers {
 	public static Quantity quantity(String text) {
 		Matcher matcher = QUANTITY.matcher(required(text, "Quantity"));
 		if (!matcher.matches()) {
-			throw new ParseBlockException("Quantity (unit and amount) expected: '" + text + "'");
+			throw new ParseBlockException("Quantity (unit and amount) expected", text);
 		}
 		return new Quantity(decimal(matcher.group(2)), matcher.group(1));
 	}
@@ -155,7 +155,7 @@ public final class ValueParsers {
 	public static Quantity amountUnit(String text) {
 		Matcher matcher = AMOUNT_UNIT.matcher(required(text, "Amount with unit"));
 		if (!matcher.matches()) {
-			throw new ParseBlockException("Amount followed by its unit expected: '" + text + "'");
+			throw new ParseBlockException("Amount followed by its unit expected", text);
 		}
 		return new Quantity(decimal(matcher.group(1)), matcher.group(2));
 	}
@@ -169,13 +169,13 @@ public final class ValueParsers {
 	public static LocalDate date(String text) {
 		Matcher matcher = DATE.matcher(required(text, "Date"));
 		if (!matcher.find()) {
-			throw new ParseBlockException("Date (dd.MM.yyyy) expected: '" + text + "'");
+			throw new ParseBlockException("Date (dd.MM.yyyy) expected", text);
 		}
 		try {
 			return LocalDate.of(Integer.parseInt(matcher.group(3)), Integer.parseInt(matcher.group(2)),
 				Integer.parseInt(matcher.group(1)));
 		} catch (DateTimeException ex) {
-			throw new ParseBlockException("Invalid date: '" + text + "'", ex);
+			throw new ParseBlockException("Invalid date", text, ex);
 		}
 	}
 
@@ -201,7 +201,7 @@ public final class ValueParsers {
 			return date.atTime(Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2)),
 				seconds == null ? 0 : Integer.parseInt(seconds));
 		} catch (DateTimeException ex) {
-			throw new ParseBlockException("Invalid time: '" + text + "'", ex);
+			throw new ParseBlockException("Invalid time", text, ex);
 		}
 	}
 
@@ -219,7 +219,7 @@ public final class ValueParsers {
 		if (!matcher.matches()) {
 			matcher = ISIN_WKN_LABELLED.matcher(value);
 			if (!matcher.matches()) {
-				throw new ParseBlockException("ISIN (WKN) expected: '" + text + "'");
+				throw new ParseBlockException("ISIN (WKN) expected", text);
 			}
 		}
 		return new IsinWkn(matcher.group(1), matcher.group(2));
@@ -317,10 +317,10 @@ public final class ValueParsers {
 		String bank = required(bankCode, "Bank code").replaceAll("\\s", "");
 		String account = required(accountNumber, "Account number").replaceAll("\\s", "");
 		if (!bank.matches("\\d{8}")) {
-			throw new ParseBlockException("Bank code (8 digits) expected: '" + bankCode + "'");
+			throw new ParseBlockException("Bank code (8 digits) expected", bankCode);
 		}
 		if (!account.matches("\\d{1,10}")) {
-			throw new ParseBlockException("Account number (up to 10 digits) expected: '" + accountNumber + "'");
+			throw new ParseBlockException("Account number (up to 10 digits) expected", accountNumber);
 		}
 		String bban = bank + "0".repeat(10 - account.length()) + account;
 		int check = 98 - mod97(digits(bban + "DE00"));
@@ -359,7 +359,7 @@ public final class ValueParsers {
 	public static String iban(String text) {
 		String value = required(text, "IBAN").replaceAll("\\s", "");
 		if (!IBAN.matcher(value).matches()) {
-			throw new ParseBlockException("IBAN expected: '" + text + "'");
+			throw new ParseBlockException("IBAN expected", text);
 		}
 		return value;
 	}
@@ -379,7 +379,7 @@ public final class ValueParsers {
 		BankAmount result = findBankAmount(text);
 		if (result == null) {
 			throw new ParseBlockException(
-				"Amount (number with an optional sign or debit/credit marker and currency) expected: '" + text + "'");
+				"Amount (number with an optional sign or debit/credit marker and currency) expected", text);
 		}
 		return result;
 	}

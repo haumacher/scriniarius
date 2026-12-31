@@ -220,7 +220,7 @@ public final class ParserRequests {
 		TLObject document = request.tContainer();
 		BinaryData file = BankImport.file(document);
 		TLObject active = Parsers.activeOf(document);
-		if (file != null && active == null && Parsers.read(file) != null) {
+		if (file != null && active == null && Parsers.read(document, file) != null) {
 			remove(request);
 			Parsers.queue(document);
 			return null;

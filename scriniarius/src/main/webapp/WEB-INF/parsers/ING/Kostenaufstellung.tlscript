@@ -11,7 +11,7 @@
  * Layout: the depot header on the upper right of each page, the title "Information über die
  * jährlichen Kosten Ihres Direkt-Depots für das Jahr <year>", a letter, the period and the average
  * value of the depot, the totals ("Wertpapierdienstleistungskosten", "Produktkosten gem. Emittent",
- * "Aggregierte Kosten gesamt"), then per security its name, "ISIN <isin> (WKN <wkn>)",
+ * "Aggregierte Kosten gesamt", and "Fremdwährungskosten" if there are any), then per security its name, "ISIN <isin> (WKN <wkn>)",
  * "Wertpapierdienstleistungskosten", "Produktkosten", "Gesamtkosten Gattung". The text of all pages
  * is read line by line; a security is the lines from its ISIN to the next one, across pages.
  *
@@ -59,6 +59,7 @@ doc -> {
 			"name": $start == 0 ? null : $lines[$start - 1],
 			"serviceCosts": $amountOf($block, "Wertpapierdienstleistungskosten"),
 			"receivedFromThirdParties": $amountOf($block, "Davon erhielten wir von Dritten"),
+			"currencyCosts": $amountOf($block, "Fremdwährungskosten"),
 			"productCosts": $amountOf($block, "Produktkosten"),
 			"totalCosts": $amountOf($block, "Gesamtkosten Gattung")
 		}
@@ -70,10 +71,12 @@ doc -> {
 	service = bankRequire($amountOf($head, "Wertpapierdienstleistungskosten"),
 		"the total of the service costs (label 'Wertpapierdienstleistungskosten')");
 	product = $orZero($amountOf($head, "Produktkosten"));
+	// Only of a depot with securities in another currency.
+	currency = $orZero($amountOf($head, "Fremdwährungskosten"));
 	total = bankRequire($amountOf($head, "Aggregierte Kosten gesamt"), "the total costs (label 'Aggregierte Kosten gesamt')");
 	sumOf = name -> $securities.isEmpty() ? 0 : round($securities.map(entry -> $orZero($entry[$name])).sum(), 2);
 	unexplained = $securities.filter(entry -> {
-		difference = round($orZero($entry["serviceCosts"]) + $orZero($entry["productCosts"]) - $orZero($entry["totalCosts"]), 2);
+		difference = round($orZero($entry["serviceCosts"]) + $orZero($entry["currencyCosts"]) + $orZero($entry["productCosts"]) - $orZero($entry["totalCosts"]), 2);
 		$difference > 0.01 || $difference < -0.01
 	});
 
@@ -94,6 +97,7 @@ doc -> {
 			"periodTo": $periodDates.lastElement(),
 			"averageDepotValue": $amountOf($head, "Durchschnittlicher Depotbestand"),
 			"serviceCosts": $service,
+			"currencyCosts": $currency,
 			"productCosts": $product,
 			"totalCosts": $total,
 			"grantsReceived": $amountOf($head, "Zusätzlich erhielten wir Zuwendungen"),
@@ -103,11 +107,11 @@ doc -> {
 		},
 		"checks": [
 			bankCheckNear("service costs + product costs = total costs",
-				"service costs + product costs", round($service + $product, 2), "total costs", $total, 0.01),
+				"service costs + product costs", round($service + $currency + $product, 2), "total costs", $total, 0.01),
 			bankCheck("costs per security add up", $unexplained.isEmpty(),
 				$unexplained.isEmpty()
 					? $securities.size() + " securities"
-					: "service + product costs differ from the total: " + $unexplained.map(entry -> $entry["isin"]).join(", ")),
+					: "the costs differ from the total: " + $unexplained.map(entry -> $entry["isin"]).join(", ")),
 			$securities.isEmpty()
 				? bankCheck("securities = total costs", true, "no costs per security stated")
 				: bankCheckNear("securities = total costs",

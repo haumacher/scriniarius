@@ -201,6 +201,11 @@ public final class ArtificialDepotLetters {
 
 	/** The cost report: 10,00 + 20,00 for two securities, the second one on the second page. */
 	public static byte[] costReport(String total) {
+		return costReport(total, null, "20,00 EUR");
+	}
+
+	/** The cost report with what the exchange of a currency has cost for the second security, <code>null</code> for no such line. */
+	public static byte[] costReport(String total, String currency, String secondTotal) {
 		ArtificialPdf pdf = header(new ArtificialPdf(), "1 von 2");
 		pdf.words(66.6f, 283.2f, "Information über die jährlichen Kosten Ihres Direkt-Depots für das Jahr 2030");
 		amount(pdf, 307f, "Berichtszeitraum", "01.01.2030 - 31.12.2030");
@@ -208,12 +213,18 @@ public final class ArtificialDepotLetters {
 		pdf.words(66.6f, 343f, "Aggregierte Kostenübersicht im Berichtzeitraum");
 		amount(pdf, 355f, "Wertpapierdienstleistungskosten", "12,00 EUR");
 		pdf.words(80f, 367f, "davon erhielten wir von Dritten 11,00 EUR");
-		amount(pdf, 379f, "Produktkosten gem. Emittent", "18,00 EUR");
-		amount(pdf, 391f, "Aggregierte Kosten gesamt", total);
-		amount(pdf, 403f, "Zusätzlich erhielten wir Zuwendungen", "0,00 EUR");
+		if (currency != null) {
+			amount(pdf, 373f, "Fremdwährungskosten - Laufend", currency);
+		}
+		amount(pdf, 385f, "Produktkosten gem. Emittent", "18,00 EUR");
+		amount(pdf, 397f, "Aggregierte Kosten gesamt", total);
+		amount(pdf, 409f, "Zusätzlich erhielten wir Zuwendungen", "0,00 EUR");
 		security(pdf, 440f, "ARTIFICIAL TECH FUND", ISIN + " (WKN TEST01)", "4,00 EUR", "6,00 EUR", "10,00 EUR");
 		header(pdf.newPage(), "2 von 2");
-		security(pdf, 283.2f, "ARTIFICIAL BALANCED FUND", OTHER + " (WKN TEST02)", "8,00 EUR", "12,00 EUR", "20,00 EUR");
+		security(pdf, 283.2f, "ARTIFICIAL BALANCED FUND", OTHER + " (WKN TEST02)", "8,00 EUR", "12,00 EUR", secondTotal);
+		if (currency != null) {
+			amount(pdf, 355.2f, "Fremdwährungskosten - Laufend", currency);
+		}
 		return pdf.toPdf();
 	}
 

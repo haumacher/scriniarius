@@ -36,6 +36,8 @@ interaction context, as every evaluation of TL-Script does.
    read once, for all scripts. Most documents of an archive end here, without a script being run.
 3. **The scripts whose signature matches** are run on the same document, each page being read when a
    script first asks for it. If several fit, none is taken: that is an error of the scripts and is logged.
+   If none fits, one line of the log names the document by its number and what each of these scripts has not
+   found, such as `Field not found: 'Valuta'`. A script that fails while another one fits is not logged.
 
 A result with failed checks is a result: the document is known, but must not be booked.
 

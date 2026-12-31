@@ -159,7 +159,7 @@ public final class PageText {
 	 */
 	public TextRun anchor(String exact) {
 		return findFirst(exact::equals)
-			.orElseThrow(() -> new ParseBlockException("Anchor not found: '" + exact + "'"));
+			.orElseThrow(() -> ParseBlockException.missing("Anchor not found: '" + exact + "'"));
 	}
 
 	/**
@@ -172,7 +172,7 @@ public final class PageText {
 	 */
 	public TextRun anchorAfter(float minY, Predicate<String> pred, String description) {
 		return findFirstAfter(minY, pred).orElseThrow(
-			() -> new ParseBlockException("Anchor not found below y=" + minY + ": " + description));
+			() -> ParseBlockException.missing("Anchor not found below y=" + minY + ": " + description));
 	}
 
 	/**
