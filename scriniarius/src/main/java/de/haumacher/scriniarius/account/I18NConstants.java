@@ -874,28 +874,10 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey3 AMOUNT_DIFFERS__DAY_PAID_EXPECTED;
 
 	/**
-	 * @en The payment seems to be for several contracts, but the amount is not what they expect. How is it to be split?
-	 * @de Die Zahlung ist wohl für mehrere Verträge, aber der Betrag ist nicht der erwartete. Wie verteilt er sich?
+	 * @en The payment fits several contracts, but the amount is not what they expect together. How is it to be split?
+	 * @de Die Zahlung passt zu mehreren Verträgen, aber der Betrag ist nicht der, den sie zusammen erwarten. Wie verteilt er sich?
 	 */
 	public static ResKey ASK_CONTRACTS_DIFFER;
-
-	/**
-	 * @en The amount fits if the payment is also for a contract whose number it does not name.
-	 * @de Der Betrag passt, wenn die Zahlung auch für einen Vertrag ist, dessen Nummer sie nicht nennt.
-	 */
-	public static ResKey ASK_CONTRACT_UNNAMED;
-
-	/**
-	 * @en The amount fits these contracts in several ways. How is it to be split?
-	 * @de Der Betrag passt auf mehrere Arten zu diesen Verträgen. Wie verteilt er sich?
-	 */
-	public static ResKey ASK_CONTRACTS_SEVERAL;
-
-	/**
-	 * @en Several contracts expect this amount. Which one is the payment for?
-	 * @de Mehrere Verträge erwarten diesen Betrag. Für welchen ist die Zahlung?
-	 */
-	public static ResKey ASK_WHICH_CONTRACT;
 
 	/**
 	 * @en This contract expects just this amount.
@@ -916,14 +898,8 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey2 EXPECTED_ON__AMOUNT_DAY;
 
 	/**
-	 * @en {0} due on {1}, not named by the payment
-	 * @de {0} fällig am {1}, in der Zahlung nicht genannt
-	 */
-	public static ResKey2 EXPECTED_UNNAMED__AMOUNT_DAY;
-
-	/**
-	 * @en Due together: {0}. Paid: {1}, which is {2} more. If a contract is missing here, create it, and it counts, too.
-	 * @de Zusammen fällig: {0}. Gezahlt: {1}, also {2} mehr. Fehlt hier ein Vertrag, legen Sie ihn an, dann zählt er mit.
+	 * @en Due together: {0}. Paid: {1}, which is {2} more. If the payment names a contract that is missing here, create it, and it counts, too.
+	 * @de Zusammen fällig: {0}. Gezahlt: {1}, also {2} mehr. Nennt die Zahlung einen Vertrag, der hier fehlt, legen Sie ihn an, dann zählt er mit.
 	 */
 	public static ResKey3 CONTRACTS_MORE__EXPECTED_PAID_OVER;
 
@@ -950,12 +926,6 @@ public class I18NConstants extends I18NConstantsBase {
 	 * @de Automatisch aufgeteilt: {0}, weil diese Verträge zusammen genau diesen Betrag erwarten, wegen {1}
 	 */
 	public static ResKey2 ASSIGNED_SPLIT__ACCOUNTS_REASON;
-
-	/**
-	 * @en Automatically assigned: {0}, since this contract expects just this amount, because of {1}
-	 * @de Automatisch zugeordnet: {0}, weil dieser Vertrag genau diesen Betrag erwartet, wegen {1}
-	 */
-	public static ResKey2 ASSIGNED_AS_EXPECTED__ACCOUNT_REASON;
 
 	/**
 	 * @en The name of the partner is so short that the contract needs its number: many payees have such a word.

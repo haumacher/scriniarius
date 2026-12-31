@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	A contract the open payment may be for, with what it expects and when. The "asked" channel has the answer of
+	A contract the open payment is for, with what it expects and when. The "asked" channel has the answer of
 	scriniariusPaymentContracts.
 -->
 <view>

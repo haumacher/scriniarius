@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.top_logic.knowledge.objects.KnowledgeItem.State;
@@ -28,10 +27,10 @@ import de.haumacher.scriniarius.account.ContractMatching.Contract;
 import de.haumacher.scriniarius.account.ContractMatching.Decision;
 
 /**
- * Finds the contracts payments of an area are for by what is due ({@link ContractMatching}).
+ * Compares payments of an area that are for several contracts with what these expect ({@link ContractMatching}).
  *
  * <p>
- * The cost: only contracts of the partners of the payments are looked at. What is booked on them is read at once for all
+ * The cost: only the contracts the payments are for are looked at. What is booked on them is read at once for all
  * payments that are announced ({@link #announce}), from some time before the earliest of these payments on. Within a transaction,
  * the references to the accounts of these contracts are read, too, without the payments.
  * </p>
@@ -59,8 +58,13 @@ final class PaymentContracts {
 	void announce(TLObject payment, PaymentMarks.Match match) {
 		LocalDate day = Days.of(payment.tValueByName(Payments.DATE));
 		if (day != null) {
-			match.contracts().forEach(contract -> _announced.merge(contract.dossier(), day, PaymentContracts::earlier));
+			several(match).forEach(dossier -> _announced.merge(dossier, day, PaymentContracts::earlier));
 		}
+	}
+
+	/** The contracts a payment may have to be split over. */
+	private static Collection<TLObject> several(PaymentMarks.Match match) {
+		return match.contracts().size() > 1 ? match.contracts().keySet() : List.of();
 	}
 
 	private static LocalDate earlier(LocalDate a, LocalDate b) {
@@ -68,22 +72,21 @@ final class PaymentContracts {
 	}
 
 	/**
-	 * What the contracts of its partner say about the payment.
+	 * What the contracts the payment is for say about it. Nothing if it is for one only.
 	 *
 	 * @param cents
 	 *        What is to be assigned, negative for money that came in.
 	 */
 	Decision<TLObject> decide(TLObject payment, PaymentMarks.Match match, long cents) {
 		LocalDate day = Days.of(payment.tValueByName(Payments.DATE));
-		if (match.contracts().isEmpty() || day == null || cents <= 0) {
-			return new Decision<>(ContractMatching.Kind.NONE, List.of());
+		if (several(match).isEmpty() || day == null || cents <= 0) {
+			return new Decision<>(false, List.of());
 		}
 		announce(payment, match);
-		load(match.contracts().stream().map(PaymentMarks.Contracted::dossier).toList());
-		return ContractMatching.decide(day, cents, match.contracts().stream()
-			.sorted(Comparator.comparing(contract -> String.valueOf(contract.dossier().tValueByName("name"))))
-			.map(contract -> new Contract<>(contract.dossier(), contract.isNamed(), ExpectedPayments.expected(plan(contract.dossier()),
-				booked(contract.dossier(), payment), day)))
+		load(several(match));
+		return ContractMatching.decide(day, cents, several(match).stream()
+			.sorted(Comparator.comparing(dossier -> String.valueOf(dossier.tValueByName("name"))))
+			.map(dossier -> new Contract<>(dossier, ExpectedPayments.expected(plan(dossier), booked(dossier, payment), day)))
 			.toList());
 	}
 
@@ -109,7 +112,7 @@ final class PaymentContracts {
 	}
 
 	/** Reads the payments of these dossiers, and with them those of all others that are announced. */
-	private void load(List<TLObject> dossiers) {
+	private void load(Collection<TLObject> dossiers) {
 		if (dossiers.stream().allMatch(this::isLoaded)) {
 			return;
 		}
@@ -140,22 +143,6 @@ final class PaymentContracts {
 	private boolean isLoaded(TLObject dossier) {
 		Booked booked = _booked.get(dossier);
 		return booked != null && !booked.from().isAfter(_announced.get(dossier));
-	}
-
-	/**
-	 * What a reader is told as the reason: the partner, and the numbers that are named. Which of the contracts it was if none is
-	 * named, follows from the amount.
-	 */
-	static String reason(Decision<TLObject> decision) {
-		List<String> parts = new ArrayList<>();
-		TLObject partner = decision.contracts().stream().map(contract -> Contracts.partner(Contracts.contract(contract.object()))).filter(Objects::nonNull)
-			.findFirst().orElse(null);
-		if (partner != null) {
-			parts.add(String.valueOf(partner.tValueByName("name")));
-		}
-		decision.contracts().stream().filter(Contract::isNamed)
-			.map(contract -> (String) Contracts.contract(contract.object()).tValueByName(Contracts.NUMBER)).forEach(parts::add);
-		return parts.stream().collect(Collectors.joining(", "));
 	}
 
 }

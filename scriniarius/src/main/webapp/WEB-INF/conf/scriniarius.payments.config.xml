@@ -734,7 +734,7 @@
   whole = if($total < 0, -$total, $total);
   assigned = $payment.get(`scriniarius:Payment#postings`).filter(p -> $p.get(`scriniarius:Posting#assigned`));
   asked = if($assigned.isEmpty(), scriniariusPaymentContracts($payment), null);
-  contracts = if($asked == null || !$asked['choices'].isEmpty(), [], $asked['contracts']);
+  contracts = if($asked == null, [], $asked['contracts']);
   if(!$contracts.isEmpty(), $contracts.map(c -> { "id": $contracts.elementIndex($c) + 1, "dossier": $c['dossier'], "amount": $c['amount'] }),
   if($assigned.isEmpty(), [{ "id": 1, "dossier": null, "amount": $whole }],
     $assigned.map(p -> {

@@ -32,11 +32,11 @@ It is known which [invoice](doc:accounts#the-invoice) the payment is for, but no
 
 ## Payment for several contracts
 
-The payment seems to be for several [contracts](doc:contracts#one-debit-for-several-contracts), but the amount is not what they expect together. At the
+The payment fits several [contracts](doc:contracts#one-debit-for-several-contracts), but the amount is not what they expect together. At the
 payment, you see what is due for each of them, and by how much the amount differs. Press *Split over these contracts*. The amounts are filled in,
 and you change what is different this time.
 
-If several contracts expect the same amount and the payment names none, press the right one.
+If it is for one of them only, press *Assign to an account*.
 
 ## Amount differs from the contract
 

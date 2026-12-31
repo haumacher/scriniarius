@@ -109,7 +109,7 @@
 			inputs="payment"
 			observed-types="scriniarius:Posting, scriniarius:Payment"
 		/>
-		<!-- The contracts it may be for. -->
+		<!-- The contracts it is to be split over. -->
 		<derived-channel name="contracts"
 			expr="if($payment == null or $place != null, null, scriniariusPaymentContracts($payment))"
 			inputs="payment, place"
@@ -125,10 +125,6 @@
 		/>
 		<derived-channel name="contractDossiers"
 			expr="if($contracts == null, [], $contracts['contracts'].map(e -> $e['dossier']))"
-			inputs="contracts"
-		/>
-		<derived-channel name="contractChoices"
-			expr="if($contracts == null, [], $contracts['choices'])"
 			inputs="contracts"
 		/>
 		<!-- A payment that is split in part is completed by the dialogs. -->
@@ -427,60 +423,32 @@
 					>
 						<text input="contractSum"/>
 					</visible-if>
-					<object-list
-						element-channel="choice"
-						gap="compact"
-						inputs="contractChoices"
-						items="$contractChoices"
-					>
-						<item>
-							<view-ref view="scriniarius/payment-choice.view.xml">
-								<bind
-									channel="payment"
-									to="payment"
-								/>
-								<bind
-									channel="dossier"
-									to="choice"
-								/>
-								<bind
-									channel="editing"
-									to="editing"
-								/>
-							</view-ref>
-						</item>
-					</object-list>
-					<visible-if
-						expr="$contractChoices.isEmpty()"
-						input="contractChoices"
-					>
-						<stack direction="row">
-							<button>
-								<action class="com.top_logic.layout.view.command.GenericViewCommand"
-									image="css:bi bi-signpost-split"
-									inputs="payment, editing"
+					<stack direction="row">
+						<button>
+							<action class="com.top_logic.layout.view.command.GenericViewCommand"
+								image="css:bi bi-signpost-split"
+								inputs="payment, editing"
+							>
+								<label>
+									<en>Split over these contracts</en>
+									<de>Auf diese Verträge aufteilen</de>
+								</label>
+								<executability>
+									<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
+									<disabled-if expr="if($payment == null or canWrite($payment), null, #('You may not change the payment.'@en, 'Sie dürfen die Zahlung nicht ändern.'@de))"/>
+								</executability>
+								<open-dialog
+									close-on-backdrop="false"
+									dialog-view="scriniarius/split-payment.view.xml"
 								>
-									<label>
-										<en>Split over these contracts</en>
-										<de>Auf diese Verträge aufteilen</de>
-									</label>
-									<executability>
-										<disabled-if expr="if($editing == true, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null)"/>
-										<disabled-if expr="if($payment == null or canWrite($payment), null, #('You may not change the payment.'@en, 'Sie dürfen die Zahlung nicht ändern.'@de))"/>
-									</executability>
-									<open-dialog
-										close-on-backdrop="false"
-										dialog-view="scriniarius/split-payment.view.xml"
-									>
-										<bind
-											channel="payment"
-											to="payment"
-										/>
-									</open-dialog>
-								</action>
-							</button>
-						</stack>
-					</visible-if>
+									<bind
+										channel="payment"
+										to="payment"
+									/>
+								</open-dialog>
+							</action>
+						</button>
+					</stack>
 				</stack>
 			</inset>
 		</visible-if>

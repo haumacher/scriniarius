@@ -51,7 +51,7 @@ final class PaymentQuestions {
 		return result;
 	}
 
-	/** The contracts the open payment may be for, <code>null</code> if nothing is asked about them. */
+	/** The contracts the open payment is to be split over, <code>null</code> if nothing is asked about them. */
 	static Decision<TLObject> ofContracts(TLObject payment) {
 		return of((TLObject) payment.tValueByName(Payments.AREA)).get(payment);
 	}

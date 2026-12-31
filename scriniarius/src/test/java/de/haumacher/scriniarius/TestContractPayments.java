@@ -112,29 +112,29 @@ public class TestContractPayments extends BasicTestCase {
 		assertPayments("10.01. 185: open");
 		assertOpen("payment For several contracts, 25.00 EUR more than due · " + ALL);
 		assertAsked("""
-			The payment seems to be for several contracts, but the amount is not what they expect. How is it to be split?
+			The payment fits several contracts, but the amount is not what they expect together. How is it to be split?
 			Home 100.00 EUR due on Jan 10, 2031
 			Teeth 60.00 EUR due on Jan 10, 2031
-			Due together: 160.00 EUR. Paid: 185.00 EUR, which is 25.00 EUR more. If a contract is missing here, create it, and it counts, too.
+			Due together: 160.00 EUR. Paid: 185.00 EUR, which is 25.00 EUR more. If the payment names a contract that is missing here, create it, and it counts, too.
 			160 25""", "10.01.");
 		contract("Liability", "PH 118", "25", "10.01.2031", "yearly");
 		assertPayments("10.01. 185: Home 100, Liability 25, Teeth 60 (Musterschutz Versicherung AG, WG 204, PH 118, ZZ 333)");
 		assertOpen("");
 	}
 
-	/** A contract the cut purpose does not name would make the amount fit: a person decides, with all of them filled in. */
+	/** The purpose is cut and does not name all contracts: a person decides, starting with those that are named. */
 	public void testCutPurpose() {
 		insurance();
 		january(insurance("10.01.", BOTH, "185"));
 		assertPayments("10.01. 185: open");
 		assertAsked("""
-			The amount fits if the payment is also for a contract whose number it does not name.
+			The payment fits several contracts, but the amount is not what they expect together. How is it to be split?
 			Home 100.00 EUR due on Jan 10, 2031
 			Teeth 60.00 EUR due on Jan 10, 2031
-			Liability 25.00 EUR due on Jan 10, 2031, not named by the payment
-			185 0""", "10.01.");
-		assertEquals("[1 Home 100, 2 Teeth 60, 3 Liability 25]", rows("10.01."));
-		change(_anna, "p -> scriniariusSplitApply($p, scriniariusSplitRows($p))", onDay("10.01."));
+			Due together: 160.00 EUR. Paid: 185.00 EUR, which is 25.00 EUR more. If the payment names a contract that is missing here, create it, and it counts, too.
+			160 25""", "10.01.");
+		assertEquals("[1 Home 100, 2 Teeth 60]", rows("10.01."));
+		split("10.01.", Map.of("Home", 100, "Liability", 25, "Teeth", 60));
 		assertPayments("10.01. 185: Home 100, Liability 25, Teeth 60");
 		assertOpen("");
 	}
@@ -164,49 +164,80 @@ public class TestContractPayments extends BasicTestCase {
 		assertNull(eval(_anna, "p -> scriniariusPaymentContracts($p)", onDay("10.02.")));
 	}
 
-	/** Without a number: all that are due, or the only one with this amount. */
+	/** Without a number, the amount says nothing, also if it is just what one of the contracts or all of them expect. */
 	public void testNoNumber() {
 		insurance();
 		january(insurance("10.01.", "Beiträge Januar", "185"));
-		february(insurance("10.02.", "Beitrag", "100"), insurance("11.02.", "Beitrag", "60"), insurance("12.02.", "Beitrag", "19.90"));
+		february(insurance("10.02.", "Beitrag", "100"));
 		assertPayments("""
-			10.01. 185: Home 100, Liability 25, Teeth 60 (Musterschutz Versicherung AG)
-			10.02. 100: Home 100 (Musterschutz Versicherung AG)
-			11.02. 60: Teeth 60 (Musterschutz Versicherung AG)
-			12.02. 19,9: open""");
-		assertEquals("Automatically assigned: Home, since this contract expects just this amount, because of Musterschutz Versicherung AG", because("10.02."));
-		assertOpen("payment Beitrag");
+			10.01. 185: open
+			10.02. 100: open""");
+		assertOpen("payment Beitrag\npayment Beiträge Januar");
+		assertNull(eval(_anna, "p -> scriniariusPaymentContracts($p)", onDay("10.01.")));
+		assertEquals("[1 null 185]", rows("10.01."));
+	}
+
+	/** Contracts without numbers: each payment to the partner fits all of them, so only the sum is split. */
+	public void testContractsWithoutNumbers() {
+		contract("Home", null, "100", "10.01.2031", "monthly");
+		contract("Teeth", null, "60", "10.01.2031", "monthly");
+		january(insurance("10.01.", "Beiträge", "160"));
+		february(insurance("10.02.", "Beitrag", "100"));
+		assertPayments("""
+			10.01. 160: Home 100, Teeth 60 (Musterschutz Versicherung AG)
+			10.02. 100: open""");
+		assertOpen("payment For several contracts, 60.00 EUR less than due · Beitrag");
+		change(_anna, "p -> d -> scriniariusMovePayments([$p], $d, null)", onDay("10.02."), dossier("Home"));
+		assertOpen("");
+	}
+
+	/** A debit without a number is remembered by its mandate: the next one follows, and one that names another contract does not. */
+	public void testMandate() {
+		insurance();
+		january(insurance("10.01.", "Beitrag SEPA M-1", "100"));
+		assertPayments("10.01. 100: open");
+		change(_anna, "d -> scriniariusLearnMandate($d, 'M-1', null, null)", dossier("Home"));
+		assertEquals("10.01. 100: Home 100 (Mandats-ID M-1)", payments());
+		february(insurance("10.02.", "Beitrag SEPA M-1", "104"), insurance("11.02.", "Vertrag ZZ 333 SEPA M-1", "60"));
+		assertPayments("""
+			10.01. 100: Home 100 (Mandats-ID M-1)
+			10.02. 104: Home 104 (Mandats-ID M-1)
+			11.02. 60: Teeth 60 (Musterschutz Versicherung AG, ZZ 333)""");
+		assertOpen("contractDiffers 104.00 EUR instead of 100.00 EUR");
+	}
+
+	/** A contract is filed below another one: a debit that names both is split all the same. */
+	public void testContractBelowContract() {
+		contract("Home", "WG 204", "100", "10.01.2031", "monthly");
+		contract("Teeth", "ZZ 333", "60", "10.01.2031", "monthly");
+		change(_anna, "d -> p -> $d.set(`scriniarius:Dossier#parent`, $p)", dossier("Teeth"), dossier("Home"));
+		january(insurance("10.01.", BOTH, "160"));
+		february(insurance("10.02.", "Vertrag WG 204", "100"));
+		assertPayments("""
+			10.01. 160: Home 100, Teeth 60 (Musterschutz Versicherung AG, WG 204, ZZ 333)
+			10.02. 100: Home 100 (Musterschutz Versicherung AG, WG 204)""");
+		assertOpen("");
 	}
 
 	/** Two contracts with the same amount: only the number tells them apart. */
 	public void testSameAmount() {
 		contract("First", "K 1", "50", "10.01.2031", "monthly");
 		contract("Second", "K 12", "50", "10.01.2031", "monthly");
-		january(insurance("10.01.", "Vertrag K 12", "50"));
-		// The other one is what is left.
-		assertPayments("10.01. 50: Second 50 (Musterschutz Versicherung AG, K 12)");
-		february(insurance("10.02.", "Beitrag", "50"));
-		assertOpen("payment First or Second? · Beitrag");
-		assertAsked("""
-			Several contracts expect this amount. Which one is the payment for?
-			First 50.00 EUR due on Feb 10, 2031
-			Second 50.00 EUR due on Feb 10, 2031
-			null
-			100 -50""", "10.02.");
-		assertEquals("[First, Second]", String.valueOf(eval(_anna, "p -> scriniariusPaymentContracts($p)['choices'].map(d -> $d.get(`scriniarius:Dossier#name`))", onDay("10.02."))));
-		assertEquals("[1 null 50]", rows("10.02."));
-		march(insurance("10.03.", "Beiträge", "100"));
-		assertEquals("10.03. 100: First 50, Second 50 (Musterschutz Versicherung AG)", payments().split("\n")[2]);
+		january(insurance("10.01.", "Vertrag K 12", "50"), insurance("11.01.", "Beitrag", "50"));
+		assertPayments("""
+			10.01. 50: Second 50 (Musterschutz Versicherung AG, K 12)
+			11.01. 50: open""");
+		assertOpen("payment Beitrag");
 	}
 
-	/** In whatever order the lines of a statement come, one that names its contract is assigned first. */
-	public void testNamedFirst() {
+	/** In whatever order the lines of a statement come, one that is for a single contract is assigned first: the others know what is still due. */
+	public void testSingleFirst() {
 		contract("First", "K 1", "50", "10.01.2031", "monthly");
-		contract("Second", "K 12", "50", "10.01.2031", "monthly");
-		january(insurance("10.01.", "Beitrag", "50"), insurance("11.01.", "Vertrag K 12", "50"));
+		contract("Second", "K 12", "30", "10.01.2031", "monthly");
+		january(insurance("10.01.", "Verträge K 1, K 12", "30"), insurance("11.01.", "Vertrag K 1", "50"));
 		assertPayments("""
-			10.01. 50: First 50 (Musterschutz Versicherung AG)
-			11.01. 50: Second 50 (Musterschutz Versicherung AG, K 12)""");
+			10.01. 30: Second 30 (Musterschutz Versicherung AG, K 12)
+			11.01. 50: First 50 (Musterschutz Versicherung AG, K 1)""");
 	}
 
 	/** Due on the first, and debited on the 28th before. */
@@ -358,17 +389,17 @@ public class TestContractPayments extends BasicTestCase {
 
 	// Invoices
 
-	/** A payment to the partner that is not what the contract expects stays open, also if there is a bill somewhere else. */
+	/** A payment to the partner that does not name the contract stays open, also if there is a bill somewhere else. */
 	public void testInvoices() {
 		contract("Home", "WG 204", "95", "05.01.2031", "monthly");
 		invoice("Damage", 80, "Repairs");
-		january(insurance("06.01.", "Beitrag", "95"), insurance("20.01.", "Schaden RE-2031-0117", "80"));
+		january(insurance("06.01.", "Beitrag WG 204", "95"), insurance("20.01.", "Schaden RE-2031-0117", "80"));
 		assertPayments("""
-			06.01. 95: Home 95 (Musterschutz Versicherung AG)
+			06.01. 95: Home 95 (Musterschutz Versicherung AG, WG 204)
 			20.01. 80: open""");
 		change(_anna, "p -> d -> scriniariusMovePayments([$p], $d, null)", onDay("20.01."), dossier("Repairs"));
 		assertPayments("""
-			06.01. 95: Home 95 (Musterschutz Versicherung AG)
+			06.01. 95: Home 95 (Musterschutz Versicherung AG, WG 204)
 			20.01. 80: Repairs 80 for Damage""");
 		assertOpen("");
 	}
@@ -503,7 +534,7 @@ public class TestContractPayments extends BasicTestCase {
 		assertEquals(expected, english(_anna, """
 			p -> { a = scriniariusPaymentContracts($p);
 			  concat([toString($a['message'])], $a['contracts'].map(c -> $c['dossier'].get(`scriniarius:Dossier#name`) + ' ' + toString($c['text'])),
-			    if($a['summary'] == null && $a['choices'].isEmpty(), [], [if($a['summary'] == null, 'null', toString($a['summary']))]),
+			    if($a['summary'] == null, [], [toString($a['summary'])]),
 			    [numberFormat('0.##').format($a['expected']) + ' ' + numberFormat('0.##').format($a['difference'])]).join('\\n'); }""", onDay(day)));
 	}
 
