@@ -4,6 +4,7 @@
 package de.haumacher.scriniarius.account;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
@@ -17,6 +18,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.top_logic.element.meta.MetaElementUtil;
@@ -35,19 +37,18 @@ import de.haumacher.scriniarius.account.ContractMatching.Decision;
  *
  * <p>
  * First the dossier: the marks say where a payment belongs ({@link PaymentMarks}), among which are the numbers and partners of
- * the contracts, and between several contracts of a partner what they expect around its day ({@link PaymentContracts}). Then
- * the invoice, which is looked for in this dossier only ({@link PaymentInvoices}).
+ * the contracts. Then the invoice, which is looked for in this dossier only ({@link PaymentInvoices}). The amount never says
+ * where a payment belongs, only how it is split over the contracts it is for ({@link PaymentContracts}).
  * </p>
  *
  * <table>
  * <caption>Where a payment belongs, the first line that holds</caption>
  * <tr><td>the bank states another account of the area</td><td>a transfer to it</td></tr>
- * <tr><td>the amount is exactly what one or several contracts of the partner expect</td><td>on their accounts, split if there are
- * several</td></tr>
- * <tr><td>several contracts of the partner may be meant, and the amount is not what they expect</td><td>a person splits it. If the
- * mark of a dossier fits that is no contract of the partner, it goes there</td></tr>
- * <tr><td>the marks fit exactly one dossier, also with a contract that is named alone</td><td>on its account. If the contract expects
- * another amount, that is a question of its own ({@link ContractPayments#differing})</td></tr>
+ * <tr><td>the marks fit exactly one dossier, or the number of exactly one contract is named</td><td>on its account. If a contract
+ * expects another amount, that is a question of its own ({@link ContractPayments#differing})</td></tr>
+ * <tr><td>the marks fit several contracts, and the amount is exactly what they expect together around its day</td><td>it is split
+ * over them</td></tr>
+ * <tr><td>the marks fit several contracts, and the amount is another one</td><td>a person splits it</td></tr>
  * <tr><td>the marks fit several dossiers</td><td>a person chooses, on the page of the payment</td></tr>
  * </table>
  *
@@ -70,8 +71,8 @@ import de.haumacher.scriniarius.account.ContractMatching.Decision;
  * <p>
  * The cost: the marks of an area are read once for a commit. A new payment is compared with all of them, and after a change
  * of a mark every open payment of the area, never an assigned one. A changed invoice is compared with the payments on the
- * accounts of its dossiers that have none. What is booked on contracts is read once for a commit, and only on those of the
- * partners of open payments, see {@link PaymentContracts}.
+ * accounts of its dossiers that have none. What is booked on contracts is read once for a commit, and only on those an open
+ * payment is to be split over, see {@link PaymentContracts}.
  * </p>
  */
 final class AutomaticAssignment {
@@ -105,8 +106,8 @@ final class AutomaticAssignment {
 
 	private PaymentContracts _contracts = new PaymentContracts();
 
-	/** Whether the payments that name one of several contracts were assigned already. */
-	private boolean _namedAssigned;
+	/** Whether the payments that are for one contract only were assigned already. */
+	private boolean _singleAssigned;
 
 	/** The contracts of the partners whose payments were looked at already. */
 	private final Map<TLObject, List<TLObject>> _ofPartner = new HashMap<>();
@@ -185,7 +186,7 @@ final class AutomaticAssignment {
 		_invoices = new PaymentInvoices();
 		_matches.clear();
 		_contracts = new PaymentContracts();
-		_namedAssigned = false;
+		_singleAssigned = false;
 	}
 
 	/** Reads what is booked on the contracts of the partner, if there are several. */
@@ -206,7 +207,9 @@ final class AutomaticAssignment {
 		Map<TLObject, Decision<TLObject>> decisions = new LinkedHashMap<>();
 		booked.forEach((payment, dossier) -> decisions.put(payment, _contracts.decide(payment, match(payment), Cents.sum(Payments.assigned(payment)))));
 		decisions.forEach((payment, decision) -> {
-			if (decision.isQuestion() || decision.fits() && !parts(decision).keySet().equals(Set.of(booked.get(payment)))) {
+			TLObject dossier = booked.get(payment);
+			boolean isOfOther = match(payment).contracts().size() == 1 && !match(payment).contracts().contains(dossier);
+			if (isOfOther || decision.isQuestion() || decision.fits() && !parts(decision).keySet().equals(Set.of(dossier))) {
 				release(payment);
 			}
 		});
@@ -254,28 +257,21 @@ final class AutomaticAssignment {
 
 	private void assign(TLObject payment) {
 		PaymentMarks.Match match = match(payment);
-		Map<TLObject, Long> parts = null;
-		String because = null;
-		if (!match.isTransfer()) {
-			boolean isOfSeveral = match.contracts().size() > 1;
-			if (isOfSeveral && named(match).size() != 1) {
-				assignNamed();
-			}
+		Map<TLObject, Long> parts;
+		String because;
+		if (match.contracts().size() > 1) {
+			assignSingle();
 			if (!payment.tValid() || !isWaiting(payment)) {
 				return;
 			}
-			// If the only contract is named, its mark says enough.
-			boolean isExpected = isOfSeveral || !match.contracts().isEmpty() && named(match).isEmpty();
-			Decision<TLObject> decision = isExpected ? decide(payment, match) : null;
-			if (decision != null && decision.fits()) {
-				parts = parts(decision);
-				because = PaymentContracts.reason(decision);
-			} else if (decision != null && decision.isQuestion() && !isElsewhere(match)) {
+			Decision<TLObject> decision = decide(payment, match);
+			if (!decision.fits()) {
 				return;
 			}
-		}
-		if (parts == null) {
-			TLObject dossier = dossier(match);
+			parts = parts(decision);
+			because = reason(match, parts.keySet());
+		} else {
+			TLObject dossier = match.dossier();
 			if (dossier == null) {
 				return;
 			}
@@ -301,27 +297,6 @@ final class AutomaticAssignment {
 		return _matches.computeIfAbsent(payment, _marks::match);
 	}
 
-	/** The contracts whose number the payment names. */
-	private static List<TLObject> named(PaymentMarks.Match match) {
-		return match.contracts().stream().filter(PaymentMarks.Contracted::isNamed).map(PaymentMarks.Contracted::dossier).toList();
-	}
-
-	/** The only dossier the marks fit. The contract that is named goes before others of the partner that have no number. */
-	private static TLObject dossier(PaymentMarks.Match match) {
-		List<TLObject> named = named(match);
-		return named.size() == 1 && match.dossiers().containsKey(named.get(0)) && ofContracts(match).containsAll(match.dossiers().keySet()) ? named.get(0)
-			: match.dossier();
-	}
-
-	private static List<TLObject> ofContracts(PaymentMarks.Match match) {
-		return match.contracts().stream().map(PaymentMarks.Contracted::dossier).toList();
-	}
-
-	/** Whether the marks say that the payment belongs to a dossier that is no contract of the partner. */
-	private static boolean isElsewhere(PaymentMarks.Match match) {
-		return match.dossier() != null && !ofContracts(match).contains(match.dossier());
-	}
-
 	private Decision<TLObject> decide(TLObject payment, PaymentMarks.Match match) {
 		// What is booked is read for all open payments at once.
 		waiting().forEach(other -> _contracts.announce(other, match(other)));
@@ -334,15 +309,20 @@ final class AutomaticAssignment {
 		return result;
 	}
 
+	/** What a reader is told as the reason, the name of a common partner only once. */
+	private static String reason(PaymentMarks.Match match, Collection<TLObject> dossiers) {
+		return dossiers.stream().flatMap(dossier -> Stream.of(match.dossiers().get(dossier).split(", "))).distinct().collect(Collectors.joining(", "));
+	}
+
 	/**
-	 * Assigns the payments first that name one of several contracts of their partner: then it is known what these contracts still
-	 * expect, in whatever order the payments have come.
+	 * Assigns the payments first that are for one contract only: then it is known what the contracts still expect, in whatever
+	 * order the payments have come.
 	 */
-	private void assignNamed() {
-		if (!_namedAssigned) {
-			_namedAssigned = true;
+	private void assignSingle() {
+		if (!_singleAssigned) {
+			_singleAssigned = true;
 			for (TLObject payment : waiting()) {
-				if (payment.tValid() && match(payment).contracts().size() > 1 && named(match(payment)).size() == 1 && isUndecided(payment)) {
+				if (payment.tValid() && match(payment).contracts().size() == 1 && isUndecided(payment)) {
 					assign(payment);
 				}
 			}
@@ -406,7 +386,7 @@ final class AutomaticAssignment {
 	 * The open payments of an area that may be for several contracts, with these: a person is asked how they are split.
 	 *
 	 * <p>
-	 * One whose decision is {@link ContractMatching.Kind#FITS} was there before the application compared payments with contracts.
+	 * One whose amount fits was there before the application compared payments with contracts.
 	 * </p>
 	 */
 	static Map<TLObject, Decision<TLObject>> questions(TLObject area) {
@@ -418,7 +398,7 @@ final class AutomaticAssignment {
 		Map<TLObject, Decision<TLObject>> result = new LinkedHashMap<>();
 		matches.forEach((payment, match) -> {
 			Decision<TLObject> decision = expected.decide(payment, match, Payments.open(payment));
-			if (decision.fits() || decision.isQuestion() && !isElsewhere(match)) {
+			if (!decision.contracts().isEmpty()) {
 				result.put(payment, decision);
 			}
 		});

@@ -1,5 +1,5 @@
 ---
-description: Contracts - what is to be paid again and again, which payments are expected and which did not come, creating a contract from a letter or a payment, a debit for several contracts, another amount than usual, a new amount in a letter, the annual bill and the advance payments, loans with remaining debt and interest, ending a contract.
+description: Contracts - what is to be paid again and again, which payments are expected and which did not come, creating a contract from a letter or a payment, a debit for several contracts, a payment without the number of the contract, another amount than usual, a new amount in a letter, the annual bill and the advance payments, loans with remaining debt and interest, ending a contract.
 order: 47
 ---
 
@@ -51,14 +51,19 @@ The next payment of each contract is among the [dates](doc:dates), too.
 
 ## One debit for several contracts
 
-An insurance company often debits several contracts at once. If the amount is exactly what the contracts named in the purpose expect around that
-day, the payment is split over them by itself. If it names no number, all contracts of the partner that are due count, or the only one that
-expects just this amount. A yearly contract counts only when its day is near.
+An insurance company often debits several contracts at once. If the purpose names their numbers, and the amount is exactly what they expect together
+around that day, the payment is split over them by itself. A yearly contract counts only when its day is near.
 
 If the amount does not fit, the payment is among the [open items](doc:open-items#payment-for-several-contracts). It also waits there if you have
-entered only some of the contracts. Create the missing one, and the payment is split by itself. If there is only one contract of this partner so
+entered only some of the contracts. Create the missing one, and the payment is split by itself. If it names only one contract that is here so
 far, the whole payment is booked there, and you are asked about the [other amount](doc:open-items#amount-differs-from-the-contract). Create the
 missing contract in this case, too.
+
+## If the number of the contract is missing
+
+Which contract a payment belongs to is said only by its [marks](doc:dossiers#marks), never by the amount. A payment that does not name the number
+stays open. Assign it to the contract and choose [*Yes, always*](doc:accounts#assigning-payments-by-themselves): a debit is known by its mandate from then on. If it is for
+several contracts, split it.
 
 ## Another amount than usual
 

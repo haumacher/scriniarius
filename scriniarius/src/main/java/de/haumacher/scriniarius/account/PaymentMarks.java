@@ -101,16 +101,6 @@ final class PaymentMarks {
 	}
 
 	/**
-	 * A contract of the partner a payment is to.
-	 *
-	 * @param isNamed
-	 *        Whether the payment names its number.
-	 */
-	record Contracted(TLObject dossier, boolean isNamed) {
-		// Pure value.
-	}
-
-	/**
 	 * What is compared with the marks.
 	 *
 	 * @param isRefund
@@ -150,13 +140,16 @@ final class PaymentMarks {
 	 * @param isTransfer
 	 *        Whether the bank states another account of the area as the other side.
 	 * @param contracts
-	 *        All contracts of the partner the payment is to that have not ended, also those whose number it does not name.
+	 *        The contracts it is for, if all dossiers it fits are contracts: those whose number it names, or all if it names none.
 	 */
-	record Match(Map<TLObject, String> dossiers, List<TLObject> further, boolean isTransfer, List<Contracted> contracts) {
+	record Match(Map<TLObject, String> dossiers, List<TLObject> further, boolean isTransfer, List<TLObject> contracts) {
 
-		/** The only dossier with an account that fits, <code>null</code> if there is none or if there are several. */
+		/**
+		 * The only dossier with an account that fits, <code>null</code> if there is none or if there are several. A contract whose
+		 * number is named goes before others.
+		 */
 		TLObject dossier() {
-			return dossiers.size() == 1 ? dossiers.keySet().iterator().next() : null;
+			return contracts.size() == 1 ? contracts.get(0) : dossiers.size() == 1 ? dossiers.keySet().iterator().next() : null;
 		}
 
 	}
@@ -297,19 +290,16 @@ final class PaymentMarks {
 			.map(Dossier::object).filter(dossier -> !aboveBooked.contains(dossier)).toList();
 		Map<TLObject, String> dossiers = new LinkedHashMap<>();
 		booked.forEach(dossier -> dossiers.put(dossier.object(), fitting.get(dossier.object()).text()));
-		return new Match(dossiers, further, false, _dossiers.values().stream().filter(dossier -> dossier.contract() != null && isOfPartner(facts, dossier.contract()))
-			.filter(isBookable).filter(isBelowFitting)
-			.map(dossier -> new Contracted(dossier.object(), dossier.contract().number() != null && facts.names(dossier.contract()))).toList());
+		return new Match(dossiers, further, false, contracts(booked, facts));
 	}
 
-	/**
-	 * Whether the payment is to the partner of the contract. If the name of the partner is short, as "O2", it is not enough: many
-	 * payees have such a word. Then the number has to be named, too.
-	 */
-	private static boolean isOfPartner(Facts facts, Mark contract) {
-		boolean isNamed = contract.number() != null && facts.names(contract);
-		return facts.isInTime(contract) && (contract.correspondent() == null ? isNamed
-			: contract.correspondent().stream().filter(name -> isNamed || !PayeeNames.isShort(name)).anyMatch(facts::isTo));
+	/** Those the payment is for, none if it fits another dossier, too. */
+	private static List<TLObject> contracts(List<Dossier> booked, Facts facts) {
+		if (booked.stream().anyMatch(dossier -> dossier.contract() == null)) {
+			return List.of();
+		}
+		List<Dossier> named = booked.stream().filter(dossier -> dossier.contract().number() != null && facts.names(dossier.contract())).toList();
+		return (named.isEmpty() ? booked : named).stream().map(Dossier::object).toList();
 	}
 
 	/** The postings of the accounts the money comes from. */

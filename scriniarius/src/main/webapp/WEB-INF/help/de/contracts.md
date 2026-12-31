@@ -1,5 +1,5 @@
 ---
-description: Verträge - was immer wieder zu zahlen ist, welche Zahlungen erwartet werden und welche ausgeblieben sind, einen Vertrag aus einem Brief oder einer Zahlung anlegen, eine Abbuchung für mehrere Verträge, ein anderer Betrag als sonst, ein neuer Betrag im Brief, die Jahresrechnung und die Abschläge, Darlehen mit Restschuld und Zinsen, einen Vertrag beenden.
+description: Verträge - was immer wieder zu zahlen ist, welche Zahlungen erwartet werden und welche ausgeblieben sind, einen Vertrag aus einem Brief oder einer Zahlung anlegen, eine Abbuchung für mehrere Verträge, eine Zahlung ohne Vertragsnummer, ein anderer Betrag als sonst, ein neuer Betrag im Brief, die Jahresrechnung und die Abschläge, Darlehen mit Restschuld und Zinsen, einen Vertrag beenden.
 order: 47
 ---
 
@@ -52,14 +52,19 @@ Die nächste Zahlung jedes Vertrags steht auch bei den [Terminen](doc:dates).
 
 ## Eine Abbuchung für mehrere Verträge
 
-Eine Versicherung bucht oft mehrere Verträge auf einmal ab. Ist der Betrag genau das, was die im Verwendungszweck genannten Verträge um diesen Tag
-erwarten, wird die Zahlung von selbst auf sie aufgeteilt. Nennt sie keine Nummer, zählen alle fälligen Verträge des Partners, oder der
-einzige, der genau diesen Betrag erwartet. Ein jährlicher Vertrag zählt nur, wenn sein Tag in der Nähe liegt.
+Eine Versicherung bucht oft mehrere Verträge auf einmal ab. Nennt der Verwendungszweck ihre Nummern, und ist der Betrag genau das, was sie zusammen
+um diesen Tag erwarten, wird die Zahlung von selbst auf sie aufgeteilt. Ein jährlicher Vertrag zählt nur, wenn sein Tag in der Nähe liegt.
 
 Passt der Betrag nicht, steht die Zahlung unter den [offenen Punkten](doc:open-items#zahlung-für-mehrere-verträge). Dort wartet sie auch, wenn Sie erst einen
-Teil der Verträge eingetragen haben. Legen Sie den fehlenden an, dann wird die Zahlung von selbst aufgeteilt. Gibt es
-erst einen einzigen Vertrag mit diesem Partner, steht die ganze Zahlung dort, und Sie werden nach dem
+Teil der Verträge eingetragen haben. Legen Sie den fehlenden an, dann wird die Zahlung von selbst aufgeteilt. Nennt sie
+erst einen einzigen Vertrag, den es hier gibt, steht die ganze Zahlung dort, und Sie werden nach dem
 [anderen Betrag](doc:open-items#betrag-weicht-vom-vertrag-ab) gefragt. Legen Sie auch dann den fehlenden Vertrag an.
+
+## Wenn die Vertragsnummer fehlt
+
+Zu welchem Vertrag eine Zahlung gehört, sagen nur seine [Kennzeichen](doc:dossiers#kennzeichen), nie der Betrag. Nennt eine Zahlung die Nummer nicht,
+bleibt sie offen. Ordnen Sie sie dem Vertrag zu und wählen Sie [*Ja, immer*](doc:accounts#zahlungen-von-selbst-zuordnen): Ist es eine Abbuchung, wird sie künftig an der Mandats-ID
+erkannt. Ist sie für mehrere Verträge, teilen Sie sie auf.
 
 ## Ein anderer Betrag als sonst
 

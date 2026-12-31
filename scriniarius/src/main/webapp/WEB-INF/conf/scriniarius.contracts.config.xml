@@ -12,9 +12,9 @@
 	Partner and number are a mark of the dossier without being stored a second time: scriniariusMatching asks for them with
 	documents, de.haumacher.scriniarius.account.PaymentMarks with payments.
 
-	Payments of the partner find their contracts by what is due around their day: one of them, or several together, over which the
-	payment is split (AutomaticAssignment has the whole decision, ContractMatching the part about the contracts). If it is not
-	clear, scriniariusPaymentContracts has what a person needs to split it. If a contract was paid with another amount than it
+	Payments find their contracts by the marks alone. One that fits several is split over them if its amount is exactly what they
+	expect together around its day (AutomaticAssignment has the whole decision, ContractMatching the part about the amounts).
+	Otherwise, scriniariusPaymentContracts has what a person needs to split it. If a contract was paid with another amount than it
 	expects, scriniariusContractDifference says so, and scriniariusTakeNewAmount and scriniariusKeepAmount are the answers. Of
 	these, only the second leaves a trace of its own (Payment#onlyOnce).
 

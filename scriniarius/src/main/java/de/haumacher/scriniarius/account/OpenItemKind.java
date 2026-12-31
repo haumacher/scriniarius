@@ -59,14 +59,13 @@ enum OpenItemKind {
 			String purpose = (String) payment.tValueByName(BankRecords.PURPOSE);
 			// Of a payment that is split in part, the rest rarely belongs where the marks say.
 			List<TLObject> choices = place != null ? place.book()
-				: contracts != null ? PaymentContractFunctions.choices(contracts) : Payments.assigned(payment).isEmpty()
-				? PaymentMarkFunctions.sorted(marks.match(payment)) : List.of();
+				: contracts == null && Payments.assigned(payment).isEmpty() ? PaymentMarkFunctions.sorted(marks.match(payment)) : List.of();
 			String details = payee == null ? null : purpose;
 			if (place != null && place.book().size() < 2) {
 				String invoice = Resources.getInstance().getString(place.message());
 				details = details == null ? invoice : invoice + " \u00b7 " + details;
 			}
-			if (contracts != null && choices.isEmpty()) {
+			if (contracts != null && place == null) {
 				String question = Resources.getInstance().getString(PaymentContractFunctions.summary(payment, contracts));
 				details = details == null ? question : question + " \u00b7 " + details;
 			}

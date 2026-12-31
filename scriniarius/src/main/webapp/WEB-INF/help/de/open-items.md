@@ -32,11 +32,11 @@ Zu welcher [Rechnung](doc:accounts#die-rechnung) die Zahlung gehört, ist bekann
 
 ## Zahlung für mehrere Verträge
 
-Die Zahlung ist wohl für mehrere [Verträge](doc:contracts#eine-abbuchung-für-mehrere-verträge), aber der Betrag ist nicht der, den sie zusammen erwarten. An der Zahlung
+Die Zahlung passt zu mehreren [Verträgen](doc:contracts#eine-abbuchung-für-mehrere-verträge), aber der Betrag ist nicht der, den sie zusammen erwarten. An der Zahlung
 sehen Sie, was für jeden fällig ist und wie weit der Betrag abweicht. Drücken Sie *Auf diese Verträge aufteilen*. Die Beträge sind ausgefüllt, und Sie ändern,
 was dieses Mal anders ist.
 
-Erwarten mehrere Verträge denselben Betrag und nennt die Zahlung keinen, drücken Sie den richtigen.
+Ist sie nur für einen davon, drücken Sie *Konto zuordnen*.
 
 ## Betrag weicht vom Vertrag ab
 

@@ -132,7 +132,7 @@ final class MusterContracts implements Phase {
 		_household.assertBalance(BUILDING, 500);
 		_household.assertBalance(TEETH, 300);
 		assertOpen(2);
-		TestCase.assertEquals("Zusammen fällig: 160,00 EUR. Gezahlt: 185,00 EUR, also 25,00 EUR mehr. Fehlt hier ein Vertrag, legen Sie ihn an, dann zählt er mit.", summary(payment(INSURER, "2025-01-10")));
+		TestCase.assertEquals("Zusammen fällig: 160,00 EUR. Gezahlt: 185,00 EUR, also 25,00 EUR mehr. Nennt die Zahlung einen Vertrag, der hier fehlt, legen Sie ihn an, dann zählt er mit.", summary(payment(INSURER, "2025-01-10")));
 
 		create(letter("2022-01-03-Versicherungsschein-PH-118", INSURANCES, INSURER, "PH 118",
 			Map.of("regularAmount", 25, "paymentInterval", interval("yearly"), "validFrom", day("2022-01-10"))), LIABILITY);
@@ -216,7 +216,7 @@ final class MusterContracts implements Phase {
 
 	private void unclear() {
 		TLObject payment = payment(INSURER, "2026-01-12");
-		TestCase.assertEquals("Zusammen fällig: 188,00 EUR. Gezahlt: 190,00 EUR, also 2,00 EUR mehr. Fehlt hier ein Vertrag, legen Sie ihn an, dann zählt er mit.", summary(payment));
+		TestCase.assertEquals("Zusammen fällig: 188,00 EUR. Gezahlt: 190,00 EUR, also 2,00 EUR mehr. Nennt die Zahlung einen Vertrag, der hier fehlt, legen Sie ihn an, dann zählt er mit.", summary(payment));
 		TestCase.assertEquals("[" + LIABILITY + " 25, " + BUILDING + " 100, " + TEETH + " 63]",
 			String.valueOf(_household.eval("p -> scriniariusPaymentContracts($p)['contracts'].map(c -> label($c['dossier']) + ' ' + $c['amount'])", payment)));
 		_household.change("p -> parts -> scriniariusSplitPayment($p, $parts)", payment, List.of(part(LIABILITY, 27), part(BUILDING, 100), part(TEETH, 63)));
