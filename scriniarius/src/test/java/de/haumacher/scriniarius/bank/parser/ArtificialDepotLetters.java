@@ -140,6 +140,15 @@ public final class ArtificialDepotLetters {
 
 	/** The same, debited from the given account. */
 	public static byte[] advanceTax(String lumpSum, String end, String iban) {
+		return advanceTax(lumpSum, end, iban, false);
+	}
+
+	/** The same for units some of which were bought during the year. */
+	public static byte[] advanceTaxReduced(String lumpSum) {
+		return advanceTax(lumpSum, "- 58,44", "DE43 1234 5678 9012 3456 78", true);
+	}
+
+	private static byte[] advanceTax(String lumpSum, String end, String iban, boolean isReduced) {
 		ArtificialPdf pdf = advanceTaxHead("1 von 2");
 		pdf.text(66.6f, 368.6f, "Vorabpauschale per Stück").text(236.7f, 368.6f, "1,50 EUR");
 		pdf.text(66.6f, 380.4f, "Vorabpauschale mit Teilfreist. per St.").text(236.7f, 380.4f, "1,05 EUR");
@@ -153,6 +162,10 @@ public final class ArtificialDepotLetters {
 		pdf.text(66.6f, y + 32f, "Abrechnungs-IBAN").text(236.7f, y + 32f, iban);
 		pdf.text(66.6f, y + 44f, "Valuta").text(236.7f, y + 44f, "03.01.2031");
 		pdf.words(66.6f, y + 60f, "Jahressteuerbescheinigung folgt.");
+		if (isReduced) {
+			pdf.words(66.6f, y + 72f, "Bei unterjährigen Anschaffungen im Vorjahr vermindert sich die");
+			pdf.words(66.6f, y + 84f, "Vorabpauschale um ein Zwölftel für jeden Monat.");
+		}
 		header(pdf.newPage(), "2 von 2");
 		pdf.text(66.6f, 306f, "ISIN (WKN)").text(330f, 306f, ISIN + " (TEST01)");
 		pdf.text(66.6f, 330f, "Vorabpauschale gem. § 18 InvStG").right(401f, 330f, lumpSum + " EUR");
