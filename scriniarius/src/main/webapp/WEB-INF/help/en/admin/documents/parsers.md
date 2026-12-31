@@ -10,6 +10,7 @@ others when somebody [asks for one](doc:open-items#no-parser). Those are used fo
 the page says how many wait.
 
 Select a parser to see its script and what it knows a document by. Those of the application cannot be changed. They come with a new version.
+If one of them reads a document wrongly, [have one of your own written](#replacing-a-parser-of-the-application).
 
 ## Releasing a parser
 
@@ -33,7 +34,16 @@ one is in use, it stays so until then. Nobody can change a script by hand.
 
 *Switch off* ends the use of a parser. What is booked stays. You can release it again. *Delete* removes it for good.
 
-If an update of Scriniarius brings a parser for the same documents, that one is used. You can delete the written one then.
+## Replacing a parser of the application
+
+Open a document it reads wrongly, and choose *Have a parser written* in the menu *More*. Only administrators can do that. Once you release the new
+parser here, it has priority over the one of the application. The document is read again, and with it those of the same form that are not booked
+yet. What is booked stays.
+
+If the checks of the one parser fail for a document and those of the other pass, the other one is used.
+
+An update of Scriniarius may bring a parser for the same documents, too. The released one stays in use. Select it, and you see a note about the one
+of the application. To use that one, switch the released one off.
 
 ## Release kind
 

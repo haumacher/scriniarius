@@ -31,6 +31,12 @@
 			inputs="selected, written"
 			observed-types="scriniarius:Parser"
 		/>
+		<!-- An update may bring a parser for the same documents. Which one is used is for the administrator to decide. -->
+		<derived-channel name="alternative"
+			expr="if($written, scriniariusShippedAlternative($selected), null)"
+			inputs="selected, written"
+			observed-types="scriniarius:Parser, scriniarius:Document"
+		/>
 	</channels>
 	<adaptive-detail selection="selected">
 		<home-label>
@@ -190,9 +196,22 @@
 						<de>Dieser Parser gehört zur Anwendung.</de>
 					</title>
 					<message>
-						<en>It cannot be changed. If a parser written by the language model fits the same document, this one is used.</en>
-						<de>Er lässt sich nicht ändern. Passt zum selben Dokument auch ein vom Sprachmodell geschriebener Parser, wird dieser hier verwendet.</de>
+						<en>It cannot be changed. A released parser for the same document has priority.</en>
+						<de>Er lässt sich nicht ändern. Ein freigegebener Parser für dasselbe Dokument hat Vorrang.</de>
 					</message>
+				</alert>
+				<alert
+					inputs="alternative"
+					message-expr="if($alternative['passed'],
+						#('The parser &quot;{0}&quot; reads it. As long as the one here is released, it has priority. To use the one of the application, switch this one off.'@en, 'Der Parser „{0}“ liest es. Solange der hier freigegeben ist, hat er Vorrang. Um den der Anwendung zu verwenden, schalten Sie diesen ab.'@de),
+						#('The parser &quot;{0}&quot; fits it, but its checks fail. As long as the one here is released, it has priority.'@en, 'Der Parser „{0}“ passt dazu, aber seine Prüfungen gehen nicht auf. Solange der hier freigegeben ist, hat er Vorrang.'@de)).fill($alternative['documentType'])"
+					severity="info"
+					visible-if="$alternative != null"
+				>
+					<title>
+						<en>The application has a parser for this document, too.</en>
+						<de>Auch die Anwendung hat einen Parser für dieses Dokument.</de>
+					</title>
 				</alert>
 				<visible-if
 					expr="$shipped != null"
