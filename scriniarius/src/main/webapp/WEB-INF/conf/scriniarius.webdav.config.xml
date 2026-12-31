@@ -38,7 +38,10 @@
 	  has creates nothing: the document it is gets the dossier as a further one. "Added by" stays
 	  empty for a file that no user has put there.
 	  Temporary files and backups that programs make while they save never get here, see WebDavService.
-	- "write-file": new content replaces the file of a document, also of another type. An original is replaced or removed with it (scriniariusReplaceFile).
+	- "keeps-files" of the inbox: what is stored there is always a document of its own, also under a name that is there.
+	  Banks and shops give many of their files the same name, and a document in the inbox still has the name of its file
+	  until it is read: the second one would take the place of the first.
+	- "write-file": new content replaces the file of a document in a dossier, also of another type. An original is replaced or removed with it (scriniariusReplaceFile).
 	- "create-folder": a dossier, in a dossier or as a top one.
 	- "move": a document goes from the one dossier to the other, keeping its further dossiers; into
 	  the inbox it leaves all its dossiers and is filed anew. A dossier gets another parent. Nothing
@@ -68,7 +71,7 @@
 				<roots><![CDATA[{
   folders = area -> [
     { "id": "dossiers", "name": #('Dossiers'@en, 'Akten'@de).localize(), "area": $area },
-    { "id": "inbox", "name": #('Inbox'@en, 'Eingang'@de).localize(), "area": $area }
+    { "id": "inbox", "name": #('Inbox'@en, 'Eingang'@de).localize(), "area": $area, "keeps-files": true }
   ];
   areas = scriniariusAreas();
   single = $areas.size() == 1;

@@ -306,6 +306,8 @@ with a token for changing it works on the archive:
 
 - A file put into the folder **Inbox** becomes a document that is read and filed. Once
   filed, it is found in its dossier; what could not be filed or may be a duplicate stays in the inbox.
+  Nothing is replaced there: a file with a name that is there already becomes a document of its own, unless
+  the area has exactly this file.
 - A file put into the folder of a **dossier** becomes a document of that dossier. It is read and
   described, but stays where it was put.
 - Moving a document moves it to the other dossier; moved into the inbox, it is filed anew.

@@ -667,7 +667,7 @@ public class TestWebDavDevices extends BasicTestCase {
 				reset(further);
 				long commits = commits();
 				for (Step step : way) {
-					perform(step);
+					perform(HOUSE, step);
 				}
 				assertEquals(way.toString(), commits + 1, commits());
 				assertDocumentIs(way.toString(), NEW, dossiers);
@@ -692,7 +692,7 @@ public class TestWebDavDevices extends BasicTestCase {
 				for (boolean restart : new boolean[] { false, true }) {
 					reset();
 					for (Step step : done) {
-						perform(step);
+						perform(HOUSE, step);
 					}
 					assertDocumentIs(done.toString(), replaced ? NEW : OLD, "House");
 					assertEquals("Others see it.", replaced ? NEW : OLD,
@@ -714,11 +714,11 @@ public class TestWebDavDevices extends BasicTestCase {
 		}
 	}
 
-	private void perform(Step step) throws Exception {
+	private void perform(String folder, Step step) throws Exception {
 		Answer answer = switch (step.method()) {
-			case "PUT" -> put(HOUSE + step.name(), step.argument());
-			case "DELETE" -> send("DELETE", HOUSE + step.name(), Map.of(), "");
-			default -> transfer(step.method(), HOUSE + step.name(), HOUSE + step.argument());
+			case "PUT" -> put(folder + step.name(), step.argument());
+			case "DELETE" -> send("DELETE", folder + step.name(), Map.of(), "");
+			default -> transfer(step.method(), folder + step.name(), folder + step.argument());
 		};
 		assertTrue(step + ": " + answer._status + " " + answer._body, answer._status == 201 || answer._status == 204);
 	}
@@ -938,6 +938,73 @@ public class TestWebDavDevices extends BasicTestCase {
 		assertStatus(204, put(HOUSE + "Mine.kdbx", NEW));
 		assertEquals(NEW, get(HOUSE + "Mine.kdbx"));
 		assertEquals(2, count());
+	}
+
+	// ---------------------------------------------------------------------------------------------
+	// The inbox keeps every file
+	// ---------------------------------------------------------------------------------------------
+
+	/** Files of the same name are documents of their own; the name is that of the one stored last. */
+	public void testSameNameInTheInbox() throws Exception {
+		FilingFixture.clearArchive();
+		assertStatus(201, put(INBOX + FILE, "One"));
+		Answer second = put(INBOX + FILE, "Two");
+		assertStatus(201, second);
+		assertEquals(tag(INBOX + FILE), second._headers.get("ETag"));
+		assertInbox("Two", "One");
+		assertStatus("An empty file comes first.", 204, put(INBOX + FILE, ""));
+		assertStatus(201, put(INBOX + FILE, "Three", "If-Match", tag(INBOX + FILE)));
+		assertInbox("Three", "One", "Two");
+		assertStatus("Of another account.", 201, _berts.send(_bertsToken, "PUT", INBOX + FILE, Map.of(), "Four"));
+		assertInbox("Four", "One", "Two", "Three");
+
+		assertStatus("The same file again.", 204, put(INBOX + FILE, "Four"));
+		assertStatus("The same file as an older one.", 201, put(INBOX + FILE, "One"));
+		assertInbox("Four", "One", "Two", "Three");
+		restart();
+		assertInbox("Four", "One", "Two", "Three");
+	}
+
+	/** Whatever a program does to save a file in the inbox, the former one stays. */
+	public void testWaysToSaveInTheInbox() throws Exception {
+		for (List<Step> way : WAYS) {
+			restart();
+			FilingFixture.clearArchive();
+			assertStatus(201, put(INBOX + FILE, OLD));
+			restart();
+			for (Step step : way) {
+				perform(INBOX, step);
+			}
+			for (Duration time : List.of(Duration.ZERO, MINUTE, HOUR)) {
+				WebDavTime.passAndClean(time);
+				assertEquals(way.toString(), 2, count());
+				assertInbox(NEW, OLD);
+			}
+			assertEquals(way.toString(), List.of(), WebDavTime.files());
+		}
+	}
+
+	/** The lock of a program goes with the file it has stored, and leaves nothing locked at the end. */
+	public void testLockInTheInbox() throws Exception {
+		FilingFixture.clearArchive();
+		assertStatus(201, put(INBOX + FILE, OLD));
+		String token = lockToken(lock(INBOX + FILE));
+		assertStatus(423, put(INBOX + FILE, NEW));
+		assertStatus(201, put(INBOX + FILE, NEW, "If", "(<" + token + ">)"));
+		assertInbox(NEW, OLD);
+		assertStatus("The new file is locked.", 423, _berts.send(_bertsToken, "DELETE", INBOX + FILE, Map.of(), ""));
+		assertStatus(204, send("UNLOCK", INBOX + FILE, Map.of("Lock-Token", "<" + token + ">"), ""));
+		assertStatus(204, _berts.send(_bertsToken, "DELETE", INBOX + FILE, Map.of(), ""));
+		assertStatus("The former one is not.", 204, _berts.send(_bertsToken, "DELETE", INBOX + FILE, Map.of(), ""));
+		assertEquals(0, count());
+	}
+
+	/** Checks the files called {@link #FILE}: the one with the name, and then those with a number. */
+	private void assertInbox(String... contents) throws Exception {
+		assertEquals(contents.length, count());
+		for (int n = 0; n < contents.length; n++) {
+			assertEquals(contents[n], get(INBOX + (n == 0 ? FILE : "Passwords%20(" + (n + 1) + ").kdbx")));
+		}
 	}
 
 	/** Other ways into the archive know no conditions, locks and temporary files. */
