@@ -135,7 +135,21 @@ public class TestParserDrafter extends BasicTestCase {
 	public void testNoAnswerIsAskedAgain() {
 		draft("", "Here is what I think.", ArtificialBank.answer());
 		assertEquals(3, _asked.size());
+		assertFalse(_asked.get(0).contains("Do not weigh alternatives"));
+		assertTrue("It is not the same question again.", _asked.get(1).contains("Do not weigh alternatives"));
 		assertTrue(_asked.get(2).contains("does not have the required form"));
+		assertFalse(_asked.get(2).contains("Do not weigh alternatives"));
+	}
+
+	/** A model that never comes to an end is not asked the same eight times, and nobody is told that its parsers fail. */
+	public void testModelDoesNotFinish() {
+		assertNone(Reason.NO_ANSWER, "");
+		assertEquals(ParserDrafter.MAX_SILENT, _asked.size());
+
+		_asked.clear();
+		draft("", "Here is what I think.", "", ArtificialBank.answer());
+		assertEquals(4, _asked.size());
+		assertTrue("The last report stays.", _asked.get(3).contains("does not have the required form") && _asked.get(3).contains("Do not weigh alternatives"));
 	}
 
 	public void testNeverPasses() {
