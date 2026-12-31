@@ -38,8 +38,9 @@ a contract.
   A loan is a contract with a remaining debt: its account shows what you still owe, and the interest is calculated until the yearly statement of
   the bank is there.
 - **Let the statements of your bank book themselves.** Payments come from the transactions any bank exports in the format CAMT (XML or ZIP),
-  and from account statements (PDF) and exports (CSV) of the banks it knows, each once, and a missing statement is pointed out. What needs a decision is listed in one place, with the answers beside it.
-  Say once that payments to a shop, or debits with a mandate, always belong to an account, and the next ones are assigned by themselves.
+  and from account statements (PDF) and exports (CSV) of the banks it knows, each once, and a missing statement is pointed out. The document
+  shows every line that was read and the payment it became. What needs a decision is listed in one place, with the answers beside it. Say
+  once that payments to a shop, or debits with a mandate, always belong to an account, and the next ones are assigned by themselves.
 - **Know which securities you hold.** A portfolio is a dossier with the number of the bank, and each security a dossier below it. Settlements book
   purchases, sales and income by themselves and find the debit on the bank account, whichever comes first. If a yearly statement shows other
   units than are booked, the missing settlement is pointed out. The gain and the return of each year, the purchases your units come from and

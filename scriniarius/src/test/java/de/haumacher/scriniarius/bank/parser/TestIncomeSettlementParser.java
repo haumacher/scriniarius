@@ -14,6 +14,7 @@ import junit.framework.Test;
 
 import test.com.top_logic.basic.BasicTestCase;
 
+import de.haumacher.scriniarius.account.FormMapping;
 import de.haumacher.scriniarius.bank.parser.DocumentParseException.Reason;
 import de.haumacher.scriniarius.bank.parser.result.AccountRef;
 import de.haumacher.scriniarius.bank.parser.result.CheckResult;
@@ -77,7 +78,7 @@ public class TestIncomeSettlementParser extends BasicTestCase {
 	}
 
 	private static ParseResult parse(ArtificialSettlementLayout layout) throws DocumentParseException {
-		return DocumentParser.getInstance().parse(TYPE, layout.toPdf());
+		return FormMapping.kept(DocumentParser.getInstance().parse(TYPE, layout.toPdf()));
 	}
 
 	private static ProposedTransaction transaction(ParseResult result) {

@@ -15,6 +15,7 @@ import junit.framework.Test;
 
 import test.com.top_logic.basic.BasicTestCase;
 
+import de.haumacher.scriniarius.account.FormMapping;
 import de.haumacher.scriniarius.bank.parser.DocumentParseException.Reason;
 import de.haumacher.scriniarius.bank.parser.result.AccountRef;
 import de.haumacher.scriniarius.bank.parser.result.CheckResult;
@@ -40,7 +41,7 @@ public class TestDepotStatementParser extends BasicTestCase {
 		"number of positions = stated number", "quantity * price = value", "sum of position values = total value" };
 
 	private static ParseResult parse(ArtificialDepotStatement fixture) throws DocumentParseException {
-		return DocumentParser.getInstance().parse(STATEMENT, fixture.toPdf());
+		return FormMapping.kept(DocumentParser.getInstance().parse(STATEMENT, fixture.toPdf()));
 	}
 
 	private static void assertPosition(ProposedSnapshotPosition position, String isin, String wkn, String name,

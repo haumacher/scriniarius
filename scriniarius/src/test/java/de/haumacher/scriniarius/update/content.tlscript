@@ -26,7 +26,7 @@
       all(`scriniarius:Document`).filter(d -> $d.get(`scriniarius:Document#area`) == $a && scriniariusInvoiceState($d) != null).size() + " invoices"
     ].join(", ")).toList().sort(),
     "New: " + [all(`scriniarius:Account`), all(`scriniarius:Payment`), all(`scriniarius:Posting`), all(`scriniarius:PostingSource`), all(`scriniarius:BankDocument`), all(`scriniarius:AccountLine`),
-      all(`scriniarius:UndecidedLine`), all(`scriniarius:Contract`), all(`scriniarius:ContractStep`), all(`scriniarius:Portfolio`), all(`scriniarius:StatedPosition`),
+      all(`scriniarius:DocumentLine`), all(`scriniarius:SettledUnits`), all(`scriniarius:SettlementCharge`), all(`scriniarius:Contract`), all(`scriniarius:ContractStep`), all(`scriniarius:Portfolio`), all(`scriniarius:StatedPosition`),
       all(`scriniarius:Parser`), all(`scriniarius:ParserRequest`)].map(x -> $x.size()).sum()
   ].flatten();
 }

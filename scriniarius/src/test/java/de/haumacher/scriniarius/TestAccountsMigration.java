@@ -21,9 +21,33 @@ import com.top_logic.basic.sql.PooledConnection;
  */
 public class TestAccountsMigration extends BasicTestCase {
 
-	private static final String TYPES = "Account|AccountLine|Payment|Posting|PaymentState|PostingSource|BankDocument|UndecidedLine|BankDocumentKind|BankDocumentState|Dossier|Document|PaymentMethod|Contract|ContractStep|PaymentInterval|LetterState|Mark|Portfolio|StatedPosition|HoldingChange";
+	private static final String TYPES = "Account|AccountLine|Payment|Posting|PaymentState|PostingSource|BankDocument|UndecidedLine|BankDocumentKind|BankDocumentState|Dossier|Document|PaymentMethod|Contract|ContractStep|PaymentInterval|LetterState|Mark|Portfolio|StatedPosition|HoldingChange|BankFormState"
+		+ "|AccountStatement|SecuritiesDocument|PortfolioStatement|DocumentLine|StatementLine|SettledUnits|Settlement|SettlementExecution|SettlementCharge|SettlementKind|ChargeKind";
 
 	private static final String FORMER = """
+		<delete-reference name="scriniarius:SecuritiesDocument#settlements"/>
+		<delete-reference name="scriniarius:SecuritiesDocument#undecidedLines"/>
+		<delete-reference name="scriniarius:SecuritiesDocument#portfolio"/>
+		<delete-reference name="scriniarius:PortfolioStatement#positions"/>
+		<delete-reference name="scriniarius:AccountStatement#lines"/>
+		<delete-reference name="scriniarius:AccountStatement#account"/>
+		<delete-reference name="scriniarius:DocumentLine#candidates"/>
+		<delete-reference name="scriniarius:Settlement#executions"/>
+		<delete-reference name="scriniarius:Settlement#charges"/>
+		<delete-reference name="scriniarius:Settlement#kind"/>
+		<delete-reference name="scriniarius:SettlementCharge#kind"/>
+		<delete-reference name="scriniarius:BankDocument#formState"/>
+		<delete-class name="scriniarius:PortfolioStatement"/>
+		<delete-class name="scriniarius:SecuritiesDocument"/>
+		<delete-class name="scriniarius:AccountStatement"/>
+		<delete-class name="scriniarius:SettlementCharge"/>
+		<delete-class name="scriniarius:SettlementExecution"/>
+		<delete-class name="scriniarius:Settlement"/>
+		<delete-class name="scriniarius:SettledUnits"/>
+		<delete-class name="scriniarius:StatementLine"/>
+		<delete-enumeration name="scriniarius:BankFormState"/>
+		<delete-enumeration name="scriniarius:SettlementKind"/>
+		<delete-enumeration name="scriniarius:ChargeKind"/>
 		<delete-property name="scriniarius:Mark#purpose"/>
 		<delete-property name="scriniarius:Mark#notPurpose"/>
 		<delete-reference name="scriniarius:Dossier#portfolio"/>
@@ -74,6 +98,7 @@ public class TestAccountsMigration extends BasicTestCase {
 		<delete-reference name="scriniarius:Posting#sources"/>
 		<delete-reference name="scriniarius:BankDocument#undecidedLines"/>
 		<delete-class name="scriniarius:UndecidedLine"/>
+		<delete-class name="scriniarius:DocumentLine"/>
 		<delete-class name="scriniarius:BankDocument"/>
 		<delete-class name="scriniarius:PostingSource"/>
 		<delete-enumeration name="scriniarius:BankDocumentKind"/>
@@ -119,7 +144,7 @@ public class TestAccountsMigration extends BasicTestCase {
 		inFormer(connection -> {
 			migrate(connection);
 			List<String> model = model(connection, TYPES);
-			assertEquals(21, model.size());
+			assertEquals(33, model.size());
 
 			TestKindsMigration.run(connection, processors(FORMER));
 			assertEquals(3, model(connection, TYPES).size());
@@ -133,7 +158,7 @@ public class TestAccountsMigration extends BasicTestCase {
 
 	private static void migrate(PooledConnection connection) {
 		for (String name : List.of("Accounts_and_payments", "Bank_documents", "Reading_bank_documents", "Marks_of_payments", "Invoices_and_payments", "Contracts", "Contracts_and_payments",
-			"Contracts_from_documents", "Loans", "Portfolios", "Taxes_and_orders", "Marks_by_purpose")) {
+			"Contracts_from_documents", "Loans", "Portfolios", "Taxes_and_orders", "Marks_by_purpose", "Forms_of_bank_documents")) {
 			TestKindsMigration.run(connection, migration(name).getProcessors());
 		}
 	}

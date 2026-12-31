@@ -102,9 +102,32 @@ final class BankRecords {
 
 	/** Whether the document states the lines of an account, unlike one about securities. */
 	static boolean isOfAccount(TLObject part) {
-		Object kind = part.tValueByName("kind");
-		return Stream.of("accountStatement", "accountExport")
-			.anyMatch(name -> kind == TLModelUtil.resolveQualifiedName("scriniarius:BankDocumentKind#" + name));
+		return BankForms.type(part) == BankForm.Type.ACCOUNT;
+	}
+
+	/** The account a statement is booked on, <code>null</code> for any other document. */
+	static TLObject account(TLObject part) {
+		return isOfAccount(part) ? (TLObject) part.tValueByName(Payments.ACCOUNT) : null;
+	}
+
+	/** The portfolio a document on securities is booked on, <code>null</code> for any other document. */
+	static TLObject portfolio(TLObject part) {
+		return BankForms.type(part).isOfSecurities() ? (TLObject) part.tValueByName(Portfolios.PORTFOLIO) : null;
+	}
+
+	/** What a portfolio holds according to the document, empty for any other document. */
+	static List<TLObject> positions(TLObject part) {
+		return BankForms.type(part) == BankForm.Type.PORTFOLIO ? Payments.objects(part.tValueByName(SecurityImport.POSITIONS)) : List.of();
+	}
+
+	/** What a person has to decide about: lines of a statement, or questions about a settlement. */
+	static List<TLObject> undecided(TLObject part) {
+		return switch (BankForms.type(part)) {
+			case ACCOUNT -> Payments.objects(part.tValueByName(BankForms.LINES)).stream()
+				.filter(line -> Boolean.TRUE.equals(line.tValueByName(BankForms.UNDECIDED))).toList();
+			case SECURITIES, PORTFOLIO -> Payments.objects(part.tValueByName(UNDECIDED_LINES));
+			case PLAIN -> List.of();
+		};
 	}
 
 	/** The parts of the documents booked on the account. */
@@ -303,7 +326,11 @@ final class BankRecords {
 	}
 
 	static TLReference bookedOnPart() {
-		return reference("BankDocument", Payments.ACCOUNT);
+		return reference("AccountStatement", Payments.ACCOUNT);
+	}
+
+	static TLReference formStatePart() {
+		return reference("BankDocument", BankForms.FORM_STATE);
 	}
 
 	static TLReference bankDocumentPart() {

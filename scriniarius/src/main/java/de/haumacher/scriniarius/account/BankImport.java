@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -34,15 +35,15 @@ import com.top_logic.util.error.TopLogicException;
 
 import de.haumacher.scriniarius.account.BookingTexts.Agreement;
 import de.haumacher.scriniarius.bank.parser.result.AccountRef;
-import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 
 /**
  * Books what a document of a bank states on its account.
  *
  * <p>
- * Reading the file ({@link #read(TLObject)}) needs no transaction and may take a while; booking it
- * ({@link #book(TLObject, ParseResult)}) happens within the transaction of the caller, all of it or nothing.
+ * Reading the file ({@link #read(TLObject)}) needs no transaction and may take a while. What was read becomes the form of the
+ * document ({@link BankForm}), and what is booked, now or at any time later, is booked from this form ({@link #book(TLObject,
+ * ParseResult)}) within the transaction of the caller, all of it or nothing. The file is not needed for that any more.
  * </p>
  *
  * <p>
@@ -69,14 +70,19 @@ import de.haumacher.scriniarius.bank.parser.result.ParseResult;
  */
 public final class BankImport {
 
-	private static final String CURRENCY = "EUR";
+	/** The checks the parser itself has made and the document has failed. */
+	private static final String FAILED_CHECKS = "failedChecks";
 
 	/** The dossiers of a document the application has put it into. */
 	private static final String FILED_DOSSIERS = "filedDossiers";
 
 	private final TLObject _document;
 
-	private final ParseResult _result;
+	/** The lines of the document, each at the place it has in {@link #_stored}. */
+	private final List<BankLine> _lines;
+
+	/** The same lines as they are stored in the form. */
+	private final List<TLObject> _stored;
 
 	private final TLObject _account;
 
@@ -88,9 +94,10 @@ public final class BankImport {
 	/** The postings that are one of the lines. */
 	private final Set<TLObject> _used = Collections.newSetFromMap(new IdentityHashMap<>());
 
-	private BankImport(TLObject document, ParseResult result, TLObject account) {
+	private BankImport(TLObject document, TLObject part, List<BankLine> lines, TLObject account) {
 		_document = document;
-		_result = result;
+		_lines = lines;
+		_stored = Payments.objects(part.tValueByName(BankForms.LINES));
 		_account = account;
 	}
 
@@ -151,9 +158,164 @@ public final class BankImport {
 			|| Payments.ASSIGNED.equals(attribute) || BankRecords.SOURCES.equals(attribute) || BankRecords.FORMER_SOURCES.equals(attribute);
 	}
 
-	/** Books what the document states. */
+	/** Fills in the form of the document with what was read, and books it. */
 	static TLObject book(TLObject document, ParseResult result) {
-		return book(document, result, Map.of());
+		boolean uncommitted = hasUncommitted();
+		return fill(document, result) ? book(document, Map.of(), uncommitted) : BankRecords.part(document);
+	}
+
+	/**
+	 * Books a document that was deleted and has come back, by the form it had. One of a former version without a form is read.
+	 *
+	 * @param before
+	 *        The document as it was.
+	 */
+	public static void restore(TLObject document, TLObject before) {
+		TLObject former = BankRecords.part(before);
+		if (!BankForms.isFilled(former)) {
+			run(document);
+			return;
+		}
+		boolean uncommitted = hasUncommitted();
+		BankForm form = BankForms.read(former);
+		TLObject part = BankForms.part(document, form.type());
+		BankForms.write(part, form);
+		BankRecords.update(part, FAILED_CHECKS, former.tValueByName(FAILED_CHECKS));
+		book(document, Map.of(), uncommitted);
+	}
+
+	/** Whether the running transaction has changed anything yet. */
+	private static boolean hasUncommitted() {
+		return ((DBKnowledgeBase) PersistencyLayer.getKnowledgeBase()).hasUncommittedChanges();
+	}
+
+	/**
+	 * Fills in the form of the document, also if something is wrong with it: a person sees what was read.
+	 *
+	 * <p>
+	 * What was booked before stays as it is if the document fails now, and the form with it.
+	 * </p>
+	 *
+	 * @return Whether the form says now what was read.
+	 */
+	private static boolean fill(TLObject document, ParseResult result) {
+		BankForm form = BankForm.of(result);
+		List<ResKey> failed = BankProblems.of(result);
+		TLObject part = BankRecords.part(document);
+		if (part != null && isBooked(part)) {
+			List<ResKey> problems = BankProblems.together(failed, FormChecks.problems(form));
+			if (!problems.isEmpty()) {
+				BankRecords.update(part, "documentType", form.documentType());
+				BankRecords.update(part, "parserVersion", form.parserVersion());
+				BankRecords.update(part, FAILED_CHECKS, BankProblems.stored(problems));
+				conclude(part, "failed", problems);
+				return false;
+			}
+			if (form.type() != BankForms.type(part) && !(form.type().isOfSecurities() && BankForms.type(part).isOfSecurities())) {
+				// It is a document about something else now, also as long as there is nowhere to book it.
+				BankRecords.withdraw(BankRecords.sourcesOf(document));
+			}
+		}
+		part = BankForms.part(document, form.type());
+		BankForms.write(part, form);
+		BankRecords.update(part, FAILED_CHECKS, BankProblems.stored(failed));
+		return true;
+	}
+
+	/** Whether something was booked or recorded from the document. */
+	private static boolean isBooked(TLObject part) {
+		return BankRecords.account(part) != null || BankRecords.portfolio(part) != null;
+	}
+
+	/** Whether the document is one of a former version that has not got its form yet. */
+	public static boolean needsForm(TLObject document) {
+		TLObject part = BankRecords.part(document);
+		return part != null && part.tValueByName(BankForms.FORM_STATE) == BankForms.state(BankForms.PENDING);
+	}
+
+	/** The documents of a former version that have not got their form yet. */
+	public static List<TLObject> withoutForm() {
+		return Payments.objects(BankForms.state(BankForms.PENDING).tReferers(BankRecords.formStatePart())).stream().map(TLObject::tContainer).filter(Objects::nonNull)
+			.toList();
+	}
+
+	/** What {@link #complete} is told about the document. It needs no transaction. */
+	public static Object readAgain(TLObject document) {
+		return read(document);
+	}
+
+	/**
+	 * Gives a document of a former version its form. What is booked, what a person has assigned or decided, and what is still to be
+	 * decided, stays. So does everything of a document that no parser reads any more, or reads differently now.
+	 *
+	 * @param read
+	 *        What {@link #readAgain} has answered.
+	 */
+	public static void complete(TLObject document, Object read) {
+		if (!needsForm(document)) {
+			return;
+		}
+		TLObject part = BankRecords.part(document);
+		ParseResult result = (ParseResult) read;
+		BankForm form = result == null ? null : BankForm.of(result);
+		List<ResKey> failed = result == null ? List.of() : BankProblems.of(result);
+		// Nothing is booked from it, and nothing to be decided about it.
+		boolean isFree = !isBooked(part) && BankRecords.undecided(part).isEmpty();
+		if (form == null || !isFree && (form.type() != BankForms.type(part) || !hasQuestions(part, form)
+			|| isBooked(part) && !BankProblems.together(failed, FormChecks.problems(form)).isEmpty())) {
+			BankRecords.update(part, BankForms.FORM_STATE, BankForms.state(BankForms.MISSING));
+			return;
+		}
+		if (form.type() != BankForms.type(part)) {
+			// Nothing depends on it. It was taken for something else by its kind alone.
+			Object state = part.tValueByName(Payments.STATE);
+			Object problem = part.tValueByName("problem");
+			part = BankForms.part(document, form.type());
+			BankRecords.update(part, Payments.STATE, state);
+			BankRecords.update(part, "problem", problem);
+		}
+		BankForms.write(part, form);
+		BankRecords.update(part, FAILED_CHECKS, BankProblems.stored(failed));
+	}
+
+	/** Whether the lines a person has to decide about are in the form. */
+	private static boolean hasQuestions(TLObject part, BankForm form) {
+		return form.type() != BankForm.Type.ACCOUNT || form.lines().stream().map(BankLine::key).collect(Collectors.toSet())
+			.containsAll(BankRecords.undecided(part).stream().map(BankRecords::key).toList());
+	}
+
+	/** The part of the document with its form. A document of a former version that has none is read for it, <code>null</code> if no parser can do that. */
+	static TLObject filled(TLObject document) {
+		TLObject part = BankRecords.part(document);
+		if (part == null || BankForms.isFilled(part)) {
+			return part;
+		}
+		ParseResult result = read(document);
+		if (result == null) {
+			return null;
+		}
+		complete(document, result);
+		// Another form may have taken the place of the part.
+		part = BankRecords.part(document);
+		if (!BankForms.isFilled(part)) {
+			fill(document, result);
+			part = BankRecords.part(document);
+		}
+		return BankForms.isFilled(part) ? part : null;
+	}
+
+	/**
+	 * Books the document once more by its form, e.g. since it was moved, or its account is there now.
+	 *
+	 * @return Whether it has a form.
+	 */
+	static boolean bookAgain(TLObject document) {
+		boolean uncommitted = hasUncommitted();
+		if (filled(document) == null) {
+			return false;
+		}
+		book(document, Map.of(), uncommitted);
+		return true;
 	}
 
 	/**
@@ -168,68 +330,58 @@ public final class BankImport {
 			Settlements.decide(document, line, posting);
 			return;
 		}
-		ParseResult result = read(document);
-		if (result == null) {
+		boolean uncommitted = hasUncommitted();
+		if (filled(document) == null) {
 			throw new TopLogicException(I18NConstants.ERROR_NOT_READ__DOCUMENT.fill(document));
 		}
 		Map<String, TLObject> decision = new HashMap<>();
 		decision.put(key, posting);
-		book(document, result, decision);
+		book(document, decision, uncommitted);
 	}
 
-	private static TLObject book(TLObject document, ParseResult result, Map<String, TLObject> decisions) {
-		boolean uncommitted = ((DBKnowledgeBase) PersistencyLayer.getKnowledgeBase()).hasUncommittedChanges();
-		TLObject part = BankRecords.part(document);
-		if (part == null) {
-			part = BankRecords.create("BankDocument", document);
-			document.tUpdateByName(BankRecords.BANK_DOCUMENT, part);
-		}
-		BankRecords.update(part, "documentType", result.documentType());
-		BankRecords.update(part, "parserVersion", result.parserVersion());
-		BankRecords.update(part, "kind", kind(result.kind()));
-		BankRecords.update(part, BankRecords.STATED_ACCOUNT, stated(result.account()));
+	/** What is wrong with the form, by what the parser and the application have to say about it. */
+	private static List<ResKey> problems(TLObject part, BankForm form) {
+		return BankProblems.together(BankProblems.restored((String) part.tValueByName(FAILED_CHECKS)), FormChecks.problems(form));
+	}
 
-		// What was booked before stays on its account, and as it is if the document fails now.
-		TLObject booked = (TLObject) part.tValueByName(Payments.ACCOUNT);
-		if (booked == null) {
-			cover(part, Coverage.of(result));
-		}
-		List<ResKey> problems = BankProblems.of(result);
+	/** Books what the form of the document says. */
+	private static TLObject book(TLObject document, Map<String, TLObject> decisions, boolean uncommitted) {
+		TLObject part = BankRecords.part(document);
+		BankForm form = BankForms.read(part);
+		List<ResKey> problems = problems(part, form);
 		if (!problems.isEmpty()) {
 			conclude(part, "failed", problems);
 			return part;
 		}
-		if (isAboutAccount(result)) {
+		if (form.type() == BankForm.Type.PLAIN) {
 			// It is no part of the statements of the account, so that none of them seems to be there because of it.
-			TLObject account = account(document, result.account());
+			TLObject account = account(document, form.account());
 			if (account == null) {
-				unknownAccount(document, part, result);
+				unknownAccount(document, part);
 			} else {
 				conclude(part, "nothingToBook", List.of());
 				file(document, account.tContainer());
 			}
 			return part;
 		}
-		if (!BankDescription.isAccount(result.kind())) {
-			SecurityImport.book(document, part, result, decisions);
+		if (form.type().isOfSecurities()) {
+			SecurityImport.book(document, part, form.result(), decisions);
 			return part;
 		}
-		TLObject account = booked == null ? account(document, result.account()) : booked;
+		TLObject booked = BankRecords.account(part);
+		TLObject account = booked == null ? account(document, form.account()) : booked;
 		if (account == null) {
-			unknownAccount(document, part, result);
+			unknownAccount(document, part);
 			return part;
 		}
 		Object currency = account.tValueByName(Payments.CURRENCY);
-		if (!CURRENCY.equals(currency)) {
+		if (!BankForm.CURRENCY.equals(currency)) {
 			conclude(part, "failed", List.of(I18NConstants.NOT_BOOKED_CURRENCY__ACCOUNT_CURRENCY.fill(MetaLabelProvider.INSTANCE.getLabel(account), currency)));
 			return part;
 		}
-		if (booked != null) {
-			cover(part, Coverage.of(result));
-		}
 		BankRecords.update(part, Payments.ACCOUNT, account);
 		account.tTouch();
-		new BankImport(document, result, account).book(part, decisions, uncommitted);
+		new BankImport(document, part, form.lines(), account).bookLines(part, decisions, uncommitted);
 		if (booked == null) {
 			file(document, account.tContainer());
 		}
@@ -237,15 +389,14 @@ public final class BankImport {
 		return part;
 	}
 
-	/** Whether the document tells something about an account, but nothing to be booked: the fees of a year. */
-	private static boolean isAboutAccount(ParseResult result) {
-		return !BankDescription.isAccount(result.kind()) && result.account() instanceof AccountRef.Iban && result.transactions().isEmpty() && result.snapshots().isEmpty();
+	/** The document waits for its account. */
+	private static void unknownAccount(TLObject document, TLObject part) {
+		((TLObject) document.tValueByName(Payments.AREA)).tTouch();
+		waitForAccount(part);
 	}
 
-	/** The document waits for its account. */
-	private static void unknownAccount(TLObject document, TLObject part, ParseResult result) {
-		((TLObject) document.tValueByName(Payments.AREA)).tTouch();
-		String iban = stated(result.account());
+	private static void waitForAccount(TLObject part) {
+		Object iban = part.tValueByName(BankRecords.STATED_ACCOUNT);
 		conclude(part, "noAccount",
 			List.of(iban == null ? I18NConstants.NOT_BOOKED_NO_DOSSIER : I18NConstants.NOT_BOOKED_NO_ACCOUNT__IBAN.fill(iban)));
 	}
@@ -277,20 +428,24 @@ public final class BankImport {
 			}
 		}
 		Object area = account.tValueByName(Payments.AREA);
-		Map<TLObject, ParseResult> documents = new LinkedHashMap<>();
+		boolean uncommitted = hasUncommitted();
+		Map<TLObject, BankForm> documents = new LinkedHashMap<>();
 		found.stream().sorted(Comparator.comparing((TLObject part) -> Days.of(part.tValueByName("to")), Comparator.nullsLast(Comparator.naturalOrder())))
 			.map(TLObject::tContainer).filter(document -> document != null && document.tValueByName(Payments.AREA) == area).forEach(document -> {
-				ParseResult result = read(document);
-				if (result != null) {
-					documents.put(document, result);
+				TLObject part = filled(document);
+				if (part != null) {
+					documents.put(document, BankForms.read(part));
 				}
 			});
-		documents.forEach((document, result) -> {
-			if (result.failedChecks().isEmpty() && account(document, result.account()) == account && CURRENCY.equals(account.tValueByName(Payments.CURRENCY))) {
-				returnFormer(account, BankLine.of(result), BankRecords.sourcesOf(document));
+		documents.forEach((document, form) -> {
+			if (problems(BankRecords.part(document), form).isEmpty() && account(document, form.account()) == account
+				&& BankForm.CURRENCY.equals(account.tValueByName(Payments.CURRENCY))) {
+				returnFormer(account, form.lines(), BankRecords.sourcesOf(document));
 			}
 		});
-		documents.forEach(BankImport::book);
+		for (TLObject document : documents.keySet()) {
+			book(document, Map.of(), uncommitted || hasUncommitted());
+		}
 	}
 
 	private static boolean isIn(TLObject document, TLObject dossier) {
@@ -301,16 +456,15 @@ public final class BankImport {
 	static void moved(TLObject document) {
 		TLObject part = BankRecords.part(document);
 		clearUndecided(part);
-		BankRecords.update(part, Payments.ACCOUNT, null);
-		BankRecords.update(part, Portfolios.PORTFOLIO, null);
-		// They refer to securities of the former area.
-		List<TLObject> positions = Payments.objects(part.tValueByName(SecurityImport.POSITIONS));
-		if (!positions.isEmpty()) {
-			part.tUpdateByName(SecurityImport.POSITIONS, List.of());
-			positions.forEach(TLObject::tDelete);
+		if (BankRecords.isOfAccount(part)) {
+			BankRecords.update(part, Payments.ACCOUNT, null);
+		} else if (BankForms.type(part).isOfSecurities()) {
+			BankRecords.update(part, Portfolios.PORTFOLIO, null);
+			// They are securities of the former area.
+			BankRecords.positions(part).forEach(position -> BankRecords.update(position, Portfolios.SECURITY, null));
 		}
 		BankRecords.withdraw(BankRecords.sourcesOf(document));
-		if (run(document) == null) {
+		if (!bookAgain(document)) {
 			unread(document);
 		}
 	}
@@ -361,40 +515,30 @@ public final class BankImport {
 	static void accountLost(TLObject part) {
 		clearUndecided(part);
 		BankRecords.update(part, Payments.ACCOUNT, null);
-		Object stated = part.tValueByName(BankRecords.STATED_ACCOUNT);
-		conclude(part, "noAccount", List.of(stated == null ? I18NConstants.NOT_BOOKED_NO_DOSSIER : I18NConstants.NOT_BOOKED_NO_ACCOUNT__IBAN.fill(stated)));
+		waitForAccount(part);
 	}
 
+	/** Nothing about the document is to be decided any more. */
 	static void clearUndecided(TLObject part) {
-		List<TLObject> lines = Payments.objects(part.tValueByName(BankRecords.UNDECIDED_LINES));
-		if (!lines.isEmpty()) {
+		List<TLObject> lines = BankRecords.undecided(part);
+		if (BankRecords.isOfAccount(part)) {
+			lines.forEach(BankImport::settled);
+		} else if (!lines.isEmpty()) {
 			part.tUpdateByName(BankRecords.UNDECIDED_LINES, List.of());
 			lines.forEach(TLObject::tDelete);
+		}
+	}
+
+	private static void settled(TLObject line) {
+		BankRecords.update(line, BankForms.UNDECIDED, Boolean.FALSE);
+		if (!Payments.objects(line.tValueByName(BankRecords.CANDIDATES)).isEmpty()) {
+			line.tUpdateByName(BankRecords.CANDIDATES, List.of());
 		}
 	}
 
 	static void conclude(TLObject part, String state, List<ResKey> problems) {
 		BankRecords.update(part, Payments.STATE, BankRecords.state(state));
 		BankRecords.update(part, "problem", BankProblems.stored(problems));
-	}
-
-	private static void cover(TLObject part, Coverage coverage) {
-		BankRecords.update(part, "from", Days.stored(coverage.from()));
-		BankRecords.update(part, "to", Days.stored(coverage.to()));
-		BankRecords.update(part, "periodStated", Boolean.valueOf(coverage.stated()));
-		BankRecords.update(part, "completeTo", Days.stored(coverage.completeTo()));
-		balance(part, "opening", coverage.opening());
-		balance(part, "closing", coverage.closing());
-	}
-
-	private static void balance(TLObject part, String name, Coverage.Balance balance) {
-		BankRecords.update(part, name + "Day", balance == null ? null : Days.stored(balance.day()));
-		BankRecords.update(part, name + "Balance", balance == null ? null : Double.valueOf(Cents.toAmount(balance.cents())));
-	}
-
-	private static TLObject kind(DocumentKind kind) {
-		String name = kind.scriptName();
-		return (TLObject) TLModelUtil.resolveQualifiedName("scriniarius:BankDocumentKind#" + Character.toLowerCase(name.charAt(0)) + name.substring(1));
 	}
 
 	static String stated(AccountRef account) {
@@ -412,7 +556,7 @@ public final class BankImport {
 		if (part == null) {
 			return null;
 		}
-		TLObject booked = (TLObject) part.tValueByName(Payments.ACCOUNT);
+		TLObject booked = BankRecords.account(part);
 		String stated = (String) part.tValueByName(BankRecords.STATED_ACCOUNT);
 		return booked != null || stated == null ? booked : withIban(document, stated);
 	}
@@ -422,17 +566,18 @@ public final class BankImport {
 		return accounts.size() == 1 ? accounts.get(0) : null;
 	}
 
-	private static TLObject account(TLObject document, AccountRef stated) {
-		if (stated instanceof AccountRef.Iban iban) {
-			return withIban(document, iban.iban());
+	/** The account with the stated IBAN, or if the document names none, the one of the dossier it is in. */
+	private static TLObject account(TLObject document, String iban) {
+		if (iban != null) {
+			return withIban(document, iban);
 		}
 		List<TLObject> accounts = Payments.objects(document.tValueByName(Payments.DOSSIERS)).stream()
 			.map(Payments::accountOf).filter(account -> account != null).toList();
 		return accounts.size() == 1 ? accounts.get(0) : null;
 	}
 
-	private void book(TLObject part, Map<String, TLObject> decisions, boolean uncommitted) {
-		List<BankLine> lines = BankLine.of(_result);
+	private void bookLines(TLObject part, Map<String, TLObject> decisions, boolean uncommitted) {
+		List<BankLine> lines = _lines;
 		returnFormer(_account, lines, BankRecords.sourcesOf(_document));
 		List<TLObject> own = BankRecords.sourcesOf(_document);
 		Set<TLObject> postings = new LinkedHashSet<>();
@@ -461,7 +606,7 @@ public final class BankImport {
 			}
 			BankRecords.addSource(posting, _document, line.key(), line.number());
 		}
-		storeUndecided(part);
+		storeUndecided();
 		conclude(part, _undecided.isEmpty() ? "booked" : "undecided", List.of());
 
 		// The file was replaced, or the parser reads it differently now.
@@ -668,20 +813,27 @@ public final class BankImport {
 		return posting;
 	}
 
-	private void storeUndecided(TLObject part) {
-		storeUndecided(part, _undecided.entrySet().stream().map(entry -> {
-			BankLine line = entry.getKey();
-			return new Undecided(line.key(), line.day(), line.posting().counterparty(), line.posting().purpose(), line.amount(), entry.getValue());
-		}).toList(), line -> false);
+	/** Notes at the lines which ones a person has to decide about. */
+	private void storeUndecided() {
+		for (int n = 0; n < _lines.size(); n++) {
+			List<TLObject> candidates = _undecided.get(_lines.get(n));
+			TLObject stored = _stored.get(n);
+			if (candidates == null) {
+				settled(stored);
+			} else {
+				BankRecords.update(stored, BankForms.UNDECIDED, Boolean.TRUE);
+				stored.tUpdateByName(BankRecords.CANDIDATES, candidates);
+			}
+		}
 	}
 
-	/** What a person has to decide about a document. */
+	/** What a person has to decide about a document on securities. */
 	record Undecided(String key, LocalDate day, String counterparty, String purpose, long cents, List<TLObject> candidates) {
 		// Pure value.
 	}
 
 	/**
-	 * Keeps the lines that are not decided, those of a former import as they are.
+	 * Keeps what is not decided about a document on securities, that of a former import as it is.
 	 *
 	 * @param isKept
 	 *        The former lines that stay besides them.

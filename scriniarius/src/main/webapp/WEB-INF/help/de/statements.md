@@ -25,6 +25,10 @@ schreiben lassen: Danach kennt Scriniarius die Auszüge dieser Bank. Oder Sie ex
 Für bekannte Auszüge braucht Scriniarius kein Sprachmodell. Es prüft, ob die Beträge zu den Salden des Auszugs passen. Passen sie nicht,
 wird nichts gebucht. Am Dokument und unter [Offene Punkte](doc:open-items#auszug-nicht-gebucht) steht, warum.
 
+Was gelesen wurde, steht am Dokument unter *Angaben der Bank*, ob es gebucht ist oder nicht: Öffnen Sie *Zeilen des Auszugs*, und Sie sehen jede Zeile
+mit Tag, Gegenseite, Verwendungszweck und Betrag. *Zahlung* führt zu der Zahlung, in der sie gebucht ist, und bleibt leer, solange es keine gibt. Stimmt
+etwas nicht, vergleichen Sie die Zeilen mit der Datei. Ändern lassen sie sich nicht, denn sie sind das, was die Bank angibt.
+
 ## Umsätze im Format CAMT
 
 CAMT ist ein Format für Umsätze, das bei allen Banken gleich ist. Scriniarius liest es, ohne die Bank zu kennen.

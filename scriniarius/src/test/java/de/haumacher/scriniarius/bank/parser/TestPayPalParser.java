@@ -15,6 +15,7 @@ import java.util.List;
 import junit.framework.Test;
 
 import test.com.top_logic.basic.BasicTestCase;
+import de.haumacher.scriniarius.account.FormMapping;
 import de.haumacher.scriniarius.bank.parser.ArtificialPayPalCsv.Line;
 
 import de.haumacher.scriniarius.bank.parser.DocumentParseException.Reason;
@@ -42,7 +43,7 @@ public class TestPayPalParser extends BasicTestCase {
 		"lines in order of time", "foreign currency lines converted" };
 
 	private static ParseResult parse(byte[] content) throws DocumentParseException {
-		return DocumentParser.getInstance().parse(TYPE, content, "Download.CSV");
+		return FormMapping.kept(DocumentParser.getInstance().parse(TYPE, content, "Download.CSV"));
 	}
 
 	private static ProposedPosting main(ProposedTransaction transaction) {

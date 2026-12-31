@@ -200,7 +200,7 @@ enum OpenItemKind {
 		@Override
 		List<TLObject> ofArea(PreloadContext context, List<TLObject> found, TLObject area) {
 			return found.stream().filter(part -> isSettled(part.tContainer(), area))
-				.flatMap(part -> Payments.objects(part.tValueByName(BankRecords.UNDECIDED_LINES)).stream()).toList();
+				.flatMap(part -> BankRecords.undecided(part).stream()).toList();
 		}
 
 		@Override
@@ -210,7 +210,7 @@ enum OpenItemKind {
 			String purpose = (String) line.tValueByName(BankRecords.PURPOSE);
 			return new OpenItem(this, line, payee == null ? purpose : payee, payee == null ? null : purpose, List.of(),
 				Long.valueOf(Cents.of(((Number) line.tValueByName(Payments.AMOUNT)).doubleValue())),
-				(TLObject) part.tValueByName(Payments.ACCOUNT), (Date) line.tValueByName(Payments.DATE), part.tContainer());
+				BankRecords.account(part), (Date) line.tValueByName(Payments.DATE), part.tContainer());
 		}
 	},
 
@@ -229,7 +229,7 @@ enum OpenItemKind {
 		@Override
 		OpenItem describe(TLObject document, PaymentMarks marks) {
 			TLObject part = BankRecords.part(document);
-			return ofDocument(this, document, BankProblems.text((String) part.tValueByName("problem")), (TLObject) part.tValueByName(Payments.ACCOUNT));
+			return ofDocument(this, document, BankProblems.text((String) part.tValueByName("problem")), BankRecords.account(part));
 		}
 	},
 

@@ -129,8 +129,8 @@ final class SecurityImport {
 
 	/** Books the document, or lets it wait for its portfolio. Its checks have passed. */
 	static void book(TLObject document, TLObject part, ParseResult result, Map<String, TLObject> decisions) {
-		TLObject booked = (TLObject) part.tValueByName(Portfolios.PORTFOLIO);
-		TLObject portfolio = booked == null ? portfolio(document, BankImport.stated(result.account())) : booked;
+		TLObject booked = BankRecords.portfolio(part);
+		TLObject portfolio = booked == null ? portfolio(document, (String) part.tValueByName(BankRecords.STATED_ACCOUNT)) : booked;
 		if (portfolio == null) {
 			if (result.transactions().isEmpty() && result.snapshots().isEmpty()) {
 				BankImport.conclude(part, "nothingToBook", List.of());
@@ -175,7 +175,7 @@ final class SecurityImport {
 	 */
 	static TLObject dossierOf(TLObject document) {
 		TLObject part = BankRecords.part(document);
-		TLObject portfolio = (TLObject) part.tValueByName(Portfolios.PORTFOLIO);
+		TLObject portfolio = BankRecords.portfolio(part);
 		if (portfolio == null) {
 			return portfolio(document, (String) part.tValueByName(BankRecords.STATED_ACCOUNT));
 		}
@@ -187,7 +187,7 @@ final class SecurityImport {
 			}
 		}
 		if (part.tValueByName("kind") instanceof TLClassifier kind && kind.getName().equals("holding")) {
-			Payments.objects(part.tValueByName(POSITIONS)).stream().map(position -> (TLObject) position.tValueByName(Portfolios.SECURITY)).filter(Objects::nonNull)
+			BankRecords.positions(part).stream().map(position -> (TLObject) position.tValueByName(Portfolios.SECURITY)).filter(Objects::nonNull)
 				.forEach(securities::add);
 		}
 		return securities.size() == 1 ? securities.iterator().next().tContainer() : portfolio;
@@ -208,21 +208,18 @@ final class SecurityImport {
 			return stated != null ? number.equals(Portfolios.normalize(stated))
 				: Payments.objects(document.tValueByName(Payments.DOSSIERS)).stream().anyMatch(other -> Portfolios.above(other) == dossier);
 		}).sorted(Comparator.comparing((TLObject part) -> Days.of(part.tValueByName("to")), Comparator.nullsLast(Comparator.naturalOrder()))).toList()
-			.forEach(part -> BankImport.run(part.tContainer()));
+			.forEach(part -> BankImport.bookAgain(part.tContainer()));
 	}
 
 	private void book() throws Refused {
 		for (TLObject source : BankRecords.sourcesOf(_document)) {
 			_own.put(BankRecords.key(source), source);
 		}
-		BankRecords.update(_part, "to", Days.stored(day()));
-		BankRecords.update(_part, Settlements.ACCOUNT, _result.transactions().stream().flatMap(transaction -> transaction.postings().stream())
-			.map(ProposedPosting::account).filter(AccountRef.Iban.class::isInstance).map(account -> ((AccountRef.Iban) account).iban()).findFirst().orElse(null));
 		int index = 0;
 		for (ProposedTransaction transaction : _result.transactions()) {
 			book(transaction, index++);
 		}
-		storePositions();
+		recognizePositions();
 
 		// The parser reads the file differently now, or it was replaced.
 		List<TLObject> former = _own.values().stream().filter(TLObject::tValid).filter(source -> !_present.contains(source)).toList();
@@ -232,12 +229,7 @@ final class SecurityImport {
 		// The questions about the money stay, Settlements asks them.
 		BankImport.storeUndecided(_part, _undecided, line -> !BankRecords.key(line).startsWith(TRADE));
 		String state = !_result.transactions().isEmpty() ? "booked" : _result.snapshots().isEmpty() ? "nothingToBook" : "recorded";
-		BankImport.conclude(_part, Payments.objects(_part.tValueByName(BankRecords.UNDECIDED_LINES)).isEmpty() ? state : "undecided", List.of());
-	}
-
-	private LocalDate day() {
-		return _result.snapshots().stream().map(ProposedSnapshot::snapshotDate).max(Comparator.naturalOrder())
-			.orElseGet(() -> _result.transactions().stream().map(ProposedTransaction::executedAt).max(Comparator.naturalOrder()).orElse(_result.date()));
+		BankImport.conclude(_part, BankRecords.undecided(_part).isEmpty() ? state : "undecided", List.of());
 	}
 
 	private void book(ProposedTransaction transaction, int index) throws Refused {
@@ -285,11 +277,10 @@ final class SecurityImport {
 	private static String role(AccountRef account) {
 		return switch (account) {
 			case AccountRef.DepotPosition position -> Portfolios.SECURITY;
-			case AccountRef.Category category -> switch (category.category()) {
-				case "fee", "expense" -> Portfolios.FEES;
-				case "tax" -> Portfolios.TAXES;
-				case "interest", "dividend", "distribution", "income" -> Portfolios.INCOME;
-				default -> "Income".equals(category.accountType()) ? Portfolios.INCOME : Portfolios.FEES;
+			case AccountRef.Category category -> switch (BankForm.ChargeKind.of(category)) {
+				case FEE -> Portfolios.FEES;
+				case TAX -> Portfolios.TAXES;
+				case INCOME -> Portfolios.INCOME;
 			};
 			case null, default -> null;
 		};
@@ -507,34 +498,15 @@ final class SecurityImport {
 		return Resources.getInstance().getString(TradeKind.of(part.quantity(), part.movement()).label());
 	}
 
-	/** Stores what the portfolio holds. A security it has no account for gets one, unless there is nothing of it. */
-	private void storePositions() {
-		List<ProposedSnapshotPosition> stated = _result.snapshots().stream().flatMap(snapshot -> snapshot.positions().stream()).toList();
-		List<TLObject> before = Payments.objects(_part.tValueByName(POSITIONS));
-		List<TLObject> result = new ArrayList<>();
-		for (int n = 0; n < stated.size(); n++) {
-			ProposedSnapshotPosition position = stated.get(n);
-			boolean isHeld = position.quantity().signum() != 0;
-			TLObject stored = n < before.size() ? before.get(n) : BankRecords.create("StatedPosition", _part);
-			BankRecords.update(stored, Portfolios.SECURITY, isHeld ? security(position.isin(), position.wkn(), position.name())
-				: Portfolios.find(_securities, position.isin(), position.wkn()));
-			BankRecords.update(stored, Portfolios.NAME, position.name() == null ? position.isin() : position.name());
-			BankRecords.update(stored, Portfolios.ISIN, position.isin());
-			BankRecords.update(stored, Portfolios.WKN, position.wkn());
-			BankRecords.update(stored, Portfolios.QUANTITY, number(position.quantity()));
-			BankRecords.update(stored, Portfolios.PRICE, number(position.price()));
-			BankRecords.update(stored, "value", number(position.value()));
-			BankRecords.update(stored, "cost", number(position.costValue()));
-			result.add(stored);
+	/** Finds the securities of what the portfolio holds. One it has no account for gets one, unless there is nothing of it. */
+	private void recognizePositions() {
+		for (TLObject position : BankRecords.positions(_part)) {
+			String isin = (String) position.tValueByName(Portfolios.ISIN);
+			String wkn = (String) position.tValueByName(Portfolios.WKN);
+			boolean isHeld = !Units.isNone(Units.of(position.tValueByName(Portfolios.QUANTITY)));
+			BankRecords.update(position, Portfolios.SECURITY, isHeld ? security(isin, wkn, (String) position.tValueByName(Portfolios.NAME))
+				: Portfolios.find(_securities, isin, wkn));
 		}
-		if (!before.equals(result)) {
-			_part.tUpdateByName(POSITIONS, result);
-			before.stream().filter(position -> !result.contains(position)).forEach(TLObject::tDelete);
-		}
-	}
-
-	private static Double number(BigDecimal value) {
-		return value == null ? null : Double.valueOf(value.doubleValue());
 	}
 
 }

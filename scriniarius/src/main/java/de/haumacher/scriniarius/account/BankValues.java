@@ -79,11 +79,11 @@ final class BankValues {
 	}
 
 	/**
-	 * Gives the posting what its remaining sources state, after one was removed. The values are not stored for each source,
-	 * so the documents are read again. If one cannot be read any more, the values stay.
+	 * Gives the posting what its remaining sources state, after one was removed: each is a line of the form of its document. If
+	 * there is no such line, e.g. of a document of a former version no parser reads any more, the values stay.
 	 *
 	 * @param documents
-	 *        The lines of the documents read so far.
+	 *        The lines of the documents looked at so far.
 	 */
 	static void restate(TLObject posting, Map<TLObject, Map<String, BankLine>> documents) {
 		List<BankLine> lines = new ArrayList<>();
@@ -106,10 +106,11 @@ final class BankValues {
 	}
 
 	private static Map<String, BankLine> lines(TLObject document) {
+		TLObject part = BankRecords.part(document);
+		ParseResult stated = part == null ? null : BankForms.isFilled(part) ? BankForms.read(part).result() : BankImport.read(document);
 		Map<String, BankLine> result = new HashMap<>();
-		ParseResult read = BankImport.read(document);
-		if (read != null) {
-			BankLine.of(read).forEach(line -> result.put(line.key(), line));
+		if (stated != null) {
+			BankLine.of(stated).forEach(line -> result.put(line.key(), line));
 		}
 		return result;
 	}

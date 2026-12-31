@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import junit.extensions.TestSetup;
 import junit.framework.Test;
@@ -422,6 +423,15 @@ final class FilingFixture {
 	 * in a transaction of its own, as the {@link MigrationService} does when a database skips versions.
 	 */
 	static void startupActions() {
+		startupActions(version -> true);
+	}
+
+	/** Runs the startup actions of the migration with the given name only. */
+	static void startupActions(String name) {
+		startupActions(version -> version.getName().equals(name));
+	}
+
+	private static void startupActions(Predicate<Version> isRun) {
 		BufferingProtocol log = new BufferingProtocol();
 		List<MigrationConfig> migrations = MigrationUtil.readMigrations(log, "scriniarius");
 		List<Version> versions = MigrationUtil.getAllVersions(log, migrations);
@@ -429,7 +439,7 @@ final class FilingFixture {
 		ThreadContext.inSystemContext(FilingFixture.class, () -> {
 			for (Version version : versions) {
 				for (MigrationConfig migration : migrations) {
-					if (migration.getVersion().equals(version)) {
+					if (isRun.test(version) && migration.getVersion().equals(version)) {
 						migration.getStartupActions().forEach(FilingFixture::perform);
 					}
 				}

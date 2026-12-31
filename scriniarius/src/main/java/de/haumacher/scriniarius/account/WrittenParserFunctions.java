@@ -127,7 +127,7 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 	 * @return Nothing for a document the current user may not see, without such a parser, and if the parser does not fit it
 	 *         any more. Otherwise a dictionary with <code>kind</code>, <code>bank</code>, the <code>account</code> as stated,
 	 *         the period <code>from</code> and <code>to</code>, the balances <code>opening</code> and <code>closing</code>, and
-	 *         the <code>lines</code> as transient objects of the type <code>scriniarius:UndecidedLine</code>.
+	 *         the <code>lines</code> as transient objects of the type <code>scriniarius:StatementLine</code>.
 	 */
 	@Label("What a parser reads")
 	@SideEffectFree
@@ -163,7 +163,7 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 			return lines;
 		}
 		for (BankLine line : BankLine.of(result)) {
-			TLObject copy = TransientObjectFactory.INSTANCE.createObject((TLClass) TLModelUtil.findType("scriniarius:UndecidedLine"));
+			TLObject copy = TransientObjectFactory.INSTANCE.createObject((TLClass) TLModelUtil.findType("scriniarius:StatementLine"));
 			copy.tUpdateByName(Payments.DATE, Days.stored(line.day()));
 			copy.tUpdateByName(Payments.AMOUNT, Double.valueOf(Cents.toAmount(line.amount())));
 			copy.tUpdateByName("counterparty", line.posting().counterparty());

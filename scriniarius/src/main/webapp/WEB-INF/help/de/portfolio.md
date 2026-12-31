@@ -18,6 +18,13 @@ Von da an wird jedes Dokument mit dieser Nummer von selbst gebucht. Ein neues We
 
 Eine Akte, die Sie schon haben, wird mit *Ist ein Depot* unter *Akte bearbeiten* zum Depot.
 
+## Was in einer Abrechnung steht
+
+Öffnen Sie das Dokument. Unter *Angaben der Bank* sehen Sie, was aus der Abrechnung gelesen wurde: das Wertpapier, die Stücke, den Kurs, den Bruttobetrag,
+jede Gebühr und Steuer, den Endbetrag und den Zahltag. Genau das bucht Scriniarius. Vorher prüft es, ob Stücke und Kurs den Bruttobetrag ergeben und
+Bruttobetrag, Gebühren und Steuern den Endbetrag. Passt das nicht, wird nichts gebucht, und der Grund steht dort und unter
+[Offene Punkte](doc:open-items#auszug-nicht-gebucht).
+
 ## Abrechnung und Bankkonto
 
 Die Abrechnung sagt, was gekauft wurde, der [Auszug des Bankkontos](doc:statements), dass das Geld geflossen ist. Beides ist eine Zahlung. Was zuerst

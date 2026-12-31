@@ -31,6 +31,15 @@ final class Days {
 		return LocalDate.of(calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH) + 1, calendar.get(Calendar.DAY_OF_MONTH));
 	}
 
+	/** The time of a stored value, <code>null</code> without one. */
+	static LocalDateTime timeOf(Object stored) {
+		if (!(stored instanceof Date date)) {
+			return null;
+		}
+		Calendar calendar = CalendarUtil.createCalendar(date);
+		return of(date).atTime(calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE), calendar.get(Calendar.SECOND));
+	}
+
 	/** The day as the user reads it. A format of {@link Date}s would write it in the time zone of the server, where it may be the day before. */
 	static String text(LocalDate day) {
 		return DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Resources.getInstance().getLocale()).format(day);

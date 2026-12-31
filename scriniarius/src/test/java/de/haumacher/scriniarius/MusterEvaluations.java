@@ -227,10 +227,10 @@ final class MusterEvaluations implements Phase {
 		// What the last statement of each account of a bank ends with.
 		TestCase.assertEquals("[Familienkonto 23027,09 2026-08-31 23027,09, Vereinskonto 535,00 2025-01-31 535,00]", String.valueOf(_household.german("""
 			areas -> all(`scriniarius:Account`).filter(a -> $a.get(`scriniarius:Account#iban`) != null && $areas.containsElement($a.get(`scriniarius:Account#area`))).map(a -> {
-			  last = all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#bankDocument`)).filter(b -> $b != null && $b.get(`scriniarius:BankDocument#account`) == $a
-			    && $b.get(`scriniarius:BankDocument#closingBalance`) != null).sort((b -> $b.get(`scriniarius:BankDocument#closingDay`)).comparator()).lastElement();
-			  $a.container().get(`scriniarius:Dossier#name`) + " " + numberFormat("0.00").format($last.get(`scriniarius:BankDocument#closingBalance`)) + " "
-			    + dateFormat("yyyy-MM-dd").format($last.get(`scriniarius:BankDocument#closingDay`)) + " " + numberFormat("0.00").format(scriniariusAccountBalance($a));
+			  last = all(`scriniarius:Document`).map(d -> $d.get(`scriniarius:Document#bankDocument`)).filter(b -> $b != null && $b.instanceOf(`scriniarius:AccountStatement`)).filter(b -> $b.get(`scriniarius:AccountStatement#account`) == $a
+			    && $b.get(`scriniarius:AccountStatement#closingBalance`) != null).sort((b -> $b.get(`scriniarius:AccountStatement#closingDay`)).comparator()).lastElement();
+			  $a.container().get(`scriniarius:Dossier#name`) + " " + numberFormat("0.00").format($last.get(`scriniarius:AccountStatement#closingBalance`)) + " "
+			    + dateFormat("yyyy-MM-dd").format($last.get(`scriniarius:AccountStatement#closingDay`)) + " " + numberFormat("0.00").format(scriniariusAccountBalance($a));
 			}).toList().sort()""", List.of(_household._family, _household._club))));
 		// The lender has stated the debt at the end of March, the bank the units at the end of 2025.
 		TestCase.assertEquals("[-183604.66]", String.valueOf(_household.eval("""

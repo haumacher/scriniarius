@@ -24,6 +24,7 @@ import junit.framework.TestCase;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
 
+import de.haumacher.scriniarius.account.FormMapping;
 import de.haumacher.scriniarius.bank.parser.ArtificialCamt.Entry;
 import de.haumacher.scriniarius.bank.parser.result.AccountRef;
 import de.haumacher.scriniarius.bank.parser.result.CheckResult;
@@ -56,7 +57,7 @@ public class TestCamt extends TestCase {
 	}
 
 	private static ParseResult read(byte[] content) {
-		ParseResult result = BankDocuments.read(file(content));
+		ParseResult result = FormMapping.kept(BankDocuments.read(file(content)));
 		assertEquals(result != null, BankDocuments.mayBe(file(content), List.of()));
 		return result;
 	}

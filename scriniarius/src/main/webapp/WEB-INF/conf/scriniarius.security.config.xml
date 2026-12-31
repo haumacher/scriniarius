@@ -144,7 +144,17 @@
 							<container/>
 						</access-parent>
 					</class>
-					<class name="scriniarius:UndecidedLine">
+					<class name="scriniarius:DocumentLine">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
+					<class name="scriniarius:SettledUnits">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
+					<class name="scriniarius:SettlementCharge">
 						<access-parent>
 							<container/>
 						</access-parent>

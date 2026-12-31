@@ -1396,6 +1396,48 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey CHECK_SETTLEMENT;
 
 	/**
+	 * @en The settlement does not add up: the gross amount of {0} and fees and taxes of {1} give an end amount of {2}, but the document states {3}.
+	 * @de Die Abrechnung geht nicht auf: Der Bruttobetrag von {0} und Gebühren und Steuern von {1} ergeben einen Endbetrag von {2}, im Dokument steht aber {3}.
+	 */
+	public static ResKey4 CHECK_NET__GROSS_CHARGES_EXPECTED_NET;
+
+	/**
+	 * @en The settlement does not add up: {0} units at {1} give {2}, but the document states a gross amount of {3}.
+	 * @de Die Abrechnung geht nicht auf: {0} Stück zu {1} ergeben {2}, im Dokument steht aber ein Bruttobetrag von {3}.
+	 */
+	public static ResKey4 CHECK_GROSS__QUANTITY_PRICE_PRODUCT_GROSS;
+
+	/**
+	 * @en What the document has to say for being booked is missing: {0}.
+	 * @de Es fehlt etwas, das zum Buchen im Dokument stehen muss: {0}.
+	 */
+	public static ResKey1 CHECK_MISSING__FIELD;
+
+	/**
+	 * @en the day
+	 * @de der Tag
+	 */
+	public static ResKey FIELD_DAY;
+
+	/**
+	 * @en the number of units
+	 * @de die Stückzahl
+	 */
+	public static ResKey FIELD_QUANTITY;
+
+	/**
+	 * @en the gross amount
+	 * @de der Bruttobetrag
+	 */
+	public static ResKey FIELD_GROSS;
+
+	/**
+	 * @en the amount of a fee or a tax
+	 * @de der Betrag einer Gebühr oder Steuer
+	 */
+	public static ResKey FIELD_CHARGE;
+
+	/**
 	 * @en The document "{0}" of the bank says what this payment is for. Delete the document to change that.
 	 * @de Das Dokument „{0}“ der Bank sagt, wofür diese Zahlung ist. Um das zu ändern, löschen Sie das Dokument.
 	 */

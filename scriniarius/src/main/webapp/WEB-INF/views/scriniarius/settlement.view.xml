@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The settlement in the "settlement" channel, as the document of a bank states it: the security, its units and price, what is
+	added or kept back, and the end amount. A row of bank-document.view.xml.
+-->
+<view>
+	<channels>
+		<channel name="settlement"/>
+		<derived-channel name="ofUnits"
+			expr="$settlement != null and $settlement.get(`scriniarius:Settlement#kind`) != `scriniarius:SettlementKind#tax`"
+			inputs="settlement"
+		/>
+		<derived-channel name="isForeign"
+			expr="$settlement != null and $settlement.get(`scriniarius:Settlement#originalAmount`) != null"
+			inputs="settlement"
+		/>
+		<derived-channel name="hasExecutions"
+			expr="$settlement != null and !$settlement.get(`scriniarius:Settlement#executions`).isEmpty()"
+			inputs="settlement"
+		/>
+		<derived-channel name="hasCharges"
+			expr="$settlement != null and !$settlement.get(`scriniarius:Settlement#charges`).isEmpty()"
+			inputs="settlement"
+		/>
+	</channels>
+	<form
+		input="settlement"
+		mode-switch="false"
+	>
+		<field attribute="kind"/>
+		<field attribute="date"/>
+		<field attribute="name"/>
+		<field attribute="isin"/>
+		<visible-if
+			expr="$ofUnits"
+			input="ofUnits"
+		>
+			<field attribute="quantity"/>
+			<field attribute="price"/>
+			<field attribute="priceCurrency"/>
+			<field attribute="gross"/>
+		</visible-if>
+		<visible-if
+			expr="$isForeign"
+			input="isForeign"
+		>
+			<field attribute="originalAmount"/>
+			<field attribute="originalCurrency"/>
+			<field attribute="exchangeRate"/>
+		</visible-if>
+		<field attribute="net"/>
+		<field attribute="paymentDate"/>
+		<visible-if
+			expr="$hasExecutions"
+			input="hasExecutions"
+		>
+			<attribute-table
+				attribute="executions"
+				readonly="true"
+			>
+				<columns>
+					<column attribute="name"/>
+					<column attribute="quantity"/>
+					<column attribute="price"/>
+					<column attribute="gross"/>
+				</columns>
+			</attribute-table>
+		</visible-if>
+		<visible-if
+			expr="$hasCharges"
+			input="hasCharges"
+		>
+			<attribute-table
+				attribute="charges"
+				readonly="true"
+			>
+				<columns>
+					<column attribute="kind"/>
+					<column attribute="label"/>
+					<column attribute="amount"/>
+				</columns>
+			</attribute-table>
+		</visible-if>
+	</form>
+</view>

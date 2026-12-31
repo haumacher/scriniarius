@@ -2,8 +2,9 @@
 
 <!--
 	A section of the form of the document in the "document" channel: what it states as one of a bank, and what has become of
-	it - the time, the balances, the account and how many of its lines are booked. Nothing for any other document. Nobody
-	enters this: the import writes it (BankImport). Why it is not booked stands in bank-document-reason.view.xml.
+	it: of a statement the time, the balances, its lines with their payments, of a document on securities the settlements and
+	what the portfolio holds. Each kind has a type of its own (BankForm). Nothing for any other document. Nobody enters this:
+	the import writes it (BankImport). Why it is not booked stands in bank-document-reason.view.xml.
 -->
 <view>
 	<channels>
@@ -13,14 +14,22 @@
 			inputs="document"
 			observed-types="scriniarius:Document, scriniarius:BankDocument"
 		/>
+		<derived-channel name="ofAccount"
+			expr="$statement != null and $statement.instanceOf(`scriniarius:AccountStatement`)"
+			inputs="statement"
+		/>
+		<derived-channel name="ofSecurities"
+			expr="$statement != null and $statement.instanceOf(`scriniarius:SecuritiesDocument`)"
+			inputs="statement"
+		/>
 		<derived-channel name="state"
 			expr="$statement.get(`scriniarius:BankDocument#state`)"
 			inputs="statement"
 			observed-types="scriniarius:BankDocument"
 		/>
 		<derived-channel name="account"
-			expr="$statement.get(`scriniarius:BankDocument#account`)"
-			inputs="statement"
+			expr="if($ofAccount, $statement.get(`scriniarius:AccountStatement#account`), null)"
+			inputs="statement, ofAccount"
 			observed-types="scriniarius:BankDocument, scriniarius:Account"
 		/>
 		<derived-channel name="statedAccount"
@@ -29,18 +38,12 @@
 			observed-types="scriniarius:BankDocument"
 		/>
 		<derived-channel name="portfolio"
-			expr="$statement.get(`scriniarius:BankDocument#portfolio`)"
-			inputs="statement"
+			expr="if($ofSecurities, $statement.get(`scriniarius:SecuritiesDocument#portfolio`), null)"
+			inputs="statement, ofSecurities"
 			observed-types="scriniarius:BankDocument, scriniarius:Dossier"
 		/>
 		<derived-channel name="hasPositions"
-			expr="$statement != null and !$statement.get(`scriniarius:BankDocument#positions`).isEmpty()"
-			inputs="statement"
-			observed-types="scriniarius:BankDocument"
-		/>
-		<!-- Whether it states the lines of an account, and not something about securities. -->
-		<derived-channel name="ofAccount"
-			expr="{ kind = $statement.get(`scriniarius:BankDocument#kind`); $kind == null or $kind == `scriniarius:BankDocumentKind#accountStatement` or $kind == `scriniarius:BankDocumentKind#accountExport`; }"
+			expr="$statement != null and $statement.instanceOf(`scriniarius:PortfolioStatement`) and !$statement.get(`scriniarius:PortfolioStatement#positions`).isEmpty()"
 			inputs="statement"
 			observed-types="scriniarius:BankDocument"
 		/>
@@ -50,15 +53,36 @@
 			observed-types="scriniarius:PostingSource"
 		/>
 		<derived-channel name="period"
-			expr="[$statement.get(`scriniarius:BankDocument#from`), $statement.get(`scriniarius:BankDocument#to`)].filter(day -> $day != null).map(day -> label($day)).join(' – ')"
-			inputs="statement"
+			expr="if(!$ofAccount, [], [$statement.get(`scriniarius:AccountStatement#from`), $statement.get(`scriniarius:BankDocument#to`)]).filter(day -> $day != null).map(day -> label($day)).join(' – ')"
+			inputs="statement, ofAccount"
 			observed-types="scriniarius:BankDocument"
 		/>
 		<!-- An export states the one at its end only. -->
 		<derived-channel name="balances"
-			expr="[$statement.get(`scriniarius:BankDocument#openingBalance`), $statement.get(`scriniarius:BankDocument#closingBalance`)].map(balance -> if($balance == null, '–', scriniariusMoney($balance))).join(' → ')"
-			inputs="statement"
+			expr="if(!$ofAccount, [], [$statement.get(`scriniarius:AccountStatement#openingBalance`), $statement.get(`scriniarius:AccountStatement#closingBalance`)]).map(balance -> if($balance == null, '–', scriniariusMoney($balance))).join(' → ')"
+			inputs="statement, ofAccount"
 			observed-types="scriniarius:BankDocument"
+		/>
+		<!-- The payment of each line. -->
+		<derived-channel name="payments"
+			expr="scriniariusLinePayments($document)"
+			inputs="document, statement"
+			observed-types="scriniarius:PostingSource, scriniarius:Payment, scriniarius:Posting, scriniarius:StatementLine"
+		/>
+		<derived-channel name="lines"
+			expr="if($ofAccount, $statement.get(`scriniarius:AccountStatement#lines`).size(), 0)"
+			inputs="statement, ofAccount"
+			observed-types="scriniarius:BankDocument"
+		/>
+		<derived-channel name="hasQuestions"
+			expr="$ofAccount and !$statement.get(`scriniarius:AccountStatement#lines`).filter(line -> $line.get(`scriniarius:StatementLine#undecided`) == true).isEmpty()"
+			inputs="statement, ofAccount"
+			observed-types="scriniarius:BankDocument, scriniarius:StatementLine"
+		/>
+		<derived-channel name="settlements"
+			expr="if($ofSecurities, $statement.get(`scriniarius:SecuritiesDocument#settlements`).toList(), [])"
+			inputs="statement, ofSecurities"
+			observed-types="scriniarius:BankDocument, scriniarius:SettledUnits"
 		/>
 	</channels>
 	<visible-if
@@ -178,6 +202,80 @@
 				</value-input>
 			</visible-if>
 			<visible-if
+				expr="$lines > 0"
+				input="lines"
+			>
+				<group
+					collapsed="true"
+					collapsible="true"
+				>
+					<label>
+						<en>Lines of the statement</en>
+						<de>Zeilen des Auszugs</de>
+					</label>
+					<form
+						input="statement"
+						mode-switch="false"
+					>
+						<attribute-table
+							attribute="lines"
+							readonly="true"
+						>
+							<columns>
+								<column attribute="date"/>
+								<column attribute="counterparty"/>
+								<column attribute="amount"/>
+								<column attribute="purpose"
+									hide-when-compact="true"
+								/>
+								<computed-column name="undecided"
+									exists-if="$hasQuestions"
+									inputs="hasQuestions"
+									type="tl.core:Boolean"
+								>
+									<label>
+										<en>To be decided</en>
+										<de>Zu entscheiden</de>
+									</label>
+									<value>$row.get(`scriniarius:StatementLine#undecided`)</value>
+								</computed-column>
+								<computed-column name="payment"
+									hide-when-compact="true"
+									inputs="payments"
+									type="scriniarius:Payment"
+								>
+									<label>
+										<en>Payment</en>
+										<de>Zahlung</de>
+									</label>
+									<value>$payments[$row]</value>
+								</computed-column>
+							</columns>
+						</attribute-table>
+					</form>
+				</group>
+			</visible-if>
+			<visible-if
+				expr="!$settlements.isEmpty()"
+				input="settlements"
+			>
+				<object-list
+					element-channel="settlement"
+					gap="default"
+					inputs="settlements"
+					items="$settlements"
+				>
+					<item>
+						<view-ref view="scriniarius/settlement.view.xml">
+							<bind
+								channel="settlement"
+								to="settlement"
+							/>
+						</view-ref>
+					</item>
+				</object-list>
+			</visible-if>
+			<visible-if
 				expr="$hasPositions"
 				input="hasPositions"
 			>
@@ -198,6 +296,7 @@
 							<column attribute="cost"/>
 						</columns>
 					</attribute-table>
+					<field attribute="totalValue"/>
 				</form>
 			</visible-if>
 		</group>

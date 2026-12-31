@@ -41,6 +41,7 @@ import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.basic.logging.Level;
 import com.top_logic.basic.tools.CollectingLogListener;
 
+import de.haumacher.scriniarius.account.FormMapping;
 import de.haumacher.scriniarius.bank.parser.result.AccountRef;
 import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
 import de.haumacher.scriniarius.bank.parser.result.DocumentTitle;
@@ -58,7 +59,7 @@ public class TestBankDocuments extends BasicTestCase {
 
 	private static ParseResult read(byte[] content) {
 		// Neither the name nor the content type tells anything.
-		return BankDocuments.read(BinaryDataFactory.createBinaryData(content, "application/octet-stream", "file"));
+		return FormMapping.kept(BankDocuments.read(BinaryDataFactory.createBinaryData(content, "application/octet-stream", "file")));
 	}
 
 	/** The artificial documents name no bank; this one is printed by the bank the parsers are for. */

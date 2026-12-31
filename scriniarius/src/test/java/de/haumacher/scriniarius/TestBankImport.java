@@ -429,13 +429,13 @@ public class TestBankImport extends BasicTestCase {
 		assertEquals("undecided", state(document));
 		assertEquals(3, count("Payment"));
 		TLObject line = undecided(document);
-		assertEquals(2, ((List<?>) eval(_anna, "l -> $l.get(`scriniarius:UndecidedLine#candidates`).toList()", line)).size());
+		assertEquals(2, ((List<?>) eval(_anna, "l -> $l.get(`scriniarius:StatementLine#candidates`).toList()", line)).size());
 		assertRefused("Choose the booking", () -> change(_anna, "l -> scriniariusSameBooking($l)", line));
 
 		change(_anna, "l -> p -> scriniariusSameBooking($l, $p.get(`scriniarius:Payment#postings`)[0])", line, second);
 		assertEquals("booked", state(document));
 		assertEquals(3, count("Payment"));
-		assertEquals(0, count("UndecidedLine"));
+		assertEquals(0.0, eval(root(), "all(`scriniarius:StatementLine`).filter(l -> $l.get(`scriniarius:StatementLine#undecided`) == true).size()"));
 		assertEquals("Hotel", eval(root(), "p -> $p.get(`scriniarius:Payment#payee`)", second));
 		assertEquals(0.0, eval(root(), "p -> $p.get(`scriniarius:Payment#postings`)[0].get(`scriniarius:Posting#sources`).size()", first));
 	}
@@ -461,7 +461,7 @@ public class TestBankImport extends BasicTestCase {
 	}
 
 	private TLObject undecided(TLObject document) {
-		return (TLObject) eval(_anna, "d -> $d.get(`scriniarius:Document#bankDocument`).get(`scriniarius:BankDocument#undecidedLines`).singleElement()", document);
+		return (TLObject) eval(_anna, "d -> $d.get(`scriniarius:Document#bankDocument`).get(`scriniarius:AccountStatement#lines`).filter(l -> $l.get(`scriniarius:StatementLine#undecided`) == true).singleElement()", document);
 	}
 
 	// Deleting, restoring and moving

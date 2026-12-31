@@ -43,6 +43,7 @@ import com.top_logic.model.search.expr.query.QueryExecutor;
 import com.top_logic.util.Resources;
 import com.top_logic.util.model.ModelService;
 
+import de.haumacher.scriniarius.account.BankImport;
 import de.haumacher.scriniarius.account.Parsers;
 import de.haumacher.scriniarius.invoice.Invoices;
 import de.haumacher.scriniarius.office.OfficeConverter;
@@ -252,6 +253,9 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		/** Read the document. */
 		READ,
 
+		/** Read what a document of a bank says that a former version has booked without storing it. */
+		FORM,
+
 		/** Read the numbers of the document. */
 		NUMBERS;
 	}
@@ -318,6 +322,9 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		new BackgroundLoop(THREAD, ReadingService.class, () -> getConfig().getRetryInterval(), this::step);
 
 	// The rest is used by the thread of the service only.
+
+	/** The documents of banks of a former version that have no form yet, <code>null</code> before the first look. */
+	private Deque<TLObject> _withoutForm;
 
 	/** The documents whose numbers are still to be read, <code>null</code> before the first look. */
 	private Deque<TLObject> _withoutNumbers;
@@ -399,6 +406,9 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 			case READ:
 				read(step.document());
 				return 0;
+			case FORM:
+				readForm(step.document());
+				return 0;
 			case NUMBERS:
 				readNumbers(step.document());
 				return 0;
@@ -455,8 +465,11 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		if (halted || silent) {
 			// Nothing is read, but a document is found by its text as soon as it has a PDF file.
 			List<TLObject> unconverted = waiting.stream().filter(ReadingService::isUnconverted).toList();
-			return unconverted.isEmpty() ? new Step(Kind.WAIT, null, halted ? idle : Math.min(idle, modelPause))
-				: new Step(Kind.CONVERT, Collections.min(unconverted, QUEUE), 0);
+			if (!unconverted.isEmpty()) {
+				return new Step(Kind.CONVERT, Collections.min(unconverted, QUEUE), 0);
+			}
+			TLObject document = nextWithoutForm();
+			return document == null ? new Step(Kind.WAIT, null, halted ? idle : Math.min(idle, modelPause)) : new Step(Kind.FORM, document, 0);
 		}
 		if (!waiting.isEmpty()) {
 			TLObject document = Collections.min(waiting, QUEUE);
@@ -464,11 +477,23 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 			return new Step(Kind.READ, document, 0);
 		}
 
+		TLObject ofBank = nextWithoutForm();
+		if (ofBank != null) {
+			return new Step(Kind.FORM, ofBank, 0);
+		}
 		if (_withoutNumbers == null) {
 			_withoutNumbers = new ArrayDeque<>(DocumentQueries.withoutNumbers());
 		}
 		TLObject document = _withoutNumbers.poll();
 		return document == null ? new Step(Kind.WAIT, null, idle) : new Step(Kind.NUMBERS, document, 0);
+	}
+
+	/** Which ones are left is stored, so that this goes on after a start. */
+	private TLObject nextWithoutForm() {
+		if (_withoutForm == null) {
+			_withoutForm = new ArrayDeque<>(BankImport.withoutForm());
+		}
+		return _withoutForm.poll();
 	}
 
 	/** Makes the PDF file of a document that waits, and leaves it waiting. */
@@ -689,6 +714,27 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 			}
 			return null;
 		});
+	}
+
+	/** Gives a document of a bank its form. That needs no language model. */
+	private void readForm(TLObject document) {
+		try {
+			Object read = asRoot(() -> document.tValid() ? BankImport.readAgain(document) : null);
+			if (stopped()) {
+				return;
+			}
+			changing(administrator(), () -> {
+				if (document.tValid()) {
+					inTransaction(I18NConstants.TX_FORM, () -> BankImport.complete(document, read));
+				}
+				return null;
+			});
+		} catch (RuntimeException ex) {
+			if (!stopped()) {
+				// Tried again after the next start. Until then, it is read whenever it is booked.
+				Logger.warn("What document " + document.tIdLocal() + " says could not be stored.", ex, ReadingService.class);
+			}
+		}
 	}
 
 	private void readNumbers(TLObject document) {

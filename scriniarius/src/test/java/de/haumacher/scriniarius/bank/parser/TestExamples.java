@@ -17,6 +17,7 @@ import test.com.top_logic.basic.BasicTestCase;
 
 import com.top_logic.basic.FileManager;
 
+import de.haumacher.scriniarius.account.FormMapping;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 
 /**
@@ -43,7 +44,7 @@ public class TestExamples extends BasicTestCase {
 
 	private static ParseResult run(int example, ArtificialPdf pdf) throws Exception {
 		String script = examples().get(example);
-		ParseResult result = new DocumentParser(type -> script).parse("Beispielbank:Test", pdf.toPdf(), "x.pdf");
+		ParseResult result = FormMapping.kept(new DocumentParser(type -> script).parse("Beispielbank:Test", pdf.toPdf(), "x.pdf"));
 		assertEquals(List.of(), result.failedChecks());
 		return result;
 	}
