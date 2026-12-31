@@ -90,7 +90,7 @@ public class TestPageTexts extends BasicTestCase {
 		assertEquals(List.of(0), found.withoutText());
 	}
 
-	/** Whether every page has text of its own, which text that is not drawn, a stamp on a scan and an empty page are not. */
+	/** Whether a file has text of its own, which text that is not drawn and a stamp on a scan are not. */
 	public void testOwnText() throws Exception {
 		BufferedImage scan = TextSamples.scan(TextSamples.GERMAN);
 		List<String> stamp = List.of("Received 0815");
@@ -99,8 +99,11 @@ public class TestPageTexts extends BasicTestCase {
 		assertTrue("Some letters are not drawn.", ownText(TextSamples.withPicture(scan, TextSamples.GERMAN, stamp)));
 		assertTrue(ownText(TextSamples.encrypted(TextSamples.pdf(List.of(List.of("Zebra"))), "")));
 
-		assertFalse(ownText(TextSamples.mixed(TextSamples.GERMAN, scan, TextSamples.GERMAN)));
-		assertFalse("An empty page", ownText(TextSamples.pdf(Arrays.asList(TextSamples.GERMAN, null))));
+		assertTrue("A page is only a picture.", ownText(TextSamples.mixed(TextSamples.GERMAN, scan, TextSamples.GERMAN)));
+		assertTrue("An empty page", ownText(TextSamples.pdf(Arrays.asList(TextSamples.GERMAN, null))));
+
+		assertFalse("A title before scans", ownText(TextSamples.mixed(List.of("Page 1"), scan, List.of("Page 3"))));
+		assertFalse("Only an empty page", ownText(TextSamples.pdf(Arrays.asList((List<String>) null))));
 		assertFalse(ownText(TextSamples.stamped(scan, "Received 0815")));
 		assertFalse("Most letters are not drawn.", ownText(TextSamples.withPicture(scan, TextSamples.FRENCH.subList(0, 2), TextSamples.GERMAN)));
 		assertFalse("Hidden text does not make a stamp more than a stamp.",

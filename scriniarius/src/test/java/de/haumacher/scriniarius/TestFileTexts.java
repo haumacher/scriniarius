@@ -203,9 +203,12 @@ public class TestFileTexts extends BasicTestCase {
 		FilingFixture.dossiers(List.of("Zoo"));
 		FilingFixture.mark("Zoo", "4711-0815", null);
 		FilingFixture.startTexts();
-		// Without the empty page, the text of the file would be the one of the document once it is read.
+		// Text a scanner has recognized: that of any other file would be the one of the document once it is read.
+		List<String> lines = new ArrayList<>(TextSamples.GERMAN);
+		lines.add("Customer 4711-0815");
+		String text = String.join("\n", lines);
 		TLObject document = add(BinaryDataFactory.createBinaryData(
-			TextSamples.pdf(Arrays.asList(List.of("Customer 4711-0815"), null)), PDF, "letter.pdf"));
+			TextSamples.recognized(TextSamples.scan(TextSamples.GERMAN), lines), PDF, "letter.pdf"));
 		awaitDone(document);
 
 		assertEquals(List.of(), eval("d -> scriniariusMatching($d).toList()", document));
@@ -214,14 +217,14 @@ public class TestFileTexts extends BasicTestCase {
 
 		TLObject other = FilingFixture.area("Other", _user);
 		change("d -> area -> scriniariusMove($d, $area)", document, other);
-		assertEquals("The text moves with it.", "Customer 4711-0815", fileText(document));
+		assertEquals("The text moves with it.", text, fileText(document));
 		assertNull(value(document, "textState"));
 
 		FilingFixture.startReading();
 		awaitState(document, "unmatched");
 		assertEquals("The file was read.", 1, _asked.size());
 		assertEquals("Read by the model", value(document, "fullText"));
-		assertEquals("Customer 4711-0815", fileText(document));
+		assertEquals(text, fileText(document));
 
 		// Now from the stored text, which is the one of the model.
 		change("d -> area -> scriniariusMove($d, $area)", document, _area);

@@ -1145,8 +1145,8 @@
 							<de>Dokument beschreiben</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The first step of the filing: lets the language model read the file of a document, with no list of the archive but the kinds. The result is a dictionary describing the document: its title, date, period (<code>scriniariusPeriod</code>), kind, sender (who it comes from, as written on it) and the address of the sender, recipient (whom it is addressed to, as written on it), amount, currency, numbers, dates, how an invoice is paid (<code>payment</code>, see <code>scriniariusStatedPayment</code>), what it says about a contract (<code>contract</code>, see <code>scriniariusStatedContract</code>), a summary and its text. The kind is the name of one of the kinds of the archive (<code>scriniarius:Kind</code>), or nothing if none fits; <code>values</code> are the values of this kind the document states (<code>scriniariusStatedValues</code>). The text of a PDF file that has text on every page is taken from the file (<code>scriniariusOwnText</code>), and the model only adds what is in the pictures; the text of any other file is copied by the model. <code>unread</code> are the dates that could not be read, each with its <code>name</code> and a <code>text</code>. Nothing is stored; <code>scriniariusAssign</code> decides from this description where the document belongs.</p>]]></en>
-							<de><![CDATA[<p>Der erste Schritt der Ablage: Lässt das Sprachmodell die Datei eines Dokuments lesen, mit keiner Liste aus dem Archiv außer den Arten. Das Ergebnis ist ein Wörterbuch, das das Dokument beschreibt: Titel, Datum, Zeitraum (<code>scriniariusPeriod</code>), Art, Absender (von wem es kommt, so wie es auf dem Dokument steht) und dessen Anschrift, Empfänger (an wen es gerichtet ist, so wie es auf dem Dokument steht), Betrag, Währung, Nummern, Termine, wie eine Rechnung bezahlt wird (<code>payment</code>, siehe <code>scriniariusStatedPayment</code>), was es über einen Vertrag sagt (<code>contract</code>, siehe <code>scriniariusStatedContract</code>), eine Zusammenfassung und den Text. Die Art ist der Name einer der Arten des Archivs (<code>scriniarius:Kind</code>) oder leer, wenn keine passt; <code>values</code> sind die Werte dieser Art, die das Dokument nennt (<code>scriniariusStatedValues</code>). Der Text einer PDF-Datei, die auf jeder Seite Text hat, wird der Datei entnommen (<code>scriniariusOwnText</code>), und das Modell ergänzt nur, was in den Bildern steht; den Text jeder anderen Datei schreibt das Modell ab. <code>unread</code> sind die Datumsangaben, die sich nicht lesen ließen, jede mit ihrem <code>name</code> und einem <code>text</code>. Gespeichert wird nichts; <code>scriniariusAssign</code> entscheidet anhand dieser Beschreibung, wohin das Dokument gehört.</p>]]></de>
+							<en><![CDATA[<p>The first step of the filing: lets the language model read the file of a document, with no list of the archive but the kinds. The result is a dictionary describing the document: its title, date, period (<code>scriniariusPeriod</code>), kind, sender (who it comes from, as written on it) and the address of the sender, recipient (whom it is addressed to, as written on it), amount, currency, numbers, dates, how an invoice is paid (<code>payment</code>, see <code>scriniariusStatedPayment</code>), what it says about a contract (<code>contract</code>, see <code>scriniariusStatedContract</code>), a summary and its text. The kind is the name of one of the kinds of the archive (<code>scriniarius:Kind</code>), or nothing if none fits; <code>values</code> are the values of this kind the document states (<code>scriniariusStatedValues</code>). Of a PDF file that contains text (<code>scriniariusOwnText</code>), the model gets only this text, which becomes the text of the document, and none of the pictures; the text of any other file is copied by the model. <code>unread</code> are the dates that could not be read, each with its <code>name</code> and a <code>text</code>. Nothing is stored; <code>scriniariusAssign</code> decides from this description where the document belongs.</p>]]></en>
+							<de><![CDATA[<p>Der erste Schritt der Ablage: Lässt das Sprachmodell die Datei eines Dokuments lesen, mit keiner Liste aus dem Archiv außer den Arten. Das Ergebnis ist ein Wörterbuch, das das Dokument beschreibt: Titel, Datum, Zeitraum (<code>scriniariusPeriod</code>), Art, Absender (von wem es kommt, so wie es auf dem Dokument steht) und dessen Anschrift, Empfänger (an wen es gerichtet ist, so wie es auf dem Dokument steht), Betrag, Währung, Nummern, Termine, wie eine Rechnung bezahlt wird (<code>payment</code>, siehe <code>scriniariusStatedPayment</code>), was es über einen Vertrag sagt (<code>contract</code>, siehe <code>scriniariusStatedContract</code>), eine Zusammenfassung und den Text. Die Art ist der Name einer der Arten des Archivs (<code>scriniarius:Kind</code>) oder leer, wenn keine passt; <code>values</code> sind die Werte dieser Art, die das Dokument nennt (<code>scriniariusStatedValues</code>). Von einer PDF-Datei, die Text enthält (<code>scriniariusOwnText</code>), bekommt das Modell nur diesen Text, der auch der Text des Dokuments wird, und keine Bilder; den Text jeder anderen Datei schreibt das Modell ab. <code>unread</code> sind die Datumsangaben, die sich nicht lesen ließen, jede mit ihrem <code>name</code> und einem <code>text</code>. Gespeichert wird nichts; <code>scriniariusAssign</code> entscheidet anhand dieser Beschreibung, wohin das Dokument gehört.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -1164,10 +1164,13 @@
   nothingRead = #('The language model found no text on the pages. A scanned document needs a model that reads images.'@en, 'Das Sprachmodell hat auf den Seiten keinen Text gefunden. Ein gescanntes Dokument braucht ein Modell, das Bilder liest.'@de);
   file = $document.get(`scriniarius:Document#file`);
   if(scriniariusOnlyParsed($document), throw(#('The application cannot read files of this type.'@en, 'Dateien dieses Typs kann die Anwendung nicht lesen.'@de)));
-  if($file != null && !scriniariusModelSees($file), throw($nothingRead));
 
-  /* A PDF with text on every page: the model need not copy it, and names only what is in the pictures. */
+  /*
+   * A PDF that contains text: the model gets this text only and need not copy it. The pictures are a logo, or
+   * a back with small print, and take most of the time and the money.
+   */
   ownText = if($file == null, null, scriniariusOwnText($file));
+  if($file != null && $ownText == null && !scriniariusModelSees($file), throw($nothingRead));
 
   nullable = type -> { "type": [$type, "null"] };
   day = { "type": ["string", "null"], "description": "A date written YYYY-MM-DD." };
@@ -1220,11 +1223,12 @@
     "loanInterest": $nullable("number"),
     "remainingDebt": $nullable("number"),
     "summary": { "type": "string" },
-    if($ownText == null, "text", "pictureText"): if($ownText == null, { "type": "string" }, $nullable("string"))
+    "text": { "type": "string" }
   };
   entries = $types.keySet().toList().filter(entry -> switch($entry) {
     "kind": !$kinds.isEmpty();
     "values": !$kindValues.isEmpty();
+    "text": $ownText == null;
     default: true;
   });
   explained = text -> if($text == null, "", ": " + regex("\\s+").regexReplace($text.localize(), " ").trim());
@@ -1259,15 +1263,17 @@
       + "\n" + $kinds.map(kind -> "  - " + label($kind) + $explained($kind.get(`scriniarius:Kind#explanation`))
         + $kind.get(`scriniarius:Kind#values`).map(value -> "\n    - " + label($value) + " (" + $value.get(`scriniarius:KindValue#type`).get(`tl.model:TLClassifier#name`) + ")"
           + $explained($value.get(`scriniarius:KindValue#explanation`))).join("")).join("\n"))
-    + "\n\nToday is " + dateFormat("yyyy-MM-dd").format(today()) + ".\n\n"
+    + "\n\nToday is " + dateFormat("yyyy-MM-dd").format(today()) + "."
     /* The last line, so that the beginning is the same for all documents and need not be processed again. */
-    + if($ownText == null,
-      "- text: the complete text of the document, line by line as it is written.",
-      "- pictureText: the text of the file itself is known. Give only the text the pages show beyond it, such as in a logo, a label, a stamp or a filled-in form, line by line as it is written, or null if there is none.");
+    + if($ownText == null, "\n\n- text: the complete text of the document, line by line as it is written.", "");
+  /* Of a long text the beginning, about as much as the 20 pages the model gets of a scan. */
+  maxText = 60000;
+  content = if($ownText == null, $file,
+    ["File: " + label($file), if($ownText.length() > $maxText, $ownText.subString(0, $maxText), $ownText)]);
   answer = aiChat(
     [
       { "role": "system", "content": $instructions },
-      { "role": "user", "content": $file }
+      { "role": "user", "content": $content }
     ],
     null,
     {
@@ -1298,15 +1304,7 @@
   /* In one line, and none if it is longer than any name, as in scriniariusInvoiceValues. */
   recipient = if($stated("recipient") == null, null, regex("\\s+").regexReplace($stated("recipient"), " ").trim());
 
-  /* What the file says already, in whole words and with any space between them, is not appended. */
-  text = if($ownText == null, $copied, {
-    words = text -> " " + regex("(?U)\\s+").regexReplace($text, " ").trim() + " ";
-    known = $words($ownText);
-    pictureText = $stated("pictureText");
-    further = if($pictureText == null, [], $pictureText.split(separator: "\n", trim: true)
-      .filter(line -> !$line.isEmpty() && !$known.stringContains($words($line))));
-    if($further.isEmpty(), $ownText, $ownText + "\n\n" + $further.join("\n"));
-  });
+  text = if($ownText == null, $copied, $ownText);
   /* What cannot be read as a date is left out and told in the hint: it is no reason to lose the rest of the reading. */
   date = name -> scriniariusStatedDate($described[$name], $name == "documentDate");
   unread = [
