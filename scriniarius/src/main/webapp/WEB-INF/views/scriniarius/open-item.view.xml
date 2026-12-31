@@ -15,7 +15,7 @@
 		/>
 	</channels>
 	<switch input="kind">
-		<case test="$kind == 'payment' or $kind == 'paymentDiffers'">
+		<case test="$kind == 'payment'">
 			<view-ref view="scriniarius/payment.view.xml">
 				<bind
 					channel="payment"

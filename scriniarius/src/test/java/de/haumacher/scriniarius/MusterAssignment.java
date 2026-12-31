@@ -44,6 +44,10 @@ final class MusterAssignment implements Phase {
 
 	private static final String ROOFER = "Dachdeckerei Musterziegel GmbH";
 
+	private static final String PAINTER = "Malerbetrieb Musterpinsel";
+
+	private static final String SURVEYOR = "Vermessungsbüro Musterpunkt";
+
 	private final MusterHousehold _household;
 
 	/** The two invoices of the electrician. */
@@ -73,7 +77,7 @@ final class MusterAssignment implements Phase {
 		result.put("3.8", this::twoDossiers);
 		result.put("3.9", this::twoMarks);
 		result.put("3.10", this::cash);
-		result.put("3.11", this::equallyGood);
+		result.put("3.11", this::noNumber);
 		return result;
 	}
 
@@ -115,21 +119,24 @@ final class MusterAssignment implements Phase {
 	}
 
 	private void invoiceFirst() throws Exception {
+		mark(ROOF, correspondent(ROOFER));
+		_household.assertBalance(ROOF, 821.1);
+		assertPayments(22);
 		TLObject invoice = invoice("2025-04-02-Rechnung-D-2025-044", ROOF, 297.5, "D-2025-044");
 		assertState("Offen", invoice);
 		statement("girokonto-2025-04.pdf");
 		assertState("Bezahlt am 11.04.2025", invoice);
 		_household.assertBalance(BANK, 5426.16);
-		_household.assertBalance(ROOF, 773.5);
+		_household.assertBalance(ROOF, 1356.6);
 		_household.assertBalance(GROCERIES, 759.9);
-		assertPayments(33);
+		assertPayments(31);
 	}
 
 	private void paymentFirst() throws Exception {
 		TLObject invoice = invoice("2025-03-04-Rechnung-D-2025-031", ROOF, 345.1, "D-2025-031");
 		assertState("Bezahlt am 12.03.2025", invoice);
-		_household.assertBalance(ROOF, 1118.6);
-		assertPayments(32);
+		_household.assertBalance(ROOF, 1356.6);
+		assertPayments(31);
 	}
 
 	private void discount() throws Exception {
@@ -140,33 +147,33 @@ final class MusterAssignment implements Phase {
 			  ..set(`scriniarius:Document#invoiceNumber`, "H-25-0188")
 			  ..set(`scriniarius:Document#discountPercent`, 2)
 			  ..set(`scriniarius:Document#discountUntil`, dateFormat("yyyy-MM-dd").parse("2025-04-17"))""", invoice);
+		assertState("Offen", invoice);
+		assign(payment("Heizungsbau Musterwarm GmbH", "2025-04-14"), HEATING);
 		assertState("Bezahlt am 14.04.2025", invoice);
 		_household.assertBalance(HEATING, 312.2);
-		assertPayments(31);
+		assertPayments(30);
 	}
 
 	private void partPayment() throws Exception {
 		TLObject invoice = invoice("2025-04-10-Rechnung-M-2025-118", REPAIRS, 100, "M-2025-118");
 		assertState("Offen", invoice);
-		TestCase.assertEquals(Map.of("payment", 30, "paymentDiffers", 1, "noParser", 1), _household.openItems(_household._family));
-		TLObject payment = payment("Malerbetrieb Musterpinsel", "2025-04-17");
-		TestCase.assertEquals("Die Rechnung lautet auf 100,00 EUR, es fehlen also 40,00 EUR",
-			_household.german("p -> toString(scriniariusPaymentInvoices($p)['invoices'][0]['text'])", payment));
-		_household.change("p -> i -> scriniariusPayInvoice($p, $i, false)", payment, invoice);
+		_household.change("p -> d -> payee -> { scriniariusMovePayments([$p], $d, null); scriniariusLearnPayee($d, $payee); }", payment(PAINTER, "2025-04-17"),
+			_household.dossier(REPAIRS), PAINTER);
 		assertState("Rest offen: 40,00 EUR", invoice);
 		_household.assertBalance(REPAIRS, 110);
-		assertPayments(30);
+		assertPayments(29);
 	}
 
 	private void noAccount() throws Exception {
+		mark(PLANS, correspondent(SURVEYOR));
 		TLObject invoice = invoice("2025-04-09-Rechnung-V-2025-07", PLANS, 595, "V-2025-07");
 		assertState("Bezahlt am 16.04.2025", invoice);
-		assertPayments(30);
+		assertPayments(29);
 		TestCase.assertEquals(PLANS, _household.eval("p -> scriniariusInvoicePlace($p)['create'].map(d -> $d.get(`scriniarius:Dossier#name`)).join(', ')",
-			payment("Vermessungsbüro Musterpunkt", "2025-04-16")));
+			payment(SURVEYOR, "2025-04-16")));
 		_household.change("i -> d -> scriniariusAssignTo($i, $d, [], [], false)", invoice, _household.dossier(REPAIRS));
 		_household.assertBalance(REPAIRS, 705);
-		assertPayments(29);
+		assertPayments(28);
 	}
 
 	private void twoDossiers() throws Exception {
@@ -180,12 +187,7 @@ final class MusterAssignment implements Phase {
 	}
 
 	private void twoMarks() throws Exception {
-		TLObject roofer = correspondent(ROOFER);
-		for (String dossier : List.of(REPAIRS, ROOF)) {
-			_household.change("""
-				d -> c -> $d.add(`scriniarius:Dossier#marks`, new(`scriniarius:Mark`, $d)..set(`scriniarius:Mark#correspondent`, $c))""",
-				_household.dossier(dossier), roofer);
-		}
+		mark(REPAIRS, (TLObject) _household.eval("name -> all(`scriniarius:Correspondent`).filter(c -> $c.get(`scriniarius:Correspondent#name`) == $name).singleElement()", ROOFER));
 		assertPayments(28);
 		statement("girokonto-2025-05.pdf");
 		_household.assertBalance(BANK, 6379.41);
@@ -213,12 +215,12 @@ final class MusterAssignment implements Phase {
 		assertPayments(32);
 	}
 
-	private void equallyGood() {
+	private void noNumber() {
 		TLObject payment = payment("Elektro Musterstrom", "2025-04-24");
-		TestCase.assertEquals("Mehrere Rechnungen passen. Zu welcher gehört die Zahlung?", _household.german("p -> toString(scriniariusPaymentInvoices($p)['message'])", payment));
-		TestCase.assertEquals("[Rechnung-E-2025-310, Rechnung-E-2025-311]",
-			String.valueOf(_household.eval("p -> scriniariusPaymentInvoices($p)['invoices'].map(e -> label($e['invoice'])).sort()", payment)));
-		_household.change("p -> i -> scriniariusPayInvoice($p, $i)", payment, _socket);
+		assign(payment, REPAIRS);
+		assertState("Offen", _socket);
+		assertState("Offen", _lamp);
+		_household.change("p -> i -> $p.set(`scriniarius:Payment#invoice`, $i)", payment, _socket);
 		assertState("Bezahlt am 24.04.2025", _socket);
 		assertState("Offen", _lamp);
 		_household.assertBalance(REPAIRS, 834.25);
@@ -234,6 +236,12 @@ final class MusterAssignment implements Phase {
 	/** <i>Assign to an account</i>, without <i>Yes, always</i>. */
 	private void assign(TLObject payment, String dossier) {
 		_household.change("p -> d -> scriniariusMovePayments([$p], $d, null)", payment, _household.dossier(dossier));
+	}
+
+	/** A mark with the correspondent only. */
+	private void mark(String dossier, TLObject correspondent) {
+		_household.change("d -> c -> $d.add(`scriniarius:Dossier#marks`, new(`scriniarius:Mark`, $d)..set(`scriniarius:Mark#correspondent`, $c))", _household.dossier(dossier),
+			correspondent);
 	}
 
 	private TLObject upload(String file, String dossier) throws Exception {

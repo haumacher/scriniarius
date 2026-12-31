@@ -65,20 +65,6 @@
 			inputs="payment"
 			observed-types="scriniarius:Posting, scriniarius:Payment"
 		/>
-		<!-- The invoices it may be for. -->
-		<derived-channel name="asked"
-			expr="if($payment == null, null, scriniariusPaymentInvoices($payment))"
-			inputs="payment"
-			observed-types="scriniarius:Posting, scriniarius:Payment, scriniarius:Dossier, scriniarius:Mark, scriniarius:Correspondent, scriniarius:Account, scriniarius:Document"
-		/>
-		<derived-channel name="question"
-			expr="$asked['message']"
-			inputs="asked"
-		/>
-		<derived-channel name="invoices"
-			expr="if($asked == null, [], $asked['invoices'].map(e -> $e['invoice']))"
-			inputs="asked"
-		/>
 		<!-- Where it can be booked with the invoice it has. -->
 		<derived-channel name="place"
 			expr="if($payment == null, null, scriniariusInvoicePlace($payment))"
@@ -125,8 +111,8 @@
 		/>
 		<!-- The contracts it may be for. -->
 		<derived-channel name="contracts"
-			expr="if($payment == null or $asked != null or $place != null, null, scriniariusPaymentContracts($payment))"
-			inputs="payment, asked, place"
+			expr="if($payment == null or $place != null, null, scriniariusPaymentContracts($payment))"
+			inputs="payment, place"
 			observed-types="scriniarius:Posting, scriniarius:Payment, scriniarius:Dossier, scriniarius:Mark, scriniarius:Correspondent, scriniarius:Account, scriniarius:Contract, scriniarius:ContractStep"
 		/>
 		<derived-channel name="contractQuestion"
@@ -147,8 +133,8 @@
 		/>
 		<!-- A payment that is split in part is completed by the dialogs. -->
 		<derived-channel name="choices"
-			expr="if($contracts != null or $payment == null or scriniariusOpenAmount($payment) == 0 or $asked != null or $place != null or !$payment.get(`scriniarius:Payment#postings`).filter(p -> $p.get(`scriniarius:Posting#assigned`) == true).isEmpty(), [], scriniariusPaymentDossiers($payment))"
-			inputs="payment, asked, place, contracts"
+			expr="if($contracts != null or $payment == null or scriniariusOpenAmount($payment) == 0 or $place != null or !$payment.get(`scriniarius:Payment#postings`).filter(p -> $p.get(`scriniarius:Posting#assigned`) == true).isEmpty(), [], scriniariusPaymentDossiers($payment))"
+			inputs="payment, place, contracts"
 			observed-types="scriniarius:Posting, scriniarius:Payment, scriniarius:Dossier, scriniarius:Mark, scriniarius:Correspondent, scriniarius:Account"
 		/>
 	</channels>
@@ -321,43 +307,6 @@
 				/>
 			</generic-command>
 		</commands>
-		<visible-if
-			expr="$asked != null"
-			input="asked"
-		>
-			<inset>
-				<stack gap="default">
-					<text input="question"/>
-					<object-list
-						element-channel="invoice"
-						gap="default"
-						inputs="invoices"
-						items="$invoices"
-					>
-						<item>
-							<view-ref view="scriniarius/payment-invoice.view.xml">
-								<bind
-									channel="payment"
-									to="payment"
-								/>
-								<bind
-									channel="invoice"
-									to="invoice"
-								/>
-								<bind
-									channel="asked"
-									to="asked"
-								/>
-								<bind
-									channel="editing"
-									to="editing"
-								/>
-							</view-ref>
-						</item>
-					</object-list>
-				</stack>
-			</inset>
-		</visible-if>
 		<visible-if
 			expr="$place != null"
 			input="place"

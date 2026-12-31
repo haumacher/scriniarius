@@ -10,6 +10,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -109,14 +110,16 @@ public class PaymentMarkFunctions extends TLScriptFunctions {
 	}
 
 	/**
-	 * What a person who assigns payments to the account of a dossier is asked: whether payments to this payee always go
-	 * there.
+	 * What a person who assigns payments to the account of a dossier is asked: whether such payments always go there.
 	 *
 	 * <p>
-	 * The answer is a dictionary with the proposed name of the payee as <code>text</code>, or, if a dossier above keeps such
-	 * payments away, with a <code>message</code> that says so. There is no answer where the question makes no sense: the
-	 * payments have different payees or none, the dossier has no account or one of money somebody has, a mark of it fits
-	 * already, or a payment is split. If the user agrees, call <code>scriniariusLearnPayee</code>.
+	 * The answer is a dictionary with what such payments can be known by: the proposed name of the payee as <code>text</code>, and
+	 * the number of the <code>mandate</code> all of them were debited with. <code>recurring</code> tells whether further
+	 * payments have this mandate: a shop gives each payment with a card a mandate of its own. If a dossier above keeps such
+	 * payments away, there is only a <code>message</code> that says so. There is no answer where the question makes no sense: the
+	 * payments have different payees and mandates or none, the dossier has no account or one of money somebody has, a mark of it
+	 * fits already, or a payment is split. If the user agrees, call <code>scriniariusLearnMandate</code> or
+	 * <code>scriniariusLearnPayee</code>.
 	 * </p>
 	 *
 	 * @param payments
@@ -124,7 +127,7 @@ public class PaymentMarkFunctions extends TLScriptFunctions {
 	 * @param dossier
 	 *        The dossier with the account.
 	 */
-	@Label("Question whether a payee always belongs to an account")
+	@Label("Question whether such payments always belong to an account")
 	@SideEffectFree
 	public static Map<String, Object> payeeQuestion(@Mandatory Collection<TLObject> payments, @Mandatory TLObject dossier, @UsesSecurity boolean usesSecurity) {
 		if (payments == null || payments.isEmpty() || BankFunctions.isHidden(dossier, usesSecurity)
@@ -136,17 +139,14 @@ public class PaymentMarkFunctions extends TLScriptFunctions {
 			return null;
 		}
 		TLObject area = area(dossier);
-		if (payments.stream().anyMatch(payment -> area(payment) != area || payment.tValueByName(BankRecords.PAYEE) == null || isSplit(payment))) {
+		if (payments.stream().anyMatch(payment -> area(payment) != area || isSplit(payment))) {
 			return null;
 		}
-		Collection<List<String>> known = correspondents(area).values();
-		String text = null;
-		for (String payee : payments.stream().map(PaymentMarkFunctions::payee).collect(Collectors.toCollection(LinkedHashSet::new))) {
-			String proposed = PayeeNames.propose(payee, known);
-			if (proposed == null || text != null && !PayeeNames.isSame(text, proposed)) {
-				return null;
-			}
-			text = text == null ? proposed : text;
+		String text = proposed(payments, area);
+		List<Set<String>> mandates = payments.stream().map(PaymentInvoices::mandates).distinct().toList();
+		String mandate = mandates.size() == 1 && mandates.get(0).size() == 1 ? mandates.get(0).iterator().next() : null;
+		if (text == null && mandate == null) {
+			return null;
 		}
 		PaymentMarks marks = PaymentMarks.of(area);
 		if (payments.stream().allMatch(payment -> marks.isKnown(payment, dossier))) {
@@ -154,9 +154,31 @@ public class PaymentMarkFunctions extends TLScriptFunctions {
 		}
 		Map<String, Object> result = new LinkedHashMap<>();
 		List<TLObject> blocking = marks.blocking(payments.iterator().next(), dossier);
-		result.put("text", blocking.isEmpty() ? text : null);
-		result.put("message", blocking.isEmpty() ? null : I18NConstants.PAYEE_BLOCKED__DOSSIER.fill(blocking.get(0).tValueByName("name")));
+		boolean isFree = blocking.isEmpty();
+		result.put("text", isFree ? text : null);
+		result.put("mandate", isFree ? mandate : null);
+		result.put("recurring", Boolean.valueOf(isFree && mandate != null && isRecurring(mandate, payments)));
+		result.put("message", isFree ? null : I18NConstants.PAYEE_BLOCKED__DOSSIER.fill(blocking.get(0).tValueByName("name")));
 		return result;
+	}
+
+	/** The name all payees have in common, <code>null</code> if they differ or one has none. */
+	private static String proposed(Collection<TLObject> payments, TLObject area) {
+		Collection<List<String>> known = correspondents(area).values();
+		String text = null;
+		for (String payee : payments.stream().map(PaymentMarkFunctions::payee).collect(Collectors.toCollection(LinkedHashSet::new))) {
+			String proposed = payee == null ? null : PayeeNames.propose(payee, known);
+			if (proposed == null || text != null && !PayeeNames.isSame(text, proposed)) {
+				return null;
+			}
+			text = text == null ? proposed : text;
+		}
+		return text;
+	}
+
+	/** Whether more than one payment of the accounts these come from was debited with the mandate. */
+	private static boolean isRecurring(String mandate, Collection<TLObject> payments) {
+		return payments.size() > 1 || PaymentInvoices.mandatesOfAccounts(payments.iterator().next()).stream().filter(mandate::equals).count() > 1;
 	}
 
 	/** Whether the payment is on more than one account besides, or would be if its open part was assigned. */
@@ -212,17 +234,67 @@ public class PaymentMarkFunctions extends TLScriptFunctions {
 				result.put("refusal", I18NConstants.ERROR_NOT_IN_PAYEE__TEXT_PAYEE.fill(text, payee));
 				return result;
 			}
-			String stated = Objects.requireNonNullElse((String) payment.tValueByName(BankRecords.PURPOSE), "");
-			if (contains != null && !contains.isIn(stated) && !contains.isTooSlow()) {
-				result.put("refusal", I18NConstants.ERROR_NOT_IN_PURPOSE__TEXT_PURPOSE.fill(contains.toString(), stated));
-				return result;
-			}
-			if (containsNot != null && !containsNot.isNotIn(stated) && !containsNot.isTooSlow()) {
-				result.put("refusal", I18NConstants.ERROR_IN_PURPOSE__TEXT_PURPOSE.fill(containsNot.toString(), stated));
+			ResKey unfit = purposeRefusal(payment, contains, containsNot);
+			if (unfit != null) {
+				result.put("refusal", unfit);
 				return result;
 			}
 		}
-		PaymentMarks marks = PaymentMarks.of(area).with(dossier, names, contains, containsNot);
+		return effect(result, PaymentMarks.of(area).with(dossier, null, names, contains, containsNot), chosen, dossier, contains, containsNot);
+	}
+
+	/**
+	 * What <code>scriniariusLearnMandate</code> would do, without changing anything. The answer is that of
+	 * <code>scriniariusPayeeEffect</code>.
+	 *
+	 * @param payments
+	 *        The payments that are being assigned by hand. They are not counted.
+	 * @param dossier
+	 *        The dossier with the account.
+	 * @param mandate
+	 *        The number of the mandate, as the bank states it.
+	 * @param purpose
+	 *        What the purpose has to contain, a text or a regular expression. Nothing for any purpose.
+	 * @param notPurpose
+	 *        What the purpose must not contain, a text or a regular expression.
+	 */
+	@Label("Effect of learning a mandate")
+	@SideEffectFree
+	public static Map<String, Object> mandateEffect(@Mandatory Collection<TLObject> payments, @Mandatory TLObject dossier, @Mandatory String mandate,
+		String purpose, String notPurpose, @UsesSecurity boolean usesSecurity) {
+		if (BankFunctions.isHidden(dossier, usesSecurity) || mandate == null) {
+			return null;
+		}
+		Map<String, Object> result = new LinkedHashMap<>();
+		result.put("number", Double.valueOf(0));
+		result.put("message", null);
+		result.put("refusal", null);
+		PurposeRule contains = PurposeRule.of(purpose);
+		PurposeRule containsNot = PurposeRule.of(notPurpose);
+		List<TLObject> chosen = payments == null ? List.of() : List.copyOf(payments);
+		ResKey refusal = Stream.concat(Stream.of(PurposeRule.problem(purpose), PurposeRule.problem(notPurpose)),
+			chosen.stream().map(payment -> purposeRefusal(payment, contains, containsNot))).filter(Objects::nonNull).findFirst().orElse(null);
+		if (refusal != null) {
+			result.put("refusal", refusal);
+			return result;
+		}
+		return effect(result, PaymentMarks.of(area(dossier)).with(dossier, mandate, null, contains, containsNot), chosen, dossier, contains, containsNot);
+	}
+
+	/** Why the payment itself has not the purpose the mark asks for. */
+	private static ResKey purposeRefusal(TLObject payment, PurposeRule contains, PurposeRule containsNot) {
+		String stated = Objects.requireNonNullElse((String) payment.tValueByName(BankRecords.PURPOSE), "");
+		if (contains != null && !contains.isIn(stated) && !contains.isTooSlow()) {
+			return I18NConstants.ERROR_NOT_IN_PURPOSE__TEXT_PURPOSE.fill(contains.toString(), stated);
+		}
+		return containsNot != null && !containsNot.isNotIn(stated) && !containsNot.isTooSlow()
+			? I18NConstants.ERROR_IN_PURPOSE__TEXT_PURPOSE.fill(containsNot.toString(), stated) : null;
+	}
+
+	/** Counts the open payments the marks would assign to the dossier, besides those that are chosen. */
+	private static Map<String, Object> effect(Map<String, Object> result, PaymentMarks marks, List<TLObject> chosen, TLObject dossier, PurposeRule contains,
+		PurposeRule containsNot) {
+		TLObject area = area(dossier);
 		int number = 0;
 		int unclear = 0;
 		try (PreloadContext context = new PreloadContext()) {

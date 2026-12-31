@@ -53,60 +53,63 @@ Rechnung kommt aus dem Namen der Datei. Die Zahl der offenen Punkte steht in der
 
 ## 3.3 Erst die Rechnung, dann der Auszug
 
-1. In „Dach“ `2025-04-02-Rechnung-D-2025-044.pdf` hochladen. *Betrag* 297,50, *Rechnungsnummer* D-2025-044.
+1. *Korrespondenten*, *Neuer Korrespondent*: „Dachdeckerei Musterziegel GmbH“, *Anlegen*.
+2. *Akten*, „Dach“, *Mehr*, *Akte bearbeiten*, *Bearbeiten*. Bei *Kennzeichen* *Hinzufügen*, *Korrespondent* „Dachdeckerei Musterziegel
+   GmbH“, *Speichern*, *Schließen*.
+   → Die Zahlung vom 12.03.2025 steht jetzt in „Dach“: Summe 821,10 EUR. *Offene Punkte*: 23.
+3. In „Dach“ `2025-04-02-Rechnung-D-2025-044.pdf` hochladen. *Betrag* 297,50, *Rechnungsnummer* D-2025-044.
    → *Bezahlt*: „Offen“.
-2. *Eingang*, *Hochladen*: `girokonto-2025-04.pdf`.
+4. *Eingang*, *Hochladen*: `girokonto-2025-04.pdf`.
    → „Kontoauszug April 2025“ liegt in „Familienkonto“, Saldo 5.426,16 EUR.
-   → Die Rechnung in „Dach“: „Bezahlt am 11.04.2025“. „Dach“: Summe 773,50 EUR.
+   → Die Rechnung in „Dach“: „Bezahlt am 11.04.2025“. „Dach“: Summe 1.356,60 EUR, mit beiden Zahlungen vom April.
    → „Lebensmittel“: Summe 759,90 EUR. Die beiden Einkäufe vom April sind von selbst dort.
-   → *Offene Punkte*: 34.
+   → *Offene Punkte*: 32.
 
 ## 3.4 Erst der Auszug, dann die Rechnung
 
 1. In „Dach“ `2025-03-04-Rechnung-D-2025-031.pdf` hochladen. *Betrag* 345,10, *Rechnungsnummer* D-2025-031.
-   → Sofort nach dem Speichern: „Bezahlt am 12.03.2025“. „Dach“: Summe 1.118,60 EUR. *Offene Punkte*: 33.
+   → Sofort nach dem Speichern: „Bezahlt am 12.03.2025“. „Dach“: weiter 1.356,60 EUR. *Offene Punkte*: weiter 32.
 
-## 3.5 Skonto
+## 3.5 Skonto, und eine Zahlung von Hand
 
 1. In „Heizung“ `2025-04-07-Rechnung-H-25-0188.pdf` hochladen. *Betrag* 100,00, *Rechnungsnummer* H-25-0188, *Skonto in %* 2,
    *Skonto bis* 17.04.2025.
-   → „Bezahlt am 14.04.2025“, obwohl nur 98,00 gezahlt sind. „Heizung“: Summe 312,20 EUR. *Offene Punkte*: 32.
+   → *Bezahlt*: „Offen“, denn „Heizung“ hat kein Kennzeichen, das zu der Zahlung passt.
+2. Seite *Offene Punkte*: die Zahlung vom 14.04.2025 an „Heizungsbau Musterwarm GmbH“, *Konto zuordnen*, „Heizung“, *Ja, immer* leer
+   lassen, *Zuordnen*.
+   → Die Rechnung: „Bezahlt am 14.04.2025“, obwohl nur 98,00 gezahlt sind. „Heizung“: Summe 312,20 EUR. *Offene Punkte*: 31.
 
 ## 3.6 Nur ein Teil ist bezahlt
 
 1. In „Reparaturen“ `2025-04-10-Rechnung-M-2025-118.pdf` hochladen. *Betrag* 100,00, *Rechnungsnummer* M-2025-118.
-   → *Bezahlt*: „Offen“. *Offene Punkte*: weiter 32.
-2. Seite *Offene Punkte*: die Zahlung vom 17.04.2025 an „Malerbetrieb Musterpinsel“ auswählen, *Zahlung weicht von Rechnung
-   ab*.
-   → „Die Rechnung lautet auf 100,00 EUR, es fehlen also 40,00 EUR“, mit den Antworten *Bezahlt, Rest erlassen*, *Rest noch
-   offen* und *Gehören nicht zusammen*.
-3. *Rest noch offen*.
-   → Die Rechnung: „Rest offen: 40,00 EUR“. „Reparaturen“: Summe 110,00 EUR. *Offene Punkte*: 31.
+   → *Bezahlt*: „Offen“. *Offene Punkte*: weiter 31.
+2. Seite *Offene Punkte*: die Zahlung vom 17.04.2025 an „Malerbetrieb Musterpinsel“, *Konto zuordnen*, „Reparaturen“, *Ja, immer*,
+   *Zuordnen*.
+   → Die Rechnung: „Rest offen: 40,00 EUR“. „Reparaturen“: Summe 110,00 EUR. *Offene Punkte*: 30.
 
 ## 3.7 Die Akte der Rechnung hat kein Konto
 
-1. In „Baupläne“ `2025-04-09-Rechnung-V-2025-07.pdf` hochladen. *Betrag* 595,00, *Rechnungsnummer* V-2025-07.
-   → „Bezahlt am 16.04.2025“. *Offene Punkte*: weiter 31, denn die Zahlung hat noch kein Konto.
-2. *Offene Punkte*: die Zahlung an „Vermessungsbüro Musterpunkt“ auswählen.
+1. Korrespondent „Vermessungsbüro Musterpunkt“ anlegen und in „Baupläne“ als *Kennzeichen* eintragen, wie in 3.3.
+2. In „Baupläne“ `2025-04-09-Rechnung-V-2025-07.pdf` hochladen. *Betrag* 595,00, *Rechnungsnummer* V-2025-07.
+   → „Bezahlt am 16.04.2025“. *Offene Punkte*: weiter 30, denn die Zahlung hat noch kein Konto.
+3. *Offene Punkte*: die Zahlung an „Vermessungsbüro Musterpunkt“ auswählen.
    → „Sie gehört zur Rechnung „Rechnung-V-2025-07“. In deren Akte gibt es kein Konto dafür: Baupläne.“
-3. *Rechnung auch in eine andere Akte legen*, „Reparaturen“, *Ablegen*.
-   → „Reparaturen“: Summe 705,00 EUR. *Offene Punkte*: 30.
+4. *Rechnung auch in eine andere Akte legen*, „Reparaturen“, *Ablegen*.
+   → „Reparaturen“: Summe 705,00 EUR. *Offene Punkte*: 29.
 
 ## 3.8 Die Rechnung liegt in zwei Akten
 
 1. In „Dach“ `2025-04-14-Rechnung-D-2025-052.pdf` hochladen, noch nichts eintragen.
 2. Zurück zur Liste *Dokumente* von „Dach“, „Rechnung-D-2025-052“ ankreuzen, *Akte zuordnen*, „Garten“, *Zuordnen*.
 3. Das Dokument öffnen. *Betrag* 238,00, *Rechnungsnummer* D-2025-052.
-   → *Akten*: „Dach“ und „Garten“. „Bezahlt am 22.04.2025“. Nur „Dach“ hat ein Konto, also steht die Zahlung dort: Summe
-   1.356,60 EUR. *Offene Punkte*: 29.
+   → *Akten*: „Dach“ und „Garten“. „Bezahlt am 22.04.2025“. Die Zahlung steht weiter in „Dach“: Summe 1.356,60 EUR.
+   *Offene Punkte*: weiter 29.
 
 ## 3.9 Zwei Akten mit demselben Kennzeichen
 
-1. *Korrespondenten*, *Neuer Korrespondent*: „Dachdeckerei Musterziegel GmbH“, *Anlegen*.
-2. *Akten*, „Reparaturen“, *Mehr*, *Akte bearbeiten*, *Bearbeiten*. Bei *Kennzeichen* *Hinzufügen*, *Korrespondent*
-   „Dachdeckerei Musterziegel GmbH“, *Speichern*, *Schließen*. Dasselbe bei „Dach“.
+1. „Reparaturen“ bekommt dasselbe *Kennzeichen* wie „Dach“ in 3.3: *Korrespondent* „Dachdeckerei Musterziegel GmbH“.
    → *Offene Punkte*: weiter 29.
-3. *Eingang*, *Hochladen*: `girokonto-2025-05.pdf`.
+2. *Eingang*, *Hochladen*: `girokonto-2025-05.pdf`.
    → „Familienkonto“: Saldo 6.379,41 EUR. *Offene Punkte*: 34.
    → Die Anzahlung vom 13.05.2025 an die Dachdeckerei, 150,00, steht in „Dach“, der inneren der beiden Akten: Summe
    1.506,60 EUR. An der Zahlung steht: „Automatisch zugeordnet: Dach, wegen Dachdeckerei Musterziegel GmbH“.
@@ -126,14 +129,13 @@ Rechnung kommt aus dem Namen der Datei. Die Zahl der offenen Punkte steht in der
 4. *Vom Konto* „Bargeld“, *Datum* 10.04.2025, *Eintragen*.
    → „Bezahlt am 10.04.2025“. „Bargeld“: Summe 155,00 EUR, „Heizung“: Summe 357,20 EUR. *Offene Punkte*: weiter 33.
 
-## 3.11 Zwei Rechnungen passen gleich gut
+## 3.11 Die Zahlung nennt keine Rechnungsnummer
 
-1. *Offene Punkte*: die Zahlung vom 24.04.2025 an „Elektro Musterstrom“ auswählen.
-   → „Mehrere Rechnungen passen. Zu welcher gehört die Zahlung?“ Darunter stehen „Rechnung-E-2025-310“ und
-   „Rechnung-E-2025-311“.
-2. Bei „Rechnung-E-2025-310“ *Gehört zu dieser Rechnung*.
-   → Diese Rechnung ist „Bezahlt am 24.04.2025“, „Rechnung-E-2025-311“ bleibt „Offen“. „Reparaturen“: Summe 834,25 EUR.
-   *Offene Punkte*: 32.
+1. *Offene Punkte*: die Zahlung vom 24.04.2025 an „Elektro Musterstrom“, *Konto zuordnen*, „Reparaturen“, *Zuordnen*.
+   → „Reparaturen“: Summe 834,25 EUR. *Offene Punkte*: 32. „Rechnung-E-2025-310“ und „Rechnung-E-2025-311“ in dieser Akte bleiben
+   beide „Offen“: Empfänger und Betrag sagen nicht, welche bezahlt ist.
+2. Die Zahlung in „Reparaturen“ öffnen, *Bearbeiten*, *Rechnung* „Rechnung-E-2025-310“, *Speichern*.
+   → Diese Rechnung ist „Bezahlt am 24.04.2025“, „Rechnung-E-2025-311“ bleibt „Offen“.
 
 ## Endstand
 

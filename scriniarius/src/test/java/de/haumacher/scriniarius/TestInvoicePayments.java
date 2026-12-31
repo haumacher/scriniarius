@@ -20,9 +20,11 @@ import com.top_logic.basic.time.TimeZones;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.model.TLObject;
 
+import de.haumacher.scriniarius.bank.parser.ArtificialCamt;
+
 /**
- * Tests that payments find their invoices and invoices their payments, whichever comes first, what a person is asked, and
- * what follows for the invoice. Which invoice fits is tested by <code>TestInvoiceMatching</code>.
+ * Tests that payments find their invoices in the dossier they belong to and invoices their payments there, whichever comes
+ * first, and what follows for the invoice. What a payment pays of an invoice is tested by <code>TestInvoiceBalance</code>.
  */
 public class TestInvoicePayments extends BasicTestCase {
 
@@ -57,23 +59,38 @@ public class TestInvoicePayments extends BasicTestCase {
 		accountAt("Giro", IBAN);
 		accountAt("Repairs", null);
 		accountAt("Garden", null);
+		mark(_area, "Repairs", null, ROOFER);
+	}
+
+	/** The payments to the roofer belong to this dossier instead, or to none. */
+	private void belongTo(String... dossiers) {
+		change(root(), "all(`scriniarius:Mark`).delete()");
+		for (String dossier : dossiers) {
+			mark(_area, dossier, null, ROOFER);
+		}
 	}
 
 	/** Runs the steps in the given order and in the other one, each time in a new archive. */
 	private void bothOrders(Runnable invoice, Runnable payment, Runnable check) {
+		bothOrders(List.of("Repairs"), invoice, payment, check);
+	}
+
+	/** As {@link #bothOrders(Runnable, Runnable, Runnable)}, if the payments to the roofer belong to other dossiers. */
+	private void bothOrders(List<String> places, Runnable invoice, Runnable payment, Runnable check) {
 		for (List<Runnable> steps : List.of(List.of(invoice, payment), List.of(payment, invoice))) {
 			clear();
+			belongTo(places.toArray(String[]::new));
 			steps.forEach(Runnable::run);
 			check.run();
 		}
 	}
 
-	/** Case 3.3: number and amount. */
+	/** Case 3.3: the mark says where it belongs, the number which invoice of this dossier it is. */
 	public void testPaid() {
 		bothOrders(() -> invoice("Roof", 120, "Repairs"), () -> pay(ROOF), () -> {
-			assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
+			assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH)");
 			assertState("Roof: paid 0 Paid on Jan 10, 2031");
-			assertEquals("Automatically assigned: Repairs, since it pays the invoice \"Roof\", because of Dachdeckerei Muster GmbH, RE-2031-0117", because());
+			assertEquals("Automatically assigned: Repairs, because of Dachdeckerei Muster GmbH", because());
 			assertOpen("");
 			assertEquals(120.0, balance("Repairs"));
 			assertEquals("[]", names("scriniariusUnpaidInvoices($a).map(e -> $e['document'])"));
@@ -93,131 +110,219 @@ public class TestInvoicePayments extends BasicTestCase {
 		}
 	}
 
-	/** By the correspondent and the amount. */
-	public void testByCorrespondent() {
-		bothOrders(() -> invoice("Roof", 120, "Repairs"), () -> pay(line("10.01.", ROOFER, "Danke", "-120")),
-			() -> assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH)"));
+	/** The payee and the amount say nothing about the invoice. */
+	public void testWithoutNumber() {
+		bothOrders(() -> invoice("Roof", 120, "Repairs"), () -> pay(line("10.01.", ROOFER, "Danke", "-120")), () -> {
+			assertPayments("10 120: Repairs (Dachdeckerei Muster GmbH)");
+			assertState("Roof: open 120 Open");
+			assertOpen("");
+		});
 	}
 
-	/** Case 3.4: a mark has booked it elsewhere, before the invoice came. A person's decision stays. */
-	public void testBookedAlready() {
-		mark(_area, "Garden", null, ROOFER);
+	/** Written without separators or zeros it is the same number, as a part of another one it is not. */
+	public void testNumbers() {
+		for (String text : List.of("RE 2031 0117", "re20310117", "Rechnung RE/2031/0117 vom 2.1.")) {
+			assertLinked(text, "RE-2031-0117", true);
+		}
+		assertLinked("Rechnung RE-2031-01171", "RE-2031-0117", false);
+		assertLinked("Rechnung RE-2031-0117", "31-01", false);
+		assertLinked("RNr 117", "000117", true);
+		assertLinked("RNr 000117", "117", true);
+		assertLinked("RNr 1170", "000117", false);
+		assertLinked("Betrag 20.117,00", "117", false);
+	}
+
+	private void assertLinked(String purpose, String number, boolean isLinked) {
+		clear();
+		number(invoice("Roof", 120, "Repairs"), number);
+		pay(line("10.01.", ROOFER, purpose, "-120"));
+		assertPayments("10 120: Repairs" + (isLinked ? " for Roof" : "") + " (Dachdeckerei Muster GmbH)");
+	}
+
+	/** Both are named: nobody knows how it is split. */
+	public void testTwoNumbers() {
+		number(invoice("Gutter", 50, "Repairs"), "RE-2031-0118");
+		invoice("Roof", 70, "Repairs");
+		pay(line("10.01.", ROOFER, "RE-2031-0117 und RE-2031-0118", "-120"));
+		assertPayments("10 120: Repairs (Dachdeckerei Muster GmbH)");
+	}
+
+	/** What comes in is for a credit, what goes out is not. */
+	public void testCredit() {
+		change(_anna, "d -> $d.set(`scriniarius:Document#credit`, true)", invoice("Credit", 120, "Repairs"));
+		pay(ROOF, line("12.01.", ROOFER, "Gutschrift RE-2031-0117", "120"));
+		assertPayments("10 120: Repairs (Dachdeckerei Muster GmbH)\n12 -120: Repairs for Credit (Dachdeckerei Muster GmbH)");
+	}
+
+	/** In another currency, it is not this invoice. */
+	public void testCurrency() {
+		change(_anna, "d -> $d.set(`scriniarius:Document#currency`, 'CHF')", invoice("Roof", 120, "Repairs"));
 		pay(ROOF);
-		assertPayments("10 120: Garden (Dachdeckerei Muster GmbH)");
-		invoice("Roof", 120, "Repairs");
-		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
-		assertEquals(0.0, balance("Garden"));
+		assertPayments("10 120: Repairs (Dachdeckerei Muster GmbH)");
+	}
+
+	/** A letter that announces a debit has no number of an invoice, but the mandate and the day. */
+	public void testAnnounced() {
+		for (boolean inNumbers : List.of(Boolean.TRUE, Boolean.FALSE)) {
+			bothOrders(() -> {
+				announcement("January", "2031-01-10", "M-4711", inNumbers);
+				announcement("February", "2031-02-10", "M-4711", inNumbers);
+				announcement("Other contract", "2031-01-10", "M-4712", inNumbers);
+			}, () -> debit(new Debit("2031-01-10", "M-4711"), new Debit("2031-01-20", "M-4711")), () -> {
+				assertPayments("10 20: Repairs for January (Dachdeckerei Muster GmbH)\n20 20: Repairs (Dachdeckerei Muster GmbH)");
+				assertState("January: paid 0 Paid on Jan 10, 2031");
+			});
+		}
+	}
+
+	/** Which of two debits of a day is meant cannot be known, and neither which of two letters. */
+	public void testAnnouncedUnclear() {
+		bothOrders(() -> announcement("January", "2031-01-10", "M-4711", true), () -> debit(new Debit("2031-01-10", "M-4711"), new Debit("2031-01-10", "M-4711")),
+			() -> assertPayments("10 20: Repairs (Dachdeckerei Muster GmbH)\n10 20: Repairs (Dachdeckerei Muster GmbH)"));
+		clear();
+		announcement("January", "2031-01-10", "M-4711", true);
+		announcement("Again", "2031-01-10", "M-4711", true);
+		debit(new Debit("2031-01-10", "M-4711"));
+		assertPayments("10 20: Repairs (Dachdeckerei Muster GmbH)");
+		// Once one of them is gone, it is clear.
+		change(_anna, "d -> $d.delete()", document("Again"));
+		assertPayments("10 20: Repairs for January (Dachdeckerei Muster GmbH)");
+		// A letter with the number of an invoice is known by that only.
+		clear();
+		change(_anna, "d -> $d.set(`scriniarius:Document#invoiceNumber`, 'RE-1')", announcement("January", "2031-01-10", "M-4711", true));
+		debit(new Debit("2031-01-10", "M-4711"));
+		assertPayments("10 20: Repairs (Dachdeckerei Muster GmbH)");
+	}
+
+	/** Case 3.4: the invoice is looked for only where the payment belongs. If a person assigns it, that is there. */
+	public void testOnlyInDossier() {
+		bothOrders(() -> invoice("Roof", 120, "Garden"), () -> pay(ROOF), () -> {
+			assertPayments("10 120: Repairs (Dachdeckerei Muster GmbH)");
+			assertState("Roof: open 120 Open");
+		});
+		assign("Garden");
+		assertPayments("10 120: Garden for Roof");
+		assertState("Roof: paid 0 Paid on Jan 10, 2031");
 
 		clear();
 		pay(ROOF);
 		assign("Garden");
 		invoice("Roof", 120, "Repairs");
 		assertPayments("10 120: Garden");
-		assertState("Roof: open 120 Open");
+		invoice("Gutter", 120, "Garden");
+		assertPayments("10 120: Garden for Gutter");
 
+		// Without a mark, nothing is looked for: the number may be one of somebody else.
 		clear();
+		belongTo();
+		invoice("Roof", 120, "Repairs");
 		pay(ROOF);
+		assertPayments("10 120: open");
+		assertOpen("payment Rechnung RE-2031-0117");
+		mark(_area, "Repairs", null, ROOFER);
+		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH)");
+
+		// Several dossiers fit: a person decides, and then it is found.
+		clear();
+		belongTo("Repairs", "Garden");
+		invoice("Roof", 120, "Repairs");
+		pay(ROOF);
+		assertPayments("10 120: open");
 		assign("Repairs");
-		invoice("Roof", 120, "Repairs");
 		assertPayments("10 120: Repairs for Roof");
-		assertState("Roof: paid 0 Paid on Jan 10, 2031");
-
-		// The invoice comes first, the mark is no choice any more.
-		clear();
-		mark(_area, "Garden", null, ROOFER);
-		invoice("Roof", 120, "Repairs");
-		pay(ROOF);
-		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
 	}
 
-	/** Case 3.5: with the discount, in time. A day late, a person is asked. */
+	/** Split by a person, all its dossiers are looked in. */
+	public void testSplit() {
+		pay(ROOF);
+		change(_anna, "p -> a -> b -> scriniariusSplitPayment($p, [{ 'account': $a.get(`scriniarius:Dossier#account`), 'amount': 70 }, { 'account': $b.get(`scriniarius:Dossier#account`), 'amount': 50 }])",
+			payment(), dossier("Garden"), dossier("Repairs"));
+		invoice("Roof", 50, "Repairs");
+		assertState("Roof: paid 0 Paid on Jan 10, 2031");
+	}
+
+	/** Case 3.5: with the discount, in time. A day late, the discount is still open. */
 	public void testDiscount() {
 		Runnable invoice = () -> {
 			TLObject roof = invoice("Roof", 120, "Repairs");
 			change(_anna, "d -> { $d.set(`scriniarius:Document#discountPercent`, 2); $d.set(`scriniarius:Document#discountUntil`, dateFormat('yyyy-MM-dd').parse('2031-01-09')); }", roof);
 		};
 		bothOrders(invoice, () -> pay(line("09.01.", ROOFER, "RE-2031-0117", "-117.60")), () -> {
-			assertPayments("09 117,6: Repairs for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
+			assertPayments("09 117,6: Repairs for Roof (Dachdeckerei Muster GmbH)");
 			assertState("Roof: paid 0 Paid on Jan 9, 2031");
 		});
 		bothOrders(invoice, () -> pay(line("16.01.", ROOFER, "RE-2031-0117", "-117.60")), () -> {
-			assertPayments("16 117,6: open");
-			assertOpen("paymentDiffers The payment seems to be for this invoice, but the amount differs. · RE-2031-0117");
-			assertEquals("[Roof 2.4 The invoice is 120.00 EUR, so 2.40 EUR would be left]", proposed());
+			assertPayments("16 117,6: Repairs for Roof (Dachdeckerei Muster GmbH)");
+			assertState("Roof: partlyPaid 2.4 Rest open: 2.40 EUR");
+			assertOpen("");
 		});
 	}
 
-	/** Case 3.6: the three answers. */
-	public void testDiffers() {
+	/** Case 3.6: the amount does not say which invoice it is, but how much of it is paid. */
+	public void testPart() {
 		bothOrders(() -> invoice("Roof", 120, "Repairs"), () -> pay(LESS), () -> {
-			assertPayments("10 80: open");
-			assertOpen("paymentDiffers The payment seems to be for this invoice, but the amount differs. · Rechnung RE-2031-0117");
-			assertEquals("[Roof 40 The invoice is 120.00 EUR, so 40.00 EUR would be left]", proposed());
+			assertPayments("10 80: Repairs for Roof (Dachdeckerei Muster GmbH)");
+			assertState("Roof: partlyPaid 40 Rest open: 40.00 EUR");
+			assertEquals("[Roof]", names("scriniariusUnpaidInvoices($a).map(e -> $e['document'])"));
+			assertOpen("");
 		});
-
-		answer("scriniariusPayInvoice($p, $i)");
-		assertPayments("10 80: Repairs for Roof");
-		assertState("Roof: partlyPaid 40 Rest open: 40.00 EUR");
-		assertEquals("[Roof]", names("scriniariusUnpaidInvoices($a).map(e -> $e['document'])"));
-		assertOpen("");
 		// The rest comes.
-		add(_anna, _area, statement("01.02.", "28.02.", "920", line("05.02.", ROOFER, "Rest", "-40")));
+		add(_anna, _area, statement("01.02.", "28.02.", "920", line("05.02.", ROOFER, "Rest RE-2031-0117", "-40")));
 		assertState("Roof: paid 0 Paid on Feb 5, 2031");
 		assertEquals(120.0, balance("Repairs"));
 
+		// Or it need not be paid.
 		clear();
 		invoice("Roof", 120, "Repairs");
 		pay(LESS);
-		answer("scriniariusPayInvoice($p, $i, true)");
-		assertState("Roof: paid 0 Paid on Jan 10, 2031");
+		change(_anna, "d -> scriniariusMarkInvoicePaid($d, true)", document("Roof"));
+		assertEquals("[]", names("scriniariusUnpaidInvoices($a).map(e -> $e['document'])"));
 		assertEquals(80.0, balance("Repairs"));
 		change(_anna, "d -> scriniariusMarkInvoicePaid($d, false)", document("Roof"));
 		assertState("Roof: partlyPaid 40 Rest open: 40.00 EUR");
+	}
 
-		clear();
+	/** A person has taken the invoice from the payment: it is never found again, whatever changes, unless a person names it. */
+	public void testNotThisInvoice() {
 		invoice("Roof", 120, "Repairs");
 		pay(LESS);
-		answer("scriniariusRejectInvoice($p, $i)");
-		assertPayments("10 80: open");
-		assertOpen("payment Rechnung RE-2031-0117");
-		// Never proposed again, whatever the invoice says.
+		answer("$p.set(`scriniarius:Payment#invoice`, null)");
+		assertPayments("10 80: Repairs (Dachdeckerei Muster GmbH)");
 		change(_anna, "d -> $d.set(`scriniarius:Document#amount`, 80)", document("Roof"));
-		assertPayments("10 80: open");
-		assertEquals("[]", proposed());
-		// Unless a person says otherwise.
+		assertPayments("10 80: Repairs (Dachdeckerei Muster GmbH)");
+		assertState("Roof: open 80 Open");
 		answer("$p.set(`scriniarius:Payment#invoice`, $i)");
-		assertPayments("10 80: Repairs for Roof");
+		assertPayments("10 80: Repairs for Roof (Dachdeckerei Muster GmbH)");
 		assertEquals("[]", String.valueOf(eval(root(), "all(`scriniarius:Payment`).singleElement().get(`scriniarius:Payment#notInvoices`).toList()")));
 	}
 
-	/** More than the invoice asks for, or paid once more. */
+	/** More than the invoice asks for, and paid once more. */
 	public void testTooMuch() {
 		invoice("Roof", 120, "Repairs");
 		pay(line("10.01.", ROOFER, "RE-2031-0117", "-130"));
-		assertEquals("[Roof -10 The invoice is 120.00 EUR, so 10.00 EUR would be too much]", proposed());
-		answer("scriniariusPayInvoice($p, $i)");
 		assertState("Roof: overpaid 0 Paid, 10.00 EUR too much");
-
 		add(_anna, _area, statement("01.02.", "28.02.", "870", line("05.02.", ROOFER, "RE-2031-0117", "-120")));
-		assertOpen("paymentDiffers The payment seems to be for this invoice, but the amount differs. · RE-2031-0117");
+		assertState("Roof: overpaid 0 Paid, 130.00 EUR too much");
+		assertOpen("");
 	}
 
-	/** Case 3.7: the invoice is in no dossier with an account. */
+	/** Case 3.7: the dossier the payment belongs to has no account. */
 	public void testNoAccount() {
-		bothOrders(() -> invoice("Roof", 120, "Papers"), () -> pay(ROOF), () -> {
-			assertPayments("10 120: open for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
+		bothOrders(List.of("Papers"), () -> invoice("Roof", 120, "Papers"), () -> pay(ROOF), () -> {
+			assertPayments("10 120: open for Roof");
 			assertState("Roof: paid 0 Paid on Jan 10, 2031");
 			assertOpen("payment It is for the invoice \"Roof\". There is no account for it in the dossier: Papers. · Rechnung RE-2031-0117");
 			assertEquals("[Papers]", names("scriniariusInvoicePlace(all(`scriniarius:Payment`).singleElement())['create']"));
 		});
 		change(_anna, "p -> d -> scriniariusAddAccountFor($p, $d)", payment(), dossier("Papers"));
-		assertPayments("10 120: Papers for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
+		assertPayments("10 120: Papers for Roof");
 
 		clear();
+		belongTo("Papers");
 		invoice("Roof", 120, "Papers");
 		pay(ROOF);
 		change(_anna, "i -> d -> scriniariusAssignTo($i, $d, [], [], false)", document("Roof"), dossier("Repairs"));
-		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
+		assertPayments("10 120: Repairs for Roof");
 	}
 
 	/** Case 3.10: from the account a withdrawal was assigned to, with the payment that says so afterwards. */
@@ -256,15 +361,16 @@ public class TestInvoicePayments extends BasicTestCase {
 		assertEquals(0.0, balance("Repairs"));
 	}
 
-	/** The bank pays the invoice, too: with its number a person is asked, without it the payment is open like any other. */
+	/** The bank pays the invoice, too: that is too much. Without its number, the payment has nothing to do with it. */
 	public void testCashAndStatement() {
 		dossiers(_area, List.of("Cash"));
 		accountAt("Cash", null);
 		invoice("Roof", 120, "Repairs");
 		cash("Roof", "Cash", null, "2031-01-05");
 		pay(ROOF, line("12.01.", ROOFER, "Danke", "-120"));
-		assertPayments("05 120: Repairs for Roof\n10 120: open\n12 120: open");
-		assertOpen("payment Danke\npaymentDiffers The payment seems to be for this invoice, but the amount differs. · Rechnung RE-2031-0117");
+		assertPayments("05 120: Repairs for Roof\n10 120: Repairs for Roof (Dachdeckerei Muster GmbH)\n12 120: Repairs (Dachdeckerei Muster GmbH)");
+		assertState("Roof: overpaid 0 Paid, 120.00 EUR too much");
+		assertOpen("");
 	}
 
 	/** A part, the discount, and what is refused. */
@@ -323,19 +429,16 @@ public class TestInvoicePayments extends BasicTestCase {
 		bothOrders(() -> {
 			TLObject roof = invoice("Roof", 120, "Repairs");
 			change(_anna, "i -> $i.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`)", roof);
-		}, () -> pay(ROOF), () -> assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)"));
+		}, () -> pay(ROOF), () -> assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH)"));
 	}
 
-	/** Several invoices filed in one commit find what is assigned already: the amounts are looked up at once. */
+	/** Several invoices filed in one commit find what is booked in their dossier already. */
 	public void testChangedTogether() {
 		TLObject roof = invoice("Roof", 120);
-		TLObject gutter = invoice("Gutter", 130);
-		change(_anna, "a -> b -> [$a, $b].foreach(d -> $d.set(`scriniarius:Document#amount`, 1000))", roof, gutter);
-		pay(line("10.01.", ROOFER, "Danke", "-120"), line("11.01.", ROOFER, "Danke", "-130"));
-		change(_anna, "d -> all(`scriniarius:Payment`).foreach(p -> scriniariusMovePayments([$p], $d, null))", dossier("Repairs"));
-		change(_anna, "a -> b -> d -> { $a.set(`scriniarius:Document#amount`, 120); $b.set(`scriniarius:Document#amount`, 130); [$a, $b].foreach(i -> $i.add(`scriniarius:Document#dossiers`, $d)); }",
-			roof, gutter, dossier("Repairs"));
-		assertPayments("10 120: Repairs for Roof\n11 130: Repairs for Gutter");
+		TLObject gutter = number(invoice("Gutter", 130), "RE-2031-0118");
+		pay(ROOF, line("11.01.", ROOFER, "RE-2031-0118", "-130"));
+		change(_anna, "a -> b -> d -> [$a, $b].foreach(i -> $i.add(`scriniarius:Document#dossiers`, $d))", roof, gutter, dossier("Repairs"));
+		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH)\n11 130: Repairs for Gutter (Dachdeckerei Muster GmbH)");
 	}
 
 	/** Two invoices, one paid in cash and one by the bank, change together: out of their dossier and back, deleted and restored. */
@@ -343,10 +446,10 @@ public class TestInvoicePayments extends BasicTestCase {
 		dossiers(_area, List.of("Cash"));
 		accountAt("Cash", null);
 		TLObject roof = invoice("Roof", 120, "Repairs");
-		TLObject gutter = invoice("Gutter", 130, "Repairs");
+		TLObject gutter = number(invoice("Gutter", 130, "Repairs"), "RE-2031-0118");
 		cash("Gutter", "Cash", null, "2031-01-05");
 		pay(ROOF);
-		String booked = "05 130: Repairs for Gutter\n10 120: Repairs for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)";
+		String booked = "05 130: Repairs for Gutter\n10 120: Repairs for Roof (Dachdeckerei Muster GmbH)";
 		assertPayments(booked);
 
 		change(_anna, "a -> b -> [$a, $b].foreach(i -> $i.set(`scriniarius:Document#dossiers`, [].toSet()))", roof, gutter);
@@ -366,75 +469,44 @@ public class TestInvoicePayments extends BasicTestCase {
 		assertOpen("");
 	}
 
-	/** An invoice in the inbox: booked as soon as it is filed. */
+	/** An invoice in the inbox: found as soon as it is filed. */
 	public void testInbox() {
 		bothOrders(() -> invoice("Roof", 120), () -> pay(ROOF), () -> {
-			assertPayments("10 120: open for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
-			assertOpen("payment It is for the invoice \"Roof\". It is booked as soon as that is in a dossier with an account. · Rechnung RE-2031-0117");
+			assertPayments("10 120: Repairs (Dachdeckerei Muster GmbH)");
 			file("Roof", "Repairs");
-			assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
+			assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH)");
 			assertOpen("");
 		});
 	}
 
-	/** Case 3.8: in several dossiers, one or two of them with an account. */
+	/** Case 3.8: an invoice in several dossiers, one or two of them with an account. The mark says where the payment is booked. */
 	public void testSeveralDossiers() {
-		bothOrders(() -> invoice("Roof", 120, "Repairs", "Papers"), () -> pay(ROOF),
-			() -> assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)"));
-		bothOrders(() -> invoice("Roof", 120, "Repairs", "Garden"), () -> pay(ROOF), () -> {
-			assertPayments("10 120: open for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
-			assertOpen("payment Garden or Repairs? · Rechnung RE-2031-0117");
-		});
+		for (String further : List.of("Papers", "Garden")) {
+			bothOrders(() -> invoice("Roof", 120, "Repairs", further), () -> pay(ROOF), () -> assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH)"));
+		}
 		assign("Garden");
 		assertPayments("10 120: Garden for Roof");
 		assertEquals("[Garden, Repairs]", names("all(`scriniarius:Document`).filter(d -> $d.get(`scriniarius:Document#name`) == 'Roof').singleElement().get(`scriniarius:Document#dossiers`)"));
+
+		// It belongs to a dossier without an account. The invoice found there is in others that have one.
+		bothOrders(List.of("Papers"), () -> invoice("Roof", 120, "Repairs", "Papers"), () -> pay(ROOF), () -> assertPayments("10 120: Repairs for Roof"));
+		bothOrders(List.of("Papers"), () -> invoice("Roof", 120, "Repairs", "Garden", "Papers"), () -> pay(ROOF), () -> {
+			assertPayments("10 120: open for Roof");
+			assertOpen("payment Garden or Repairs? · Rechnung RE-2031-0117");
+		});
 	}
 
-	/** Case 3.11: two invoices, or two payments, that fit equally well. */
-	public void testEquallyGood() {
-		Line payment = line("10.01.", ROOFER, "Danke", "-120");
-		invoice("Roof", 120, "Repairs");
-		invoice("Gutter", 120, "Garden");
-		pay(payment);
-		assertPayments("10 120: open");
-		assertOpen("payment Several invoices fit. Which one is the payment for? · Danke");
-		assertEquals("[Gutter 0 The amount fits: 120.00 EUR, Roof 0 The amount fits: 120.00 EUR]", proposed());
-		change(_anna, "p -> i -> scriniariusPayInvoice($p, $i)", payment(), document("Gutter"));
-		assertPayments("10 120: Garden for Gutter");
-		assertState("Roof: open 120 Open");
-
-		clear();
-		pay(payment, line("11.01.", ROOFER, "Danke", "-120"));
-		invoice("Roof", 120, "Repairs");
-		assertPayments("10 120: open\n11 120: open");
-		assertOpen("payment This invoice fits, but another payment fits it, too. Is this one for it? · Danke\n"
-			+ "payment This invoice fits, but another payment fits it, too. Is this one for it? · Danke");
-		change(_anna, "i -> scriniariusPayInvoice(all(`scriniarius:Payment`).filter(p -> dateFormat('d').format($p.get(`scriniarius:Payment#date`)) == '11').singleElement(), $i)",
-			document("Roof"));
-		assertPayments("10 120: open\n11 120: Repairs for Roof");
-		assertOpen("payment Danke");
-	}
-
-	/** One invoice, two payments of its amount in one statement: the number decides, and the mark gets the other one. */
-	public void testInvoiceAndMarkInOneStatement() {
-		mark(_area, "Garden", null, ROOFER);
-		invoice("Roof", 120, "Repairs");
-		pay(line("09.01.", ROOFER, "Danke", "-120"), ROOF);
-		assertPayments("09 120: Garden (Dachdeckerei Muster GmbH)\n10 120: Repairs for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
-		assertState("Roof: paid 0 Paid on Jan 10, 2031");
-		assertOpen("");
-	}
-
-	/** While a person is asked for the invoice, a mark does not book. After the answer that it is none, it does. */
-	public void testRejectedWithMark() {
-		mark(_area, "Garden", null, ROOFER);
-		invoice("Roof", 120, "Repairs");
-		pay(LESS);
-		assertPayments("10 80: open");
-		answer("scriniariusRejectInvoice($p, $i)");
-		assertPayments("10 80: Garden (Dachdeckerei Muster GmbH)");
-		assertState("Roof: open 120 Open");
-		assertOpen("");
+	/** Case 3.11: two invoices with the same number in the dossier. As soon as one is not there any more, the other one is it. */
+	public void testSameNumber() {
+		for (String change : List.of("$d.set(`scriniarius:Document#dossiers`, [].toSet())", "$d.set(`scriniarius:Document#invoiceNumber`, 'RE-2031-0118')", "$d.delete()")) {
+			clear();
+			invoice("Roof", 120, "Repairs");
+			invoice("Gutter", 120, "Repairs");
+			pay(ROOF);
+			assertPayments("10 120: Repairs (Dachdeckerei Muster GmbH)");
+			change(_anna, "d -> " + change, document("Gutter"));
+			assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH)");
+		}
 	}
 
 	/** A statement that is deleted and restored finds the invoice again. */
@@ -444,7 +516,7 @@ public class TestInvoicePayments extends BasicTestCase {
 		change(_anna, "d -> $d.delete()", _statement);
 		assertEquals(0.0, balance("Repairs"));
 		restore();
-		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
+		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH)");
 		assertState("Roof: paid 0 Paid on Jan 10, 2031");
 		assertEquals(120.0, balance("Repairs"));
 	}
@@ -457,14 +529,14 @@ public class TestInvoicePayments extends BasicTestCase {
 		assertEquals(0.0, eval(_anna, "i -> d -> e -> scriniariusPaymentsOpened([$i], [$d], [$e])", document("Roof"), dossier("Repairs"), dossier("Garden")));
 
 		file("Roof", "Garden");
-		assertPayments("10 120: Garden for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
+		assertPayments("10 120: Garden for Roof (Dachdeckerei Muster GmbH)");
 		assertEquals(0.0, balance("Repairs"));
 
 		file("Roof");
-		assertPayments("10 120: open for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
+		assertPayments("10 120: open for Roof (Dachdeckerei Muster GmbH)");
 		assertState("Roof: paid 0 Paid on Jan 10, 2031");
 		file("Roof", "Repairs");
-		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
+		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH)");
 	}
 
 	/** Taking documents out says before how many payments that opens. */
@@ -475,18 +547,18 @@ public class TestInvoicePayments extends BasicTestCase {
 		pay(ROOF);
 		assertEquals("1 payment of it is booked there. It is open again then and keeps its invoice.", english(_anna, message, document("Roof")));
 		change(_anna, "d -> scriniariusTakeOutAll([$d])", document("Roof"));
-		assertPayments("10 120: open for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
+		assertPayments("10 120: open for Roof (Dachdeckerei Muster GmbH)");
 	}
 
-	/** Also what a person has chosen follows the invoice. */
+	/** Also what a person has assigned follows the invoice. */
 	public void testMovedInvoiceOfPerson() {
-		invoice("Roof", 120, "Repairs");
+		invoice("Roof", 120, "Garden");
 		pay(LESS);
-		answer("scriniariusPayInvoice($p, $i, true)");
+		assign("Garden");
 		file("Roof");
 		assertPayments("10 80: open for Roof");
-		file("Roof", "Garden");
-		assertPayments("10 80: Garden for Roof");
+		file("Roof", "Repairs");
+		assertPayments("10 80: Repairs for Roof");
 	}
 
 	/** Taken off its account by a person, it stays open. */
@@ -503,7 +575,6 @@ public class TestInvoicePayments extends BasicTestCase {
 		change(_anna, "p -> $p.set(`scriniarius:Payment#invoice`, null)", payment());
 		assertPayments("10 120: open");
 		assertState("Roof: open 120 Open");
-		assertEquals("Not for this one any more.", "[]", proposed());
 	}
 
 	/** The invoice is corrected: before its payment was found, and afterwards. */
@@ -511,13 +582,13 @@ public class TestInvoicePayments extends BasicTestCase {
 		TLObject roof = invoice("Roof", 210, "Repairs");
 		change(_anna, "d -> $d.set(`scriniarius:Document#invoiceNumber`, 'RE-2031-0171')", roof);
 		pay(ROOF);
-		assertPayments("10 120: open");
+		assertPayments("10 120: Repairs (Dachdeckerei Muster GmbH)");
 		change(_anna, "d -> { $d.set(`scriniarius:Document#invoiceNumber`, 'RE-2031-0117'); $d.set(`scriniarius:Document#amount`, 120); }", roof);
-		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
+		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH)");
 
 		// Another amount leaves the payment what it is, and says what is left.
 		change(_anna, "d -> $d.set(`scriniarius:Document#amount`, 150)", roof);
-		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
+		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH)");
 		assertState("Roof: partlyPaid 30 Rest open: 30.00 EUR");
 		change(_anna, "d -> $d.set(`scriniarius:Document#amount`, 100)", roof);
 		assertState("Roof: overpaid 0 Paid, 20.00 EUR too much");
@@ -530,9 +601,9 @@ public class TestInvoicePayments extends BasicTestCase {
 		assertTrue(String.valueOf(english(_anna, "d -> scriniariusDeleteQuestion($d)", document("Roof"))).contains(
 			"1 payment for it stays where it is booked, and loses its invoice until that is restored."));
 		change(_anna, "d -> $d.delete()", document("Roof"));
-		assertPayments("10 120: Repairs (Dachdeckerei Muster GmbH, RE-2031-0117)");
+		assertPayments("10 120: Repairs (Dachdeckerei Muster GmbH)");
 		restore();
-		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
+		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH)");
 		assertState("Roof: paid 0 Paid on Jan 10, 2031");
 	}
 
@@ -544,19 +615,19 @@ public class TestInvoicePayments extends BasicTestCase {
 		assertPayments("");
 		assertState("Roof: open 120 Open");
 		restore();
-		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
+		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH)");
 	}
 
-	/** A duplicate is not paid. If it is none, both fit. */
+	/** A duplicate is not paid. If it is none, the payment stays with the first one. */
 	public void testDuplicate() {
 		invoice("Roof", 120, "Repairs");
 		TLObject copy = invoice("Copy", 120, "Repairs");
 		change(root(), "d -> $d.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#duplicate`)", copy);
 		pay(ROOF);
-		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
+		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH)");
 		assertNull(state("Copy"));
 		change(root(), "d -> $d.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#filed`)", copy);
-		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
+		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH)");
 		assertEquals("Copy: open 120 Open", state("Copy"));
 	}
 
@@ -566,20 +637,19 @@ public class TestInvoicePayments extends BasicTestCase {
 		dossiers(other, List.of("Club house"));
 		invoice(other, "Theirs", 120, "Club house");
 		pay(ROOF);
-		assertPayments("10 120: open");
-		assertEquals("[]", proposed());
+		assertPayments("10 120: Repairs (Dachdeckerei Muster GmbH)");
 
 		invoice("Roof", 120, "Repairs");
-		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
+		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH)");
 		assertEquals("1 payment for it stays here where it is booked, and loses its invoice.", english(_anna, "d -> scriniariusPaymentsGoing([$d], true)", document("Roof")));
 		change(_anna, "d -> a -> scriniariusMove($d, $a)", document("Roof"), other);
-		assertPayments("10 120: Repairs (Dachdeckerei Muster GmbH, RE-2031-0117)");
+		assertPayments("10 120: Repairs (Dachdeckerei Muster GmbH)");
 		change(_anna, "d -> a -> scriniariusMove($d, $a)", document("Roof"), _area);
-		assertPayments("10 120: Repairs (Dachdeckerei Muster GmbH, RE-2031-0117)");
+		assertPayments("10 120: Repairs (Dachdeckerei Muster GmbH)");
 		// Filed there as the background service does.
 		change(root(), "d -> $d.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#unmatched`)", document("Roof"));
 		file("Roof", "Repairs");
-		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH, RE-2031-0117)");
+		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH)");
 
 		assertNull(eval(_ben, "d -> scriniariusInvoiceState($d)", document("Roof")));
 		assertEquals("[]", String.valueOf(eval(_ben, "a -> scriniariusUnpaidInvoices($a)", _area)));
@@ -619,7 +689,7 @@ public class TestInvoicePayments extends BasicTestCase {
 			  $d.set(`scriniarius:Document#numbers`, [$number]);
 			}""", roof);
 		pay(ROOF);
-		assertPayments("10 120: Repairs for Roof (RE-2031-0117)");
+		assertPayments("10 120: Repairs for Roof (Dachdeckerei Muster GmbH)");
 	}
 
 	/**
@@ -687,8 +757,7 @@ public class TestInvoicePayments extends BasicTestCase {
 	public void testAccess() {
 		invoice("Roof", 120, "Repairs");
 		pay(LESS);
-		assertNull(eval(_ben, "p -> scriniariusPaymentInvoices($p)", payment()));
-		for (String script : List.of("scriniariusPayInvoice($p, $i)", "scriniariusRejectInvoice($p, $i)", "scriniariusMarkInvoicePaid($i, true)")) {
+		for (String script : List.of("$p.set(`scriniarius:Payment#invoice`, null)", "scriniariusMarkInvoicePaid($i, true)")) {
 			try {
 				change(_ben, "p -> i -> " + script, payment(), document("Roof"));
 			} catch (RuntimeException ex) {
@@ -696,7 +765,7 @@ public class TestInvoicePayments extends BasicTestCase {
 			}
 			fail("Expected a refusal.");
 		}
-		assertPayments("10 80: open");
+		assertPayments("10 80: Repairs for Roof (Dachdeckerei Muster GmbH)");
 	}
 
 	// What the tests ask for
@@ -723,6 +792,36 @@ public class TestInvoicePayments extends BasicTestCase {
 			  $d.set(`scriniarius:Document#filingState`, if($dossiers.isEmpty(), `scriniarius:FilingState#unmatched`, `scriniarius:FilingState#filed`));
 			  $d;
 			}""", area, name, Double.valueOf(amount), Arrays.stream(dossiers).map(TestInvoicePayments::dossier).toList(), ROOFER);
+	}
+
+	private TLObject number(TLObject invoice, String number) {
+		return (TLObject) change(_anna, "d -> number -> { $d.set(`scriniarius:Document#invoiceNumber`, $number); $d; }", invoice, number);
+	}
+
+	/** A letter that says when 20 euros are debited, without the number of an invoice. The mandate is one of its numbers, or in the text only. */
+	private TLObject announcement(String name, String day, String mandate, boolean inNumbers) {
+		return (TLObject) change(_anna, """
+			d -> day -> mandate -> inNumbers -> {
+			  $d.set(`scriniarius:Document#invoiceNumber`, null);
+			  $d.set(`scriniarius:Document#dueDate`, dateFormat("yyyy-MM-dd").parse($day));
+			  if($inNumbers,
+			    $d.set(`scriniarius:Document#numbers`, [new(`scriniarius:DocumentNumber`, $d)..set(`scriniarius:DocumentNumber#label`, "Mandate")..set(`scriniarius:DocumentNumber#number`, $mandate)]),
+			    $d.set(`scriniarius:Document#fullText`, "We debit 20.00 EUR with the mandate " + $mandate + "."));
+			  $d;
+			}""", invoice(name, 20, "Repairs"), day, mandate, inNumbers);
+	}
+
+	private record Debit(String day, String mandate) {
+		// Pure data.
+	}
+
+	/** Debits of the roofer of 20 euros each, from a file that states their mandates. */
+	private void debit(Debit... debits) {
+		_statement = add(_anna, _area, xml(ArtificialCamt.message("053", 8, "2031-01-31T20:00:00").withBalance("PRCD", "2031-01-01", "1000")
+			.withBalance("CLBD", "2031-01-31", String.valueOf(1000 - 20 * debits.length))
+			.with(Arrays.stream(debits).map(debit -> new ArtificialCamt.Entry("-20", debit.day(), "LASTSCHRIFT",
+				new ArtificialCamt.Detail("NOTPROVIDED", debit.mandate(), null, null, null, null, new ArtificialCamt.Party(ROOFER, null, null), "Abbuchung", ""))).toList())));
+		assertEquals("booked", BankSamples.state(_statement));
 	}
 
 	private void pay(Line... lines) {
@@ -780,11 +879,6 @@ public class TestInvoicePayments extends BasicTestCase {
 
 	private String state(String name) {
 		return (String) english(_anna, "d -> { s = scriniariusInvoiceState($d); if($s == null, null, label($d) + ': ' + $s['state'] + ' ' + $s['rest'] + ' ' + $s['text']); }", document(name));
-	}
-
-	private String proposed() {
-		return ((List<?>) english(_anna, "all(`scriniarius:Payment`).flatMap(p -> scriniariusPaymentInvoices($p)['invoices']).map(e -> label($e['invoice']) + ' ' + $e['rest'] + ' ' + toString($e['text'])).toList()"))
-			.stream().map(String::valueOf).sorted().toList().toString();
 	}
 
 	private void assertOpen(String expected) {

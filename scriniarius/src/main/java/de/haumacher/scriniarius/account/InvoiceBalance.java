@@ -6,7 +6,6 @@ package de.haumacher.scriniarius.account;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Stream;
 
 /**
  * What an invoice asks for and what was paid for it, in cents. Whether it is paid follows from that and is not stored.
@@ -95,34 +94,6 @@ record InvoiceBalance(long amount, List<Part> parts, Discount discount, long wai
 
 	boolean isPaid() {
 		return rest() == 0;
-	}
-
-	/** Whether a further payment of this amount settles the invoice exactly. */
-	boolean isSettledBy(long cents, LocalDate day) {
-		if (cents <= 0) {
-			return false;
-		}
-		long paid = paid();
-		// One that is marked as paid still finds its payment when the statement comes.
-		if (paid > 0) {
-			return cents == amount - paid - waived && !isPaid();
-		}
-		return cents == amount || waived > 0 && cents == amount - waived || discount != null && discount.fits(amount, cents, day);
-	}
-
-	/** The amounts a payment may have that settles the invoice, whatever its day. */
-	List<Long> settling() {
-		long paid = paid();
-		if (paid > 0) {
-			return List.of(Long.valueOf(amount - paid - waived));
-		}
-		return Stream.of(amount, waived > 0 ? amount - waived : amount, discount == null ? amount : discount.least(amount),
-			discount == null ? amount : discount.most(amount)).distinct().toList();
-	}
-
-	/** This invoice after a further payment. */
-	InvoiceBalance with(Part part) {
-		return new InvoiceBalance(amount, Stream.concat(parts.stream(), Stream.of(part)).toList(), discount, waived, marked);
 	}
 
 }

@@ -222,6 +222,15 @@ public class TestContracts extends BasicTestCase {
 		}
 	}
 
+	/** What is left of the advance payments comes back when it is calculated. */
+	public void testRefundAfterEnd() {
+		ended();
+		add(_anna, _area, january(pay("06.01.", "95", "January")));
+		add(_anna, _area, february("905", line("26.02.", PARTNER, "Guthaben Vertrag 4711", "24")));
+		assertEquals(71.0, balance("Power"));
+		assertEquals("[]", open());
+	}
+
 	private void ended() {
 		change(_anna, """
 			area -> p -> from -> end -> scriniariusCreateContract(area: $area, name: 'Power', partner: $p, number: '4711', amount: 95, from: $from, end: $end)""",

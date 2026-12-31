@@ -75,7 +75,7 @@ falschen Betrag berichtigen Sie mit *Vertrag bearbeiten*.
 ## Die Jahresrechnung
 
 Eine Jahresrechnung zieht ab, was Sie im Voraus gezahlt haben. Zu zahlen ist nur der Rest, und nur er ist eine offene Rechnung. Zahlen Sie ihn, wird er
-beim Vertrag als Nachzahlung gebucht.
+beim Vertrag als Nachzahlung gebucht, wenn die Zahlung die Vertragsnummer nennt. Sonst ordnen Sie sie zu.
 
 Liegt die Rechnung in der Akte des Vertrags und nennt sie ihren Zeitraum, vergleicht Scriniarius das, was sie abzieht, mit dem, was Sie in dieser
 Zeit gezahlt haben. Am Dokument steht, ob das stimmt oder wie viel es abweicht. Weicht es ab und sind alle Auszüge dieser Zeit da, ist
@@ -116,7 +116,8 @@ Ist die Schuld fast abbezahlt, wird als letzte Zahlung nur noch der Rest erwarte
 ## Einen Vertrag beenden
 
 Bestätigt ein Brief das Ende, werden Sie [gefragt](doc:open-items#änderung-eines-vertrags). Sonst wählen Sie *Vertrag bearbeiten* und tragen Sie das *Ende* ein. Danach wird nichts mehr erwartet. Die letzte Abbuchung darf bis zu 14 Tage später
-kommen. Eine noch spätere wird nicht mehr von selbst gebucht, sondern steht unter den [offenen Punkten](doc:open-items). Dokumente, etwa die
+kommen. Eine noch spätere wird nicht mehr von selbst gebucht, sondern steht unter den [offenen Punkten](doc:open-items). Geld,
+das zurückkommt und die Vertragsnummer nennt, wird auch später hier gebucht. Dokumente, etwa die
 Schlussrechnung, werden weiterhin hier abgelegt.
 
 *Kein Vertrag mehr* macht aus dem Vertrag wieder eine gewöhnliche Akte. Ihr Konto und die Zahlungen bleiben.

@@ -75,14 +75,13 @@ public class TestForeignArea extends BasicTestCase {
 	/** They say why something is not possible. */
 	private static final Set<String> REFUSE = names("""
 		AddAmountRefusal AmountAnswerRefusal AssignEffect AssignRefusal ContractChangeRefusal ContractRefusal DeleteAll DeleteEffect DocumentContractRefusal ExportEffect FirstRefusal LoanStatementRefusal
-		MergeEffect MoveAll MoveEffect MovePaymentsRefusal NoContractRefusal ParserRefusal PayInCashRefusal PayInvoiceRefusal ReadAgainAll ReadAgainEffect ReleasePaymentsRefusal RestoreEffect
+		MergeEffect MoveAll MoveEffect MovePaymentsRefusal NoContractRefusal ParserRefusal PayInCashRefusal ReadAgainAll ReadAgainEffect ReleasePaymentsRefusal RestoreEffect
 		TagAll TagEffect TakeOutAll TakeOutEffect TakeOutMessage""");
 
 	/** What does nothing here even for a member of the family, by the test that calls it, or why no test is needed. */
 	private static final Map<String, Set<String>> ELSEWHERE = Map.of(
 		"TestContractPayments.testAreasAndRights", names("ContractDifference KeepAmount TakeNewAmount PaymentContracts"),
 		"TestLoans.testRights", names("LeaveLoanStatement TakeLoanStatement"),
-		"TestInvoicePayments.testAccess", names("PaymentInvoices"),
 		"TestWrittenParsers.testAdministration", names("ShippedParser"),
 		"TestWrittenParsers.testMembers", names("ParserChecks ParserProgress ParserResult Parsers WithdrawParser"),
 		"TestWrittenParsers.testKindNotReleased", names("CanReleaseKind ReleaseKind"),
@@ -92,7 +91,7 @@ public class TestForeignArea extends BasicTestCase {
 			IsShippedParser IsTooLarge LoanProblem MayBeOfBank Named NeedsPdf NumbersIn OfficeFile OriginalFile PagesAppend PagesArrange PagesChange PagesPage PagesSummary PagesTurnedPicture
 			PayeeRefusal ReadingLine SplitApply SplitChange SplitRest Stated StatedContract StatedDate StatedNumbers StatedPayment StatedValues StillOpen TitleOf WithFingerprint WithFingerprints
 			WithInvoice"""),
-		"For Anna, no refusal is nothing.", names("NextDate PayInvoiceRefusal TextRecognitionProblem"),
+		"For Anna, no refusal is nothing.", names("NextDate TextRecognitionProblem"),
 		"Of documents, older than accounts: TestAreas, TestDocumentQueries, TestFilingTools, TestDeletedDocuments, TestKindValues.", names("""
 			Assign ChatInArea CheckInvoiceData ComposedTitle DatesAhead DocumentCount DossierCount Entries Existing FieldMode FileRead FilingArea InvoiceData InvoiceNote InvoiceValues IsQueued
 			KindNamed KindUsers Move Numbers PagesAdd PagesCheck PagesSave ReadingStatus Restore StoreValues StoredFile Subjects ValueEntered ValueFieldMode ValueFields ValueNamed ValueText"""));
@@ -249,6 +248,7 @@ public class TestForeignArea extends BasicTestCase {
 		}
 		put("name", "Muster", "Neu.pdf");
 		put("payee", "Baumarkt Musterhof");
+		put("mandate", "M-4711");
 		put("partner", "Stadtwerke Musterstadt");
 		put("isin", "DE000A0TGJ55");
 		put("iban", null, "DE17999000020000000200");

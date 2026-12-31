@@ -3,9 +3,9 @@
 <!--
 	What an invoice says about its payment, and what a person, the assistant or a script says about invoices and their payments.
 
-	A payment finds its invoice by itself (de.haumacher.scriniarius.account.InvoiceMatching, AutomaticAssignment). Where that is
-	not clear, scriniariusPaymentInvoices has the question, and the functions here are the answers. Where a payment is booked
-	is not said here: it follows from the dossiers of its invoice, whoever changes them (PaymentKeeper).
+	A payment finds its invoice by itself among the documents of the dossier it belongs to (de.haumacher.scriniarius.account.PaymentInvoices,
+	AutomaticAssignment). If a person names the invoice of an open payment (Payment#invoice), where that is booked is not said
+	here: it follows from the dossiers of the invoice, whoever changes them (PaymentKeeper).
 
 	A credit (Document#credit) has the amount that comes back, without a sign. Nobody has to pay it, and only incoming payments are
 	matched with it.
@@ -18,18 +18,6 @@
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"
 >
 	<services>
-		<config service-class="com.top_logic.basic.module.ModuleSystem">
-			<instance>
-				<modules>
-					<module key="de.haumacher.scriniarius.account.ChangedDocuments$Module" value="true"/>
-				</modules>
-			</instance>
-		</config>
-
-		<config service-class="de.haumacher.scriniarius.account.ChangedDocuments">
-			<instance class="de.haumacher.scriniarius.account.ChangedDocuments"/>
-		</config>
-
 		<config service-class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
 			<instance class="com.top_logic.model.search.configured.ConfiguredTLScriptFunctions">
 				<scripts>
@@ -197,129 +185,6 @@
     $document.get(`scriniarius:Document#expiryDate`),
     $document.get(`scriniarius:Document#keepUntil`)
   ].filter(x -> $x != null && $x >= $today).sort().firstElement();
-}]]></implementation>
-					</configured-script>
-
-					<configured-script name="scriniariusPayInvoiceRefusal">
-						<label>
-							<en>Why a payment cannot be for an invoice</en>
-							<de>Warum eine Zahlung nicht zu einer Rechnung gehören kann</de>
-						</label>
-						<description>
-							<en><![CDATA[<p>The reason why <code>scriniariusPayInvoice</code> is not possible, or nothing. Nothing is changed.</p>]]></en>
-							<de><![CDATA[<p>Der Grund, warum <code>scriniariusPayInvoice</code> nicht möglich ist, oder nichts. Es ändert nichts.</p>]]></de>
-						</description>
-						<parameters>
-							<parameter name="payment"
-								mandatory="true"
-								type="scriniarius:Payment"
-							>
-								<description>
-									<en>The payment.</en>
-									<de>Die Zahlung.</de>
-								</description>
-							</parameter>
-							<parameter name="invoice"
-								mandatory="true"
-								type="scriniarius:Document"
-							>
-								<description>
-									<en>The invoice.</en>
-									<de>Die Rechnung.</de>
-								</description>
-							</parameter>
-						</parameters>
-						<implementation><![CDATA[switch {
-  $invoice == null: #('Choose an invoice.'@en, 'Wählen Sie eine Rechnung.'@de);
-  !canWrite($payment): #('You may not change the payment.'@en, 'Sie dürfen die Zahlung nicht ändern.'@de);
-  !canWrite($invoice): #('You may not change the invoice.'@en, 'Sie dürfen die Rechnung nicht ändern.'@de);
-  $payment.get(`scriniarius:Payment#area`) != $invoice.get(`scriniarius:Document#area`): #('The invoice belongs to another area.'@en, 'Die Rechnung gehört zu einem anderen Bereich.'@de);
-  default: null;
-}]]></implementation>
-					</configured-script>
-
-					<configured-script name="scriniariusPayInvoice">
-						<label>
-							<en>Take a payment as that of an invoice</en>
-							<de>Zahlung einer Rechnung zuordnen</de>
-						</label>
-						<description>
-							<en><![CDATA[<p>Says that a payment is for an invoice, whatever its amount is. The payment is booked with its own amount on the account of the dossier the invoice is in. If that is not clear yet, it stays open with its invoice. What is missing of the invoice is still to be paid, or with <code>waive</code> need not be paid.</p>]]></en>
-							<de><![CDATA[<p>Hält fest, dass eine Zahlung zu einer Rechnung gehört, gleich wie hoch sie ist. Die Zahlung wird mit ihrem eigenen Betrag auf das Konto der Akte gebucht, in der die Rechnung liegt. Ist das noch nicht klar, bleibt sie mit ihrer Rechnung offen. Was an der Rechnung fehlt, ist weiter zu zahlen oder wird mit <code>waive</code> erlassen.</p>]]></de>
-						</description>
-						<parameters>
-							<parameter name="payment"
-								mandatory="true"
-								type="scriniarius:Payment"
-							>
-								<description>
-									<en>The payment.</en>
-									<de>Die Zahlung.</de>
-								</description>
-							</parameter>
-							<parameter name="invoice"
-								mandatory="true"
-								type="scriniarius:Document"
-							>
-								<description>
-									<en>The invoice.</en>
-									<de>Die Rechnung.</de>
-								</description>
-							</parameter>
-							<parameter name="waive"
-								type="tl.core:Boolean"
-							>
-								<description>
-									<en>Whether the invoice is settled with this payment. Without it, a rest is still to be paid.</en>
-									<de>Ob die Rechnung mit dieser Zahlung erledigt ist. Ohne Angabe ist ein Rest weiter zu zahlen.</de>
-								</description>
-							</parameter>
-						</parameters>
-						<implementation><![CDATA[{
-  refusal = scriniariusPayInvoiceRefusal($payment, $invoice);
-  if($refusal != null, throw($refusal));
-  $payment.set(`scriniarius:Payment#invoice`, $invoice);
-  rest = scriniariusRestAfterPayment($payment, $invoice);
-  $invoice.set(`scriniarius:Document#waived`, if($waive == true && $rest > 0, $rest, null));
-  $payment;
-}]]></implementation>
-					</configured-script>
-
-					<configured-script name="scriniariusRejectInvoice">
-						<label>
-							<en>Say that a payment is not for an invoice</en>
-							<de>Zahlung gehört nicht zu einer Rechnung</de>
-						</label>
-						<description>
-							<en><![CDATA[<p>Says that a payment and an invoice do not belong together. The invoice is never proposed for the payment again. If the payment has the invoice, it loses it and stays where it is booked. Choosing the invoice for the payment later takes this back.</p>]]></en>
-							<de><![CDATA[<p>Hält fest, dass eine Zahlung und eine Rechnung nicht zusammengehören. Die Rechnung wird für die Zahlung nie wieder vorgeschlagen. Hat die Zahlung die Rechnung, verliert sie sie und bleibt gebucht, wo sie ist. Wird die Rechnung später doch für die Zahlung gewählt, ist das wieder aufgehoben.</p>]]></de>
-						</description>
-						<parameters>
-							<parameter name="payment"
-								mandatory="true"
-								type="scriniarius:Payment"
-							>
-								<description>
-									<en>The payment.</en>
-									<de>Die Zahlung.</de>
-								</description>
-							</parameter>
-							<parameter name="invoice"
-								mandatory="true"
-								type="scriniarius:Document"
-							>
-								<description>
-									<en>The invoice.</en>
-									<de>Die Rechnung.</de>
-								</description>
-							</parameter>
-						</parameters>
-						<implementation><![CDATA[{
-  refusal = scriniariusPayInvoiceRefusal($payment, $invoice);
-  if($refusal != null, throw($refusal));
-  if($payment.get(`scriniarius:Payment#invoice`) == $invoice, $payment.set(`scriniarius:Payment#invoice`, null));
-  $payment.set(`scriniarius:Payment#notInvoices`, concat($payment.get(`scriniarius:Payment#notInvoices`), [$invoice]).toSet());
-  $payment;
 }]]></implementation>
 					</configured-script>
 

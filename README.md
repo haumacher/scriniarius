@@ -39,7 +39,7 @@ a contract.
   the bank is there.
 - **Let the statements of your bank book themselves.** Payments come from the transactions any bank exports in the format CAMT (XML or ZIP),
   and from account statements (PDF) and exports (CSV) of the banks it knows, each once, and a missing statement is pointed out. What needs a decision is listed in one place, with the answers beside it.
-  Say once that payments to a shop always belong to an account, and the next ones are assigned by themselves.
+  Say once that payments to a shop, or debits with a mandate, always belong to an account, and the next ones are assigned by themselves.
 - **Know which securities you hold.** A portfolio is a dossier with the number of the bank, and each security a dossier below it. Settlements book
   purchases, sales and income by themselves and find the debit on the bank account, whichever comes first. If a yearly statement shows other
   units than are booked, the missing settlement is pointed out. The gain and the return of each year, the purchases your units come from and
@@ -48,8 +48,8 @@ a contract.
   read again.
 - **Get a deleted document back.** Whoever has access to the area sees its deleted documents and restores them with
   their files, dossiers and tags.
-- **See which invoices are paid.** A payment finds its invoice by the number or the payee and the amount, and is booked where the invoice is filed.
-  Discounts and part payments are taken into account; if the amount differs, you are asked.
+- **See which invoices are paid.** A payment finds its invoice by the number, in the dossier it belongs to, and a letter that announces a debit by the
+  mandate and the day. Discounts and part payments are taken into account, and the document says what is still open.
 - **Not miss a date.** Payments due, notice periods and expiring documents are listed in one place.
 - **Keep things apart.** The archive consists of areas, one for the family and one for the company, say.
   An area is open to everyone or to its members only.

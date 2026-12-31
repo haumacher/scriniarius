@@ -26,11 +26,10 @@ import com.top_logic.model.search.expr.config.operations.TLScriptFunctions;
 import com.top_logic.model.search.expr.config.operations.UsesSecurity;
 import com.top_logic.util.Resources;
 
-import de.haumacher.scriniarius.account.InvoiceBalance.Part;
 
 /**
  * Functions for TL-Script about invoices and their payments: what is paid and what is open ({@link InvoiceBalance}), and
- * which invoice a payment may be for ({@link PaymentInvoices}).
+ * where a payment is booked with its invoice ({@link PaymentInvoices}).
  */
 @ScriptPrefix("scriniarius")
 public class InvoicePaymentFunctions extends TLScriptFunctions {
@@ -204,80 +203,6 @@ public class InvoicePaymentFunctions extends TLScriptFunctions {
 		}
 		// What has no amount may still have to be answered until that day.
 		return !(document.tValueByName(OpenInvoices.AMOUNT) instanceof Number amount && amount.doubleValue() > 0) || !OpenInvoices.balance(document).isPaid();
-	}
-
-	/**
-	 * The invoices an open payment may be for, if a person has to decide that, with the question about them.
-	 *
-	 * <p>
-	 * A dictionary. <code>message</code> is the question, <code>differs</code> tells whether it is about another amount.
-	 * <code>invoices</code> has a dictionary for each invoice: <code>invoice</code>, <code>because</code> - the name or the number
-	 * it was recognized by -, <code>fits</code> - whether the amount is right -, <code>rest</code> - what would be left to pay,
-	 * negative if more was paid -, and <code>text</code>, which says so. There is no answer if nothing is to be decided.
-	 * </p>
-	 *
-	 * <p>
-	 * The answers are <code>scriniariusPayInvoice</code> and <code>scriniariusRejectInvoice</code>.
-	 * </p>
-	 *
-	 * @param payment
-	 *        The payment.
-	 */
-	@Label("Invoices a payment may be for")
-	@SideEffectFree
-	public static Map<String, Object> paymentInvoices(@Mandatory TLObject payment, @UsesSecurity boolean usesSecurity) {
-		if (BankFunctions.isHidden(payment, usesSecurity) || !AutomaticAssignment.isWaiting(payment)) {
-			return null;
-		}
-		InvoiceMatching.Decision<TLObject> decision = PaymentQuestions.ofInvoices(payment);
-		if (decision == null) {
-			return null;
-		}
-		Map<String, Object> result = new LinkedHashMap<>();
-		result.put("message", PaymentQuestions.question(decision));
-		result.put("differs", Boolean.valueOf(PaymentQuestions.isDifferent(decision)));
-		result.put("invoices", decision.candidates().stream().filter(candidate -> !BankFunctions.isHidden(candidate.invoice(), usesSecurity))
-			.map(candidate -> toMap(payment, candidate)).toList());
-		return result;
-	}
-
-	private static Map<String, Object> toMap(TLObject payment, InvoiceMatching.Candidate<TLObject> candidate) {
-		TLObject invoice = candidate.invoice();
-		long left = candidate.fits() ? 0 : left(payment, invoice);
-		String asked = money(invoice, OpenInvoices.balance(invoice).amount());
-		Map<String, Object> result = new LinkedHashMap<>();
-		result.put("invoice", invoice);
-		result.put("because", PaymentInvoices.reason(candidate));
-		result.put("fits", Boolean.valueOf(candidate.fits()));
-		result.put("rest", amount(left));
-		result.put("text", left == 0 ? I18NConstants.INVOICE_FITS__AMOUNT.fill(asked)
-			: left > 0 ? I18NConstants.INVOICE_LESS__AMOUNT_REST.fill(asked, money(invoice, left))
-				: I18NConstants.INVOICE_MORE__AMOUNT_OVER.fill(asked, money(invoice, -left)));
-		return result;
-	}
-
-	/** What is left to pay after the payment, negative if it is more than is asked for. What was waived is not deducted. */
-	private static long left(TLObject payment, TLObject invoice) {
-		InvoiceBalance balance = OpenInvoices.balance(invoice);
-		if (payment.tValueByName(Payments.INVOICE) != invoice) {
-			balance = balance.with(new Part(Days.of(payment.tValueByName(Payments.DATE)), OpenInvoices.signed(invoice, Payments.total(payment))));
-		}
-		return balance.isPaid() && balance.over() == 0 && balance.waived() == 0 && !balance.marked() ? 0 : balance.amount() - balance.paid();
-	}
-
-	/**
-	 * What is left to pay of an invoice if the payment is for it, whatever was waived before. Nothing is left if it is less by
-	 * the discount and in time. A negative amount was paid too much.
-	 *
-	 * @param payment
-	 *        The payment, whether it has the invoice already or not.
-	 * @param invoice
-	 *        The invoice.
-	 */
-	@Label("Rest of an invoice after a payment")
-	@SideEffectFree
-	public static Double restAfterPayment(@Mandatory TLObject payment, @Mandatory TLObject invoice, @UsesSecurity boolean usesSecurity) {
-		return BankFunctions.isHidden(payment, usesSecurity) || BankFunctions.isHidden(invoice, usesSecurity) ? null : amount(left(payment, invoice));
 	}
 
 	/**
