@@ -61,7 +61,7 @@ public class ParserService extends ConfiguredManagedClass<ParserService.Config> 
 	/** After what time a step that failed is tried again, in milliseconds. */
 	private static final long RETRY_INTERVAL = 60 * 1000L;
 
-	/** The model has used up its output for thinking or has said nothing: another attempt may be shorter. */
+	/** The model has used up its output for thinking or has said nothing: {@link ParserDrafter} asks once more, for less. */
 	private static final List<ResKey> NO_ANSWER = List.of(
 		com.top_logic.ai.core.scripting.I18NConstants.ERROR_OUTPUT_LIMIT_REACHED__TOKENS.fill(null).plain(),
 		com.top_logic.ai.core.scripting.I18NConstants.ERROR_MODEL_OUTPUT_LIMIT_REACHED.plain(),

@@ -424,6 +424,12 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey NO_PARSER_MODEL;
 
 	/**
+	 * @en The language model ended twice without an answer, mostly because it reached the limit of its output while thinking. Another model may manage it.
+	 * @de Das Sprachmodell blieb zweimal ohne Antwort, meist weil es beim Nachdenken die Grenze seiner Ausgabe erreicht hat. Ein anderes Modell schafft es vielleicht.
+	 */
+	public static ResKey NO_PARSER_NO_ANSWER;
+
+	/**
 	 * @en The language model has written no parser that passes the checks.
 	 * @de Das Sprachmodell hat keinen Parser geschrieben, der die Prüfungen besteht.
 	 */

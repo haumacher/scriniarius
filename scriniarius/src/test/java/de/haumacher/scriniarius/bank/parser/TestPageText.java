@@ -49,6 +49,20 @@ public class TestPageText extends TestCase {
 		}
 	}
 
+	/** A program may print the space before a value at the left margin and lower: the value is behind its label nevertheless. */
+	public void testSpaceFarFromItsText() throws IOException {
+		byte[] pdf = new ArtificialPdf().text(71, 156, " ").text(356, 151, "Depotnummer").text(441, 153, "4711").text(71, 170, "Datum")
+			.text(140, 170, "21.02.2031").text(500, 170, " ").toPdf();
+		PageText page = DocumentText.load(pdf).page(0);
+
+		TextRun value = page.anchor("4711");
+		assertEquals(441, value.x(), 0.1f);
+		assertEquals(153, value.y(), 0.1f);
+		assertEquals("4711", ParserFunctions.value(page, "Depotnummer"));
+		TextRun day = page.anchor("21.02.2031");
+		assertTrue("The space behind it does not count.", day.right() < 200);
+	}
+
 	/**
 	 * A text written with real spaces is one run, running text is a run per word, and a run has the
 	 * position it was placed at.
