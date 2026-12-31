@@ -77,9 +77,13 @@ final class BankDescription {
 
 	/** The bank and what it calls the kind of the account, e.g. "ING Girokonto". */
 	private static String accountName(ParseResult document) {
-		String type = Stream.of("accountType", "accountName").map(document.fields()::get).filter(String.class::isInstance).map(String.class::cast)
+		return Stream.of(document.bank(), accountType(document)).filter(Objects::nonNull).reduce((bank, name) -> bank + " " + name).orElse(null);
+	}
+
+	/** What the bank calls the account or its kind, <code>null</code> if it does not say. */
+	static String accountType(ParseResult document) {
+		return Stream.of("accountType", "accountName").map(document.fields()::get).filter(String.class::isInstance).map(String.class::cast)
 			.map(String::strip).filter(name -> !name.isEmpty()).findFirst().orElse(null);
-		return Stream.of(document.bank(), type).filter(Objects::nonNull).reduce((bank, name) -> bank + " " + name).orElse(null);
 	}
 
 	private static List<Map<String, Object>> numbers(AccountRef account) {

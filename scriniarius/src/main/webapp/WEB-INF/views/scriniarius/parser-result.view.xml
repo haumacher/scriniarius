@@ -105,12 +105,12 @@
 					<stack gap="compact">
 						<text
 							input="line"
-							value="[$line.get(`scriniarius:UndecidedLine#date`), $line.get(`scriniarius:UndecidedLine#counterparty`), scriniariusMoney($line.get(`scriniarius:UndecidedLine#amount`))].filter(text -> $text != null).map(text -> label($text)).join(' · ')"
+							value="[$line.get(`scriniarius:DocumentLine#date`), $line.get(`scriniarius:DocumentLine#counterparty`), scriniariusMoney($line.get(`scriniarius:DocumentLine#amount`))].filter(text -> $text != null).map(text -> label($text)).join(' · ')"
 						/>
 						<text
 							input="line"
 							tone="helper"
-							value="$line.get(`scriniarius:UndecidedLine#purpose`)"
+							value="$line.get(`scriniarius:DocumentLine#purpose`)"
 						/>
 					</stack>
 				</item>

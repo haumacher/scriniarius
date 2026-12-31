@@ -20,6 +20,7 @@ import junit.framework.Test;
 
 import test.com.top_logic.basic.BasicTestCase;
 
+import de.haumacher.scriniarius.account.FormMapping;
 import de.haumacher.scriniarius.bank.parser.DocumentParseException.Reason;
 import de.haumacher.scriniarius.bank.parser.result.AccountRef;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
@@ -61,11 +62,11 @@ public class TestAccountStatementParser extends BasicTestCase {
 		"67101544dc37bf753a94343cfdf2622e2549b8b7fa195cdb8b5394e22eb934fb");
 
 	private static ParseResult parseIban(ArtificialIbanAccountCsv fixture) throws DocumentParseException {
-		return DocumentParser.getInstance().parse(EXPORT, fixture.toBytes(), "Umsatzanzeige.csv");
+		return FormMapping.kept(DocumentParser.getInstance().parse(EXPORT, fixture.toBytes(), "Umsatzanzeige.csv"));
 	}
 
 	private static ParseResult parse(ArtificialAccountCsv fixture) throws DocumentParseException {
-		return DocumentParser.getInstance().parse(EXPORT, fixture.toBytes(), "Umsatzanzeige.csv");
+		return FormMapping.kept(DocumentParser.getInstance().parse(EXPORT, fixture.toBytes(), "Umsatzanzeige.csv"));
 	}
 
 	private static List<String> keys(ParseResult result) {

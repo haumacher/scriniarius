@@ -25,6 +25,10 @@ parser written for it: afterwards Scriniarius knows the statements of this bank.
 For statements it knows, Scriniarius needs no language model. It checks whether the amounts fit the balances of the statement. If they do
 not, nothing is booked. The document and the [open items](doc:open-items#statement-not-booked) say why.
 
+What was read is shown at the document under *Stated by the bank*, whether it is booked or not: open *Lines of the statement*, and you see each line
+with its day, the other side, the purpose and the amount. *Payment* leads to the payment it is booked in, and is empty as long as it is in none. Compare it
+with the file if something is wrong. The lines cannot be changed, since they are what the bank states.
+
 ## Transactions in the format CAMT
 
 CAMT is a format for transactions that is the same for all banks. Scriniarius reads it without knowing the bank.
@@ -46,7 +50,7 @@ The first statement waits in the [inbox](doc:filing), since no account has its I
 1. Select the statement and press *New dossier*. Name, account, currency and IBAN are filled in.
 2. Correct the name if you like, and press *Create*.
 
-The payments are booked then, and the dossier begins with the *Opening balance*. All statements of the same account that wait in the inbox
+The payments are booked then from the lines the document shows, and the dossier begins with the *Opening balance*. All statements of the same account that wait in the inbox
 come along. Every later one finds its account by itself.
 
 If you have a dossier with an account already, assign the statement to it. If the account has no IBAN yet, the dialog offers to enter the

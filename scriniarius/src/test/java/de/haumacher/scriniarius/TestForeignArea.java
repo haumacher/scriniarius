@@ -217,7 +217,7 @@ public class TestForeignArea extends BasicTestCase {
 		put("displayed", lists(documents));
 		put("former", lists(payments));
 		put("posting", some(area, "Posting", "$x.container().get(`scriniarius:Payment#area`) == $area", 1000));
-		put("line", some(area, "UndecidedLine", "true", 5));
+		put("line", some(area, "DocumentLine", "!$x.get(`scriniarius:DocumentLine#candidates`).isEmpty()", 5));
 		put("statement", some(area, "BankDocument", "true", 1000), documents.stream().map(document -> family("scriniariusReadBankDocument($x)", (TLObject) document)).filter(result -> result != null).limit(5).toList());
 		put("correspondent", correspondents);
 		put("from", accounts, dossiers, correspondents, days);

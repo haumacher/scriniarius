@@ -13,14 +13,14 @@
 		/>
 		<!-- Whether it is the settlement of a security that waits for its money (Settlements), and no line of a statement. -->
 		<derived-channel name="isSettlement"
-			expr="$line.get(`scriniarius:UndecidedLine#rowKey`).stringStartsWith('money ')"
+			expr="$line.get(`scriniarius:DocumentLine#rowKey`).stringStartsWith('money ')"
 			inputs="line"
 		/>
 		<!-- A posting is part of a payment. One the user may not see is left out. -->
 		<derived-channel name="candidates"
-			expr="if($line == null, [], $line.get(`scriniarius:UndecidedLine#candidates`).toList())"
+			expr="if($line == null, [], $line.get(`scriniarius:DocumentLine#candidates`).toList())"
 			inputs="line"
-			observed-types="scriniarius:UndecidedLine, scriniarius:Posting, scriniarius:Payment"
+			observed-types="scriniarius:DocumentLine, scriniarius:Posting, scriniarius:Payment"
 		/>
 	</channels>
 	<panel

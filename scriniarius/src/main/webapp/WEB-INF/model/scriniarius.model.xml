@@ -455,6 +455,34 @@
 				</classifier>
 			</enum>
 
+			<!-- Whether a document of a bank has its form (BankDocument). -->
+			<enum name="BankFormState">
+				<!-- It is of a former version, which has not stored what the document says. It is read once more in the background. -->
+				<classifier name="pending"/>
+				<classifier name="filled"/>
+				<!-- It is of a former version, and no parser reads it any more. What is booked from it stays. -->
+				<classifier name="missing"/>
+			</enum>
+
+			<!-- What a settlement is about. -->
+			<enum name="SettlementKind">
+				<classifier name="purchase"/>
+				<classifier name="sale"/>
+				<!-- A dividend, a distribution or interest. -->
+				<classifier name="income"/>
+				<!-- Taxes only, e.g. those a fund owes in advance. -->
+				<classifier name="tax"/>
+				<classifier name="split"/>
+				<classifier name="transfer"/>
+			</enum>
+
+			<!-- What a settlement adds to a value or keeps back from it. -->
+			<enum name="ChargeKind">
+				<classifier name="fee"/>
+				<classifier name="tax"/>
+				<classifier name="income"/>
+			</enum>
+
 			<!-- Whether a parser is to be written for a document that seems to be one of a bank, but that none can read. -->
 			<enum name="ParserState">
 				<!-- Nobody has decided yet: it is an open item. -->
@@ -2665,10 +2693,13 @@
 			</class>
 
 			<!--
-				What a document of a bank states besides its lines, and what has become of it. The import writes it
-				(de.haumacher.scriniarius.account.BankImport), nobody else.
+				The form of a document of a bank: what the document states besides what every document has, and what has become of it. Each
+				kind of document has a form of its own type, see AccountStatement, SecuritiesDocument and PortfolioStatement. A document that
+				states nothing to be booked, e.g. the fees of an account in a year, has only this.
 
-				The balances are what the calculation of the account relies on (AccountSheet): each is that of the end of its day.
+				Reading the document fills in the form (de.haumacher.scriniarius.account.BankForms), and everything that is booked is booked
+				from the form, not from the file (BankImport). So an account that is made later gets the lines of the documents that wait for
+				it, and a person sees what was read also of a document that is not booked.
 			-->
 			<class name="BankDocument">
 				<annotations>
@@ -2678,7 +2709,7 @@
 							without-security="true"
 						/>
 					</label>
-					<main-properties properties="kind,statedAccount,from,to,openingBalance,closingBalance,account,state,reason"/>
+					<main-properties properties="kind,bank,statedAccount,to,state,reason"/>
 				</annotations>
 				<attributes>
 					<reference name="kind"
@@ -2695,15 +2726,85 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</property>
+					<!-- The name of the bank. -->
+					<property name="bank"
+						type="tl.core:String"
+					/>
 					<!-- The IBAN or the number of the securities account, as stated. Empty if the document names no account. -->
 					<property name="statedAccount"
 						type="tl.core:String"
 					/>
-					<!-- The time it covers. Without the first day, the document does not tell where it begins. -->
-					<property name="from"
+					<!-- The day the document is of. For a statement, the last day it covers. -->
+					<property name="to"
 						type="tl.core:Date"
 					/>
-					<property name="to"
+					<reference name="state"
+						type="BankDocumentState"
+					/>
+					<!-- The reason in a form that can be shown in any language. -->
+					<property name="problem"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- Why it is not booked. -->
+					<property name="reason"
+						type="tl.core:Text"
+					>
+						<annotations>
+							<storage-algorithm>
+								<query>
+									<expr>part -> scriniariusBankDocumentReason($part)</expr>
+								</query>
+							</storage-algorithm>
+						</annotations>
+					</property>
+					<!-- What the parser itself has found to be wrong, in the same form. What the application checks is checked whenever it books. -->
+					<property name="failedChecks"
+						type="tl.core:Text"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- Empty for a document of a former version, until it is queued. See de.haumacher.scriniarius.filing.ReadingService. -->
+					<reference name="formState"
+						type="BankFormState"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+				</attributes>
+			</class>
+
+			<!--
+				The form of a statement or an export of an account: the time it covers, the balances and the lines.
+
+				The balances are what the calculation of the account relies on (AccountSheet): each is that of the end of its day.
+			-->
+			<class name="AccountStatement">
+				<generalizations>
+					<generalization type="BankDocument"/>
+				</generalizations>
+				<annotations>
+					<fulltext-relevant value="false"/>
+					<label>
+						<label-provider get-label="part -> label($part.container())"
+							without-security="true"
+						/>
+					</label>
+					<main-properties properties="kind,statedAccount,from,to,openingBalance,closingBalance,account,state,reason"/>
+				</annotations>
+				<attributes>
+					<!-- What the bank calls the account, e.g. "Girokonto". -->
+					<property name="accountName"
+						type="tl.core:String"
+					/>
+					<!-- The first day it covers. Without it, the document does not tell where it begins. -->
+					<property name="from"
 						type="tl.core:Date"
 					/>
 					<!-- Whether the document prints the time. Otherwise it follows from its lines, and another one may cover some days next to them. -->
@@ -2764,35 +2865,34 @@
 							</constraints>
 						</annotations>
 					</reference>
-					<reference name="state"
-						type="BankDocumentState"
-					/>
-					<!-- The reason in a form that can be shown in any language. -->
-					<property name="problem"
-						type="tl.core:String"
-					>
-						<annotations>
-							<visibility value="hidden"/>
-						</annotations>
-					</property>
-					<!-- Why it is not booked. -->
-					<property name="reason"
-						type="tl.core:Text"
-					>
-						<annotations>
-							<storage-algorithm>
-								<query>
-									<expr>part -> scriniariusBankDocumentReason($part)</expr>
-								</query>
-							</storage-algorithm>
-						</annotations>
-					</property>
-					<reference name="undecidedLines"
+					<!-- The oldest first. -->
+					<reference name="lines"
 						composite="true"
 						multiple="true"
 						ordered="true"
-						type="UndecidedLine"
+						type="StatementLine"
 					/>
+				</attributes>
+			</class>
+
+			<!--
+				The form of a document about securities: the settlement of a trade, an income or a tax, or the notice of units that come or go.
+				The confirmation of an order has no settlement, since nothing is booked from it.
+			-->
+			<class name="SecuritiesDocument">
+				<generalizations>
+					<generalization type="BankDocument"/>
+				</generalizations>
+				<annotations>
+					<fulltext-relevant value="false"/>
+					<label>
+						<label-provider get-label="part -> label($part.container())"
+							without-security="true"
+						/>
+					</label>
+					<main-properties properties="kind,statedAccount,to,portfolio,settlementAccount,state,reason"/>
+				</annotations>
+				<attributes>
 					<!-- The dossier of the portfolio it is about. -->
 					<reference name="portfolio"
 						type="Dossier"
@@ -2807,13 +2907,54 @@
 					<property name="settlementAccount"
 						type="tl.core:String"
 					/>
-					<!-- What the portfolio holds, as the document states it. -->
+					<!-- One, or several if the document lists what has happened in some time. -->
+					<reference name="settlements"
+						composite="true"
+						multiple="true"
+						ordered="true"
+						type="Settlement"
+					/>
+					<reference name="undecidedLines"
+						composite="true"
+						multiple="true"
+						ordered="true"
+						type="UndecidedLine"
+					/>
+				</attributes>
+			</class>
+
+			<!--
+				The form of a document that states what a portfolio holds on a day.
+			-->
+			<class name="PortfolioStatement">
+				<generalizations>
+					<generalization type="SecuritiesDocument"/>
+				</generalizations>
+				<annotations>
+					<fulltext-relevant value="false"/>
+					<label>
+						<label-provider get-label="part -> label($part.container())"
+							without-security="true"
+						/>
+					</label>
+					<main-properties properties="kind,statedAccount,to,portfolio,totalValue,state,reason"/>
+				</annotations>
+				<attributes>
 					<reference name="positions"
 						composite="true"
 						multiple="true"
 						ordered="true"
 						type="StatedPosition"
 					/>
+					<property name="totalValue"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
 				</attributes>
 			</class>
 
@@ -2890,14 +3031,254 @@
 			</class>
 
 			<!--
-				A line of a document that may be booked already: several bookings fit it, and nothing tells which one. It is not
-				booked until somebody says so, with scriniariusSameBooking or scriniariusOtherBooking.
+				Units of a security that come or go, with their value, or the income they bring, as the document states it.
 			-->
-			<class name="UndecidedLine">
+			<interface name="SettledUnits">
+				<annotations>
+					<fulltext-relevant value="false"/>
+					<main-properties properties="name,quantity,price,gross"/>
+				</annotations>
+				<attributes>
+					<property name="isin"
+						type="tl.core:String"
+					/>
+					<property name="wkn"
+						type="tl.core:String"
+					/>
+					<!-- The name of the security. -->
+					<property name="name"
+						type="tl.core:String"
+					/>
+					<!-- As printed. Of a transfer or a split, it is negative if the units go. -->
+					<property name="quantity"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.######"/>
+							</format>
+						</annotations>
+					</property>
+					<!-- The price of a unit, or what a unit brings. -->
+					<property name="price"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00####"/>
+							</format>
+						</annotations>
+					</property>
+					<!-- The currency of the price, "%" for a price in percent of the nominal value. -->
+					<property name="priceCurrency"
+						type="tl.core:String"
+					/>
+					<!-- The value or the income in EUR before charges. Without a sign, the kind says whether it is paid or received. -->
+					<property name="gross"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<!-- The same in the currency of the trade or the income, if that is another one. -->
+					<property name="originalAmount"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<property name="originalCurrency"
+						type="tl.core:String"
+					/>
+					<property name="exchangeRate"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00####"/>
+							</format>
+						</annotations>
+					</property>
+					<property name="executionTime"
+						type="tl.core:DateTime"
+					/>
+					<property name="tradingVenue"
+						type="tl.core:String"
+					/>
+					<!-- The number of the order or the voucher. -->
+					<property name="reference"
+						type="tl.core:String"
+					/>
+					<property name="valueDate"
+						type="tl.core:Date"
+					/>
+					<property name="bookingDate"
+						type="tl.core:Date"
+					/>
+					<property name="bookingText"
+						type="tl.core:String"
+					/>
+					<!-- What the document explains. -->
+					<property name="purpose"
+						type="tl.core:Text"
+					/>
+					<property name="statedGain"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<!-- What tells it from all others, if the document has something like that. -->
+					<property name="rowKey"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+				</attributes>
+			</interface>
+
+			<!--
+				What a document says about one trade, income or movement of units: the units and their value, what was kept back or added, and
+				what remains. The value and the charges give the net amount, or it is not booked (de.haumacher.scriniarius.account.FormChecks).
+			-->
+			<class name="Settlement">
+				<generalizations>
+					<generalization type="SettledUnits"/>
+				</generalizations>
 				<annotations>
 					<fulltext-relevant value="false"/>
 					<label>
-						<label-provider get-label="line -> [$line.get(`scriniarius:UndecidedLine#counterparty`), $line.get(`scriniarius:UndecidedLine#purpose`), $line.get(`scriniarius:UndecidedLine#date`)].filter(x -> $x != null).firstElement()"
+						<label-provider get-label="settlement -> [$settlement.get(`scriniarius:SettledUnits#name`), $settlement.get(`scriniarius:Settlement#description`)].filter(x -> $x != null).firstElement()"
+							without-security="true"
+						/>
+					</label>
+					<main-properties properties="kind,name,date,quantity,price,gross,net,paymentDate"/>
+				</annotations>
+				<attributes>
+					<reference name="kind"
+						type="SettlementKind"
+					/>
+					<!-- What the bank calls the income. -->
+					<property name="label"
+						type="tl.core:String"
+					/>
+					<!-- What the bank calls the whole. -->
+					<property name="description"
+						type="tl.core:String"
+					/>
+					<!-- The day of the trade or of the movement. -->
+					<property name="date"
+						type="tl.core:Date"
+					/>
+					<!-- Further executions of the same trade, or the other side of an exchange. -->
+					<reference name="executions"
+						composite="true"
+						multiple="true"
+						ordered="true"
+						type="SettlementExecution"
+					/>
+					<!-- In the order of the document. -->
+					<reference name="charges"
+						composite="true"
+						multiple="true"
+						ordered="true"
+						type="SettlementCharge"
+					/>
+					<!-- What the account of the money gets, negative for what it pays. Empty if no money moves or the document does not say. -->
+					<property name="net"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<!-- The day the money moves. -->
+					<property name="paymentDate"
+						type="tl.core:Date"
+					/>
+				</attributes>
+			</class>
+
+			<!--
+				A further execution of a trade that is settled as a whole.
+			-->
+			<class name="SettlementExecution">
+				<generalizations>
+					<generalization type="SettledUnits"/>
+				</generalizations>
+				<annotations>
+					<fulltext-relevant value="false"/>
+					<label>
+						<label-provider get-label="execution -> $execution.get(`scriniarius:SettledUnits#name`)"
+							without-security="true"
+						/>
+					</label>
+					<main-properties properties="quantity,price,gross,executionTime,tradingVenue"/>
+				</annotations>
+			</class>
+
+			<!--
+				A fee, a tax or a further income in a settlement.
+			-->
+			<class name="SettlementCharge">
+				<annotations>
+					<fulltext-relevant value="false"/>
+					<label>
+						<label-provider get-label="charge -> $charge.get(`scriniarius:SettlementCharge#label`)"
+							without-security="true"
+						/>
+					</label>
+					<main-properties properties="kind,label,amount"/>
+				</annotations>
+				<attributes>
+					<reference name="kind"
+						type="ChargeKind"
+					/>
+					<!-- As the document names it. -->
+					<property name="label"
+						type="tl.core:String"
+					/>
+					<!-- In EUR. Negative for what is received, e.g. a discount. -->
+					<property name="amount"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<property name="rowKey"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+				</attributes>
+			</class>
+
+			<!--
+				What a document of a bank says about one payment, and the payments that are there already it may be the same as.
+			-->
+			<interface name="DocumentLine">
+				<annotations>
+					<fulltext-relevant value="false"/>
+					<label>
+						<label-provider get-label="line -> [$line.get(`scriniarius:DocumentLine#counterparty`), $line.get(`scriniarius:DocumentLine#purpose`), $line.get(`scriniarius:DocumentLine#date`)].filter(x -> $x != null).firstElement()"
 							without-security="true"
 						/>
 					</label>
@@ -2922,6 +3303,7 @@
 							</format>
 						</annotations>
 					</property>
+					<!-- What tells the line from all others in every document of this kind that states it. A posting names it in its PostingSource. -->
 					<property name="rowKey"
 						type="tl.core:String"
 					>
@@ -2929,7 +3311,7 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</property>
-					<!-- The bookings it may be. -->
+					<!-- The bookings it may be. Several fit, and nothing tells which one. -->
 					<reference name="candidates"
 						multiple="true"
 						type="Posting"
@@ -2941,6 +3323,155 @@
 						</annotations>
 					</reference>
 				</attributes>
+			</interface>
+
+			<!--
+				A line of a statement or an export of an account, with all the document says about it. It is what the document says, a posting
+				is what has happened on the account: several documents may state the same one. The posting names the line in its PostingSource.
+			-->
+			<class name="StatementLine">
+				<generalizations>
+					<generalization type="DocumentLine"/>
+				</generalizations>
+				<annotations>
+					<fulltext-relevant value="false"/>
+					<label>
+						<label-provider get-label="line -> [$line.get(`scriniarius:DocumentLine#counterparty`), $line.get(`scriniarius:DocumentLine#purpose`), $line.get(`scriniarius:DocumentLine#date`)].filter(x -> $x != null).firstElement()"
+							without-security="true"
+						/>
+					</label>
+					<main-properties properties="number,date,counterparty,purpose,amount,undecided"/>
+				</annotations>
+				<attributes>
+					<!-- The position in the document, counted from its oldest line. -->
+					<property name="number"
+						type="tl.core:Integer"
+					/>
+					<!-- Whether several bookings fit it and nothing tells which one. It is not booked until somebody says so, with scriniariusSameBooking or scriniariusOtherBooking. -->
+					<property name="undecided"
+						type="tl.core:Boolean"
+					/>
+					<!-- What was kept back. The amount is without it. -->
+					<property name="fee"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<property name="bookingDate"
+						type="tl.core:Date"
+					/>
+					<property name="valueDate"
+						type="tl.core:Date"
+					/>
+					<property name="counterpartyAccount"
+						type="tl.core:String"
+					/>
+					<property name="counterpartyBic"
+						type="tl.core:String"
+					/>
+					<property name="counterpartyEmail"
+						type="tl.core:String"
+					/>
+					<property name="bookingText"
+						type="tl.core:String"
+					/>
+					<property name="reference"
+						type="tl.core:String"
+					/>
+					<property name="relatedReference"
+						type="tl.core:String"
+					/>
+					<property name="invoiceNumber"
+						type="tl.core:String"
+					/>
+					<property name="endToEndReference"
+						type="tl.core:String"
+					/>
+					<property name="mandateReference"
+						type="tl.core:String"
+					/>
+					<property name="creditorId"
+						type="tl.core:String"
+					/>
+					<!-- The balance of the account after this line, if the document prints one for each. -->
+					<property name="statedBalance"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<property name="originalAmount"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+					<property name="originalCurrency"
+						type="tl.core:String"
+					/>
+					<property name="exchangeRate"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00####"/>
+							</format>
+						</annotations>
+					</property>
+					<property name="price"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00####"/>
+							</format>
+						</annotations>
+					</property>
+					<property name="tradingVenue"
+						type="tl.core:String"
+					/>
+					<property name="executionTime"
+						type="tl.core:DateTime"
+					/>
+					<property name="statedGain"
+						type="tl.core:Double"
+					>
+						<annotations>
+							<format>
+								<decimal pattern="#,##0.00"/>
+							</format>
+						</annotations>
+					</property>
+				</attributes>
+			</class>
+
+			<!--
+				What a person has to decide about a document on securities: whether its trade is one that somebody has entered, or which
+				payment is its money. Its key begins with "trade " or "money ".
+			-->
+			<class name="UndecidedLine">
+				<generalizations>
+					<generalization type="DocumentLine"/>
+				</generalizations>
+				<annotations>
+					<fulltext-relevant value="false"/>
+					<label>
+						<label-provider get-label="line -> [$line.get(`scriniarius:DocumentLine#counterparty`), $line.get(`scriniarius:DocumentLine#purpose`), $line.get(`scriniarius:DocumentLine#date`)].filter(x -> $x != null).firstElement()"
+							without-security="true"
+						/>
+					</label>
+					<main-properties properties="date,counterparty,purpose,amount,candidates"/>
+				</annotations>
 			</class>
 
 			<!--

@@ -26,8 +26,9 @@
 
 	A statement or an export of a bank is booked by scriniariusImportBankDocument (BankFunctions, there). Each of its lines
 	is a posting on the account with its IBAN, with all the bank says about it, and has a source for each document that
-	states it: a line several documents state is booked once (BankImport). What is stored about the document itself is in
-	Document#bankDocument. The balances it states are fixed points of the account: the opening balance, missing statements
+	states it: a line several documents state is booked once (BankImport). Everything the document says is stored as its form
+	in Document#bankDocument, of a type for each kind of document (BankForm): when an account is created, a line is decided or
+	another document is deleted, the lines are booked from there, and the file is not read again. The balances it states are fixed points of the account: the opening balance, missing statements
 	and differences are calculated from them when the lines are read, and never booked (AccountSheet).
 
 	A payment finds its account by the marks of the dossiers, by which the filing finds the dossiers of documents, or by the
@@ -51,8 +52,8 @@
 							<de>Konto, das ein Auszug braucht</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The account to be created for a statement or an export of a bank that belongs to no account of its area yet: a dictionary with <code>name</code>, what its dossier may be called, <code>iban</code>, if the document states one, and <code>currency</code>. For any other document, there is no answer. The file is read for that.</p>]]></en>
-							<de><![CDATA[<p>Das Konto, das für einen Auszug oder Export einer Bank anzulegen ist, der noch zu keinem Konto seines Bereichs gehört: ein Wörterbuch mit <code>name</code>, wie die Akte heißen kann, <code>iban</code>, falls das Dokument eine nennt, und <code>currency</code>. Für jedes andere Dokument gibt es keine Antwort. Die Datei wird dafür gelesen.</p>]]></de>
+							<en><![CDATA[<p>The account to be created for a statement or an export of a bank that belongs to no account of its area yet: a dictionary with <code>name</code>, what its dossier may be called, <code>iban</code>, if the document states one, and <code>currency</code>. For any other document, there is no answer.</p>]]></en>
+							<de><![CDATA[<p>Das Konto, das für einen Auszug oder Export einer Bank anzulegen ist, der noch zu keinem Konto seines Bereichs gehört: ein Wörterbuch mit <code>name</code>, wie die Akte heißen kann, <code>iban</code>, falls das Dokument eine nennt, und <code>currency</code>. Für jedes andere Dokument gibt es keine Antwort.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -65,14 +66,17 @@
 								</description>
 							</parameter>
 						</parameters>
-						<implementation><![CDATA[if($document.get(`scriniarius:Document#bankDocument`) == null || scriniariusBankDocumentAccount($document) != null, null, {
-  description = scriniariusBankDescription(scriniariusReadBankDocument($document));
-  if($description == null || $description["isAccount"] != true, null, {
-    "name": $description["accountName"],
-    "iban": $description["iban"],
-    "currency": "EUR"
+						<implementation><![CDATA[{
+  statement = $document.get(`scriniarius:Document#bankDocument`);
+  if($statement == null || !$statement.instanceOf(`scriniarius:AccountStatement`) || scriniariusBankDocumentAccount($document) != null, null, {
+    names = [$statement.get(`scriniarius:BankDocument#bank`), $statement.get(`scriniarius:AccountStatement#accountName`)].filter(name -> $name != null);
+    {
+      "name": if($names.isEmpty(), null, $names.join(" ")),
+      "iban": $statement.get(`scriniarius:BankDocument#statedAccount`),
+      "currency": "EUR"
+    };
   });
-})]]></implementation>
+}]]></implementation>
 					</configured-script>
 
 					<configured-script name="scriniariusPortfolioProposal">
@@ -81,8 +85,8 @@
 							<de>Depot, das ein Dokument braucht</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>The portfolio to be created for a document of a bank about securities that belongs to no portfolio of its area yet: a dictionary with <code>name</code>, what its dossier may be called, and <code>number</code>, if the document states one. For any other document, there is no answer. The file is read for that.</p>]]></en>
-							<de><![CDATA[<p>Das Depot, das für ein Dokument einer Bank über Wertpapiere anzulegen ist, das noch zu keinem Depot seines Bereichs gehört: ein Wörterbuch mit <code>name</code>, wie die Akte heißen kann, und <code>number</code>, falls das Dokument eine nennt. Für jedes andere Dokument gibt es keine Antwort. Die Datei wird dafür gelesen.</p>]]></de>
+							<en><![CDATA[<p>The portfolio to be created for a document of a bank about securities that belongs to no portfolio of its area yet: a dictionary with <code>name</code>, what its dossier may be called, and <code>number</code>, if the document states one. For any other document, there is no answer.</p>]]></en>
+							<de><![CDATA[<p>Das Depot, das für ein Dokument einer Bank über Wertpapiere anzulegen ist, das noch zu keinem Depot seines Bereichs gehört: ein Wörterbuch mit <code>name</code>, wie die Akte heißen kann, und <code>number</code>, falls das Dokument eine nennt. Für jedes andere Dokument gibt es keine Antwort.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -95,13 +99,16 @@
 								</description>
 							</parameter>
 						</parameters>
-						<implementation><![CDATA[if($document.get(`scriniarius:Document#bankDocument`) == null || scriniariusBankDocumentDossier($document) != null, null, {
-  description = scriniariusBankDescription(scriniariusReadBankDocument($document));
-  if($description == null || $description["isAccount"] == true, null, {
-    "name": $description["bank"] + #(' portfolio'@en, ' Depot'@de).localize(),
-    "number": $description["depot"]
+						<implementation><![CDATA[{
+  statement = $document.get(`scriniarius:Document#bankDocument`);
+  if($statement == null || !$statement.instanceOf(`scriniarius:SecuritiesDocument`) || scriniariusBankDocumentDossier($document) != null, null, {
+    bank = $statement.get(`scriniarius:BankDocument#bank`);
+    {
+      "name": if($bank == null, null, $bank + #(' portfolio'@en, ' Depot'@de).localize()),
+      "number": $statement.get(`scriniarius:BankDocument#statedAccount`)
+    };
   });
-})]]></implementation>
+}]]></implementation>
 					</configured-script>
 
 					<configured-script name="scriniariusIbanOffer">

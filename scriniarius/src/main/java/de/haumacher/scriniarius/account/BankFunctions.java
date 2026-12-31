@@ -5,6 +5,7 @@ package de.haumacher.scriniarius.account;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -171,7 +172,7 @@ public class BankFunctions extends TLScriptFunctions {
 	 * Decides that a line of a document is a booking that is there already.
 	 *
 	 * @param line
-	 *        The line, one of the <code>undecidedLines</code> of what is stored about the document.
+	 *        The line, one of a statement that is marked <code>undecided</code>, or one of the <code>undecidedLines</code> of a document on securities.
 	 * @param posting
 	 *        Which of its candidates it is. May be omitted if there is only one.
 	 */
@@ -190,7 +191,7 @@ public class BankFunctions extends TLScriptFunctions {
 	 * Decides that a line of a document is a booking of its own, and books it.
 	 *
 	 * @param line
-	 *        The line, one of the <code>undecidedLines</code> of what is stored about the document.
+	 *        The line, one of a statement that is marked <code>undecided</code>, or one of the <code>undecidedLines</code> of a document on securities.
 	 */
 	@Label("The line is another booking")
 	public static void otherBooking(@Mandatory TLObject line, @UsesSecurity boolean usesSecurity) {
@@ -215,6 +216,38 @@ public class BankFunctions extends TLScriptFunctions {
 	@SideEffectFree
 	public static TLObject bankDocumentAccount(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
 		return isHidden(document, usesSecurity) ? null : BankImport.accountOf(document);
+	}
+
+	/**
+	 * The payments of the lines of a statement.
+	 *
+	 * @param document
+	 *        The document.
+	 * @return A dictionary with the payment of each line (<code>scriniarius:StatementLine</code>) that is booked. Without an entry, the line
+	 *         is not booked, or a person has to decide which payment it is.
+	 */
+	@Label("Payments of the lines of a statement")
+	@SideEffectFree
+	public static Map<TLObject, TLObject> linePayments(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		TLObject part = isHidden(document, usesSecurity) ? null : BankRecords.part(document);
+		if (part == null || !BankRecords.isOfAccount(part)) {
+			return Map.of();
+		}
+		Map<String, TLObject> byKey = new HashMap<>();
+		for (TLObject source : BankRecords.sourcesOf(document)) {
+			TLObject owner = source.tContainer();
+			if (owner != null) {
+				byKey.putIfAbsent(BankRecords.key(source), Payments.isPayment(owner) ? owner : owner.tContainer());
+			}
+		}
+		Map<TLObject, TLObject> result = new LinkedHashMap<>();
+		for (TLObject line : Payments.objects(part.tValueByName(BankForms.LINES))) {
+			TLObject payment = byKey.get(BankRecords.key(line));
+			if (payment != null) {
+				result.put(line, payment);
+			}
+		}
+		return result;
 	}
 
 	/**

@@ -58,7 +58,7 @@ import de.haumacher.scriniarius.filing.DocumentQueries;
  * </p>
  *
  * <p>
- * What a document of a bank states is not reverted, but booked again: other documents may have stated the same bookings
+ * What a document of a bank states is not reverted, but booked again by the form it had: other documents may have stated the same bookings
  * meanwhile. What was assigned by hand to the payments that went with it does not come back.
  * </p>
  *
@@ -76,7 +76,9 @@ class Restoring {
 
 	/** What is stored about the content of a document of a bank. */
 	private static final Set<String> STATED =
-		Set.of("scriniarius:BankDocument", "scriniarius:UndecidedLine", "scriniarius:StatedPosition", "scriniarius:PostingSource");
+		Set.of("scriniarius:BankDocument", "scriniarius:AccountStatement", "scriniarius:SecuritiesDocument", "scriniarius:PortfolioStatement", "scriniarius:StatementLine",
+			"scriniarius:UndecidedLine", "scriniarius:Settlement", "scriniarius:SettlementExecution", "scriniarius:SettlementCharge", "scriniarius:StatedPosition",
+			"scriniarius:PostingSource");
 
 	private static final String PAYMENT = "scriniarius:Payment";
 
@@ -420,7 +422,7 @@ class Restoring {
 			document.tUpdateByName(FILING_STATE, state("unmatched"));
 		}
 		if (before.tValueByName("bankDocument") != null) {
-			BankImport.run(document);
+			BankImport.restore(document, before);
 		}
 	}
 

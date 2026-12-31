@@ -18,7 +18,7 @@
 		<derived-channel name="items"
 			expr="scriniariusOpenItems($area)"
 			inputs="area"
-			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:BankDocument, scriniarius:UndecidedLine, scriniarius:Document, scriniarius:Account, scriniarius:Dossier, scriniarius:Contract, scriniarius:ContractStep"
+			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:BankDocument, scriniarius:DocumentLine, scriniarius:Document, scriniarius:Account, scriniarius:Dossier, scriniarius:Contract, scriniarius:ContractStep"
 		/>
 		<derived-channel name="kinds"
 			expr="$items.map(item -> $item['kind']).toSet().toList()"
@@ -75,7 +75,7 @@
 		/>
 		<!-- What Albert is told: a line of a statement says nothing without its document. -->
 		<derived-channel name="subject"
-			expr="if($item == null, null, if($item.instanceOf(`scriniarius:UndecidedLine`), $item.container().container(), $item))"
+			expr="if($item == null, null, if($item.instanceOf(`scriniarius:DocumentLine`), $item.container().container(), $item))"
 			inputs="item"
 		/>
 		<!-- What the commands for several payments work on. Other items have an answer each. -->

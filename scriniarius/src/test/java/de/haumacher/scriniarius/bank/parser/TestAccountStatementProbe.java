@@ -10,6 +10,7 @@ import junit.framework.Test;
 
 import test.com.top_logic.basic.BasicTestCase;
 
+import de.haumacher.scriniarius.account.FormMapping;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 import de.haumacher.scriniarius.bank.parser.result.ProposedTransaction;
 
@@ -29,7 +30,7 @@ public class TestAccountStatementProbe extends BasicTestCase {
 	private static final String TYPE = "ING:Umsatzanzeige";
 
 	private static ParseResult parse(String text) throws DocumentParseException {
-		return DocumentParser.getInstance().parse(TYPE, text.getBytes(ArtificialAccountCsv.CHARSET), "export.csv");
+		return FormMapping.kept(DocumentParser.getInstance().parse(TYPE, text.getBytes(ArtificialAccountCsv.CHARSET), "export.csv"));
 	}
 
 	private static List<String> keys(ParseResult result) {

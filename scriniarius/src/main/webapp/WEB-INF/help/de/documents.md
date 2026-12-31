@@ -55,7 +55,8 @@ haben, bleiben. Lässt sich die neue Datei nicht lesen, entfallen die Zusammenfa
 lesen, wird die neue gelesen wie ein neues Dokument.
 
 Ein [Auszug der Bank](doc:statements) zeigt oben die *Angaben der Bank*: welche Tage er umfasst, die Salden, das Konto und wie viele seiner Zeilen gebucht
-sind. Ist er nicht gebucht, steht dort der Grund.
+sind. Ist er nicht gebucht, steht dort der Grund. Darunter sehen Sie, [was gelesen wurde](doc:statements#was-gelesen-wird): die Zeilen eines Auszugs oder
+eine [Abrechnung](doc:portfolio#was-in-einer-abrechnung-steht) mit ihren Kosten.
 
 ## Vom Dokument zu Korrespondent, Schlagwörtern und Akten
 

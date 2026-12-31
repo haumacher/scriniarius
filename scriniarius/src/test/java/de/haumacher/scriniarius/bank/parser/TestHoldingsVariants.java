@@ -12,6 +12,7 @@ import junit.framework.Test;
 
 import test.com.top_logic.basic.BasicTestCase;
 
+import de.haumacher.scriniarius.account.FormMapping;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 import de.haumacher.scriniarius.bank.parser.result.ProposedSnapshot;
 
@@ -75,7 +76,7 @@ public class TestHoldingsVariants extends BasicTestCase {
 	}
 
 	private static ParseResult parse(byte[] pdf) throws DocumentParseException {
-		return DocumentParser.getInstance().parse(TYPE, pdf);
+		return FormMapping.kept(DocumentParser.getInstance().parse(TYPE, pdf));
 	}
 
 	private static void assertPosition(ParseResult result) {

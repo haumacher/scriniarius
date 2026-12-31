@@ -15,6 +15,7 @@ import test.com.top_logic.knowledge.KBSetup;
 import com.top_logic.model.search.expr.config.SearchBuilder;
 import com.top_logic.util.model.ModelService;
 
+import de.haumacher.scriniarius.account.FormMapping;
 import de.haumacher.scriniarius.bank.parser.DocumentParseException.Reason;
 import de.haumacher.scriniarius.bank.parser.result.CheckResult;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
@@ -84,6 +85,7 @@ final class ParserTests {
 		TestCase.assertEquals(first, second);
 		TestCase.assertEquals(first.toString(), second.toString());
 		TestCase.assertEquals(first.hashCode(), second.hashCode());
+		FormMapping.assertKept(first);
 		return first;
 	}
 }

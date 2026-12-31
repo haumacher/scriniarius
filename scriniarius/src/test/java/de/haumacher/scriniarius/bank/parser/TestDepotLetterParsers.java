@@ -15,6 +15,7 @@ import junit.framework.Test;
 
 import test.com.top_logic.basic.BasicTestCase;
 
+import de.haumacher.scriniarius.account.FormMapping;
 import de.haumacher.scriniarius.bank.parser.DocumentParseException.Reason;
 import de.haumacher.scriniarius.bank.parser.result.AccountRef;
 import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
@@ -57,7 +58,7 @@ public class TestDepotLetterParsers extends BasicTestCase {
 	private static final String INCOME = "ING:Ertragsabrechnung";
 
 	private static ParseResult parse(String type, byte[] content) throws DocumentParseException {
-		return DocumentParser.getInstance().parse(type, content, VALUATION.equals(type) ? "x.csv" : "x.pdf");
+		return FormMapping.kept(DocumentParser.getInstance().parse(type, content, VALUATION.equals(type) ? "x.csv" : "x.pdf"));
 	}
 
 	private static ProposedPosting posting(ParseResult result) {

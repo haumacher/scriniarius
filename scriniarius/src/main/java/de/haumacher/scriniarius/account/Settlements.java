@@ -244,7 +244,7 @@ final class Settlements {
 		Object state = part.tValueByName(Payments.STATE);
 		if (state == BankRecords.state("booked") || state == BankRecords.state("undecided")) {
 			BankRecords.update(part, Payments.STATE,
-				BankRecords.state(Payments.objects(part.tValueByName(BankRecords.UNDECIDED_LINES)).isEmpty() ? "booked" : "undecided"));
+				BankRecords.state(BankRecords.undecided(part).isEmpty() ? "booked" : "undecided"));
 		}
 	}
 

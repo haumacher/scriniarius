@@ -129,8 +129,11 @@ final class Portfolios {
 		PersistencyLayer.getKnowledgeBase().search(queryResolved(TypeQueries.allOfType((TLClass) TLModelUtil.findType(TYPE)), TLObject.class))
 			.stream().filter(TLObject::tValid).map(TLObject::tContainer).filter(Objects::nonNull).forEach(found::add);
 		// It does not know those of the running transaction.
-		area.tReferers(Payments.part("scriniarius:Dossier", Payments.AREA)).stream().map(TLObject.class::cast)
-			.filter(dossier -> dossier.tHandle().getState() != State.PERSISTENT).forEach(found::add);
+		List<TLObject> dossiers = area.tReferers(Payments.part("scriniarius:Dossier", Payments.AREA)).stream().map(TLObject.class::cast).toList();
+		try (PreloadContext context = new PreloadContext()) {
+			MetaElementUtil.preloadAttribute(context, dossiers, PORTFOLIO);
+			dossiers.stream().filter(dossier -> portfolio(dossier) != null && portfolio(dossier).tHandle().getState() != State.PERSISTENT).forEach(found::add);
+		}
 		return found.stream().filter(dossier -> dossier.tValid() && dossier.tValueByName(Payments.AREA) == area && portfolio(dossier) != null).toList();
 	}
 
@@ -275,7 +278,7 @@ final class Portfolios {
 	}
 
 	static TLReference documentsPart() {
-		return Payments.part("scriniarius:BankDocument", PORTFOLIO);
+		return Payments.part("scriniarius:SecuritiesDocument", PORTFOLIO);
 	}
 
 	/** The postings on other accounts that are for the security. */

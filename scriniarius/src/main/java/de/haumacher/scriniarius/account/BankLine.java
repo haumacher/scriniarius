@@ -39,6 +39,15 @@ record BankLine(ProposedPosting posting, LocalDate executedAt, BigDecimal fee) {
 		return result;
 	}
 
+	/** What a parser would have read for this line alone. */
+	ProposedTransaction transaction() {
+		List<ProposedPosting> postings = new ArrayList<>(List.of(posting));
+		if (fee != null) {
+			postings.add(new ProposedPosting(new AccountRef.Category("fee", null), fee, fee, null));
+		}
+		return new ProposedTransaction(executedAt, null, null, postings, true);
+	}
+
 	/** The position in the document. */
 	Integer number() {
 		return posting.sourceLine();

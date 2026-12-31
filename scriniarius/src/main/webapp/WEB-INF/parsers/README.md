@@ -6,7 +6,7 @@ document and returns a result of one fixed structure. It never creates or change
 The scripts are part of the application and change with it only. Together with the Java package
 `de.haumacher.scriniarius.bank.parser` they know nothing of the archive: no type, no account and no
 document of it. Where this file speaks of the *booking step*, it means the part of the application that
-turns a result into bookings: `de.haumacher.scriniarius.account.BankImport`.
+stores a result as the form of the document and books from it: `de.haumacher.scriniarius.account.BankImport`.
 
 Transactions in the format CAMT (ISO 20022, messages `camt.052` and `camt.053`, as XML or several of them as ZIP) need no
 script: the format is the same for all banks, and `CamtReader` reads it in Java into the same structure of a result.

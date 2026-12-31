@@ -273,10 +273,11 @@ final class Holdings {
 		Object recorded = BankRecords.state("recorded");
 		byPortfolio.forEach((portfolio, own) -> {
 			List<TLObject> parts = Portfolios.documents(portfolio);
-			for (String attribute : List.of(Payments.STATE, "to", "kind", SecurityImport.POSITIONS)) {
+			for (String attribute : List.of(Payments.STATE, "to", "kind")) {
 				MetaElementUtil.preloadAttribute(context, parts, attribute);
 			}
-			List<TLObject> positions = parts.stream().flatMap(part -> Payments.objects(part.tValueByName(SecurityImport.POSITIONS)).stream()).toList();
+			MetaElementUtil.preloadAttribute(context, parts.stream().filter(part -> BankForms.type(part) == BankForm.Type.PORTFOLIO).toList(), SecurityImport.POSITIONS);
+			List<TLObject> positions = parts.stream().flatMap(part -> BankRecords.positions(part).stream()).toList();
 			for (String attribute : List.of(Portfolios.SECURITY, Portfolios.ISIN, Portfolios.WKN, Portfolios.QUANTITY, Portfolios.PRICE, "value", "cost")) {
 				MetaElementUtil.preloadAttribute(context, positions, attribute);
 			}
@@ -286,7 +287,7 @@ final class Holdings {
 					continue;
 				}
 				Set<TLObject> listed = new LinkedHashSet<>();
-				for (TLObject position : Payments.objects(part.tValueByName(SecurityImport.POSITIONS))) {
+				for (TLObject position : BankRecords.positions(part)) {
 					TLObject security = (TLObject) position.tValueByName(Portfolios.SECURITY);
 					if (security == null || !own.contains(security)) {
 						security = Portfolios.find(own, (String) position.tValueByName(Portfolios.ISIN), (String) position.tValueByName(Portfolios.WKN));

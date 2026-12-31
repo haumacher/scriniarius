@@ -52,7 +52,8 @@ stay. If the new file cannot be read, the summary and the text of the old one ar
 one is read like a new document.
 
 A [statement of a bank](doc:statements) shows at the top what is *Stated by the bank*: the days it covers, the balances, the account and how many of its
-lines are booked. If it is not booked, the reason is there.
+lines are booked. If it is not booked, the reason is there. Below, you see [what was read](doc:statements#what-is-read): the lines of a statement, or
+a [settlement](doc:portfolio#what-a-settlement-says) with its charges.
 
 ## From a document to its correspondent, its tags and its dossiers
 

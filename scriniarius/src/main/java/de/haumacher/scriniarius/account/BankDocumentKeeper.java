@@ -22,7 +22,7 @@ import com.top_logic.model.annotate.TLLifecycleHandler;
  * </ul>
  *
  * <p>
- * The last two read the file again within the transaction, as long as a commit takes for it.
+ * The last two book the document by its form, without reading the file again (BankImport).
  * </p>
  */
 public class BankDocumentKeeper implements TLLifecycleHandler, TLChangeHandler {
@@ -43,7 +43,7 @@ public class BankDocumentKeeper implements TLLifecycleHandler, TLChangeHandler {
 			BankImport.moved(document);
 			AutomaticAssignment.compareAgain((TLObject) document.tValueByName(Payments.AREA), commitActions);
 		} else if (BankRecords.isWaiting(part) && part.tValueByName(BankRecords.STATED_ACCOUNT) == null) {
-			BankImport.run(document);
+			BankImport.bookAgain(document);
 			AutomaticAssignment.compareAgain((TLObject) document.tValueByName(Payments.AREA), commitActions);
 		}
 	}

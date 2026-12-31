@@ -18,6 +18,13 @@ From then on, every document with this number is booked by itself. A security th
 
 A dossier you have becomes a portfolio with *Is a portfolio* under *Edit dossier*.
 
+## What a settlement says
+
+Open the document. Under *Stated by the bank*, you see what was read from the settlement: the security, the units, the price, the gross amount, each fee and
+tax, the end amount and the day of payment. Scriniarius books exactly this. Before, it checks that units and price give the gross amount, and that
+gross amount, fees and taxes give the end amount. If they do not, nothing is booked, and the reason is there and in the
+[open items](doc:open-items#statement-not-booked).
+
 ## Settlement and bank account
 
 The settlement says what was bought, the [statement of the bank account](doc:statements) that the money has moved. Both are one payment. It does

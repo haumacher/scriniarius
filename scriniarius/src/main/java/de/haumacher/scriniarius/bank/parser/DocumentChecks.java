@@ -85,9 +85,27 @@ public final class DocumentChecks {
 		List<CheckResult> failures = new ArrayList<>();
 		add(failures, NUMBERS, numbers(printed(document), result));
 		add(failures, IDENTIFIERS, identifiers(result));
+		failures.addAll(contradictions(result));
+		return failures;
+	}
+
+	/**
+	 * The checks that need no document, since they only compare what the result says with itself.
+	 *
+	 * @param result
+	 *        What was read, whoever has read it.
+	 * @return One entry per failed check, empty if the result passes all.
+	 */
+	public static List<CheckResult> contradictions(ParseResult result) {
+		List<CheckResult> failures = new ArrayList<>();
 		add(failures, SNAPSHOTS, snapshots(result));
 		add(failures, BALANCES, balances(result));
 		return failures;
+	}
+
+	/** What a value may differ from the product of a number of units and a price, which is printed with two decimals at least. */
+	public static BigDecimal tolerance(BigDecimal quantity) {
+		return CENT.add(quantity.abs().multiply(HALF_CENT));
 	}
 
 	private static void add(List<CheckResult> failures, String name, Set<String> problems) {
@@ -257,9 +275,7 @@ public final class DocumentChecks {
 				sum = sum.add(position.value());
 				if (position.price() != null) {
 					BigDecimal product = position.quantity().multiply(position.price());
-					// A price is printed with two decimals at least.
-					BigDecimal tolerance = CENT.add(position.quantity().abs().multiply(HALF_CENT));
-					if (product.subtract(position.value()).abs().compareTo(tolerance) > 0) {
+					if (product.subtract(position.value()).abs().compareTo(tolerance(position.quantity())) > 0) {
 						problems.add(position.isin() + ": quantity * price = " + text(product) + ", value = "
 							+ text(position.value()));
 					}

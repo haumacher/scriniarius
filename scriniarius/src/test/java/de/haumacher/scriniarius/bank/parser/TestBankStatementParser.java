@@ -17,6 +17,7 @@ import junit.framework.Test;
 
 import test.com.top_logic.basic.BasicTestCase;
 
+import de.haumacher.scriniarius.account.FormMapping;
 import de.haumacher.scriniarius.bank.parser.DocumentParseException.Reason;
 import de.haumacher.scriniarius.bank.parser.result.AccountRef;
 import de.haumacher.scriniarius.bank.parser.result.CheckResult;
@@ -71,7 +72,7 @@ public class TestBankStatementParser extends BasicTestCase {
 	private static final AccountRef ACCOUNT = new AccountRef.Iban(IBAN);
 
 	private static ParseResult parse(ArtificialBankStatement fixture) throws DocumentParseException {
-		return DocumentParser.getInstance().parse(STATEMENT, fixture.toPdf());
+		return FormMapping.kept(DocumentParser.getInstance().parse(STATEMENT, fixture.toPdf()));
 	}
 
 	private static List<String> keys(ParseResult result) {
@@ -403,7 +404,7 @@ public class TestBankStatementParser extends BasicTestCase {
 	}
 
 	private static ParseResult parse(ArtificialStatementLayout layout) throws DocumentParseException {
-		return DocumentParser.getInstance().parse(STATEMENT, layout.toPdf());
+		return FormMapping.kept(DocumentParser.getInstance().parse(STATEMENT, layout.toPdf()));
 	}
 
 	private static List<String> failed(ParseResult result) {

@@ -5,7 +5,7 @@ package de.haumacher.scriniarius.account;
 
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
-import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -105,6 +105,12 @@ final class BankProblems {
 		Map.entry(I18NConstants.CHECK_MOVEMENT, I18NConstants.PASSED_MOVEMENT),
 		Map.entry(I18NConstants.CHECK_FEES, I18NConstants.PASSED_FEES));
 
+	/** What gives the numbers, with what says the same without them. */
+	private static final Map<ResKey, ResKey> DETAILED = Map.of(
+		I18NConstants.CHECK_SUM__OPENING_LINES_SUM_CLOSING.fill(null, null, null, null).plain(), I18NConstants.CHECK_BALANCES,
+		I18NConstants.CHECK_NET__GROSS_CHARGES_EXPECTED_NET.fill(null, null, null, null).plain(), I18NConstants.CHECK_SETTLEMENT,
+		I18NConstants.CHECK_GROSS__QUANTITY_PRICE_PRODUCT_GROSS.fill(null, null, null, null).plain(), I18NConstants.CHECK_SETTLEMENT);
+
 	private BankProblems() {
 		// Static utility.
 	}
@@ -126,16 +132,27 @@ final class BankProblems {
 		return failed == null ? null : PASSED.get(failed);
 	}
 
-	/** The failed checks of the document. */
+	/** The checks of the parser and of what it has read that the document has failed. */
 	static List<ResKey> of(ParseResult document) {
-		List<ResKey> result = new ArrayList<>();
-		for (CheckResult check : document.failedChecks()) {
-			ResKey text = check.name().equals(SUM) ? sum(document) : CHECKS.get(check.name());
-			result.add(text == null ? I18NConstants.CHECK_FAILED__NAME.fill(check.name()) : text);
-		}
-		// The balances are checked in several ways, one of which gives the numbers.
-		boolean numbers = document.failedChecks().stream().anyMatch(check -> check.name().equals(SUM));
-		return result.stream().filter(text -> !numbers || text != I18NConstants.CHECK_BALANCES).distinct().toList();
+		return document.failedChecks().stream().map(check -> check.name().equals(SUM) ? sum(document) : text(check)).distinct().toList();
+	}
+
+	/** What a user is told of a failed check. */
+	static ResKey text(CheckResult check) {
+		ResKey text = CHECKS.get(check.name());
+		return text == null ? I18NConstants.CHECK_FAILED__NAME.fill(check.name()) : text;
+	}
+
+	/**
+	 * All of them once. The same is checked in several ways: of those that give the numbers, the first is enough, and the text
+	 * without them says no more.
+	 */
+	static List<ResKey> together(List<ResKey> first, List<ResKey> second) {
+		Map<String, ResKey> all = new LinkedHashMap<>();
+		List<ResKey> said = first.stream().map(ResKey::plain).toList();
+		Stream.concat(first.stream(), second.stream().filter(text -> !said.contains(text.plain()))).forEach(text -> all.putIfAbsent(ResKey.encode(text), text));
+		List.copyOf(all.values()).stream().map(ResKey::plain).filter(DETAILED::containsKey).forEach(text -> all.remove(ResKey.encode(DETAILED.get(text))));
+		return List.copyOf(all.values());
 	}
 
 	private static ResKey sum(ParseResult document) {
@@ -144,7 +161,11 @@ final class BankProblems {
 		}
 		long opening = Cents.round(document.openingBalance().totalValue().doubleValue());
 		long lines = BankLine.of(document).stream().mapToLong(BankLine::amount).sum();
-		long closing = Cents.round(document.closingBalance().totalValue().doubleValue());
+		return sum(opening, lines, Cents.round(document.closingBalance().totalValue().doubleValue()));
+	}
+
+	/** That the balances of a statement do not fit its lines. All amounts in cents. */
+	static ResKey sum(long opening, long lines, long closing) {
 		return I18NConstants.CHECK_SUM__OPENING_LINES_SUM_CLOSING.fill(money(opening), money(lines), money(opening + lines), money(closing));
 	}
 
@@ -161,6 +182,11 @@ final class BankProblems {
 		return problems.isEmpty() ? null : problems.stream().map(ResKey::encode).collect(Collectors.joining("\n"));
 	}
 
+	/** The reasons {@link #stored(List)} has given that form. */
+	static List<ResKey> restored(String stored) {
+		return stored == null ? List.of() : Stream.of(stored.split("\n")).map(ResKey::decode).toList();
+	}
+
 	/** Whether the reason is one of the stored ones. */
 	static boolean names(String stored, ResKey reason) {
 		return stored != null && Stream.of(stored.split("\n")).anyMatch(ResKey.encode(reason)::equals);
@@ -169,7 +195,7 @@ final class BankProblems {
 	/** The stored reasons in the language of the reader. */
 	static String text(String stored) {
 		Resources resources = Resources.getInstance();
-		return stored == null ? null : Stream.of(stored.split("\n")).map(ResKey::decode).map(resources::getString).collect(Collectors.joining("\n"));
+		return stored == null ? null : restored(stored).stream().map(resources::getString).collect(Collectors.joining("\n"));
 	}
 
 }

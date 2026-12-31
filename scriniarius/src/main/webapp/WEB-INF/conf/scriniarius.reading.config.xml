@@ -37,6 +37,10 @@
 	  and it is asked again from time to time.
 	- "read-numbers" and "store-numbers" catch up, when nothing is waiting, on the documents read by a
 	  version that did not store their numbers. The file is not read again.
+
+	What a document of a bank says is stored as its form (Document#bankDocument). One that a former version has booked without
+	storing it is read once more for that, when nothing is waiting, and nothing is booked anew (BankImport.complete). That needs
+	no language model.
 -->
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"
