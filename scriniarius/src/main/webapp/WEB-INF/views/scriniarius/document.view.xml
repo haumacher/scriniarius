@@ -448,8 +448,8 @@
 								<de>Parser schreiben lassen</de>
 							</label>
 							<tooltip>
-								<en>The language model writes a parser that can read this document and others of the same form. An administrator has to release it.</en>
-								<de>Das Sprachmodell schreibt einen Parser, der dieses Dokument und andere derselben Form lesen kann. Ein Administrator muss ihn freigeben.</de>
+								<en>The language model writes a parser that can read this document and others of the same form. An administrator has to release it. If a parser reads the document already, only an administrator can have a better one written.</en>
+								<de>Das Sprachmodell schreibt einen Parser, der dieses Dokument und andere derselben Form lesen kann. Ein Administrator muss ihn freigeben. Liest schon ein Parser das Dokument, kann nur ein Administrator einen besseren schreiben lassen.</de>
 							</tooltip>
 							<executability>
 								<visible-if expr="$document != null"/>

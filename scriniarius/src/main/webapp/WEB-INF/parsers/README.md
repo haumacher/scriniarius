@@ -68,8 +68,9 @@ separator): every change of a script is a new version.
 ## Written parsers
 
 Beside the shipped scripts there are those the language model has written on request and an administrator has released
-(`scriniarius:Parser`, `WrittenParser`). They are tried only if no shipped script fits a file, so a script shipped by an
-update for the same documents takes their place by itself. They have the same limits, and a script never changes: a better
+(`scriniarius:Parser`, `WrittenParser`). They are tried first, since somebody has decided for them; a script shipped by an
+update for the same documents is used once the written one is switched off. Where a check of the one fails and all of the other
+pass, the other is taken. They have the same limits, and a script never changes: a better
 one is a new parser. `ParserDrafter` has it written: it sends the text runs of the document, this file from "What a script
 is" to "Tests", and `EXAMPLES.md`, and corrects the answer with what running it reports, in at most 8 rounds. What a draft
 has to fulfill beyond its own checks is decided by `ScriptReview`: something to book, balances that add up, checks with

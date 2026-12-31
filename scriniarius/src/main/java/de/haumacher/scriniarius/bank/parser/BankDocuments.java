@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 import com.top_logic.basic.Logger;
@@ -89,28 +90,31 @@ public final class BankDocuments {
 	 *         script fits.
 	 */
 	public static ParseResult read(BinaryData file) {
-		return read(file, List.of(), UNKNOWN);
+		return read(file, List.of());
 	}
 
 	/**
 	 * Like {@link #read(BinaryData)}, with further parsers.
 	 *
 	 * @param written
-	 *        The parsers that are not shipped with the application. They are tried only if no shipped one fits.
+	 *        The parsers that are not shipped with the application. Somebody has released them, so they are tried first. A shipped
+	 *        one is taken if none of them fits, or if a check fails with the one that does and none with the shipped one.
+	 * @param review
+	 *        Adds further checks to what a written parser reads.
 	 * @param name
 	 *        What the log calls the file. It must not tell anything of its content.
 	 */
-	public static ParseResult read(BinaryData file, List<WrittenParser> written, String name) {
+	public static ParseResult read(BinaryData file, List<WrittenParser> written, UnaryOperator<ParseResult> review, String name) {
 		ParseResult standard = readStandard(file, name);
 		return standard != null ? standard
-			: readWith(file, written.isEmpty() ? List.of(shipped()) : List.of(shipped(), further(written)), name);
+			: readWith(file, written.isEmpty() ? List.of(shipped()) : List.of(further(written, review), shipped()), name);
 	}
 
 	/**
-	 * Like {@link #read(BinaryData, List, String)}, for a file without a name.
+	 * Like {@link #read(BinaryData, List, UnaryOperator, String)}, for a file without a name.
 	 */
 	static ParseResult read(BinaryData file, List<WrittenParser> written) {
-		return read(file, written, UNKNOWN);
+		return read(file, written, UnaryOperator.identity(), UNKNOWN);
 	}
 
 	/**
@@ -134,7 +138,7 @@ public final class BankDocuments {
 			if (content == null) {
 				return false;
 			}
-			Map<String, DocumentSignature> signatures = new TreeMap<>(further(written).signatures());
+			Map<String, DocumentSignature> signatures = new TreeMap<>(further(written, UnaryOperator.identity()).signatures());
 			signatures.putAll(shipped().signatures());
 			return !candidates(signatures, content).isEmpty();
 		} catch (IOException ex) {
@@ -162,19 +166,24 @@ public final class BankDocuments {
 	/** Like {@link #read(BinaryData)}, with other scripts for a test. */
 	static ParseResult read(BinaryData file, DocumentParser.ScriptSource scripts,
 			Map<String, DocumentSignature> signatures) {
-		return readWith(file, List.of(new Parsers(signatures, scripts, false)), UNKNOWN);
+		return readWith(file, List.of(new Parsers(signatures, scripts, null)), UNKNOWN);
 	}
 
-	/** Parsers that are tried together: if several of them fit, none is taken. */
-	private record Parsers(Map<String, DocumentSignature> signatures, DocumentParser.ScriptSource scripts, boolean isWritten) {
+	/**
+	 * Parsers that are tried together: if several of them fit, none is taken.
+	 *
+	 * @param review
+	 *        Adds further checks to what a written parser reads, <code>null</code> for the shipped ones.
+	 */
+	private record Parsers(Map<String, DocumentSignature> signatures, DocumentParser.ScriptSource scripts, UnaryOperator<ParseResult> review) {
 		// Pure data.
 	}
 
 	private static Parsers shipped() {
-		return new Parsers(Signatures.SHIPPED, ParserScripts.INSTANCE, false);
+		return new Parsers(Signatures.SHIPPED, ParserScripts.INSTANCE, null);
 	}
 
-	private static Parsers further(List<WrittenParser> written) {
+	private static Parsers further(List<WrittenParser> written, UnaryOperator<ParseResult> review) {
 		Map<String, DocumentSignature> signatures = new TreeMap<>();
 		Map<String, String> scripts = new HashMap<>();
 		for (WrittenParser parser : written) {
@@ -185,7 +194,7 @@ public final class BankDocuments {
 				Logger.error("Documents of the type " + parser.documentType() + " are not recognized: " + ex.getMessage(), BankDocuments.class);
 			}
 		}
-		return new Parsers(signatures, scripts::get, true);
+		return new Parsers(signatures, scripts::get, review);
 	}
 
 	/** Reads a file in the format all banks have in common, <code>null</code> for any other one. */
@@ -202,7 +211,8 @@ public final class BankDocuments {
 	}
 
 	/**
-	 * Reads the file with the first of the groups of parsers one of which fits.
+	 * Reads the file with the first of the groups of parsers one of which fits and passes its checks. If there is none, the first
+	 * one that fits tells what is wrong.
 	 *
 	 * @param name
 	 *        What the log calls the file, <code>null</code> if it need not be known that no parser fits.
@@ -277,6 +287,7 @@ public final class BankDocuments {
 	private static ParseResult parse(List<Parsers> groups, boolean pdf, String beginning, Opening document, String name) throws IOException {
 		DocumentText text = null;
 		List<String> misfits = new ArrayList<>();
+		ParseResult failed = null;
 		for (Parsers parsers : groups) {
 			List<String> types = candidates(parsers.signatures(), pdf, beginning);
 			if (types.isEmpty()) {
@@ -287,13 +298,23 @@ public final class BankDocuments {
 			}
 			List<ParseResult> results = parse(types, text, parsers, misfits);
 			if (results.size() > 1) {
-				Logger.warn("Several parsers fit " + (name == null ? UNKNOWN : name) + ", none is taken: "
+				Logger.warn("Several parsers fit " + (name == null ? UNKNOWN : name) + ", none of them is taken: "
 					+ results.stream().map(ParseResult::documentType).collect(Collectors.joining(", ")), BankDocuments.class);
-				return null;
+				continue;
 			}
-			if (!results.isEmpty()) {
-				return results.get(0);
+			if (results.isEmpty()) {
+				continue;
 			}
+			ParseResult result = results.get(0);
+			if (result.failedChecks().isEmpty()) {
+				return result;
+			}
+			if (failed == null) {
+				failed = result;
+			}
+		}
+		if (failed != null) {
+			return failed;
 		}
 		if (name != null && !misfits.isEmpty()) {
 			Logger.info("No parser fits " + name + ", though it looks like a document of a bank. " + String.join("; ", misfits), BankDocuments.class);
@@ -308,7 +329,7 @@ public final class BankDocuments {
 		for (String type : types) {
 			try {
 				ParseResult result = parser.parse(type, text);
-				results.add(parsers.isWritten() ? WrittenParser.checked(text, result) : result);
+				results.add(parsers.review() == null ? result : parsers.review().apply(WrittenParser.checked(text, result)));
 			} catch (DocumentParseException ex) {
 				if (ex.getReason() == Reason.EVALUATION_FAILED) {
 					misfits.add(type + ": " + ex.getProblem());
@@ -324,7 +345,7 @@ public final class BankDocuments {
 
 	/** Whether the given parser alone reads the file, whatever its checks say. */
 	public static boolean fits(BinaryData file, WrittenParser parser) {
-		return readWith(file, List.of(further(List.of(parser))), null) != null;
+		return readWith(file, List.of(further(List.of(parser), UnaryOperator.identity())), null) != null;
 	}
 
 	/** The text at the beginning of a document that signatures are compared with. */

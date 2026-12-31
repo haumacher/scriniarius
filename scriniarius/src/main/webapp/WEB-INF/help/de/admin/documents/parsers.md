@@ -10,7 +10,7 @@ wenn jemand [einen anfordert](doc:open-items#kein-parser). Sie werden für nicht
 der Seite sagt, wie viele warten.
 
 Wählen Sie einen Parser aus, um sein Skript zu sehen und woran er ein Dokument erkennt. Die der Anwendung lassen sich nicht ändern. Sie kommen
-mit einer neuen Version.
+mit einer neuen Version. Liest einer von ihnen ein Dokument falsch, lassen Sie [einen eigenen schreiben](#einen-parser-der-anwendung-ersetzen).
 
 ## Einen Parser freigeben
 
@@ -35,7 +35,16 @@ seine Freigabe. Ist der bisherige in Verwendung, bleibt er es bis dahin. Von Han
 
 *Abschalten* beendet die Verwendung eines Parsers. Was gebucht ist, bleibt. Sie können ihn wieder freigeben. *Löschen* entfernt ihn endgültig.
 
-Bringt eine neue Version von Scriniarius einen Parser für dieselben Dokumente mit, wird dieser verwendet. Den geschriebenen können Sie dann löschen.
+## Einen Parser der Anwendung ersetzen
+
+Öffnen Sie ein Dokument, das er falsch liest, und wählen Sie im Menü *Mehr* den Befehl *Parser schreiben lassen*. Das können nur
+Administratoren. Geben Sie den neuen Parser hier frei, hat er Vorrang vor dem der Anwendung. Das Dokument wird erneut gelesen, ebenso die
+derselben Form, die noch nicht gebucht sind. Was gebucht ist, bleibt.
+
+Gehen bei einem Dokument die Prüfungen des einen Parsers nicht auf, die des anderen aber schon, wird der andere verwendet.
+
+Auch eine neue Version von Scriniarius kann einen Parser für dieselben Dokumente mitbringen. Der freigegebene bleibt in Verwendung. Wählen Sie ihn
+aus, sehen Sie einen Hinweis auf den der Anwendung. Um diesen zu verwenden, schalten Sie den freigegebenen ab.
 
 ## Art freigeben
 

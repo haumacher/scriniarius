@@ -24,6 +24,7 @@ import com.top_logic.basic.io.binary.BinaryDataFactory;
 import de.haumacher.scriniarius.bank.parser.DraftException.Reason;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter.Order;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter.Trial;
+import de.haumacher.scriniarius.bank.parser.result.CheckResult;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 
 /**
@@ -110,18 +111,47 @@ public class TestParserDrafter extends BasicTestCase {
 		assertFalse(BankDocuments.mayBe(april, List.of()));
 	}
 
-	/** A shipped parser that fits wins, and a written one of the same type changes nothing about it. */
-	public void testShippedFirst() {
+	/** A written parser is released by somebody, so it comes before a shipped one, unless only the checks of the shipped one pass. */
+	public void testWrittenFirst() {
+		BinaryData file = ing("1.012,50");
+		ParseResult shipped = BankDocuments.read(file);
+		assertEquals("ING:Kontoauszug", shipped.documentType());
+		assertEquals(List.of(), shipped.failedChecks());
+
+		WrittenParser passing = ingParser("Copy:Passing", true);
+		WrittenParser failing = ingParser("Copy:Failing", false);
+		assertEquals("Copy:Passing", BankDocuments.read(file, List.of(passing)).documentType());
+		assertEquals("ING:Kontoauszug", BankDocuments.read(file, List.of(failing)).documentType());
+		assertEquals("Its result is malformed.", shipped.parserVersion(),
+			BankDocuments.read(file, List.of(new WrittenParser("Copy:Kontoauszug", "pdf\nKontoauszug", "doc -> 1"))).parserVersion());
+		assertEquals("Nobody knows which of the written ones is right.", "ING:Kontoauszug",
+			BankDocuments.read(file, List.of(passing, ingParser("Copy:Other", true))).documentType());
+		assertEquals("What is added later counts, too.", "ING:Kontoauszug", BankDocuments.read(file, List.of(passing),
+			result -> result.withChecks(List.of(new CheckResult("later", false, null))), "test").documentType());
+
+		// The shipped one reads it, but its checks fail.
+		BinaryData wrong = ing("1.013,50");
+		assertFalse(BankDocuments.read(wrong).failedChecks().isEmpty());
+		assertEquals("Copy:Passing", BankDocuments.read(wrong, List.of(passing)).documentType());
+		ParseResult both = BankDocuments.read(wrong, List.of(failing));
+		assertEquals("The released one says what is wrong.", "Copy:Failing", both.documentType());
+		assertFalse(both.failedChecks().isEmpty());
+	}
+
+	/** A parser that takes every statement in PDF. */
+	private static WrittenParser ingParser(String type, boolean passes) {
+		return new WrittenParser(type, "pdf\nKontoauszug", """
+			doc -> {"kind": "AccountStatement", "bank": "Copy", "account": {"iban": "DE73900000172233445566"}, "date": bankDate("02.02.2031"),
+			  "fields": {"x": 1}, "checks": [bankCheck("a check", %s, "")]}""".formatted(passes));
+	}
+
+	/** A statement whose lines add up to a balance of 1.012,50. */
+	private static BinaryData ing(String closing) {
 		byte[] ing = new ArtificialStatementLayout().accountLine("Extra-Konto Nummer 2233445566").date("02.02.2031")
-			.balances("1.000,00 Euro", "1.012,50 Euro").tableBalance("1.012,50").bookingDates()
+			.balances("1.000,00 Euro", closing + " Euro").tableBalance(closing).bookingDates()
 			.page("1 von 1", new ArtificialStatementLayout.Line("14.01.2031", "14.01.2031", List.of("Gutschrift", "Erika Mustermann"),
 				List.of("Sparrate"), "12,50")).toPdf();
-		BinaryData file = BinaryDataFactory.createBinaryData(ing, "application/pdf", "x.pdf");
-		ParseResult shipped = BankDocuments.read(file);
-		assertNotNull(shipped);
-		WrittenParser greedy = new WrittenParser("Copy:Kontoauszug", "pdf\nKontoauszug", "doc -> 1");
-		assertEquals(shipped.parserVersion(), BankDocuments.read(file, List.of(greedy)).parserVersion());
-		assertEquals("ING:Kontoauszug", BankDocuments.read(file, List.of(greedy)).documentType());
+		return BinaryDataFactory.createBinaryData(ing, "application/pdf", "x.pdf");
 	}
 
 	public void testSecondAnswer() {

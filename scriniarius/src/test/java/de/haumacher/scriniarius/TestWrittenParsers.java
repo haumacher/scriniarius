@@ -35,6 +35,7 @@ import com.top_logic.model.TLObject;
 
 import de.haumacher.scriniarius.bank.parser.ArtificialBank;
 import de.haumacher.scriniarius.bank.parser.ArtificialPdf;
+import de.haumacher.scriniarius.bank.parser.ParserScripts;
 import de.haumacher.scriniarius.filing.ParserService;
 import de.haumacher.scriniarius.filing.ReadingService;
 
@@ -445,6 +446,91 @@ public class TestWrittenParsers extends BasicTestCase {
 		set(root(), third, "active");
 		change(root(), "p -> $p.delete()", second);
 		assertEquals(1, parsers());
+	}
+
+	/**
+	 * An administrator can replace a parser of the application. What is booked and assigned stays when the documents are read with the
+	 * other one, and the one of the application is back once the released one is switched off.
+	 */
+	public void testInsteadOfShipped() throws Exception {
+		TLObject giro = (TLObject) change(_anna, """
+			area -> iban -> scriniariusAddAccount(new(`scriniarius:Dossier`)..set(`scriniarius:Dossier#area`, $area)..set(`scriniarius:Dossier#name`, "Giro"), "EUR", true, [], $iban)""",
+			_area, IBAN);
+		assertNotNull(giro);
+		TLObject house = (TLObject) change(_anna, """
+			area -> scriniariusAddAccount(new(`scriniarius:Dossier`)..set(`scriniarius:Dossier#area`, $area)..set(`scriniarius:Dossier#name`, "House"), "EUR", true, [], null)""", _area);
+		TLObject document = (TLObject) change(_anna, "area -> file -> scriniariusAddFile($area, null, $file.label(), $file, true)", _area,
+			BankSamples.statement("01.01.", "31.01.", "100.00", line("03.01.", "Example Shop", "Shoes", "-800.00")));
+		startReading();
+		awaitRead();
+		HistoryUtils.updateSessionRevision();
+		change(root(), "d -> $d.set(`scriniarius:Document#fileText`, \"Text\")", document);
+		assertEquals("booked", state(document));
+		assertEquals("ING:Kontoauszug", reader(document));
+		change(_anna, "p -> a -> scriniariusAssignPayment($p, $a)", payment("Example Shop"), house);
+		awaitRead();
+		HistoryUtils.updateSessionRevision();
+		TLObject wrong = (TLObject) change(_anna, "area -> file -> scriniariusAddFile($area, null, $file.label(), $file, true)", _area,
+			BankSamples.pdf("2233445566", "01.02.", "28.02.", "100.00", "95.00", line("03.02.", "Example Shop", "Hat", "-6.00")));
+		awaitRead();
+		HistoryUtils.updateSessionRevision();
+		assertTrue(state(wrong), state(wrong).startsWith("failed"));
+		assertEquals("ING:Kontoauszug", reader(wrong));
+		String books = books();
+
+		assertEquals("A parser reads the document already.", refusal(_anna, document));
+		assertTrue(failure(() -> write(_anna, document)).contains("REFUSED_READ"));
+		assertNull(refusal(root(), document));
+		_answers = List.of(ArtificialBank.answer("Extra-Konto:Auszug", "pdf\nExtra-Konto\nAlter Saldo\nNeuer Saldo", ParserScripts.INSTANCE.script("ING:Kontoauszug")));
+		write(root(), document);
+		assertNull("The document is no open item.", parserState(document));
+		awaitWritten(document);
+		TLObject parser = (TLObject) progress(root(), document).get("parser");
+		assertNotNull(text(root(), document), parser);
+		assertEquals("A draft is used for nothing.", "ING:Kontoauszug", reader(document));
+		Map<?, ?> alternative = map(eval(root(), "p -> scriniariusShippedAlternative($p)", parser));
+		assertEquals(Map.of("documentType", "ING:Kontoauszug", "passed", Boolean.TRUE), alternative);
+		assertNull("Only administrators see it.", eval(_anna, "p -> scriniariusShippedAlternative($p)", parser));
+
+		set(root(), parser, "active");
+		await("It is read with the released one, and with it what is not booked.",
+			() -> "Extra-Konto:Auszug".equals(reader(document)) && "Extra-Konto:Auszug".equals(reader(wrong)));
+		awaitRead();
+		HistoryUtils.updateSessionRevision();
+		assertEquals("booked", state(document));
+		assertEquals(books, books());
+		assertNull(progress(root(), document));
+
+		set(root(), parser, "off");
+		change(_anna, "d -> scriniariusReadAgain($d)", document);
+		await("It is read with the one of the application.", () -> "ING:Kontoauszug".equals(reader(document)));
+		awaitRead();
+		HistoryUtils.updateSessionRevision();
+		assertEquals(books, books());
+	}
+
+	/** The parser that has read the document. */
+	private static String reader(TLObject document) {
+		return (String) eval(root(), "d -> $d.get(`scriniarius:Document#bankDocument`).get(`scriniarius:BankDocument#documentType`)", document);
+	}
+
+	/** A request that waits is dropped once a parser reads the document, but not the one for a better parser. */
+	public void testRequestForReadDocument() throws Exception {
+		TLObject first = read(_anna, _area, march());
+		TLObject second = read(_anna, _area, april());
+		TLObject parser = written(first, ArtificialBank.answer());
+		stopParsers();
+		write(_anna, second);
+		set(root(), parser, "active");
+		await("Both are read.", () -> state(first).startsWith("noAccount") && state(second).startsWith("noAccount"));
+		awaitRead();
+		assertNull("Nobody needs it any more.", progress(root(), second));
+
+		assertEquals("The parser is written anew at the document it was written for.", "A parser reads the document already.", refusal(root(), second));
+		change(root(), "d -> scriniariusWriteParser($d, \"Better.\")", first);
+		change(_anna, "d -> scriniariusReadAgain($d)", first);
+		awaitRead();
+		assertEquals(Boolean.TRUE, progress(root(), first).get("running"));
 	}
 
 	/** An administrator who discards a draft leaves an item that says so. */
