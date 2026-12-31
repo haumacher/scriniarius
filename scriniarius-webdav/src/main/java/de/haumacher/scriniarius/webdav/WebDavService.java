@@ -8,6 +8,7 @@ import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
@@ -94,6 +95,8 @@ import de.haumacher.scriniarius.webdav.TemporaryFiles.Vacancy;
  * The names the scripts give are made fit for a file system: characters a file system refuses
  * are replaced, a file gets the extension of its content, and of several nodes of the same name in
  * a folder the oldest keeps the name and the others are counted: "Letter.pdf", "Letter (2).pdf".
+ * In a folder that keeps its files (see {@link Config#getRoots()}), the newest one has the name: what a
+ * file manager has just stored is what it finds there.
  * </p>
  *
  * <p>
@@ -220,7 +223,11 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		 * folder may have an <code>"id"</code>: it is found under that as well as under its name,
 		 * so that an address with the id keeps working where the name is in the language of the
 		 * user. With the entry <code>"hidden": true</code>, the folder is found under its address,
-		 * but not shown in the folder it is in. Without the expression, the top folder is empty.
+		 * but not shown in the folder it is in. With the entry <code>"keeps-files": true</code>, no file
+		 * in the folder ever gets new content: whatever is stored under a name that is there goes to
+		 * {@link #getCreateFile()} as another file, in whatever steps a program saves it. That is for a
+		 * folder files are put into to be taken from there, where the same name says nothing. Without the
+		 * expression, the top folder is empty.
 		 */
 		@Name(ROOTS)
 		Expr getRoots();
@@ -493,6 +500,11 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		/** Whether the node is a folder. */
 		public boolean isFolder() {
 			return _content == null;
+		}
+
+		/** Whether no file in the folder ever gets new content, see {@link Config#getRoots()}. */
+		boolean keepsFiles() {
+			return _model instanceof Map<?, ?> dictionary && Boolean.TRUE.equals(dictionary.get("keeps-files"));
 		}
 
 		/** The content of a file, <code>null</code> for a folder. */
@@ -933,7 +945,8 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		}
 
 		// Of several nodes of the same name the oldest keeps it, the others are counted: "(2)",
-		// "(3)". Names differing only in case are the same file to Windows and macOS.
+		// "(3)". Names differing only in case are the same file to Windows and macOS. Where files are
+		// kept, the newest has the name, and one more changes only the name of the newest before.
 		Map<String, List<Integer>> sameName = new HashMap<>();
 		for (int n = 0; n < models.size(); n++) {
 			String key = names.get(n).toLowerCase(Locale.ROOT);
@@ -944,6 +957,9 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		for (List<Integer> group : sameName.values()) {
 			group.sort(Comparator.comparing((Integer n) -> age(models.get(n.intValue())),
 				Comparator.nullsFirst(Comparator.naturalOrder())).thenComparing(Comparator.naturalOrder()));
+			if (folder.keepsFiles()) {
+				Collections.rotate(group, 1);
+			}
 			for (int position = 1; position < group.size(); position++) {
 				int n = group.get(position).intValue();
 				names.set(n, withSuffix(names.get(n), String.valueOf(position + 1), contents.get(n) != null));
@@ -1027,6 +1043,22 @@ public class WebDavService extends ConfiguredManagedClass<WebDavService.Config> 
 		Object created = addFile(folder, name, content, true, I18NConstants.TX_CREATE_FILE__NAME.fill(name));
 		Node result = node(folder, created, name, content);
 		stored(folder, name, result);
+		return result;
+	}
+
+	/**
+	 * Puts a file into a folder that {@link Node#keepsFiles() keeps its files}, beside the one that has or
+	 * had its name. That one stays, also if the program has put it aside.
+	 *
+	 * @return See {@link #createFile(Node, String, BinaryData)}.
+	 */
+	Node createBeside(Target target, BinaryData content) {
+		Node result = createFile(target.folder(), target.name(), content);
+		if (target.vacancy() != null) {
+			_files.forget(target.vacancy());
+		}
+		// The program goes on with the file it has stored.
+		_locks.transfer(target.lockKey(), result.getKey());
 		return result;
 	}
 

@@ -62,10 +62,17 @@ To change this, choose *File names* in the menu *More* above the dossiers. In th
 | `{kind}` | the [kind](doc:filing#what-happens-by-itself), such as "Invoice", in your language |
 
 What a document does not have is left out: without a date, the file is called `Electricity bill.pdf`. A new file has a
-date if [its name begins with one](doc:adding#a-date-in-the-file-name), otherwise once it has been read. If you save a file under a name that is in the folder already, it replaces the one that is there.
+date if [its name begins with one](doc:adding#a-date-in-the-file-name), otherwise once it has been read.
 
 *Example* shows the result at once. The pattern applies to you only; other users keep theirs. A file you get with *Download* at a
 [document](doc:documents) is named by it, too.
+
+If you save a file under a name that is in the folder already, it depends on the folder:
+
+- In a dossier, it replaces the one that is there. So you can open a file, change it and save it.
+- In *Inbox*, nothing is ever replaced. The new file becomes a document of its own, and the older one is now called
+  `Statement (2).pdf` there, for example. If the area already has exactly this file, nothing happens. So edit a file only once it is in a
+  dossier: in *Inbox*, there is one more document each time you save.
 
 ### Renaming
 
