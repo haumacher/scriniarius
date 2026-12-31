@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
@@ -127,11 +128,12 @@ public class WebDavServlet extends HttpServlet {
 	/** After what time a client may try again what is not served in the maintenance window. */
 	private static final int RETRY_SECONDS = 120;
 
+	/** The day has two digits, which {@link DateTimeFormatter#RFC_1123_DATE_TIME} does not write. */
 	private static final DateTimeFormatter HTTP_DATE =
-		DateTimeFormatter.RFC_1123_DATE_TIME.withZone(ZoneOffset.UTC).withLocale(Locale.ENGLISH);
+		DateTimeFormatter.ofPattern("EEE, dd MMM yyyy HH:mm:ss 'GMT'", Locale.ENGLISH).withZone(ZoneOffset.UTC);
 
 	/** When this class was loaded: the time of a folder that is no object. */
-	private static final Instant STARTED = Instant.now();
+	static final Instant STARTED = Instant.now();
 
 	/**
 	 * A request the servlet serves as an account.
@@ -185,8 +187,12 @@ public class WebDavServlet extends HttpServlet {
 	// ---------------------------------------------------------------------------------------------
 
 	private static void options(WebDavService service, HttpServletResponse resp) {
-		resp.setHeader("DAV", service.isWritable() ? "1, 2" : "1");
-		resp.setHeader("Allow", service.isWritable() ? ALLOW_WRITING : ALLOW);
+		answerOptions(resp, service.isWritable(), service.isWritable() ? ALLOW_WRITING : ALLOW);
+	}
+
+	static void answerOptions(HttpServletResponse resp, boolean writable, String allow) {
+		resp.setHeader("DAV", writable ? "1, 2" : "1");
+		resp.setHeader("Allow", allow);
 		// What the Windows client looks for before it treats the server as WebDAV.
 		resp.setHeader("MS-Author-Via", "DAV");
 		resp.setStatus(HttpServletResponse.SC_OK);
@@ -196,13 +202,8 @@ public class WebDavServlet extends HttpServlet {
 	private static void propfind(WebDavService service, HttpServletRequest req, HttpServletResponse resp)
 			throws IOException {
 		String depth = req.getHeader("Depth");
-		if (depth == null || "infinity".equalsIgnoreCase(depth)) {
-			// The whole tree in one answer is not given out.
-			resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
-			resp.setContentType("application/xml");
-			resp.setCharacterEncoding(StandardCharsets.UTF_8.name());
-			resp.getWriter().write("<?xml version=\"1.0\" encoding=\"utf-8\"?>"
-				+ "<D:error xmlns:D=\"DAV:\"><D:propfind-finite-depth/></D:error>");
+		if (isInfinite(depth)) {
+			refuseInfinite(resp);
 			return;
 		}
 		// The body, which names the properties asked for, is not read: all properties are sent.
@@ -215,7 +216,6 @@ public class WebDavServlet extends HttpServlet {
 
 		String base = req.getContextPath() + req.getServletPath();
 		StringBuilder out = new StringBuilder();
-		out.append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<D:multistatus xmlns:D=\"DAV:\">\n");
 		String href = href(base, path, node.isFolder());
 		appendResponse(service, out, href, node, path.isEmpty() ? req.getContextPath().replace("/", "") : node.getName());
 		if (node.isFolder() && !"0".equals(depth)) {
@@ -224,24 +224,38 @@ public class WebDavServlet extends HttpServlet {
 				appendResponse(service, out, childHref, child, child.getName());
 			}
 		}
-		out.append("</D:multistatus>\n");
+		answerMultiStatus(resp, out);
+	}
 
+	/** Whether a <code>PROPFIND</code> with this depth asks for the whole tree. */
+	static boolean isInfinite(String depth) {
+		return depth == null || "infinity".equalsIgnoreCase(depth);
+	}
+
+	/** The whole tree in one answer is not given out. */
+	static void refuseInfinite(HttpServletResponse resp) throws IOException {
+		resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
+		resp.setContentType("application/xml");
+		resp.setCharacterEncoding(StandardCharsets.UTF_8.name());
+		resp.getWriter().write("<?xml version=\"1.0\" encoding=\"utf-8\"?>"
+			+ "<D:error xmlns:D=\"DAV:\"><D:propfind-finite-depth/></D:error>");
+	}
+
+	/** Answers a <code>PROPFIND</code> with the given responses. */
+	static void answerMultiStatus(HttpServletResponse resp, StringBuilder responses) throws IOException {
 		resp.setStatus(SC_MULTI_STATUS);
 		resp.setContentType("application/xml");
 		resp.setCharacterEncoding(StandardCharsets.UTF_8.name());
-		resp.getWriter().write(out.toString());
+		resp.getWriter().write("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<D:multistatus xmlns:D=\"DAV:\">\n"
+			+ responses + "</D:multistatus>\n");
 	}
 
 	private static void appendResponse(WebDavService service, StringBuilder out, String href, Node node,
 			String displayName) {
 		Date modified = node.getModified();
-		Instant time = modified == null ? STARTED : modified.toInstant();
-		out.append(" <D:response>\n  <D:href>").append(xml(href)).append("</D:href>\n  <D:propstat>\n   <D:prop>\n");
-		out.append("    <D:displayname>").append(xml(displayName)).append("</D:displayname>\n");
-		out.append("    <D:getlastmodified>").append(HTTP_DATE.format(time)).append("</D:getlastmodified>\n");
-		out.append("    <D:creationdate>").append(DateTimeFormatter.ISO_INSTANT.format(time)).append("</D:creationdate>\n");
+		beginResponse(out, href, displayName, modified == null ? STARTED : modified.toInstant());
 		if (node.isFolder()) {
-			out.append("    <D:resourcetype><D:collection/></D:resourcetype>\n");
+			appendFolderType(out);
 		} else {
 			BinaryData content = node.getContent();
 			out.append("    <D:resourcetype/>\n");
@@ -258,6 +272,23 @@ public class WebDavServlet extends HttpServlet {
 			out.append("    <D:supportedlock><D:lockentry><D:lockscope><D:exclusive/></D:lockscope>"
 				+ "<D:locktype><D:write/></D:locktype></D:lockentry></D:supportedlock>\n");
 		}
+		endResponse(out);
+	}
+
+	/** Begins the properties of a file or folder with those both have. */
+	static void beginResponse(StringBuilder out, String href, String displayName, Instant time) {
+		out.append(" <D:response>\n  <D:href>").append(xml(href)).append("</D:href>\n  <D:propstat>\n   <D:prop>\n");
+		out.append("    <D:displayname>").append(xml(displayName)).append("</D:displayname>\n");
+		out.append("    <D:getlastmodified>").append(HTTP_DATE.format(time)).append("</D:getlastmodified>\n");
+		// Windows refuses a drive whose folder has a time with fractions of a second.
+		out.append("    <D:creationdate>").append(DateTimeFormatter.ISO_INSTANT.format(time.truncatedTo(ChronoUnit.SECONDS))).append("</D:creationdate>\n");
+	}
+
+	static void appendFolderType(StringBuilder out) {
+		out.append("    <D:resourcetype><D:collection/></D:resourcetype>\n");
+	}
+
+	static void endResponse(StringBuilder out) {
 		out.append("   </D:prop>\n   <D:status>HTTP/1.1 200 OK</D:status>\n  </D:propstat>\n </D:response>\n");
 	}
 

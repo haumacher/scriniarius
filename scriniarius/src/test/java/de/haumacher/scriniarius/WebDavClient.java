@@ -29,6 +29,7 @@ import junit.framework.Assert;
 
 import com.top_logic.basic.thread.ThreadContextManager;
 
+import de.haumacher.scriniarius.webdav.WebDavParentFilter;
 import de.haumacher.scriniarius.webdav.WebDavServlet;
 
 /**
@@ -38,6 +39,8 @@ final class WebDavClient {
 
 	/** The address of the top folder. */
 	static final String BASE = "/scriniarius/dav";
+
+	private final WebDavParentFilter _filter = new WebDavParentFilter();
 
 	private final WebDavServlet _servlet = new WebDavServlet();
 
@@ -73,7 +76,13 @@ final class WebDavClient {
 		Thread thread = new Thread(() -> {
 			try {
 				Assert.assertNull(ThreadContextManager.getInteraction());
-				_servlet.service((jakarta.servlet.ServletRequest) request, response);
+				_filter.doFilter(request, response, (passedRequest, passedResponse) -> {
+					if (uri.startsWith(BASE)) {
+						_servlet.service(passedRequest, passedResponse);
+					} else {
+						answer._application = true;
+					}
+				});
 			} catch (Throwable ex) {
 				failure[0] = ex;
 			}
@@ -89,7 +98,7 @@ final class WebDavClient {
 	private static HttpServletRequest request(String method, String uri, Map<String, String> headers, long length,
 			InputStream body) {
 		Map<String, Object> attributes = new HashMap<>();
-		String path = URLDecoder.decode(uri.substring(BASE.length()), StandardCharsets.UTF_8);
+		String path = uri.startsWith(BASE) ? URLDecoder.decode(uri.substring(BASE.length()), StandardCharsets.UTF_8) : "";
 		return stub(HttpServletRequest.class, (proxy, called, args) -> switch (called.getName()) {
 			case "getMethod" -> method;
 			case "getRequestURI" -> uri;
@@ -149,6 +158,9 @@ final class WebDavClient {
 
 		/** Whether the container was asked for its error page, which logs an error for a 404. */
 		boolean _errorPage;
+
+		/** Whether the request was left to the application, since it is not for the file access. */
+		boolean _application;
 
 		long _contentLength = -1;
 
