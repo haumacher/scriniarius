@@ -64,7 +64,7 @@ final class PaymentContracts {
 
 	/** The contracts a payment may have to be split over. */
 	private static Collection<TLObject> several(PaymentMarks.Match match) {
-		return match.contracts().size() > 1 ? match.contracts() : List.of();
+		return match.contracts().size() > 1 ? match.contracts().keySet() : List.of();
 	}
 
 	private static LocalDate earlier(LocalDate a, LocalDate b) {
@@ -83,8 +83,8 @@ final class PaymentContracts {
 			return new Decision<>(false, List.of());
 		}
 		announce(payment, match);
-		load(match.contracts());
-		return ContractMatching.decide(day, cents, match.contracts().stream()
+		load(several(match));
+		return ContractMatching.decide(day, cents, several(match).stream()
 			.sorted(Comparator.comparing(dossier -> String.valueOf(dossier.tValueByName("name"))))
 			.map(dossier -> new Contract<>(dossier, ExpectedPayments.expected(plan(dossier), booked(dossier, payment), day)))
 			.toList());

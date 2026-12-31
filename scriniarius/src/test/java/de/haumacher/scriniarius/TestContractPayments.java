@@ -206,6 +206,19 @@ public class TestContractPayments extends BasicTestCase {
 		assertOpen("contractDiffers 104.00 EUR instead of 100.00 EUR");
 	}
 
+	/** A contract is filed below another one: a debit that names both is split all the same. */
+	public void testContractBelowContract() {
+		contract("Home", "WG 204", "100", "10.01.2031", "monthly");
+		contract("Teeth", "ZZ 333", "60", "10.01.2031", "monthly");
+		change(_anna, "d -> p -> $d.set(`scriniarius:Dossier#parent`, $p)", dossier("Teeth"), dossier("Home"));
+		january(insurance("10.01.", BOTH, "160"));
+		february(insurance("10.02.", "Vertrag WG 204", "100"));
+		assertPayments("""
+			10.01. 160: Home 100, Teeth 60 (Musterschutz Versicherung AG, WG 204, ZZ 333)
+			10.02. 100: Home 100 (Musterschutz Versicherung AG, WG 204)""");
+		assertOpen("");
+	}
+
 	/** Two contracts with the same amount: only the number tells them apart. */
 	public void testSameAmount() {
 		contract("First", "K 1", "50", "10.01.2031", "monthly");

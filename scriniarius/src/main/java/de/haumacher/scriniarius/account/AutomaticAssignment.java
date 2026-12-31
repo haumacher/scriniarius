@@ -208,7 +208,7 @@ final class AutomaticAssignment {
 		booked.forEach((payment, dossier) -> decisions.put(payment, _contracts.decide(payment, match(payment), Cents.sum(Payments.assigned(payment)))));
 		decisions.forEach((payment, decision) -> {
 			TLObject dossier = booked.get(payment);
-			boolean isOfOther = match(payment).contracts().size() == 1 && !match(payment).contracts().contains(dossier);
+			boolean isOfOther = match(payment).contracts().size() == 1 && !match(payment).contracts().containsKey(dossier);
 			if (isOfOther || decision.isQuestion() || decision.fits() && !parts(decision).keySet().equals(Set.of(dossier))) {
 				release(payment);
 			}
@@ -276,7 +276,7 @@ final class AutomaticAssignment {
 				return;
 			}
 			parts = Map.of(dossier, Long.valueOf(Payments.open(payment)));
-			because = match.dossiers().get(dossier);
+			because = match.reason(dossier);
 		}
 		if (!book(payment, parts, because, false, _commit)) {
 			return;
@@ -311,7 +311,7 @@ final class AutomaticAssignment {
 
 	/** What a reader is told as the reason, the name of a common partner only once. */
 	private static String reason(PaymentMarks.Match match, Collection<TLObject> dossiers) {
-		return dossiers.stream().flatMap(dossier -> Stream.of(match.dossiers().get(dossier).split(", "))).distinct().collect(Collectors.joining(", "));
+		return dossiers.stream().flatMap(dossier -> Stream.of(match.reason(dossier).split(", "))).distinct().collect(Collectors.joining(", "));
 	}
 
 	/**
