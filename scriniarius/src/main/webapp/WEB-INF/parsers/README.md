@@ -157,15 +157,14 @@ name of the bank by older rules, is told apart from what the change has caused, 
 
 **Of the parsers connected by `Parser#replaces`, one is in use** (`Parsers.chain`, in both directions): each release switches the others off, also that of a former parser, which undoes
 a correction. What was confirmed for them counts for the released one (`Parsers.takeOver`); a column the former parser has compared is still compared if this one reads it for an entry.
-Before anything else is read, `ReadingService` reads the documents of the others by both (`ParserReplacement`), and books again those whose form is another one, on another account
-or portfolio if they state that now. A line keeps its payment if there is no doubt which one it was (`BankImport.keys`). A document stays as booked if the new parser does
-not read it, if it has texts nobody has confirmed, or if something a person has added to a payment or decided about it would be lost (`BankRecords.isOfPerson`); why is stored at it
-(`BankDocument#kept`). The page of the parser lists before the release what changes (`scriniariusParserReplacement`). A parser cannot be deleted while documents are booked as it has read them and another one of the chain is there: that one is released first.
-
-Documents that state the same bookings are decided together, also over further ones (`ParserReplacement.read`, up to 100): if some followed and others stayed, a line would be booked as
-before and with its new values. So they also stay if a document of another parser states a line as before. What the new parser reads otherwise in a document that stays is stored at it
-(`BankDocument#keptLines`): a further document that states one of these lines waits with the reason (`ParserReplacement.waitsBecause`), and is read again once that one follows or is deleted.
-All that stay are tried again after another release, one of them with those connected with it when it is read again, and those that only wait for a confirmation after it, when no upload waits.
+Before anything else is read, `ReadingService` reads each document of the others once by both (`ParserReplacement`), for itself. It follows by itself only if that changes
+nothing but texts and days (`BankImport.isSame`): each line and settlement has exactly one counterpart with the same account, security, amounts and units (`BankImport.keys`), and every other number of the
+form is the same, too. Then the payments are updated where they are (`BankImport.follow`), and none is made or deleted. What a person has changed stays, and so does a payment another
+document states otherwise. Every other document stays as booked and is an open item, `readDifferently`. A person decides: `scriniariusBookAgain` takes back what the document alone has stated and is read
+otherwise, and books what is read now; `scriniariusBookAgainQuestion` names before what of a person is lost, and which lines are booked twice until another document is booked again, too.
+`scriniariusLeaveAsBooked` keeps it until the next release. One the new parser does not read completely, or that has texts nobody has confirmed, only says so. Why a document stays
+is stored at it (`BankDocument#kept`, a `KeptState`). Read again or confirmed later, it goes by the same rule. So no document waits for another one, and nothing of a person goes without being asked about.
+The page of the parser lists before the release what changes (`scriniariusParserReplacement`). A parser cannot be deleted while documents are booked as it has read them and another one of the chain is there.
 
 A draft passes if the form is complete and its checks (`FormChecks`, the ones a person's entries have to pass, too) find
 nothing, and if `ScriptReview` finds no fixed position, no value of the document and a signature that names the bank. The name of a person the archive knows counts as a value, unless it is part of the name of the

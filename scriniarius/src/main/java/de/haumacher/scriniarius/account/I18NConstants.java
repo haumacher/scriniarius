@@ -112,12 +112,6 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey1 NOT_BOOKED_NO_ACCOUNT__IBAN;
 
 	/**
-	 * @en "{0}" has some of its lines, too, but with other values, and stays as its former parser has read it. They would be booked twice. As soon as that document follows or is deleted, this one is booked.
-	 * @de „{0}“ enthält einige seiner Zeilen auch, aber mit anderen Werten, und bleibt so, wie der bisherige Parser es gelesen hat. Sie würden doppelt gebucht. Sobald jenes Dokument folgt oder gelöscht ist, wird dieses gebucht.
-	 */
-	public static ResKey1 NOT_BOOKED_KEPT__DOCUMENT;
-
-	/**
 	 * @en The document does not name its account. It is booked when it is in one dossier with an account.
 	 * @de Das Dokument nennt sein Konto nicht. Es wird gebucht, sobald es in genau einer Akte mit Konto liegt.
 	 */
@@ -298,6 +292,12 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey OPEN_FAILED_DOCUMENT;
 
 	/**
+	 * @en Read differently
+	 * @de Anders gelesen
+	 */
+	public static ResKey OPEN_READ_DIFFERENTLY;
+
+	/**
 	 * @en No parser
 	 * @de Kein Parser
 	 */
@@ -430,28 +430,28 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey1 REPLACES_READ__DOCUMENTS;
 
 	/**
-	 * @en {0} documents were read with the former parser, and {1,choice,1#one|1<{1}} of them {1,choice,1#was|1<were} compared: the newest, and those that state the same bookings.
-	 * @de Mit dem bisherigen Parser wurden {0} Dokumente gelesen, und {1,choice,1#eines|1<{1}} davon {1,choice,1#wurde|1<wurden} verglichen: die neuesten und die, in denen dieselben Buchungen stehen.
+	 * @en {0} documents were read with the former parser, and the newest {1,choice,1#one was|1<{1} were} compared.
+	 * @de Mit dem bisherigen Parser wurden {0} Dokumente gelesen, und {1,choice,1#das neueste wurde|1<die neuesten {1} wurden} verglichen.
 	 */
 	public static ResKey2 REPLACES_READ__DOCUMENTS_COMPARED;
 
 	/**
-	 * @en {0,choice,0#None of them gets other values.|1#One of them gets other values, and what was booked follows after the release, except for what somebody has changed.|1<{0} of them get other values, and what was booked follows after the release, except for what somebody has changed.}
-	 * @de {0,choice,0#Keines davon bekommt andere Werte.|1#Eines davon bekommt andere Werte, und was gebucht ist, folgt nach der Freigabe, außer was jemand geändert hat.|1<{0} davon bekommen andere Werte, und was gebucht ist, folgt nach der Freigabe, außer was jemand geändert hat.}
+	 * @en {0,choice,0#None of them changes by itself.|1#One of them changes by itself after the release, since only texts and days are read differently.|1<{0} of them change by themselves after the release, since only texts and days are read differently.}
+	 * @de {0,choice,0#Keines davon ändert sich von selbst.|1#Eines davon ändert sich nach der Freigabe von selbst, weil nur Texte und Tage anders gelesen werden.|1<{0} davon ändern sich nach der Freigabe von selbst, weil nur Texte und Tage anders gelesen werden.}
 	 */
 	public static ResKey1 REPLACES_CHANGED__DOCUMENTS;
 
 	/**
-	 * @en {0,choice,1#One stays|1<{0} stay} as booked; why is said below.
-	 * @de {0,choice,1#Eines bleibt|1<{0} bleiben} wie gebucht; warum, steht unten.
+	 * @en {0,choice,1#One has|1<{0} have} other amounts, accounts, units or lines: {0,choice,1#it stays|1<they stay} as booked and {0,choice,1#becomes an open item|1<become open items}, where somebody decides.
+	 * @de {0,choice,1#Eines hat|1<{0} haben} andere Beträge, Konten, Stückzahlen oder Zeilen: {0,choice,1#Es bleibt|1<Sie bleiben} wie gebucht und {0,choice,1#wird ein offener Punkt|1<werden offene Punkte}, über {0,choice,1#den|1<die} jemand entscheidet.
 	 */
-	public static ResKey1 REPLACES_KEPT__DOCUMENTS;
+	public static ResKey1 REPLACES_ASKED__DOCUMENTS;
 
 	/**
-	 * @en {0,choice,1#One of these is|1<{0} of these are} not read completely any more.
-	 * @de {0,choice,1#Eines davon wird|1<{0} davon werden} nicht mehr vollständig gelesen.
+	 * @en {0,choice,1#One stays|1<{0} stay} as booked, since the parser does not read {0,choice,1#it|1<them} completely or nobody has confirmed {0,choice,1#it|1<them}.
+	 * @de {0,choice,1#Eines bleibt|1<{0} bleiben} wie gebucht, weil der Parser {0,choice,1#es|1<sie} nicht vollständig liest oder niemand {0,choice,1#es|1<sie} bestätigt hat.
 	 */
-	public static ResKey1 REPLACES_UNREAD__DOCUMENTS;
+	public static ResKey1 REPLACES_KEPT__DOCUMENTS;
 
 	/**
 	 * @en {0,choice,1#One of these documents is|1<{0} of these documents are} not listed, since you have no access to {0,choice,1#it|1<them}.
@@ -460,22 +460,22 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey1 REPLACES_HIDDEN__DOCUMENTS;
 
 	/**
-	 * @en {0,choice,1#One older document was|1<{0} older documents were} not compared, so that nothing is said about {0,choice,1#it|1<them} here. There, too, what was booked follows, or the document says why not.
-	 * @de {0,choice,1#Ein älteres Dokument wurde|1<{0} ältere Dokumente wurden} nicht verglichen, sodass hier nichts darüber steht. Auch dort folgt, was gebucht ist, oder das Dokument sagt, warum nicht.
+	 * @en {0,choice,1#One older document was|1<{0} older documents were} not compared, so that nothing is said about {0,choice,1#it|1<them} here. After the release, the same holds there.
+	 * @de {0,choice,1#Ein älteres Dokument wurde|1<{0} ältere Dokumente wurden} nicht verglichen, sodass hier nichts darüber steht. Nach der Freigabe gilt dort dasselbe.
 	 */
 	public static ResKey1 REPLACES_NOT_COMPARED__DOCUMENTS;
 
 	/**
-	 * @en What was booked follows
-	 * @de Was gebucht ist, folgt
+	 * @en Changes by itself
+	 * @de Ändert sich von selbst
 	 */
 	public static ResKey CHANGE_FOLLOWS;
 
 	/**
-	 * @en What was booked follows, unless a document with the same bookings keeps it from that, which was not compared
-	 * @de Was gebucht ist, folgt, außer ein Dokument mit denselben Buchungen, das nicht verglichen wurde, spricht dagegen
+	 * @en Asks before it is booked again
+	 * @de Fragt, bevor neu gebucht wird
 	 */
-	public static ResKey CHANGE_FOLLOWS_UNLESS;
+	public static ResKey CHANGE_ASKS;
 
 	/**
 	 * @en {0} (settlement {1})
@@ -496,64 +496,76 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey CHANGE_RECEIVED;
 
 	/**
-	 * @en The new parser does not read it completely.
-	 * @de Der neue Parser liest es nicht vollständig.
+	 * @en The document is booked again as the parser in use reads it. What only this document has brought and is read differently now is taken back.
+	 * @de Das Dokument wird neu gebucht, wie der Parser es jetzt liest. Was nur dieses Dokument gebracht hat und jetzt anders gelesen wird, wird zurückgenommen.
 	 */
-	public static ResKey KEPT_NOT_READ;
+	public static ResKey BOOK_AGAIN;
 
 	/**
-	 * @en It is of a kind or has texts that no confirmed document of the new parser has. Choose Read again, so that an administrator can confirm it.
-	 * @de Es ist von einer Art oder enthält Texte, die kein bestätigtes Dokument des neuen Parsers hat. Wählen Sie „Erneut lesen“, damit ein Administrator es bestätigen kann.
+	 * @en These payments are lost, with all that somebody has added or changed:
+	 * @de Diese Zahlungen gehen verloren, mit allem, was jemand ergänzt oder geändert hat:
 	 */
-	public static ResKey KEPT_UNCONFIRMED;
+	public static ResKey BOOK_AGAIN_LOSES;
 
 	/**
-	 * @en It was booked by a former version, which has not stored what it says.
-	 * @de Es wurde von einer früheren Version gebucht, die nicht gespeichert hat, was darin steht.
+	 * @en These documents state some of the same lines. What they say stays, so a line may be booked twice until they are booked again, too:
+	 * @de In diesen Dokumenten stehen zum Teil dieselben Zeilen. Was sie angeben, bleibt. Eine Zeile kann deshalb doppelt gebucht sein, bis auch sie neu gebucht sind:
 	 */
-	public static ResKey KEPT_FORMER_VERSION;
+	public static ResKey BOOK_AGAIN_TWICE;
 
 	/**
-	 * @en Otherwise something would be lost that somebody has added or decided about one of its payments.
-	 * @de Sonst ginge verloren, was jemand zu einer seiner Zahlungen ergänzt oder entschieden hat.
+	 * @en {0}, {1}, {2} € ({3})
+	 * @de {0}, {1}, {2} € ({3})
 	 */
-	public static ResKey KEPT_ADDED;
+	public static ResKey4 PAYMENT_WITH__DAY_TEXT_AMOUNT_ADDED;
 
 	/**
-	 * @en The new parser finds another account or portfolio in it. If it was booked there, something would be lost that somebody has added or decided about one of its payments.
-	 * @de Der neue Parser findet darin ein anderes Konto oder Depot. Würde es dort gebucht, ginge verloren, was jemand zu einer seiner Zahlungen ergänzt oder entschieden hat.
+	 * @en and {0} more
+	 * @de und {0} weitere
 	 */
-	public static ResKey KEPT_MOVED;
+	public static ResKey1 AND_MORE__NUMBER;
 
 	/**
-	 * @en "{0}" states some of the same bookings and still has them as before. They would be booked twice.
-	 * @de In „{0}“ stehen zum Teil dieselben Buchungen, und dort bleiben sie, wie sie sind. Sie würden doppelt gebucht.
+	 * @en notes
+	 * @de Notizen
 	 */
-	public static ResKey1 KEPT_STATED__DOCUMENT;
+	public static ResKey ADDED_NOTES;
 
 	/**
-	 * @en "{0}" stays as it is booked, and states some of the same bookings, directly or through further documents. Otherwise they might be booked twice.
-	 * @de „{0}“ bleibt, wie es gebucht ist, und darin stehen zum Teil dieselben Buchungen, direkt oder über weitere Dokumente. Sonst würden sie vielleicht doppelt gebucht.
+	 * @en dossiers
+	 * @de Akten
 	 */
-	public static ResKey1 KEPT_WITH__DOCUMENT;
+	public static ResKey ADDED_DOSSIERS;
 
 	/**
-	 * @en More than {0} documents are connected because they state the same bookings. That is too many to have all of them follow at once.
-	 * @de Mehr als {0} Dokumente hängen zusammen, weil in ihnen dieselben Buchungen stehen. Das sind zu viele, um alle auf einmal folgen zu lassen.
+	 * @en invoice
+	 * @de Rechnung
 	 */
-	public static ResKey1 KEPT_TOO_MANY__DOCUMENTS;
+	public static ResKey ADDED_INVOICE;
 
 	/**
-	 * @en If a further document has the same lines, this cannot be told, and they may be booked twice. Look at the payments then.
-	 * @de Enthält ein weiteres Dokument dieselben Zeilen, lässt sich das nicht erkennen, und sie werden vielleicht doppelt gebucht. Sehen Sie dann die Zahlungen durch.
+	 * @en assignment
+	 * @de Zuordnung
 	 */
-	public static ResKey KEPT_NOT_COMPARED;
+	public static ResKey ADDED_ACCOUNT;
 
 	/**
-	 * @en It could not be booked again. That is tried once more after the next start of the application.
-	 * @de Es ließ sich nicht neu buchen. Nach dem nächsten Start der Anwendung wird das noch einmal versucht.
+	 * @en changed day, payee or purpose
+	 * @de geänderter Tag, Empfänger oder Zweck
 	 */
-	public static ResKey KEPT_FAILED;
+	public static ResKey ADDED_TEXTS;
+
+	/**
+	 * @en decision
+	 * @de Entscheidung
+	 */
+	public static ResKey ADDED_DECISION;
+
+	/**
+	 * @en No parser in use reads the document completely now, so that it cannot be booked again. Leave it as it is, or have it read again to see what is missing.
+	 * @de Kein Parser liest das Dokument zurzeit vollständig, sodass es sich nicht neu buchen lässt. Lassen Sie es, wie es ist, oder lassen Sie es erneut lesen, um zu sehen, was fehlt.
+	 */
+	public static ResKey ERROR_NOT_BOOKED_AGAIN;
 
 	/**
 	 * @en Documents that "{0}" has read still have to follow the parser that is used instead. That happens in the background. Delete the parser when it is done.
@@ -562,8 +574,8 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey1 ERROR_PARSER_FOLLOWED__TYPE;
 
 	/**
-	 * @en Some documents stay as "{0}" has read them; each says why. Without this parser, they could never follow another one. Change what keeps them from it and have them read again, or delete them. Delete the parser when none is left.
-	 * @de Einige Dokumente bleiben so, wie „{0}“ sie gelesen hat; warum, steht bei jedem. Ohne diesen Parser könnten sie nie mehr einem anderen folgen. Ändern Sie, was sie daran hindert, und lassen Sie sie erneut lesen, oder löschen Sie sie. Löschen Sie den Parser, wenn keines mehr übrig ist.
+	 * @en Some documents are still booked as "{0}" has read them; each says why. Book them again under "Open items", have them read again, or delete them. Delete the parser when none is left.
+	 * @de Einige Dokumente sind noch so gebucht, wie „{0}“ sie gelesen hat; warum, steht bei jedem. Buchen Sie sie unter „Offene Punkte“ neu, lassen Sie sie erneut lesen, oder löschen Sie sie. Löschen Sie den Parser, wenn keines mehr übrig ist.
 	 */
 	public static ResKey1 ERROR_PARSER_KEPT__TYPE;
 

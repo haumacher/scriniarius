@@ -113,13 +113,13 @@ public class TestLineMatching extends TestCase {
 		BankLine rent = line("03-01", "Example Housing", 500, 1);
 		BankLine shop = line("03-02", "Example Shop", 20, 2);
 		BankLine named = line("03-01", "Housing", 500, 1);
-		assertEquals("The only one of this day.", Map.of(rent.key(), named.key()), BankImport.keys(List.of(rent, shop), List.of(named, shop)));
+		assertEquals("The only one of this day.", Map.of(rent.key(), named.key(), shop.key(), shop.key()), BankImport.keys(List.of(rent, shop), List.of(named, shop)));
 		BankLine april = line("04-01", "Example Housing", 500, 2);
 		BankLine aprilNamed = line("04-01", "Housing", 500, 2);
 		assertEquals(Map.of(rent.key(), named.key(), april.key(), aprilNamed.key()), BankImport.keys(List.of(rent, april), List.of(named, aprilNamed)));
 		BankLine may = line("05-01", "Somebody else", 500, 2);
 		assertEquals("One is gone, and another one of the same amount was found.", Map.of(rent.key(), named.key()), BankImport.keys(List.of(rent, april), List.of(named, may)));
-		assertEquals("Nothing is common.", Map.of(), BankImport.keys(List.of(rent, shop), List.of(may, shop, line("05-02", "Example Works", 7, 3))));
+		assertEquals("Nothing is common.", Map.of(shop.key(), shop.key()), BankImport.keys(List.of(rent, shop), List.of(may, shop, line("05-02", "Example Works", 7, 3))));
 		// All days were wrong. The amounts tell which line is which, unless they are the same read from both ends.
 		BankLine first = line("06-01", "Example Housing", 500, 1);
 		BankLine second = line("06-02", "Example Shop", 20, 2);

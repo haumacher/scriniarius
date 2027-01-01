@@ -4,7 +4,7 @@
 	Open items: what a person has to decide, on one page for each area (open-items.view.xml).
 
 	An open item is not stored. It is the object whose state makes it open: a payment that is not assigned completely, a line
-	of a statement that may be booked already, a statement that is not booked, a document no parser can read, a contract that was paid with
+	of a statement that may be booked already, a statement that is not booked, a document a corrected parser reads otherwise than it is booked, a document no parser can read, a contract that was paid with
 	another amount than it expects or that a letter says something new about, a letter about a contract that is not entered, a
 	bill that deducts other advance payments than were paid. It goes when that state changes, on whatever page or by whatever tool. The kinds are listed in one place, with the query that finds
 	them and what the list shows of them: de.haumacher.scriniarius.account.OpenItemKind. scriniariusOpenItems and
@@ -73,6 +73,61 @@
     throw(#('It is not asked whether the document needs a parser.'@en, 'Ob das Dokument einen Parser braucht, ist nicht gefragt.'@de)));
   scriniariusWithdrawParser($document);
   $document.set(`scriniarius:Document#parserState`, `scriniarius:ParserState#declined`);
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusBookAgain">
+						<label>
+							<en>Book a document again</en>
+							<de>Dokument neu buchen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Settles the open item of a document that the parser in use reads otherwise than it is booked (<code>"readDifferently"</code> of <code>scriniariusOpenItems</code>): it is booked as that one reads it. What only this document has brought and is read differently is taken back, also if somebody has added something to it. <code>scriniariusBookAgainQuestion</code> says what is lost: show it to the user and ask before.</p>]]></en>
+							<de><![CDATA[<p>Erledigt den offenen Punkt eines Dokuments, das der jetzt verwendete Parser anders liest, als es gebucht ist (<code>"readDifferently"</code> von <code>scriniariusOpenItems</code>): Es wird so gebucht, wie dieser es liest. Was nur dieses Dokument gebracht hat und anders gelesen wird, wird zurückgenommen, auch wenn jemand etwas dazu ergänzt hat. <code>scriniariusBookAgainQuestion</code> sagt, was verloren geht: Zeigen Sie das dem Benutzer und fragen Sie vorher.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  reading = scriniariusBookAsRead($document);
+  scriniariusFollowReading($document, $reading['before'], $reading['now']);
+}]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusLeaveAsBooked">
+						<label>
+							<en>Leave a document as it is booked</en>
+							<de>Dokument lassen, wie es gebucht ist</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Settles the open item of a document that the parser in use reads otherwise than it is booked (<code>"readDifferently"</code> of <code>scriniariusOpenItems</code>): nothing is changed. It is asked again when another parser is released for it or when somebody has the document read again.</p>]]></en>
+							<de><![CDATA[<p>Erledigt den offenen Punkt eines Dokuments, das der jetzt verwendete Parser anders liest, als es gebucht ist (<code>"readDifferently"</code> von <code>scriniariusOpenItems</code>): Nichts ändert sich. Gefragt wird erneut, wenn ein anderer Parser dafür freigegeben wird oder jemand das Dokument erneut lesen lässt.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[{
+  if(!canWrite($document), throw(#('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de)));
+  part = $document.get(`scriniarius:Document#bankDocument`);
+  if($part == null || $part.get(`scriniarius:BankDocument#kept`) != `scriniarius:KeptState#differs`,
+    throw(#('It is not asked whether the document is booked again.'@en, 'Ob das Dokument neu gebucht wird, ist nicht gefragt.'@de)));
+  $part.set(`scriniarius:BankDocument#kept`, `scriniarius:KeptState#left`);
 }]]></implementation>
 					</configured-script>
 

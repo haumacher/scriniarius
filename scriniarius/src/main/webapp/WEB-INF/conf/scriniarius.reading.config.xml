@@ -40,9 +40,9 @@
 
 	What a document of a bank says is stored as its form (Document#bankDocument). One that a former version has booked without
 	storing it is read once more for that, when nothing is waiting, and nothing is booked anew (BankImport.complete). That needs
-	no language model. Neither does it when another parser has replaced the one that has read a document: where it reads something
-	else, this is booked instead (ParserReplacement), before any other document is read, in one transaction for all that state the same bookings. Those that stay as
-	they are because something has to be confirmed are tried again after that, when nothing is waiting. "follow" changes what the document itself shows of it, unless a person has.
+	no language model. Neither does it when another parser has replaced the one that has read a document: each is read once more, before any other document, and follows if
+	that changes nothing but texts and days. Otherwise it stays as it is booked, and somebody decides (ParserReplacement). "follow" changes what the document itself shows of it, unless
+	a person has.
 -->
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"
@@ -96,18 +96,7 @@
   aiChat(["Answer with OK."], maxTokens: scriniariusMaxOutputTokens());
   null;
 }, message -> toString($message))]]></check>
-				<follow><![CDATA[document -> before -> now -> if($before != null, {
-  former = scriniariusBankDescription($before);
-  current = scriniariusBankDescription($now);
-  date = $document.get(`scriniarius:Document#documentDate`);
-  if($current["date"] != null && $date != null && dateFormat("yyyy-MM-dd").format($date) == $former["date"],
-    $document.set(`scriniarius:Document#documentDate`, dateFormat("yyyy-MM-dd").parse($current["date"])));
-  period = description -> scriniariusPeriod($description["from"], $description["until"]);
-  if($document.get(`scriniarius:Document#period`) == $period($former), $document.set(`scriniarius:Document#period`, $period($current)));
-  numbers = description -> $description["numbers"].map(entry -> $entry["number"]).toList();
-  if($document.get(`scriniarius:Document#numbers`).map(entry -> $entry.get(`scriniarius:DocumentNumber#number`)).toList() == $numbers($former) && $numbers($former) != $numbers($current),
-    scriniariusStoreNumbers($document, $current["numbers"]));
-})]]></follow>
+				<follow><![CDATA[document -> before -> now -> scriniariusFollowReading($document, $before, $now)]]></follow>
 				<read-numbers><![CDATA[document -> scriniariusKnownNumbers($document)]]></read-numbers>
 				<store-numbers><![CDATA[document -> read -> if($document.get(`scriniarius:Document#numbersRead`) != true, {
   /* What a person has entered meanwhile stays in front. */

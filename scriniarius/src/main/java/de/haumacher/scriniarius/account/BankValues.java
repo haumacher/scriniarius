@@ -106,6 +106,68 @@ final class BankValues {
 		}
 	}
 
+	/**
+	 * Has a posting and its payment follow what a document says otherwise since another parser reads it. What a person has changed stays. If another document states the posting, too,
+	 * and says something else, both stay.
+	 *
+	 * @param source
+	 *        The line of the document.
+	 * @param documents
+	 *        What the documents looked at so far say.
+	 * @return Whether the posting follows.
+	 */
+	static boolean follow(TLObject source, BankLine before, BankLine now, Map<TLObject, Map<String, BankLine>> documents) {
+		TLObject posting = source.tContainer();
+		if (posting == null || Payments.isPayment(posting)) {
+			return false;
+		}
+		Map<String, Object> former = values(before);
+		Map<String, Object> stated = values(now);
+		List<String> changed = ATTRIBUTES.stream().filter(name -> !Objects.equals(former.get(name), stated.get(name))).toList();
+		for (TLObject other : BankRecords.sources(posting)) {
+			if (other != source) {
+				BankLine line = documents.computeIfAbsent(BankRecords.document(other), BankValues::statements).get(BankRecords.key(other));
+				Map<String, Object> values = line == null ? null : values(line);
+				if (values == null || changed.stream().anyMatch(name -> isOther(values.get(name), stated.get(name)))) {
+					return false;
+				}
+			}
+		}
+		Taken taken = taken(posting);
+		changed.forEach(name -> correct(posting, name, former.get(name), stated.get(name)));
+		TLObject payment = posting.tContainer();
+		if (!Payments.isAssigned(posting) && payment != null && BankRecords.isFromDocument(payment)) {
+			Taken current = taken(posting);
+			correct(payment, Payments.DATE, taken.date() == null ? Days.stored(before.day()) : taken.date(), current.date() == null ? Days.stored(now.day()) : current.date());
+			correct(payment, BankRecords.PAYEE, taken.payee(), current.payee());
+			correct(payment, BankRecords.PURPOSE, taken.purpose(), current.purpose());
+		}
+		return true;
+	}
+
+	/** Changes the value if it is the one that was read before. */
+	static void correct(TLObject object, String attribute, Object before, Object now) {
+		if (Objects.equals(before, object.tValueByName(attribute))) {
+			BankRecords.update(object, attribute, now);
+		}
+	}
+
+	private static Map<String, Object> values(BankLine line) {
+		Map<String, Object> result = new HashMap<>();
+		merge(result, line, true);
+		return result;
+	}
+
+	/** Whether another document says something else than what is read now. That it cuts a text is none. */
+	private static boolean isOther(Object value, Object stated) {
+		return value != null && !value.equals(stated) && !(value instanceof String text && stated instanceof String other && BookingTexts.moreComplete(text, other) != null);
+	}
+
+	private static Map<String, BankLine> statements(TLObject document) {
+		TLObject part = BankRecords.part(document);
+		return part != null && BankForms.type(part).isOfSecurities() ? SecurityImport.lines(BankForms.read(part)) : lines(document);
+	}
+
 	private static Map<String, BankLine> lines(TLObject document) {
 		TLObject part = BankRecords.part(document);
 		ParseResult stated = part == null ? null : BankForms.isFilled(part) ? BankForms.read(part).result() : BankImport.read(document);

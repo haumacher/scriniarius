@@ -160,9 +160,9 @@ account in another currency. Statements of an account whose balances prove the l
 
 If such a parser reads a value wrongly, tell the assistant Albert: "The day of payment is wrong, correct it." Albert changes this one entry,
 tries it with the document and with others of the parser, and leaves the result for the release. Then the documents of the former parser are
-read again, and what is booked follows, except for what somebody has changed or added by hand. Documents that state the same bookings
-follow all together or not at all, so that nothing is booked twice, and each that stays says why. The page of the parser lists before the
-release what changes. Releasing the former parser again undoes the correction.
+read again. Texts and days change by themselves, and what somebody has added to the payments or changed about them stays. Where an amount,
+an account, a number of units or the number of lines is another one, the document stays as it is booked and is an open item: *Book again*
+says what would be lost, *Leave as it is* keeps it. The page of the parser lists before the release what changes. Releasing the former parser again undoes the correction.
 
 The inbox of an area without documents says how to begin, with buttons for scanning, uploading and connecting a phone, and
 whether a language model is missing. Until the area has a dossier, a note there says how to create the first one. With nothing

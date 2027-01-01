@@ -54,8 +54,8 @@ Hat ein [vom Sprachmodell geschriebener Parser](doc:admin/documents/parsers) in 
 Zahltag ist falsch, korrigiere das.“ Albert sucht die richtige Stelle im Dokument, probiert sie an diesem und an anderen Dokumenten des Parsers aus und
 sagt Ihnen, was sich ändern würde. Sobald Sie zustimmen, speichert er den korrigierten Parser.
 
-Verwendet wird er dann noch nicht: Ein Administrator muss ihn freigeben, das übernimmt Albert nicht. Was gebucht ist, folgt nach der Freigabe, außer
-was jemand von Hand geändert oder ergänzt hat. Albert berichtet nur von Dokumenten, auf die Sie Zugriff haben; was aus allen anderen wird, sieht der Administrator vor der Freigabe. Sie brauchen das Recht, das Dokument zu ändern. Parser, die zur Anwendung gehören, lassen sich nicht korrigieren.
+Verwendet wird er dann noch nicht: Ein Administrator muss ihn freigeben, das übernimmt Albert nicht. Nach der Freigabe ändern sich Texte und Tage von
+selbst, außer was jemand von Hand geändert hat. Ist ein Betrag oder ein Konto ein anderes, werden Sie [gefragt](doc:open-items#dokument-anders-gelesen), bevor etwas neu gebucht wird. Albert berichtet nur von Dokumenten, auf die Sie Zugriff haben; was aus allen anderen wird, sieht der Administrator vor der Freigabe. Sie brauchen das Recht, das Dokument zu ändern. Parser, die zur Anwendung gehören, lassen sich nicht korrigieren.
 
 ## Einen anderen Assistenten verwenden
 

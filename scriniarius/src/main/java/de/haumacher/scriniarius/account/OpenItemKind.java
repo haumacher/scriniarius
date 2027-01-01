@@ -236,6 +236,24 @@ enum OpenItemKind {
 		}
 	},
 
+	/** A document that the parser in use reads otherwise than it is booked ({@link ParserReplacement}). */
+	READ_DIFFERENTLY("readDifferently", I18NConstants.OPEN_READ_DIFFERENTLY) {
+		@Override
+		List<TLObject> find() {
+			return ParserReplacement.asking();
+		}
+
+		@Override
+		List<TLObject> ofArea(PreloadContext context, List<TLObject> found, TLObject area) {
+			return found.stream().filter(document -> isSettled(document, area)).toList();
+		}
+
+		@Override
+		OpenItem describe(TLObject document, PaymentMarks marks) {
+			return ofDocument(this, document, null, BankRecords.account(BankRecords.part(document)));
+		}
+	},
+
 	/** A document that seems to be one of a bank, but that no parser can read. */
 	NO_PARSER("noParser", I18NConstants.OPEN_NO_PARSER) {
 		@Override

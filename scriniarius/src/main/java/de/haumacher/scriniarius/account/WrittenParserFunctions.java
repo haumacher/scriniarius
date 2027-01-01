@@ -11,6 +11,7 @@ import java.util.Map;
 
 import com.top_logic.basic.config.annotation.Label;
 import com.top_logic.basic.config.annotation.Mandatory;
+import com.top_logic.layout.provider.MetaLabelProvider;
 import com.top_logic.model.TLClass;
 import com.top_logic.model.TLObject;
 import com.top_logic.model.impl.TransientObjectFactory;
@@ -207,8 +208,57 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 	@Label("Why a document does not follow its parser")
 	@SideEffectFree
 	public static String keptReason(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
-		TLObject part = document == null || BankFunctions.isHidden(document, usesSecurity) ? null : BankRecords.part(document);
-		return part == null ? null : BankProblems.text((String) part.tValueByName(ParserReplacement.KEPT));
+		Object reason = isUnknown(document, usesSecurity) ? null : BankRecords.part(document).tValueByName(ParserReplacement.KEPT);
+		return reason == null ? null : MetaLabelProvider.INSTANCE.getLabel(reason);
+	}
+
+	/**
+	 * What the parser in use reads otherwise in a document that stays as a former one has read it. The file is read for that, and nothing is stored.
+	 *
+	 * @param document
+	 *        The document.
+	 * @return A <code>scriniarius:ParserChange</code> for each value that is another one. Nothing if the document follows its parser.
+	 */
+	@Label("What a parser reads differently in a document")
+	@SideEffectFree
+	public static List<TLObject> readDifferences(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		return isUnknown(document, usesSecurity) ? List.of() : ParserReplacement.differences(document);
+	}
+
+	/**
+	 * What a user is asked before a document is booked again (<code>scriniariusBookAgain</code>): what somebody has added to its payments and is lost, and what may be booked
+	 * twice then.
+	 *
+	 * @param document
+	 *        A document that is an open item since it is read differently.
+	 */
+	@Label("Question before a document is booked again")
+	@SideEffectFree
+	public static String bookAgainQuestion(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		return isUnknown(document, usesSecurity) ? null : ParserReplacement.question(document);
+	}
+
+	/**
+	 * Books a document as the parser in use reads it instead of a former one. What only this document has brought and is read differently is taken back. To be called by
+	 * <code>scriniariusBookAgain</code>, which also changes what the document itself shows.
+	 *
+	 * @param document
+	 *        The document.
+	 * @return A dictionary with what was read <code>before</code> and <code>now</code>.
+	 */
+	@Label("Book a document as its parser reads it now")
+	public static Map<String, Object> bookAsRead(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		BankFunctions.checkMayChange(document, usesSecurity);
+		ParserReplacement.Reading reading = ParserReplacement.replace(document);
+		Map<String, Object> result = new LinkedHashMap<>();
+		result.put("before", reading.before());
+		result.put("now", reading.now());
+		return result;
+	}
+
+	/** Whether the document is none of a bank, or the user may not see it. */
+	private static boolean isUnknown(TLObject document, boolean usesSecurity) {
+		return BankFunctions.isHidden(document, usesSecurity) || BankRecords.part(document) == null;
 	}
 
 	/**

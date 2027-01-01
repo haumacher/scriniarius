@@ -233,8 +233,8 @@ public final class Parsers {
 	}
 
 	/**
-	 * The active parser that has read the document, if nothing but the confirmation of a person is missing: the document is of a kind that is
-	 * not released yet, or has texts no confirmed one has. <code>null</code> if that is not so.
+	 * The active parser that reads the document, if nothing but the confirmation of a person is missing: the document is of a kind that is
+	 * not released yet, or has texts no confirmed one has. <code>null</code> if that is not so. What is booked may still be what a former one has read.
 	 */
 	static TLObject unreleased(TLObject document) {
 		TLObject part = BankRecords.part(document);
@@ -242,7 +242,7 @@ public final class Parsers {
 			return null;
 		}
 		Object type = part.tValueByName(DOCUMENT_TYPE);
-		return active().stream().filter(parser -> type.equals(parser.tValueByName(DOCUMENT_TYPE))).findFirst().orElse(null);
+		return active().stream().filter(parser -> types(parser).contains(type)).findFirst().orElse(null);
 	}
 
 	/**
@@ -293,7 +293,10 @@ public final class Parsers {
 	 */
 	private static Map<TLObject, Set<String>> takenOver(TLObject parser, TLObject former) {
 		Map<TLObject, Set<String>> result = new LinkedHashMap<>();
-		if (ParserCorrection.differences(toParser(former), toParser(parser)).stream().anyMatch(FormReader.LISTS::contains)) {
+		WrittenParser written = toParser(parser);
+		WrittenParser replaced = toParser(former);
+		// One of a former version has no entries.
+		if (written.kind() == null || replaced.kind() == null || ParserCorrection.differences(replaced, written).stream().anyMatch(FormReader.LISTS::contains)) {
 			return result;
 		}
 		Set<String> known = confirmedTexts(former);

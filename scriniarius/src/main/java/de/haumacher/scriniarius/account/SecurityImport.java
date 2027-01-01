@@ -17,8 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import com.top_logic.basic.util.ResKey;
@@ -28,11 +26,10 @@ import com.top_logic.util.Resources;
 
 import de.haumacher.scriniarius.account.BankImport.Undecided;
 import de.haumacher.scriniarius.bank.parser.result.AccountRef;
+import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 import de.haumacher.scriniarius.bank.parser.result.ProposedPosting;
 import de.haumacher.scriniarius.bank.parser.result.ProposedPosting.Security;
-import de.haumacher.scriniarius.bank.parser.result.ProposedSnapshot;
-import de.haumacher.scriniarius.bank.parser.result.ProposedSnapshotPosition;
 import de.haumacher.scriniarius.bank.parser.result.ProposedTransaction;
 
 /**
@@ -159,78 +156,62 @@ final class SecurityImport {
 		Settlements.match((TLObject) document.tValueByName(Payments.AREA));
 	}
 
-	/**
-	 * Has the payments of the document follow what another parser reads in it, where nobody has changed it: the days and the texts. Anything
-	 * else the booking replaces itself.
-	 */
+	/** Has the bookings of the settlements that are the same follow the texts and days another parser reads in the document. */
 	static void follow(TLObject document, BankForm before, BankForm form) {
-		if (before.settlements().size() != form.settlements().size()) {
-			return;
-		}
-		Map<String, List<TLObject>> byIndex = BankRecords.sourcesOf(document).stream().filter(source -> source.tContainer() != null && !Payments.isPayment(source.tContainer()))
-			.collect(Collectors.groupingBy(source -> BankRecords.key(source).replaceFirst("/.*", ""), Collectors.mapping(TLObject::tContainer, Collectors.toList())));
-		for (int n = 0; n < form.settlements().size(); n++) {
-			BankForm.Settlement former = before.settlements().get(n);
-			BankForm.Settlement now = form.settlements().get(n);
-			List<TLObject> postings = byIndex.getOrDefault(String.valueOf(n), List.of());
-			for (TLObject posting : postings) {
-				follow(posting, BankRecords.BOOKING_DATE, Days.stored(former.day()), Days.stored(now.day()));
-				follow(posting, BOOKING_TEXT, former.description(), now.description());
-				for (String name : List.of(REFERENCE, EXECUTION_TIME)) {
-					follow(posting, name, BankValues.stored(former.units().stated().get(name)), BankValues.stored(now.units().stated().get(name)));
-				}
+		Map<String, BankLine> former = lines(before);
+		Map<String, BankLine> now = lines(form);
+		Map<TLObject, Map<String, BankLine>> documents = new HashMap<>();
+		for (TLObject source : BankRecords.sourcesOf(document)) {
+			BankLine line = former.get(BankRecords.key(source));
+			BankLine current = now.get(BankRecords.key(source));
+			if (line == null || current == null || !BankValues.follow(source, line, current, documents)) {
+				continue;
 			}
-			postings.stream().map(TLObject::tContainer).filter(Objects::nonNull).distinct()
-				// If the money is there, the payment has the day of the bank account.
-				.filter(payment -> BankRecords.isFromDocument(payment) && Payments.postings(payment).stream().allMatch(Portfolios::isOfSecurity)).forEach(payment -> {
-					follow(payment, Payments.DATE, Days.stored(dayOf(former)), Days.stored(dayOf(now)));
-					follow(payment, BankRecords.PAYEE, nameOf(former), nameOf(now));
-					follow(payment, BankRecords.PURPOSE, former.description(), now.description());
-				});
+			TLObject posting = source.tContainer();
+			TLObject payment = posting.tContainer();
+			// If the money is there, the payment says what the line of the bank account does.
+			if (payment != null && BankRecords.isFromDocument(payment) && Payments.postings(payment).stream().allMatch(Portfolios::isOfSecurity) && Settlements.main(payment) == posting) {
+				BankValues.correct(payment, Payments.DATE, Days.stored(line.executedAt()), Days.stored(current.executedAt()));
+				BankValues.correct(payment, BankRecords.PAYEE, security(line.posting()).name(), security(current.posting()).name());
+				BankValues.correct(payment, BankRecords.PURPOSE, line.posting().bankAttributes().get(BOOKING_TEXT), current.posting().bankAttributes().get(BOOKING_TEXT));
+			}
 		}
+	}
+
+	/** What each posting of the settlements says, with the day its payment has, by what tells it from all others. */
+	static Map<String, BankLine> lines(BankForm form) {
+		List<ProposedTransaction> transactions = form.result().transactions();
+		Map<String, BankLine> result = new HashMap<>();
+		for (int n = 0; n < transactions.size(); n++) {
+			ProposedTransaction transaction = transactions.get(n);
+			List<ProposedPosting> postings = booked(transaction);
+			List<String> keys = keys(postings, n);
+			for (int m = 0; m < postings.size(); m++) {
+				ProposedPosting posting = postings.get(m);
+				Map<String, Object> stated = new HashMap<>(posting.bankAttributes());
+				if (transaction.executedAt() != null) {
+					stated.putIfAbsent(BankRecords.BOOKING_DATE, transaction.executedAt());
+				}
+				String text = text(form.kind(), transaction, posting, postings.size());
+				if (text != null) {
+					stated.putIfAbsent(BOOKING_TEXT, text);
+				}
+				result.put(keys.get(m), new BankLine(new ProposedPosting(posting.account(), posting.amount(), posting.value(), null, keys.get(m), null, stated, posting.instrument()),
+					dayOf(form.settlements().get(n)), null));
+			}
+		}
+		return result;
 	}
 
 	static LocalDate dayOf(BankForm.Settlement settlement) {
 		return settlement.paymentDay() == null ? settlement.day() : settlement.paymentDay();
 	}
 
-	private static String nameOf(BankForm.Settlement settlement) {
-		return settlement.units().security() == null ? null : settlement.units().security().name();
-	}
-
-	/**
-	 * Whether a payment a person has said something about would go or lose that if the document was read otherwise: the settlement is not there any more or is about
-	 * something else, or its money is another amount than the one that is booked.
-	 */
-	static boolean loses(TLObject document, BankForm before, ParseResult result) {
-		List<BankForm.Settlement> former = before.settlements();
-		List<BankForm.Settlement> now = BankForm.of(result).settlements();
-		Map<String, Long> totals = new HashMap<>();
-		for (int n = 0; n < result.transactions().size(); n++) {
-			List<ProposedPosting> postings = result.transactions().get(n).postings().stream().filter(posting -> role(posting.account()) != null).toList();
-			List<String> keys = keys(postings, n);
-			int main = IntStream.range(0, postings.size()).filter(index -> isPosition(postings.get(index))).findFirst().orElse(0);
-			if (!keys.isEmpty()) {
-				totals.put(keys.get(main), Long.valueOf(postings.stream().mapToLong(posting -> Cents.round(posting.value().doubleValue())).sum()));
-			}
-		}
-		Map<TLObject, List<String>> payments = BankRecords.sourcesOf(document).stream().filter(source -> source.tContainer() != null && !Payments.isPayment(source.tContainer()))
-			.filter(source -> source.tContainer().tContainer() != null)
-			.collect(Collectors.groupingBy(source -> source.tContainer().tContainer(), LinkedHashMap::new, Collectors.mapping(BankRecords::key, Collectors.toList())));
-		return payments.entrySet().stream().filter(payment -> BankRecords.isOfPerson(payment.getKey())).anyMatch(payment -> {
-			Long total = payment.getValue().stream().map(totals::get).filter(Objects::nonNull).findFirst().orElse(null);
-			if (total == null || former.size() != now.size() && payment.getValue().stream().anyMatch(key -> isOther(former, now, key))) {
-				return true;
-			}
-			return Payments.postings(payment.getKey()).stream().filter(posting -> !Portfolios.isOfSecurity(posting)).anyMatch(money -> Cents.ofPosting(money) != -total.longValue());
-		});
-	}
-
-	/** The sources with the document whose posting the other reading does not state any more, or with other values. */
-	static List<TLObject> lost(TLObject document, BankForm before, BankForm form) {
+	/** Those of the sources whose posting the other reading does not state any more, or with other values. */
+	static List<TLObject> lost(List<TLObject> sources, BankForm before, BankForm form) {
 		Map<String, Object> former = values(before.result());
 		Map<String, Object> now = values(form.result());
-		return BankRecords.sourcesOf(document).stream().filter(source -> {
+		return sources.stream().filter(source -> {
 			Object value = now.get(BankRecords.key(source));
 			return value == null || !value.equals(former.get(BankRecords.key(source)));
 		}).toList();
@@ -241,7 +222,7 @@ final class SecurityImport {
 		Map<String, Object> values = new HashMap<>();
 		for (int n = 0; n < result.transactions().size(); n++) {
 			ProposedTransaction transaction = result.transactions().get(n);
-			List<ProposedPosting> postings = transaction.postings().stream().filter(posting -> role(posting.account()) != null).toList();
+			List<ProposedPosting> postings = booked(transaction);
 			Security about = transaction.postings().stream().map(SecurityImport::security).filter(Objects::nonNull).findFirst().orElse(null);
 			List<String> keys = keys(postings, n);
 			for (int m = 0; m < postings.size(); m++) {
@@ -259,31 +240,20 @@ final class SecurityImport {
 		return Stream.of(security.isin(), security.wkn(), security.name()).filter(Objects::nonNull).findFirst().orElse("");
 	}
 
-	/** Whether the settlement with the number the key begins with is about another security than before. */
-	private static boolean isOther(List<BankForm.Settlement> former, List<BankForm.Settlement> now, String key) {
-		String number = key.replaceFirst("/.*", "");
-		if (number.equals(key)) {
-			return false;
-		}
-		int index = Integer.parseInt(number);
-		return index >= former.size() || index >= now.size() || !Objects.equals(former.get(index).units().security(), now.get(index).units().security());
-	}
-
 	private static boolean isPosition(ProposedPosting posting) {
 		return posting.account() instanceof AccountRef.DepotPosition;
 	}
 
-	/** What tells the postings of a settlement from all others, without that of the money. */
+	/** The postings of a settlement without that of the money. */
+	private static List<ProposedPosting> booked(ProposedTransaction transaction) {
+		return transaction.postings().stream().filter(posting -> role(posting.account()) != null).toList();
+	}
+
+	/** What tells them from all others. */
 	private static List<String> keys(List<ProposedPosting> postings, int index) {
 		Map<String, Integer> numbers = new HashMap<>();
 		return postings.stream().map(posting -> posting.sourceLineHash() != null ? posting.sourceLineHash()
 			: index + "/" + role(posting.account()) + "/" + numbers.merge(role(posting.account()), Integer.valueOf(1), Integer::sum)).toList();
-	}
-
-	private static void follow(TLObject object, String attribute, Object before, Object now) {
-		if (now != null && Objects.equals(before, object.tValueByName(attribute))) {
-			BankRecords.update(object, attribute, now);
-		}
 	}
 
 	/** The document waits for its portfolio. */
@@ -372,7 +342,7 @@ final class SecurityImport {
 		BigDecimal sum = BigDecimal.ZERO;
 		LocalDate moneyDay = null;
 		boolean hasMoney = false;
-		Iterator<String> keys = keys(transaction.postings().stream().filter(posting -> role(posting.account()) != null).toList(), index).iterator();
+		Iterator<String> keys = keys(booked(transaction), index).iterator();
 		for (ProposedPosting posting : transaction.postings()) {
 			sum = sum.add(posting.value());
 			String role = role(posting.account());
@@ -542,8 +512,7 @@ final class SecurityImport {
 				posting.tUpdateByName(BankRecords.BOOKING_DATE, Days.stored(transaction.executedAt()));
 			}
 			if (posting.tValueByName(BOOKING_TEXT) == null) {
-				posting.tUpdateByName(BOOKING_TEXT, part.quantity() != null || part.stated().account() instanceof AccountRef.Category category && category.label() == null
-					|| parts.size() == 1 ? title(transaction) : label(part));
+				posting.tUpdateByName(BOOKING_TEXT, text(_result.kind(), transaction, part.stated(), parts.size()));
 			}
 			BankRecords.addSource(posting, _document, part.key(), null);
 			BankRecords.sources(posting).stream().filter(source -> BankRecords.document(source) == _document && part.key().equals(BankRecords.key(source))).forEach(_present::add);
@@ -573,8 +542,9 @@ final class SecurityImport {
 		}
 	}
 
-	private static String label(Part part) {
-		return part.stated().account() instanceof AccountRef.Category category ? category.label() : null;
+	/** What the posting is called, one of several: the fee or tax as the bank calls it, or what the whole is. */
+	private static String text(DocumentKind kind, ProposedTransaction transaction, ProposedPosting posting, int number) {
+		return number > 1 && posting.account() instanceof AccountRef.Category category && category.label() != null ? category.label() : title(kind, transaction);
 	}
 
 	/** Whether another document has brought the postings. What it says stays, this one says the same. */
@@ -612,8 +582,8 @@ final class SecurityImport {
 	}
 
 	/** "Purchase" or what the bank calls it. */
-	private String title(ProposedTransaction transaction) {
-		return switch (_result.kind()) {
+	private static String title(DocumentKind kind, ProposedTransaction transaction) {
+		return switch (kind) {
 			case PURCHASE -> Resources.getInstance().getString(I18NConstants.TRADE_PURCHASE);
 			case SALE -> Resources.getInstance().getString(I18NConstants.TRADE_SALE);
 			case DIVIDEND -> Resources.getInstance().getString(I18NConstants.TRADE_DIVIDEND);

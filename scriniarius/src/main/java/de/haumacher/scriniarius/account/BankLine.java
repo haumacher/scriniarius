@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 import de.haumacher.scriniarius.bank.parser.result.AccountRef;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
@@ -61,6 +62,12 @@ record BankLine(ProposedPosting posting, LocalDate executedAt, BigDecimal fee) {
 	/** The amount in cents. */
 	long amount() {
 		return Cents.round(posting.amount().doubleValue());
+	}
+
+	/** Whether both have the same numbers. */
+	boolean hasSameFigures(BankLine other) {
+		return amount() == other.amount() && Objects.equals(BankForm.figure(fee), BankForm.figure(other.fee))
+			&& BankForm.figures(posting.bankAttributes()).equals(BankForm.figures(other.posting.bankAttributes()));
 	}
 
 	/** The day the line counts for the balance of the account. */

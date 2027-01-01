@@ -11,12 +11,11 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.top_logic.dob.attr.MOPrimitive;
+import com.top_logic.basic.util.ResKey;
 import com.top_logic.element.meta.MetaElementUtil;
 import com.top_logic.knowledge.objects.KnowledgeItem.State;
 import com.top_logic.knowledge.service.PersistencyLayer;
@@ -155,19 +154,6 @@ final class BankRecords {
 		return Payments.objects(document.tReferers(reference("PostingSource", DOCUMENT)));
 	}
 
-	/** The documents that state a booking the given one states, too. */
-	static Set<TLObject> connected(TLObject document) {
-		List<TLObject> owners = sourcesOf(document).stream().map(TLObject::tContainer).filter(Objects::nonNull).distinct().toList();
-		List<TLObject> postings = owners.stream().filter(owner -> !Payments.isPayment(owner)).toList();
-		try (PreloadContext context = new PreloadContext()) {
-			preloadSources(context, postings);
-			Set<TLObject> result = Stream.concat(postings.stream().map(BankRecords::sources), owners.stream().filter(Payments::isPayment).map(BankRecords::formerSources))
-				.flatMap(List::stream).map(BankRecords::document).filter(Objects::nonNull).collect(Collectors.toCollection(LinkedHashSet::new));
-			result.remove(document);
-			return result;
-		}
-	}
-
 	static List<TLObject> sources(TLObject posting) {
 		return Payments.objects(posting.tValueByName(SOURCES));
 	}
@@ -188,16 +174,29 @@ final class BankRecords {
 		return Boolean.TRUE.equals(payment.tValueByName(FROM_DOCUMENT));
 	}
 
-	/**
-	 * Whether a person has entered the payment, or has added, changed or decided anything about it. Such a payment is not given up because a document is read otherwise.
-	 */
-	static boolean isOfPerson(TLObject payment) {
-		return !isFromDocument(payment) || Boolean.TRUE.equals(payment.tValueByName(AutomaticAssignment.DECIDED))
-			|| payment.tValueByName("notes") instanceof String notes && !notes.isBlank()
-			|| Stream.of(Payments.DOSSIERS, Payments.NOT_INVOICES, Payments.ONLY_ONCE).anyMatch(name -> !Payments.objects(payment.tValueByName(name)).isEmpty())
-			|| payment.tValueByName(Payments.INVOICE) != null && !Boolean.TRUE.equals(payment.tValueByName(AutomaticAssignment.BY_INVOICE))
-			|| payment.tValueByName(AutomaticAssignment.BECAUSE) == null && Payments.assigned(payment).stream().anyMatch(posting -> !Portfolios.isOfSecurity(posting))
-			|| BankValues.isChanged(payment);
+	/** What a person has added to a payment a document has brought, changed or decided about it, empty if nothing. */
+	static List<ResKey> ofPerson(TLObject payment) {
+		List<ResKey> result = new ArrayList<>();
+		if (payment.tValueByName("notes") instanceof String notes && !notes.isBlank()) {
+			result.add(I18NConstants.ADDED_NOTES);
+		}
+		if (!Payments.objects(payment.tValueByName(Payments.DOSSIERS)).isEmpty()) {
+			result.add(I18NConstants.ADDED_DOSSIERS);
+		}
+		if (payment.tValueByName(Payments.INVOICE) != null && !Boolean.TRUE.equals(payment.tValueByName(AutomaticAssignment.BY_INVOICE))) {
+			result.add(I18NConstants.ADDED_INVOICE);
+		}
+		if (payment.tValueByName(AutomaticAssignment.BECAUSE) == null && Payments.assigned(payment).stream().anyMatch(posting -> !Portfolios.isOfSecurity(posting))) {
+			result.add(I18NConstants.ADDED_ACCOUNT);
+		}
+		if (BankValues.isChanged(payment)) {
+			result.add(I18NConstants.ADDED_TEXTS);
+		}
+		if (result.isEmpty() && (Boolean.TRUE.equals(payment.tValueByName(AutomaticAssignment.DECIDED))
+			|| Stream.of(Payments.NOT_INVOICES, Payments.ONLY_ONCE).anyMatch(name -> !Payments.objects(payment.tValueByName(name)).isEmpty()))) {
+			result.add(I18NConstants.ADDED_DECISION);
+		}
+		return result;
 	}
 
 	/** The accounts of the area with the IBAN: at most one, unless a script has just written a second one. */

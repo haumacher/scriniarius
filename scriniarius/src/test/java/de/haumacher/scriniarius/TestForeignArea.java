@@ -79,23 +79,24 @@ public class TestForeignArea extends BasicTestCase {
 		TagAll TagEffect TakeOutAll TakeOutEffect TakeOutMessage""");
 
 	/** What does nothing here even for a member of the family, by the test that calls it, or why no test is needed. */
-	private static final Map<String, Set<String>> ELSEWHERE = Map.of(
-		"TestContractPayments.testAreasAndRights", names("ContractDifference KeepAmount TakeNewAmount PaymentContracts"),
-		"TestLoans.testRights", names("LeaveLoanStatement TakeLoanStatement"),
-		"TestWrittenParsers.testAdministration", names("ShippedParser"),
-		"TestWrittenParsers.testInsteadOfShipped", names("ShippedAlternative"),
-		"TestWrittenParsers.testMembers", names("CanCorrectParser CorrectParser ParserChecks ParserEntries ParserReplacement KeptReason TryParser ParserProgress ParserReason ParserResult ParserTrials Parsers WithdrawParser"),
-		"TestWrittenParsers.testAllNewTexts", names("CanReleaseKind NewTexts ReleaseKind"),
-		"TestAccounts.testNoAccess", names("NewPosting"),
-		"They calculate with what they are given.", names("""
+	private static final Map<String, Set<String>> ELSEWHERE = Map.ofEntries(
+		Map.entry("TestContractPayments.testAreasAndRights", names("ContractDifference KeepAmount TakeNewAmount PaymentContracts")),
+		Map.entry("TestLoans.testRights", names("LeaveLoanStatement TakeLoanStatement")),
+		Map.entry("TestWrittenParsers.testAdministration", names("ShippedParser")),
+		Map.entry("TestWrittenParsers.testInsteadOfShipped", names("ShippedAlternative")),
+		Map.entry("TestWrittenParsers.testMembers", names("CanCorrectParser CorrectParser ParserChecks ParserEntries ParserReplacement KeptReason TryParser ParserProgress ParserReason ParserResult ParserTrials Parsers WithdrawParser")),
+		Map.entry("TestWrittenParsers.testReadDifferently", names("BookAgain BookAgainQuestion BookAsRead FollowReading LeaveAsBooked ReadDifferences")),
+		Map.entry("TestWrittenParsers.testAllNewTexts", names("CanReleaseKind NewTexts ReleaseKind")),
+		Map.entry("TestAccounts.testNoAccess", names("NewPosting")),
+		Map.entry("They calculate with what they are given.", names("""
 			AmountProblem CheckFile Chosen ContractAmountProblem DateInName DaysAfter DistinctNames Done FileNameOf FirstRefusal HasAmount HasNumber InvoicePayment IsEmptyFile IsOfficeFile
 			IsShippedParser IsTooLarge LoanProblem MayBeOfBank Named NeedsPdf NumbersIn OfficeFile OriginalFile PagesAppend PagesArrange PagesChange PagesPage PagesSummary PagesTurnedPicture
 			PayeeRefusal ReadingLine SplitApply SplitChange SplitRest Stated StatedContract StatedDate StatedNumbers StatedPayment StatedValues StillOpen TitleOf WithFingerprint WithFingerprints
-			WithInvoice"""),
-		"For Anna, no refusal is nothing.", names("NextDate TextRecognitionProblem"),
-		"Of documents, older than accounts: TestAreas, TestDocumentQueries, TestFilingTools, TestDeletedDocuments, TestKindValues.", names("""
+			WithInvoice""")),
+		Map.entry("For Anna, no refusal is nothing.", names("NextDate TextRecognitionProblem")),
+		Map.entry("Of documents, older than accounts: TestAreas, TestDocumentQueries, TestFilingTools, TestDeletedDocuments, TestKindValues.", names("""
 			Assign ChatInArea CheckInvoiceData ComposedTitle DatesAhead DocumentCount DossierCount Entries Existing FieldMode FileRead FilingArea InvoiceData InvoiceNote InvoiceValues IsQueued
-			KindNamed KindUsers Move Numbers PagesAdd PagesCheck PagesSave ReadingStatus Restore StoreValues StoredFile Subjects ValueEntered ValueFieldMode ValueFields ValueNamed ValueText"""));
+			KindNamed KindUsers Move Numbers PagesAdd PagesCheck PagesSave ReadingStatus Restore StoreValues StoredFile Subjects ValueEntered ValueFieldMode ValueFields ValueNamed ValueText""")));
 
 	private static final String CHANGED = "Changed.";
 

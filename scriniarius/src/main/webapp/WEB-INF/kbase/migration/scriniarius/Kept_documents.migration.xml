@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	A document of a bank says why it stays as a former parser has read it, and what the new one reads otherwise. The page of the parsers lists what a release changes, with objects that
-	are never stored.
+	A document of a bank says why it stays as a former parser has read it. What a release changes is listed with objects that are never stored.
 -->
 <migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"
@@ -70,20 +69,19 @@
 		/>
 	</dependencies>
 	<processors>
-		<create-property name="scriniarius:BankDocument#kept"
-			type="tl.core:Text"
+		<create-enumeration name="scriniarius:KeptState"/>
+		<create-classifier name="scriniarius:KeptState#differs"/>
+		<create-classifier name="scriniarius:KeptState#left"/>
+		<create-classifier name="scriniarius:KeptState#unread"/>
+		<create-classifier name="scriniarius:KeptState#unconfirmed"/>
+		<create-classifier name="scriniarius:KeptState#failed"/>
+		<create-reference name="scriniarius:BankDocument#kept"
+			type="scriniarius:KeptState"
 		>
 			<annotations>
 				<visibility value="hidden"/>
 			</annotations>
-		</create-property>
-		<create-property name="scriniarius:BankDocument#keptLines"
-			type="tl.core:Text"
-		>
-			<annotations>
-				<visibility value="hidden"/>
-			</annotations>
-		</create-property>
+		</create-reference>
 		<create-class name="scriniarius:ParserChange"
 			abstract="false"
 			final="false"

@@ -29,9 +29,9 @@ import com.top_logic.util.error.TopLogicException;
  * <li>Only administrators release a parser, and only one that passes all checks with the document it was written for. The
  * access rules say the same for scripts; this also holds for what the application does by itself.</li>
  * <li>With each release, all others for the same document and those connected with it because one replaces another ({@link Parsers#chain(TLObject)}) are
- * switched off: of two that read the same, none would be taken. The documents they have read follow ({@link ParserReplacement}), also back to a
- * former parser that is released again. At the first release, the document is read again. The others that fit now are found by the reading.</li>
- * <li>A parser is not deleted as long as documents are booked as it has read them and another one is connected with it: without it, they could follow none.</li>
+ * switched off: of two that read the same, none would be taken. The documents they have read follow or ask ({@link ParserReplacement}), also if a
+ * former parser is released again. At the first release, the document is read again. The others that fit now are found by the reading.</li>
+ * <li>A parser is not deleted as long as documents are booked as it has read them and another one is connected with it: without it, nobody knows what has changed.</li>
  * </ul>
  */
 public class ParserKeeper implements TLLifecycleHandler, TLChangeHandler {
@@ -98,7 +98,7 @@ public class ParserKeeper implements TLLifecycleHandler, TLChangeHandler {
 	}
 
 	/**
-	 * Refuses to delete a parser as long as documents are booked as it has read them, if there is another one they can follow: what it has read in them is needed for that.
+	 * Refuses to delete a parser as long as documents are booked as it has read them, if there is another one in its place: what it has read in them is compared with that.
 	 * The others stay connected without it.
 	 */
 	@Override

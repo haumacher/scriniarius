@@ -3694,6 +3694,56 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
 }))]]></implementation>
 					</configured-script>
 
+					<configured-script name="scriniariusFollowReading">
+						<label>
+							<en>Have a document follow another parser</en>
+							<de>Dokument einem anderen Parser folgen lassen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Changes the date, the period and the numbers of a document of a bank to what another parser reads, where they are still what the former one has read. What a person has changed stays. Its bookings are changed by <code>scriniariusBookAsRead</code>.</p>]]></en>
+							<de><![CDATA[<p>Ändert Datum, Zeitraum und Nummern eines Dokuments einer Bank auf das, was ein anderer Parser liest, soweit sie noch sind, was der bisherige gelesen hat. Was jemand geändert hat, bleibt. Seine Buchungen ändert <code>scriniariusBookAsRead</code>.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+							<parameter name="before"
+								mandatory="true"
+							>
+								<description>
+									<en>What the former parser reads, as scriniariusReadBankDocument gives it. Empty if that is not known: nothing is changed then.</en>
+									<de>Was der bisherige Parser liest, wie scriniariusReadBankDocument es liefert. Leer, wenn das nicht bekannt ist: Dann wird nichts geändert.</de>
+								</description>
+							</parameter>
+							<parameter name="now"
+								mandatory="true"
+							>
+								<description>
+									<en>What the parser in use reads.</en>
+									<de>Was der Parser liest, der jetzt verwendet wird.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[if($before != null, {
+  former = scriniariusBankDescription($before);
+  current = scriniariusBankDescription($now);
+  date = $document.get(`scriniarius:Document#documentDate`);
+  if($current["date"] != null && $date != null && dateFormat("yyyy-MM-dd").format($date) == $former["date"],
+    $document.set(`scriniarius:Document#documentDate`, dateFormat("yyyy-MM-dd").parse($current["date"])));
+  period = description -> scriniariusPeriod($description["from"], $description["until"]);
+  if($document.get(`scriniarius:Document#period`) == $period($former), $document.set(`scriniarius:Document#period`, $period($current)));
+  numbers = description -> $description["numbers"].map(entry -> $entry["number"]).toList();
+  if($document.get(`scriniarius:Document#numbers`).map(entry -> $entry.get(`scriniarius:DocumentNumber#number`)).toList() == $numbers($former) && $numbers($former) != $numbers($current),
+    scriniariusStoreNumbers($document, $current["numbers"]));
+})]]></implementation>
+					</configured-script>
+
 					<configured-script name="scriniariusNotDuplicate">
 						<label>
 							<en>Decide that a document is no duplicate</en>

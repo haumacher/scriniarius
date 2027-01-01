@@ -1,5 +1,5 @@
 ---
-description: Open items - what Scriniarius cannot decide itself about payments and statements, assigning payments, an invoice without an account, a payment for several contracts, another amount than a contract expects, a new contract or a change of one in a letter, advance payments that differ from the bill, the statement of a loan that differs, a possible duplicate, a document of a bank that is not booked, a document without a parser.
+description: Open items - what Scriniarius cannot decide itself about payments and statements, assigning payments, an invoice without an account, a payment for several contracts, another amount than a contract expects, a new contract or a change of one in a letter, advance payments that differ from the bill, the statement of a loan that differs, a possible duplicate, a document of a bank that is not booked, one that a corrected parser reads differently, a document without a parser.
 order: 47
 ---
 
@@ -106,10 +106,21 @@ If the reason names texts that are in no confirmed document of the parser, nothi
 has booked so far. The reason names some of these texts, *New texts* below it has all. It may be a sale where it reads purchases, or a cancellation. An administrator compares it and [confirms it](doc:admin/documents/parsers#confirming-a-document),
 or you have a parser written for it.
 
-If the reason names another document that has some of the same lines with other values, that one stays as a [former parser](doc:admin/documents/parsers#releasing-a-corrected-parser) has read it. Open it: it says what keeps it from
-following. This one is booked by itself when that is done.
-
 A statement whose account does not exist yet is not here but in the [inbox](doc:filing).
+
+## Document read differently
+
+An administrator has released a corrected [parser](doc:admin/documents/parsers#releasing-a-corrected-parser), and it reads other amounts, another account, other units or
+another number of lines in this document than are booked. You see the former and the new values. Compare them with the document.
+
+- *Book again*: what only this document has brought and is read differently is taken back, and the new values are booked. Before, you are told which payments go that
+  somebody has added something to, e.g. a note, an assignment or an invoice. Payments whose values stay keep all that.
+- *Leave as it is*: nothing changes. You are asked again when another parser is released for it, or when the document is read again.
+
+If another document states some of the same lines, its payments stay, and a line may be booked twice at first. The question names these documents. Were they read by the same
+parser, they are open items, too: book them again as well, and each line is there once.
+
+If the administrator releases the former parser again, the item goes by itself.
 
 ## No parser
 

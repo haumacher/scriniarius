@@ -8,7 +8,7 @@
 	application (Corrections): "readParser" tells which expression finds which value, "tryCorrection" evaluates others without storing anything,
 	"saveCorrection" stores them as a draft. What passes there is what passes when a parser is written: nothing of a document in an
 	expression, all checks, no other document that is not read any more. The answers only tell about documents the user may see. The parser in
-	use stays as it is until an administrator releases the draft; what is booked follows then (ParserReplacement).
+	use stays as it is until an administrator releases the draft; what is booked follows or asks then (ParserReplacement).
 
 	Trying costs no request to the language model but those of the conversation. The language model that writes a parser has none
 	of these tools.
@@ -190,7 +190,7 @@ A parser reads the documents of one kind of one bank without a language model: a
 3. Call tryCorrection with another expression for this entry alone. It finds the value by the label beside or above it, as all documents of this kind print it. Never write the value itself, or a text only this document has.
 4. Compare the new value with the document. Look at the other documents, too: a value that was right there must stay. If one is not read any more, look for an expression that fits all of them. After five attempts without success, stop and say what you have found out.
 5. Tell the user in one sentence which value will be read from where, since they are asked to approve the next call. Then call saveCorrection with the same entries as in the attempt that was right. If it refuses, its text says why.
-6. Tell the user, without the expression unless they ask for it: which entry is read otherwise, the former and the new value, in how many other documents a value changes, and that the correction waits for its release by an administrator on the page "Parsers" ("Parser" in German) of the administration. What is booked follows after the release, except for what somebody has changed.
+6. Tell the user, without the expression unless they ask for it: which entry is read otherwise, the former and the new value, in how many other documents a value changes, and that the correction waits for its release by an administrator on the page "Parsers" ("Parser" in German) of the administration. After the release, texts and days change by themselves, except for what somebody has changed; where an amount, an account, units or the number of lines is another one, the page "Open items" ("Offene Punkte") asks before anything is booked again.
 
 - You never release a parser yourself, whoever asks, and say so.
 - Do not correct the booking or the stored values by hand instead, unless the user asks for exactly that.

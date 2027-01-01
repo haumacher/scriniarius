@@ -55,37 +55,31 @@ changes these entries alone and leaves the rest. Whoever may change the document
 ## Releasing a corrected parser
 
 If a parser replaces a released one, because Albert has corrected it or it was written again, the page says so in a box at the top: which entries
-it reads otherwise, how many documents the former one has read, and how many of them get other values. Open *What changes in the documents* below it
-to see each value, the former one and the new one, and whether the booking follows. Of many documents, only the newest are compared for this, with
-those that state the same bookings, and the box says how many were not. It also says how many are not read completely any more: whoever has asked Albert for
-the correction is only told about the documents they may see.
+it reads otherwise, how many documents the former one has read, and what becomes of them. Open *What changes in the documents* below it
+to see each value, the former one and the new one, and whether the document changes by itself or asks. Of many documents, only the newest are compared
+for this, and the box says how many were not. Whoever has asked Albert for the correction is only told about the documents they may see.
 
-With the release, the former parser is switched off, and its documents are read again in the background, before any other document is read. Where a
-value is another one now, the booking follows, also to another account or portfolio. What somebody has changed or added by hand stays, such as the
-contract a payment is assigned to, a note or the title of a document. A document stays as it is booked
+With the release, the former parser is switched off, and each of its documents is read once more in the background, before any other document is read:
 
-- if the new parser does not read it completely,
-- if it has texts nobody has confirmed,
-- if something would be lost that somebody has added or decided about one of its payments, for example a note, a dossier or the invoice, or
-- if another document that states some of the same bookings stays. Exports that overlap follow all together or not at all, so that nothing is booked twice.
-
-The document itself says why then. To have it follow after all, take away what keeps it, such as the note, and press *Read again*. If texts have to be
-confirmed, *Read again* puts the document into the open items for that; documents that only waited for this confirmation follow by themselves.
-
-As long as a document stays, a new one that has some of its lines with other values is not booked. It waits in the [open items](doc:open-items#document-not-booked) and names the
-document that stays. Sometimes this cannot be told, e.g. because the new parser does not read that document at all. Then the document says that lines may be booked twice.
+- **Only texts and days are read differently**: the document changes by itself. Its payments stay the same ones and get the new texts and days. What somebody has
+  added or changed by hand stays, such as a note, the contract a payment is assigned to, or a corrected payee. If another document states the same payment otherwise,
+  the payment stays as it is.
+- **An amount, an account, a number of units or the number of lines is another one**: the document stays as it is booked and is an
+  [open item](doc:open-items#document-read-differently). There, somebody compares both and has it booked again or leaves it.
+- **The new parser does not read it completely, or nobody has confirmed its texts**: it stays as it is booked, and says so itself. *Read again* tries
+  it once more and puts it into the open items if it has to be confirmed.
 
 What was confirmed for the former parser is confirmed for the new one, too, as long as both are for the same kind
 of document.
 
-Was the correction a mistake? Select the former parser and press *Release*. The corrected one is switched off, and the documents follow back in the
-same way. The page shows before what that changes.
+Was the correction a mistake? Select the former parser and press *Release*. The corrected one is switched off, and the same holds for its
+documents: texts and days change back, and the others ask. What was left as it was booked is right again. The page shows before what that changes.
 
 ## Switching off and deleting
 
 *Switch off* ends the use of a parser. What is booked stays. You can release it again, and any other one that was released in its place since is
 switched off then. *Delete* removes it for good. That is refused as long as documents are booked as it has read them and there is another
-parser they could follow. To get rid of a bad correction, first release the former parser, wait until the documents have followed it, and then delete the corrected one.
+parser in its place. To get rid of a bad correction, first release the former parser, book the documents again that ask for it, and then delete the corrected one.
 
 ## Replacing a parser of the application
 

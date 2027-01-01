@@ -125,7 +125,7 @@ final class Settlements {
 	}
 
 	/** The posting that tells most: the units, or else the income. */
-	private static TLObject main(TLObject payment) {
+	static TLObject main(TLObject payment) {
 		List<TLObject> postings = Payments.postings(payment).stream().filter(Portfolios::isOfSecurity).toList();
 		return postings.stream().filter(posting -> posting.tValueByName(Portfolios.QUANTITY) != null).findFirst().orElse(postings.get(0));
 	}

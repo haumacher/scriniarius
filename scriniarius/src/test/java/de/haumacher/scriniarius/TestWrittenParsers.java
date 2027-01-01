@@ -229,7 +229,7 @@ public class TestWrittenParsers extends BasicTestCase {
 		} catch (RuntimeException ex) {
 			StringBuilder result = new StringBuilder();
 			for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
-				result.append(cause instanceof I18NFailure failure ? failure.getErrorKey().plain().getKey() : cause).append('\n');
+				result.append(cause instanceof I18NFailure failure && !failure.getErrorKey().isLiteral() ? failure.getErrorKey().plain().getKey() : cause).append('\n');
 			}
 			return result.toString();
 		}
@@ -1534,8 +1534,8 @@ public class TestWrittenParsers extends BasicTestCase {
 		assertNothingOfTheDocument(parser);
 		assertEquals("[purchase-02.pdf: Everything is read that is needed for booking.]", trials(_anna, january));
 		assertNull("Only administrators see it.", english(_anna, "p -> scriniariusParserReplacement($p)", parser));
-		assertEquals("It reads these entries otherwise: Day of payment. 3 documents were read with the former parser. 3 of them get other values, and "
-			+ "what was booked follows after the release, except for what somebody has changed.", english(root(), "p -> scriniariusParserReplacement($p)['text']", parser));
+		assertEquals("It reads these entries otherwise: Day of payment. 3 documents were read with the former parser. 3 of them change by themselves after the "
+			+ "release, since only texts and days are read differently.", english(root(), "p -> scriniariusParserReplacement($p)['text']", parser));
 		awaitRead();
 		HistoryUtils.updateSessionRevision();
 		assertEquals("Nordlicht:Kauf", reader(january));
@@ -1573,8 +1573,8 @@ public class TestWrittenParsers extends BasicTestCase {
 
 		assertContains("Saved", parser("saveCorrection", _anna, sale, PAYMENT_DAY, null));
 		TLObject parser = (TLObject) progress(root(), sale).get("parser");
-		assertEquals("It reads these entries otherwise: Day of payment. 2 documents were read with the former parser. 2 of them get other values, and "
-			+ "what was booked follows after the release, except for what somebody has changed.", english(root(), "p -> scriniariusParserReplacement($p)['text']", parser));
+		assertEquals("It reads these entries otherwise: Day of payment. 2 documents were read with the former parser. 2 of them change by themselves after the "
+			+ "release, since only texts and days are read differently.", english(root(), "p -> scriniariusParserReplacement($p)['text']", parser));
 		set(root(), parser, "active");
 		await("They follow.", () -> payments().equals("2031-01-07: Artificial Fund 300.00 (30)\n2031-03-07: Artificial Fund 200.00 (20)"));
 		awaitRead();
@@ -1706,34 +1706,101 @@ public class TestWrittenParsers extends BasicTestCase {
 		assertContains("ERROR_PARSER_REPLACED", failure(() -> set(root(), third, "active")));
 	}
 
-	/** If a payment would go that a person has assigned, the document stays as it is, and the administrator is told before. */
-	public void testLeftAsBooked() throws Exception {
+	/** Lines another parser has left open to a person are open items, and only that person decides, as often as it is asked. */
+	public void testReadDifferently() throws Exception {
 		giro(ArtificialBank.IBAN);
-		TLObject house = house();
-		TLObject document = read(_anna, _area, ArtificialBank.export("02.03.2031;Beispiel Werke;12,00;250,50", "05.03.2031;Laden Beispiel;7,00;80,00"));
-		TLObject parser = written(document, ArtificialBank.answer("Nordlicht:Umsatzliste", ArtificialBank.EXPORT_SIGNATURE,
-			ArtificialBank.EXPORT_SCRIPT.replace("lines.amount: $row[\"Euro\"]", "lines.amount: $row[\"Zweck\"]").replace("lines.purpose: $row[\"Zweck\"]", "lines.purpose: $row[\"Name\"]")));
-		assertNotNull(text(root(), document) + rounds(root(), document), parser);
-		set(root(), parser, "active");
-		await("It is booked.", () -> "booked".equals(state(document)));
-		change(_anna, "p -> a -> scriniariusAssignPayment($p, $a)", payment("Laden Beispiel"), house);
-		awaitRead();
-		HistoryUtils.updateSessionRevision();
-		String books = books();
-
-		assertContains("Saved", parser("saveCorrection", _anna, document, "lines.amount: $row[\"Euro\"]", null));
-		TLObject corrected = (TLObject) progress(root(), document).get("parser");
-		assertEquals("It reads these entries otherwise: Amount of a line. One document was read with the former parser. None of them gets other values. "
-			+ "One stays as booked; why is said below.",
+		TLObject former = exports(exported("", "02.03.2031;Beispiel Werke;12,00;250,50"), WRONG_AMOUNT);
+		TLObject first = sample(former);
+		TLObject second = later(_anna, _area, exported("", "05.03.2031;Laden Beispiel;7,00;80,00", "09.03.2031;Example Shop;5,00;5,00"));
+		note("Laden Beispiel", "A present");
+		note("Example Shop", "A book");
+		String before = "2031-03-02: Giro 12.00\n2031-03-05: Giro 7.00\n2031-03-09: Giro 5.00";
+		assertEquals(before, payments());
+		TLObject corrected = corrected(first, AMOUNT);
+		assertEquals("It reads these entries otherwise: Amount of a line. 2 documents were read with the former parser. None of them changes by itself. "
+			+ "2 have other amounts, accounts, units or lines: they stay as booked and become open items, where somebody decides.",
 			english(root(), "p -> scriniariusParserReplacement($p)['text']", corrected));
-		assertContains("umsaetze.csv | Amount of a line (row 2) | 7.00 | 80.00 | Otherwise something would be lost that somebody has added or decided", changes(false, corrected));
+		assertEquals("umsaetze.csv | Amount of a line (row 1) | 12.00 | 250.50 | Asks before it is booked again\numsaetze.csv | Amount of a line (row 1) | 7.00 | 80.00 | Asks before it is booked again",
+			changes(false, corrected));
+		assertContains("| Fragt, bevor neu gebucht wird", changes(true, corrected));
+		assertEquals(0, asking());
+
 		set(root(), corrected, "active");
-		awaitRead();
+		await("They ask.", () -> asking() == 2);
+		assertEquals(before, payments());
+		assertEquals("booked", state(first));
+		assertEquals("Nordlicht:Umsatzliste", reader(first));
+		assertContains("other amounts, accounts, units or lines", kept(_anna, second));
+		assertEquals("[Amount of a line (row 1): 7.00 -> 80.00]", differences(second));
+		assertContains("ERROR_PARSER_KEPT__TYPE", failure(() -> change(root(), "p -> $p.delete()", former)));
+		assertEquals("The document is booked again as the parser in use reads it. What only this document has brought and is read differently now is taken back.", question(_anna, first));
+		String question = question(_anna, second);
+		assertContains("These payments are lost, with all that somebody has added or changed:\nMar 5, 2031, Laden Beispiel, 7.00 € (Notes)", question);
+		assertFalse("Its amount is the same.", question.contains("Example Shop"));
+		assertContains("Diese Zahlungen gehen verloren, mit allem, was jemand ergänzt oder geändert hat:\n05.03.2031, Laden Beispiel, 7,00 € (Notizen)",
+			(String) german(_anna, "d -> scriniariusBookAgainQuestion($d)", second));
+		assertContains("ERROR_NO_WRITE_ACCESS", failure(() -> change(_ben, "d -> scriniariusBookAgain($d)", first)));
+		assertContains("may not change", failure(() -> change(_ben, "d -> scriniariusLeaveAsBooked($d)", first)));
+		failure(() -> change(_ben, "d -> before -> now -> scriniariusFollowReading($d, $before, $now)", first,
+			eval(root(), "d -> scriniariusReadBankDocument($d)", first), eval(root(), "d -> scriniariusReadBankDocument($d)", second)));
+		assertEquals("2031-03-02", eval(root(), "d -> dateFormat('yyyy-MM-dd').format($d.get(`scriniarius:Document#documentDate`))", first));
+		assertNull(question(_ben, first));
+		assertEquals(before, payments());
+		assertEquals(2, asking());
+
+		change(_anna, "d -> scriniariusBookAgain($d)", first);
+		assertEquals("2031-03-02: Giro 250.50\n2031-03-05: Giro 7.00\n2031-03-09: Giro 5.00", payments());
+		assertEquals("Nordlicht:Umsatzliste-2", reader(first));
+		assertEquals("booked", state(first));
+		assertNull(kept(_anna, first));
+		assertTrue(failure(() -> change(_anna, "d -> scriniariusBookAgain($d)", first)).contains("ERROR_NOT_BOOKED_AGAIN"));
+		change(_anna, "d -> scriniariusLeaveAsBooked($d)", second);
+		assertEquals(0, asking());
+		assertContains("somebody has decided to leave it", kept(_anna, second));
+		assertContains("is not asked", failure(() -> change(_anna, "d -> scriniariusLeaveAsBooked($d)", first)));
+		assertNull(kept(_anna, first));
+
+		// Who has it read again is asked again. Nothing else happens.
+		readAgain(_anna, second);
+		await("It asks.", () -> asking() == 1);
+		assertEquals("2031-03-02: Giro 250.50\n2031-03-05: Giro 7.00\n2031-03-09: Giro 5.00", payments());
+		assertEquals("booked", state(second));
+
+		// The former parser is in use again: nothing is to be decided about what it has read, but about the other one.
+		set(root(), former, "active");
+		await("The other one asks.", () -> kept(_anna, first) != null);
+		assertNull(kept(_anna, second));
+		assertEquals(1, asking());
+		change(_anna, "d -> scriniariusBookAgain($d)", first);
+		assertEquals(before, payments());
+		assertEquals("A present", eval(root(), "p -> $p.get(`scriniarius:Payment#notes`)", payment("Laden Beispiel")));
+
+		set(root(), corrected, "active");
+		await("Both ask.", () -> asking() == 2);
+		change(_anna, "d -> scriniariusBookAgain($d)", second);
+		assertEquals("2031-03-02: Giro 12.00\n2031-03-05: Giro 80.00\n2031-03-09: Giro 5.00", payments());
+		assertNull("What the question has said.", eval(root(), "p -> $p.get(`scriniarius:Payment#notes`)", payment("Laden Beispiel")));
+		assertEquals("A book", eval(root(), "p -> $p.get(`scriniarius:Payment#notes`)", payment("Example Shop")));
+		change(_anna, "d -> $d.delete()", first);
+		assertEquals(0, asking());
+		change(root(), "p -> $p.delete()", former);
+	}
+
+	/** How many documents ask whether they are booked again. */
+	private int asking() {
 		HistoryUtils.updateSessionRevision();
-		assertEquals(books, books());
-		assertEquals("booked", state(document));
-		assertEquals("Nordlicht:Umsatzliste", reader(document));
-		assertContains("'Nordlicht:Umsatzliste-2', released, in use", parser("readParser", _anna, document, null, null));
+		return ((Number) eval(_anna, "area -> scriniariusOpenItems($area).filter(i -> $i['kind'] == 'readDifferently').size()", _area)).intValue();
+	}
+
+	private static String question(Person person, TLObject document) {
+		HistoryUtils.updateSessionRevision();
+		return (String) english(person, "d -> scriniariusBookAgainQuestion($d)", document);
+	}
+
+	private String differences(TLObject document) {
+		return String.valueOf(english(_anna, """
+			d -> scriniariusReadDifferences($d).map(c -> $c.get(`scriniarius:ParserChange#entry`) + ": " + $c.get(`scriniarius:ParserChange#before`) + " -> " + $c.get(`scriniarius:ParserChange#after`)).toList()""",
+			document));
 	}
 
 	private static TLObject sample(TLObject parser) {
@@ -1832,7 +1899,7 @@ public class TestWrittenParsers extends BasicTestCase {
 		return (String) english(person, "d -> scriniariusKeptReason($d)", document);
 	}
 
-	/** With the IBAN, the bookings go to the other account. If something of a person would be lost, the document stays and says so. */
+	/** With another IBAN, the bookings are to go to the other account. */
 	public void testCorrectedAccount() throws Exception {
 		giro(ArtificialBank.IBAN);
 		change(_anna, """
@@ -1841,21 +1908,30 @@ public class TestWrittenParsers extends BasicTestCase {
 		TLObject former = exports(exported(both, "02.03.2031;Beispiel Werke;Lohn;250,50", "05.03.2031;Laden Beispiel;Schuhe;-80,00"), ArtificialBank.EXPORT_SCRIPT.replace("\"Konto\"", "\"Referenzkonto\""));
 		TLObject first = sample(former);
 		TLObject second = later(_anna, _area, exported(both, "06.04.2031;Example Shop;Hat;-20,00"));
-		assertEquals("2031-03-02: Savings 250.50\n2031-03-05: Savings -80.00\n2031-04-06: Savings -20.00", payments());
-		change(_anna, "p -> $p.set(`scriniarius:Payment#notes`, 'A present')", payment("Example Shop"));
+		String before = "2031-03-02: Savings 250.50\n2031-03-05: Savings -80.00\n2031-04-06: Savings -20.00";
+		assertEquals(before, payments());
+		note("Example Shop", "A present");
 
 		TLObject corrected = corrected(first, "iban: $doc.bankTextBeside(\"Konto\")");
 		set(root(), corrected, "active");
-		await("It follows.", () -> "Nordlicht:Umsatzliste-2".equals(reader(first)));
-		await("It is told.", () -> kept(_anna, second) != null);
+		await("They ask.", () -> asking() == 2);
+		assertEquals(before, payments());
+		assertNull("Only who may see the document.", kept(_ben, second));
+		assertContains("Example Shop, -20.00 € (Notes)", question(_anna, second));
+		change(_anna, "d -> scriniariusBookAgain($d)", first);
 		assertEquals("2031-03-02: Giro 250.50\n2031-03-05: Giro -80.00\n2031-04-06: Savings -20.00", payments());
 		assertEquals("booked", state(first));
-		assertEquals("The dossier follows, too.", "[Giro]", String.valueOf(eval(root(), "d -> $d.get(`scriniarius:Document#dossiers`).map(x -> $x.get(`scriniarius:Dossier#name`)).toList()", first)));
-		assertEquals("booked", state(second));
-		assertEquals("Nordlicht:Umsatzliste", reader(second));
-		assertNull(kept(_anna, first));
-		assertNull("Only who may see the document.", kept(_ben, second));
-		assertContains("another account or portfolio", kept(_anna, second));
+		String dossiers = "d -> $d.get(`scriniarius:Document#dossiers`).map(x -> $x.get(`scriniarius:Dossier#name`)).toList()";
+		assertEquals("The dossier follows, too.", "[Giro]", String.valueOf(eval(root(), dossiers, first)));
+		change(_anna, "d -> scriniariusLeaveAsBooked($d)", second);
+
+		set(root(), former, "active");
+		await("The one that was booked again asks.", () -> asking() == 1);
+		assertNull(kept(_anna, second));
+		change(_anna, "d -> scriniariusBookAgain($d)", first);
+		assertEquals(before, payments());
+		assertEquals("[Savings]", String.valueOf(eval(root(), dossiers, first)));
+		assertEquals("A present", eval(root(), "p -> $p.get(`scriniarius:Payment#notes`)", payment("Example Shop")));
 	}
 
 	/** The same for the number of the portfolio. */
@@ -1868,19 +1944,31 @@ public class TestWrittenParsers extends BasicTestCase {
 		change(_anna, "p -> d -> $p.set(`scriniarius:Payment#dossiers`, [$d.container()])",
 			eval(root(), "all(`scriniarius:Payment`).filter(p -> dateFormat('MM').format($p.get(`scriniarius:Payment#date`)) == '02').singleElement()"), house());
 		TLObject corrected = corrected(first, "portfolio: $doc.bankTextBeside(\"Depotnummer\")");
-		set(root(), corrected, "active");
-		await("It follows.", () -> "Nordlicht:Kauf-2".equals(reader(first)));
-		await("It is told.", () -> kept(_anna, second) != null);
 		String portfolio = "d -> $d.get(`scriniarius:Document#bankDocument`).get(`scriniarius:SecuritiesDocument#portfolio`).get(`scriniarius:Dossier#name`)";
+		String portfolios = """
+			all(`scriniarius:Posting`).filter(x -> $x.get(`scriniarius:Posting#quantity`) != null).map(x -> $x.get(`scriniarius:Posting#account`).container().get(`scriniarius:Dossier#parent`).get(`scriniarius:Dossier#name`)).sort()""";
+		set(root(), corrected, "active");
+		await("They ask.", () -> asking() == 2);
+		assertEquals("[Shared, Shared]", String.valueOf(eval(root(), portfolios)));
+		assertContains("(Dossiers)", question(_anna, second));
+		assertFalse(question(_anna, first).contains("("));
+		change(_anna, "d -> scriniariusBookAgain($d)", first);
 		assertEquals("Portfolio", eval(root(), portfolio, first));
 		assertEquals("Shared", eval(root(), portfolio, second));
-		assertEquals("[Portfolio, Shared]", String.valueOf(eval(root(), """
-			all(`scriniarius:Posting`).filter(x -> $x.get(`scriniarius:Posting#quantity`) != null).map(x -> $x.get(`scriniarius:Posting#account`).container().get(`scriniarius:Dossier#parent`).get(`scriniarius:Dossier#name`)).sort()""")));
+		assertEquals("[Portfolio, Shared]", String.valueOf(eval(root(), portfolios)));
 		assertEquals("booked", state(first));
 		assertEquals("Nordlicht:Kauf", reader(second));
+		change(_anna, "d -> scriniariusBookAgain($d)", second);
+		assertEquals("[Portfolio, Portfolio]", String.valueOf(eval(root(), portfolios)));
+
+		set(root(), former, "active");
+		await("They ask.", () -> asking() == 2);
+		change(_anna, "l -> $l.foreach(d -> scriniariusBookAgain($d))", List.of(first, second));
+		assertEquals("[Shared, Shared]", String.valueOf(eval(root(), portfolios)));
+		assertEquals(2, count("Payment"));
 	}
 
-	/** Whatever a person has added to a payment keeps it from going, and the document stays as it is booked. */
+	/** Whatever a person has added to a payment that goes is named before. */
 	public void testNothingIsLost() throws Exception {
 		giro(ArtificialBank.IBAN);
 		TLObject house = house();
@@ -1911,15 +1999,18 @@ public class TestWrittenParsers extends BasicTestCase {
 		HistoryUtils.updateSessionRevision();
 		TLObject corrected = corrected(documents.get("Untouched"), "lines.amount: $row[\"Euro\"]");
 		set(root(), corrected, "active");
-		await("It is tried.", () -> "Nordlicht:Umsatzliste-2".equals(reader(documents.get("Untouched"))) && kept(_anna, documents.get("Assigned")) != null);
-		Thread.sleep(300);
-		HistoryUtils.updateSessionRevision();
-		documents.forEach((addition, document) -> {
-			assertEquals(addition, addition.equals("Untouched") ? "Nordlicht:Umsatzliste-2" : "Nordlicht:Umsatzliste", reader(document));
-			assertEquals(addition, addition.equals("Untouched"), kept(_anna, document) == null);
-		});
-		assertContains("added or decided", kept(_anna, documents.get("Notes")));
+		await("They ask.", () -> asking() == 11);
 		assertEquals(books(), 11, count("Payment"));
+		Map<String, String> named = new HashMap<>(Map.of("Notes", "Notes", "Dossier", "Dossiers", "Invoice", "Invoice", "Assigned", "Assignment", "Rejected", "Decision", "Once", "Decision"));
+		List.of("Payee", "Purpose", "Day").forEach(addition -> named.put(addition, "Changed day, payee or purpose"));
+		documents.forEach((addition, document) -> {
+			String question = question(_anna, document);
+			assertEquals(question, !addition.equals("Untouched"), question.contains("(" + named.get(addition) + ")"));
+		});
+		change(_anna, "l -> $l.foreach(d -> scriniariusBookAgain($d))", List.copyOf(documents.values()));
+		assertEquals(books(), 11, count("Payment"));
+		assertEquals("The one nobody has decided about.", 1, asking());
+		assertEquals(10, payments().lines().filter(line -> line.endsWith(".50")).count());
 	}
 
 	/** Takes the purpose for the amount and the name for the purpose. */
@@ -1936,172 +2027,127 @@ public class TestWrittenParsers extends BasicTestCase {
 		change(person, "documents -> $documents.map(d -> scriniariusReadAgain($d)).size()", List.of(documents));
 	}
 
-	/** Exports that overlap follow all together or not at all: otherwise the line they have in common would be booked as before and with the right amount. */
-	public void testSharedLineCorrected() throws Exception {
+	private static String onPayments(String script) {
+		HistoryUtils.updateSessionRevision();
+		return String.valueOf(eval(root(), "all(`scriniarius:Payment`).sort(comparator(p -> $p.get(`scriniarius:Payment#date`))).map(" + script + ").toList()"));
+	}
+
+	/** Days and texts change where they are booked. What a person has added, assigned or changed stays, also if several documents state the same. */
+	public void testFollowsInPlace() throws Exception {
+		giro(ArtificialBank.IBAN);
+		TLObject house = house();
+		TLObject former = exports(exported("", "02.03.2031;Beispiel Werke;11.03.2031;250,50", "05.03.2031;Laden Beispiel;12.03.2031;-80,00"),
+			ArtificialBank.EXPORT_SCRIPT.replace("lines.day: $row[\"Buchung\"]", "lines.day: $row[\"Zweck\"]").replace("lines.purpose: $row[\"Zweck\"]", "lines.purpose: $row[\"Name\"]"));
+		TLObject first = sample(former);
+		TLObject second = later(_anna, _area, exported("", "05.03.2031;Laden Beispiel;12.03.2031;-80,00", "07.03.2031;Example Shop;13.03.2031;-20,00"));
+		assertEquals("booked", state(second));
+		note("Laden Beispiel", "A present");
+		change(_anna, "p -> a -> scriniariusAssignPayment($p, $a)", payment("Laden Beispiel"), house);
+		change(_anna, "p -> d -> $p.set(`scriniarius:Payment#invoice`, $d)", payment("Beispiel Werke"), second);
+		change(_anna, "p -> $p..set(`scriniarius:Payment#date`, dateFormat('yyyy-MM-dd').parse('2031-03-20'))..set(`scriniarius:Payment#purpose`, 'My purpose')", payment("Example Shop"));
+		String shown = """
+			p -> dateFormat("dd").format($p.get(`scriniarius:Payment#date`)) + " " + $p.get(`scriniarius:Payment#payee`) + " " + $p.get(`scriniarius:Payment#purpose`) + " " + $p.get(`scriniarius:Payment#notes`)
+			  + " " + ($p.get(`scriniarius:Payment#invoice`) != null) + " " + $p.get(`scriniarius:Payment#postings`).size()""";
+		String identity = "p -> $p.objectKey()";
+		String before = onPayments(shown);
+		assertEquals("[11 Beispiel Werke Beispiel Werke  true 1, 12 Laden Beispiel Laden Beispiel A present false 2, 20 Example Shop My purpose  false 1]", before);
+		String payments = onPayments(identity);
+
+		TLObject corrected = corrected(first, "lines.day: $row[\"Buchung\"]\nlines.purpose: $row[\"Zweck\"]");
+		assertContains("2 of them change by themselves", (String) english(root(), "p -> scriniariusParserReplacement($p)['text']", corrected));
+		set(root(), corrected, "active");
+		await("They follow.", () -> List.of(first, second).stream().allMatch(d -> "Nordlicht:Umsatzliste-2".equals(reader(d))));
+		assertEquals("[02 Beispiel Werke 11.03.2031  true 1, 05 Laden Beispiel 12.03.2031 A present false 2, 20 Example Shop My purpose  false 1]", onPayments(shown));
+		assertEquals("None was made or deleted.", payments, onPayments(identity));
+		assertEquals(0, asking());
+		// Nothing of the former reading is left: an export with the same lines finds them.
+		later(_anna, _area, exported("", "02.03.2031;Beispiel Werke;11.03.2031;250,50", "07.03.2031;Example Shop;13.03.2031;-20,00"));
+		assertEquals(payments, onPayments(identity));
+
+		set(root(), former, "active");
+		await("They follow back.", () -> List.of(first, second).stream().allMatch(d -> "Nordlicht:Umsatzliste".equals(reader(d))));
+		awaitRead();
+		assertEquals(before, onPayments(shown));
+		assertEquals(payments, onPayments(identity));
+	}
+
+	/** If another document says something else, the payment stays, and the form alone follows. */
+	public void testStatedOtherwise() throws Exception {
+		giro(ArtificialBank.IBAN);
+		TLObject former = exports(exported("", "05.03.2031;Laden Beispiel;Schuhe;-80,00"), ArtificialBank.EXPORT_SCRIPT);
+		assertEquals("booked", state(later(_anna, _area, xml(camt("053", "1000.00", line("05.03.", "Laden Beispiel", "Schuhe", "-80.00")).withAccount(ArtificialCamt.iban(ArtificialBank.IBAN))))));
+		String purposes = "p -> $p.get(`scriniarius:Payment#purpose`)";
+		set(root(), corrected(sample(former), "lines.purpose: $row[\"Name\"]"), "active");
+		await("It follows.", () -> "Nordlicht:Umsatzliste-2".equals(reader(sample(former))));
+		assertEquals("[Schuhe]", onPayments(purposes));
+		assertEquals("[Laden Beispiel]", String.valueOf(eval(root(), "d -> $d.get(`scriniarius:Document#bankDocument`).get(`scriniarius:AccountStatement#lines`).map(l -> $l.get(`scriniarius:DocumentLine#purpose`)).toList()",
+			sample(former))));
+	}
+
+	/** Exports that overlap are decided about one after the other. Until the last one is booked again, a line is there twice, and the question says so. */
+	public void testOverlappingAsked() throws Exception {
 		giro(ArtificialBank.IBAN);
 		TLObject former = exports(exported("", "02.03.2031;Beispiel Werke;12,00;250,50", "05.03.2031;Laden Beispiel;7,00;80,00"), WRONG_AMOUNT);
 		TLObject first = sample(former);
-		TLObject second = later(_anna, _area, exported("", "05.03.2031;Laden Beispiel;7,00;80,00", "09.03.2031;Example Shop;5,00;9,00"));
-		TLObject third = later(_anna, _area, exported("", "09.03.2031;Example Shop;5,00;9,00", "10.03.2031;Example Housing;6,00;600,00"));
-		TLObject alone = later(_anna, _area, exported("", "12.03.2031;Example Library;4,00;40,00"));
-		String before = "2031-03-02: Giro 12.00\n2031-03-05: Giro 7.00\n2031-03-09: Giro 5.00\n2031-03-10: Giro 6.00\n";
-		assertEquals(before + "2031-03-12: Giro 4.00", payments());
+		TLObject second = later(_anna, _area, exported("", "05.03.2031;Laden Beispiel;7,00;80,00", "09.03.2031;Example Shop;6,00;9,00"));
+		assertEquals("2031-03-02: Giro 12.00\n2031-03-05: Giro 7.00\n2031-03-09: Giro 6.00", payments());
 		note("Laden Beispiel", "A present");
+		set(root(), corrected(first, AMOUNT), "active");
+		await("Both ask.", () -> asking() == 2);
+		// One that is added meanwhile waits for none of them.
+		TLObject overlapping = later(_anna, _area, exported("", "05.03.2031;Laden Beispiel;7,00;80,00", "10.03.2031;Example Housing;5,00;600,00"));
+		assertEquals("booked", state(overlapping));
+		assertEquals("2031-03-02: Giro 12.00\n2031-03-05: Giro 7.00\n2031-03-05: Giro 80.00\n2031-03-09: Giro 6.00\n2031-03-10: Giro 600.00", payments());
 
-		TLObject corrected = corrected(first, AMOUNT);
-		String changes = changes(false, corrected);
-		assertContains("| 7.00 | 80.00 | Otherwise something would be lost", changes);
-		assertContains("| 6.00 | 600.00 | \"", changes);
-		assertContains("stays as it is booked, and states some of the same bookings", changes);
-		assertContains("| 4.00 | 40.00 | What was booked follows", changes);
-		assertContains("4 documents were read with the former parser. One of them gets other values, and what was booked follows after the release, except for what somebody has changed. 3 stay as booked",
-			(String) english(root(), "p -> scriniariusParserReplacement($p)['text']", corrected));
-		set(root(), corrected, "active");
-		await("It follows.", () -> "Nordlicht:Umsatzliste-2".equals(reader(alone)));
-		await("All are decided.", () -> List.of(first, second, third).stream().allMatch(d -> kept(_anna, d) != null));
-		assertEquals(before + "2031-03-12: Giro 40.00", payments());
-		for (TLObject document : List.of(first, second)) {
-			assertEquals("Otherwise something would be lost that somebody has added or decided about one of its payments.", kept(_anna, document));
-		}
-		assertContains("stays as it is booked, and states some of the same bookings", kept(_anna, third));
+		String question = question(_anna, first);
+		assertContains("a line may be booked twice until they are booked again, too:\n", question);
+		assertFalse("The other one still states it.", question.contains("Notes"));
+		change(_anna, "d -> scriniariusBookAgain($d)", first);
+		assertEquals("2031-03-02: Giro 250.50\n2031-03-05: Giro 7.00\n2031-03-05: Giro 80.00\n2031-03-09: Giro 6.00\n2031-03-10: Giro 600.00", payments());
+		assertEquals(1, asking());
 
-		// A further one states a line with the amount it has in none of them.
-		TLObject overlapping = later(_anna, _area, exported("", "10.03.2031;Example Housing;6,00;600,00", "14.03.2031;Example Shop;3,00;30,00"));
-		assertTrue(state(overlapping), state(overlapping).startsWith("failed: \"") && state(overlapping).contains("They would be booked twice."));
-		assertEquals("booked", state(later(_anna, _area, exported("", "15.03.2031;Example Shop;2,00;20,00"))));
-		assertEquals(before + "2031-03-12: Giro 40.00\n2031-03-15: Giro 20.00", payments());
-
-		// Nothing is forced by reading one of them again. Without the note, all follow, and then the one that waits is booked.
-		readAgain(_anna, third);
-		awaitRead();
-		await("It is told.", () -> kept(_anna, third) != null);
-		assertEquals(before + "2031-03-12: Giro 40.00\n2031-03-15: Giro 20.00", payments());
-		assertEquals("A present", eval(root(), "p -> $p.get(`scriniarius:Payment#notes`)", payment("Laden Beispiel")));
-		note("Laden Beispiel", null);
-		readAgain(_anna, third);
-		await("All follow.", () -> List.of(first, second, third).stream().allMatch(d -> "Nordlicht:Umsatzliste-2".equals(reader(d)) && kept(_anna, d) == null));
-		await("It is booked.", () -> "booked".equals(state(overlapping)));
-		assertEquals("2031-03-02: Giro 250.50\n2031-03-05: Giro 80.00\n2031-03-09: Giro 9.00\n2031-03-10: Giro 600.00\n2031-03-12: Giro 40.00\n2031-03-14: Giro 30.00\n2031-03-15: Giro 20.00",
-			payments());
+		question = question(_anna, second);
+		assertFalse(question, question.contains("twice"));
+		assertContains("7.00 € (Notes)", question);
+		change(_anna, "d -> scriniariusBookAgain($d)", second);
+		assertEquals("2031-03-02: Giro 250.50\n2031-03-05: Giro 80.00\n2031-03-09: Giro 9.00\n2031-03-10: Giro 600.00", payments());
+		assertEquals(0, asking());
 	}
 
-	/** The same if the account was wrong: the lines they have in common would be on both. */
-	public void testSharedAccountCorrected() throws Exception {
+	/** A line more or less is nothing that changes by itself. */
+	public void testOtherNumberOfLines() throws Exception {
 		giro(ArtificialBank.IBAN);
-		change(_anna, """
-			area -> iban -> scriniariusAddAccount(new(`scriniarius:Dossier`)..set(`scriniarius:Dossier#area`, $area)..set(`scriniarius:Dossier#name`, "Savings"), "EUR", true, [], $iban)""", _area, BankSamples.IBAN);
-		String both = "Referenzkonto;" + BankSamples.IBAN + "\n";
-		TLObject former = exports(exported(both, "02.03.2031;Beispiel Werke;Lohn;250,50", "05.03.2031;Laden Beispiel;Schuhe;-80,00"), ArtificialBank.EXPORT_SCRIPT.replace("\"Konto\"", "\"Referenzkonto\""));
-		TLObject first = sample(former);
-		TLObject second = later(_anna, _area, exported(both, "05.03.2031;Laden Beispiel;Schuhe;-80,00", "06.04.2031;Example Shop;Hat;-20,00"));
-		String before = "2031-03-02: Savings 250.50\n2031-03-05: Savings -80.00\n2031-04-06: Savings -20.00";
-		assertEquals(before, payments());
-		note("Example Shop", "A present");
-
-		set(root(), corrected(first, "iban: $doc.bankTextBeside(\"Konto\")"), "active");
-		await("It is told.", () -> kept(_anna, first) != null && kept(_anna, second) != null);
-		assertEquals(before, payments());
-		assertContains("another account or portfolio", kept(_anna, second));
-		assertContains("stays as it is booked, and states some of the same bookings", kept(_anna, first));
-
-		// The line is on the other account there.
-		TLObject overlapping = later(_anna, _area, exported(both, "02.03.2031;Beispiel Werke;Lohn;250,50"));
-		assertTrue(state(overlapping), state(overlapping).startsWith("failed: \""));
-		assertEquals(before, payments());
-
-		// Without the one that stays, nothing keeps the others any more.
-		change(_anna, "d -> $d.delete()", second);
-		readAgain(_anna, first);
-		await("It is booked.", () -> "Nordlicht:Umsatzliste-2".equals(reader(first)) && "booked".equals(state(overlapping)));
-		assertEquals("2031-03-02: Giro 250.50\n2031-03-05: Giro -80.00", payments());
-	}
-
-	/** What a document of another parser states is there already, and is not booked with another amount beside it. */
-	public void testSharedWithOtherParser() throws Exception {
-		giro(BankSamples.IBAN);
-		TLObject former = exports(exported("Referenzkonto;" + BankSamples.IBAN + "\n", "05.03.2031;Laden Beispiel;7,00;-80,00"), ArtificialBank.EXPORT_SCRIPT.replace("\"Konto\"", "\"Referenzkonto\""));
-		TLObject document = sample(former);
-		TLObject other = later(_anna, _area, xml(camt("053", "1000.00", line("05.03.", "Laden Beispiel", "7,00", "-80.00"))));
-		assertEquals("booked", state(other));
-		assertEquals("2031-03-05: Giro -80.00", payments());
-		// Somebody takes the wrong column for the right one.
-		set(root(), corrected(document, "lines.amount: $row[\"Zweck\"]\nlines.purpose: $row[\"Name\"]"), "active");
-		await("It is told.", () -> kept(_anna, document) != null);
-		assertContains("still has them as before", kept(_anna, document));
-		assertEquals("2031-03-05: Giro -80.00", payments());
-	}
-
-	/** Copies of a settlement are one payment, and go to the right portfolio all together or not at all. */
-	public void testSharedSettlement() throws Exception {
-		giro(ArtificialBank.IBAN);
-		portfolio();
-		portfolio("Shared", "88 654321");
-		TLObject first = read(_anna, _area, copy("1"));
-		TLObject parser = written(first, ArtificialBank.answer("Nordlicht:Kauf", ArtificialBank.PURCHASE_SIGNATURE, ArtificialBank.PURCHASE_SCRIPT.replace("\"Depotnummer\"", "\"Unterdepot\"")));
-		set(root(), parser, "active");
-		await("It is booked.", () -> "booked".equals(state(first)));
-		TLObject second = later(_anna, _area, copy("2"));
-		assertEquals("booked", state(second));
-		String portfolios = """
-			all(`scriniarius:Posting`).filter(x -> $x.get(`scriniarius:Posting#quantity`) != null).map(x -> $x.get(`scriniarius:Posting#account`).container().get(`scriniarius:Dossier#parent`).get(`scriniarius:Dossier#name`)).sort()""";
-		assertEquals("[Shared]", String.valueOf(eval(root(), portfolios)));
-		TLObject payment = (TLObject) eval(root(), "all(`scriniarius:Payment`).singleElement()");
-		change(_anna, "p -> $p.set(`scriniarius:Payment#notes`, 'A present')", payment);
-
-		set(root(), corrected(first, "portfolio: $doc.bankTextBeside(\"Depotnummer\")"), "active");
-		await("They stay.", () -> kept(_anna, first) != null && kept(_anna, second) != null);
-		TLObject third = later(_anna, _area, copy("3"));
-		assertTrue(state(third), state(third).startsWith("failed: \""));
-		assertEquals("[Shared]", String.valueOf(eval(root(), portfolios)));
-
-		change(_anna, "p -> $p.set(`scriniarius:Payment#notes`, null)", payment);
-		readAgain(_anna, second);
-		await("All are booked.", () -> List.of(first, second, third).stream().allMatch(d -> "booked".equals(state(d)) && "Nordlicht:Kauf-2".equals(reader(d)) && kept(_anna, d) == null));
-		assertEquals("[Portfolio]", String.valueOf(eval(root(), portfolios)));
-	}
-
-	private static BinaryData copy(String number) {
-		return purchase("01", "30", "300,00", "Auftragsart|Kauf", "Unterdepot|88 654321", "Blatt|" + number);
-	}
-
-	/** What only waits for being confirmed is tried again once that is done, after the documents that wait. Nothing else is. */
-	public void testKeptTriedAgain() throws Exception {
-		giro(ArtificialBank.IBAN);
-		TLObject former = exports(exported("", "02.03.2031;Beispiel Werke;12,00;250,50"), WRONG_AMOUNT);
-		TLObject unconfirmed = later(_anna, _area, exported("", "05.03.2031;Laden Beispiel;7,00;-80,00"));
-		TLObject noted = later(_anna, _area, exported("", "06.03.2031;Example Housing;6,00;600,00"));
-		note("Example Housing", "A present");
-		TLObject corrected = corrected(sample(former), AMOUNT);
-		set(root(), corrected, "active");
-		await("They stay.", () -> kept(_anna, unconfirmed) != null && kept(_anna, noted) != null);
-		assertContains("no confirmed document of the new parser has", kept(_anna, unconfirmed));
-		await("The other one follows.", () -> "Nordlicht:Umsatzliste-2".equals(reader(sample(former))));
-		TLObject negative = later(_anna, _area, exported("", "07.03.2031;Example Shop;5,00;-9,00"));
-		assertTrue(state(negative), state(negative).startsWith("failed"));
-
-		// This one could follow now, but no confirmation has changed that.
-		note("Example Housing", null);
-		stopReading();
-		change(root(), "d -> scriniariusReleaseKind($d)", negative);
-		TLObject waiting = (TLObject) change(_anna, "area -> file -> scriniariusAddFile($area, null, $file.label(), $file, true)", _area, exported("", "08.03.2031;Example Library;4,00;40,00"));
-		startReading();
-		await("It follows.", () -> "Nordlicht:Umsatzliste-2".equals(reader(unconfirmed)));
-		assertEquals("booked", state(waiting));
-		assertTrue("After what waits.", revision(unconfirmed) > revision(waiting));
-		awaitRead();
-		HistoryUtils.updateSessionRevision();
-		assertEquals("Nordlicht:Umsatzliste", reader(noted));
-		assertNotNull(kept(_anna, noted));
-		assertEquals("2031-03-02: Giro 250.50\n2031-03-05: Giro -80.00\n2031-03-06: Giro 6.00\n2031-03-07: Giro -9.00\n2031-03-08: Giro 40.00", payments());
-
-		// Its own parser is in use again: it does not stay, it is read by it.
+		TLObject document = read(_anna, _area, exported("", "02.03.2031;Beispiel Werke;Lohn;250,50", "05.03.2031;Laden Beispiel;Schuhe;-80,00"));
+		TLObject former = draft(document, "Nordlicht:Umsatzliste", ArtificialBank.EXPORT_SIGNATURE,
+			ArtificialBank.OLD_EXPORT_SCRIPT.replace(".bankNumberRows(false)", ".bankNumberRows(false).filter(row -> $row[\"Zweck\"] != \"Schuhe\")"), null);
 		set(root(), former, "active");
-		assertNull(kept(_anna, noted));
-		await("They follow back.", () -> List.of(unconfirmed, waiting, negative).stream().allMatch(d -> "Nordlicht:Umsatzliste".equals(reader(d))));
-		assertNull(kept(_anna, noted));
+		await("It is booked.", () -> "booked".equals(state(document)));
+		assertEquals("2031-03-02: Giro 250.50", payments());
+		note("Beispiel Werke", "A present");
+		TLObject corrected = draft(document, "Nordlicht:Umsatzliste-2", ArtificialBank.EXPORT_SIGNATURE, ArtificialBank.EXPORT_SCRIPT, "accountExport");
+		change(root(), "p -> q -> $p.set(`scriniarius:Parser#replaces`, $q)", corrected, former);
+		set(root(), corrected, "active");
+		await("It asks.", () -> asking() == 1);
+		assertEquals("2031-03-02: Giro 250.50", payments());
+		assertFalse("It stays.", question(_anna, document).contains("Notes"));
+		change(_anna, "d -> scriniariusBookAgain($d)", document);
+		assertEquals("2031-03-02: Giro 250.50\n2031-03-05: Giro -80.00", payments());
+		assertEquals("A present", eval(root(), "p -> $p.get(`scriniarius:Payment#notes`)", payment("Beispiel Werke")));
+		note("Laden Beispiel", "A book");
+
+		set(root(), former, "active");
+		await("It asks.", () -> asking() == 1);
+		change(_anna, "d -> scriniariusLeaveAsBooked($d)", document);
+		assertEquals("2031-03-02: Giro 250.50\n2031-03-05: Giro -80.00", payments());
+		readAgain(_anna, document);
+		await("It asks.", () -> asking() == 1);
+		assertContains("Laden Beispiel, -80.00 € (Notes)", question(_anna, document));
+		change(_anna, "d -> scriniariusBookAgain($d)", document);
+		assertEquals("2031-03-02: Giro 250.50", payments());
+		assertEquals("[A present]", onPayments("p -> $p.get(`scriniarius:Payment#notes`)"));
 	}
 
-	/** If the new parser does not read a document, nobody can tell whether another one states the same otherwise. The document says so. */
+	/** One the new parser does not read stays and is no open item. Read again, it has failed as any other document, and stays booked. */
 	public void testKeptNotRead() throws Exception {
 		giro(ArtificialBank.IBAN);
 		TLObject former = exports(exported("", "02.03.2031;Beispiel Werke;11.03.2031;250,50"), ArtificialBank.EXPORT_SCRIPT);
@@ -2110,62 +2156,104 @@ public class TestWrittenParsers extends BasicTestCase {
 		assertEquals("booked", state(unread));
 		set(root(), corrected, "active");
 		await("It stays.", () -> kept(_anna, unread) != null);
-		assertEquals("The new parser does not read it completely.\nIf a further document has the same lines, this cannot be told, and they may be booked twice. Look at the payments then.",
-			kept(_anna, unread));
+		assertEquals("The new parser does not read it completely.", kept(_anna, unread));
+		assertEquals(0, asking());
+		assertEquals("booked", state(unread));
+		readAgain(_anna, unread);
+		await("It has failed.", () -> state(unread).startsWith("failed"));
+		awaitRead();
+		assertEquals("2031-03-05: Giro 80.00\n2031-03-11: Giro 250.50", payments());
+		assertEquals("Nordlicht:Umsatzliste", reader(unread));
+		set(root(), former, "active");
+		await("It is read by its own one.", () -> "booked".equals(state(unread)) && kept(_anna, unread) == null);
+		await("The other one follows.", () -> payments().equals("2031-03-02: Giro 250.50\n2031-03-05: Giro 80.00"));
 	}
 
-	/** One that only waits for being confirmed is read again for that. The one it has a line in common with waits for it, and both follow together. */
+	/** One nobody has confirmed is not tried again by itself. Once it was read again and confirmed, it follows by the same rule. */
+	public void testKeptUnconfirmed() throws Exception {
+		giro(ArtificialBank.IBAN);
+		TLObject former = exports(exported("", "02.03.2031;Beispiel Werke;12,00;250,50"), WRONG_AMOUNT);
+		TLObject unconfirmed = later(_anna, _area, exported("", "05.03.2031;Laden Beispiel;7,00;-80,00"));
+		note("Laden Beispiel", "A present");
+		set(root(), corrected(sample(former), AMOUNT), "active");
+		await("It stays.", () -> kept(_anna, unconfirmed) != null && asking() == 1);
+		assertContains("no confirmed document of the new parser has", kept(_anna, unconfirmed));
+		TLObject negative = later(_anna, _area, exported("", "07.03.2031;Example Shop;5,00;-9,00"));
+		assertTrue(state(negative), state(negative).startsWith("failed"));
+		change(root(), "d -> scriniariusReleaseKind($d)", negative);
+		await("It is booked.", () -> "booked".equals(state(negative)));
+		awaitRead();
+		String before = "2031-03-02: Giro 12.00\n2031-03-05: Giro 7.00\n2031-03-07: Giro -9.00";
+		assertEquals(before, payments());
+		assertContains("no confirmed document", kept(_anna, unconfirmed));
+		readAgain(_anna, unconfirmed);
+		await("It asks.", () -> asking() == 2);
+		assertEquals(before, payments());
+		assertContains("(Notes)", question(_anna, unconfirmed));
+		change(_anna, "d -> scriniariusBookAgain($d)", unconfirmed);
+		assertEquals("2031-03-02: Giro 12.00\n2031-03-05: Giro -80.00\n2031-03-07: Giro -9.00", payments());
+	}
+
+	/** The confirmation itself goes by the same rule. */
 	public void testKeptConfirmed() throws Exception {
 		giro(ArtificialBank.IBAN);
 		TLObject former = exports(exported("", "02.03.2031;Beispiel Werke;12,00;250,50"), WRONG_AMOUNT);
-		TLObject first = later(_anna, _area, exported("", "05.03.2031;Laden Beispiel;7,00;80,00", "06.03.2031;Example Housing;6,00;600,00"));
-		TLObject second = later(_anna, _area, exported("", "06.03.2031;Example Housing;6,00;600,00", "07.03.2031;Example Shop;5,00;-9,00"));
+		TLObject unconfirmed = later(_anna, _area, exported("", "05.03.2031;Laden Beispiel;7,00;-80,00"));
 		note("Laden Beispiel", "A present");
 		set(root(), corrected(sample(former), AMOUNT), "active");
-		await("They stay.", () -> kept(_anna, first) != null && kept(_anna, second) != null);
-		String before = "2031-03-02: Giro 250.50\n2031-03-05: Giro 7.00\n2031-03-06: Giro 6.00\n2031-03-07: Giro 5.00";
-		await("The other one follows.", () -> before.equals(payments()));
-		assertContains("Choose Read again", kept(_anna, second));
-
-		readAgain(_anna, second);
-		await("It asks.", () -> state(second).startsWith("failed"));
-		assertEquals("What is booked stays.", before, payments());
-		change(root(), "d -> scriniariusReleaseKind($d)", second);
-		await("It is not for being confirmed any more.", () -> state(second).contains("stays as it is booked, and states some of the same bookings"));
-		awaitRead();
-		await("It is told.", () -> kept(_anna, first) != null);
-		assertEquals(before, payments());
-
-		note("Laden Beispiel", null);
-		readAgain(_anna, first);
-		await("Both follow.", () -> List.of(first, second).stream().allMatch(d -> "booked".equals(state(d)) && "Nordlicht:Umsatzliste-2".equals(reader(d)) && kept(_anna, d) == null));
-		assertEquals("2031-03-02: Giro 250.50\n2031-03-05: Giro 80.00\n2031-03-06: Giro 600.00\n2031-03-07: Giro -9.00", payments());
+		await("It stays.", () -> kept(_anna, unconfirmed) != null);
+		readAgain(_anna, unconfirmed);
+		await("It is to be confirmed.", () -> state(unconfirmed).startsWith("failed"));
+		assertEquals("2031-03-02: Giro 12.00\n2031-03-05: Giro 7.00", payments());
+		change(root(), "d -> scriniariusReleaseKind($d)", unconfirmed);
+		await("It asks.", () -> asking() == 2);
+		assertEquals("booked", state(unconfirmed));
+		assertEquals("2031-03-02: Giro 12.00\n2031-03-05: Giro 7.00", payments());
+		assertEquals("[null, A present]", onPayments("p -> $p.get(`scriniarius:Payment#notes`)"));
 	}
 
-	/** When what is known about the document as one of a bank was changed last. */
-	private static long revision(TLObject document) {
-		return ((Number) eval(root(), "d -> $d.get(`scriniarius:Document#bankDocument`).modifiedRevision().get(`tl.core:Revision#revision`)", document)).longValue();
-	}
-
-	/** Of many documents with the same bookings, the page compares only some, and does not promise what the others may prevent. */
-	public void testManyShared() throws Exception {
+	/** Days alone follow as soon as the document is confirmed for the new parser. */
+	public void testFollowsConfirmed() throws Exception {
 		giro(ArtificialBank.IBAN);
-		TLObject former = exports(exported("", "02.03.2031;Beispiel Werke;12,00;250,50"), WRONG_AMOUNT);
-		TLObject last = null;
-		for (int n = 1; n <= 20; n++) {
-			last = later(_anna, _area, exported("", "02.03.2031;Beispiel Werke;12,00;250,50", String.format("%02d.04.2031;Example Shop;%d,00;1%02d,00", n, n, n)));
-		}
-		assertEquals(21, payments().lines().count());
-		TLObject corrected = corrected(sample(former), AMOUNT);
-		String changes = changes(false, corrected);
-		assertEquals(39, changes.lines().count());
-		assertTrue(changes, changes.lines().allMatch(line -> line.endsWith("What was booked follows, unless a document with the same bookings keeps it from that, which was not compared")));
+		TLObject former = exports(exported("", "02.03.2031;Beispiel Werke;11.03.2031;250,50"), ArtificialBank.EXPORT_SCRIPT.replace("lines.day: $row[\"Buchung\"]", "lines.day: $row[\"Zweck\"]"));
+		TLObject other = later(_anna, _area, exported("Vermerk;Abgleich\n", "05.03.2031;Laden Beispiel;12.03.2031;-80,00"));
+		change(root(), "d -> scriniariusReleaseKind($d)", other);
+		await("It is booked.", () -> "booked".equals(state(other)));
+		note("Laden Beispiel", "A present");
+		String identity = onPayments("p -> $p.objectKey()");
+		// What was confirmed does not count for other rows.
+		TLObject corrected = corrected(sample(former), "lines: $doc.bankRows([\"Buchung\", \"Name\", \"Euro\", \"Zweck\"])\nlines.day: $row[\"Buchung\"]");
 		set(root(), corrected, "active");
-		TLObject newest = last;
-		await("They follow.", () -> "Nordlicht:Umsatzliste-2".equals(reader(newest)));
-		assertEquals("All at once.", "Nordlicht:Umsatzliste-2", reader(sample(former)));
-		assertEquals(21, payments().lines().count());
-		assertContains("2031-03-02: Giro 250.50\n2031-04-01: Giro 101.00", payments());
+		await("It stays.", () -> kept(_anna, other) != null);
+		assertContains("no confirmed document", kept(_anna, other));
+		await("The other one follows.", () -> "2031-03-02: Giro 250.50\n2031-03-12: Giro -80.00".equals(payments()));
+		readAgain(_anna, other);
+		await("It is to be confirmed.", () -> state(other).startsWith("failed"));
+		assertEquals("2031-03-02: Giro 250.50\n2031-03-12: Giro -80.00", payments());
+		change(root(), "d -> scriniariusReleaseKind($d)", other);
+		await("It follows.", () -> "booked".equals(state(other)) && "Nordlicht:Umsatzliste-2".equals(reader(other)));
+		assertEquals("2031-03-02: Giro 250.50\n2031-03-05: Giro -80.00", payments());
+		assertEquals(identity, onPayments("p -> $p.objectKey()"));
+		assertEquals("A present", eval(root(), "p -> $p.get(`scriniarius:Payment#notes`)", payment("Laden Beispiel")));
+		assertNull(kept(_anna, other));
+		assertEquals(0, asking());
+	}
+
+	/** Two copies of a settlement are one payment, which follows once both say the same. */
+	public void testCopiesFollow() throws Exception {
+		TLObject former = purchases(WRONG_DAY);
+		TLObject first = sample(former);
+		TLObject second = later(_anna, _area, purchase("01", "30", "300,00", "Auftragsart|Kauf", "Blatt|2"));
+		change(root(), "d -> if(scriniariusCanReleaseKind($d), scriniariusReleaseKind($d))", second);
+		await("It is booked.", () -> "booked".equals(state(second)));
+		assertEquals("2031-01-05: Artificial Fund 300.00 (30)", payments());
+		change(_anna, "p -> $p.set(`scriniarius:Payment#notes`, 'A present')", eval(root(), "all(`scriniarius:Payment`).singleElement()"));
+		String identity = onPayments("p -> $p.objectKey()");
+		set(root(), corrected(first, PAYMENT_DAY), "active");
+		await("They follow.", () -> List.of(first, second).stream().allMatch(d -> "Nordlicht:Kauf-2".equals(reader(d))));
+		assertEquals("2031-01-07: Artificial Fund 300.00 (30)", payments());
+		assertEquals("[A present]", onPayments("p -> $p.get(`scriniarius:Payment#notes`)"));
+		assertEquals(identity, onPayments("p -> $p.objectKey()"));
 	}
 
 	/** Without the corrected parser, nothing would be left that the former one could take its documents back from. */
@@ -2227,8 +2315,8 @@ public class TestWrittenParsers extends BasicTestCase {
 		assertContains("not read any more: 0", saved);
 		assertFalse(saved, saved.contains("104") || saved.contains("4,90") || saved.contains("2031-02"));
 		TLObject corrected = (TLObject) progress(root(), january).get("parser");
-		assertEquals("It reads these entries otherwise: Fees and taxes. 2 documents were read with the former parser. None of them gets other values. "
-			+ "One stays as booked; why is said below. One of these is not read completely any more.", english(root(), "p -> scriniariusParserReplacement($p)['text']", corrected));
+		assertEquals("It reads these entries otherwise: Fees and taxes. 2 documents were read with the former parser. None of them changes by itself. "
+			+ "One stays as booked, since the parser does not read it completely or nobody has confirmed it.", english(root(), "p -> scriniariusParserReplacement($p)['text']", corrected));
 		assertContains("The new parser does not read it completely.", changes(false, corrected));
 	}
 
@@ -2303,15 +2391,15 @@ public class TestWrittenParsers extends BasicTestCase {
 			ArtificialBank.EXPORT_SCRIPT.replace("lines.day: $row[\"Buchung\"]", "lines.day: $row[\"Zweck\"]"));
 		TLObject corrected = corrected(sample(former), "lines.day: $row[\"Buchung\"]\nlines.valueDay: $row[\"Zweck\"]");
 		assertEquals("""
-			umsaetze.csv | Day of a line (row 1) | Mar 11, 2031 | Mar 2, 2031 | What was booked follows
-			umsaetze.csv | Day of a line (row 2) | Mar 12, 2031 | Mar 5, 2031 | What was booked follows
-			umsaetze.csv | Value date of a line (row 1) |  | Mar 11, 2031 | What was booked follows
-			umsaetze.csv | Value date of a line (row 2) |  | Mar 12, 2031 | What was booked follows""", changes(false, corrected));
-		assertContains("(Zeile 1) | 11.03.2031 | 02.03.2031 | Was gebucht ist, folgt", changes(true, corrected));
+			umsaetze.csv | Day of a line (row 1) | Mar 11, 2031 | Mar 2, 2031 | Changes by itself
+			umsaetze.csv | Day of a line (row 2) | Mar 12, 2031 | Mar 5, 2031 | Changes by itself
+			umsaetze.csv | Value date of a line (row 1) |  | Mar 11, 2031 | Changes by itself
+			umsaetze.csv | Value date of a line (row 2) |  | Mar 12, 2031 | Changes by itself""", changes(false, corrected));
+		assertContains("(Zeile 1) | 11.03.2031 | 02.03.2031 | Ändert sich von selbst", changes(true, corrected));
 		set(root(), corrected, "active");
 		await("It follows.", () -> "Nordlicht:Umsatzliste-2".equals(reader(sample(former))));
 		assertNull("It is in use.", english(root(), "p -> scriniariusParserReplacement($p)", corrected));
-		assertContains("umsaetze.csv | Day of a line (row 1) | Mar 2, 2031 | Mar 11, 2031 | What was booked follows", changes(false, former));
+		assertContains("umsaetze.csv | Day of a line (row 1) | Mar 2, 2031 | Mar 11, 2031 | Changes by itself", changes(false, former));
 
 		for (int n = 1; n <= 21; n++) {
 			later(_anna, _area, exported("", String.format("%02d.06.2031;Example Shop;%02d.07.2031;-%d,00", n, n, n)));
@@ -2319,7 +2407,7 @@ public class TestWrittenParsers extends BasicTestCase {
 		change(_anna, "p -> $p.set(`scriniarius:Payment#notes`, 'A present')", eval(root(), "all(`scriniarius:Payment`).filter(p -> dateFormat('dd.MM').format($p.get(`scriniarius:Payment#date`)) == '20.06').singleElement()"));
 		TLObject other = corrected(sample(former), "lines.counterparty: $row[\"Buchung\"]\nlines.purpose: $row[\"Name\"]");
 		String text = (String) english(root(), "p -> scriniariusParserReplacement($p)['text']", other);
-		assertContains("22 documents were read with the former parser, and 20 of them were compared: the newest, and those that state the same bookings. 20 of them get other values", text);
+		assertContains("22 documents were read with the former parser, and the newest 20 were compared. 20 of them change by themselves", text);
 		assertContains("2 older documents were not compared", text);
 		assertEquals(40, changes(false, other).lines().count());
 	}

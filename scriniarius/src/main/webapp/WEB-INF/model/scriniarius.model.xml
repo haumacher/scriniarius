@@ -464,6 +464,20 @@
 				<classifier name="missing"/>
 			</enum>
 
+			<!-- Why a document stays as a former parser has read it, see de.haumacher.scriniarius.account.ParserReplacement. Each holds until the next release. -->
+			<enum name="KeptState">
+				<!-- The parser in use reads other amounts, accounts, units or lines: it is an open item. -->
+				<classifier name="differs"/>
+				<!-- The same, and a person has decided that it stays. -->
+				<classifier name="left"/>
+				<!-- The parser in use does not read it completely. -->
+				<classifier name="unread"/>
+				<!-- Nobody has confirmed what the parser in use reads. -->
+				<classifier name="unconfirmed"/>
+				<!-- Something went wrong. -->
+				<classifier name="failed"/>
+			</enum>
+
 			<!-- What a settlement is about. -->
 			<enum name="SettlementKind">
 				<classifier name="purchase"/>
@@ -2780,22 +2794,14 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</property>
-					<!-- Why it stays as the parser has read it that another one has replaced, in the same form. Empty if it follows, or has still to. -->
-					<property name="kept"
-						type="tl.core:Text"
+					<!-- Why it stays as the parser has read it that another one has replaced. Empty if it follows, or has still to. -->
+					<reference name="kept"
+						type="KeptState"
 					>
 						<annotations>
 							<visibility value="hidden"/>
 						</annotations>
-					</property>
-					<!-- The lines and settlements the parser in use reads otherwise in it, as long as it stays: another document that states one of them waits. One in each line, see de.haumacher.scriniarius.account.BankImport#otherwise. -->
-					<property name="keptLines"
-						type="tl.core:Text"
-					>
-						<annotations>
-							<visibility value="hidden"/>
-						</annotations>
-					</property>
+					</reference>
 					<!-- Empty for a document of a former version, until it is queued. See de.haumacher.scriniarius.filing.ReadingService. -->
 					<reference name="formState"
 						type="BankFormState"
