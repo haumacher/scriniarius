@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	A document of a bank says why it stays as a former parser has read it. What a release changes is listed with objects that are never stored.
+	A document of a bank says why it stays as a former parser has read it, from which file it was read, and what of it is still to be booked. What a release changes is listed with objects that are never stored.
 -->
 <migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"
@@ -83,6 +83,28 @@
 				<visibility value="hidden"/>
 			</annotations>
 		</create-reference>
+		<create-property name="scriniarius:BankDocument#readFile"
+			type="tl.core:String"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:BankDocument#toBook"
+			type="tl.core:Text"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Document#readWithDeleted"
+			type="tl.core:Boolean"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
 		<create-class name="scriniarius:ParserChange"
 			abstract="false"
 			final="false"

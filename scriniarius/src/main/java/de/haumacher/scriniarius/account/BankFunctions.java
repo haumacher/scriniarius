@@ -125,7 +125,8 @@ public class BankFunctions extends TLScriptFunctions {
 	 * <p>
 	 * Each line becomes an open payment on the account of the area that has the stated IBAN. A line that is booked already,
 	 * from another document or by hand, is not booked twice. A document may be booked again at any time; what its payments
-	 * are assigned to stays. If the account is not known, the document waits until an account gets the IBAN. A document that
+	 * are assigned to stays. Payments that were deleted are booked again if the document is read now, that is without
+	 * <code>statement</code>. If the account is not known, the document waits until an account gets the IBAN. A document that
 	 * names no account belongs to the account of the one dossier with an account it is in. If the document contradicts
 	 * itself, nothing is booked.
 	 * </p>

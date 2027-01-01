@@ -396,10 +396,8 @@ record BankForm(Type type, DocumentKind kind, String documentType, String parser
 			.equals(other);
 	}
 
-	/** Whether the other one was read in the same file, as far as that can be told: both have the same numbers, days and lines. */
-	boolean isReadAs(BankForm other) {
-		return hasSameFigures(other) && Objects.equals(day, other.day) && lines.stream().map(BankLine::key).toList().equals(other.lines.stream().map(BankLine::key).toList())
-			&& settlements.stream().map(Settlement::day).toList().equals(other.settlements.stream().map(Settlement::day).toList());
+	BankForm withSettlements(List<Settlement> others) {
+		return new BankForm(type, kind, documentType, parserVersion, bank, account, day, accountName, coverage, lines, settlementAccount, others, positions, totalValue);
 	}
 
 	/** Whether both are about the same account or portfolio with the same balances, securities, amounts and units. The lines of an account are not compared. */

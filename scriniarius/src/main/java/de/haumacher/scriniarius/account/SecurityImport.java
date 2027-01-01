@@ -112,6 +112,9 @@ final class SecurityImport {
 
 	private final Map<String, TLObject> _decisions;
 
+	/** The keys of the settlements whose payment a person has deleted. */
+	private final Set<String> _deleted;
+
 	/** The securities of the portfolio, with those that are created. */
 	private final List<TLObject> _securities;
 
@@ -121,8 +124,9 @@ final class SecurityImport {
 
 	private final List<Undecided> _undecided = new ArrayList<>();
 
-	private SecurityImport(TLObject document, TLObject part, ParseResult result, TLObject portfolio, Map<String, TLObject> decisions) {
+	private SecurityImport(TLObject document, TLObject part, ParseResult result, TLObject portfolio, Map<String, TLObject> decisions, Set<String> deleted) {
 		_document = document;
+		_deleted = deleted;
 		_part = part;
 		_result = result;
 		_portfolio = portfolio;
@@ -130,8 +134,8 @@ final class SecurityImport {
 		_securities = new ArrayList<>(Portfolios.securities(portfolio));
 	}
 
-	/** Books the document, or lets it wait for its portfolio. Its checks have passed. */
-	static void book(TLObject document, TLObject part, ParseResult result, Map<String, TLObject> decisions) {
+	/** Books the document without the settlements with the deleted keys, or lets it wait for its portfolio. Its checks have passed. */
+	static void book(TLObject document, TLObject part, ParseResult result, Map<String, TLObject> decisions, Set<String> deleted) {
 		TLObject booked = BankRecords.portfolio(part);
 		TLObject portfolio = booked == null ? portfolio(document, (String) part.tValueByName(BankRecords.STATED_ACCOUNT)) : booked;
 		if (portfolio == null) {
@@ -144,7 +148,7 @@ final class SecurityImport {
 			return;
 		}
 		try {
-			new SecurityImport(document, part, result, portfolio, decisions).book();
+			new SecurityImport(document, part, result, portfolio, decisions, deleted).book();
 		} catch (Refused ex) {
 			BankImport.conclude(part, "failed", List.of(ex._reason));
 			return;
@@ -271,10 +275,40 @@ final class SecurityImport {
 				.filter(posting -> posting.tContainer() != null && main.security() == Portfolios.securityOf(posting) && Objects.equals(main.movement(), Portfolios.movement(posting))).toList();
 	}
 
-	/** Whether the main posting of a settlement has none of the keys, which are those of the bookings and the questions of the document. */
-	static boolean isAnyMissing(BankForm form, Set<String> keys) {
+	/** The keys of the main postings of the settlements, <code>null</code> for one without any. */
+	static List<String> mainKeys(BankForm form) {
 		List<ProposedTransaction> transactions = form.result().transactions();
-		return IntStream.range(0, transactions.size()).mapToObj(n -> mainKey(booked(transactions.get(n)), n)).anyMatch(key -> key != null && !keys.contains(key) && !keys.contains(TRADE + key));
+		return IntStream.range(0, transactions.size()).mapToObj(n -> mainKey(booked(transactions.get(n)), n)).toList();
+	}
+
+	/** The keys of the main postings of the settlements that are the same ones in both readings. */
+	static Map<String, String> mainKeys(BankForm before, BankForm form, boolean isSameFile) {
+		List<String> former = mainKeys(before);
+		List<String> now = mainKeys(form);
+		Map<String, String> result = new HashMap<>();
+		same(before, form, isSameFile).forEach((n, m) -> result.put(former.get(n.intValue()), now.get(m.intValue())));
+		return result;
+	}
+
+	/** The key of the line or settlement the question is about. */
+	static String keyOf(TLObject question) {
+		String key = BankRecords.key(question);
+		return key.startsWith(TRADE) ? key.substring(TRADE.length()) : key;
+	}
+
+	/** What was read before, with what is read now for the settlements whose main posting has one of the keys now, so that they are not compared. */
+	static BankForm without(BankForm before, Set<String> keys, BankForm form, boolean isSameFile) {
+		if (keys.isEmpty() || before.settlements().isEmpty()) {
+			return before;
+		}
+		List<String> now = mainKeys(form);
+		List<BankForm.Settlement> settlements = new ArrayList<>(before.settlements());
+		same(before, form, isSameFile).forEach((n, m) -> {
+			if (keys.contains(now.get(m.intValue()))) {
+				settlements.set(n.intValue(), form.settlements().get(m.intValue()));
+			}
+		});
+		return before.withSettlements(settlements);
 	}
 
 	/** The key of the posting that tells most: the units, or else the first one. */
@@ -441,7 +475,10 @@ final class SecurityImport {
 		}
 		int index = 0;
 		for (ProposedTransaction transaction : _result.transactions()) {
-			book(transaction, index++);
+			if (!_deleted.contains(mainKey(booked(transaction), index))) {
+				book(transaction, index);
+			}
+			index++;
 		}
 		recognizePositions();
 

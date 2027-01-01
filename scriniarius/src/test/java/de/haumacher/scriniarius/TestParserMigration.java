@@ -36,6 +36,9 @@ public class TestParserMigration extends BasicTestCase {
 		<delete-class name="scriniarius:ParserRound"/>
 		<delete-class name="scriniarius:ParserTrial"/>
 		<delete-reference name="scriniarius:BankDocument#kept"/>
+		<delete-property name="scriniarius:BankDocument#readFile"/>
+		<delete-property name="scriniarius:BankDocument#toBook"/>
+		<delete-property name="scriniarius:Document#readWithDeleted"/>
 		<delete-enumeration name="scriniarius:KeptState"/>
 		<delete-reference name="scriniarius:ParserChange#document"/>
 		<delete-class name="scriniarius:ParserChange"/>""";

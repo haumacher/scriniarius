@@ -443,15 +443,16 @@ final class Settlements {
 			.flatMap(posting -> BankRecords.sources(posting).stream()).map(BankRecords::document).distinct().toList();
 	}
 
-	/** The account was deleted: the settlement cannot be booked without it, and waits until it is read again. */
-	static void accountLost(TLObject document) {
-		TLObject part = BankRecords.part(document);
-		if (part == null) {
-			return;
+	/**
+	 * The account was deleted: the settlement cannot be booked without it, and waits until it is read again.
+	 *
+	 * @param deleted
+	 *        What {@link BankImport#keysOfDeleted(TLObject)} has answered before.
+	 */
+	static void accountLost(TLObject document, Set<String> deleted) {
+		if (BankRecords.part(document) != null) {
+			BankImport.takeBack(document, deleted);
 		}
-		BankImport.clearUndecided(part);
-		BankRecords.withdraw(BankRecords.sourcesOf(document));
-		BankImport.conclude(part, "failed", List.of(I18NConstants.NOT_BOOKED_ACCOUNT_DELETED));
 	}
 
 }

@@ -11,7 +11,6 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -64,6 +63,10 @@ import de.haumacher.scriniarius.bank.parser.result.ProposedSnapshotPosition;
  * The same holds for a document somebody has read again or confirmed while a former parser has read what is booked ({@link #isDecided}). Any other document that is read again, by
  * whatever parser and for whatever reason, is booked anew, unless that would take away a payment a person has added something to: then it stays and asks, too. If its parser is none of
  * those connected with the one that has read it before, it says so ({@link #ELSEWHERE}).
+ * </p>
+ *
+ * <p>
+ * A payment a person has deleted comes back by none of this ({@link BankImport#deleted}), but only if somebody has the document read again.
  * </p>
  */
 public final class ParserReplacement {
@@ -241,32 +244,16 @@ public final class ParserReplacement {
 	}
 
 	/**
-	 * Whether what is booked was read in the file the document has now: the parser that has read it says the same. In another file, a line or settlement of another day is another
-	 * one.
-	 */
-	private static boolean isSameFile(TLObject document, ParseResult now) {
-		if (isReplaced(document, now)) {
-			return true;
-		}
-		BankForm booked = BankForms.read(BankRecords.part(document));
-		if (booked.isReadAs(BankForm.of(now))) {
-			return true;
-		}
-		try {
-			ParseResult before = before(document);
-			return before != null && booked.isReadAs(BankForm.of(before));
-		} catch (DraftException ex) {
-			return false;
-		}
-	}
-
-	/**
 	 * Has what is booked from the document follow what the new parser says, if that changes nothing but texts and days. Otherwise, it says why it stays.
 	 *
 	 * @return Whether the document says something else now.
 	 */
 	public static boolean store(TLObject document, Reading reading) {
-		if (!document.tValid() || BankRecords.part(document) == null || !decide(document, reading.now())) {
+		if (!document.tValid() || BankRecords.part(document) == null) {
+			return false;
+		}
+		BankImport.note(document);
+		if (!decide(document, reading.now())) {
 			return false;
 		}
 		followTitle(document, reading);
@@ -284,7 +271,7 @@ public final class ParserReplacement {
 			return false;
 		}
 		String state = elsewhere(document, now);
-		BankImport.follow(document, now, isSameFile(document, now));
+		BankImport.follow(document, now, BankImport.isSameFile(document));
 		keep(document, state);
 		return true;
 	}
@@ -299,14 +286,14 @@ public final class ParserReplacement {
 
 	private static void replace(TLObject document, ParseResult now) {
 		String state = elsewhere(document, now);
-		BankImport.replace(document, now, isSameFile(document, now));
+		BankImport.replace(document, now, BankImport.isSameFile(document));
 		keep(document, state);
 	}
 
 	/** Why the document stays as it is booked if the new parser says this, <code>null</code> if it follows by itself. */
 	private static String keptBecause(TLObject document, ParseResult now) {
 		String unread = unreadBecause(now);
-		return unread != null ? unread : BankImport.isSame(document, BankForm.of(now), isSameFile(document, now)) ? null : DIFFERS;
+		return unread != null ? unread : BankImport.isSame(document, BankForm.of(now), BankImport.isSameFile(document)) ? null : DIFFERS;
 	}
 
 	/** Why the new parser does not read the document so that it can be booked, <code>null</code> if it does. */
@@ -325,7 +312,7 @@ public final class ParserReplacement {
 		if (!BankImport.isAnyBooked(document) || unreadBecause(now) != null) {
 			return false;
 		}
-		if (isReplaced(document, now) || !losing(document, now).isEmpty()) {
+		if (isReplaced(document, now) || !losing(document, now).isEmpty() || isAnyDeletedUnclear(document, now)) {
 			decide(document, now);
 		} else {
 			replace(document, now);
@@ -335,14 +322,19 @@ public final class ParserReplacement {
 
 	/** The payments that go if the document is booked as it is read now, and that a person has added something to. */
 	private static List<TLObject> losing(TLObject document, ParseResult now) {
-		return BankImport.going(BankImport.lost(document, BankForm.of(now), isSameFile(document, now))).stream().filter(payment -> !BankRecords.ofPerson(payment).isEmpty()).toList();
+		return BankImport.going(BankImport.lost(document, BankForm.of(now), BankImport.isSameFile(document))).stream().filter(payment -> !BankRecords.ofPerson(payment).isEmpty()).toList();
+	}
+
+	/** Whether it cannot be told which line or settlement belongs to a payment a person has deleted, so that it might come back. */
+	private static boolean isAnyDeletedUnclear(TLObject document, ParseResult now) {
+		return BankImport.deleted(document, BankForm.of(now), BankImport.isSameFile(document)).isUnclear();
 	}
 
 	/** Whether what is booked from the document was read by a former parser in the same file. */
 	static boolean isReplaced(TLObject document, ParseResult now) {
 		TLObject parser = Parsers.active().stream().filter(active -> active.tValueByName(Parsers.DOCUMENT_TYPE).equals(now.documentType())).findFirst().orElse(null);
 		return parser != null && BankImport.isAnyBooked(document) && writer(BankRecords.part(document), parser) != null
-			&& !(document.tValueByName("fileChanged") instanceof Date changed && parser.tValueByName(Parsers.RELEASED_AT) instanceof Date released && changed.after(released));
+			&& BankImport.isSameFile(document);
 	}
 
 	/** Notes why the document stays that was read again. */
@@ -390,7 +382,7 @@ public final class ParserReplacement {
 			throw new TopLogicException(I18NConstants.ERROR_NOT_BOOKED_AGAIN);
 		}
 		// What another file has said is nothing that could follow.
-		return new Reading(isSameFile(document, now) ? before(document) : null, now);
+		return new Reading(BankImport.isSameFile(document) ? before(document) : null, now);
 	}
 
 	/** Whether the document is booked as it was read before, and not as it is read now. */
@@ -416,10 +408,13 @@ public final class ParserReplacement {
 		if (!payments.isEmpty()) {
 			result.add(named(I18NConstants.BOOK_AGAIN_LOSES, payments));
 		}
-		List<String> others = BankImport.lost(document, BankForm.of(now), isSameFile(document, now)).stream().map(TLObject::tContainer).filter(owner -> owner != null && !Payments.isPayment(owner)).flatMap(posting -> BankRecords.sources(posting).stream())
+		List<String> others = BankImport.lost(document, BankForm.of(now), BankImport.isSameFile(document)).stream().map(TLObject::tContainer).filter(owner -> owner != null && !Payments.isPayment(owner)).flatMap(posting -> BankRecords.sources(posting).stream())
 			.map(BankRecords::document).filter(other -> other != document).distinct().map(MetaLabelProvider.INSTANCE::getLabel).toList();
 		if (!others.isEmpty()) {
 			result.add(named(I18NConstants.BOOK_AGAIN_TWICE, others));
+		}
+		if (isAnyDeletedUnclear(document, now)) {
+			result.add(Parsers.text(I18NConstants.BOOK_AGAIN_DELETED));
 		}
 		return String.join("\n\n", result);
 	}
@@ -450,7 +445,7 @@ public final class ParserReplacement {
 	private static List<Difference> differences(TLObject document, ParseResult result) {
 		BankForm before = BankForms.read(BankRecords.part(document));
 		BankForm now = BankForm.of(result);
-		boolean isSameFile = isSameFile(document, result);
+		boolean isSameFile = BankImport.isSameFile(document);
 		List<Difference> differences = new ArrayList<>();
 		compare(differences, now.type().isOfSecurities() ? "portfolio" : "iban", 0, before.account(), now.account());
 		if (now.type().isOfSecurities()) {
@@ -459,15 +454,7 @@ public final class ParserReplacement {
 		compare(differences, FormReader.OPENING, 0, before.coverage() == null ? null : money(before.coverage().opening()), now.coverage() == null ? null : money(now.coverage().opening()));
 		compare(differences, FormReader.CLOSING, 0, before.coverage() == null ? null : money(before.coverage().closing()), now.coverage() == null ? null : money(now.coverage().closing()));
 
-		Map<String, String> keys = BankImport.keys(before.lines(), now.lines(), isSameFile);
-		if (isSameFile && before.lines().size() == now.lines().size()) {
-			// To be compared with each other, those at the same place belong together.
-			for (int n = 0; n < now.lines().size(); n++) {
-				if (!keys.containsValue(now.lines().get(n).key())) {
-					keys.putIfAbsent(before.lines().get(n).key(), now.lines().get(n).key());
-				}
-			}
-		}
+		Map<String, String> keys = BankImport.samePlaces(before.lines(), now.lines(), isSameFile);
 		Map<String, BankLine> lines = BankImport.byKey(now.lines());
 		for (int n = 0; n < before.lines().size(); n++) {
 			compare(differences, n + 1, before.lines().get(n), lines.get(keys.get(before.lines().get(n).key())));

@@ -185,6 +185,8 @@ Art, Korrespondent, Gegenstand, Zeitraum, Empfänger, Zusammenfassung, Betrag, T
 berichtigt haben**.
 Passt keine Art, hat das Dokument danach keine. Nur wenn sich kein Datum findet, bleibt das vorhandene. *Notizen* und *Papieroriginal* bleiben.
 
+Gelöschte Zahlungen eines Dokuments einer Bank werden wieder gebucht. Das geschieht nur, wenn Sie *Erneut lesen* wählen, und nicht, wenn Scriniarius das Dokument von selbst liest.
+
 Sie können auch [mehrere Dokumente](doc:documents#mehrere-dokumente-auf-einmal) auf einmal erneut lesen lassen, etwa damit ältere die Titel
 ihrer Reihe bekommen.
 

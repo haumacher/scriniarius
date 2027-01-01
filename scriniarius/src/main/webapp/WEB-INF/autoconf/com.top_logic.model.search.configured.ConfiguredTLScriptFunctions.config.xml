@@ -206,8 +206,8 @@
 							<de>Dokument erneut lesen lassen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Queues a document to have its file read by the language model and to be filed. The reading is done in the background, once the transaction is committed and the documents waiting longer are read. A document whose file the application cannot read (<code>scriniariusCanRead</code>) is only compared with the marks of the dossiers again.</p>]]></en>
-							<de><![CDATA[<p>Stellt ein Dokument an, damit das Sprachmodell seine Datei liest und es abgelegt wird. Gelesen wird im Hintergrund, sobald die Transaktion abgeschlossen ist und die Dokumente gelesen sind, die schon länger warten. Ein Dokument, dessen Datei die Anwendung nicht lesen kann (<code>scriniariusCanRead</code>), wird nur erneut mit den Kennzeichen der Akten verglichen.</p>]]></de>
+							<en><![CDATA[<p>Queues a document to have its file read by the language model and to be filed. The reading is done in the background, once the transaction is committed and the documents waiting longer are read. A document whose file the application cannot read (<code>scriniariusCanRead</code>) is only compared with the marks of the dossiers again. Payments of a document of a bank that were deleted are booked again.</p>]]></en>
+							<de><![CDATA[<p>Stellt ein Dokument an, damit das Sprachmodell seine Datei liest und es abgelegt wird. Gelesen wird im Hintergrund, sobald die Transaktion abgeschlossen ist und die Dokumente gelesen sind, die schon länger warten. Ein Dokument, dessen Datei die Anwendung nicht lesen kann (<code>scriniariusCanRead</code>), wird nur erneut mit den Kennzeichen der Akten verglichen. Gelöschte Zahlungen eines Dokuments einer Bank werden wieder gebucht.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -222,6 +222,8 @@
 						</parameters>
 						<implementation><![CDATA[{
   $document.set(`scriniarius:Document#readStoredText`, null);
+  /* Somebody wants it: a payment of a bank document that was deleted comes back. */
+  if($document.get(`scriniarius:Document#bankDocument`) != null, $document.set(`scriniarius:Document#readWithDeleted`, true));
   /* The change handler of the state does the same, but sees no change another handler makes. */
   if(!scriniariusIsQueued($document), $document.set(`scriniarius:Document#queuedAt`, now()));
   $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);

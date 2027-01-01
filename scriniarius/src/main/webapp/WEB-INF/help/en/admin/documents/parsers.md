@@ -63,7 +63,7 @@ With the release, the former parser is switched off, and each of its documents i
 
 - **Only texts and days are read differently**: the document changes by itself. Its payments stay the same ones and get the new texts and days. What somebody has
   added or changed by hand stays, such as a note, the contract a payment is assigned to, or a corrected payee. If another document states the same payment otherwise,
-  the payment stays as it is.
+  the payment stays as it is. A payment somebody has deleted does not come back. [*Read again*](doc:filing#reading-again) brings it back.
 - **An amount, an account, a number of units or the number of lines is another one**: the document stays as it is booked and is an
   [open item](doc:open-items#document-read-differently). There, somebody compares both and has it booked again or leaves it.
 - **The new parser does not read it completely, or nobody has confirmed its texts**: it stays as it is booked, and says so itself. *Read again* tries

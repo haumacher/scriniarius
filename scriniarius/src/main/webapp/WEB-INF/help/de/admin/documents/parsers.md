@@ -68,7 +68,8 @@ Mit der Freigabe wird der bisherige Parser abgeschaltet, und jedes seiner Dokume
 
 - **Nur Texte und Tage werden anders gelesen**: Das Dokument ändert sich von selbst. Seine Zahlungen bleiben dieselben und bekommen die neuen Texte und Tage. Was
   jemand von Hand ergänzt oder geändert hat, bleibt, etwa eine Notiz, der Vertrag, dem eine Zahlung zugeordnet ist, oder ein berichtigter Empfänger. Steht dieselbe
-  Zahlung in einem anderen Dokument anders, bleibt die Zahlung, wie sie ist.
+  Zahlung in einem anderen Dokument anders, bleibt die Zahlung, wie sie ist. Eine Zahlung, die jemand gelöscht hat, kommt nicht wieder.
+  [*Erneut lesen*](doc:filing#erneut-lesen) bringt sie zurück.
 - **Ein Betrag, ein Konto, eine Stückzahl oder die Zahl der Zeilen ist eine andere**: Das Dokument bleibt so gebucht, wie es ist, und ist ein
   [offener Punkt](doc:open-items#dokument-anders-gelesen). Dort vergleicht jemand beides und lässt es neu buchen oder so, wie es ist.
 - **Der neue Parser liest es nicht vollständig, oder niemand hat seine Texte bestätigt**: Es bleibt so gebucht, wie es ist, und sagt das selbst. *Erneut lesen*

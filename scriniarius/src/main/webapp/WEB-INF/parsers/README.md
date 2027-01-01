@@ -167,7 +167,12 @@ amounts or security are others, so that it keeps all a person has added. `scrini
 is stored at it (`BankDocument#kept`, a `KeptState`). Read again or confirmed later, it goes by the same rule. So no document waits for another one, and nothing of a person goes without being asked about.
 This does not depend on the chain: any other document that is booked and read again, e.g. by the first parser released in place of a shipped one, by a shipped one since the corrected one does not pass, or with
 another file, is booked anew only if no payment goes that a person has added something to. Otherwise it follows or asks, too. One that was read by a parser outside of its chain says by which one (`elsewhere`).
-In another file (the former parser does not read there what is booked), a line or settlement of another day is another one.
+In another file, a line or settlement of another day is another one. Which file was read is stored with the form (`BankDocument#readFile`, a hash), so a parser of the application that an update has
+changed does not make another file of it. In the same file, lines left over are paired as those of two documents (`LineMatching`). A document of a former version has no hash: it counts as the same file unless
+that was changed after the document was read (`Document#fileChanged`).
+A payment a person has deleted stays deleted whenever the application reads the document by itself, also after a confirmation, and nothing is asked because of it (`BankImport.deleted`). The application fills in
+only what it has taken back with the account of a security: `BankDocument#toBook` has the keys of these lines and settlements. *Read again* (`scriniariusReadAgain`, `Document#readWithDeleted`), and `scriniariusImportBankDocument` for a document it reads itself, notes all others
+there, too, and so brings deleted payments back. If it cannot be told which line a deleted payment belongs to now, the document asks.
 The page of the parser lists before the release what changes (`scriniariusParserReplacement`). A parser cannot be deleted while documents are booked as it has read them and another one of the chain is there.
 
 A draft passes if the form is complete and its checks (`FormChecks`, the ones a person's entries have to pass, too) find

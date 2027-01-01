@@ -176,6 +176,8 @@ that one only.
 correspondent, subject, period, recipient, summary, amount, dates and values are written anew, **also where you have corrected them**. If no kind fits,
 the document has none afterwards. Only if no date is found, the one that is there stays. *Notes* and *Paper original* stay.
 
+Payments of a document of a bank that you have deleted are booked again. That happens only if you choose *Read again*, not when Scriniarius reads the document by itself.
+
 You can also have [several documents](doc:documents#several-documents-at-once) read again at once, for example to give older ones the titles
 of their series.
 

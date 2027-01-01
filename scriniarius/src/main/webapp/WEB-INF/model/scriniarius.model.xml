@@ -1790,6 +1790,18 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</property>
+					<!--
+						Whether somebody has had a document of a bank read again (scriniariusReadAgain), and it was not read since: then payments that
+						were deleted are booked again. They are not if the application reads it by itself, e.g. since a parser was released.
+					-->
+					<property name="readWithDeleted"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
 					<!-- Empty for a document no user has added, e.g. one from the network folder. It gives no right. -->
 					<reference name="owner"
 						kind="forwards"
@@ -2804,6 +2816,29 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</reference>
+					<!--
+						The hash of the file it was read from, which tells whether the document has another one now. Empty if a former version has
+						read it.
+					-->
+					<property name="readFile"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!--
+						The keys of the lines or settlements that are not booked and have to be, one in each line: their bookings went with the
+						account of a security, or somebody has had the document read again. The payment of any other one without a booking was
+						deleted by a person, and does not come back by itself.
+					-->
+					<property name="toBook"
+						type="tl.core:Text"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
 					<!-- Empty for a document of a former version, until it is queued. See de.haumacher.scriniarius.filing.ReadingService. -->
 					<reference name="formState"
 						type="BankFormState"
