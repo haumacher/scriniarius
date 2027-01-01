@@ -2713,13 +2713,44 @@ public class TestWrittenParsers extends BasicTestCase {
 		assertEquals("booked", state(document));
 		assertEquals(0, asking());
 
-		save(document, exported("", "02.03.2031;Beispiel Werke;Lohn;250,50", "04.03.2031;Example Bank;Entgelt neu;-3,00", "05.03.2031;Example Shop;Hut;-20,00"));
-		assertEquals("2031-03-02: Giro 250.50", payments());
-		assertEquals(1, asking());
-		assertContains("-20.00", differences(document));
-		assertContains("Example Bank, -3.00 €", question(_anna, document));
-		change(_anna, "d -> scriniariusBookAgain($d)", document);
+		save(document, exported("", "02.03.2031;Beispiel Werke;Lohn;250,50", "03.03.2031;Example Bank;Entgelt neu;-3,00", "05.03.2031;Example Shop;Hut;-20,00"));
 		assertEquals("2031-03-02: Giro 250.50\n2031-03-05: Giro -20.00", payments());
+		assertEquals("booked", state(document));
+		assertEquals(0, asking());
+	}
+
+	/** In another file, only a payment of the same day is the deleted one: it stays deleted in a better scan, and the rent of the next month is booked. */
+	public void testDeletedInOtherFile() throws Exception {
+		giro(IBAN);
+		startReading();
+		TLObject document = later(_anna, _area, BankSamples.statement("01.01.", "31.01.", "100.00", line("03.01.", "Example Housing", "Rent", "-80.00"), line("05.01.", "Example Bar", "Lunch", "-5.00")));
+		delete("Example Housing");
+		save(document, BankSamples.statement("01.01.", "31.01.", "100.00", line("03.01.", "Example Housing", "Rent of January", "-80.00"), line("05.01.", "Example Bar", "Lunch", "-5.00")));
+		assertEquals("2031-01-05: Giro -5.00", payments());
+		assertEquals(0, asking());
+		save(document, BankSamples.statement("01.02.", "28.02.", "100.00", line("03.02.", "Example Housing", "Rent", "-80.00"), line("05.02.", "Example Bar", "Lunch", "-5.00")));
+		assertEquals("2031-02-03: Giro -80.00\n2031-02-05: Giro -5.00", payments());
+		assertEquals("booked", state(document));
+		assertEquals(0, asking());
+		// The same if it was the only one.
+		delete("Example Housing");
+		delete("Example Bar");
+		save(document, BankSamples.statement("01.03.", "31.03.", "100.00", line("03.03.", "Example Housing", "Rent", "-80.00")));
+		assertEquals("2031-03-03: Giro -80.00", payments());
+		assertEquals(0, asking());
+	}
+
+	/** The same for a settlement. */
+	public void testDeletedSettlementInOtherFile() throws Exception {
+		TLObject document = sample(purchases());
+		change(_anna, "all(`scriniarius:Payment`).singleElement().delete()");
+		save(document, purchase("01", "30", "300,00", "Auftragsart|Kauf", "Hinweis|Zweitschrift"));
+		assertEquals("", payments());
+		assertEquals(0, asking());
+		save(document, purchase("02", "30", "300,00", "Auftragsart|Kauf"));
+		assertEquals("2031-02-07: Artificial Fund 300.00 (30)", payments());
+		assertEquals("booked", state(document));
+		assertEquals(0, asking());
 	}
 
 	/** Who has chosen to read the document again gets everything back, also if its file is saved before it is read. */

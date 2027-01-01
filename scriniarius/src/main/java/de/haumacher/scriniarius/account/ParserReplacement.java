@@ -306,7 +306,7 @@ public final class ParserReplacement {
 
 	/**
 	 * Decides about a document that was read again and is booked already. If a former parser has read what is booked, it follows, or stays and asks, as after the release. The
-	 * same holds if something of a person would be lost. Any other one is booked anew.
+	 * same holds if something of a person would be lost, or if the same file has something new beside a payment somebody has deleted. Any other one is booked anew.
 	 *
 	 * @return Whether that is done. Otherwise nothing is booked yet, or it cannot be booked as it is read now and has failed.
 	 */
@@ -314,7 +314,7 @@ public final class ParserReplacement {
 		if (!BankImport.isAnyBooked(document) || unreadBecause(now) != null) {
 			return false;
 		}
-		if (isReplaced(document, now) || !losing(document, now).isEmpty() || !deleted(document, now).added().isEmpty()) {
+		if (isReplaced(document, now) || !losing(document, now).isEmpty() || isAnyInDoubt(document, now)) {
 			decide(document, now);
 		} else {
 			replace(document, now);
@@ -325,6 +325,12 @@ public final class ParserReplacement {
 	/** The payments that go if the document is booked as it is read now, and that a person has added something to. */
 	private static List<TLObject> losing(TLObject document, ParseResult now) {
 		return BankImport.going(BankImport.lost(document, BankForm.of(now), BankImport.isSameFile(document))).stream().filter(payment -> !BankRecords.ofPerson(payment).isEmpty()).toList();
+	}
+
+	/** Whether something is not booked that may belong to what somebody has deleted. What is new in another file does not, unless it is not known what was deleted. */
+	private static boolean isAnyInDoubt(TLObject document, ParseResult now) {
+		BankImport.Deleted deleted = deleted(document, now);
+		return !deleted.added().isEmpty() && (deleted.former().isEmpty() || BankImport.isSameFile(document));
 	}
 
 	private static BankImport.Deleted deleted(TLObject document, ParseResult now) {

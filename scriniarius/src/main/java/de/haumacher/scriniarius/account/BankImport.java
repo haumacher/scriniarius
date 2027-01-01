@@ -375,7 +375,8 @@ public final class BankImport {
 	 * @param former
 	 *        The keys of the lines and settlements whose payments it were.
 	 * @param keys
-	 *        The keys they have now. They stay without a payment. A line has still the same amount, and a settlement the same security, units and amounts.
+	 *        The keys they have now. They stay without a payment. A line has still the same amount, and a settlement the same security, units and amounts. In another file, the
+	 *        day is the same, too: the next month may have the same rent.
 	 * @param added
 	 *        The keys of the other lines and settlements that are not those that are booked. They are new, and a person decides, since somebody has deleted something.
 	 */
@@ -414,7 +415,7 @@ public final class BankImport {
 				added.remove(now);
 			}
 		});
-		BiPredicate<String, String> hasSameFigures = isOfSecurities ? SecurityImport.sameFigures(before, form) : sameAmount(before, form);
+		BiPredicate<String, String> hasSameFigures = isOfSecurities ? SecurityImport.sameFigures(before, form, isSameFile) : sameAmount(before, form, isSameFile);
 		Set<String> found = new LinkedHashSet<>();
 		List<String> left = new ArrayList<>();
 		for (String key : former) {
@@ -435,10 +436,17 @@ public final class BankImport {
 		return new Deleted(former, found, added);
 	}
 
-	private static BiPredicate<String, String> sameAmount(BankForm before, BankForm form) {
+	private static BiPredicate<String, String> sameAmount(BankForm before, BankForm form, boolean isSameFile) {
 		Map<String, BankLine> former = byKey(before.lines());
 		Map<String, BankLine> lines = byKey(form.lines());
-		return (key, now) -> former.get(key).amount() == lines.get(now).amount();
+		return (key, now) -> former.get(key).amount() == lines.get(now).amount() && (isSameFile || isSameDay(former.get(key), lines.get(now)));
+	}
+
+	/** Whether both lines have the same booking date or the same value date. */
+	private static boolean isSameDay(BankLine line, BankLine other) {
+		LocalDate booked = line.posting().bookingDate();
+		return booked != null && booked.equals(other.posting().bookingDate())
+			|| isSameDay(line, other.posting().valueDate(), other.posting().bookingDate(), other::executedAt);
 	}
 
 	/** Whether all bookings of the document are lines or settlements of the form. */

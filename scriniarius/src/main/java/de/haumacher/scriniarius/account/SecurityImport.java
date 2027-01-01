@@ -296,11 +296,15 @@ final class SecurityImport {
 		return key.startsWith(TRADE) ? key.substring(TRADE.length()) : key;
 	}
 
-	/** Whether the settlements with the keys, before and now, are about the same security with the same units and amounts. */
-	static BiPredicate<String, String> sameFigures(BankForm before, BankForm form) {
+	/** Whether the settlements with the keys, before and now, are about the same security with the same units and amounts, and in another file also of the same day. */
+	static BiPredicate<String, String> sameFigures(BankForm before, BankForm form, boolean isSameFile) {
 		List<String> former = mainKeys(before);
 		List<String> now = mainKeys(form);
-		return (key, other) -> before.settlements().get(former.indexOf(key)).hasSameFigures(form.settlements().get(now.indexOf(other)));
+		return (key, other) -> {
+			BankForm.Settlement settlement = before.settlements().get(former.indexOf(key));
+			BankForm.Settlement current = form.settlements().get(now.indexOf(other));
+			return settlement.hasSameFigures(current) && (isSameFile || Objects.equals(settlement.day(), current.day()));
+		};
 	}
 
 	/** Whether each settlement has one counterpart with the same units and amounts, besides those whose payment a person has deleted. */
