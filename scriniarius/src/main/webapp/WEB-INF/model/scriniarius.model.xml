@@ -464,9 +464,9 @@
 				<classifier name="missing"/>
 			</enum>
 
-			<!-- Why a document stays as a former parser has read it, see de.haumacher.scriniarius.account.ParserReplacement. Each holds until the next release. -->
+			<!-- Why a document stays as it was read before, see de.haumacher.scriniarius.account.ParserReplacement. Each holds until the next release. -->
 			<enum name="KeptState">
-				<!-- The parser in use reads other amounts, accounts, units or lines: it is an open item. -->
+				<!-- Other amounts, accounts, units or lines are read now, by another parser or in another file: it is an open item. -->
 				<classifier name="differs"/>
 				<!-- The same, and a person has decided that it stays. -->
 				<classifier name="left"/>
@@ -476,6 +476,8 @@
 				<classifier name="unconfirmed"/>
 				<!-- Something went wrong. -->
 				<classifier name="failed"/>
+				<!-- It does not stay: a parser has read it that does not take the place of the former one. -->
+				<classifier name="elsewhere"/>
 			</enum>
 
 			<!-- What a settlement is about. -->

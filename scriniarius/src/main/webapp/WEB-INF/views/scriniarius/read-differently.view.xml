@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	The document in the "document" channel that the parser in use reads otherwise than it is booked, since it was corrected (ParserReplacement): the values that differ, what is
+	The document in the "document" channel that is read otherwise than it is booked, e.g. since its parser was corrected (ParserReplacement): the values that differ, what is
 	booked, and the two answers.
 -->
 <view>
 	<channels>
 		<channel name="document"/>
-		<!-- Reads the file by both parsers. Without an entry, they have nothing in common that could be compared. -->
+		<!-- Reads the file. Without an entry, nothing could be compared. -->
 		<derived-channel name="differences"
 			expr="if($document == null, [], scriniariusReadDifferences($document).filter(change -> $change.get(`scriniarius:ParserChange#entry`) != null))"
 			inputs="document"
@@ -81,8 +81,8 @@
 			severity="info"
 		>
 			<title>
-				<en>The parser of this document was corrected and reads other amounts, accounts, units or lines than are booked.</en>
-				<de>Der Parser dieses Dokuments wurde korrigiert und liest andere Beträge, Konten, Stückzahlen oder Zeilen, als gebucht sind.</de>
+				<en>This document is read differently now than it is booked.</en>
+				<de>Dieses Dokument wird jetzt anders gelesen, als es gebucht ist.</de>
 			</title>
 			<message>
 				<en>Compare the values with the document. Nothing changes until you book it again.</en>

@@ -9,9 +9,11 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import com.top_logic.model.TLObject;
 
@@ -214,6 +216,22 @@ final class BankValues {
 			return Double.valueOf(number.doubleValue());
 		}
 		return value;
+	}
+
+	/** What a person has written into the payment instead of what the line says. */
+	static Set<String> changed(TLObject payment, TLObject line) {
+		Taken taken = taken(line);
+		Set<String> result = new HashSet<>();
+		if (taken.date() != null && !Days.of(taken.date()).equals(Days.of(payment.tValueByName(Payments.DATE)))) {
+			result.add(Payments.DATE);
+		}
+		if (!Objects.equals(taken.payee(), oneLine(payment.tValueByName(BankRecords.PAYEE)))) {
+			result.add(BankRecords.PAYEE);
+		}
+		if (!Objects.equals(taken.purpose(), oneLine(payment.tValueByName(BankRecords.PURPOSE)))) {
+			result.add(BankRecords.PURPOSE);
+		}
+		return result;
 	}
 
 	/** What a payment takes over from the posting. */

@@ -112,10 +112,12 @@ Ein Auszug, dessen Konto es noch nicht gibt, steht nicht hier, sondern im [Einga
 ## Dokument anders gelesen
 
 Ein Administrator hat einen korrigierten [Parser](doc:admin/documents/parsers#einen-korrigierten-parser-freigeben) freigegeben, und dieser liest im Dokument andere Beträge, ein
-anderes Konto, andere Stückzahlen oder eine andere Zahl von Zeilen, als gebucht sind. Sie sehen die bisherigen und die neuen Werte. Vergleichen Sie sie mit dem Dokument.
+anderes Konto, andere Stückzahlen oder eine andere Zahl von Zeilen, als gebucht sind. Oder das Dokument wurde erneut gelesen, von einem anderen Parser oder mit einer anderen Datei,
+und eine Zahlung würde verschwinden, zu der jemand etwas ergänzt hat. Sie sehen die bisherigen und die neuen Werte. Vergleichen Sie sie mit dem Dokument.
 
 - *Neu buchen*: Was nur dieses Dokument gebracht hat und anders gelesen wird, wird zurückgenommen, und die neuen Werte werden gebucht. Vorher erfahren Sie, welche Zahlungen
   verloren gehen, zu denen jemand etwas ergänzt hat, etwa eine Notiz, eine Zuordnung oder eine Rechnung. Zahlungen, deren Werte bleiben, behalten das alles.
+  Auch die Zahlung einer Abrechnung, deren Stückzahl oder Beträge sich ändern, bleibt dieselbe.
 - *So lassen*: Es ändert sich nichts. Gefragt werden Sie wieder, wenn ein anderer Parser dafür freigegeben oder das Dokument erneut gelesen wird.
 
 Stehen in einem anderen Dokument zum Teil dieselben Zeilen, bleiben dessen Zahlungen, und eine Zeile kann zunächst doppelt gebucht sein. Die Rückfrage nennt diese Dokumente.

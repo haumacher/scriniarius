@@ -163,6 +163,8 @@ tries it with the document and with others of the parser, and leaves the result 
 read again. Texts and days change by themselves, and what somebody has added to the payments or changed about them stays. Where an amount,
 an account, a number of units or the number of lines is another one, the document stays as it is booked and is an open item: *Book again*
 says what would be lost, *Leave as it is* keeps it. The page of the parser lists before the release what changes. Releasing the former parser again undoes the correction.
+Any other document that is booked and read again, by another parser or with another file, asks the same way if a payment would go that
+somebody has added something to.
 
 The inbox of an area without documents says how to begin, with buttons for scanning, uploading and connecting a phone, and
 whether a language model is missing. Until the area has a dossier, a note there says how to create the first one. With nothing

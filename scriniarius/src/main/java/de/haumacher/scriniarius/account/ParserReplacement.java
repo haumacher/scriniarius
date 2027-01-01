@@ -12,12 +12,14 @@ import java.time.format.FormatStyle;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import com.top_logic.basic.io.binary.BinaryData;
@@ -35,13 +37,16 @@ import com.top_logic.util.Resources;
 import com.top_logic.util.TLContext;
 import com.top_logic.util.error.TopLogicException;
 
+import de.haumacher.scriniarius.bank.parser.BankDocuments;
 import de.haumacher.scriniarius.bank.parser.DraftException;
 import de.haumacher.scriniarius.bank.parser.FormReading.Difference;
 import de.haumacher.scriniarius.bank.parser.ParserCorrection;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter;
 import de.haumacher.scriniarius.bank.parser.WrittenParser;
 import de.haumacher.scriniarius.bank.parser.result.DocumentTitle;
+import de.haumacher.scriniarius.bank.parser.result.FormReader;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
+import de.haumacher.scriniarius.bank.parser.result.ProposedSnapshotPosition;
 
 /**
  * What becomes of the documents a parser has read when another one is released that replaces it: a corrected one, one that was written anew, or a former one that is
@@ -56,12 +61,14 @@ import de.haumacher.scriniarius.bank.parser.result.ParseResult;
  * </p>
  *
  * <p>
- * The same holds for a document somebody has read again or confirmed while a former parser has read what is booked ({@link #isDecided}).
+ * The same holds for a document somebody has read again or confirmed while a former parser has read what is booked ({@link #isDecided}). Any other document that is read again, by
+ * whatever parser and for whatever reason, is booked anew, unless that would take away a payment a person has added something to: then it stays and asks, too. If its parser is none of
+ * those connected with the one that has read it before, it says so ({@link #ELSEWHERE}).
  * </p>
  */
 public final class ParserReplacement {
 
-	/** Of a document of a bank: why it stays as the former parser has read it, a <code>scriniarius:KeptState</code>. */
+	/** Of a document of a bank: why it stays as it was read before, a <code>scriniarius:KeptState</code>. */
 	static final String KEPT = "kept";
 
 	/** The new parser reads other amounts, accounts, units or lines. A person decides. */
@@ -75,6 +82,9 @@ public final class ParserReplacement {
 
 	/** Something went wrong. */
 	private static final String FAILED = "failed";
+
+	/** It does not stay: it was read by a parser that is not connected with the one before, since those that are do not read it or nobody has confirmed it for them. */
+	static final String ELSEWHERE = "elsewhere";
 
 	/** How many documents are read for the page of a parser that is not in use, the newest ones. */
 	private static final int MAX_COMPARED = 20;
@@ -207,13 +217,47 @@ public final class ParserReplacement {
 	}
 
 	private static Reading reading(TLObject document, TLObject parser, ParseResult now) {
-		return now == null || !now.documentType().equals(parser.tValueByName(Parsers.DOCUMENT_TYPE)) ? new Reading(null, null) : new Reading(before(document, parser), now);
+		return now == null || !now.documentType().equals(parser.tValueByName(Parsers.DOCUMENT_TYPE)) ? new Reading(null, null) : new Reading(before(document), now);
 	}
 
-	/** What the parser says that has read the document and whose place the given one takes, <code>null</code> if that is not known. */
-	private static ParseResult before(TLObject document, TLObject parser) {
-		TLObject writer = writer(BankRecords.part(document), parser);
-		return writer == null ? null : ParserDrafter.read(Parsers.toParser(writer), BankImport.file(document), FormChecks::ofParser).result();
+	/** What the parser that has read what is booked says now, <code>null</code> if it is gone or does not read the file. */
+	private static ParseResult before(TLObject document) {
+		Object type = BankRecords.part(document).tValueByName(Parsers.DOCUMENT_TYPE);
+		BinaryData file = BankImport.file(document);
+		TLObject writer = writer(type);
+		if (file == null) {
+			return null;
+		}
+		if (writer != null) {
+			return ParserDrafter.read(Parsers.toParser(writer), file, FormChecks::ofParser).result();
+		}
+		ParseResult shipped = BankDocuments.read(file);
+		return shipped != null && shipped.documentType().equals(type) ? shipped : null;
+	}
+
+	/** The stored parser of the type, <code>null</code> if it is gone or one of the application. */
+	private static TLObject writer(Object type) {
+		return Parsers.all().stream().filter(parser -> parser.tValueByName(Parsers.DOCUMENT_TYPE).equals(type)).findFirst().orElse(null);
+	}
+
+	/**
+	 * Whether what is booked was read in the file the document has now: the parser that has read it says the same. In another file, a line or settlement of another day is another
+	 * one.
+	 */
+	private static boolean isSameFile(TLObject document, ParseResult now) {
+		if (isReplaced(document, now)) {
+			return true;
+		}
+		BankForm booked = BankForms.read(BankRecords.part(document));
+		if (booked.isReadAs(BankForm.of(now))) {
+			return true;
+		}
+		try {
+			ParseResult before = before(document);
+			return before != null && booked.isReadAs(BankForm.of(before));
+		} catch (DraftException ex) {
+			return false;
+		}
 	}
 
 	/**
@@ -233,17 +277,36 @@ public final class ParserReplacement {
 		String kept = keptBecause(document, now);
 		if (kept != null) {
 			keep(document, kept);
+			if (kept.equals(DIFFERS)) {
+				// It stays as it is booked, and nothing is wrong with that.
+				BankImport.passed(document);
+			}
 			return false;
 		}
-		BankImport.follow(document, now);
-		BankRecords.update(BankRecords.part(document), KEPT, null);
+		String state = elsewhere(document, now);
+		BankImport.follow(document, now, isSameFile(document, now));
+		keep(document, state);
 		return true;
+	}
+
+	/** What is noted once the document is booked as it is read now: that it has left the parsers it was read by, or nothing. */
+	private static String elsewhere(TLObject document, ParseResult now) {
+		TLObject part = BankRecords.part(document);
+		Object type = part.tValueByName(Parsers.DOCUMENT_TYPE);
+		return Parsers.active().stream().map(Parsers::types).filter(types -> types.contains(type)).findFirst().map(types -> Boolean.valueOf(!types.contains(now.documentType())))
+			.orElseGet(() -> Boolean.valueOf(isElsewhere(part.tValueByName(KEPT)) && now.documentType().equals(type))).booleanValue() ? ELSEWHERE : null;
+	}
+
+	private static void replace(TLObject document, ParseResult now) {
+		String state = elsewhere(document, now);
+		BankImport.replace(document, now, isSameFile(document, now));
+		keep(document, state);
 	}
 
 	/** Why the document stays as it is booked if the new parser says this, <code>null</code> if it follows by itself. */
 	private static String keptBecause(TLObject document, ParseResult now) {
 		String unread = unreadBecause(now);
-		return unread != null ? unread : BankImport.isSame(document, BankForm.of(now)) ? null : DIFFERS;
+		return unread != null ? unread : BankImport.isSame(document, BankForm.of(now), isSameFile(document, now)) ? null : DIFFERS;
 	}
 
 	/** Why the new parser does not read the document so that it can be booked, <code>null</code> if it does. */
@@ -253,15 +316,26 @@ public final class ParserReplacement {
 	}
 
 	/**
-	 * Whether the document was read again since a former parser has read what is booked, so that it has not been booked anew but follows, or stays and asks, as after the release.
-	 * If the new one does not read it, it has failed like any other document.
+	 * Decides about a document that was read again and is booked already. If a former parser has read what is booked, it follows, or stays and asks, as after the release. The
+	 * same holds if something of a person would be lost. Any other one is booked anew.
+	 *
+	 * @return Whether that is done. Otherwise nothing is booked yet, or it cannot be booked as it is read now and has failed.
 	 */
 	static boolean isDecided(TLObject document, ParseResult now) {
-		if (!isReplaced(document, now) || unreadBecause(now) != null) {
+		if (!BankImport.isAnyBooked(document) || unreadBecause(now) != null) {
 			return false;
 		}
-		decide(document, now);
+		if (isReplaced(document, now) || !losing(document, now).isEmpty()) {
+			decide(document, now);
+		} else {
+			replace(document, now);
+		}
 		return true;
+	}
+
+	/** The payments that go if the document is booked as it is read now, and that a person has added something to. */
+	private static List<TLObject> losing(TLObject document, ParseResult now) {
+		return BankImport.going(BankImport.lost(document, BankForm.of(now), isSameFile(document, now))).stream().filter(payment -> !BankRecords.ofPerson(payment).isEmpty()).toList();
 	}
 
 	/** Whether what is booked from the document was read by a former parser in the same file. */
@@ -277,7 +351,7 @@ public final class ParserReplacement {
 	}
 
 	private static void keep(TLObject document, String state) {
-		BankRecords.update(BankRecords.part(document), KEPT, state(state));
+		BankRecords.update(BankRecords.part(document), KEPT, state == null ? null : state(state));
 	}
 
 	/** Notes that the document stays as it is, since something has gone wrong. */
@@ -305,35 +379,44 @@ public final class ParserReplacement {
 	/** Books the document as the parser in use reads it, and takes back what it has stated alone before. A person has decided that. */
 	static Reading replace(TLObject document) {
 		Reading reading = readable(document);
-		BankImport.replace(document, reading.now());
+		replace(document, reading.now());
 		followTitle(document, reading);
 		return reading;
 	}
 
 	private static Reading readable(TLObject document) {
-		Reading reading = read(document);
-		if (reading == null || unreadBecause(reading.now()) != null) {
+		ParseResult now = isStaying(document) ? BankImport.read(document) : null;
+		if (unreadBecause(now) != null) {
 			throw new TopLogicException(I18NConstants.ERROR_NOT_BOOKED_AGAIN);
 		}
-		return reading;
+		// What another file has said is nothing that could follow.
+		return new Reading(isSameFile(document, now) ? before(document) : null, now);
+	}
+
+	/** Whether the document is booked as it was read before, and not as it is read now. */
+	private static boolean isStaying(TLObject document) {
+		Object kept = BankRecords.part(document).tValueByName(KEPT);
+		return kept != null && !isElsewhere(kept);
+	}
+
+	/** Whether the reason is that a parser has read the document that is not connected with the one before. */
+	static boolean isElsewhere(Object kept) {
+		return kept == state(ELSEWHERE);
 	}
 
 	/** What the user is asked before {@link #replace(TLObject)}: what of a person is lost, and which bookings may be there twice then. */
 	static String question(TLObject document) {
-		List<TLObject> lost = BankImport.lost(document, BankForm.of(readable(document).now()));
+		ParseResult now = readable(document).now();
 		List<String> result = new ArrayList<>(List.of(Parsers.text(I18NConstants.BOOK_AGAIN)));
 		List<String> payments = new ArrayList<>();
-		for (TLObject payment : BankImport.going(lost)) {
-			List<ResKey> added = BankRecords.ofPerson(payment);
-			if (!added.isEmpty()) {
-				payments.add(Parsers.text(I18NConstants.PAYMENT_WITH__DAY_TEXT_AMOUNT_ADDED.fill(Days.text(Days.of(payment.tValueByName(Payments.DATE))),
-					MetaLabelProvider.INSTANCE.getLabel(payment), shown(amount(payment)), added.stream().map(Parsers::text).collect(Collectors.joining(", ")))));
-			}
+		for (TLObject payment : losing(document, now)) {
+			payments.add(Parsers.text(I18NConstants.PAYMENT_WITH__DAY_TEXT_AMOUNT_ADDED.fill(Days.text(Days.of(payment.tValueByName(Payments.DATE))),
+				MetaLabelProvider.INSTANCE.getLabel(payment), shown(amount(payment)), BankRecords.ofPerson(payment).stream().map(Parsers::text).collect(Collectors.joining(", ")))));
 		}
 		if (!payments.isEmpty()) {
 			result.add(named(I18NConstants.BOOK_AGAIN_LOSES, payments));
 		}
-		List<String> others = lost.stream().map(TLObject::tContainer).filter(owner -> owner != null && !Payments.isPayment(owner)).flatMap(posting -> BankRecords.sources(posting).stream())
+		List<String> others = BankImport.lost(document, BankForm.of(now), isSameFile(document, now)).stream().map(TLObject::tContainer).filter(owner -> owner != null && !Payments.isPayment(owner)).flatMap(posting -> BankRecords.sources(posting).stream())
 			.map(BankRecords::document).filter(other -> other != document).distinct().map(MetaLabelProvider.INSTANCE::getLabel).toList();
 		if (!others.isEmpty()) {
 			result.add(named(I18NConstants.BOOK_AGAIN_TWICE, others));
@@ -355,8 +438,92 @@ public final class ParserReplacement {
 
 	/** What the parser in use reads otherwise in a document that stays: a <code>scriniarius:ParserChange</code> for each value. */
 	static List<TLObject> differences(TLObject document) {
+		if (!isStaying(document)) {
+			return List.of();
+		}
 		TLObject parser = replacing(document);
-		return parser == null ? List.of() : changes(document, parser, null);
+		ParseResult now = BankImport.read(document);
+		return parser != null && (now == null || isReplaced(document, now)) ? changes(document, parser, now, null) : now == null ? List.of() : changes(document, differences(document, now), null);
+	}
+
+	/** The accounts, amounts and units that are read otherwise than they are booked. */
+	private static List<Difference> differences(TLObject document, ParseResult result) {
+		BankForm before = BankForms.read(BankRecords.part(document));
+		BankForm now = BankForm.of(result);
+		boolean isSameFile = isSameFile(document, result);
+		List<Difference> differences = new ArrayList<>();
+		compare(differences, now.type().isOfSecurities() ? "portfolio" : "iban", 0, before.account(), now.account());
+		if (now.type().isOfSecurities()) {
+			compare(differences, "iban", 0, before.settlementAccount(), now.settlementAccount());
+		}
+		compare(differences, FormReader.OPENING, 0, before.coverage() == null ? null : money(before.coverage().opening()), now.coverage() == null ? null : money(now.coverage().opening()));
+		compare(differences, FormReader.CLOSING, 0, before.coverage() == null ? null : money(before.coverage().closing()), now.coverage() == null ? null : money(now.coverage().closing()));
+
+		Map<String, String> keys = BankImport.keys(before.lines(), now.lines(), isSameFile);
+		if (isSameFile && before.lines().size() == now.lines().size()) {
+			// To be compared with each other, those at the same place belong together.
+			for (int n = 0; n < now.lines().size(); n++) {
+				if (!keys.containsValue(now.lines().get(n).key())) {
+					keys.putIfAbsent(before.lines().get(n).key(), now.lines().get(n).key());
+				}
+			}
+		}
+		Map<String, BankLine> lines = BankImport.byKey(now.lines());
+		for (int n = 0; n < before.lines().size(); n++) {
+			compare(differences, n + 1, before.lines().get(n), lines.get(keys.get(before.lines().get(n).key())));
+		}
+		for (int n = 0; n < now.lines().size(); n++) {
+			if (!keys.containsValue(now.lines().get(n).key())) {
+				compare(differences, n + 1, null, now.lines().get(n));
+			}
+		}
+
+		Map<Integer, Integer> same = SecurityImport.same(before, now, isSameFile);
+		for (int n = 0; n < before.settlements().size(); n++) {
+			Integer m = same.get(Integer.valueOf(n));
+			compare(differences, n + 1, before.settlements().get(n), m == null ? null : now.settlements().get(m.intValue()));
+		}
+		for (int n = 0; n < now.settlements().size(); n++) {
+			if (!same.containsValue(Integer.valueOf(n))) {
+				compare(differences, n + 1, null, now.settlements().get(n));
+			}
+		}
+		for (int n = 0; n < Math.max(before.positions().size(), now.positions().size()); n++) {
+			ProposedSnapshotPosition former = n < before.positions().size() ? before.positions().get(n) : null;
+			ProposedSnapshotPosition current = n < now.positions().size() ? now.positions().get(n) : null;
+			compare(differences, FormReader.POSITIONS + "." + FormReader.QUANTITY, n + 1, former == null ? null : former.quantity(), current == null ? null : current.quantity());
+			compare(differences, FormReader.POSITIONS + ".value", n + 1, former == null ? null : former.value(), current == null ? null : current.value());
+		}
+		compare(differences, FormReader.TOTAL, 0, before.totalValue(), now.totalValue());
+		return differences;
+	}
+
+	private static void compare(List<Difference> differences, int number, BankLine before, BankLine now) {
+		if (before == null || now == null) {
+			compare(differences, FormReader.LINES + "." + FormReader.DAY, number, before == null ? null : before.day(), now == null ? null : now.day());
+		}
+		compare(differences, FormReader.LINES + ".amount", number, before == null ? null : BigDecimal.valueOf(before.amount(), 2), now == null ? null : BigDecimal.valueOf(now.amount(), 2));
+	}
+
+	private static void compare(List<Difference> differences, int number, BankForm.Settlement before, BankForm.Settlement now) {
+		Map<String, Function<BankForm.Settlement, Object>> values = new LinkedHashMap<>();
+		values.put("security", settlement -> settlement.units().security() == null ? null : SecurityImport.nameOf(settlement.units().security()));
+		values.put(FormReader.QUANTITY, settlement -> settlement.units().quantity());
+		values.put(FormReader.GROSS, settlement -> settlement.units().gross());
+		values.put(FormReader.CHARGES, BankForm.Settlement::charged);
+		values.put(FormReader.NET, BankForm.Settlement::net);
+		values.forEach((entry, value) -> compare(differences, entry, number, before == null ? null : value.apply(before), now == null ? null : value.apply(now)));
+	}
+
+	/** Adds the entry if it is another one. */
+	private static void compare(List<Difference> differences, String entry, int number, Object before, Object now) {
+		if (before instanceof BigDecimal former && now instanceof BigDecimal current ? former.compareTo(current) != 0 : !Objects.equals(before, now)) {
+			differences.add(new Difference(entry, number, !entry.contains("."), before, now, null));
+		}
+	}
+
+	private static BigDecimal money(Coverage.Balance balance) {
+		return balance == null ? null : BigDecimal.valueOf(balance.cents(), 2);
 	}
 
 	private static void followTitle(TLObject document, Reading reading) {
@@ -403,7 +570,7 @@ public final class ParserReplacement {
 				numbers._kept++;
 			}
 			if (ModelAccessRights.getInstance().isAllowed(TLContext.currentUser(), document, SimpleBoundCommandGroup.READ)) {
-				changes.addAll(changes(document, parser, kept == null ? Parsers.text(I18NConstants.CHANGE_FOLLOWS) : kept.equals(DIFFERS) ? Parsers.text(I18NConstants.CHANGE_ASKS)
+				changes.addAll(changes(document, parser, reading.now(), kept == null ? Parsers.text(I18NConstants.CHANGE_FOLLOWS) : kept.equals(DIFFERS) ? Parsers.text(I18NConstants.CHANGE_ASKS)
 					: MetaLabelProvider.INSTANCE.getLabel(state(kept))));
 			} else {
 				numbers._hidden++;
@@ -444,13 +611,18 @@ public final class ParserReplacement {
 	}
 
 	/** A line for each value that is another one, at least one for the document. */
-	private static List<TLObject> changes(TLObject document, TLObject parser, String effect) {
+	private static List<TLObject> changes(TLObject document, TLObject parser, ParseResult now, String effect) {
 		List<Difference> differences;
 		try {
 			differences = ParserCorrection.compare(Parsers.toParser(writer(BankRecords.part(document), parser)), Parsers.toParser(parser), BankImport.file(document));
 		} catch (DraftException ex) {
 			differences = List.of();
 		}
+		// One of a former version fills in no form.
+		return changes(document, differences.isEmpty() && now != null ? differences(document, now) : differences, effect);
+	}
+
+	private static List<TLObject> changes(TLObject document, List<Difference> differences, String effect) {
 		if (differences.isEmpty()) {
 			return List.of(change(document, null, null, null, effect));
 		}

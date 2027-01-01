@@ -496,6 +496,12 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey CHANGE_RECEIVED;
 
 	/**
+	 * @en It was read with "{0}". The parser that has read it before, or the one in its place, does not read it completely, or nobody has confirmed the document for it.
+	 * @de Es wurde mit „{0}“ gelesen. Der Parser, der es bisher gelesen hat, oder der an seiner Stelle liest es nicht vollständig, oder niemand hat das Dokument für ihn bestätigt.
+	 */
+	public static ResKey1 READ_ELSEWHERE__TYPE;
+
+	/**
 	 * @en The document is booked again as the parser in use reads it. What only this document has brought and is read differently now is taken back.
 	 * @de Das Dokument wird neu gebucht, wie der Parser es jetzt liest. Was nur dieses Dokument gebracht hat und jetzt anders gelesen wird, wird zurückgenommen.
 	 */

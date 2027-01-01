@@ -75,6 +75,7 @@
 		<create-classifier name="scriniarius:KeptState#unread"/>
 		<create-classifier name="scriniarius:KeptState#unconfirmed"/>
 		<create-classifier name="scriniarius:KeptState#failed"/>
+		<create-classifier name="scriniarius:KeptState#elsewhere"/>
 		<create-reference name="scriniarius:BankDocument#kept"
 			type="scriniarius:KeptState"
 		>

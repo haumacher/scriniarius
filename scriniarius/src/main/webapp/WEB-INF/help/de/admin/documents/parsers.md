@@ -74,6 +74,9 @@ Mit der Freigabe wird der bisherige Parser abgeschaltet, und jedes seiner Dokume
 - **Der neue Parser liest es nicht vollständig, oder niemand hat seine Texte bestätigt**: Es bleibt so gebucht, wie es ist, und sagt das selbst. *Erneut lesen*
   versucht es noch einmal und bringt es zu den offenen Punkten, wenn es zu bestätigen ist.
 
+Wird ein solches Dokument erneut gelesen und passt ein anderer Parser als der an der Stelle des bisherigen, etwa einer der Anwendung, liest es dieser. Das
+Dokument sagt das, und *Parser* unter *Angaben der Bank* nennt ihn.
+
 Was für den bisherigen Parser bestätigt ist, ist es auch für den neuen, solange beide für dieselbe Art von
 Dokument sind.
 
@@ -92,7 +95,8 @@ buchen Sie die Dokumente neu, die danach fragen, und löschen Sie dann den korri
 
 Öffnen Sie ein Dokument, das er falsch liest, und wählen Sie im Menü *Mehr* den Befehl *Parser schreiben lassen*. Das können nur
 Administratoren. Geben Sie den neuen Parser hier frei, hat er Vorrang vor dem der Anwendung. Das Dokument wird erneut gelesen, ebenso die
-derselben Form, die noch nicht gebucht sind. Was gebucht ist, bleibt.
+derselben Form, die noch nicht gebucht sind. Was aus anderen gebucht ist, bleibt. Ist das Dokument selbst gebucht und würde eine Zahlung verschwinden, zu der jemand etwas
+ergänzt hat, bleibt es ebenfalls und wird ein [offener Punkt](doc:open-items#dokument-anders-gelesen).
 
 Gehen bei einem Dokument die Prüfungen des einen Parsers nicht auf, die des anderen aber schon, wird der andere verwendet.
 

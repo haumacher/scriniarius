@@ -52,6 +52,11 @@
 			inputs="document, statement"
 			observed-types="scriniarius:PostingSource"
 		/>
+		<derived-channel name="parser"
+			expr="$statement.get(`scriniarius:BankDocument#documentType`)"
+			inputs="statement"
+			observed-types="scriniarius:BankDocument"
+		/>
 		<derived-channel name="period"
 			expr="if(!$ofAccount, [], [$statement.get(`scriniarius:AccountStatement#from`), $statement.get(`scriniarius:BankDocument#to`)]).filter(day -> $day != null).map(day -> label($day)).join(' – ')"
 			inputs="statement, ofAccount"
@@ -110,6 +115,20 @@
 					<tooltip>
 						<en>Whether the lines of the document are booked.</en>
 						<de>Ob die Zeilen des Dokuments gebucht sind.</de>
+					</tooltip>
+				</label>
+			</value-input>
+			<value-input
+				readonly="true"
+				type="tl.core:String"
+				value="parser"
+			>
+				<label>
+					<en>Parser</en>
+					<de>Parser</de>
+					<tooltip>
+						<en>The parser that has read what is shown and booked here.</en>
+						<de>Der Parser, der gelesen hat, was hier gezeigt wird und gebucht ist.</de>
 					</tooltip>
 				</label>
 			</value-input>

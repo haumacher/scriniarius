@@ -199,7 +199,7 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 	}
 
 	/**
-	 * Why a document of a bank stays as it was booked, although its parser was replaced since.
+	 * Why a document of a bank stays as it was booked, although it is read otherwise now, or that it was read by a parser that does not take the place of the former one.
 	 *
 	 * @param document
 	 *        The document.
@@ -209,7 +209,8 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 	@SideEffectFree
 	public static String keptReason(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
 		Object reason = isUnknown(document, usesSecurity) ? null : BankRecords.part(document).tValueByName(ParserReplacement.KEPT);
-		return reason == null ? null : MetaLabelProvider.INSTANCE.getLabel(reason);
+		return reason == null ? null : ParserReplacement.isElsewhere(reason) ? Parsers.text(I18NConstants.READ_ELSEWHERE__TYPE.fill(BankRecords.part(document).tValueByName(Parsers.DOCUMENT_TYPE)))
+			: MetaLabelProvider.INSTANCE.getLabel(reason);
 	}
 
 	/**

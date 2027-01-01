@@ -282,6 +282,12 @@ final class BankRecords {
 		removed.tDelete();
 	}
 
+	/** Whether a payment a document has brought goes with the sources, since no other one states it. */
+	static boolean isStatedOnlyBy(TLObject payment, Collection<TLObject> sources) {
+		return isFromDocument(payment) && sources.containsAll(formerSources(payment))
+			&& Payments.postings(payment).stream().allMatch(posting -> sources.containsAll(sources(posting)));
+	}
+
 	/** What the bookings of a document lose with it. To be asked for before that happens, and to be done after it. */
 	static Modification losing(TLObject document) {
 		return losing(sourcesOf(document))::run;
@@ -328,8 +334,7 @@ final class BankRecords {
 	 */
 	private static void lost(Set<TLObject> postings, Set<TLObject> payments) {
 		for (TLObject payment : payments) {
-			if (payment.tValid() && isFromDocument(payment) && formerSources(payment).isEmpty()
-				&& Payments.postings(payment).stream().allMatch(posting -> sources(posting).isEmpty())) {
+			if (payment.tValid() && isStatedOnlyBy(payment, List.of())) {
 				payment.tDelete();
 			}
 			if (payment.tValid() && isFromDocument(payment)) {

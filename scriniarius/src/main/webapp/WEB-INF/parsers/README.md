@@ -162,8 +162,12 @@ nothing but texts and days (`BankImport.isSame`): each line and settlement has e
 form is the same, too. Then the payments are updated where they are (`BankImport.follow`), and none is made or deleted. What a person has changed stays, and so does a payment another
 document states otherwise. Every other document stays as booked and is an open item, `readDifferently`. A person decides: `scriniariusBookAgain` takes back what the document alone has stated and is read
 otherwise, and books what is read now; `scriniariusBookAgainQuestion` names before what of a person is lost, and which lines are booked twice until another document is booked again, too.
-`scriniariusLeaveAsBooked` keeps it until the next release. One the new parser does not read completely, or that has texts nobody has confirmed, only says so. Why a document stays
+The question and the booking use one calculation of what goes (`BankImport.lost`, `BankImport.going`). The payment of a settlement that is the same one (`SecurityImport.same`) is changed, also if its units,
+amounts or security are others, so that it keeps all a person has added. `scriniariusLeaveAsBooked` keeps it until the next release. One the new parser does not read completely, or that has texts nobody has confirmed, only says so. Why a document stays
 is stored at it (`BankDocument#kept`, a `KeptState`). Read again or confirmed later, it goes by the same rule. So no document waits for another one, and nothing of a person goes without being asked about.
+This does not depend on the chain: any other document that is booked and read again, e.g. by the first parser released in place of a shipped one, by a shipped one since the corrected one does not pass, or with
+another file, is booked anew only if no payment goes that a person has added something to. Otherwise it follows or asks, too. One that was read by a parser outside of its chain says by which one (`elsewhere`).
+In another file (the former parser does not read there what is booked), a line or settlement of another day is another one.
 The page of the parser lists before the release what changes (`scriniariusParserReplacement`). A parser cannot be deleted while documents are booked as it has read them and another one of the chain is there.
 
 A draft passes if the form is complete and its checks (`FormChecks`, the ones a person's entries have to pass, too) find

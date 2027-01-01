@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiPredicate;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import com.top_logic.basic.util.ResKey;
@@ -156,15 +158,22 @@ final class SecurityImport {
 		Settlements.match((TLObject) document.tValueByName(Payments.AREA));
 	}
 
-	/** Has the bookings of the settlements that are the same follow the texts and days another parser reads in the document. */
-	static void follow(TLObject document, BankForm before, BankForm form) {
+	/** Has the bookings of the settlements that are the same follow the texts and days another parser reads in the document, with their new keys. */
+	static void follow(TLObject document, BankForm before, BankForm form, boolean isSameFile) {
+		Map<String, String> keys = postings(before, form, same(before, form, isSameFile));
 		Map<String, BankLine> former = lines(before);
 		Map<String, BankLine> now = lines(form);
 		Map<TLObject, Map<String, BankLine>> documents = new HashMap<>();
 		for (TLObject source : BankRecords.sourcesOf(document)) {
-			BankLine line = former.get(BankRecords.key(source));
-			BankLine current = now.get(BankRecords.key(source));
-			if (line == null || current == null || !BankValues.follow(source, line, current, documents)) {
+			String key = BankRecords.key(source);
+			if (keys.get(key) == null) {
+				continue;
+			}
+			BankLine line = former.get(key);
+			BankLine current = now.get(keys.get(key));
+			boolean follows = BankValues.follow(source, line, current, documents);
+			BankRecords.update(source, BankRecords.ROW_KEY, current.key());
+			if (!follows) {
 				continue;
 			}
 			TLObject posting = source.tContainer();
@@ -207,32 +216,140 @@ final class SecurityImport {
 		return settlement.paymentDay() == null ? settlement.day() : settlement.paymentDay();
 	}
 
-	/** Those of the sources whose posting the other reading does not state any more, or with other values. */
-	static List<TLObject> lost(List<TLObject> sources, BankForm before, BankForm form) {
-		Map<String, Object> former = values(before.result());
-		Map<String, Object> now = values(form.result());
-		return sources.stream().filter(source -> {
-			Object value = now.get(BankRecords.key(source));
-			return value == null || !value.equals(former.get(BankRecords.key(source)));
-		}).toList();
+	/**
+	 * The sources with the document whose settlement the other reading does not have any more. The payment of one that is the same stays and is changed, also if units, amounts or
+	 * the security are others, unless another document states it with the former ones, or has brought a payment with the new ones already.
+	 */
+	static List<TLObject> lost(TLObject document, BankForm before, BankForm form, boolean isSameFile) {
+		List<TLObject> sources = BankRecords.sourcesOf(document);
+		Map<Integer, Integer> same = same(before, form, isSameFile);
+		List<ProposedTransaction> transactions = before.result().transactions();
+		same.entrySet().removeIf(pair -> {
+			int n = pair.getKey().intValue();
+			List<String> keys = keys(booked(transactions.get(n)), n);
+			return !before.settlements().get(n).hasSameFigures(form.settlements().get(pair.getValue().intValue()))
+				&& (sources.stream().filter(source -> keys.contains(BankRecords.key(source))).anyMatch(SecurityImport::isStatedElsewhere)
+					|| isBookedElsewhere(document, form, pair.getValue().intValue()));
+		});
+		// One of a former version has no settlements.
+		Set<String> kept = before.settlements().isEmpty() ? lines(form).keySet() : postings(before, form, same).keySet();
+		return sources.stream().filter(source -> !kept.contains(BankRecords.key(source))).toList();
 	}
 
-	/** What is posted, by what tells it from all others. */
-	private static Map<String, Object> values(ParseResult result) {
-		Map<String, Object> values = new HashMap<>();
-		for (int n = 0; n < result.transactions().size(); n++) {
-			ProposedTransaction transaction = result.transactions().get(n);
-			List<ProposedPosting> postings = booked(transaction);
-			Security about = transaction.postings().stream().map(SecurityImport::security).filter(Objects::nonNull).findFirst().orElse(null);
-			List<String> keys = keys(postings, n);
-			for (int m = 0; m < postings.size(); m++) {
-				ProposedPosting posting = postings.get(m);
-				Security named = security(posting) == null ? about : security(posting);
-				values.put(keys.get(m), List.of(named == null ? "" : nameOf(named), role(posting.account()), Long.valueOf(Cents.round(posting.value().doubleValue())),
-					isPosition(posting) ? Double.valueOf(posting.amount().doubleValue()) : ""));
+	private static boolean isStatedElsewhere(TLObject source) {
+		TLObject posting = source.tContainer();
+		return posting != null && !Payments.isPayment(posting) && BankRecords.sources(posting).stream().anyMatch(other -> BankRecords.document(other) != BankRecords.document(source));
+	}
+
+	/** Whether only other documents have brought a payment that says what the settlement does. */
+	private static boolean isBookedElsewhere(TLObject document, BankForm form, int index) {
+		ProposedTransaction transaction = form.result().transactions().get(index);
+		List<ProposedPosting> postings = booked(transaction);
+		Security about = transaction.postings().stream().map(SecurityImport::security).filter(Objects::nonNull).findFirst().orElse(null);
+		TLObject portfolio = BankRecords.portfolio(BankRecords.part(document));
+		TLObject security = about == null || portfolio == null ? null : Portfolios.find(Portfolios.securities(portfolio), about.isin(), about.wkn());
+		if (security == null || postings.isEmpty()) {
+			return false;
+		}
+		String key = mainKey(postings, index);
+		ProposedPosting posting = postings.get(keys(postings, index).indexOf(key));
+		boolean isPosition = isPosition(posting);
+		TLObject account = isPosition ? security : Portfolios.categories(security).get(role(posting.account()));
+		if (account == null) {
+			return false;
+		}
+		Part main = new Part(key, account, security, Cents.round(posting.value().doubleValue()), isPosition ? Double.valueOf(posting.amount().doubleValue()) : null,
+			isPosition ? movement(transaction, posting) : null, posting);
+		return candidates(main).stream().anyMatch(other -> main.isSame(other) && isStatedAlready(main, transaction.executedAt(), other)
+			&& BankRecords.sources(other).stream().noneMatch(source -> BankRecords.document(source) == document));
+	}
+
+	/** The postings about the security with the same units, or those of the income with the same amount. */
+	private static List<TLObject> candidates(Part main) {
+		return (main.quantity() == null ? BankRecords.withAmounts(main.account(), Set.of(Double.valueOf(Cents.toAmount(main.cents()))), true)
+			: BankRecords.withValues(main.account(), Portfolios.QUANTITY, Set.of(main.quantity()), true)).stream()
+				.filter(posting -> posting.tContainer() != null && main.security() == Portfolios.securityOf(posting) && Objects.equals(main.movement(), Portfolios.movement(posting))).toList();
+	}
+
+	/** Whether the main posting of a settlement has none of the keys, which are those of the bookings and the questions of the document. */
+	static boolean isAnyMissing(BankForm form, Set<String> keys) {
+		List<ProposedTransaction> transactions = form.result().transactions();
+		return IntStream.range(0, transactions.size()).mapToObj(n -> mainKey(booked(transactions.get(n)), n)).anyMatch(key -> key != null && !keys.contains(key) && !keys.contains(TRADE + key));
+	}
+
+	/** The key of the posting that tells most: the units, or else the first one. */
+	private static String mainKey(List<ProposedPosting> postings, int index) {
+		int main = IntStream.range(0, postings.size()).filter(n -> isPosition(postings.get(n))).findFirst().orElse(0);
+		return postings.isEmpty() ? null : keys(postings, index).get(main);
+	}
+
+	/**
+	 * The settlements that are the same ones in both readings, by their places.
+	 *
+	 * <p>
+	 * They are all the same if all amounts and units are. Else, those are that the bank gives the same key, or the same day, security, amounts and units. Of the others in the same
+	 * file, those are that are the only one of their security and kind, or if there are as many as before, at the same place.
+	 * </p>
+	 *
+	 * @param isSameFile
+	 *        Whether both were read in the same file.
+	 */
+	static Map<Integer, Integer> same(BankForm before, BankForm form, boolean isSameFile) {
+		List<BankForm.Settlement> former = before.settlements();
+		List<BankForm.Settlement> now = form.settlements();
+		Map<Integer, Integer> result = new HashMap<>();
+		if (isSameFile && former.size() == now.size() && IntStream.range(0, now.size()).allMatch(n -> former.get(n).hasSameFigures(now.get(n)))) {
+			IntStream.range(0, now.size()).forEach(n -> result.put(Integer.valueOf(n), Integer.valueOf(n)));
+			return result;
+		}
+		pair(result, former, now, (n, m) -> former.get(n).units().key() != null && former.get(n).units().key().equals(now.get(m).units().key()));
+		pair(result, former, now, (n, m) -> Objects.equals(former.get(n).day(), now.get(m).day()) && former.get(n).hasSameFigures(now.get(m)));
+		if (isSameFile) {
+			pair(result, former, now, (n, m) -> former.get(n).kind() == now.get(m).kind() && nameOf(former.get(n)).equals(nameOf(now.get(m))));
+			pair(result, former, now, (n, m) -> former.size() == now.size() && n.equals(m));
+		}
+		return result;
+	}
+
+	/** Adds those of the others that fit, if there is no doubt which one. */
+	private static void pair(Map<Integer, Integer> result, List<BankForm.Settlement> before, List<BankForm.Settlement> now, BiPredicate<Integer, Integer> isSame) {
+		List<Integer> former = IntStream.range(0, before.size()).boxed().filter(n -> !result.containsKey(n)).toList();
+		List<Integer> added = IntStream.range(0, now.size()).boxed().filter(m -> !result.containsValue(m)).toList();
+		for (Integer n : former) {
+			List<Integer> fitting = added.stream().filter(m -> isSame.test(n, m)).toList();
+			if (fitting.size() == 1 && former.stream().filter(other -> isSame.test(other, fitting.get(0))).count() == 1) {
+				result.put(n, fitting.get(0));
 			}
 		}
-		return values;
+	}
+
+	private static String nameOf(BankForm.Settlement settlement) {
+		return settlement.units().security() == null ? "" : nameOf(settlement.units().security());
+	}
+
+	/**
+	 * What tells the postings of the settlements from all others now, by what did before: the main one is the same, and of the others the first tax, the second one and so on.
+	 * <code>null</code> for one that is not stated any more.
+	 */
+	private static Map<String, String> postings(BankForm before, BankForm form, Map<Integer, Integer> same) {
+		List<ProposedTransaction> transactions = before.result().transactions();
+		List<ProposedTransaction> current = form.result().transactions();
+		Map<String, String> result = new HashMap<>();
+		same.forEach((n, m) -> {
+			List<ProposedPosting> former = booked(transactions.get(n.intValue()));
+			List<ProposedPosting> now = booked(current.get(m.intValue()));
+			List<String> keys = keys(former, n.intValue());
+			List<String> added = keys(now, m.intValue());
+			List<String> numbered = numbered(former);
+			String formerMain = mainKey(former, n.intValue());
+			String main = mainKey(now, m.intValue());
+			for (int k = 0; k < former.size(); k++) {
+				int place = numbered(now).indexOf(numbered.get(k));
+				String key = place < 0 ? null : added.get(place);
+				result.put(keys.get(k), keys.get(k).equals(formerMain) ? main : Objects.equals(key, main) ? null : key);
+			}
+		});
+		return result;
 	}
 
 	/** What the security is found by, or else its name. */
@@ -251,9 +368,15 @@ final class SecurityImport {
 
 	/** What tells them from all others. */
 	private static List<String> keys(List<ProposedPosting> postings, int index) {
+		List<String> numbered = numbered(postings.stream().filter(posting -> posting.sourceLineHash() == null).toList());
+		Iterator<String> places = numbered.iterator();
+		return postings.stream().map(posting -> posting.sourceLineHash() != null ? posting.sourceLineHash() : index + "/" + places.next()).toList();
+	}
+
+	/** What they are for, and the how many-th they are of that. */
+	private static List<String> numbered(List<ProposedPosting> postings) {
 		Map<String, Integer> numbers = new HashMap<>();
-		return postings.stream().map(posting -> posting.sourceLineHash() != null ? posting.sourceLineHash()
-			: index + "/" + role(posting.account()) + "/" + numbers.merge(role(posting.account()), Integer.valueOf(1), Integer::sum)).toList();
+		return postings.stream().map(posting -> role(posting.account()) + "/" + numbers.merge(role(posting.account()), Integer.valueOf(1), Integer::sum)).toList();
 	}
 
 	/** The document waits for its portfolio. */
@@ -323,7 +446,7 @@ final class SecurityImport {
 		recognizePositions();
 
 		// The parser reads the file differently now, or it was replaced.
-		List<TLObject> former = _own.values().stream().filter(TLObject::tValid).filter(source -> !_present.contains(source)).toList();
+		List<TLObject> former = BankRecords.sourcesOf(_document).stream().filter(TLObject::tValid).filter(source -> !_present.contains(source)).toList();
 		if (!former.isEmpty()) {
 			BankRecords.withdraw(former);
 		}
@@ -423,10 +546,7 @@ final class SecurityImport {
 		if (own != null && own.tContainer() != null && !Payments.isPayment(own.tContainer()) && own.tContainer().tContainer() != null) {
 			return own.tContainer().tContainer();
 		}
-		List<TLObject> same = (main.quantity() == null
-			? BankRecords.withAmounts(main.account(), Set.of(Double.valueOf(Cents.toAmount(main.cents()))), true)
-			: BankRecords.withValues(main.account(), Portfolios.QUANTITY, Set.of(main.quantity()), true)).stream()
-				.filter(posting -> posting.tContainer() != null && main.security() == Portfolios.securityOf(posting) && Objects.equals(main.movement(), Portfolios.movement(posting))).toList();
+		List<TLObject> same = candidates(main);
 		for (TLObject posting : same) {
 			if (main.isSame(posting) && isStatedAlready(main, day, posting)) {
 				return posting.tContainer();
@@ -494,6 +614,8 @@ final class SecurityImport {
 			return;
 		}
 		List<TLObject> left = new ArrayList<>(before.stream().filter(Portfolios::isOfSecurity).toList());
+		boolean isDescribed = !left.isEmpty() && left.size() == before.size();
+		Map<String, Object> described = isDescribed ? Settlements.texts(payment) : Map.of();
 		// Of an exchange, the other side is of another document.
 		left.removeIf(posting -> Portfolios.movement(posting) != null && Portfolios.securityOf(posting) != parts.get(0).security());
 		List<TLObject> postings = new ArrayList<>(before);
@@ -527,6 +649,9 @@ final class SecurityImport {
 		}
 		if (known == null) {
 			Settlements.describe(payment);
+		} else if (isDescribed) {
+			// What a person has written stays.
+			Settlements.texts(known).forEach((name, text) -> BankValues.correct(known, name, described.get(name), text));
 		}
 		// What a person has entered as spent was less exact, too.
 		List<TLObject> money = postings.stream().filter(posting -> !Portfolios.isOfSecurity(posting)).toList();

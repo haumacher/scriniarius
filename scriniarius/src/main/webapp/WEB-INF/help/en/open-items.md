@@ -111,10 +111,12 @@ A statement whose account does not exist yet is not here but in the [inbox](doc:
 ## Document read differently
 
 An administrator has released a corrected [parser](doc:admin/documents/parsers#releasing-a-corrected-parser), and it reads other amounts, another account, other units or
-another number of lines in this document than are booked. You see the former and the new values. Compare them with the document.
+another number of lines in this document than are booked. Or the document was read again, by another parser or with another file, and a payment would go that
+somebody has added something to. You see the former and the new values. Compare them with the document.
 
 - *Book again*: what only this document has brought and is read differently is taken back, and the new values are booked. Before, you are told which payments go that
-  somebody has added something to, e.g. a note, an assignment or an invoice. Payments whose values stay keep all that.
+  somebody has added something to, e.g. a note, an assignment or an invoice. Payments whose values stay keep all that. So does the payment of a settlement whose units or
+  amounts change: it stays the same one.
 - *Leave as it is*: nothing changes. You are asked again when another parser is released for it, or when the document is read again.
 
 If another document states some of the same lines, its payments stay, and a line may be booked twice at first. The question names these documents. Were they read by the same

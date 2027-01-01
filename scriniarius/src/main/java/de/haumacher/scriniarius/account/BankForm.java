@@ -167,6 +167,16 @@ record BankForm(Type type, DocumentKind kind, String documentType, String parser
 			return kind == SettlementKind.PURCHASE && charges.stream().anyMatch(charge -> charge.kind() == ChargeKind.INCOME) && expectedNet().signum() == 0;
 		}
 
+		/** Whether both are about the same security with the same amounts and units. */
+		boolean hasSameFigures(Settlement other) {
+			return figures().equals(other.figures());
+		}
+
+		private List<Object> figures() {
+			return Arrays.asList(kind, units.figures(), executions.stream().map(Units::figures).toList(),
+				charges.stream().map(charge -> Arrays.asList(charge.kind(), figure(charge.amount()))).toList(), figure(net));
+		}
+
 		/** The sum of the charges. */
 		BigDecimal charged() {
 			return charges.stream().map(Charge::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -274,7 +284,7 @@ record BankForm(Type type, DocumentKind kind, String documentType, String parser
 		}
 
 		private List<Object> figures() {
-			return Arrays.asList(security == null ? null : SecurityImport.nameOf(security), figure(quantity), figure(price), priceCurrency, figure(gross), key, BankForm.figures(stated));
+			return Arrays.asList(security == null ? null : SecurityImport.nameOf(security), figure(quantity), figure(price), priceCurrency, figure(gross), BankForm.figures(stated));
 		}
 
 		/** What it changes in the portfolio: an income is what somebody else has paid. */
@@ -386,6 +396,12 @@ record BankForm(Type type, DocumentKind kind, String documentType, String parser
 			.equals(other);
 	}
 
+	/** Whether the other one was read in the same file, as far as that can be told: both have the same numbers, days and lines. */
+	boolean isReadAs(BankForm other) {
+		return hasSameFigures(other) && Objects.equals(day, other.day) && lines.stream().map(BankLine::key).toList().equals(other.lines.stream().map(BankLine::key).toList())
+			&& settlements.stream().map(Settlement::day).toList().equals(other.settlements.stream().map(Settlement::day).toList());
+	}
+
 	/** Whether both are about the same account or portfolio with the same balances, securities, amounts and units. The lines of an account are not compared. */
 	boolean hasSameFigures(BankForm other) {
 		return type == other.type && Objects.equals(account, other.account) && Objects.equals(settlementAccount, other.settlementAccount) && figures().equals(other.figures());
@@ -396,10 +412,7 @@ record BankForm(Type type, DocumentKind kind, String documentType, String parser
 		if (coverage != null) {
 			Stream.of(coverage.opening(), coverage.closing()).forEach(balance -> result.add(balance == null ? null : Long.valueOf(balance.cents())));
 		}
-		for (Settlement settlement : settlements) {
-			result.add(Arrays.asList(settlement.kind(), settlement.units().figures(), settlement.executions().stream().map(Units::figures).toList(),
-				settlement.charges().stream().map(charge -> Arrays.asList(charge.kind(), figure(charge.amount()), charge.key())).toList(), figure(settlement.net())));
-		}
+		settlements.forEach(settlement -> result.add(settlement.figures()));
 		positions.forEach(position -> result.add(Arrays.asList(position.isin(), position.wkn(), figure(position.quantity()), figure(position.price()), figure(position.value()),
 			figure(position.costValue()))));
 		result.add(figure(totalValue));

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	Why the document in the "document" channel stays as a former parser has read it (ParserReplacement). Nothing if it follows its parser.
+	Why the document in the "document" channel stays as it was read before, or that it was read by a parser that does not take the place of the former one (ParserReplacement).
+	Nothing if it follows its parser.
 -->
 <view>
 	<channels>
@@ -11,16 +12,18 @@
 			inputs="document"
 			observed-types="scriniarius:Document, scriniarius:BankDocument"
 		/>
+		<derived-channel name="elsewhere"
+			expr="$document.get(`scriniarius:Document#bankDocument`).get(`scriniarius:BankDocument#kept`) == `scriniarius:KeptState#elsewhere`"
+			inputs="document"
+			observed-types="scriniarius:Document, scriniarius:BankDocument"
+		/>
 	</channels>
 	<alert
-		inputs="kept"
+		inputs="kept, elsewhere"
 		message-expr="$kept"
 		severity="info"
+		title-expr="if($elsewhere, #('Another parser has read the document.'@en, 'Ein anderer Parser hat das Dokument gelesen.'@de),
+			#('The document stays as it was read before.'@en, 'Das Dokument bleibt, wie es bisher gelesen wurde.'@de))"
 		visible-if="$kept != null"
-	>
-		<title>
-			<en>The document stays as its former parser has read it.</en>
-			<de>Das Dokument bleibt, wie sein bisheriger Parser es gelesen hat.</de>
-		</title>
-	</alert>
+	/>
 </view>

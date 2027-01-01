@@ -69,6 +69,9 @@ With the release, the former parser is switched off, and each of its documents i
 - **The new parser does not read it completely, or nobody has confirmed its texts**: it stays as it is booked, and says so itself. *Read again* tries
   it once more and puts it into the open items if it has to be confirmed.
 
+If such a document is read again and another parser fits it than the one in place of the former one, e.g. one of the application, it is read with that one. The
+document says so, and *Parser* below *Stated by the bank* names it.
+
 What was confirmed for the former parser is confirmed for the new one, too, as long as both are for the same kind
 of document.
 
@@ -85,7 +88,8 @@ parser in its place. To get rid of a bad correction, first release the former pa
 
 Open a document it reads wrongly, and choose *Have a parser written* in the menu *More*. Only administrators can do that. Once you release the new
 parser here, it has priority over the one of the application. The document is read again, and with it those of the same form that are not booked
-yet. What is booked stays.
+yet. What is booked from others stays. If the document itself is booked and a payment would go that somebody has added something to, it stays, too, and becomes an
+[open item](doc:open-items#document-read-differently).
 
 If the checks of the one parser fail for a document and those of the other pass, the other one is used.
 
