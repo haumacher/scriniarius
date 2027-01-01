@@ -148,6 +148,35 @@ What each round has shown is stored at the request for the person who reads the 
 may go or move to another area: their values are replaced in the script, and what became of them is a `ParserTrial`, which goes with them. Work that is cut off by a stop of the application
 is begun anew once; after that, and after any error, somebody has to ask again.
 
+**Single entries are corrected by Albert**, when a user says that a value is wrong (skill `correct-parser` and its tools in `scriniarius.parsers.config.xml`, functions `scriniariusParserEntries`,
+`scriniariusTryParser`, `scriniariusCorrectParser`, class `Corrections`). `ParserCorrection` puts other expressions into the script, or leaves entries out, and compares what both scripts read, in
+the document and in up to 20 others of the parser. The same gates hold as for a draft of the language model, and a correction is refused if another document is not read any more that
+was read before. The answers only tell about documents the user may see: with a number of the others, somebody could find out step by step what those print. What becomes of
+the others, also that one is not read any more, is shown on the page of the parsers to the administrator who releases the correction. What the parser in use does not pass either, such as a signature without the
+name of the bank by older rules, is told apart from what the change has caused, and told by `scriniariusParserEntries` at once. The result is a draft that refers to the parser it replaces (`Parser#replaces`), and so is a parser written again.
+
+**Of the parsers connected by `Parser#replaces`, one is in use** (`Parsers.chain`, in both directions): each release switches the others off, also that of a former parser, which undoes
+a correction. What was confirmed for them counts for the released one (`Parsers.takeOver`); a column the former parser has compared is still compared if this one reads it for an entry.
+Before anything else is read, `ReadingService` reads each document of the others once by both (`ParserReplacement`), for itself. It follows by itself only if that changes
+nothing but texts and days (`BankImport.isSame`): each line and settlement has exactly one counterpart with the same account, security, amounts and units (`BankImport.keys`), and every other number of the
+form is the same, too. Then the payments are updated where they are (`BankImport.follow`), and none is made or deleted. What a person has changed stays, and so does a payment another
+document states otherwise. Every other document stays as booked and is an open item, `readDifferently`. A person decides: `scriniariusBookAgain` takes back what the document alone has stated and is read
+otherwise, and books what is read now; `scriniariusBookAgainQuestion` names before what of a person is lost, and which lines are booked twice until another document is booked again, too.
+The question and the booking use one calculation of what goes (`BankImport.lost`, `BankImport.going`). The payment of a settlement that is the same one (`SecurityImport.same`) is changed, also if its units,
+amounts or security are others, so that it keeps all a person has added. `scriniariusLeaveAsBooked` keeps it until the next release. One the new parser does not read completely, or that has texts nobody has confirmed, only says so. Why a document stays
+is stored at it (`BankDocument#kept`, a `KeptState`). Read again or confirmed later, it goes by the same rule. So no document waits for another one, and nothing of a person goes without being asked about.
+This does not depend on the chain: any other document that is booked and read again, e.g. by the first parser released in place of a shipped one, by a shipped one since the corrected one does not pass, or with
+another file, is booked anew only if no payment goes that a person has added something to. Otherwise it follows or asks, too. One that was read by a parser outside of its chain says by which one (`elsewhere`).
+In another file, a line or settlement of another day is another one. Which file was read is stored with the form (`BankDocument#readFile`, a hash), so a parser of the application that an update has
+changed does not make another file of it. In the same file, lines left over are paired as those of two documents (`LineMatching`). A document of a former version has no hash: it counts as the same file unless
+that was changed after the document was read (`Document#fileChanged`).
+A payment a person has deleted stays deleted whenever the document is read (`BankImport.deleted`), as long as the document states it: a line with the same amount on the same account, or a
+settlement with the same security, units and amounts. In another file (`BankDocument#readFile`), the day has to be the same, too, and everything else is booked as after any other replacement. Its place alone says nothing. In the same file, every other line without a booking is new: the document asks, the list names the line, and `scriniariusBookAgain` books it. The question names what stays
+deleted. What the application has taken back itself with the account of a security is booked again: `BankDocument#toBook` has the keys of these settlements, and if a former version has noted none, all are. Only the commands
+of a user (*Read again* at the document, at a failed one and for several) bring deleted payments back: they call `scriniariusReadAgain` with `withDeleted`, which sets `Document#readWithDeleted`. Turned pages
+do not make another file: `scriniariusPagesSave` stores the new hash. Further documents made by splitting one know nothing of what was deleted, and are booked as new ones.
+The page of the parser lists before the release what changes (`scriniariusParserReplacement`). A parser cannot be deleted while documents are booked as it has read them and another one of the chain is there.
+
 A draft passes if the form is complete and its checks (`FormChecks`, the ones a person's entries have to pass, too) find
 nothing, and if `ScriptReview` finds no fixed position, no value of the document and a signature that names the bank. The name of a person the archive knows counts as a value, unless it is part of the name of the
 bank. The same is checked when it is released, also for a draft of a former version. **A change of `FORMS.md` changes what the language model

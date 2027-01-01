@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The document in the "document" channel that is read otherwise than it is booked, e.g. since its parser was corrected (ParserReplacement): the values that differ, what is
+	booked, and the two answers.
+-->
+<view>
+	<channels>
+		<channel name="document"/>
+		<!-- Reads the file. Without an entry, nothing could be compared. -->
+		<derived-channel name="differences"
+			expr="if($document == null, [], scriniariusReadDifferences($document).filter(change -> $change.get(`scriniarius:ParserChange#entry`) != null))"
+			inputs="document"
+			observed-types="scriniarius:Document, scriniarius:BankDocument, scriniarius:Parser"
+		/>
+	</channels>
+	<panel
+		fill="true"
+		maximizable="true"
+		minimizable="true"
+	>
+		<title>
+			<en>Document read differently</en>
+			<de>Dokument anders gelesen</de>
+		</title>
+		<commands>
+			<generic-command
+				image="css:bi bi-check-lg"
+				inputs="document"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Book again</en>
+					<de>Neu buchen</de>
+				</label>
+				<tooltip>
+					<en>Books the document as its parser reads it now. Before, you see what somebody has added to its payments and would be lost</en>
+					<de>Bucht das Dokument so, wie sein Parser es jetzt liest. Vorher sehen Sie, was jemand zu seinen Zahlungen ergänzt hat und verloren ginge</de>
+				</tooltip>
+				<executability>
+					<null-input-disabled/>
+					<disabled-if expr="if(canWrite($document), null, #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de))"/>
+				</executability>
+				<confirm expr="scriniariusBookAgainQuestion($document)"/>
+				<with-transaction>
+					<commitMessage>
+						<en>Booked a document again as its parser reads it now.</en>
+						<de>Dokument neu gebucht, wie sein Parser es jetzt liest.</de>
+					</commitMessage>
+					<execute-script function="scriniariusBookAgain($document)"/>
+				</with-transaction>
+			</generic-command>
+			<generic-command
+				image="css:bi bi-x-lg"
+				inputs="document"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Leave as it is</en>
+					<de>So lassen</de>
+				</label>
+				<tooltip>
+					<en>What is booked stays, and this is no open item any more. You are asked again when another parser is released or the document is read again</en>
+					<de>Was gebucht ist, bleibt, und dies ist kein offener Punkt mehr. Gefragt wird wieder, wenn ein anderer Parser freigegeben oder das Dokument erneut gelesen wird</de>
+				</tooltip>
+				<executability>
+					<null-input-disabled/>
+					<disabled-if expr="if(canWrite($document), null, #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de))"/>
+				</executability>
+				<with-transaction>
+					<commitMessage>
+						<en>Left a document as it is booked.</en>
+						<de>Dokument gelassen, wie es gebucht ist.</de>
+					</commitMessage>
+					<execute-script function="scriniariusLeaveAsBooked($document)"/>
+				</with-transaction>
+			</generic-command>
+		</commands>
+		<alert
+			inputs="document"
+			severity="info"
+		>
+			<title>
+				<en>This document is read differently now than it is booked.</en>
+				<de>Dieses Dokument wird jetzt anders gelesen, als es gebucht ist.</de>
+			</title>
+			<message>
+				<en>Compare the values with the document. Nothing changes until you book it again.</en>
+				<de>Vergleichen Sie die Werte mit dem Dokument. Es ändert sich nichts, bis Sie es neu buchen.</de>
+			</message>
+		</alert>
+		<visible-if
+			expr="!$differences.isEmpty()"
+			input="differences"
+		>
+			<panel fill="false">
+				<table
+					inputs="differences"
+					types="scriniarius:ParserChange"
+				>
+					<columns>
+						<column attribute="entry"/>
+						<column attribute="before"/>
+						<column attribute="after"/>
+					</columns>
+					<rows>$differences</rows>
+				</table>
+			</panel>
+		</visible-if>
+		<form
+			input="document"
+			mode-switch="false"
+			with-inset="true"
+		>
+			<value-input
+				readonly="true"
+				type="scriniarius:Document"
+				value="document"
+			>
+				<label>
+					<en>Document</en>
+					<de>Dokument</de>
+				</label>
+			</value-input>
+			<field attribute="documentDate"/>
+			<view-ref view="scriniarius/bank-document.view.xml">
+				<bind
+					channel="document"
+					to="document"
+				/>
+			</view-ref>
+		</form>
+	</panel>
+</view>

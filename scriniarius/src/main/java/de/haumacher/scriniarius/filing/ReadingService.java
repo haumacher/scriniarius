@@ -44,6 +44,7 @@ import com.top_logic.util.Resources;
 import com.top_logic.util.model.ModelService;
 
 import de.haumacher.scriniarius.account.BankImport;
+import de.haumacher.scriniarius.account.ParserReplacement;
 import de.haumacher.scriniarius.account.Parsers;
 import de.haumacher.scriniarius.invoice.Invoices;
 import de.haumacher.scriniarius.office.OfficeConverter;
@@ -199,6 +200,15 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		Expr getCheck();
 
 		/**
+		 * Has the document itself follow what the corrected parser of its bank says, after this was booked: a TL-Script function
+		 * <code>document -&gt; before -&gt; now -&gt; ...</code>, run in a transaction. Both are what
+		 * <code>scriniariusReadBankDocument</code> gives, the first one <code>null</code> if it cannot be told any more.
+		 */
+		@Name("follow")
+		@Mandatory
+		Expr getFollow();
+
+		/**
 		 * Reads the numbers of a document from its stored text: a TL-Script function
 		 * <code>document -&gt; ...</code>, run outside a transaction.
 		 */
@@ -255,6 +265,9 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 
 		/** Read the texts of a document that a parser of a former version has booked, see {@link Parsers#withoutTexts()}. */
 		TEXTS,
+
+		/** Read a document of a bank once more that a parser has read which another one has replaced, see {@link ParserReplacement}. */
+		REPLACED,
 
 		/** Read what a document of a bank says that a former version has booked without storing it. */
 		FORM,
@@ -329,6 +342,12 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 	/** The documents of banks of a former version that have no form yet, <code>null</code> before the first look. */
 	private Deque<TLObject> _withoutForm;
 
+	/** The documents read by parsers that were replaced since, each of which is tried once for the same {@link #_replacing}. */
+	private Deque<TLObject> _replaced;
+
+	/** The state of the parsers {@link #_replaced} was made for. */
+	private Object _replacing;
+
 	/** The documents whose texts are still to be read for their parsers, <code>null</code> before the first look. */
 	private Deque<TLObject> _withoutTexts;
 
@@ -359,6 +378,8 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 	private QueryExecutor _store;
 
 	private QueryExecutor _check;
+
+	private QueryExecutor _follow;
 
 	private QueryExecutor _readNumbers;
 
@@ -415,6 +436,9 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 			case TEXTS:
 				readTexts(step.document());
 				return 0;
+			case REPLACED:
+				readReplaced(step.document());
+				return 0;
 			case FORM:
 				readForm(step.document());
 				return 0;
@@ -439,6 +463,11 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		TLObject booked = _withoutTexts.poll();
 		if (booked != null) {
 			return new Step(Kind.TEXTS, booked, 0);
+		}
+		// Neither. Before the others: until it says what the new parser reads, another document with the same lines would be compared with what was wrong.
+		TLObject replaced = nextReplaced();
+		if (replaced != null) {
+			return new Step(Kind.REPLACED, replaced, 0);
 		}
 
 		boolean halted = Boolean.TRUE.equals(Archive.root().tValueByName(HALTED));
@@ -504,6 +533,19 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		}
 		TLObject document = _withoutNumbers.poll();
 		return document == null ? new Step(Kind.WAIT, null, idle) : new Step(Kind.NUMBERS, document, 0);
+	}
+
+	/**
+	 * The next document that has to follow the parser that is used instead of the one that has read it, <code>null</code> if there is none. Which ones are left is stored, so
+	 * that this goes on after a start.
+	 */
+	private TLObject nextReplaced() {
+		Object parsers = ParserReplacement.stamp();
+		if (!parsers.equals(_replacing)) {
+			_replacing = parsers;
+			_replaced = new ArrayDeque<>(ParserReplacement.outdated());
+		}
+		return _replaced.poll();
 	}
 
 	/** Which ones are left is stored, so that this goes on after a start. */
@@ -753,6 +795,44 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		}
 	}
 
+	/** Has what is booked from a document follow the parser that has replaced the one that has read it. That needs no language model. */
+	private void readReplaced(TLObject document) {
+		try {
+			Person account = asRoot(() -> reader(document));
+			ParserReplacement.Reading reading = asRoot(() -> document.tValid() ? ParserReplacement.read(document) : null);
+			if (reading == null || stopped()) {
+				return;
+			}
+			if (account == null) {
+				keepReplaced(document);
+				return;
+			}
+			// What it is called was given in the language of this account.
+			changing(account, () -> {
+				inTransaction(I18NConstants.TX_REPLACED, () -> {
+					if (ParserReplacement.store(document, reading)) {
+						followScript().execute(document, reading.before(), reading.now());
+					}
+				});
+				return null;
+			});
+		} catch (RuntimeException ex) {
+			if (!stopped()) {
+				Logger.warn("Document " + document.tIdLocal() + " could not be booked as its new parser reads it.", ex, ReadingService.class);
+				keepReplaced(document);
+			}
+		}
+	}
+
+	private void keepReplaced(TLObject document) {
+		changing(administrator(), () -> {
+			if (document.tValid()) {
+				inTransaction(I18NConstants.TX_REPLACED, () -> ParserReplacement.failed(document));
+			}
+			return null;
+		});
+	}
+
 	/** Gives a document of a bank its form. That needs no language model. */
 	private void readForm(TLObject document) {
 		try {
@@ -878,6 +958,10 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 	private QueryExecutor readNumbersScript() {
 		return _readNumbers != null ? _readNumbers
 			: (_readNumbers = QueryExecutor.compile(getConfig().getReadNumbers()));
+	}
+
+	private QueryExecutor followScript() {
+		return _follow != null ? _follow : (_follow = QueryExecutor.compile(getConfig().getFollow()));
 	}
 
 	private QueryExecutor storeNumbersScript() {

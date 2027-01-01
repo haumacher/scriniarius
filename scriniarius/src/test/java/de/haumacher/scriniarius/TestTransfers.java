@@ -519,7 +519,7 @@ public class TestTransfers extends BasicTestCase {
 		fail("Both commits have succeeded.");
 	}
 
-	/** A joined payment that is deleted takes both lines along. Booking the documents again brings both back, once. */
+	/** A joined payment that is deleted takes both lines along. If somebody has the documents read again, both come back, once. */
 	public void testJoinedPaymentDeleted() {
 		TLObject first = add(_anna, _area, ofA(OUT));
 		TLObject second = add(_anna, _area, ofB(IN));
@@ -530,9 +530,14 @@ public class TestTransfers extends BasicTestCase {
 		assertEquals("The balance is still that of the bank.", 800.0, balance(_a));
 		assertEquals(200.0, balance(_b));
 
+		book(_anna, first);
+		book(_anna, second);
+		assertEquals("Nobody has asked for that.", 0, count("Payment"));
 		for (int n = 0; n < 2; n++) {
-			book(_anna, first);
-			book(_anna, second);
+			for (TLObject document : List.of(first, second)) {
+				change(_anna, "d -> $d.set(`scriniarius:Document#readWithDeleted`, true)", document);
+				book(_anna, document);
+			}
 			assertBothLines();
 			assertEquals(2, count("Payment"));
 		}

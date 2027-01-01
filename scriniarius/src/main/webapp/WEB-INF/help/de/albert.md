@@ -1,5 +1,5 @@
 ---
-description: Der Assistent Albert - was Sie fragen können, welche Dokumente er sieht und was er nur mit Ihrer Zustimmung tut.
+description: Der Assistent Albert - was Sie fragen können, welche Dokumente er sieht, einen Parser korrigieren und was er nur mit Ihrer Zustimmung tut.
 order: 100
 ---
 
@@ -47,6 +47,15 @@ sobald Sie zustimmen.
 
 Lesen Sie den Brief, bevor Sie ihn verschicken. Prüfen Sie bei einer Kündigung die Kündigungsfrist und die verlangte Form im Vertrag:
 Albert gibt keinen Rechtsrat.
+
+## Einen Parser korrigieren
+
+Hat ein [vom Sprachmodell geschriebener Parser](doc:admin/documents/parsers) in einem Dokument einer Bank einen Wert falsch gelesen, öffnen Sie das Dokument und sagen Sie es: „Der
+Zahltag ist falsch, korrigiere das.“ Albert sucht die richtige Stelle im Dokument, probiert sie an diesem und an anderen Dokumenten des Parsers aus und
+sagt Ihnen, was sich ändern würde. Sobald Sie zustimmen, speichert er den korrigierten Parser.
+
+Verwendet wird er dann noch nicht: Ein Administrator muss ihn freigeben, das übernimmt Albert nicht. Nach der Freigabe ändern sich Texte und Tage von
+selbst, außer was jemand von Hand geändert hat. Ist ein Betrag oder ein Konto ein anderes, werden Sie [gefragt](doc:open-items#dokument-anders-gelesen), bevor etwas neu gebucht wird. Albert berichtet nur von Dokumenten, auf die Sie Zugriff haben; was aus allen anderen wird, sieht der Administrator vor der Freigabe. Sie brauchen das Recht, das Dokument zu ändern. Parser, die zur Anwendung gehören, lassen sich nicht korrigieren.
 
 ## Einen anderen Assistenten verwenden
 

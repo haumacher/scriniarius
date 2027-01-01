@@ -464,6 +464,22 @@
 				<classifier name="missing"/>
 			</enum>
 
+			<!-- Why a document stays as it was read before, see de.haumacher.scriniarius.account.ParserReplacement. Each holds until the next release. -->
+			<enum name="KeptState">
+				<!-- Other amounts, accounts, units or lines are read now, by another parser or in another file: it is an open item. -->
+				<classifier name="differs"/>
+				<!-- The same, and a person has decided that it stays. -->
+				<classifier name="left"/>
+				<!-- The parser in use does not read it completely. -->
+				<classifier name="unread"/>
+				<!-- Nobody has confirmed what the parser in use reads. -->
+				<classifier name="unconfirmed"/>
+				<!-- Something went wrong. -->
+				<classifier name="failed"/>
+				<!-- It does not stay: a parser has read it that does not take the place of the former one. -->
+				<classifier name="elsewhere"/>
+			</enum>
+
 			<!-- What a settlement is about. -->
 			<enum name="SettlementKind">
 				<classifier name="purchase"/>
@@ -1774,6 +1790,19 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</property>
+					<!--
+						Whether a user has chosen to read a document of a bank again (scriniariusReadAgain), and it was not read since: then payments
+						that were deleted are booked again. They are not if it is read for any other reason, e.g. since a parser was released or the
+						file was replaced.
+					-->
+					<property name="readWithDeleted"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
 					<!-- Empty for a document no user has added, e.g. one from the network folder. It gives no right. -->
 					<reference name="owner"
 						kind="forwards"
@@ -2780,6 +2809,37 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</property>
+					<!-- Why it stays as the parser has read it that another one has replaced. Empty if it follows, or has still to. -->
+					<reference name="kept"
+						type="KeptState"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+					<!--
+						The hash of the file it was read from, which tells whether the document has another one now. Empty if a former version has
+						read it.
+					-->
+					<property name="readFile"
+						type="tl.core:String"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!--
+						The keys of the lines or settlements that are not booked and have to be, one in each line: their bookings went with the
+						account of a security, or a user has chosen to read the document again. "all" stands for every one: a former version has not
+						noted which. The payment of any other one without a booking was deleted by a person, and does not come back by itself.
+					-->
+					<property name="toBook"
+						type="tl.core:Text"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
 					<!-- Empty for a document of a former version, until it is queued. See de.haumacher.scriniarius.filing.ReadingService. -->
 					<reference name="formState"
 						type="BankFormState"
@@ -3664,6 +3724,38 @@
 				</attributes>
 			</class>
 
+			<!-- What the release of a parser changes in a document the former one has read. Calculated for the page and never stored. -->
+			<class name="ParserChange">
+				<annotations>
+					<fulltext-relevant value="false"/>
+					<label>
+						<label-provider get-label="change -> label($change.get(`scriniarius:ParserChange#document`))"
+							without-security="true"
+						/>
+					</label>
+					<main-properties properties="document,entry,before,after,effect"/>
+				</annotations>
+				<attributes>
+					<reference name="document"
+						type="Document"
+					/>
+					<!-- Empty if the document is not read as a whole. -->
+					<property name="entry"
+						type="tl.core:String"
+					/>
+					<property name="before"
+						type="tl.core:Text"
+					/>
+					<property name="after"
+						type="tl.core:Text"
+					/>
+					<!-- Whether the document follows, or why it does not. -->
+					<property name="effect"
+						type="tl.core:Text"
+					/>
+				</attributes>
+			</class>
+
 			<!--
 				That somebody has confirmed that a document is what its parser takes it for. Another document whose texts are all in confirmed ones
 				of this parser is booked without a question, see PrintedTexts.
@@ -3789,6 +3881,10 @@
 					<!-- The document it was written for. -->
 					<reference name="sample"
 						type="Document"
+					/>
+					<!-- The parser this one was made to replace, by a correction or written anew. Of all that are connected by it, one is in use. -->
+					<reference name="replaces"
+						type="Parser"
 					/>
 					<!-- The names of the users, since an account may be deleted later. -->
 					<property name="requestedBy"

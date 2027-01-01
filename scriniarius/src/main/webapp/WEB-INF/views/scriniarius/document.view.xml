@@ -433,7 +433,7 @@
 									<en>Had the document read again.</en>
 									<de>Dokument erneut lesen lassen.</de>
 								</commitMessage>
-								<execute-script function="scriniariusReadAgain($document)"/>
+								<execute-script function="scriniariusReadAgain($document, true)"/>
 							</with-transaction>
 						</generic-command>
 						<generic-command
@@ -715,6 +715,12 @@
 						/>
 					</view-ref>
 					<view-ref view="scriniarius/bank-document-reason.view.xml">
+						<bind
+							channel="document"
+							to="document"
+						/>
+					</view-ref>
+					<view-ref view="scriniarius/bank-document-kept.view.xml">
 						<bind
 							channel="document"
 							to="document"

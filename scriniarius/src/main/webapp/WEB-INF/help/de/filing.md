@@ -185,6 +185,12 @@ Art, Korrespondent, Gegenstand, Zeitraum, Empfänger, Zusammenfassung, Betrag, T
 berichtigt haben**.
 Passt keine Art, hat das Dokument danach keine. Nur wenn sich kein Datum findet, bleibt das vorhandene. *Notizen* und *Papieroriginal* bleiben.
 
+Zahlungen eines Dokuments einer Bank, die jemand gelöscht hat, werden mit *Erneut lesen* wieder gebucht. Nur so kommen sie zurück: Sie bleiben gelöscht, wenn Scriniarius das Dokument von selbst liest,
+wenn Sie seine Datei ersetzen, noch einmal speichern oder Seiten hinzufügen. Teilen Sie das Dokument, gilt das für das mit den ersten Seiten. Die anderen sind neu und werden vollständig gebucht. Als die
+gelöschte gilt eine Zahlung, solange im Dokument derselbe Betrag auf demselben Konto steht, oder dasselbe Wertpapier mit derselben Stückzahl und denselben Beträgen. In einer anderen Datei muss auch der
+Tag derselbe sein: In einem besseren Scan bleibt sie gelöscht, und die gleiche Miete im Auszug des nächsten Monats wird gebucht. Ist die Datei dieselbe und wird jetzt anders gelesen, werden Zeilen, die neben
+einer gelöschten Zahlung neu sind, nicht von selbst gebucht. Das Dokument ist dann ein [offener Punkt](doc:open-items#dokument-anders-gelesen).
+
 Sie können auch [mehrere Dokumente](doc:documents#mehrere-dokumente-auf-einmal) auf einmal erneut lesen lassen, etwa damit ältere die Titel
 ihrer Reihe bekommen.
 

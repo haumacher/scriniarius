@@ -37,9 +37,10 @@ public final class TypeQueries {
 		// Static utility.
 	}
 
-	/** All objects of the type. */
+	/** All objects of the type and of its subtypes, which are stored in the same table. */
 	public static SetExpression allOfType(TLClass type) {
-		return AttributeOperations.tableQuery(table(type), Set.of(type));
+		MOClass table = table(type);
+		return AttributeOperations.tableQuery(table, AttributeOperations.typesByTableName(type).getOrDefault(table.getName(), Set.of(type)));
 	}
 
 	/** What refers with the given reference to the given object, or to any if there is none. */

@@ -1,5 +1,5 @@
 ---
-description: The assistant Albert - what you can ask, which documents it sees, and what it does only with your consent.
+description: The assistant Albert - what you can ask, which documents it sees, correcting a parser, and what it does only with your consent.
 order: 100
 ---
 
@@ -48,6 +48,15 @@ agree.
 
 Read the letter before you send it. For a cancellation, check the notice period and the required form in the contract: Albert gives
 no legal advice.
+
+## Correcting a parser
+
+If a [parser the language model has written](doc:admin/documents/parsers) has read a value of a document of a bank wrongly, open the document and say so: "The day of
+payment is wrong, correct it". Albert looks for the right place in the document, tries it with this and other documents of the parser, and tells you
+what would change. Once you agree, it saves the corrected parser.
+
+It is not in use yet then: an administrator has to release it, which Albert does not do for them. After the release, texts and days change
+by themselves, except for what somebody has changed by hand. Where an amount or an account is another one, you are [asked](doc:open-items#document-read-differently) before anything is booked again. Albert only tells you about documents you have access to; what becomes of all others, the administrator sees before the release. You need the right to change the document. Parsers that belong to the application cannot be corrected.
 
 ## Using another assistant
 

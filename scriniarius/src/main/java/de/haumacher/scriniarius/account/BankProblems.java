@@ -142,7 +142,7 @@ final class BankProblems {
 		Map.entry(FormReader.POSITIONS, I18NConstants.FIELD_POSITIONS),
 		Map.entry(FormReader.TOTAL, I18NConstants.FIELD_TOTAL),
 		Map.entry("amount", I18NConstants.FIELD_AMOUNT),
-		Map.entry("valueDay", I18NConstants.FIELD_PAYMENT_DAY),
+		Map.entry("valueDay", I18NConstants.FIELD_VALUE_DAY),
 		Map.entry("counterparty", I18NConstants.FIELD_COUNTERPARTY),
 		Map.entry("counterpartyAccount", I18NConstants.FIELD_COUNTERPARTY_ACCOUNT),
 		Map.entry("counterpartyBic", I18NConstants.FIELD_COUNTERPARTY_BIC),
@@ -239,9 +239,18 @@ final class BankProblems {
 	}
 
 	private static ResKey inOne(List<ResKey> fields) {
+		return inOne(fields, ", ");
+	}
+
+	/** Several sentences in one text. */
+	static ResKey sentences(Collection<ResKey> sentences) {
+		return inOne(sentences, " ");
+	}
+
+	private static ResKey inOne(Collection<ResKey> texts, String separator) {
 		ResKey.Builder result = ResKey.builder();
 		ResourcesModule.getInstance().getSupportedLocales().forEach(locale -> result.add(locale,
-			fields.stream().map(Resources.getInstance(locale)::getString).distinct().collect(Collectors.joining(", "))));
+			texts.stream().map(Resources.getInstance(locale)::getString).distinct().collect(Collectors.joining(separator))));
 		return result.build();
 	}
 
@@ -319,10 +328,7 @@ final class BankProblems {
 		if (plain.isEmpty()) {
 			return null;
 		}
-		ResKey.Builder result = ResKey.builder();
-		ResourcesModule.getInstance().getSupportedLocales().forEach(locale -> result.add(locale,
-			plain.stream().map(Resources.getInstance(locale)::getString).collect(Collectors.joining(" "))));
-		return result.build();
+		return sentences(plain);
 	}
 
 	/** What a user is told of a failed check. */

@@ -6,6 +6,8 @@ package de.haumacher.scriniarius.account;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -125,17 +127,50 @@ final class Settlements {
 	}
 
 	/** The posting that tells most: the units, or else the income. */
-	private static TLObject main(TLObject payment) {
+	static TLObject main(TLObject payment) {
 		List<TLObject> postings = Payments.postings(payment).stream().filter(Portfolios::isOfSecurity).toList();
 		return postings.stream().filter(posting -> posting.tValueByName(Portfolios.QUANTITY) != null).findFirst().orElse(postings.get(0));
 	}
 
 	/** Gives a payment without a line of the bank account the texts of the settlement. */
 	static void describe(TLObject payment) {
+		texts(payment).forEach((name, text) -> BankRecords.update(payment, name, text));
+	}
+
+	/** What the settlement says for the payee and the purpose of the payment. */
+	static Map<String, Object> texts(TLObject payment) {
 		TLObject main = main(payment);
 		TLObject dossier = Portfolios.securityOf(main).tContainer();
-		BankRecords.update(payment, BankRecords.PAYEE, dossier == null ? null : dossier.tValueByName(Portfolios.NAME));
-		BankRecords.update(payment, BankRecords.PURPOSE, main.tValueByName("bookingText"));
+		Map<String, Object> result = new HashMap<>();
+		result.put(BankRecords.PAYEE, dossier == null ? null : dossier.tValueByName(Portfolios.NAME));
+		result.put(BankRecords.PURPOSE, main.tValueByName("bookingText"));
+		return result;
+	}
+
+	/** Whether somebody has written another day, payee or purpose into a payment without a line of the bank account than the settlement says. */
+	static boolean isChanged(TLObject payment) {
+		return !changed(payment).isEmpty();
+	}
+
+	/** What somebody has written into a payment without a line of the bank account instead of what the settlement says. */
+	private static Set<String> changed(TLObject payment) {
+		Set<String> result = new HashSet<>();
+		texts(payment).forEach((name, text) -> {
+			if (!Objects.equals(payment.tValueByName(name), text) && (text != null || name.equals(BankRecords.PURPOSE))) {
+				result.add(name);
+			}
+		});
+		LocalDate day = Days.of(payment.tValueByName(Payments.DATE));
+		if (days(payment).stream().noneMatch(stated -> stated.equals(day))) {
+			result.add(Payments.DATE);
+		}
+		return result;
+	}
+
+	/** The day of the money, or else of the settlement, as each of its documents states it. */
+	private static List<LocalDate> days(TLObject payment) {
+		return BankRecords.sources(main(payment)).stream().map(source -> SecurityImport.lines(BankForms.read(BankRecords.part(BankRecords.document(source)))).get(BankRecords.key(source)))
+			.filter(Objects::nonNull).map(BankLine::executedAt).filter(Objects::nonNull).toList();
 	}
 
 	/** The settlements of the area that wait for their money. */
@@ -288,10 +323,14 @@ final class Settlements {
 		TLObject payment = line.tContainer();
 		List<TLObject> parts = Payments.postings(settlement);
 		List<TLObject> before = Payments.postings(payment);
+		Set<String> changed = changed(settlement);
+		// Who has entered the payment of the money, or changed it, has written that there.
+		changed.removeAll(Transfers.isStated(line) ? BankValues.changed(payment, line) : BankValues.OF_PAYMENT);
 		settlement.tUpdateByName(Payments.POSTINGS, List.of());
 		payment.tUpdateByName(Payments.POSTINGS, Stream.concat(Stream.of(line), parts.stream()).toList());
 		before.stream().filter(posting -> posting != line).forEach(TLObject::tDelete);
 		keep(settlement, payment);
+		changed.forEach(name -> payment.tUpdateByName(name, settlement.tValueByName(name)));
 		settlement.tDelete();
 		for (String name : List.of(AutomaticAssignment.BECAUSE, AutomaticAssignment.BY_INVOICE, AutomaticAssignment.DECIDED)) {
 			BankRecords.update(payment, name, null);
@@ -306,23 +345,40 @@ final class Settlements {
 		if (further != null && !further.isBlank()) {
 			into.tUpdateByName(NOTES, notes == null || notes.isBlank() ? further : notes + "\n" + further);
 		}
-		Set<TLObject> dossiers = new LinkedHashSet<>(Payments.objects(into.tValueByName(Payments.DOSSIERS)));
-		if (dossiers.addAll(Payments.objects(from.tValueByName(Payments.DOSSIERS)))) {
-			into.tUpdateByName(Payments.DOSSIERS, dossiers);
+		for (String name : List.of(Payments.DOSSIERS, Payments.NOT_INVOICES, Payments.ONLY_ONCE)) {
+			Set<TLObject> values = new LinkedHashSet<>(Payments.objects(into.tValueByName(name)));
+			if (values.addAll(Payments.objects(from.tValueByName(name)))) {
+				into.tUpdateByName(name, values);
+			}
+		}
+		if (isInvoiceChosen(from) && !isInvoiceChosen(into)) {
+			into.tUpdateByName(Payments.INVOICE, from.tValueByName(Payments.INVOICE));
 		}
 		if (!BankRecords.isFromDocument(from)) {
 			into.tUpdateByName(BankRecords.FROM_DOCUMENT, Boolean.FALSE);
 		}
 	}
 
+	private static boolean isInvoiceChosen(TLObject payment) {
+		return payment.tValueByName(Payments.INVOICE) != null && !Boolean.TRUE.equals(payment.tValueByName(AutomaticAssignment.BY_INVOICE));
+	}
+
 	private static final String NOTES = "notes";
 
-	/** Takes the line of the bank account out of the payment: it is an open one of its own, and the settlement waits again. */
+	/** Takes the line of the bank account out of the payment: it is an open one of its own, and the settlement waits again. What a person has written stays with that. */
 	static void release(TLObject payment, TLObject line) {
+		Set<String> changed = BankValues.changed(payment, line);
 		payment.tUpdateByName(Payments.POSTINGS, Payments.postings(payment).stream().filter(posting -> posting != line).toList());
 		Transfers.separate(line, payment);
 		BankRecords.update(line.tContainer(), AutomaticAssignment.DECIDED, null);
-		describe(payment);
+		texts(payment).forEach((name, text) -> {
+			if (!changed.contains(name)) {
+				BankRecords.update(payment, name, text);
+			}
+		});
+		if (!changed.contains(Payments.DATE)) {
+			days(payment).stream().findFirst().ifPresent(day -> BankRecords.update(payment, Payments.DATE, Days.stored(day)));
+		}
 		Payments.settle(payment);
 	}
 
@@ -387,15 +443,16 @@ final class Settlements {
 			.flatMap(posting -> BankRecords.sources(posting).stream()).map(BankRecords::document).distinct().toList();
 	}
 
-	/** The account was deleted: the settlement cannot be booked without it, and waits until it is read again. */
-	static void accountLost(TLObject document) {
-		TLObject part = BankRecords.part(document);
-		if (part == null) {
-			return;
+	/**
+	 * The account was deleted: the settlement cannot be booked without it, and waits until it is read again.
+	 *
+	 * @param deleted
+	 *        What {@link BankImport#keysOfDeleted(TLObject)} has answered before.
+	 */
+	static void accountLost(TLObject document, Set<String> deleted) {
+		if (BankRecords.part(document) != null) {
+			BankImport.takeBack(document, deleted);
 		}
-		BankImport.clearUndecided(part);
-		BankRecords.withdraw(BankRecords.sourcesOf(document));
-		BankImport.conclude(part, "failed", List.of(I18NConstants.NOT_BOOKED_ACCOUNT_DELETED));
 	}
 
 }

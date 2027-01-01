@@ -226,13 +226,32 @@ enum OpenItemKind {
 
 		@Override
 		List<TLObject> ofArea(PreloadContext context, List<TLObject> found, TLObject area) {
-			return found.stream().filter(BankRecords::isToBook).map(TLObject::tContainer).filter(document -> isSettled(document, area)).toList();
+			// One whose bookings went with an account may ask whether it is booked as it is read now. That is the question then.
+			return found.stream().filter(BankRecords::isToBook).filter(part -> !(ParserReplacement.isAsking(part) && BankImport.isAccountLost(part))).map(TLObject::tContainer).filter(document -> isSettled(document, area)).toList();
 		}
 
 		@Override
 		OpenItem describe(TLObject document, PaymentMarks marks) {
 			TLObject part = BankRecords.part(document);
 			return ofDocument(this, document, BankProblems.text((String) part.tValueByName("problem")), BankRecords.account(part));
+		}
+	},
+
+	/** A document that the parser in use reads otherwise than it is booked ({@link ParserReplacement}). */
+	READ_DIFFERENTLY("readDifferently", I18NConstants.OPEN_READ_DIFFERENTLY) {
+		@Override
+		List<TLObject> find() {
+			return ParserReplacement.asking();
+		}
+
+		@Override
+		List<TLObject> ofArea(PreloadContext context, List<TLObject> found, TLObject area) {
+			return found.stream().filter(document -> isSettled(document, area)).toList();
+		}
+
+		@Override
+		OpenItem describe(TLObject document, PaymentMarks marks) {
+			return ofDocument(this, document, null, BankRecords.account(BankRecords.part(document)));
 		}
 	},
 

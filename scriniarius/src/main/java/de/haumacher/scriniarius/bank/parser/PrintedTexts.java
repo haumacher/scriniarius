@@ -73,6 +73,12 @@ public final class PrintedTexts {
 
 	private static final String LAST_OF_NAME = NAME + "2" + OF_EACH;
 
+	/**
+	 * What the header of a column follows that was compared as a whole when a document was confirmed. It is still compared by a parser that reads the
+	 * column for an entry since.
+	 */
+	private static final String COMPARED = NAME + "3" + OF_EACH;
+
 	/** Between the texts in {@link #together}. No document has it within a text. */
 	private static final String SEPARATOR = "\u2028";
 
@@ -122,7 +128,7 @@ public final class PrintedTexts {
 	 * @param rows
 	 *        The lines that are a part of a row.
 	 * @param columns
-	 *        What its columns say about the rows that is in no entry.
+	 *        What is printed in them.
 	 */
 	record OfTable(Set<Line> rows, List<Column> columns) {
 
@@ -136,8 +142,10 @@ public final class PrintedTexts {
 	 *        What is printed in it and was not read, each text once.
 	 * @param isUnclear
 	 *        Whether they may be texts of the payers. They count only if those of this column do in a confirmed document.
+	 * @param read
+	 *        The texts that are in an entry, so that they do not count, <code>null</code> if no entry is read from the column.
 	 */
-	record Column(String header, Set<String> texts, boolean isUnclear) {
+	record Column(String header, Set<String> texts, boolean isUnclear, Set<String> read) {
 		// Pure data.
 	}
 
@@ -163,6 +171,12 @@ public final class PrintedTexts {
 	}
 
 	private final Map<String, Text> _texts = new LinkedHashMap<>();
+
+	/** The columns an entry is read from, by their headers, with the texts that do not count for that reason. */
+	private final Map<String, Map<String, Text>> _read = new LinkedHashMap<>();
+
+	/** The headers of the other columns. */
+	private final Set<String> _compared = new LinkedHashSet<>();
 
 	private final List<Line> _lines;
 
@@ -220,9 +234,57 @@ public final class PrintedTexts {
 		return sum.compareTo(result.closingBalance().totalValue()) != 0;
 	}
 
-	/** All texts in a form that is compared with those of other documents. None has a line break. */
-	public Set<String> all() {
-		return _texts.entrySet().stream().filter(text -> !text.getValue().isUnclear()).map(Map.Entry::getKey).collect(Collectors.toCollection(LinkedHashSet::new));
+	/**
+	 * All texts in a form that is compared with those of other documents. None has a line break.
+	 *
+	 * @param known
+	 *        The texts of the documents that are confirmed already. They say which columns are compared though it is not clear what they are, or though an
+	 *        entry is read from them.
+	 */
+	public Set<String> all(Set<String> known) {
+		Set<String> result = new LinkedHashSet<>();
+		texts(known).forEach((key, text) -> {
+			if (!text.isUnclear() || known.contains(key) || !isAny(text.group(), text, known)) {
+				result.add(key);
+			}
+		});
+		_read.keySet().stream().map(header -> COMPARED + header).filter(known::contains).forEach(result::add);
+		return result;
+	}
+
+	/**
+	 * What a parser that replaces another one may take for known in a document that was confirmed for that one: of the texts that count for it those
+	 * that did before. A column the former one has compared is still compared if the new one reads it, for otherwise nobody would see any more what is new there.
+	 *
+	 * @param before
+	 *        The same document as the former parser reads it, <code>null</code> if that one does not.
+	 * @param known
+	 *        The texts of the documents that are confirmed for that one.
+	 */
+	public Set<String> takenOver(PrintedTexts before, Set<String> known) {
+		Set<String> counted = new HashSet<>(known);
+		if (before != null) {
+			_read.keySet().stream().filter(header -> before.isCompared(header, known)).forEach(header -> counted.add(COMPARED + header));
+		}
+		Set<String> result = all(counted);
+		result.retainAll(counted);
+		return result;
+	}
+
+	private boolean isCompared(String header, Set<String> known) {
+		return _compared.contains(header) || known.contains(COMPARED + header)
+			|| _read.containsKey(header) && _texts.values().stream().anyMatch(text -> text.isUnclear() && text.group().equals(header + OF_EACH) && !isAny(text.group(), text, known));
+	}
+
+	/** The texts that count, by what they are compared by. */
+	private Map<String, Text> texts(Set<String> known) {
+		Map<String, Text> result = new LinkedHashMap<>(_texts);
+		_read.forEach((header, texts) -> {
+			if (known.contains(COMPARED + header)) {
+				result.putAll(texts);
+			}
+		});
+		return result;
 	}
 
 	/**
@@ -230,7 +292,7 @@ public final class PrintedTexts {
 	 */
 	List<String> unknown(Set<String> known) {
 		Map<String, Boolean> isAny = new HashMap<>();
-		return _texts.entrySet().stream().filter(text -> !known.contains(text.getKey()))
+		return texts(known).entrySet().stream().filter(text -> !known.contains(text.getKey()))
 			// What stands beside a text that is new itself says no more.
 			.filter(text -> text.getValue().parts().stream().allMatch(known::contains))
 			.filter(text -> text.getValue().group() == null || !isAny.computeIfAbsent(text.getValue().group(), group -> Boolean.valueOf(isAny(group, text.getValue(), known))).booleanValue())
@@ -454,14 +516,25 @@ public final class PrintedTexts {
 
 	private void addColumn(Column column) {
 		String header = masked(column.header());
+		ofColumn(header, column.texts(), column.isUnclear()).forEach(_texts::putIfAbsent);
+		if (column.read() == null) {
+			_compared.add(key(header));
+		} else {
+			_read.put(key(header), ofColumn(header, column.read(), false));
+		}
+	}
+
+	private static Map<String, Text> ofColumn(String header, Set<String> printed, boolean isUnclear) {
 		String group = key(header) + OF_EACH;
 		Map<String, String> texts = new LinkedHashMap<>();
-		column.texts().stream().map(PrintedTexts::masked).filter(text -> WORD.matcher(text).find()).forEach(text -> texts.putIfAbsent(key(text), shown(text)));
-		if (texts.size() <= MAX_FEW) {
-			texts.forEach((key, text) -> _texts.putIfAbsent(group + key, new Text(shown(header) + ": " + text, List.of(), group, MAX_FEW, column.isUnclear())));
-		} else {
-			_texts.putIfAbsent(group + ANY, new Text(shown(header) + ": " + texts.values().stream().limit(MAX_LISTED).collect(Collectors.joining(", ")) + more(texts.size(), MAX_LISTED), List.of()));
+		printed.stream().map(PrintedTexts::masked).filter(text -> WORD.matcher(text).find()).forEach(text -> texts.putIfAbsent(key(text), shown(text)));
+		if (texts.size() > MAX_FEW) {
+			return Map.of(group + ANY,
+				new Text(shown(header) + ": " + texts.values().stream().limit(MAX_LISTED).collect(Collectors.joining(", ")) + more(texts.size(), MAX_LISTED), List.of()));
 		}
+		Map<String, Text> result = new LinkedHashMap<>();
+		texts.forEach((key, text) -> result.put(group + key, new Text(shown(header) + ": " + text, List.of(), group, MAX_FEW, isUnclear)));
+		return result;
 	}
 
 	/** Whether the line goes on with the running text of the lines before. */

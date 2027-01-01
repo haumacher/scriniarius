@@ -6,9 +6,11 @@ package de.haumacher.scriniarius.account;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -165,6 +167,16 @@ record BankForm(Type type, DocumentKind kind, String documentType, String parser
 			return kind == SettlementKind.PURCHASE && charges.stream().anyMatch(charge -> charge.kind() == ChargeKind.INCOME) && expectedNet().signum() == 0;
 		}
 
+		/** Whether both are about the same security with the same amounts and units. */
+		boolean hasSameFigures(Settlement other) {
+			return figures().equals(other.figures());
+		}
+
+		private List<Object> figures() {
+			return Arrays.asList(kind, units.figures(), executions.stream().map(Units::figures).toList(),
+				charges.stream().map(charge -> Arrays.asList(charge.kind(), figure(charge.amount()))).toList(), figure(net));
+		}
+
 		/** The sum of the charges. */
 		BigDecimal charged() {
 			return charges.stream().map(Charge::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -271,6 +283,10 @@ record BankForm(Type type, DocumentKind kind, String documentType, String parser
 			return number != null && kind == SettlementKind.SALE ? number.negate() : number;
 		}
 
+		private List<Object> figures() {
+			return Arrays.asList(security == null ? null : SecurityImport.nameOf(security), figure(quantity), figure(price), priceCurrency, figure(gross), BankForm.figures(stated));
+		}
+
 		/** What it changes in the portfolio: an income is what somebody else has paid. */
 		private BigDecimal value(SettlementKind kind) {
 			return gross == null ? BigDecimal.ZERO : kind == SettlementKind.INCOME ? gross.negate() : signed(kind, gross);
@@ -372,6 +388,49 @@ record BankForm(Type type, DocumentKind kind, String documentType, String parser
 
 	private static BigDecimal total(Collection<ProposedSnapshot> snapshots) {
 		return snapshots.stream().map(ProposedSnapshot::totalValue).filter(Objects::nonNull).reduce(BigDecimal::add).orElse(null);
+	}
+
+	/** Whether both say the same, whatever parser has read it. */
+	boolean isSame(BankForm other) {
+		return new BankForm(type, kind, other.documentType, other.parserVersion, bank, account, day, accountName, coverage, lines, settlementAccount, settlements, positions, totalValue)
+			.equals(other);
+	}
+
+	BankForm withSettlements(List<Settlement> others) {
+		return new BankForm(type, kind, documentType, parserVersion, bank, account, day, accountName, coverage, lines, settlementAccount, others, positions, totalValue);
+	}
+
+	/** Whether both are about the same account or portfolio with the same balances, securities, amounts and units. The lines of an account are not compared. */
+	boolean hasSameFigures(BankForm other) {
+		return type == other.type && Objects.equals(account, other.account) && Objects.equals(settlementAccount, other.settlementAccount) && figures().equals(other.figures());
+	}
+
+	private List<Object> figures() {
+		List<Object> result = new ArrayList<>();
+		if (coverage != null) {
+			Stream.of(coverage.opening(), coverage.closing()).forEach(balance -> result.add(balance == null ? null : Long.valueOf(balance.cents())));
+		}
+		settlements.forEach(settlement -> result.add(settlement.figures()));
+		positions.forEach(position -> result.add(Arrays.asList(position.isin(), position.wkn(), figure(position.quantity()), figure(position.price()), figure(position.value()),
+			figure(position.costValue()))));
+		result.add(figure(totalValue));
+		return result;
+	}
+
+	/** The number as it is stored: 1.50 is the same as 1.5. */
+	static Double figure(BigDecimal number) {
+		return number == null ? null : Double.valueOf(number.doubleValue());
+	}
+
+	/** The numbers among what the bank states besides. */
+	static Map<String, Double> figures(Map<String, Object> stated) {
+		Map<String, Double> result = new HashMap<>();
+		stated.forEach((name, value) -> {
+			if (value instanceof BigDecimal number) {
+				result.put(name, figure(number));
+			}
+		});
+		return result;
 	}
 
 	/** Whether there is something to be booked or recorded. */

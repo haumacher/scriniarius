@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	A document of a bank says why it stays as a former parser has read it, from which file it was read, and what of it is still to be booked. What a release changes is listed with objects that are never stored.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Kept_documents"
+		module="scriniarius"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_27736_Upgrade_layout"
+			module="tl-monitoring"
+		/>
+		<dependency name="Ticket_30712_delete_reindexing"
+			module="tl-layout-view"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-auth-pac4j"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-core"
+		/>
+		<dependency name="Remembered_devices"
+			module="scriniarius-remember"
+		/>
+		<dependency name="Files_taken"
+			module="scriniarius-mail"
+		/>
+		<dependency name="Access_of_scanner"
+			module="scriniarius-sftp"
+		/>
+		<dependency name="Ticket_30367_remove_agent_access_tokens"
+			module="tl-layout-view-agent"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-a2a"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-mcp-server"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-views"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-passkey"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-selfservice"
+		/>
+		<dependency name="Replaced_parsers"
+			module="scriniarius"
+		/>
+	</dependencies>
+	<processors>
+		<create-enumeration name="scriniarius:KeptState"/>
+		<create-classifier name="scriniarius:KeptState#differs"/>
+		<create-classifier name="scriniarius:KeptState#left"/>
+		<create-classifier name="scriniarius:KeptState#unread"/>
+		<create-classifier name="scriniarius:KeptState#unconfirmed"/>
+		<create-classifier name="scriniarius:KeptState#failed"/>
+		<create-classifier name="scriniarius:KeptState#elsewhere"/>
+		<create-reference name="scriniarius:BankDocument#kept"
+			type="scriniarius:KeptState"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-reference>
+		<create-property name="scriniarius:BankDocument#readFile"
+			type="tl.core:String"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:BankDocument#toBook"
+			type="tl.core:Text"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Document#readWithDeleted"
+			type="tl.core:Boolean"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-class name="scriniarius:ParserChange"
+			abstract="false"
+			final="false"
+			without-primary-generalization="true"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<label>
+					<label-provider get-label="change -> label($change.get(`scriniarius:ParserChange#document`))"
+						without-security="true"
+					/>
+				</label>
+				<main-properties properties="document,entry,before,after,effect"/>
+			</annotations>
+		</create-class>
+		<add-class-generalizations name="scriniarius:ParserChange">
+			<generalizations>
+				<generalization type="tl.model:TLObject"/>
+			</generalizations>
+		</add-class-generalizations>
+		<create-reference name="scriniarius:ParserChange#document"
+			type="scriniarius:Document"
+		/>
+		<create-property name="scriniarius:ParserChange#entry"
+			type="tl.core:String"
+		/>
+		<create-property name="scriniarius:ParserChange#before"
+			type="tl.core:Text"
+		/>
+		<create-property name="scriniarius:ParserChange#after"
+			type="tl.core:Text"
+		/>
+		<create-property name="scriniarius:ParserChange#effect"
+			type="tl.core:Text"
+		/>
+	</processors>
+</migration>

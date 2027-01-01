@@ -158,6 +158,14 @@ the document is read again, and with it all others the parser fits, in all areas
 values was in a document an administrator has confirmed. Otherwise it waits with the texts that are new, since it may be a sale, a cancellation or an
 account in another currency. Statements of an account whose balances prove the lines are not asked about.
 
+If such a parser reads a value wrongly, tell the assistant Albert: "The day of payment is wrong, correct it." Albert changes this one entry,
+tries it with the document and with others of the parser, and leaves the result for the release. Then the documents of the former parser are
+read again. Texts and days change by themselves, and what somebody has added to the payments or changed about them stays. Where an amount,
+an account, a number of units or the number of lines is another one, the document stays as it is booked and is an open item: *Book again*
+says what would be lost, *Leave as it is* keeps it. A payment somebody has deleted comes back only with *Read again*. The page of the parser lists before the release what changes. Releasing the former parser again undoes the correction.
+Any other document that is booked and read again, by another parser or with another file, asks the same way if a payment would go that
+somebody has added something to.
+
 The inbox of an area without documents says how to begin, with buttons for scanning, uploading and connecting a phone, and
 whether a language model is missing. Until the area has a dossier, a note there says how to create the first one. With nothing
 left to file, it says *Everything is filed.*

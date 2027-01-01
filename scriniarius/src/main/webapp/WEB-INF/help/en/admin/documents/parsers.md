@@ -49,15 +49,48 @@ Administrators have access to all areas. When they release a parser, they theref
 If something is wrong, press *Write again* and say what: *The payee is in the second line.* The new parser waits for its release, too. If the former
 one is in use, it stays so until then. Nobody can change a script by hand.
 
+If only one or two values are wrong, [Albert](doc:albert#correcting-a-parser) is quicker: open a document with the wrong value and say what is wrong. Albert
+changes these entries alone and leaves the rest. Whoever may change the document can ask for that.
+
+## Releasing a corrected parser
+
+If a parser replaces a released one, because Albert has corrected it or it was written again, the page says so in a box at the top: which entries
+it reads otherwise, how many documents the former one has read, and what becomes of them. Open *What changes in the documents* below it
+to see each value, the former one and the new one, and whether the document changes by itself or asks. Of many documents, only the newest are compared
+for this, and the box says how many were not. Whoever has asked Albert for the correction is only told about the documents they may see.
+
+With the release, the former parser is switched off, and each of its documents is read once more in the background, before any other document is read:
+
+- **Only texts and days are read differently**: the document changes by itself. Its payments stay the same ones and get the new texts and days. What somebody has
+  added or changed by hand stays, such as a note, the contract a payment is assigned to, or a corrected payee. If another document states the same payment otherwise,
+  the payment stays as it is. A payment somebody has deleted does not come back. [*Read again*](doc:filing#reading-again) brings it back.
+  If the new parser reads another amount in its line, that line is new, and the document asks.
+- **An amount, an account, a number of units or the number of lines is another one**: the document stays as it is booked and is an
+  [open item](doc:open-items#document-read-differently). There, somebody compares both and has it booked again or leaves it.
+- **The new parser does not read it completely, or nobody has confirmed its texts**: it stays as it is booked, and says so itself. *Read again* tries
+  it once more and puts it into the open items if it has to be confirmed.
+
+If such a document is read again and another parser fits it than the one in place of the former one, e.g. one of the application, it is read with that one. The
+document says so, and *Parser* below *Stated by the bank* names it.
+
+What was confirmed for the former parser is confirmed for the new one, too, as long as both are for the same kind
+of document.
+
+Was the correction a mistake? Select the former parser and press *Release*. The corrected one is switched off, and the same holds for its
+documents: texts and days change back, and the others ask. What was left as it was booked is right again. The page shows before what that changes.
+
 ## Switching off and deleting
 
-*Switch off* ends the use of a parser. What is booked stays. You can release it again. *Delete* removes it for good.
+*Switch off* ends the use of a parser. What is booked stays. You can release it again, and any other one that was released in its place since is
+switched off then. *Delete* removes it for good. That is refused as long as documents are booked as it has read them and there is another
+parser in its place. To get rid of a bad correction, first release the former parser, book the documents again that ask for it, and then delete the corrected one.
 
 ## Replacing a parser of the application
 
 Open a document it reads wrongly, and choose *Have a parser written* in the menu *More*. Only administrators can do that. Once you release the new
 parser here, it has priority over the one of the application. The document is read again, and with it those of the same form that are not booked
-yet. What is booked stays.
+yet. What is booked from others stays. If the document itself is booked and a payment would go that somebody has added something to, it stays, too, and becomes an
+[open item](doc:open-items#document-read-differently).
 
 If the checks of the one parser fail for a document and those of the other pass, the other one is used.
 

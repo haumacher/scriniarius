@@ -11,6 +11,7 @@ import java.util.Map;
 
 import com.top_logic.basic.config.annotation.Label;
 import com.top_logic.basic.config.annotation.Mandatory;
+import com.top_logic.layout.provider.MetaLabelProvider;
 import com.top_logic.model.TLClass;
 import com.top_logic.model.TLObject;
 import com.top_logic.model.impl.TransientObjectFactory;
@@ -21,9 +22,11 @@ import com.top_logic.model.search.expr.config.operations.UsesSecurity;
 import com.top_logic.model.util.TLModelUtil;
 import com.top_logic.util.error.TopLogicException;
 
+import de.haumacher.scriniarius.account.ParserReplacement.Extent;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter.Trial;
 import de.haumacher.scriniarius.bank.parser.ParserScripts;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
+import de.haumacher.scriniarius.filing.FilingFunctions;
 
 /**
  * Functions for TL-Script about parsers the language model writes for documents of banks ({@link Parsers}).
@@ -89,6 +92,174 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 			throw new TopLogicException(refusal);
 		}
 		ParserRequests.create(document, remark);
+	}
+
+	/**
+	 * Whether the current user can have the assistant correct the parser that has read a document: the language model has written it, and there is
+	 * one that answers.
+	 *
+	 * @param document
+	 *        The document.
+	 */
+	@Label("Whether the parser of a document can be corrected")
+	@SideEffectFree
+	public static boolean canCorrectParser(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		return !BankFunctions.isHidden(document, usesSecurity) && BankFunctions.mayChange(document, usesSecurity) && FilingFunctions.hasModel() && Corrections.isPossible(document);
+	}
+
+	/**
+	 * How the written parser of a document reads it: the expression of each entry, what it finds, what is wrong, the text of the document, and
+	 * how an expression is written.
+	 *
+	 * <p>
+	 * The text is for the assistant that corrects the parser with <code>scriniariusTryParser</code> and <code>scriniariusCorrectParser</code>.
+	 * </p>
+	 *
+	 * @param document
+	 *        The document. Its parser is the one that waits for its release, or the one that has read it.
+	 * @return An English text, also if there is no such parser or none that can be corrected.
+	 */
+	@Label("How a parser reads a document")
+	@SideEffectFree
+	public static String parserEntries(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		if (BankFunctions.isHidden(document, usesSecurity)) {
+			return null;
+		}
+		BankFunctions.checkMayChange(document, usesSecurity);
+		return Corrections.describe(document);
+	}
+
+	/**
+	 * What the written parser of a document would read with other expressions for some entries, there and in other documents it has read.
+	 * Nothing is stored.
+	 *
+	 * @param document
+	 *        The document.
+	 * @param entries
+	 *        The entries to change or to add, as in the script of the parser: the name, a colon and the expression. Entries that are not
+	 *        named stay.
+	 * @param leaveOut
+	 *        The names of the entries the parser is to do without, separated by commas.
+	 * @return An English text with the changed values, the problems, and why this could not be saved.
+	 */
+	@Label("Try a correction of a parser")
+	@SideEffectFree
+	public static String tryParser(@Mandatory TLObject document, String entries, String leaveOut, @UsesSecurity boolean usesSecurity) {
+		if (BankFunctions.isHidden(document, usesSecurity)) {
+			return null;
+		}
+		BankFunctions.checkMayChange(document, usesSecurity);
+		return Corrections.tryOut(document, entries, leaveOut);
+	}
+
+	/**
+	 * Saves a correction of the written parser of a document. It is a draft: the parser stays in use as it is until an administrator releases the
+	 * corrected one.
+	 *
+	 * <p>
+	 * It is not saved if a check fails, if an expression has a value of the document in it, or if a document is not read any more that was read
+	 * before.
+	 * </p>
+	 *
+	 * @param document
+	 *        The document.
+	 * @param entries
+	 *        As for <code>scriniariusTryParser</code>.
+	 * @param leaveOut
+	 *        As for <code>scriniariusTryParser</code>.
+	 * @return A dictionary that says whether it was <code>saved</code>, with an English <code>text</code> that says what has changed or why it
+	 *         was not.
+	 */
+	@Label("Save a correction of a parser")
+	public static Map<String, Object> correctParser(@Mandatory TLObject document, String entries, String leaveOut, @UsesSecurity boolean usesSecurity) {
+		if (document == null) {
+			return null;
+		}
+		BankFunctions.checkMayChange(document, usesSecurity);
+		return Corrections.save(document, entries, leaveOut);
+	}
+
+	/**
+	 * What the release of a parser changes that is used instead of another one.
+	 *
+	 * <p>
+	 * For this, the newest documents the other one has read are read with both. Nothing is stored.
+	 * </p>
+	 *
+	 * @param parser
+	 *        A parser that waits for its release, or is switched off and may be released again.
+	 * @return A dictionary with a <code>text</code> in the language of the user and the <code>changes</code>: for each value that is another one a
+	 *         <code>scriniarius:ParserChange</code>, of the documents the user has access to. Nothing if no other parser is concerned, and for anybody but administrators.
+	 */
+	@Label("What the release of a parser changes")
+	@SideEffectFree
+	public static Map<String, Object> parserReplacement(@Mandatory TLObject parser) {
+		Extent extent = parser == null || parser.tTransient() || !Parsers.isKeeper() ? null : ParserReplacement.extent(parser);
+		return extent == null ? null : Map.of("text", Parsers.text(extent.text()), "changes", extent.changes());
+	}
+
+	/**
+	 * Why a document of a bank stays as it was booked, although it is read otherwise now, or that it was read by a parser that does not take the place of the former one.
+	 *
+	 * @param document
+	 *        The document.
+	 * @return The reason in the language of the user. Nothing if it follows its parser.
+	 */
+	@Label("Why a document does not follow its parser")
+	@SideEffectFree
+	public static String keptReason(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		Object reason = isUnknown(document, usesSecurity) ? null : BankRecords.part(document).tValueByName(ParserReplacement.KEPT);
+		return reason == null ? null : ParserReplacement.isElsewhere(reason) ? Parsers.text(I18NConstants.READ_ELSEWHERE__TYPE.fill(BankRecords.part(document).tValueByName(Parsers.DOCUMENT_TYPE)))
+			: MetaLabelProvider.INSTANCE.getLabel(reason);
+	}
+
+	/**
+	 * What the parser in use reads otherwise in a document that stays as a former one has read it. The file is read for that, and nothing is stored.
+	 *
+	 * @param document
+	 *        The document.
+	 * @return A <code>scriniarius:ParserChange</code> for each value that is another one. Nothing if the document follows its parser.
+	 */
+	@Label("What a parser reads differently in a document")
+	@SideEffectFree
+	public static List<TLObject> readDifferences(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		return isUnknown(document, usesSecurity) ? List.of() : ParserReplacement.differences(document);
+	}
+
+	/**
+	 * What a user is asked before a document is booked again (<code>scriniariusBookAgain</code>): what somebody has added to its payments and is lost, and what may be booked
+	 * twice then.
+	 *
+	 * @param document
+	 *        A document that is an open item since it is read differently.
+	 */
+	@Label("Question before a document is booked again")
+	@SideEffectFree
+	public static String bookAgainQuestion(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		return isUnknown(document, usesSecurity) ? null : ParserReplacement.question(document);
+	}
+
+	/**
+	 * Books a document as the parser in use reads it instead of a former one. What only this document has brought and is read differently is taken back. To be called by
+	 * <code>scriniariusBookAgain</code>, which also changes what the document itself shows.
+	 *
+	 * @param document
+	 *        The document.
+	 * @return A dictionary with what was read <code>before</code> and <code>now</code>.
+	 */
+	@Label("Book a document as its parser reads it now")
+	public static Map<String, Object> bookAsRead(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		BankFunctions.checkMayChange(document, usesSecurity);
+		ParserReplacement.Reading reading = ParserReplacement.replace(document);
+		Map<String, Object> result = new LinkedHashMap<>();
+		result.put("before", reading.before());
+		result.put("now", reading.now());
+		return result;
+	}
+
+	/** Whether the document is none of a bank, or the user may not see it. */
+	private static boolean isUnknown(TLObject document, boolean usesSecurity) {
+		return BankFunctions.isHidden(document, usesSecurity) || BankRecords.part(document) == null;
 	}
 
 	/**

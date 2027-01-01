@@ -16,6 +16,7 @@ import java.util.stream.Stream;
 import com.top_logic.basic.config.annotation.Label;
 import com.top_logic.basic.config.annotation.Mandatory;
 import com.top_logic.basic.io.binary.BinaryData;
+import com.top_logic.basic.io.binary.BinaryDataSource;
 import com.top_logic.element.meta.MetaElementUtil;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.model.TLObject;
@@ -125,7 +126,7 @@ public class BankFunctions extends TLScriptFunctions {
 	 * <p>
 	 * Each line becomes an open payment on the account of the area that has the stated IBAN. A line that is booked already,
 	 * from another document or by hand, is not booked twice. A document may be booked again at any time; what its payments
-	 * are assigned to stays. If the account is not known, the document waits until an account gets the IBAN. A document that
+	 * are assigned to stays. Payments somebody has deleted do not come back by that. If the account is not known, the document waits until an account gets the IBAN. A document that
 	 * names no account belongs to the account of the one dossier with an account it is in. If the document contradicts
 	 * itself, nothing is booked.
 	 * </p>
@@ -144,6 +145,23 @@ public class BankFunctions extends TLScriptFunctions {
 		}
 		checkMayChange(document, usesSecurity);
 		return statement == null ? BankImport.run(document) : BankImport.book(document, statement);
+	}
+
+	/**
+	 * Notes that a document of a bank gets another file with the same content, such as one with turned pages. What is booked was read from it, too.
+	 *
+	 * @param document
+	 *        The document, before it gets the file. Nothing is noted of one that is not booked.
+	 * @param file
+	 *        The new file.
+	 */
+	@Label("A document of a bank keeps its content")
+	public static void bankContentKept(@Mandatory TLObject document, @Mandatory BinaryDataSource file, @UsesSecurity boolean usesSecurity) {
+		if (document == null || file == null || BankRecords.part(document) == null) {
+			return;
+		}
+		checkMayChange(document, usesSecurity);
+		BankImport.contentKept(document, file.toData());
 	}
 
 	/**
@@ -315,11 +333,15 @@ public class BankFunctions extends TLScriptFunctions {
 	}
 
 	static void checkMayChange(TLObject document, boolean usesSecurity) {
-		Person user = TLContext.currentUser();
-		// Without a user, the application itself is at work.
-		if (usesSecurity && user != null && !ModelAccessRights.getInstance().isAllowed(user, document, SimpleBoundCommandGroup.WRITE)) {
+		if (!mayChange(document, usesSecurity)) {
 			throw new TopLogicException(I18NConstants.ERROR_NO_WRITE_ACCESS);
 		}
+	}
+
+	static boolean mayChange(TLObject document, boolean usesSecurity) {
+		Person user = TLContext.currentUser();
+		// Without a user, the application itself is at work.
+		return !usesSecurity || user == null || ModelAccessRights.getInstance().isAllowed(user, document, SimpleBoundCommandGroup.WRITE);
 	}
 
 	static boolean isHidden(TLObject object, boolean usesSecurity) {

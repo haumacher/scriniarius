@@ -763,7 +763,7 @@ public final class ParserDrafter {
 		}
 		WrittenParser rest = new WrittenParser(parser.documentType(), parser.kind(), parser.signature(), script.without(unread, parser.kind()));
 		boolean isEnough = attempt(rest, documents, excluded, names).reasons().isEmpty()
-			&& documents.stream().noneMatch(shown -> unread.stream().anyMatch(name -> isNeeded(rest, shown.document(), name))) && _regression.fitsOther(rest) == null;
+			&& documents.stream().noneMatch(shown -> unread.stream().anyMatch(name -> isNeeded(rest, shown.document(), name, _checks))) && _regression.fitsOther(rest) == null;
 		return isEnough ? draft(rest, List.copyOf(unread), documents, excluded) : null;
 	}
 
@@ -826,11 +826,11 @@ public final class ParserDrafter {
 	 * Whether a check compares something with the entry, or other amounts would be booked with it. The checks say so themselves: they are
 	 * asked with values it cannot have.
 	 */
-	private boolean isNeeded(WrittenParser parser, DocumentText document, String name) {
+	static boolean isNeeded(WrittenParser parser, DocumentText document, String name, Checks checks) {
 		FormReading reading = FormScript.of(parser.script()).read(document, parser.kind());
 		String books = books(result(parser, document, reading));
 		return FormScript.samples(name).stream().map(value -> result(parser, document, reading.with(name, value)))
-			.anyMatch(result -> !_checks.problems(result).isEmpty() || !books.equals(books(result)));
+			.anyMatch(result -> !checks.problems(result).isEmpty() || !books.equals(books(result)));
 	}
 
 	/** What is read, without the check that everything is printed: the values are made up. */
@@ -1044,12 +1044,23 @@ public final class ParserDrafter {
 		Trial read = read(parser, shown.document(), checks);
 		List<Problem> problems = new ArrayList<>(read.problems());
 		problems.addAll(signature(parser, shown));
-		problems.addAll(ScriptReview.ofScript(parser));
-		Problem values = ScriptReview.ofValues(ScriptReview.values(parser, shown.document(), read.result(), names, read.headers()));
+		problems.addAll(script(parser, shown.document(), read, names));
+		return new Trial(read.result(), problems, read.headers());
+	}
+
+	/** Why the signature of a parser would be refused, whatever its script reads. */
+	static List<Problem> signature(WrittenParser parser, BinaryData file, DocumentText document) {
+		return signature(parser, new Shown(null, file, document, false));
+	}
+
+	/** Why the expressions of a parser would be refused, whatever they read. */
+	static List<Problem> script(WrittenParser parser, DocumentText document, Trial read, Collection<String> names) {
+		List<Problem> problems = new ArrayList<>(ScriptReview.ofScript(parser));
+		Problem values = ScriptReview.ofValues(ScriptReview.values(parser, document, read.result(), names, read.headers()));
 		if (values != null) {
 			problems.add(values);
 		}
-		return new Trial(read.result(), problems, read.headers());
+		return problems;
 	}
 
 	/**
@@ -1080,7 +1091,7 @@ public final class ParserDrafter {
 	}
 
 	/** What is wrong with what a script has read. The result has what could be read. */
-	private static Trial trial(WrittenParser parser, DocumentText document, FormReading reading, Checks checks) {
+	static Trial trial(WrittenParser parser, DocumentText document, FormReading reading, Checks checks) {
 		List<Problem> problems = new ArrayList<>(
 			reading.mistakes().stream().map(message -> new Problem(message, I18NConstants.ROUND_SCRIPT_FAILED__MESSAGE.fill(inLine(quoted(message))))).toList());
 		if (reading.entries().isEmpty() && reading.lists().isEmpty()) {
@@ -1137,7 +1148,7 @@ public final class ParserDrafter {
 		return line < 1 || line > lines.size() ? result : result + " This line is: " + lines.get(line - 1).strip();
 	}
 
-	private static DocumentText open(BinaryData file) {
+	static DocumentText open(BinaryData file) {
 		try {
 			DocumentText result = BankDocuments.open(file);
 			if (result != null) {
@@ -1156,13 +1167,17 @@ public final class ParserDrafter {
 		return message;
 	}
 
-	private static String shorten(String text, int length) {
+	static String shorten(String text, int length) {
 		return text.length() <= length ? text : text.substring(0, length) + " …";
 	}
 
 	/** A document type no other parser has. */
 	private static String unused(String bank, String kind, Set<String> usedTypes) {
-		String type = part(bank) + ":" + part(kind);
+		return unused(part(bank) + ":" + part(kind), usedTypes);
+	}
+
+	/** The type, with a number if another parser has it. */
+	public static String unused(String type, Set<String> usedTypes) {
 		String result = type;
 		for (int n = 2; usedTypes.contains(result); n++) {
 			result = type + "-" + n;
@@ -1177,10 +1192,21 @@ public final class ParserDrafter {
 
 	/** What the model has to know for the form of the kind. */
 	static String instructions(DocumentKind kind, boolean isPdf) {
-		return INSTRUCTIONS.formatted(kind.scriptName(), form(kind),
-			String.join(", ", Stream.concat(Stream.of("bank"), FormReader.mandatoryEntries(kind).stream()).toList()),
-			section("Expressions") + (Form.of(kind) == Form.SETTLEMENT ? "\n" + section("Expressions of a settlement") : "\n" + section("Expressions of a table"))
-				+ (isPdf ? "" : "\n" + section("Expressions of a text file")));
+		return INSTRUCTIONS.formatted(kind.scriptName(), form(kind), mandatory(kind), expressions(kind, isPdf));
+	}
+
+	/** The part of them about the form and how its entries are found, for somebody who changes a script. */
+	static String guide(DocumentKind kind, boolean isPdf) {
+		return form(kind) + "\n\nMandatory: " + mandatory(kind) + "\n\nExpressions:\n\n" + expressions(kind, isPdf);
+	}
+
+	private static String mandatory(DocumentKind kind) {
+		return String.join(", ", Stream.concat(Stream.of("bank"), FormReader.mandatoryEntries(kind).stream()).toList());
+	}
+
+	private static String expressions(DocumentKind kind, boolean isPdf) {
+		return section("Expressions") + "\n" + section(Form.of(kind) == Form.SETTLEMENT ? "Expressions of a settlement" : "Expressions of a table")
+			+ (isPdf ? "" : "\n" + section("Expressions of a text file"));
 	}
 
 	/** The entries of the form, without those of other kinds. */
@@ -1266,7 +1292,7 @@ public final class ParserDrafter {
 	}
 
 	/** The document as the model sees it: the texts of a PDF with their positions, or the lines of a file. */
-	private static String text(DocumentText document) {
+	static String text(DocumentText document) {
 		return head(document) + parts(document).stream().map(Part::text).collect(Collectors.joining());
 	}
 

@@ -15,6 +15,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 import com.top_logic.dob.attr.MOPrimitive;
+import com.top_logic.basic.util.ResKey;
 import com.top_logic.element.meta.MetaElementUtil;
 import com.top_logic.knowledge.objects.KnowledgeItem.State;
 import com.top_logic.knowledge.service.PersistencyLayer;
@@ -101,6 +102,13 @@ final class BankRecords {
 		return Payments.objects(state(name).tReferers(reference("BankDocument", Payments.STATE)));
 	}
 
+	/** What the parsers with the given types have read in all areas, i.e. the parts {@link #BANK_DOCUMENT}, the newest first. */
+	static List<TLObject> readBy(Collection<?> documentTypes) {
+		TLClass documents = type("BankDocument");
+		return PersistencyLayer.getKnowledgeBase().search(queryResolved(filter(TypeQueries.allOfType(documents), inLiteralSet(flex(MOPrimitive.STRING, "documentType"), documentTypes)),
+			orderDesc(TypeQueries.createRevision(documents)), TLObject.class)).stream().filter(TLObject::tValid).toList();
+	}
+
 	/** Whether the document states the lines of an account, unlike one about securities. */
 	static boolean isOfAccount(TLObject part) {
 		return BankForms.type(part) == BankForm.Type.ACCOUNT;
@@ -164,6 +172,31 @@ final class BankRecords {
 
 	static boolean isFromDocument(TLObject payment) {
 		return Boolean.TRUE.equals(payment.tValueByName(FROM_DOCUMENT));
+	}
+
+	/** What a person has added to a payment a document has brought, changed or decided about it, empty if nothing. */
+	static List<ResKey> ofPerson(TLObject payment) {
+		List<ResKey> result = new ArrayList<>();
+		if (payment.tValueByName("notes") instanceof String notes && !notes.isBlank()) {
+			result.add(I18NConstants.ADDED_NOTES);
+		}
+		if (!Payments.objects(payment.tValueByName(Payments.DOSSIERS)).isEmpty()) {
+			result.add(I18NConstants.ADDED_DOSSIERS);
+		}
+		if (payment.tValueByName(Payments.INVOICE) != null && !Boolean.TRUE.equals(payment.tValueByName(AutomaticAssignment.BY_INVOICE))) {
+			result.add(I18NConstants.ADDED_INVOICE);
+		}
+		if (payment.tValueByName(AutomaticAssignment.BECAUSE) == null && Payments.assigned(payment).stream().anyMatch(posting -> !Portfolios.isOfSecurity(posting))) {
+			result.add(I18NConstants.ADDED_ACCOUNT);
+		}
+		if (BankValues.isChanged(payment)) {
+			result.add(I18NConstants.ADDED_TEXTS);
+		}
+		if (result.isEmpty() && (Boolean.TRUE.equals(payment.tValueByName(AutomaticAssignment.DECIDED))
+			|| Stream.of(Payments.NOT_INVOICES, Payments.ONLY_ONCE).anyMatch(name -> !Payments.objects(payment.tValueByName(name)).isEmpty()))) {
+			result.add(I18NConstants.ADDED_DECISION);
+		}
+		return result;
 	}
 
 	/** The accounts of the area with the IBAN: at most one, unless a script has just written a second one. */
@@ -249,6 +282,12 @@ final class BankRecords {
 		removed.tDelete();
 	}
 
+	/** Whether a payment a document has brought goes with the sources, since no other one states it. */
+	static boolean isStatedOnlyBy(TLObject payment, Collection<TLObject> sources) {
+		return isFromDocument(payment) && sources.containsAll(formerSources(payment))
+			&& Payments.postings(payment).stream().allMatch(posting -> sources.containsAll(sources(posting)));
+	}
+
 	/** What the bookings of a document lose with it. To be asked for before that happens, and to be done after it. */
 	static Modification losing(TLObject document) {
 		return losing(sourcesOf(document))::run;
@@ -295,8 +334,7 @@ final class BankRecords {
 	 */
 	private static void lost(Set<TLObject> postings, Set<TLObject> payments) {
 		for (TLObject payment : payments) {
-			if (payment.tValid() && isFromDocument(payment) && formerSources(payment).isEmpty()
-				&& Payments.postings(payment).stream().allMatch(posting -> sources(posting).isEmpty())) {
+			if (payment.tValid() && isStatedOnlyBy(payment, List.of())) {
 				payment.tDelete();
 			}
 			if (payment.tValid() && isFromDocument(payment)) {

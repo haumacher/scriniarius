@@ -206,8 +206,8 @@
 							<de>Dokument erneut lesen lassen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Queues a document to have its file read by the language model and to be filed. The reading is done in the background, once the transaction is committed and the documents waiting longer are read. A document whose file the application cannot read (<code>scriniariusCanRead</code>) is only compared with the marks of the dossiers again.</p>]]></en>
-							<de><![CDATA[<p>Stellt ein Dokument an, damit das Sprachmodell seine Datei liest und es abgelegt wird. Gelesen wird im Hintergrund, sobald die Transaktion abgeschlossen ist und die Dokumente gelesen sind, die schon länger warten. Ein Dokument, dessen Datei die Anwendung nicht lesen kann (<code>scriniariusCanRead</code>), wird nur erneut mit den Kennzeichen der Akten verglichen.</p>]]></de>
+							<en><![CDATA[<p>Queues a document to have its file read by the language model and to be filed. The reading is done in the background, once the transaction is committed and the documents waiting longer are read. A document whose file the application cannot read (<code>scriniariusCanRead</code>) is only compared with the marks of the dossiers again. Payments of a document of a bank that somebody has deleted come back only with <code>withDeleted</code>.</p>]]></en>
+							<de><![CDATA[<p>Stellt ein Dokument an, damit das Sprachmodell seine Datei liest und es abgelegt wird. Gelesen wird im Hintergrund, sobald die Transaktion abgeschlossen ist und die Dokumente gelesen sind, die schon länger warten. Ein Dokument, dessen Datei die Anwendung nicht lesen kann (<code>scriniariusCanRead</code>), wird nur erneut mit den Kennzeichen der Akten verglichen. Zahlungen eines Dokuments einer Bank, die jemand gelöscht hat, kommen nur mit <code>withDeleted</code> wieder.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -219,9 +219,19 @@
 									<de>Das Dokument.</de>
 								</description>
 							</parameter>
+							<parameter name="withDeleted"
+								type="tl.core:Boolean"
+							>
+								<description>
+									<en>Whether payments come back that somebody has deleted. True for the command of a user only.</en>
+									<de>Ob Zahlungen wiederkommen, die jemand gelöscht hat. Nur beim Befehl eines Benutzers wahr.</de>
+								</description>
+							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
   $document.set(`scriniarius:Document#readStoredText`, null);
+  /* Without the parameter it stays as it is: a user may have chosen it before, and the document was not read since. */
+  if($withDeleted == true && $document.get(`scriniarius:Document#bankDocument`) != null, $document.set(`scriniarius:Document#readWithDeleted`, true));
   /* The change handler of the state does the same, but sees no change another handler makes. */
   if(!scriniariusIsQueued($document), $document.set(`scriniarius:Document#queuedAt`, now()));
   $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
@@ -922,8 +932,8 @@
 							<de>Vermerken, dass ein Dokument eine andere Datei hat</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>What follows from another file of a document, whoever has replaced it. Its title, its dossiers and everything entered stay. If the application cannot read the new file (<code>scriniariusCanRead</code>), the former text, summary and original are removed, so that the document is not found by content that is gone, and it waits no longer. If it can read the new file but not the former one, or if the new one may be a document of a bank (<code>scriniariusMayBeOfBank</code>), the document is read. What the former file has booked goes with it. A PDF file set beside the original of the document is the one made of it: the original stays.</p>]]></en>
-							<de><![CDATA[<p>Was aus einer anderen Datei eines Dokuments folgt, wer sie auch ersetzt hat. Sein Titel, seine Akten und alles Eingetragene bleiben. Kann die Anwendung die neue Datei nicht lesen (<code>scriniariusCanRead</code>), werden der bisherige Text, die Zusammenfassung und das Original entfernt, damit sich das Dokument nicht nach Inhalten findet, die es nicht mehr gibt, und es wartet nicht länger. Kann sie die neue Datei lesen, die bisherige aber nicht, oder ist die neue vielleicht ein Dokument einer Bank (<code>scriniariusMayBeOfBank</code>), wird das Dokument gelesen. Was die bisherige Datei gebucht hat, geht mit ihr. Eine PDF-Datei neben dem Original des Dokuments ist die daraus gemachte: Das Original bleibt.</p>]]></de>
+							<en><![CDATA[<p>What follows from another file of a document, whoever has replaced it. Its title, its dossiers and everything entered stay. If the application cannot read the new file (<code>scriniariusCanRead</code>), the former text, summary and original are removed, so that the document is not found by content that is gone, and it waits no longer. If it can read the new file but not the former one, or if the new one may be a document of a bank (<code>scriniariusMayBeOfBank</code>), the document is read. What the former file has booked goes with it. If the new one is of a bank, too, it stays until somebody decides if a payment would go that a person has added something to. A PDF file set beside the original of the document is the one made of it: the original stays.</p>]]></en>
+							<de><![CDATA[<p>Was aus einer anderen Datei eines Dokuments folgt, wer sie auch ersetzt hat. Sein Titel, seine Akten und alles Eingetragene bleiben. Kann die Anwendung die neue Datei nicht lesen (<code>scriniariusCanRead</code>), werden der bisherige Text, die Zusammenfassung und das Original entfernt, damit sich das Dokument nicht nach Inhalten findet, die es nicht mehr gibt, und es wartet nicht länger. Kann sie die neue Datei lesen, die bisherige aber nicht, oder ist die neue vielleicht ein Dokument einer Bank (<code>scriniariusMayBeOfBank</code>), wird das Dokument gelesen. Was die bisherige Datei gebucht hat, geht mit ihr. Ist auch die neue von einer Bank, bleibt es, bis jemand entscheidet, falls eine Zahlung verschwinden würde, zu der jemand etwas ergänzt hat. Eine PDF-Datei neben dem Original des Dokuments ist die daraus gemachte: Das Original bleibt.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -1083,6 +1093,9 @@
     throw(#('The file of the document was changed meanwhile. Open the pages again to edit them.'@en, 'Die Datei des Dokuments wurde inzwischen geändert. Öffnen Sie die Seiten erneut, um sie zu bearbeiten.'@de)));
   if(!scriniariusPagesSummary($arrangement)["changed"], [$document], {
     files = scriniariusPagesArrange($file, $arrangement);
+    /* Turned pages say the same. Moved ones do, too, but in another order, and so are compared as another file. */
+    summary = scriniariusPagesSummary($arrangement);
+    if($files.size() == 1 && $summary["deleted"] == 0 && $summary["pages"] == $summary["pages"].sort(), scriniariusBankContentKept($document, $files[0]));
     $document.set(`scriniarius:Document#file`, $files[0]);
     /* A document made of another file is recognized by its original, which stays as it is. */
     $document.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint(scriniariusAddedFile($document)));
@@ -3692,6 +3705,56 @@ Propose a new correspondent or a new tag only if its list is complete or a searc
   $document.set(`scriniarius:Document#filingMessage`, $reading["hint"]);
   $document;
 }))]]></implementation>
+					</configured-script>
+
+					<configured-script name="scriniariusFollowReading">
+						<label>
+							<en>Have a document follow another parser</en>
+							<de>Dokument einem anderen Parser folgen lassen</de>
+						</label>
+						<description>
+							<en><![CDATA[<p>Changes the date, the period and the numbers of a document of a bank to what another parser reads, where they are still what the former one has read. What a person has changed stays. Its bookings are changed by <code>scriniariusBookAsRead</code>.</p>]]></en>
+							<de><![CDATA[<p>Ändert Datum, Zeitraum und Nummern eines Dokuments einer Bank auf das, was ein anderer Parser liest, soweit sie noch sind, was der bisherige gelesen hat. Was jemand geändert hat, bleibt. Seine Buchungen ändert <code>scriniariusBookAsRead</code>.</p>]]></de>
+						</description>
+						<parameters>
+							<parameter name="document"
+								mandatory="true"
+								type="scriniarius:Document"
+							>
+								<description>
+									<en>The document.</en>
+									<de>Das Dokument.</de>
+								</description>
+							</parameter>
+							<parameter name="before"
+								mandatory="true"
+							>
+								<description>
+									<en>What the former parser reads, as scriniariusReadBankDocument gives it. Empty if that is not known: nothing is changed then.</en>
+									<de>Was der bisherige Parser liest, wie scriniariusReadBankDocument es liefert. Leer, wenn das nicht bekannt ist: Dann wird nichts geändert.</de>
+								</description>
+							</parameter>
+							<parameter name="now"
+								mandatory="true"
+							>
+								<description>
+									<en>What the parser in use reads.</en>
+									<de>Was der Parser liest, der jetzt verwendet wird.</de>
+								</description>
+							</parameter>
+						</parameters>
+						<implementation><![CDATA[if($before != null, {
+  former = scriniariusBankDescription($before);
+  current = scriniariusBankDescription($now);
+  date = $document.get(`scriniarius:Document#documentDate`);
+  if($current["date"] != null && $date != null && dateFormat("yyyy-MM-dd").format($date) == $former["date"],
+    $document.set(`scriniarius:Document#documentDate`, dateFormat("yyyy-MM-dd").parse($current["date"])));
+  period = description -> scriniariusPeriod($description["from"], $description["until"]);
+  if($document.get(`scriniarius:Document#period`) == $period($former), $document.set(`scriniarius:Document#period`, $period($current)));
+  numbers = description -> $description["numbers"].map(entry -> $entry["number"]).toList();
+  if($document.get(`scriniarius:Document#numbers`).map(entry -> $entry.get(`scriniarius:DocumentNumber#number`)).toList() == $numbers($former) && $numbers($former) != $numbers($current),
+    scriniariusStoreNumbers($document, $current["numbers"]));
+})]]></implementation>
 					</configured-script>
 
 					<configured-script name="scriniariusNotDuplicate">

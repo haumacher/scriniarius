@@ -11,6 +11,7 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -193,6 +194,38 @@ final class FormScript {
 		List<Definition> left = removed.stream().map(_definitions::get).filter(Objects::nonNull).toList();
 		return IntStream.range(0, _lines.size()).filter(line -> left.stream().noneMatch(definition -> definition.firstLine() <= line && line < definition.endLine()))
 			.mapToObj(_lines::get).collect(Collectors.joining("\n"));
+	}
+
+	/** The script with the expressions of another one in place of its own, and with the entries it does not have at its end. Comments are lost. */
+	String with(FormScript changes) {
+		List<String> lines = new ArrayList<>(_lines);
+		changes._definitions.keySet().stream().map(_definitions::get).filter(Objects::nonNull).sorted(Comparator.comparing(Definition::firstLine).reversed()).forEach(definition -> {
+			List<String> place = lines.subList(definition.firstLine(), definition.endLine());
+			String line = indentation(place.get(0)) + text(changes._definitions.get(definition.name()));
+			place.clear();
+			place.add(line);
+		});
+		String indentation = _definitions.values().stream().findFirst().map(first -> indentation(_lines.get(first.firstLine()))).orElse("");
+		changes._definitions.values().stream().filter(definition -> !_definitions.containsKey(definition.name())).forEach(definition -> lines.add(indentation + text(definition)));
+		return String.join("\n", lines);
+	}
+
+	private static String text(Definition definition) {
+		return definition.name() + ": " + definition.expression();
+	}
+
+	private static String indentation(String line) {
+		return line.substring(0, line.length() - line.stripLeading().length());
+	}
+
+	/** What is wrong with the text, so that it cannot be taken apart. */
+	List<String> mistakes() {
+		return List.copyOf(_mistakes);
+	}
+
+	/** The names of the values that other entries use. */
+	Set<String> used() {
+		return _definitions.values().stream().flatMap(definition -> references(definition.expression()).stream()).collect(Collectors.toSet());
 	}
 
 	/**
@@ -769,7 +802,7 @@ final class FormScript {
 				result.add(entries);
 			}
 			_lists.put(list, result);
-			_table = new OfTable(read(rows), unread(list, rows, columns, result, isCompared));
+			_table = new OfTable(read(rows), columns(list, rows, columns, result, isCompared));
 			if (list.equals(FormReader.LINES)) {
 				_missed = missed(rows, result);
 			}
@@ -787,19 +820,23 @@ final class FormScript {
 		}
 
 		/**
-		 * What the columns of the table say that is in no entry, such as the name of a currency. As long as no amount has a sign, what the bank
+		 * What the columns of the table say, and what of it is in no entry, such as the name of a currency. As long as no amount has a sign, what the bank
 		 * calls each line may be the only thing that says that it is a debit, so that it matters although it was read.
 		 */
-		private List<Column> unread(String list, Collection<?> rows, Map<String, List<String>> columns, List<Map<String, Entry>> read, boolean isCompared) {
+		private List<Column> columns(String list, Collection<?> rows, Map<String, List<String>> columns, List<Map<String, Entry>> read, boolean isCompared) {
 			List<Column> result = new ArrayList<>();
 			List<?> all = List.copyOf(rows);
+			Set<String> names = new LinkedHashSet<>(rows instanceof PrintedTable.Rows table ? table.headers() : List.of());
+			all.stream().filter(Map.class::isInstance).flatMap(row -> ((Map<?, ?>) row).keySet().stream()).map(String::valueOf).forEach(names::add);
 			boolean isUnsigned = list.equals(FormReader.LINES) && !isCompared
 				&& read.stream().map(row -> row.get("amount").value()).noneMatch(amount -> amount instanceof BigDecimal number && number.signum() < 0);
 			Map<String, Set<String>> entries = new HashMap<>();
 			for (String entry : read.isEmpty() ? Set.<String> of() : read.get(0).keySet()) {
 				OF_ROW.matcher(resolved(list + "." + entry)).results().forEach(column -> entries.computeIfAbsent(column.group(1), key -> new HashSet<>()).add(entry));
 			}
-			columns.forEach((name, texts) -> {
+			names.forEach(name -> {
+				List<String> texts = columns.getOrDefault(name, List.of());
+				boolean isRead = entries.containsKey(name);
 				Set<String> different = new LinkedHashSet<>();
 				for (int n = 0; n < all.size(); n++) {
 					if (((Map<?, ?>) all.get(n)).get(name) instanceof String text && !text.isBlank() && !isRead(text, entries.getOrDefault(name, Set.of()), read.get(n))) {
@@ -811,16 +848,15 @@ final class FormScript {
 					// Names of payers are hardly repeated. Words for a kind of booking are.
 					boolean isOfKind = 2 * words.size() <= texts.size() || Set.of("bookingText").equals(entries.get(name)) || words.stream().anyMatch(text -> ValueParsers.isDebit(text) != null);
 					if (!isOfKind && different.isEmpty() && !words.isEmpty()) {
-						result.add(new Column(name, words, true));
+						result.add(new Column(name, words, true, Set.copyOf(words)));
 						return;
 					}
 					if (isOfKind) {
 						different.addAll(words);
+						isRead = false;
 					}
 				}
-				if (!different.isEmpty()) {
-					result.add(new Column(name, different, false));
-				}
+				result.add(new Column(name, different, false, isRead ? words.stream().filter(text -> !different.contains(text)).collect(Collectors.toCollection(LinkedHashSet::new)) : null));
 			});
 			return result;
 		}

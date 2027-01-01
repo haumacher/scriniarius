@@ -79,6 +79,14 @@
 				/>
 			</view-ref>
 		</case>
+		<case test="$kind == 'readDifferently'">
+			<view-ref view="scriniarius/read-differently.view.xml">
+				<bind
+					channel="document"
+					to="item"
+				/>
+			</view-ref>
+		</case>
 		<case test="$kind == 'noParser'">
 			<view-ref view="scriniarius/no-parser.view.xml">
 				<bind

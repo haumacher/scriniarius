@@ -292,6 +292,12 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey OPEN_FAILED_DOCUMENT;
 
 	/**
+	 * @en Read differently
+	 * @de Anders gelesen
+	 */
+	public static ResKey OPEN_READ_DIFFERENTLY;
+
+	/**
 	 * @en No parser
 	 * @de Kein Parser
 	 */
@@ -398,6 +404,204 @@ public class I18NConstants extends I18NConstantsBase {
 	 * @de Das Dokument liest bereits ein Parser.
 	 */
 	public static ResKey REFUSED_READ;
+
+	/**
+	 * @en The parser this one is to replace was replaced by "{0}" meanwhile. Correct that one.
+	 * @de Der Parser, den dieser ersetzen soll, wurde inzwischen durch „{0}“ ersetzt. Korrigieren Sie diesen.
+	 */
+	public static ResKey1 ERROR_PARSER_REPLACED__TYPE;
+
+	/**
+	 * @en It reads these entries otherwise: {0}.
+	 * @de Anders gelesen werden diese Angaben: {0}.
+	 */
+	public static ResKey1 REPLACES_ENTRIES__FIELDS;
+
+	/**
+	 * @en No document was read with the former parser.
+	 * @de Mit dem bisherigen Parser wurde kein Dokument gelesen.
+	 */
+	public static ResKey REPLACES_NOTHING;
+
+	/**
+	 * @en {0,choice,1#One document was|1<{0} documents were} read with the former parser.
+	 * @de Mit dem bisherigen Parser {0,choice,1#wurde ein Dokument|1<wurden {0} Dokumente} gelesen.
+	 */
+	public static ResKey1 REPLACES_READ__DOCUMENTS;
+
+	/**
+	 * @en {0} documents were read with the former parser, and the newest {1,choice,1#one was|1<{1} were} compared.
+	 * @de Mit dem bisherigen Parser wurden {0} Dokumente gelesen, und {1,choice,1#das neueste wurde|1<die neuesten {1} wurden} verglichen.
+	 */
+	public static ResKey2 REPLACES_READ__DOCUMENTS_COMPARED;
+
+	/**
+	 * @en {0,choice,0#None of them changes by itself.|1#One of them changes by itself after the release, since only texts and days are read differently.|1<{0} of them change by themselves after the release, since only texts and days are read differently.}
+	 * @de {0,choice,0#Keines davon ändert sich von selbst.|1#Eines davon ändert sich nach der Freigabe von selbst, weil nur Texte und Tage anders gelesen werden.|1<{0} davon ändern sich nach der Freigabe von selbst, weil nur Texte und Tage anders gelesen werden.}
+	 */
+	public static ResKey1 REPLACES_CHANGED__DOCUMENTS;
+
+	/**
+	 * @en {0,choice,1#One has|1<{0} have} other amounts, accounts, units or lines: {0,choice,1#it stays|1<they stay} as booked and {0,choice,1#becomes an open item|1<become open items}, where somebody decides.
+	 * @de {0,choice,1#Eines hat|1<{0} haben} andere Beträge, Konten, Stückzahlen oder Zeilen: {0,choice,1#Es bleibt|1<Sie bleiben} wie gebucht und {0,choice,1#wird ein offener Punkt|1<werden offene Punkte}, über {0,choice,1#den|1<die} jemand entscheidet.
+	 */
+	public static ResKey1 REPLACES_ASKED__DOCUMENTS;
+
+	/**
+	 * @en {0,choice,1#One stays|1<{0} stay} as booked, since the parser does not read {0,choice,1#it|1<them} completely or nobody has confirmed {0,choice,1#it|1<them}.
+	 * @de {0,choice,1#Eines bleibt|1<{0} bleiben} wie gebucht, weil der Parser {0,choice,1#es|1<sie} nicht vollständig liest oder niemand {0,choice,1#es|1<sie} bestätigt hat.
+	 */
+	public static ResKey1 REPLACES_KEPT__DOCUMENTS;
+
+	/**
+	 * @en {0,choice,1#One of these documents is|1<{0} of these documents are} not listed, since you have no access to {0,choice,1#it|1<them}.
+	 * @de {0,choice,1#Eines dieser Dokumente ist|1<{0} dieser Dokumente sind} nicht aufgeführt, weil Sie keinen Zugriff darauf haben.
+	 */
+	public static ResKey1 REPLACES_HIDDEN__DOCUMENTS;
+
+	/**
+	 * @en {0,choice,1#One older document was|1<{0} older documents were} not compared, so that nothing is said about {0,choice,1#it|1<them} here. After the release, the same holds there.
+	 * @de {0,choice,1#Ein älteres Dokument wurde|1<{0} ältere Dokumente wurden} nicht verglichen, sodass hier nichts darüber steht. Nach der Freigabe gilt dort dasselbe.
+	 */
+	public static ResKey1 REPLACES_NOT_COMPARED__DOCUMENTS;
+
+	/**
+	 * @en Changes by itself
+	 * @de Ändert sich von selbst
+	 */
+	public static ResKey CHANGE_FOLLOWS;
+
+	/**
+	 * @en Asks before it is booked again
+	 * @de Fragt, bevor neu gebucht wird
+	 */
+	public static ResKey CHANGE_ASKS;
+
+	/**
+	 * @en {0} (settlement {1})
+	 * @de {0} (Abrechnung {1})
+	 */
+	public static ResKey2 CHANGE_IN_PART__FIELD_NUMBER;
+
+	/**
+	 * @en {0} (row {1})
+	 * @de {0} (Zeile {1})
+	 */
+	public static ResKey2 CHANGE_IN_ROW__FIELD_NUMBER;
+
+	/**
+	 * @en received
+	 * @de erhalten
+	 */
+	public static ResKey CHANGE_RECEIVED;
+
+	/**
+	 * @en It was read with "{0}". The parser that has read it before, or the one in its place, does not read it completely, or nobody has confirmed the document for it.
+	 * @de Es wurde mit „{0}“ gelesen. Der Parser, der es bisher gelesen hat, oder der an seiner Stelle liest es nicht vollständig, oder niemand hat das Dokument für ihn bestätigt.
+	 */
+	public static ResKey1 READ_ELSEWHERE__TYPE;
+
+	/**
+	 * @en The document is booked again as the parser in use reads it. What only this document has brought and is read differently now is taken back.
+	 * @de Das Dokument wird neu gebucht, wie der Parser es jetzt liest. Was nur dieses Dokument gebracht hat und jetzt anders gelesen wird, wird zurückgenommen.
+	 */
+	public static ResKey BOOK_AGAIN;
+
+	/**
+	 * @en These payments are lost, with all that somebody has added or changed:
+	 * @de Diese Zahlungen gehen verloren, mit allem, was jemand ergänzt oder geändert hat:
+	 */
+	public static ResKey BOOK_AGAIN_LOSES;
+
+	/**
+	 * @en These documents state some of the same lines. What they say stays, so a line may be booked twice until they are booked again, too:
+	 * @de In diesen Dokumenten stehen zum Teil dieselben Zeilen. Was sie angeben, bleibt. Eine Zeile kann deshalb doppelt gebucht sein, bis auch sie neu gebucht sind:
+	 */
+	public static ResKey BOOK_AGAIN_TWICE;
+
+	/**
+	 * @en Somebody has deleted these payments. They are not booked. "Read again" brings them back:
+	 * @de Diese Zahlungen hat jemand gelöscht. Sie werden nicht gebucht. „Erneut lesen“ bringt sie zurück:
+	 */
+	public static ResKey BOOK_AGAIN_DELETED;
+
+	/**
+	 * @en {0}, {1}, {2} € ({3})
+	 * @de {0}, {1}, {2} € ({3})
+	 */
+	public static ResKey4 PAYMENT_WITH__DAY_TEXT_AMOUNT_ADDED;
+
+	/**
+	 * @en and {0} more
+	 * @de und {0} weitere
+	 */
+	public static ResKey1 AND_MORE__NUMBER;
+
+	/**
+	 * @en notes
+	 * @de Notizen
+	 */
+	public static ResKey ADDED_NOTES;
+
+	/**
+	 * @en dossiers
+	 * @de Akten
+	 */
+	public static ResKey ADDED_DOSSIERS;
+
+	/**
+	 * @en invoice
+	 * @de Rechnung
+	 */
+	public static ResKey ADDED_INVOICE;
+
+	/**
+	 * @en assignment
+	 * @de Zuordnung
+	 */
+	public static ResKey ADDED_ACCOUNT;
+
+	/**
+	 * @en changed day, payee or purpose
+	 * @de geänderter Tag, Empfänger oder Zweck
+	 */
+	public static ResKey ADDED_TEXTS;
+
+	/**
+	 * @en decision
+	 * @de Entscheidung
+	 */
+	public static ResKey ADDED_DECISION;
+
+	/**
+	 * @en No parser in use reads the document completely now, so that it cannot be booked again. Leave it as it is, or have it read again to see what is missing.
+	 * @de Kein Parser liest das Dokument zurzeit vollständig, sodass es sich nicht neu buchen lässt. Lassen Sie es, wie es ist, oder lassen Sie es erneut lesen, um zu sehen, was fehlt.
+	 */
+	public static ResKey ERROR_NOT_BOOKED_AGAIN;
+
+	/**
+	 * @en Documents that "{0}" has read still have to follow the parser that is used instead. That happens in the background. Delete the parser when it is done.
+	 * @de Dokumente, die „{0}“ gelesen hat, müssen noch dem Parser folgen, der jetzt verwendet wird. Das geschieht im Hintergrund. Löschen Sie den Parser, wenn es erledigt ist.
+	 */
+	public static ResKey1 ERROR_PARSER_FOLLOWED__TYPE;
+
+	/**
+	 * @en Some documents are still booked as "{0}" has read them; each says why. Book them again under "Open items", have them read again, or delete them. Delete the parser when none is left.
+	 * @de Einige Dokumente sind noch so gebucht, wie „{0}“ sie gelesen hat; warum, steht bei jedem. Buchen Sie sie unter „Offene Punkte“ neu, lassen Sie sie erneut lesen, oder löschen Sie sie. Löschen Sie den Parser, wenn keines mehr übrig ist.
+	 */
+	public static ResKey1 ERROR_PARSER_KEPT__TYPE;
+
+	/**
+	 * @en Documents are booked as "{0}" has read them. Release "{1}" first: they follow it then, in the background. Delete this parser when that is done.
+	 * @de Dokumente sind so gebucht, wie „{0}“ sie gelesen hat. Geben Sie erst „{1}“ frei: Dann folgen sie diesem im Hintergrund. Löschen Sie diesen Parser, wenn das erledigt ist.
+	 */
+	public static ResKey2 ERROR_PARSER_NEEDED__TYPE_FORMER;
+
+	/**
+	 * @en A parser that replaces "{0}" waits for its release, and the documents that were read follow then. Release or delete that one first.
+	 * @de Ein Parser, der „{0}“ ersetzt, wartet auf seine Freigabe, und die gelesenen Dokumente folgen ihm dann. Geben Sie erst diesen frei oder löschen Sie ihn.
+	 */
+	public static ResKey1 ERROR_PARSER_WAITING__TYPE;
 
 	/**
 	 * @en The document is being read. Try it when that is done.
@@ -1666,10 +1870,16 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey FIELD_CHARGES;
 
 	/**
+	 * @en day of payment
+	 * @de der Zahltag
+	 */
+	public static ResKey FIELD_PAYMENT_DAY;
+
+	/**
 	 * @en value date
 	 * @de die Valuta
 	 */
-	public static ResKey FIELD_PAYMENT_DAY;
+	public static ResKey FIELD_VALUE_DAY;
 
 	/**
 	 * @en IBAN

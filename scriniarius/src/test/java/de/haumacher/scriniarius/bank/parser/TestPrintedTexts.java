@@ -82,7 +82,7 @@ public class TestPrintedTexts extends BasicTestCase {
 	private static String asked(DocumentKind kind, String script, BinaryData confirmed, BinaryData later) {
 		PrintedTexts texts = BankDocuments.texts(confirmed, parser(kind, script, confirmed), PERSONS);
 		assertNotNull("It is not read.", texts);
-		Set<String> known = new HashSet<>(texts.all());
+		Set<String> known = new HashSet<>(texts.all(Set.of()));
 		// As if another document on another security had been confirmed, too. See testNameWithOtherWord().
 		known.addAll(List.of("\uE0001 : andere", "\uE0002 : gesellschaft"));
 		ParseResult result = BankDocuments.read(later, List.of(parser(kind, script, later)), review(PERSONS, known, false), "test");
@@ -205,7 +205,7 @@ public class TestPrintedTexts extends BasicTestCase {
 			ParseResult result = BankDocuments.read(pdf(lines), List.of(parser), review(PERSONS, known, false), "test");
 			String asked = result.failedChecks().stream().map(CheckResult::message).collect(Collectors.joining());
 			assertTrue(name[0] + ": " + asked, name[1].isEmpty() ? asked.isEmpty() : asked.endsWith(name[1]));
-			known.addAll(BankDocuments.texts(pdf(lines), parser, PERSONS).all());
+			known.addAll(BankDocuments.texts(pdf(lines), parser, PERSONS).all(Set.of()));
 		}
 	}
 
@@ -270,6 +270,27 @@ public class TestPrintedTexts extends BasicTestCase {
 		String[] many = both(header, IntStream.range(0, 14).mapToObj(n -> "03.05.2031;Laden;-12,30;Filiale " + (char) ('A' + n)).toArray(String[]::new));
 		assertEquals("It has another text in each document.", "", exported(many, both(header, "05.05.2031;Miete;-7,00;Scheck")));
 		assertEquals("In: " + IntStream.range(0, 14).mapToObj(n -> "Filiale " + (char) ('A' + n)).collect(Collectors.joining(", ")), exported(euro, many));
+	}
+
+	/** When another parser reads a column for an entry that was compared before, what is new in it still is. */
+	public void testColumnReadSince() {
+		BinaryData confirmed = text("Zeitraum;01.05.2031 - 31.05.2031", "Tag;Text;Betrag;Merkmal", "03.05.2031;Laden;-12,30;endgültig", "04.05.2031;Lohn;40,00;endgültig");
+		BinaryData later = text("Zeitraum;01.06.2031 - 30.06.2031", "Tag;Text;Betrag;Merkmal", "03.06.2031;Laden;-12,30;gesperrt", "04.06.2031;Lohn;40,00;endgültig");
+		WrittenParser former = parser(DocumentKind.ACCOUNT_EXPORT, LINES, confirmed);
+		WrittenParser reading = parser(DocumentKind.ACCOUNT_EXPORT, LINES + "\nlines.bookingText: $row[\"Merkmal\"]", confirmed);
+		PrintedTexts before = BankDocuments.texts(confirmed, former, PERSONS);
+		Set<String> known = before.all(Set.of());
+		PrintedTexts now = BankDocuments.texts(later, reading, PERSONS);
+		assertEquals("What an entry is read from says what it wants.", List.of(), now.unknown(BankDocuments.texts(confirmed, reading, PERSONS).all(Set.of())));
+
+		Set<String> takenOver = BankDocuments.texts(confirmed, reading, PERSONS).takenOver(before, known);
+		assertEquals(List.of("Merkmal: gesperrt"), now.unknown(takenOver));
+		assertEquals(List.of(), BankDocuments.texts(confirmed, reading, PERSONS).unknown(takenOver));
+		// What is confirmed then is known, and the column still is compared.
+		Set<String> all = new HashSet<>(takenOver);
+		all.addAll(now.all(takenOver));
+		assertEquals(List.of(), now.unknown(all));
+		assertTrue(BankDocuments.texts(later, reading, PERSONS).all(now.all(takenOver)).containsAll(now.all(takenOver)));
 	}
 
 	/** One cell with a number, or with a text that is in the purpose, too, says nothing about the other ones of its column. */
@@ -399,7 +420,7 @@ public class TestPrintedTexts extends BasicTestCase {
 
 			@Override
 			public Set<String> known(ParseResult result) {
-				return (result.documentType().equals(buy.documentType()) ? bought : sold).all();
+				return (result.documentType().equals(buy.documentType()) ? bought : sold).all(Set.of());
 			}
 
 			@Override

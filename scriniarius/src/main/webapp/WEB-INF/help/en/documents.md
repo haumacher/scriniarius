@@ -49,7 +49,8 @@ page* are not possible then.
 
 To replace the file, press *Edit* and choose another one under *More* in the field *File*. The title, the dossiers and everything you have entered
 stay. If the new file cannot be read, the summary and the text of the old one are removed. If only the old one could not be read, the new
-one is read like a new document.
+one is read like a new document. What is booked from the old file goes. Only if the new one is a document of a bank, too, and a payment would go that somebody has added
+something to, it [asks](doc:open-items#document-read-differently) first.
 
 A [statement of a bank](doc:statements) shows at the top what is *Stated by the bank*: the days it covers, the balances, the account and how many of its
 lines are booked. If it is not booked, the reason is there. Below, you see [what was read](doc:statements#what-is-read): the lines of a statement, or

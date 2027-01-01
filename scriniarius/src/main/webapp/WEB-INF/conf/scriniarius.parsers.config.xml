@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	How the assistant of the application corrects a parser the language model has written for documents of a bank, when a user
+	has seen a wrong value in one.
+
+	The skill correct-parser says how, and Albert loads it when he is asked for that. Its three tools only call functions of the
+	application (Corrections): "readParser" tells which expression finds which value, "tryCorrection" evaluates others without storing anything,
+	"saveCorrection" stores them as a draft. What passes there is what passes when a parser is written: nothing of a document in an
+	expression, all checks, no other document that is not read any more. The answers only tell about documents the user may see. The parser in
+	use stays as it is until an administrator releases the draft; what is booked follows or asks then (ParserReplacement).
+
+	Trying costs no request to the language model but those of the conversation. The language model that writes a parser has none
+	of these tools.
+
+	A tool defined by a script belongs to no tool group by itself: scriniarius.security.config.xml puts the first two into the
+	group data.read and the last one into data.write, so that the user is asked before something is saved. Whoever may change the
+	document may use them. They are not at the MCP endpoint (scriniarius.mcp.config.xml), and neither is the skill: a client has
+	no open document the user could mean, and would see the tools without the rules in this skill.
+-->
+<application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<services>
+		<config service-class="com.top_logic.ai.tool.api.registry.ToolRegistryService">
+			<instance>
+				<tool-factories>
+					<factory name="parser">
+						<implementation class="com.top_logic.ai.core.tools.registry.ScriptToolFactory">
+							<tools>
+								<tool name="readParser"
+									mode="READ"
+									truncation-hint="40000"
+								>
+									<label>
+										<en>Look at a parser</en>
+										<de>Parser ansehen</de>
+									</label>
+									<description>
+										<en>Tells how the parser the language model has written for documents of a bank reads a document: the expression of each entry, the value each one finds, the problems, the entries left out, the text of the document as the expressions see it, and how an expression is written. If the document has no parser that can be corrected, the answer says why.</en>
+										<de>Sagt, wie der Parser, den das Sprachmodell für Dokumente einer Bank geschrieben hat, ein Dokument liest: der Ausdruck jeder Angabe, der Wert, den jeder findet, die Probleme, die weggelassenen Angaben, der Text des Dokuments, wie ihn die Ausdrücke sehen, und wie ein Ausdruck geschrieben wird. Hat das Dokument keinen Parser, der sich korrigieren lässt, sagt die Antwort, warum.</de>
+									</description>
+									<parameters>
+										<property name="document"
+											type="com.top_logic.model.TLObject"
+										>
+											<label>
+												<en>Document</en>
+												<de>Dokument</de>
+												<tooltip>
+													<en>The id of the document that was read.</en>
+													<de>Der Bezeichner des gelesenen Dokuments.</de>
+												</tooltip>
+											</label>
+											<mandatory/>
+											<format value="com.top_logic.ai.core.tools.model.AgentObjectFormat"/>
+											<object-type value="scriniarius:Document"/>
+										</property>
+									</parameters>
+									<implementation><![CDATA[scriniariusParserEntries($document)]]></implementation>
+								</tool>
+								<tool name="tryCorrection"
+									mode="READ"
+								>
+									<label>
+										<en>Try a correction of a parser</en>
+										<de>Korrektur eines Parsers probieren</de>
+									</label>
+									<description>
+										<en>Reads the document, and up to 20 others of its parser, with other expressions for some entries, and stores nothing. Answers the values that change, the former one before the new one, the problems, what changes in the others, and whether this could be saved.</en>
+										<de>Liest das Dokument und bis zu 20 andere seines Parsers mit anderen Ausdrücken für einige Angaben und speichert nichts. Antwortet mit den Werten, die sich ändern, dem bisherigen vor dem neuen, den Problemen, den Änderungen in den anderen und ob sich das speichern ließe.</de>
+									</description>
+									<parameters>
+										<property name="document"
+											type="com.top_logic.model.TLObject"
+										>
+											<label>
+												<en>Document</en>
+												<de>Dokument</de>
+												<tooltip>
+													<en>The id of the document in which something was read wrongly.</en>
+													<de>Der Bezeichner des Dokuments, in dem etwas falsch gelesen wurde.</de>
+												</tooltip>
+											</label>
+											<mandatory/>
+											<format value="com.top_logic.ai.core.tools.model.AgentObjectFormat"/>
+											<object-type value="scriniarius:Document"/>
+										</property>
+										<property name="entries"
+											type="String"
+										>
+											<label>
+												<en>Entries</en>
+												<de>Angaben</de>
+												<tooltip>
+													<en>The entries to change or to add, each on a line of its own as in the script: the name, a colon and the expression. All others stay as they are.</en>
+													<de>Die Angaben, die geändert werden oder dazukommen, jede in einer eigenen Zeile wie im Skript: Name, Doppelpunkt und Ausdruck. Alle anderen bleiben, wie sie sind.</de>
+												</tooltip>
+											</label>
+										</property>
+										<property name="leaveOut"
+											type="String"
+										>
+											<label>
+												<en>Leave out</en>
+												<de>Weglassen</de>
+												<tooltip>
+													<en>The names of entries the parser is to do without, separated by commas. Only for one the document does not state and no check needs.</en>
+													<de>Die Namen von Angaben, auf die der Parser verzichten soll, mit Kommas getrennt. Nur für eine, die das Dokument nicht nennt und die keine Prüfung braucht.</de>
+												</tooltip>
+											</label>
+										</property>
+									</parameters>
+									<implementation><![CDATA[scriniariusTryParser($document, $entries, $leaveOut)]]></implementation>
+								</tool>
+								<tool name="saveCorrection"
+									concurrency-safe="false"
+									mode="DATA_WRITE"
+								>
+									<label>
+										<en>Save a correction of a parser</en>
+										<de>Korrektur eines Parsers speichern</de>
+									</label>
+									<description>
+										<en>Saves what was tried as a parser that waits for its release by an administrator. Until then, the former one stays in use, and nothing that is booked changes. Takes the same entries as the attempt. Answers "saved", and "text": what has changed, or why nothing was saved.</en>
+										<de>Speichert, was probiert wurde, als Parser, der auf die Freigabe durch einen Administrator wartet. Bis dahin bleibt der bisherige in Verwendung, und nichts Gebuchtes ändert sich. Erwartet dieselben Angaben wie der Versuch. Antwortet mit "saved" und mit "text": was sich geändert hat oder warum nichts gespeichert wurde.</de>
+									</description>
+									<parameters>
+										<property name="document"
+											type="com.top_logic.model.TLObject"
+										>
+											<label>
+												<en>Document</en>
+												<de>Dokument</de>
+												<tooltip>
+													<en>The id of the document it was tried with.</en>
+													<de>Der Bezeichner des Dokuments, an dem es probiert wurde.</de>
+												</tooltip>
+											</label>
+											<mandatory/>
+											<format value="com.top_logic.ai.core.tools.model.AgentObjectFormat"/>
+											<object-type value="scriniarius:Document"/>
+										</property>
+										<property name="entries"
+											type="String"
+										>
+											<label>
+												<en>Entries</en>
+												<de>Angaben</de>
+												<tooltip>
+													<en>As in the attempt.</en>
+													<de>Wie beim Versuch.</de>
+												</tooltip>
+											</label>
+										</property>
+										<property name="leaveOut"
+											type="String"
+										>
+											<label>
+												<en>Leave out</en>
+												<de>Weglassen</de>
+												<tooltip>
+													<en>As in the attempt.</en>
+													<de>Wie beim Versuch.</de>
+												</tooltip>
+											</label>
+										</property>
+									</parameters>
+									<implementation><![CDATA[scriniariusCorrectParser($document, $entries, $leaveOut)]]></implementation>
+								</tool>
+							</tools>
+						</implementation>
+					</factory>
+				</tool-factories>
+			</instance>
+		</config>
+
+		<config service-class="com.top_logic.ai.core.agent.TopLogicAgentDefinitions">
+			<instance>
+				<skills>
+					<skill name="correct-parser"
+						description="Load when the user says that something was read wrongly in a document of a bank, e.g. a day or an amount, or asks to change a parser. Covers how to find the wrong entry, try another expression, save the correction, and what to tell the user."
+					>
+						<content><![CDATA[# Correcting a parser
+
+A parser reads the documents of one kind of one bank without a language model: a form, and for each entry an expression that finds it in the text. You change single entries of a parser the language model has written.
+
+1. Call readParser with the document the user names, otherwise with the one that is open. If its parser cannot be corrected, tell the user why, and what can be done instead. The same holds if it names a problem that no other expression helps against: then try nothing.
+2. Find the entry that has the wrong value, and where the document prints the right one. If several values may be meant, ask the user. If the value is read as the document prints it, say so and change nothing.
+3. Call tryCorrection with another expression for this entry alone. It finds the value by the label beside or above it, as all documents of this kind print it. Never write the value itself, or a text only this document has.
+4. Compare the new value with the document. Look at the other documents, too: a value that was right there must stay. If one is not read any more, look for an expression that fits all of them. After five attempts without success, stop and say what you have found out.
+5. Tell the user in one sentence which value will be read from where, since they are asked to approve the next call. Then call saveCorrection with the same entries as in the attempt that was right. If it refuses, its text says why.
+6. Tell the user, without the expression unless they ask for it: which entry is read otherwise, the former and the new value, in how many other documents a value changes, and that the correction waits for its release by an administrator on the page "Parsers" ("Parser" in German) of the administration. After the release, texts and days change by themselves, except for what somebody has changed; where an amount, an account, units or the number of lines is another one, the page "Open items" ("Offene Punkte") asks before anything is booked again.
+
+- You never release a parser yourself, whoever asks, and say so.
+- Do not correct the booking or the stored values by hand instead, unless the user asks for exactly that.
+- An entry is left out only if the documents do not state it.]]></content>
+						<tools>
+							<tool name="parser.readParser"/>
+							<tool name="parser.tryCorrection"/>
+							<tool name="parser.saveCorrection"/>
+						</tools>
+					</skill>
+				</skills>
+				<agents>
+					<agent name="TL_SingleAgent">
+						<skills>
+							<skill name="correct-parser"/>
+						</skills>
+					</agent>
+				</agents>
+			</instance>
+		</config>
+	</services>
+</application>

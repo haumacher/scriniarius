@@ -176,6 +176,12 @@ that one only.
 correspondent, subject, period, recipient, summary, amount, dates and values are written anew, **also where you have corrected them**. If no kind fits,
 the document has none afterwards. Only if no date is found, the one that is there stays. *Notes* and *Paper original* stay.
 
+Payments of a document of a bank that somebody has deleted are booked again with *Read again*. That is the only way: they stay deleted when Scriniarius reads the document by itself, when you
+replace its file, save it again, or add pages. If you split the document, that holds for the one that keeps the first pages. The others are new and are booked completely. A payment
+counts as the deleted one as long as the document states the same amount on the same account, or the same security with the same units and amounts. In another file, the day has to be the same, too:
+it stays deleted in a better scan, and the same rent in the statement of the next month is booked. If the file is the same one and is read differently now, lines that are new beside a deleted payment are
+not booked by themselves. The document is an [open item](doc:open-items#document-read-differently) then.
+
 You can also have [several documents](doc:documents#several-documents-at-once) read again at once, for example to give older ones the titles
 of their series.
 

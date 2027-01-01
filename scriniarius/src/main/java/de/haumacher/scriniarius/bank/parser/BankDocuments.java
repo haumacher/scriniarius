@@ -131,7 +131,7 @@ public final class BankDocuments {
 		/** Names of persons the document may be addressed to. They are no texts of the bank. */
 		Collection<String> persons();
 
-		/** The texts of the documents a person has confirmed for the parser that has read this, see {@link PrintedTexts#all()}. */
+		/** The texts of the documents a person has confirmed for the parser that has read this, see {@link PrintedTexts#all(Set)}. */
 		Set<String> known(ParseResult result);
 
 		/**
@@ -447,7 +447,7 @@ public final class BankDocuments {
 
 			@Override
 			public Set<String> known(ParseResult read) {
-				return known.all();
+				return known.all(Set.of());
 			}
 
 			@Override

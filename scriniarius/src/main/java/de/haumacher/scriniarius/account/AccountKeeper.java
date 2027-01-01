@@ -4,8 +4,10 @@
 package de.haumacher.scriniarius.account;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import com.top_logic.knowledge.service.CommitActions;
@@ -89,7 +91,9 @@ public class AccountKeeper implements TLLifecycleHandler, TLChangeHandler {
 	public Modification deleting(TLObject account, CommitActions commitActions) {
 		List<TLObject> postings = Payments.ofAccount(account);
 		List<TLObject> documents = BankRecords.bookedOn(account);
-		List<TLObject> settlements = Settlements.documentsOn(account);
+		// With what a person has deleted of them before: as soon as the account is gone, nothing tells that from what goes with it.
+		Map<TLObject, Set<String>> settlements = new HashMap<>();
+		Settlements.documentsOn(account).forEach(document -> settlements.put(document, BankImport.keysOfDeleted(document)));
 		if (postings.isEmpty() && documents.isEmpty() && settlements.isEmpty()) {
 			return Modification.NONE;
 		}
@@ -109,7 +113,11 @@ public class AccountKeeper implements TLLifecycleHandler, TLChangeHandler {
 		}
 		return () -> {
 			// First, so that nothing is left of them for the accounts that stay.
-			settlements.stream().filter(TLObject::tValid).forEach(Settlements::accountLost);
+			settlements.forEach((document, deleted) -> {
+				if (document.tValid()) {
+					Settlements.accountLost(document, deleted);
+				}
+			});
 			payments.stream().filter(TLObject::tValid).forEach(Payments::settle);
 			payments.stream().filter(TLObject::tValid).forEach(payment -> AutomaticAssignment.accountLost(payment, assigned.contains(payment)));
 			lines.forEach(Line::remember);

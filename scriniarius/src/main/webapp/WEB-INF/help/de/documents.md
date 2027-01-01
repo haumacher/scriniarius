@@ -52,7 +52,8 @@ bearbeiten* und *Seite hinzufügen* gehen dann nicht.
 
 Um die Datei zu ersetzen, drücken Sie *Bearbeiten* und wählen unter *Weiteres* im Feld *Datei* eine andere. Titel, Akten und alles, was Sie eingetragen
 haben, bleiben. Lässt sich die neue Datei nicht lesen, entfallen die Zusammenfassung und der Text der alten. Ließ sich nur die alte nicht
-lesen, wird die neue gelesen wie ein neues Dokument.
+lesen, wird die neue gelesen wie ein neues Dokument. Was aus der alten Datei gebucht ist, wird zurückgenommen. Nur wenn auch die neue ein Dokument einer Bank ist und eine Zahlung
+verschwinden würde, zu der jemand etwas ergänzt hat, [fragt](doc:open-items#dokument-anders-gelesen) es vorher.
 
 Ein [Auszug der Bank](doc:statements) zeigt oben die *Angaben der Bank*: welche Tage er umfasst, die Salden, das Konto und wie viele seiner Zeilen gebucht
 sind. Ist er nicht gebucht, steht dort der Grund. Darunter sehen Sie, [was gelesen wurde](doc:statements#was-gelesen-wird): die Zeilen eines Auszugs oder

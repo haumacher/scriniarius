@@ -1,5 +1,5 @@
 ---
-description: Offene Punkte - was Scriniarius bei Zahlungen und Auszügen nicht selbst entscheiden kann, Zahlungen zuordnen, eine Rechnung ohne Konto, eine Zahlung für mehrere Verträge, ein anderer Betrag als im Vertrag, ein neuer oder geänderter Vertrag in einem Brief, Abschläge, die von der Rechnung abweichen, ein Darlehensauszug, der abweicht, ein mögliches Doppel, ein Dokument einer Bank, das nicht gebucht ist, ein Dokument ohne Parser.
+description: Offene Punkte - was Scriniarius bei Zahlungen und Auszügen nicht selbst entscheiden kann, Zahlungen zuordnen, eine Rechnung ohne Konto, eine Zahlung für mehrere Verträge, ein anderer Betrag als im Vertrag, ein neuer oder geänderter Vertrag in einem Brief, Abschläge, die von der Rechnung abweichen, ein Darlehensauszug, der abweicht, ein mögliches Doppel, ein Dokument einer Bank, das nicht gebucht ist, eines, das ein korrigierter Parser anders liest, ein Dokument ohne Parser.
 order: 47
 ---
 
@@ -108,6 +108,23 @@ bisher gebucht hat. Der Grund nennt einige dieser Texte, *Neue Texte* darunter h
 [bestätigt es](doc:admin/documents/parsers#ein-dokument-bestätigen), oder Sie lassen einen Parser dafür schreiben.
 
 Ein Auszug, dessen Konto es noch nicht gibt, steht nicht hier, sondern im [Eingang](doc:filing).
+
+## Dokument anders gelesen
+
+Ein Administrator hat einen korrigierten [Parser](doc:admin/documents/parsers#einen-korrigierten-parser-freigeben) freigegeben, und dieser liest im Dokument andere Beträge, ein
+anderes Konto, andere Stückzahlen oder eine andere Zahl von Zeilen, als gebucht sind. Oder das Dokument wurde erneut gelesen, von einem anderen Parser oder mit einer anderen Datei,
+und eine Zahlung würde verschwinden, zu der jemand etwas ergänzt hat. Sie sehen die bisherigen und die neuen Werte. Vergleichen Sie sie mit dem Dokument.
+
+- *Neu buchen*: Was nur dieses Dokument gebracht hat und anders gelesen wird, wird zurückgenommen, und die neuen Werte werden gebucht. Vorher erfahren Sie, welche Zahlungen
+  verloren gehen, zu denen jemand etwas ergänzt hat, etwa eine Notiz, eine Zuordnung oder eine Rechnung. Zahlungen, deren Werte bleiben, behalten das alles.
+  Auch die Zahlung einer Abrechnung, deren Stückzahl oder Beträge sich ändern, bleibt dieselbe. Zeilen und Abrechnungen ohne Zahlung werden gebucht. Nicht gebucht werden Zahlungen, die jemand gelöscht hat
+  und die noch im Dokument stehen: Die Rückfrage nennt sie.
+- *So lassen*: Es ändert sich nichts. Gefragt werden Sie wieder, wenn ein anderer Parser dafür freigegeben oder das Dokument erneut gelesen wird.
+
+Stehen in einem anderen Dokument zum Teil dieselben Zeilen, bleiben dessen Zahlungen, und eine Zeile kann zunächst doppelt gebucht sein. Die Rückfrage nennt diese Dokumente.
+Hat derselbe Parser sie gelesen, sind auch sie offene Punkte: Buchen Sie sie ebenfalls neu, dann ist jede Zeile einmal da.
+
+Gibt der Administrator den bisherigen Parser wieder frei, verschwindet der Punkt von selbst.
 
 ## Kein Parser
 

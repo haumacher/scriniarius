@@ -355,16 +355,16 @@
 		<config service-class="com.top_logic.ai.core.security.AiToolAccessService">
 			<instance class="com.top_logic.ai.core.security.AiToolAccessService">
 				<!--
-					The tools of scriniarius.filing.config.xml. As tools defined by a script they belong to
+					The tools of scriniarius.filing.config.xml and scriniarius.parsers.config.xml. As tools defined by a script they belong to
 					no group until they are named here; in data.read, the filing reaches its tool also where
 					nobody watches it (background-allowlist).
 				-->
 				<tool-groups>
 					<group name="data.read"
-						tools="scriniarius.findNames"
+						tools="scriniarius.findNames, parser.readParser, parser.tryCorrection"
 					/>
 					<group name="data.write"
-						tools="scriniarius.addDocument"
+						tools="scriniarius.addDocument, parser.saveCorrection"
 					/>
 				</tool-groups>
 				<tool-access>
