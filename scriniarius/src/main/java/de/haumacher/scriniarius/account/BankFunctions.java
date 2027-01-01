@@ -171,7 +171,7 @@ public class BankFunctions extends TLScriptFunctions {
 	 *        The document. Nothing is recorded of one that is not known to be of a bank.
 	 * @param replaced
 	 *        Whether its file was replaced by one of another kind: then its bookings go. Otherwise they stay as they are, and
-	 *        the document tells that it is not read any more.
+	 *        the document tells that it is not read any more. What a person has confirmed without a parser stays in any case: it becomes an open item.
 	 */
 	@Label("A document is none of a bank any more")
 	public static void bankDocumentUnread(@Mandatory TLObject document, boolean replaced, @UsesSecurity boolean usesSecurity) {
@@ -179,7 +179,9 @@ public class BankFunctions extends TLScriptFunctions {
 			return;
 		}
 		checkMayChange(document, usesSecurity);
-		if (replaced) {
+		if (replaced && FilledForms.isFilledIn(BankRecords.part(document))) {
+			BankImport.noteFile(document);
+		} else if (replaced) {
 			BankImport.forget(document);
 		} else {
 			BankImport.unread(document);

@@ -228,6 +228,54 @@ public final class DocumentChecks {
 		return result;
 	}
 
+	/**
+	 * An amount of money that is printed in a document.
+	 *
+	 * @param value
+	 *        Without a sign.
+	 * @param text
+	 *        As it is printed, with its currency.
+	 * @param line
+	 *        The text of the line it stands in.
+	 */
+	public record PrintedAmount(BigDecimal value, String text, String line) {
+		// Pure data.
+	}
+
+	private static final Pattern RATE_OF = Pattern.compile("[A-Z]{3}\\s?[/:]\\s?[A-Z]{3}\\s*$");
+
+	private static final Pattern FIRST_WORD = Pattern.compile("^\\s*(\\S+)");
+
+	private static final Pattern LAST_WORD = Pattern.compile("(\\S+)\\s*$");
+
+	/**
+	 * The amounts of money that are printed in the document, each once for every line it stands in: numbers with a currency beside them or with two decimals. Days, numbers of
+	 * units, rates, percentages and zero are none.
+	 */
+	public static List<PrintedAmount> amounts(DocumentText document) {
+		Set<PrintedAmount> result = new LinkedHashSet<>();
+		document.lines().lines().stream().map(line -> line.text().strip()).forEach(line -> {
+			int end = 0;
+			for (ValueParsers.Printed number : ValueParsers.printed(line)) {
+				int begin = Math.max(line.indexOf(number.text(), end), end);
+				end = Math.min(begin + number.text().length(), line.length());
+				int decimals = number.value().scale();
+				boolean isMoney = !number.isPercent() && number.value().signum() != 0 && (number.currency() == null ? decimals == 2 : decimals <= 2);
+				if (isMoney && !isOfUnitsOrRate(line.substring(0, begin), line.substring(end))) {
+					result.add(new PrintedAmount(number.value().abs(), number.text(), line));
+				}
+			}
+		});
+		return List.copyOf(result);
+	}
+
+	private static boolean isOfUnitsOrRate(String before, String behind) {
+		Matcher last = LAST_WORD.matcher(before);
+		Matcher first = FIRST_WORD.matcher(behind);
+		return RATE_OF.matcher(before).find() || behind.stripLeading().startsWith("=") || last.find() && !last.group(1).endsWith("%") && ValueParsers.isOfUnits(last.group(1))
+			|| first.find() && ValueParsers.isOfUnits(first.group(1));
+	}
+
 	private static void collect(Set<BigDecimal> result, String text) {
 		Matcher matcher = TOKEN.matcher(text);
 		while (matcher.find()) {

@@ -162,7 +162,9 @@ For a single document or a scan, which no parser can read, there is *Have the fo
 document, as they are printed, for the same entries a parser has. It is asked once, and a second time if a check fails. This costs something for each document and
 never happens by itself. Each value has to be in the text of the document, of a scan in the text that was read from it before, and lines of an account are only taken if the balances
 prove them. The form then waits in the open items beside the document: nothing is booked until somebody has compared the two, corrected what is wrong and
-confirmed it. Reading the same file again keeps a confirmed form. If a parser reads the document later, it takes the place of the form, and asks where it reads other values.
+confirmed it. For securities, the page lists the printed amounts that neither are in the form nor follow from it, so that a tax that was left out is noticed. A confirmed form stays when
+the document is read again. *Correct the form* makes it editable once more, without the language model, and *Take back the form* removes it with its payments; both say before what somebody has added would be lost.
+If the document gets a file with other pages, it stays as booked and becomes an open item. If a parser reads the document later, it takes the place of the form, and asks where it reads other values.
 
 If a written parser reads a value wrongly, tell the assistant Albert: "The day of payment is wrong, correct it." Albert changes this one entry,
 tries it with the document and with others of the parser, and leaves the result for the release. Then the documents of the former parser are

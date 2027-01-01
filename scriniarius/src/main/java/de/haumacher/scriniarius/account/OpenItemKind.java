@@ -273,6 +273,24 @@ enum OpenItemKind {
 		}
 	},
 
+	/** A document that is booked by a form somebody has confirmed without a parser ({@link FilledForms}), and that has another file now. Its new form is the question if there is one. */
+	CHANGED_FILE("changedFile", I18NConstants.OPEN_CHANGED_FILE) {
+		@Override
+		List<TLObject> find() {
+			return ParserReplacement.changed();
+		}
+
+		@Override
+		List<TLObject> ofArea(PreloadContext context, List<TLObject> found, TLObject area) {
+			return found.stream().filter(document -> isSettled(document, area)).filter(document -> FilledForms.newForm(document) == null).toList();
+		}
+
+		@Override
+		OpenItem describe(TLObject document, PaymentMarks marks) {
+			return ofDocument(this, document, null, BankRecords.account(BankRecords.part(document)));
+		}
+	},
+
 	/** A document that seems to be one of a bank, but that no parser can read. */
 	NO_PARSER("noParser", I18NConstants.OPEN_NO_PARSER) {
 		@Override

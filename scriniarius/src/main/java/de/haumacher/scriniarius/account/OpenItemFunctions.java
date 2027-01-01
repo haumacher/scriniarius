@@ -55,7 +55,8 @@ public class OpenItemFunctions extends TLScriptFunctions {
 	 * for a document of a bank that is not booked since its sums do not add up or for another reason, <code>"readDifferently"</code> for one that a corrected
 	 * parser reads with other amounts, accounts, units or lines than it is booked (<code>scriniariusReadDifferences</code>), <code>"noParser"</code> for a
 	 * document that seems to be one of a bank but that no parser can read, and <code>"filledForm"</code> for one whose form a language model has filled in and nobody has
-	 * confirmed yet (<code>scriniariusFormToConfirm</code>). <code>"contractDiffers"</code> is a contract that was
+	 * confirmed yet (<code>scriniariusFormToConfirm</code>). <code>"changedFile"</code> is a document with a confirmed form that has got another file since
+	 * (<code>scriniariusLeaveForm</code>). <code>"contractDiffers"</code> is a contract that was
 	 * paid with another amount than it expects (<code>scriniariusContractDifference</code>), <code>"contractChange"</code> one that
 	 * costs something else or ends, as a letter says (<code>scriniariusContractChange</code>). <code>"newContract"</code> is a letter
 	 * about a contract that is not entered (<code>scriniariusLetterContract</code>), <code>"loanDiffers"</code> the

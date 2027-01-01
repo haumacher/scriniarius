@@ -2,7 +2,7 @@
 
 <!--
 	Why the document in the "document" channel stays as it was read before, or that it was read by a parser that does not take the place of the former one (ParserReplacement).
-	Nothing if it follows its parser.
+	Nothing if it follows its parser. Besides, whether another form waits that is to take the place of the confirmed one (FilledForms).
 -->
 <view>
 	<channels>
@@ -17,13 +17,40 @@
 			inputs="document"
 			observed-types="scriniarius:Document, scriniarius:BankDocument"
 		/>
+		<derived-channel name="changed"
+			expr="$document.get(`scriniarius:Document#bankDocument`).get(`scriniarius:BankDocument#kept`) == `scriniarius:KeptState#changed`"
+			inputs="document"
+			observed-types="scriniarius:Document, scriniarius:BankDocument"
+		/>
+		<derived-channel name="waits"
+			expr="$document.get(`scriniarius:Document#newForm`) != null"
+			inputs="document"
+			observed-types="scriniarius:Document"
+		/>
 	</channels>
-	<alert
-		inputs="kept, elsewhere"
-		message-expr="$kept"
-		severity="info"
-		title-expr="if($elsewhere, #('Another parser has read the document.'@en, 'Ein anderer Parser hat das Dokument gelesen.'@de),
-			#('The document stays as it was read before.'@en, 'Das Dokument bleibt, wie es bisher gelesen wurde.'@de))"
-		visible-if="$kept != null"
-	/>
+	<stack>
+		<alert
+			inputs="kept, elsewhere, changed"
+			message-expr="$kept"
+			severity="info"
+			title-expr="if($elsewhere, #('Another parser has read the document.'@en, 'Ein anderer Parser hat das Dokument gelesen.'@de),
+				if($changed, #('The file was replaced.'@en, 'Die Datei wurde ersetzt.'@de),
+				#('The document stays as it was read before.'@en, 'Das Dokument bleibt, wie es bisher gelesen wurde.'@de)))"
+			visible-if="$kept != null"
+		/>
+		<alert
+			inputs="waits"
+			severity="info"
+			visible-if="$waits"
+		>
+			<title>
+				<en>A new form waits to be confirmed.</en>
+				<de>Ein neues Formular wartet auf die Bestätigung.</de>
+			</title>
+			<message>
+				<en>You find it under "Open items". What is booked stays until then.</en>
+				<de>Sie finden es unter „Offene Punkte“. Was gebucht ist, bleibt bis dahin.</de>
+			</message>
+		</alert>
+	</stack>
 </view>

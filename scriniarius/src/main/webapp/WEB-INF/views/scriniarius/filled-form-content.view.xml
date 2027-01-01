@@ -25,9 +25,12 @@
 			inputs="waits"
 		/>
 		<derived-channel name="statement"
-			expr="if($waits == null, null, $document.get(`scriniarius:Document#bankDocument`))"
-			inputs="document, waits"
-			observed-types="scriniarius:Document, scriniarius:BankDocument"
+			expr="if($waits == null, null, $waits['form'])"
+			inputs="waits"
+		/>
+		<derived-channel name="replaces"
+			expr="$waits != null and $waits['booked']"
+			inputs="waits"
 		/>
 		<derived-channel name="ofAccount"
 			expr="$statement != null and $statement.instanceOf(`scriniarius:AccountStatement`)"
@@ -36,6 +39,20 @@
 		<derived-channel name="ofPortfolio"
 			expr="$statement != null and $statement.instanceOf(`scriniarius:PortfolioStatement`)"
 			inputs="statement"
+		/>
+		<derived-channel name="manyLines"
+			expr="$ofAccount and $statement.get(`scriniarius:AccountStatement#lines`).size() > 10"
+			inputs="statement, ofAccount"
+			observed-types="scriniarius:BankDocument, scriniarius:DocumentLine"
+		/>
+		<!-- Reads the file. -->
+		<derived-channel name="further"
+			expr="if($waits == null, [], scriniariusFurtherAmounts($document))"
+			inputs="document, waits"
+		/>
+		<derived-channel name="furtherNumber"
+			expr="$further.size()"
+			inputs="further"
 		/>
 		<derived-channel name="settlements"
 			expr="if($statement != null and $statement.instanceOf(`scriniarius:SecuritiesDocument`), $statement.get(`scriniarius:SecuritiesDocument#settlements`).toList(), [])"
@@ -48,6 +65,20 @@
 		/>
 	</channels>
 	<stack>
+		<alert
+			inputs="replaces"
+			severity="info"
+			visible-if="$replaces"
+		>
+			<title>
+				<en>The document is booked by a form that was confirmed before.</en>
+				<de>Das Dokument ist durch ein Formular gebucht, das schon bestätigt war.</de>
+			</title>
+			<message>
+				<en>That stays so until you confirm this one. If you discard it, nothing changes.</en>
+				<de>Das bleibt so, bis Sie dieses hier bestätigen. Wenn Sie es verwerfen, ändert sich nichts.</de>
+			</message>
+		</alert>
 		<alert
 			inputs="problems"
 			message-expr="$problems"
@@ -71,9 +102,9 @@
 			</title>
 		</alert>
 		<alert
-			inputs="remarks"
+			inputs="remarks, replaces"
 			severity="info"
-			visible-if="$remarks == null"
+			visible-if="$remarks == null and !$replaces"
 		>
 			<title>
 				<en>A language model has filled in this form.</en>
@@ -111,8 +142,14 @@
 				<field attribute="statedAccount"/>
 				<switch input="ofAccount">
 					<case test="$ofAccount">
-						<field attribute="from"/>
-						<field attribute="to"/>
+						<field attribute="from">
+							<input-control class="de.haumacher.scriniarius.account.PeriodDayControlProvider"/>
+						</field>
+						<field attribute="to">
+							<input-control class="de.haumacher.scriniarius.account.PeriodDayControlProvider"
+								last="true"
+							/>
+						</field>
 						<field attribute="openingBalance"/>
 						<field attribute="closingBalance"/>
 						<attribute-table attribute="lines">
@@ -125,6 +162,80 @@
 								/>
 							</columns>
 						</attribute-table>
+						<!-- They decide to which dossier a payment is assigned, so nothing of them stays unseen. -->
+						<switch input="manyLines">
+							<case test="$manyLines">
+								<group
+									border="subtle"
+									collapsed="true"
+									collapsible="true"
+								>
+									<label>
+										<en>Further values of the lines</en>
+										<de>Weitere Angaben der Zeilen</de>
+									</label>
+									<attribute-table attribute="lines"
+										offer-columns="false"
+									>
+										<columns>
+											<column attribute="date"
+												readonly="true"
+											/>
+											<column attribute="counterparty"
+												readonly="true"
+											/>
+											<column attribute="amount"
+												readonly="true"
+											/>
+											<column attribute="counterpartyAccount"/>
+											<column attribute="counterpartyBic"/>
+											<column attribute="mandateReference"/>
+											<column attribute="creditorId"/>
+											<column attribute="reference"/>
+											<column attribute="endToEndReference"/>
+											<column attribute="bookingText"/>
+											<column attribute="valueDate"/>
+											<column attribute="statedBalance"/>
+										</columns>
+									</attribute-table>
+								</group>
+							</case>
+							<default>
+								<group
+									border="subtle"
+									collapsible="true"
+								>
+									<label>
+										<en>Further values of the lines</en>
+										<de>Weitere Angaben der Zeilen</de>
+									</label>
+									<attribute-table attribute="lines"
+										offer-columns="false"
+									>
+										<columns>
+											<column attribute="date"
+												readonly="true"
+											/>
+											<column attribute="counterparty"
+												readonly="true"
+											/>
+											<column attribute="amount"
+												readonly="true"
+											/>
+											<column attribute="counterpartyAccount"/>
+											<column attribute="counterpartyBic"/>
+											<column attribute="mandateReference"/>
+											<column attribute="creditorId"/>
+											<column attribute="reference"/>
+											<column attribute="endToEndReference"/>
+											<column attribute="bookingText"/>
+											<column attribute="valueDate"/>
+											<column attribute="statedBalance"/>
+										</columns>
+									</attribute-table>
+								</group>
+							</default>
+						</switch>
 					</case>
 					<default>
 						<field attribute="settlementAccount"/>
@@ -217,6 +328,57 @@
 						</columns>
 					</attribute-table>
 				</form>
+			</panel>
+		</visible-if>
+		<visible-if
+			expr="!$further.isEmpty()"
+			input="further"
+		>
+			<panel
+				fill="false"
+				minimizable="true"
+			>
+				<title>
+					<en>Printed amounts that are not in the form</en>
+					<de>Gedruckte Beträge, die nicht im Formular stehen</de>
+				</title>
+				<title-content>
+					<text input="furtherNumber"/>
+				</title-content>
+				<inset>
+					<text tone="secondary">
+						<label>
+							<en>Look whether one of them is a tax or a fee that is missing above. Others, such as last year's sum, need not be entered.</en>
+							<de>Sehen Sie nach, ob eine Steuer oder Gebühr darunter ist, die oben fehlt. Andere, z. B. die Summe des Vorjahres, müssen nicht eingetragen werden.</de>
+						</label>
+					</text>
+				</inset>
+				<table inputs="further">
+					<columns>
+						<computed-column name="amount"
+							type="tl.core:String"
+							width="140"
+						>
+							<label>
+								<en>Amount</en>
+								<de>Betrag</de>
+							</label>
+							<value>$row['amount']</value>
+						</computed-column>
+						<!-- The last one gets the room that is left. -->
+						<computed-column name="line"
+							type="tl.core:String"
+							width="400"
+						>
+							<label>
+								<en>Line in the document</en>
+								<de>Zeile im Dokument</de>
+							</label>
+							<value>$row['line']</value>
+						</computed-column>
+					</columns>
+					<rows>$further</rows>
+				</table>
 			</panel>
 		</visible-if>
 	</stack>

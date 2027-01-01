@@ -19,6 +19,7 @@ import com.top_logic.basic.module.ConfiguredManagedClass;
 import com.top_logic.basic.module.ServiceDependencies;
 import com.top_logic.basic.module.TypedRuntimeModule;
 import com.top_logic.basic.util.ResKey;
+import com.top_logic.knowledge.service.HistoryUtils;
 import com.top_logic.knowledge.service.PersistencyLayer;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.knowledge.wrap.person.PersonManager;
@@ -164,7 +165,7 @@ public class ParserService extends ConfiguredManagedClass<ParserService.Config> 
 			}
 			Person account = work.account() == null ? administrator() : work.account();
 			if (begun.form() != null) {
-				Filled filled = inContext(account, () -> new FormFiller(this::ask, ParserRequests::problems).fill(begun.form(),
+				Filled filled = inContext(account, () -> new FormFiller(this::ask, ParserRequests::problems).fill(begun.form(), begun.calls(),
 					call -> change(request, begun, () -> ParserRequests.round(request, call))));
 				change(request, begun, () -> ParserRequests.store(request, begun, filled));
 				return;
@@ -240,16 +241,18 @@ public class ParserService extends ConfiguredManagedClass<ParserService.Config> 
 	 * Stores something about the request in a session of its own, which sees what has changed meanwhile.
 	 *
 	 * @throws CutOff
-	 *         If the request is not wanted any more, or has begun anew since the document has another file.
+	 *         If the request is not wanted any more, or the document has another file: then it has begun anew, or for a form, it has ended.
 	 */
 	private void change(TLObject request, Work work, Runnable change) {
 		checkRunning();
 		boolean done = changing(administrator(), () -> {
+			// The context this one is within may have begun before the change.
+			HistoryUtils.updateSessionRevision();
 			if (!ParserRequests.isWanted(request, work)) {
 				return Boolean.FALSE;
 			}
 			boolean unchanged = ParserRequests.isUnchanged(work);
-			inTransaction(I18NConstants.TX_WRITING_PARSER, unchanged ? change : () -> ParserRequests.restart(request));
+			inTransaction(I18NConstants.TX_WRITING_PARSER, unchanged ? change : () -> ParserRequests.fileChanged(request));
 			return Boolean.valueOf(unchanged);
 		}).booleanValue();
 		if (!done) {

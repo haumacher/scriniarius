@@ -1,5 +1,5 @@
 ---
-description: Open items - what Scriniarius cannot decide itself about payments and statements, assigning payments, an invoice without an account, a payment for several contracts, another amount than a contract expects, a new contract or a change of one in a letter, advance payments that differ from the bill, the statement of a loan that differs, a possible duplicate, a document of a bank that is not booked, one that a corrected parser reads differently, a document without a parser, a form the language model has filled in.
+description: Open items - what Scriniarius cannot decide itself about payments and statements, assigning payments, an invoice without an account, a payment for several contracts, another amount than a contract expects, a new contract or a change of one in a letter, advance payments that differ from the bill, the statement of a loan that differs, a possible duplicate, a document of a bank that is not booked, one that a corrected parser reads differently, a document without a parser, a form the language model has filled in, a replaced file.
 order: 47
 ---
 
@@ -151,12 +151,43 @@ The language model has filled in the form of a document, and nothing is booked y
 
 - **Something is wrong:** correct it with *Edit* and save. You can also add or remove lines, fees and taxes. The application checks the form again at once, without the
   language model, and says at the top what does not fit.
-- *Confirm*: the document is booked as the form says. Reading the same file again does not change the form. If a parser reads the document later and its values are
-  other ones, you are [asked](#document-read-differently).
-- *Discard* removes the form, and the document is once more one [without a parser](#no-parser).
+- *Confirm*: the document is booked as the form says. Reading it again does not change the form. If a parser reads the document later and its values are
+  others, you are [asked](#document-read-differently).
+- *Discard* removes the form, and the document is what it was before, for example one [without a parser](#no-parser).
 
-The language model is asked once, and a second time if something does not fit. Each value has to be printed in the document; what is not is left out, and the page names it. A scan has no text of its own.
-Its values are compared with what the language model has read from it before, which proves less: it may have misread the same value twice.
+You can also enter the beginning and the end of a statement as a month, for example *March 2031* or *3/2031*. That means its first and its last day.
+
+*Further values of the lines* shows what else the bank states about each line, such as the IBAN of the other side and the mandate. They decide to which dossier a payment is assigned, so look whether they
+belong to this line. If there are many lines, the section is folded.
+
+*Printed amounts that are not in the form* lists, for securities, each amount of the document that neither is in the form nor follows from it, with its line. If a tax or a fee is missing above, it is here.
+Others, such as the sums of the year, are fine. This is a hint, and you can confirm all the same.
+
+The language model is asked once, and a second time if something does not fit. Each value has to be in the document; what is not there is left out, and the page names it. So is what stands at another
+line. A scan has no text of its own. Its values are compared with what the language model has read from it before. That proves less, since it may have misread the same value twice, and at which line
+something stands is not checked.
 
 The form of a statement is only there if the balance before, the lines and the balance after fit together, since a language model may omit lines. Otherwise, or if the document states no balances, the item
-says so, and you can have a parser written. If the file is replaced before you have confirmed the form, the form goes.
+says so, and you can have a parser written.
+
+If the file is replaced before you have confirmed the form, the form stays, and the page says so. Compare it with the new file then, or press *Have it filled in again*. Turning pages changes nothing.
+
+### Changing a confirmed form
+
+The menu *More* of the document has two commands:
+
+- *Correct the form*: the form is here once more with its values, and you can edit it. This costs nothing. What is booked stays until you confirm it again. Texts and days then change at the payments
+  that are there. If amounts change, you are told before which payments are lost that somebody has added something to.
+- *Take back the form*: the form is removed, and with it what only this document has brought. Before, you are told how many payments go and to which somebody has added something.
+
+## File replaced
+
+The document is booked by a form somebody has confirmed, and has another file now, such as a better scan or one page more. What was booked stays booked.
+If the new file shows the same pages, only turned, you are not asked.
+
+- *Leave as it is*: the form holds for the new file, too.
+- *Have it filled in again*: the language model fills in a new form, which costs something again. It is here [to be confirmed](#form-to-confirm) afterwards, and until then everything stays as it is. The new
+  file of a scan has to be read first.
+- *Take back*: the form and what only this document has brought are removed.
+
+If just one value is not right any more, choose [*Correct the form*](#changing-a-confirmed-form) at the document.

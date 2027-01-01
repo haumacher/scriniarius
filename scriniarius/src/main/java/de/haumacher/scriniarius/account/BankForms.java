@@ -119,6 +119,14 @@ final class BankForms {
 		return part;
 	}
 
+	/** A further form for the document, beside what is booked from it ({@link FilledForms}). */
+	static TLObject newPart(TLObject document, Type type) {
+		FilledForms.removeNew(document);
+		TLObject part = BankRecords.create(type.typeName(), document);
+		document.tUpdateByName(FilledForms.NEW_FORM, part);
+		return part;
+	}
+
 	/** The form as an object that is not stored, to be shown before anything is booked from it. */
 	static TLObject preview(BankForm form) {
 		TLObject part = TransientObjectFactory.INSTANCE.createObject((TLClass) TLModelUtil.findType("scriniarius:" + form.type().typeName()));

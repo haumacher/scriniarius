@@ -47,17 +47,28 @@ public class TestFormFiller extends BasicTestCase {
 
 	private static final String FILLED_PURCHASE = ArtificialBank.filledPurchase("03", "10", "20,00", ROWS);
 
+	/** Instead of an answer: the provider refuses the request. */
+	private static final String FAILURE = "failure";
+
 	/** What the model was sent, for each call. */
 	private final List<List<Map<String, Object>>> _asked = new ArrayList<>();
 
 	private Filled fill(Order order, String... answers) {
+		return fill(order, 0, answers);
+	}
+
+	private Filled fill(Order order, int calls, String... answers) {
 		List<String> remaining = new ArrayList<>(Arrays.asList(answers));
 		_asked.clear();
 		return new FormFiller((messages, format) -> {
 			_asked.add(messages);
 			assertEquals("form", format.get("name"));
-			return remaining.remove(0);
-		}, ParserRequests::problems).fill(order, call -> assertEquals(_asked.size() + 1, call));
+			String answer = remaining.remove(0);
+			if (answer.equals(FAILURE)) {
+				throw new DraftException(Reason.NO_MODEL);
+			}
+			return answer;
+		}, ParserRequests::problems).fill(order, calls, call -> assertEquals(calls + _asked.size() + 1, call));
 	}
 
 	private Filled statement(String... answers) {
@@ -199,6 +210,118 @@ public class TestFormFiller extends BasicTestCase {
 		BinaryData file = BinaryDataFactory.createBinaryData("Beispiel;1,00\n".repeat(FormFiller.MAX_TEXT / 10).getBytes(StandardCharsets.UTF_8), "text/csv", "long.csv");
 		assertFails(Reason.TOO_LONG, new Order(file, STATEMENTS, null));
 		assertTrue(_asked.isEmpty());
+	}
+
+	/** A first answer that is of use is not lost if the provider refuses the second call. */
+	public void testSecondCallFails() {
+		Filled filled = purchase(FILLED_PURCHASE.replace("07.03.2031", "08.03.2031"), FAILURE);
+		assertEquals(List.of("paymentDay"), List.copyOf(filled.leftOut()));
+		assertEquals("2031-03-05", String.valueOf(filled.result().date()));
+		assertFails(Reason.NO_MODEL, new Order(PURCHASE, SETTLEMENTS, null), FAILURE);
+		assertFails(Reason.NO_MODEL, new Order(PURCHASE, SETTLEMENTS, null), "{\"kind\":\"Purchase\"}", FAILURE);
+	}
+
+	/** A call made before the work was cut off counts. */
+	public void testCallsLeft() {
+		String wrong = FILLED_PURCHASE.replace("07.03.2031", "08.03.2031");
+		assertEquals(List.of("paymentDay"), List.copyOf(fill(new Order(PURCHASE, SETTLEMENTS, null), 1, wrong).leftOut()));
+		assertEquals(1, _asked.size());
+	}
+
+	/** The structure has one type for each entry, and none may be left out: providers allow few of both. */
+	public void testFormat() {
+		for (List<DocumentKind> kinds : List.of(STATEMENTS, SETTLEMENTS)) {
+			check((Map<?, ?>) FormFiller.format(kinds).get("schema"));
+		}
+	}
+
+	private static void check(Map<?, ?> schema) {
+		assertTrue(schema.toString(), schema.get("type") instanceof String);
+		if (schema.get("type").equals("object")) {
+			Map<?, ?> properties = (Map<?, ?>) schema.get("properties");
+			assertEquals(properties.keySet(), new java.util.LinkedHashSet<>((List<?>) schema.get("required")));
+			properties.values().forEach(entry -> check((Map<?, ?>) entry));
+		} else if (schema.get("type").equals("array")) {
+			check((Map<?, ?>) schema.get("items"));
+		}
+	}
+
+	/** An empty text says the same as an entry that is left out. */
+	public void testEmptyEntries() {
+		String empty = "{\"kind\":\"AccountStatement\",\"accountName\":\"\",\"openingDay\":\"\",\"exportedAt\":\"\"," + FILLED.substring(FILLED.indexOf("\"bank\"")).replace("\"day\":", "\"valueDay\":\"\",\"balance\":\"\",\"mandateReference\":\"\",\"day\":");
+		Filled filled = statement(empty);
+		assertEquals("", texts(filled));
+		assertTrue(filled.leftOut().isEmpty());
+		assertEquals(statement(FILLED).result().transactions(), filled.result().transactions());
+		purchase(FILLED_PURCHASE.replace("\"movement\":\"\"", "\"movement\":\"\",\"split\":false,\"about\":\"\",\"executionTime\":\"\",\"exchangeRate\":\"\""));
+		assertEquals(1, _asked.size());
+	}
+
+	/** A period that is printed as a month takes one call, as one with two days. */
+	public void testMonth() {
+		for (String period : List.of("März 2031", "3/2031")) {
+			BinaryData file = OtherBanks.pdf(OtherBanks.lines(new ArtificialPdf(), "Nordlicht Testbank", "Abrechnungsmonat|" + period, "IBAN|" + ArtificialBank.IBAN, "Vorher|>1.100,00",
+				"02.03.2031|Eingang Beispiel Werke|>250,50", "05.03.2031|Ausgang Laden Beispiel|>80,00-", "Nachher|>1.270,50"), "month.pdf");
+			for (String[] given : new String[][] { { period, period }, { "01.03.2031", "31.03.2031" } }) {
+				Filled filled = fill(new Order(file, STATEMENTS, null), FILLED.replace("01.03.2031", given[0]).replace("28.03.2031", given[1]));
+				assertEquals("", texts(filled));
+				assertEquals(1, _asked.size());
+				assertTrue(filled.leftOut().toString(), filled.leftOut().isEmpty());
+				assertEquals("2031-03-01", String.valueOf(filled.result().period().from()));
+				assertEquals("2031-03-31", String.valueOf(filled.result().period().to()));
+			}
+			String wrong = FILLED.replace("01.03.2031", "01.02.2031").replace("28.03.2031", "31.03.2031");
+			fill(new Order(file, STATEMENTS, null), wrong, wrong);
+			assertTrue(said(2), said(2).contains("from: '2031-02-01' is not printed"));
+		}
+	}
+
+	private static String row(String day, String amount, String... texts) {
+		StringBuilder result = new StringBuilder("{\"day\":\"" + day + "\",\"amount\":\"" + amount + "\"");
+		for (int n = 0; n < texts.length; n += 2) {
+			result.append(",\"" + texts[n] + "\":\"" + texts[n + 1] + "\"");
+		}
+		return result + "}";
+	}
+
+	private static String rows(String... rows) {
+		return FILLED.substring(0, FILLED.indexOf("\"lines\":")) + "\"lines\":[" + String.join(",", rows) + "]}";
+	}
+
+	/** What decides where a payment is assigned has to be printed beside its line, not beside the next one. */
+	public void testTextOfOtherLine() {
+		String[] head = { "Nordlicht Testbank", "Auszug für die Zeit vom 01.03.2031 bis 28.03.2031", "IBAN|" + ArtificialBank.IBAN, "Vorher|>1.100,00" };
+		String[] first = { "02.03.|Beispiel Werke|>250,50", "|Lohn und Gehalt", "|Kunde AB-771" };
+		String[] second = { "05.03.|Laden Beispiel|>80,00-", "|Rechnung vom 02.03. über 250,50", "|Mandat MX-4410" };
+		String right = rows(row("02.03.", "250,50", "counterparty", "Beispiel Werke", "purpose", "Lohn und Gehalt", "reference", "AB-771"),
+			row("05.03.", "80,00-", "counterparty", "Laden Beispiel", "purpose", "Rechnung vom 02.03. über 250,50", "mandateReference", "MX-4410"));
+		String wrong = rows(row("02.03.", "250,50", "counterparty", "Beispiel Werke", "purpose", "Lohn und Gehalt", "reference", "AB-771", "mandateReference", "MX-4410"),
+			row("05.03.", "80,00-", "counterparty", "Laden Beispiel", "purpose", "Rechnung vom 02.03. über 250,50"));
+		BinaryData below = file(head, first, second);
+		BinaryData above = file(head, turned(first), turned(second));
+		for (BinaryData file : List.of(below, above)) {
+			Filled filled = fill(new Order(file, STATEMENTS, null), right);
+			assertEquals("", texts(filled));
+			assertEquals(1, _asked.size());
+			filled = fill(new Order(file, STATEMENTS, null), wrong, wrong);
+			assertTrue(said(2), said(2).contains("lines.mandateReference: row 1: 'MX-4410' is not printed beside this row, but elsewhere in the document"));
+			assertEquals(List.of("lines.mandateReference"), List.copyOf(filled.leftOut()));
+			assertFalse(filled.result().toString(), filled.result().toString().contains("MX-4410"));
+			assertTrue(filled.result().toString(), filled.result().toString().contains("AB-771"));
+		}
+	}
+
+	private static String[] turned(String[] lines) {
+		String[] result = lines.clone();
+		result[0] = lines[2];
+		result[2] = lines[0];
+		return result;
+	}
+
+	private static BinaryData file(String[]... parts) {
+		List<String> lines = new ArrayList<>(java.util.stream.Stream.of(parts).flatMap(java.util.stream.Stream::of).toList());
+		lines.add("Nachher|>1.270,50");
+		return OtherBanks.pdf(OtherBanks.lines(new ArtificialPdf(), lines.toArray(String[]::new)), "lines.pdf");
 	}
 
 	/** The model is told only of the forms its document may have, and nothing of expressions. */

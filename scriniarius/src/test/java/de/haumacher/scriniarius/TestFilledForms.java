@@ -10,6 +10,7 @@ import static de.haumacher.scriniarius.bank.parser.ArtificialBank.*;
 import static de.haumacher.scriniarius.bank.parser.ArtificialBank.IBAN;
 import static de.haumacher.scriniarius.bank.parser.ArtificialBank.statement;
 
+import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -39,6 +40,7 @@ import com.top_logic.ai.core.provider.ProviderException;
 import com.top_logic.ai.core.provider.ScriptedModel.Reply;
 import com.top_logic.ai.core.provider.ScriptedProvider;
 import com.top_logic.basic.exception.I18NFailure;
+import com.top_logic.ai.core.pdf.PdfDocuments;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
 import com.top_logic.basic.util.ResourcesModule;
@@ -70,6 +72,11 @@ public class TestFilledForms extends BasicTestCase {
 	private static final String MARCH_BOOKED = "2031-03-02: Giro 250.50\n2031-03-05: Giro -80.00";
 
 	private static final String PURCHASE_BOOKED = "2031-03-07: Artificial Fund 200.00 (10), Gebühren 4.50";
+
+	private static final String APRIL_FORM = filledStatement("04", "1.270,50 1.170,50", "11.|Example Housing|100,00-");
+
+	/** The lines of the form that waits beside the confirmed one. */
+	private static final String NEW_LINES = "d -> $d.get(`scriniarius:Document#newForm`).get(`scriniarius:AccountStatement#lines`)";
 
 	private static final String UNCONFIRMED = "failed: A language model has filled in the form. Nothing is booked until somebody has compared it with the document and confirmed it, in the open items.";
 
@@ -181,6 +188,54 @@ public class TestFilledForms extends BasicTestCase {
 		return read(_anna, _area, purchase("03", "10", "20,00", ROWS), "Securities settlement");
 	}
 
+	/** A statement whose form is confirmed. Somebody has added a note to its first payment. */
+	private TLObject confirmedOfMarch() throws Exception {
+		TLObject document = statementOfMarch();
+		filled(document, MARCH_FORM);
+		confirm(_anna, document);
+		change(_anna, "p -> $p.set(`scriniarius:Payment#notes`, 'A present')", payment("Beispiel Werke"));
+		return document;
+	}
+
+	/** Gives the document another file, and waits until it is read. */
+	private void replace(TLObject document, BinaryData file) throws Exception {
+		change(_anna, "d -> f -> $d.set(`scriniarius:Document#file`, $f)", document, file);
+		startReading();
+		awaitRead();
+		HistoryUtils.updateSessionRevision();
+	}
+
+	/** The file with turned pages, or with one page more. */
+	private static BinaryData edited(BinaryData file, int rotation, boolean withPage) throws Exception {
+		try (PDDocument pdf = PdfDocuments.load(file.getStream().readAllBytes()); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+			pdf.getPage(0).setRotation(rotation);
+			if (withPage) {
+				pdf.addPage(new PDPage());
+			}
+			pdf.save(out);
+			return BinaryDataFactory.createBinaryData(out.toByteArray(), "application/pdf", file.getName());
+		}
+	}
+
+	private static String notes(String payee) {
+		return (String) eval(root(), "p -> $p.get(`scriniarius:Payment#notes`)", payment(payee));
+	}
+
+	private String confirmQuestion(TLObject document) {
+		HistoryUtils.updateSessionRevision();
+		return (String) english(_anna, "d -> scriniariusConfirmQuestion($d)", document);
+	}
+
+	private String takeBackQuestion(TLObject document) {
+		HistoryUtils.updateSessionRevision();
+		return (String) english(_anna, "d -> scriniariusTakeBackQuestion($d)", document);
+	}
+
+	private static String further(Person person, TLObject document) {
+		HistoryUtils.updateSessionRevision();
+		return String.valueOf(eval(person, "d -> scriniariusFurtherAmounts($d).map(a -> $a['amount'] + ': ' + $a['line']).toList()", document)).replaceAll(" +", " ");
+	}
+
 	private static String parserState(TLObject document) {
 		return (String) eval(root(), "d -> { s = $d.get(`scriniarius:Document#parserState`); if($s == null, null, $s.get(`tl.model:TLClassifier#name`)); }", document);
 	}
@@ -235,6 +290,12 @@ public class TestFilledForms extends BasicTestCase {
 	private static String items(Person person, TLObject area) {
 		HistoryUtils.updateSessionRevision();
 		return String.valueOf(english(person, "a -> scriniariusOpenItems($a).map(i -> $i['kind']).toList()", area));
+	}
+
+	/** The open items about the document itself. */
+	private String asks(TLObject document) {
+		HistoryUtils.updateSessionRevision();
+		return String.valueOf(english(_anna, "a -> d -> scriniariusOpenItems($a).filter(i -> $i['object'] == $d).map(i -> $i['kind']).toList()", _area, document));
 	}
 
 	private static void readAgain(Person person, TLObject document) throws Exception {
@@ -343,7 +404,7 @@ public class TestFilledForms extends BasicTestCase {
 		assertEquals("[]", items(_anna, _area).replaceAll("payment(, )?", ""));
 		assertNull(parserState(document));
 		assertNull(waiting(_anna, document));
-		assertEquals("Somebody has confirmed the form of this document already.", refusal(_anna, document));
+		assertEquals("Somebody has confirmed the form of this document already. \"Correct the form\" makes it editable again.", refusal(_anna, document));
 		assertContains("ERROR_NO_FORM_TO_CONFIRM", failure(() -> confirm(_anna, document)));
 		assertEquals(1, _asked.size());
 	}
@@ -386,7 +447,7 @@ public class TestFilledForms extends BasicTestCase {
 		assertContains("gross: '210.00' is not printed in the document", _asked.get(1));
 		Map<?, ?> waiting = waiting(_anna, document);
 		assertEquals("What the document has to say for being booked is missing: Gross amount.", waiting.get("problems"));
-		assertContains("Left out, since what the language model has given is not printed in the document or is no such value: Gross amount.", waiting.get("remarks"));
+		assertContains("Left out, since what the language model has given is not printed in the document, stands at another line, or is no such value: Gross amount.", waiting.get("remarks"));
 		failure(() -> confirm(_anna, document));
 		assertEquals("", payments());
 
@@ -406,7 +467,7 @@ public class TestFilledForms extends BasicTestCase {
 		giro();
 		TLObject document = statementOfMarch();
 		filled(document, MARCH_FORM.replace("Beispiel Werke", "Laden Werke"));
-		assertNull(waiting(_anna, document).get("remarks"));
+		assertContains("Left out, since what the language model has given is not printed in the document, stands at another line, or is no such value: Payee", waiting(_anna, document).get("remarks"));
 		String line = "d -> $d.get(`scriniarius:Document#bankDocument`).get(`scriniarius:AccountStatement#lines`).firstElement()";
 		change(_anna, line + ".set(`scriniarius:StatementLine#amount`, 250.0)", document);
 		assertContains("1,270.50", waiting(_anna, document).get("problems"));
@@ -420,7 +481,7 @@ public class TestFilledForms extends BasicTestCase {
 		readAgain(_anna, document);
 		assertNull(origin(document));
 		assertEquals(MARCH_BOOKED, payments());
-		assertEquals(1, _asked.size());
+		assertEquals("A text that stands at another line is asked for once more.", 2, _asked.size());
 	}
 
 	/** A person may also add and remove lines and charges. What is not complete yet is a problem and no error. */
@@ -560,20 +621,286 @@ public class TestFilledForms extends BasicTestCase {
 		assertEquals(1, _asked.size());
 	}
 
-	/** A proposal is about the file it was filled in from. */
+	/** A proposal is about the file it was filled in from. It stays with another one, and says so. */
 	public void testOtherFile() throws Exception {
 		giro();
 		TLObject document = statementOfMarch();
 		filled(document, MARCH_FORM);
-		change(_anna, "d -> f -> $d.set(`scriniarius:Document#file`, $f)", document, april());
+		replace(document, april());
+		assertEquals("proposed", origin(document));
+		assertEquals("[filledForm]", asks(document));
+		assertContains("The document has got another file since the form was filled in.", waiting(_anna, document).get("remarks"));
+		assertEquals(Boolean.TRUE, waiting(_anna, document).get("fileChanged"));
+		assertEquals("", payments());
+		assertEquals("Not by itself.", 1, _asked.size());
+
+		_asked.clear();
+		assertNull(refusal(_anna, document));
+		filled(document, APRIL_FORM);
+		assertNull(waiting(_anna, document).get("remarks"));
+		assertEquals("The form is filled in already and waits for somebody to confirm it. If it is of no use, discard it first.", refusal(_anna, document));
+		confirm(_anna, document);
+		assertEquals("2031-04-11: Giro -100.00", payments());
+		assertEquals("[]", asks(document));
+	}
+
+	/** The person has compared the form with the file as it is now. */
+	public void testConfirmOtherFile() throws Exception {
+		giro();
+		TLObject document = statementOfMarch();
+		filled(document, MARCH_FORM);
+		replace(document, april());
+		confirm(_anna, document);
+		assertEquals(MARCH_BOOKED, payments());
+		assertEquals("[]", asks(document));
+		readAgain(_anna, document);
+		assertEquals("[]", asks(document));
+		assertEquals("confirmed", origin(document));
+	}
+
+	/** What a person has confirmed stays booked when the file is another one, and they are asked. */
+	public void testLeave() throws Exception {
+		giro();
+		TLObject document = confirmedOfMarch();
+		BinaryData former = (BinaryData) eval(root(), "d -> $d.get(`scriniarius:Document#file`)", document);
+		replace(document, april());
+		assertEquals("confirmed", origin(document));
+		assertEquals("booked", state(document));
+		assertEquals(MARCH_BOOKED, payments());
+		assertEquals("[changedFile]", asks(document));
+		readAgain(_anna, document);
+		assertEquals("[changedFile]", asks(document));
+
+		replace(document, former);
+		assertEquals("It is the former file again.", "[]", asks(document));
+		replace(document, april());
+		assertEquals("[changedFile]", asks(document));
+		change(_anna, "d -> scriniariusLeaveForm($d)", document);
+		assertEquals("[]", asks(document));
+		readAgain(_anna, document);
+		assertEquals("[]", asks(document));
+		assertEquals(MARCH_BOOKED, payments());
+		assertEquals("A present", notes("Beispiel Werke"));
+		assertEquals(1, _asked.size());
+	}
+
+	/** Turned pages and a file that was only saved again show the same. */
+	public void testSamePages() throws Exception {
+		giro();
+		TLObject document = statementOfMarch();
+		filled(document, MARCH_FORM);
+		replace(document, edited(march(), 90, false));
+		assertNull(waiting(_anna, document).get("remarks"));
+		confirm(_anna, document);
+		replace(document, edited(march(), 180, false));
+		replace(document, edited(march(), 0, false));
+		assertEquals("confirmed", origin(document));
+		assertEquals(MARCH_BOOKED, payments());
+		assertEquals("[]", asks(document));
+		assertEquals(1, _asked.size());
+		assertContains("REFUSED_CONFIRMED", failure(() -> fill(_anna, document)));
+
+		replace(document, edited(march(), 0, true));
+		assertEquals("Another page.", "[changedFile]", asks(document));
+		assertEquals(MARCH_BOOKED, payments());
+	}
+
+	/** The new form waits beside the confirmed one. Only when it is confirmed, too, something changes, and the person is asked before. */
+	public void testFillAgain() throws Exception {
+		giro();
+		TLObject document = confirmedOfMarch();
+		replace(document, april());
+		_asked.clear();
+		filled(document, APRIL_FORM);
+		assertEquals(1, _asked.size());
+		assertEquals("confirmed", origin(document));
+		assertEquals("[filledForm]", asks(document));
+		assertEquals(Boolean.TRUE, waiting(_anna, document).get("booked"));
+		assertEquals(MARCH_BOOKED, payments());
+
+		change(_anna, "d -> scriniariusDiscardForm($d)", document);
+		assertEquals("[changedFile]", asks(document));
+		assertEquals(MARCH_BOOKED, payments());
+		assertEquals("confirmed", origin(document));
+
+		filled(document, APRIL_FORM);
+		String question = confirmQuestion(document);
+		assertContains("The document is booked as the form says now.", question);
+		assertContains("Beispiel Werke", question);
+		assertFalse(question, question.contains("Laden Beispiel"));
+		confirm(_anna, document);
+		assertEquals("2031-04-11: Giro -100.00", payments());
+		assertEquals("confirmed", origin(document));
+		assertNull(waiting(_anna, document));
+		assertEquals("[]", asks(document));
+		readAgain(_anna, document);
+		assertEquals("2031-04-11: Giro -100.00", payments());
+		assertEquals("confirmed", origin(document));
+	}
+
+	/** Texts and days change where they are, without a question. */
+	public void testCorrectTexts() throws Exception {
+		giro();
+		TLObject document = confirmedOfMarch();
+		change(_anna, "d -> scriniariusCorrectForm($d)", document);
+		assertEquals("[filledForm]", asks(document));
+		assertEquals(Boolean.TRUE, waiting(_anna, document).get("booked"));
+		assertNull(waiting(_anna, document).get("remarks"));
+		assertEquals(MARCH_BOOKED, payments());
+		assertNull("Nothing has changed.", confirmQuestion(document));
+		change(_anna, NEW_LINES + ".firstElement()..set(`scriniarius:StatementLine#counterparty`, 'Muster Werke')..set(`scriniarius:StatementLine#date`, dateFormat('yyyy-MM-dd').parse('2031-03-03'))",
+			document);
+		assertNull(confirmQuestion(document));
+		assertNotNull("Nothing has changed yet.", payment("Beispiel Werke"));
+		confirm(_anna, document);
+		assertEquals("2031-03-03: Giro 250.50\n2031-03-05: Giro -80.00", payments());
+		assertEquals("A present", notes("Muster Werke"));
+		assertEquals("[]", asks(document));
+		assertEquals("confirmed", origin(document));
+		assertEquals("It costs nothing.", 1, _asked.size());
+	}
+
+	/** An amount that changes takes the payment with it, and what a person has added to it. */
+	public void testCorrectAmounts() throws Exception {
+		giro();
+		TLObject document = confirmedOfMarch();
+		change(_anna, "d -> scriniariusCorrectForm($d)", document);
+		assertContains("REFUSED_PROPOSED", failure(() -> change(_anna, "d -> scriniariusCorrectForm($d)", document)));
+		change(_anna, NEW_LINES + ".firstElement().set(`scriniarius:StatementLine#amount`, 251.5)", document);
+		assertNotNull(waiting(_anna, document).get("problems"));
+		assertNull("It cannot be confirmed yet.", confirmQuestion(document));
 		failure(() -> confirm(_anna, document));
+		assertEquals(MARCH_BOOKED, payments());
+		change(_anna, "d -> $d.get(`scriniarius:Document#newForm`).set(`scriniarius:AccountStatement#closingBalance`, 1271.5)", document);
+		assertContains("Beispiel Werke", confirmQuestion(document));
+		confirm(_anna, document);
+		assertEquals("2031-03-02: Giro 251.50\n2031-03-05: Giro -80.00", payments());
+		assertNull(notes("Beispiel Werke"));
+		assertEquals("booked", state(document));
+		assertEquals("confirmed", origin(document));
+	}
+
+	/** What somebody has deleted does not come back with a correction. */
+	public void testCorrectDeleted() throws Exception {
+		giro();
+		TLObject document = confirmedOfMarch();
+		delete("Laden Beispiel");
+		change(_anna, "d -> scriniariusCorrectForm($d)", document);
+		change(_anna, NEW_LINES + ".firstElement().set(`scriniarius:StatementLine#purpose`, 'Thanks')", document);
+		confirm(_anna, document);
+		assertEquals("2031-03-02: Giro 250.50", payments());
+		assertEquals("A present", notes("Beispiel Werke"));
+	}
+
+	/** The payment of a settlement stays the same one when its amounts are corrected. */
+	public void testCorrectSettlement() throws Exception {
+		portfolio();
+		TLObject document = purchaseOfMarch();
+		filled(document, PURCHASE_FORM);
+		confirm(_anna, document);
+		assertEquals(PURCHASE_BOOKED, payments());
+		change(_anna, "all(`scriniarius:Payment`).singleElement().set(`scriniarius:Payment#notes`, 'A present')");
+		change(_anna, "d -> scriniariusCorrectForm($d)", document);
+		change(_anna, """
+			d -> {
+			  s = $d.get(`scriniarius:Document#newForm`).get(`scriniarius:SecuritiesDocument#settlements`).singleElement();
+			  $s.set(`scriniarius:Settlement#net`, $s.get(`scriniarius:Settlement#net`) - 1);
+			  $s.get(`scriniarius:Settlement#charges`).singleElement().set(`scriniarius:SettlementCharge#amount`, 5.5);
+			}""", document);
+		assertNull(String.valueOf(waiting(_anna, document)), waiting(_anna, document).get("problems"));
+		confirm(_anna, document);
+		assertEquals(PURCHASE_BOOKED.replace("4.50", "5.50"), payments());
+		assertEquals("A present", eval(root(), "all(`scriniarius:Payment`).singleElement().get(`scriniarius:Payment#notes`)"));
+	}
+
+	/** All that only the document has brought goes, and the question says what. */
+	public void testTakeBack() throws Exception {
+		giro();
+		TLObject proposed = read(_anna, _area, april(), "Statement");
+		filled(proposed, APRIL_FORM);
+		assertNull(takeBackQuestion(proposed));
+		assertContains("ERROR_NOT_CONFIRMED", failure(() -> change(_anna, "d -> scriniariusTakeBackForm($d)", proposed)));
+		assertContains("ERROR_NOT_CONFIRMED", failure(() -> change(_anna, "d -> scriniariusCorrectForm($d)", proposed)));
+		change(root(), "d -> $d.delete()", proposed);
+
+		_asked.clear();
+		TLObject document = confirmedOfMarch();
+		replace(document, april());
+		change(_anna, "d -> scriniariusCorrectForm($d)", document);
+		String question = takeBackQuestion(document);
+		assertContains("Payments that go: 2.", question);
+		assertContains("Beispiel Werke", question);
+		assertFalse(question, question.contains("Laden Beispiel"));
+		change(_anna, "d -> scriniariusTakeBackForm($d)", document);
+		assertEquals("", payments());
+		assertEquals("none", state(document));
+		assertNull(waiting(_anna, document));
+		assertEquals("missing", parserState(document));
+		assertEquals("[noParser]", asks(document));
+		assertNull(refusal(_anna, document));
+		assertEquals(1, _asked.size());
+	}
+
+	/** The text that was read from the former pages says nothing about the new ones. */
+	public void testOtherScan() throws Exception {
+		giro();
+		_copied = "Nordlicht Testbank\nAuszug vom 01.03.2031 bis 28.03.2031\nIBAN " + IBAN
+			+ "\nAnfang 1.100,00\n02.03.2031 Eingang Beispiel Werke 250,50\n05.03.2031 Ausgang Laden Beispiel 80,00-\nEnde 1.270,50";
+		TLObject document = read(_anna, _area, BinaryDataFactory.createBinaryData(scan(), "application/pdf", "scan.pdf"), "Statement");
+		filled(document, MARCH_FORM);
+		confirm(_anna, document);
+		stopReading();
+		change(_anna, "d -> f -> $d.set(`scriniarius:Document#file`, $f)", document, BinaryDataFactory.createBinaryData(scan(Color.RED), "application/pdf", "scan.pdf"));
+		// The service of the texts, which does not run, finds none.
+		change(root(), "d -> $d..set(`scriniarius:Document#filingState`, `scriniarius:FilingState#filed`)..set(`scriniarius:Document#textState`, `scriniarius:TextState#scan`)", document);
+		assertEquals(MARCH_BOOKED, payments());
+		assertEquals("The document is a scan, and no text was read from its file so far. Have it read again first.", refusal(_anna, document));
+		readAgain(_anna, document);
+		assertEquals("[changedFile]", asks(document));
+		assertNull(refusal(_anna, document));
+		assertEquals(1, _asked.size());
+	}
+
+	/** A parser that fits the new file reads it. What is confirmed asks before a payment goes that somebody has added something to. */
+	public void testParserForOtherFile() throws Exception {
+		giro();
+		TLObject document = confirmedOfMarch();
+		change(_anna, "d -> scriniariusCorrectForm($d)", document);
+		TLObject sample = read(_anna, _area, statement("05", "1.170,50 1.180,50", "11.|Muster Haus|10,00"), "Statement");
+		release(SCRIPT, sample);
 		startReading();
+		await("The sample is read.", () -> "booked".equals(state(sample)));
+		change(_anna, "d -> f -> $d.set(`scriniarius:Document#file`, $f)", document, april());
 		awaitRead();
 		HistoryUtils.updateSessionRevision();
-		assertEquals("none", state(document));
-		assertEquals("[noParser]", items(_anna, _area));
-		assertEquals("", payments());
-		assertEquals(1, _asked.size());
+		assertContains("readDifferently", asks(document));
+		assertContains("2031-03-02: Giro 250.50", payments());
+		assertEquals("A present", notes("Beispiel Werke"));
+		change(_anna, "d -> scriniariusBookAgain($d)", document);
+		assertEquals("2031-04-11: Giro -100.00\n2031-05-11: Giro 10.00", payments());
+		assertNull("The parser has read the document now.", waiting(_anna, document));
+		assertEquals("[]", asks(document));
+	}
+
+	/** A fee that the form does not have is named, and what follows from the form is not. */
+	public void testFurtherAmounts() throws Exception {
+		portfolio();
+		String[] rows = { ROWS[0], ROWS[1], "Zwischensumme|204,50 EUR", "Lagergeld|3,20 EUR", "Anteil am Fonds|12,50 %", "Auftrag|4711", ROWS[2] };
+		TLObject document = read(_anna, _area, purchase("03", "10", "20,00", rows), "Securities settlement");
+		assertEquals("[]", further(_anna, document));
+		filled(document, PURCHASE_FORM);
+		assertEquals(text(_anna, document), "proposed", origin(document));
+		assertEquals("[3,20 EUR: Lagergeld 3,20 EUR]", further(_anna, document));
+		assertNull("It is no error.", waiting(_anna, document).get("problems"));
+		assertNull(waiting(_anna, document).get("remarks"));
+		assertEquals("[]", further(_ben, document));
+		confirm(_anna, document);
+		assertEquals("[]", further(_anna, document));
+
+		TLObject statement = statementOfMarch();
+		_asked.clear();
+		filled(statement, MARCH_FORM);
+		assertEquals("The balances prove its lines.", "[]", further(_anna, statement));
 	}
 
 	public void testDiscard() throws Exception {
@@ -723,18 +1050,24 @@ public class TestFilledForms extends BasicTestCase {
 	public void testPicture() throws Exception {
 		TLObject document = read(_anna, _area, BinaryDataFactory.createBinaryData(picture(), "image/png", "scan.png"), "Statement");
 		change(root(), "d -> $d.set(`scriniarius:Document#kind`, scriniariusKindNamed(\"Statement\"))", document);
-		assertEquals("The document is a scan, and no text was read from it so far. Have it read again first.", refusal(_anna, document));
-		change(root(), "d -> $d.set(`scriniarius:Document#fullText`, \"Text\")", document);
+		assertEquals("The document is a scan, and no text was read from its file so far. Have it read again first.", refusal(_anna, document));
+		change(root(), "d -> $d..set(`scriniarius:Document#textState`, `scriniarius:TextState#known`)..set(`scriniarius:Document#fullText`, \"Text\")", document);
 		assertContains("pictures", refusal(_anna, document));
 		assertContains("REFUSED_NOT_SEEN", failure(() -> fill(_anna, document)));
 	}
 
 	private static byte[] scan() throws IOException {
+		return scan(Color.BLACK);
+	}
+
+	private static byte[] scan(Color color) throws IOException {
 		try (PDDocument pdf = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
 			PDPage page = new PDPage();
 			pdf.addPage(page);
 			try (PDPageContentStream content = new PDPageContentStream(pdf, page)) {
-				content.drawImage(LosslessFactory.createFromImage(pdf, new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB)), 0, 0, page.getMediaBox().getWidth(), page.getMediaBox().getHeight());
+				BufferedImage image = new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB);
+				image.setRGB(0, 0, color.getRGB());
+				content.drawImage(LosslessFactory.createFromImage(pdf, image), 0, 0, page.getMediaBox().getWidth(), page.getMediaBox().getHeight());
 				content.beginText();
 				content.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 8);
 				content.newLineAtOffset(20, 20);
@@ -766,7 +1099,28 @@ public class TestFilledForms extends BasicTestCase {
 		assertEquals("[]", items(_ben, _other));
 		assertEquals("proposed", origin(document));
 		assertEquals("", payments());
-		assertFalse("Nothing of another area or of the user goes to the model.", _asked.get(0).contains("Home of") || _asked.get(0).contains("forms-anna"));
+
+		TLObject purchase = read(_anna, _area, purchase("03", "10", "20,00", ROWS[0], ROWS[1], ROWS[2], "Lagergeld|3,20 EUR"), "Securities settlement");
+		_asked.clear();
+		filled(purchase, PURCHASE_FORM);
+		assertEquals("[3,20 EUR: Lagergeld 3,20 EUR]", further(_anna, purchase));
+		assertEquals("[]", further(_ben, purchase));
+
+		confirm(_anna, document);
+		change(_anna, "p -> $p.set(`scriniarius:Payment#notes`, 'A present')", payment("Beispiel Werke"));
+		change(_anna, "d -> scriniariusCorrectForm($d)", document);
+		change(_anna, "d -> $d.get(`scriniarius:Document#newForm`).get(`scriniarius:AccountStatement#lines`).map(l -> $l.delete())", document);
+		for (String question : List.of("ConfirmQuestion", "TakeBackQuestion", "ConfirmedFormRefusal")) {
+			assertNull(eval(_ben, "d -> scriniarius" + question + "($d)", document));
+		}
+		change(_anna, "d -> scriniariusDiscardForm($d)", document);
+		for (String command : List.of("CorrectForm", "LeaveForm", "TakeBackForm")) {
+			failure(() -> change(_ben, "d -> scriniarius" + command + "($d)", document));
+		}
+		failure(() -> change(_ben, "d -> f -> scriniariusFormFileReplaced($d, $f)", document, march()));
+		assertEquals("confirmed", origin(document));
+		assertEquals(MARCH_BOOKED, payments());
+		assertFalse("Nothing of another area or of the user goes to the model.", _asked.toString().contains("Home of") || _asked.toString().contains("forms-anna"));
 	}
 
 	/** The form goes with its document into another area, and is confirmed there. */
@@ -821,7 +1175,7 @@ public class TestFilledForms extends BasicTestCase {
 		assertEquals("It was given up.", 0, _asked.size());
 	}
 
-	/** Work that was cut off is begun anew once. */
+	/** Work that was cut off goes on with the calls that are left: two for one click. */
 	public void testRestart() throws Exception {
 		TLObject document = statementOfMarch();
 		_answers = List.of(MARCH_FORM);
@@ -850,16 +1204,56 @@ public class TestFilledForms extends BasicTestCase {
 		assertEquals("proposed", origin(document));
 		assertEquals(2, _asked.size());
 
+		// The one that was cut off counts.
 		change(_anna, "d -> scriniariusDiscardForm($d)", document);
+		cutOff(document, 1, "I do not know.");
+		assertEquals(1, _asked.size());
+		assertEquals("The language model was asked twice and has not found what has to be in the form.", text(_anna, document));
+
+		cutOff(document, 2, MARCH_FORM);
+		assertEquals("Filling in the form was cut off, e.g. by a restart of the application. The language model was asked twice already, so it does not begin again by itself.",
+			text(_anna, document));
+		assertEquals(0, _asked.size());
+	}
+
+	/** Asks for the form, and finds it as a restart does that has happened during one of the calls. */
+	private void cutOff(TLObject document, int call, String answer) throws Exception {
 		stopParsers();
 		_asked.clear();
+		_answers = List.of(answer);
 		fill(_anna, document);
-		change(root(), """
-			d -> $d.get(`scriniarius:Document#parserRequest`)..set(`scriniarius:ParserRequest#restarted`, true)
-			  ..set(`scriniarius:ParserRequest#state`, `scriniarius:ParserRequestState#writing`)""", document);
+		change(root(), "d -> call -> $d.get(`scriniarius:Document#parserRequest`)..set(`scriniarius:ParserRequest#round`, $call)"
+			+ "..set(`scriniarius:ParserRequest#state`, `scriniarius:ParserRequestState#writing`)", document, Integer.valueOf(call));
 		awaitFilled(document);
-		assertEquals("Filling in the form was cut off twice, e.g. by a restart of the application. It is not begun again by itself.", text(_anna, document));
-		assertEquals(0, _asked.size());
+	}
+
+	/** Nobody has asked to have the new file sent. */
+	public void testFileChangedMeanwhile() throws Exception {
+		TLObject document = statementOfMarch();
+		_answers = List.of(MARCH_FORM);
+		fill(_anna, document);
+		Thread.sleep(50);
+		replace(document, april());
+		awaitFilled(document);
+		assertEquals("It had not begun.", 0, _asked.size());
+		String changed = "The document has got another file meanwhile, so its form was not filled in. Ask for it again if you still need it.";
+		assertEquals(changed, text(_anna, document));
+
+		stopParsers();
+		_hold = new CountDownLatch(1);
+		fill(_anna, document);
+		startParsers();
+		await("It is being filled in.", () -> _asked.size() == 1);
+		Thread.sleep(50);
+		replace(document, march());
+		CountDownLatch hold = _hold;
+		_hold = null;
+		hold.countDown();
+		await("The language model is done.", () -> !Boolean.TRUE.equals(progress(_anna, document).get("running")));
+		Thread.sleep(300);
+		assertEquals("Only the one somebody has asked for.", 1, _asked.size());
+		assertEquals(changed, text(_anna, document));
+		assertEquals("none", state(document));
 	}
 
 	/** A parser that is released meanwhile reads the document for nothing. */

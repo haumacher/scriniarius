@@ -30,6 +30,8 @@ import com.top_logic.util.error.TopLogicException;
 import de.haumacher.scriniarius.account.BankForm.Charge;
 import de.haumacher.scriniarius.account.BankForm.Settlement;
 import de.haumacher.scriniarius.bank.parser.DocumentChecks;
+import de.haumacher.scriniarius.bank.parser.DocumentChecks.PrintedAmount;
+import de.haumacher.scriniarius.bank.parser.DraftException;
 import de.haumacher.scriniarius.bank.parser.FormFiller;
 import de.haumacher.scriniarius.bank.parser.FormFiller.Filled;
 import de.haumacher.scriniarius.bank.parser.FormReading;
@@ -51,11 +53,19 @@ import de.haumacher.scriniarius.filing.TextFunctions;
  * until a person who may change the document has compared it, corrected what is wrong, and confirmed it. From then on it is the decision of this person: to read the same file
  * again changes nothing and costs nothing, and a parser that reads it later only takes its place if it reads the same, or if somebody decides that.
  * </p>
+ *
+ * <p>
+ * A confirmed form that is to be corrected, or filled in once more for another file, gets a second one beside it ({@link #NEW_FORM}). That one waits for a person, and what is
+ * booked from the first one stays until then. What is booked then follows the rules of {@link ParserReplacement}.
+ * </p>
  */
 final class FilledForms {
 
 	/** Of the form of a document: who has filled it in if it was no parser, a <code>scriniarius:FormOrigin</code>. */
 	static final String ORIGIN = "origin";
+
+	/** Of a document: the form that waits beside the confirmed one and is to take its place. */
+	static final String NEW_FORM = "newForm";
 
 	private static final String PROPOSED = "proposed";
 
@@ -103,6 +113,32 @@ final class FilledForms {
 		return part != null && part.tValueByName(ORIGIN) == origin(CONFIRMED);
 	}
 
+	/** The form that waits beside a confirmed one, <code>null</code> if there is none. */
+	static TLObject newForm(TLObject document) {
+		return (TLObject) document.tValueByName(NEW_FORM);
+	}
+
+	/** Removes the form that waits beside a confirmed one. What is booked stays. */
+	static void removeNew(TLObject document) {
+		TLObject form = newForm(document);
+		if (form != null) {
+			document.tUpdateByName(NEW_FORM, null);
+			form.tDelete();
+		}
+	}
+
+	/** The form of the document that waits for a person, <code>null</code> if none does. */
+	static TLObject waiting(TLObject document) {
+		TLObject form = newForm(document);
+		TLObject part = BankRecords.part(document);
+		return form != null ? form : isProposed(part) ? part : null;
+	}
+
+	/** All forms of the document. */
+	static List<TLObject> all(TLObject document) {
+		return Stream.of(BankRecords.part(document), newForm(document)).filter(Objects::nonNull).toList();
+	}
+
 	private static TLObject origin(String name) {
 		return (TLObject) TLModelUtil.resolveQualifiedName("scriniarius:FormOrigin#" + name);
 	}
@@ -141,13 +177,17 @@ final class FilledForms {
 			return busy;
 		}
 		TLObject part = BankRecords.part(document);
-		if (isFilledIn(part) && BankImport.isSameFile(document)) {
-			return isProposed(part) ? I18NConstants.REFUSED_PROPOSED : I18NConstants.REFUSED_CONFIRMED;
+		TLObject waiting = waiting(document);
+		if (waiting != null && BankImport.isSameFile(document, waiting)) {
+			return I18NConstants.REFUSED_PROPOSED;
+		}
+		if (isConfirmed(part) && BankImport.isSameFile(document)) {
+			return I18NConstants.REFUSED_CONFIRMED;
 		}
 		if (ParserRequests.isRead(document)) {
 			return I18NConstants.REFUSED_READ;
 		}
-		if (BankImport.isAnyBooked(document)) {
+		if (!isConfirmed(part) && BankImport.isAnyBooked(document)) {
 			return I18NConstants.REFUSED_BOOKED;
 		}
 		if (Parsers.draftOf(document) != null) {
@@ -157,7 +197,7 @@ final class FilledForms {
 			return I18NConstants.REFUSED_NO_MODEL_FOR_FORM;
 		}
 		if (String.valueOf(file.getContentType()).startsWith("image/") || ParserRequests.PDF.equals(file.getContentType()) && ParserRequests.hasNoText(document)) {
-			if (!(document.tValueByName("fullText") instanceof String text) || text.isBlank()) {
+			if (readText(document).isBlank()) {
 				return I18NConstants.REFUSED_NOT_COPIED;
 			}
 			if (!sees(file)) {
@@ -165,6 +205,13 @@ final class FilledForms {
 			}
 		}
 		return null;
+	}
+
+	/** What was read from the pages of the file the document has now, empty if only a former file was read. */
+	private static String readText(TLObject document) {
+		Object state = document.tValueByName("textState");
+		boolean isRead = state == null || state == TLModelUtil.resolveQualifiedName("scriniarius:TextState#known");
+		return isRead && document.tValueByName("fullText") instanceof String text ? text : "";
 	}
 
 	private static boolean sees(BinaryData file) {
@@ -188,7 +235,7 @@ final class FilledForms {
 
 	/** What the language model is asked for. It gets nothing but the file of the document. */
 	static FormFiller.Order order(TLObject document, BinaryData file) {
-		return new FormFiller.Order(file, kinds(document), file == null || !isScan(file) ? null : document.tValueByName("fullText") instanceof String text ? text : "");
+		return new FormFiller.Order(file, kinds(document), file == null || !isScan(file) ? null : readText(document));
 	}
 
 	/**
@@ -208,7 +255,7 @@ final class FilledForms {
 		BankImport.propose(document, form, remarks(order, filled));
 		if (result.closingBalance() != null) {
 			// Of an export, the form has the balance of its last complete day. Somebody compares it with the one that is printed.
-			TLObject part = BankRecords.part(document);
+			TLObject part = waiting(document);
 			BankRecords.update(part, "closingDay", Days.stored(result.closingBalance().snapshotDate()));
 			BankRecords.update(part, "closingBalance", Double.valueOf(result.closingBalance().totalValue().doubleValue()));
 		}
@@ -247,28 +294,75 @@ final class FilledForms {
 
 	/** What keeps the form from being booked as it is now, in the language of the user. <code>null</code> if nothing does. */
 	static String problems(TLObject document) {
-		TLObject part = BankRecords.part(document);
-		return !isProposed(part) ? null : BankImport.isSameFile(document) ? BankProblems.text(BankProblems.stored(completed(part).problems())) : Parsers.text(I18NConstants.ERROR_FORM_OTHER_FILE);
+		TLObject part = waiting(document);
+		return part == null ? null : BankProblems.text(BankProblems.stored(completed(part).problems()));
 	}
 
 	/** What the document itself does not confirm, in the language of the user. <code>null</code> if there is nothing. */
 	static String remarks(TLObject document) {
-		TLObject part = BankRecords.part(document);
-		return isProposed(part) ? BankProblems.text((String) part.tValueByName(BankImport.FAILED_CHECKS)) : null;
+		TLObject part = waiting(document);
+		if (part == null) {
+			return null;
+		}
+		List<ResKey> remarks = new ArrayList<>(BankProblems.restored((String) part.tValueByName(BankImport.FAILED_CHECKS)));
+		if (isOfFormerFile(document)) {
+			remarks.add(0, I18NConstants.FORM_OTHER_FILE);
+		}
+		return BankProblems.text(BankProblems.stored(remarks));
 	}
 
-	/** Books the form as it is now. A person has compared it with the document. */
+	/** Whether the document has got another file since the form that waits was filled in. */
+	static boolean isOfFormerFile(TLObject document) {
+		TLObject part = waiting(document);
+		return part != null && !BankImport.isSameFile(document, part);
+	}
+
+	/**
+	 * The amounts that are printed in the document and that neither are in the form that waits nor follow from it: one that was omitted, such as a tax, may leave the others
+	 * consistent. They prove nothing, and a person looks at them. Nothing of it is stored. A statement of an account has balances that prove its lines, so that nothing is said of it.
+	 */
+	static List<PrintedAmount> furtherAmounts(TLObject document) {
+		TLObject part = waiting(document);
+		BinaryData file = BankImport.file(document);
+		if (part == null || file == null || BankRecords.isOfAccount(part)) {
+			return List.of();
+		}
+		List<PrintedAmount> printed;
+		try {
+			printed = DocumentChecks.amounts(order(document, file).document());
+		} catch (DraftException ex) {
+			// Somebody has given the document a file nobody can open.
+			return List.of();
+		}
+		FormAmounts amounts = FormAmounts.of(BankForms.read(part));
+		return printed.stream().filter(amount -> !amounts.contains(amount.value())).toList();
+	}
+
+	/**
+	 * What the user is asked before the form that waits is confirmed: what is taken back, and what of a person goes with it.
+	 *
+	 * @return <code>null</code> if nothing is taken back.
+	 */
+	static String confirmQuestion(TLObject document) {
+		TLObject form = newForm(document);
+		if (form == null) {
+			return null;
+		}
+		Completed completed = completed(form);
+		boolean isSameFile = BankImport.isSameFileAsNew(document);
+		return !completed.problems().isEmpty() || BankImport.isSame(document, completed.form(), isSameFile) ? null
+			: ParserReplacement.question(document, completed.form(), isSameFile, I18NConstants.CONFIRM_AGAIN);
+	}
+
+	/** Books the form that waits as it is now. A person has compared it with the document. */
 	static void confirm(TLObject document) {
-		TLObject part = BankRecords.part(document);
-		if (!isProposed(part)) {
+		TLObject part = waiting(document);
+		if (part == null) {
 			throw new TopLogicException(I18NConstants.ERROR_NO_FORM_TO_CONFIRM);
 		}
 		ResKey busy = ParserRequests.busy(document);
 		if (busy == I18NConstants.REFUSED_QUEUED) {
 			throw new TopLogicException(busy);
-		}
-		if (!BankImport.isSameFile(document)) {
-			throw new TopLogicException(I18NConstants.ERROR_FORM_OTHER_FILE);
 		}
 		Completed completed = completed(part);
 		if (!completed.problems().isEmpty()) {
@@ -299,15 +393,69 @@ final class FilledForms {
 	static void restore(TLObject part, TLObject former) {
 		if (former.tValueByName(ORIGIN) instanceof TLClassifier origin) {
 			part.tUpdateByName(ORIGIN, origin(origin.getName()));
+			ParserReplacement.fileChanged(part, former.tValueByName(ParserReplacement.KEPT) instanceof TLClassifier kept && kept.getName().equals(ParserReplacement.CHANGED));
 		}
 	}
 
-	/** Removes a form that is not confirmed. The document is again one that no parser reads. */
+	/** Removes a form that is not confirmed. What is booked from a confirmed one stays. Without such a one, the document is again one that no parser reads. */
 	static void discard(TLObject document) {
-		if (!isProposed(BankRecords.part(document))) {
+		if (waiting(document) == null) {
 			throw new TopLogicException(I18NConstants.ERROR_NO_FORM_TO_CONFIRM);
 		}
+		if (newForm(document) != null) {
+			removeNew(document);
+			return;
+		}
 		BankImport.forget(document);
+		withoutForm(document);
+	}
+
+	/** Why the confirmed form of the document cannot be changed or taken back now, <code>null</code> if it can. */
+	static ResKey changeRefusal(TLObject document) {
+		return !isConfirmed(BankRecords.part(document)) ? I18NConstants.ERROR_NOT_CONFIRMED : ParserRequests.busy(document);
+	}
+
+	/** Makes the confirmed form editable again, with the values it has. What is booked stays until somebody confirms it again. */
+	static void correct(TLObject document) {
+		checkMayChange(document);
+		if (newForm(document) != null) {
+			throw new TopLogicException(I18NConstants.REFUSED_PROPOSED);
+		}
+		BankImport.correct(document);
+	}
+
+	/** Leaves the confirmed form as it is, though the document has another file now. */
+	static void leave(TLObject document) {
+		checkMayChange(document);
+		BankImport.keepFile(document);
+	}
+
+	/** What the user is asked before {@link #takeBack}: how many payments go, and what of a person. <code>null</code> if there is no confirmed form. */
+	static String takeBackQuestion(TLObject document) {
+		if (!isConfirmed(BankRecords.part(document))) {
+			return null;
+		}
+		List<TLObject> sources = BankRecords.sourcesOf(document);
+		ResKey text = I18NConstants.TAKE_BACK__PAYMENTS.fill(BankImport.going(sources).size());
+		return Stream.concat(Stream.of(Parsers.text(text)), ParserReplacement.losses(sources).stream()).collect(Collectors.joining("\n\n"));
+	}
+
+	/** Removes the confirmed form and takes back what is booked from it. The document is again one that no parser reads. */
+	static void takeBack(TLObject document) {
+		checkMayChange(document);
+		BankImport.withdraw(document);
+		withoutForm(document);
+	}
+
+	private static void checkMayChange(TLObject document) {
+		ResKey refusal = changeRefusal(document);
+		if (refusal != null) {
+			throw new TopLogicException(refusal);
+		}
+	}
+
+	/** The document has lost its form, and is what it was before. */
+	private static void withoutForm(TLObject document) {
 		if (document.tValueByName(PARSER_STATE) == null && ParserNeed.isNeeded(document)) {
 			document.tUpdateByName(PARSER_STATE, TLModelUtil.resolveQualifiedName("scriniarius:ParserState#missing"));
 		}

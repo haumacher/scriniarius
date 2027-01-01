@@ -11,6 +11,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.MonthDay;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -22,8 +23,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.IntConsumer;
+import java.util.function.IntFunction;
+import java.util.function.IntPredicate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import com.top_logic.basic.io.binary.BinaryData;
@@ -78,7 +82,16 @@ public final class FormFiller {
 	 *        file has a text of its own.
 	 */
 	public record Order(BinaryData file, List<DocumentKind> kinds, String readText) {
-		// Pure data.
+
+		/**
+		 * The text the values are searched in.
+		 *
+		 * @throws DraftException
+		 *         If the file cannot be opened.
+		 */
+		public DocumentText document() {
+			return readText != null ? DocumentText.ofText(readText.getBytes(StandardCharsets.UTF_8)) : ParserDrafter.open(file);
+		}
 	}
 
 	/**
@@ -124,6 +137,12 @@ public final class FormFiller {
 	/** The entries that are searched as a whole. Of other texts, each word is. */
 	private static final Set<String> IDENTIFIERS = Set.of("iban", "isin", "wkn", "portfolio", FormReader.ABOUT);
 
+	/** What is said of a text that belongs to another line of an account. */
+	private static final String ELSEWHERE = "' is not printed beside this row, but elsewhere in the document";
+
+	/** How many letters of a word are printed in a line at least if it goes on in the next one. */
+	private static final int MIN_PART = 2;
+
 	private static final Pattern NO_SIGN = Pattern.compile("[^\\p{L}\\p{N}]+");
 
 	private static final String INSTRUCTIONS = """
@@ -149,7 +168,7 @@ public final class FormFiller {
 		%s
 
 		Look into the document once more, and answer with the whole form again. Change only what is wrong. Never change a value only so that a \
-		check passes: what is not printed is null.""";
+		check passes: what is not printed is "".""";
 
 	private final Model _model;
 
@@ -169,12 +188,14 @@ public final class FormFiller {
 	/**
 	 * Has the form filled in. Needs an interaction context, see {@link DocumentParser}.
 	 *
+	 * @param calls
+	 *        How often the model was asked already for this document, before the work on it was cut off.
 	 * @param progress
 	 *        Is told which call begins, counted from 1.
 	 * @throws DraftException
 	 *         If there is no form: the document is something else, or the model does not find at least half of what has to be in it.
 	 */
-	public Filled fill(Order order, IntConsumer progress) {
+	public Filled fill(Order order, int calls, IntConsumer progress) {
 		if (order.kinds().isEmpty()) {
 			// Somebody has given the document another kind since.
 			throw new DraftException(Reason.OTHER_KIND);
@@ -183,8 +204,8 @@ public final class FormFiller {
 		if (isScan && order.readText().isBlank()) {
 			throw new DraftException(Reason.NO_TEXT);
 		}
-		DocumentText document = isScan ? DocumentText.ofText(order.readText().getBytes(StandardCharsets.UTF_8)) : ParserDrafter.open(order.file());
-		Printed printed = new Printed(document);
+		DocumentText document = order.document();
+		Printed printed = new Printed(document, !isScan);
 		String text = isScan ? null : ParserDrafter.text(document);
 		if (text != null && text.length() > MAX_TEXT) {
 			throw new DraftException(Reason.TOO_LONG);
@@ -194,9 +215,18 @@ public final class FormFiller {
 		messages.add(ParserDrafter.message("user", text == null ? order.file() : text));
 		Attempt best = null;
 		boolean isAnswered = false;
-		for (int call = 1; call <= MAX_CALLS; call++) {
+		for (int call = calls + 1; call <= MAX_CALLS; call++) {
 			progress.accept(call);
-			String answer = _model.answer(List.copyOf(messages), format(order.kinds()));
+			String answer;
+			try {
+				answer = _model.answer(List.copyOf(messages), format(order.kinds()));
+			} catch (DraftException ex) {
+				if (best != null && best.reading().fits()) {
+					// What is paid for already is of use, and says what is wrong with it.
+					break;
+				}
+				throw ex;
+			}
 			if (answer.isBlank()) {
 				continue;
 			}
@@ -322,7 +352,10 @@ public final class FormFiller {
 		return kinds.stream().map(Form::of).distinct().toList();
 	}
 
-	/** The structure of the answer: all entries of the forms the document may have. */
+	/**
+	 * The structure of the answer: all entries of the forms the document may have. Each has one type and has to be given, as <code>""</code> if it is not printed: providers allow
+	 * few entries that may have several types or be left out.
+	 */
 	static Map<String, Object> format(List<DocumentKind> kinds) {
 		Map<String, Object> properties = new LinkedHashMap<>();
 		properties.put(KIND, Map.of("type", "string", "enum", Stream.concat(kinds.stream().map(DocumentKind::scriptName), Stream.of(NONE)).toList()));
@@ -344,18 +377,18 @@ public final class FormFiller {
 				Map<String, Object> charge = new LinkedHashMap<>();
 				charge.put(KIND, Map.of("type", "string", "enum", FormReader.CHARGE_KINDS.stream().sorted().toList()));
 				charge.put("label", text());
-				charge.put("amount", Map.of("type", "string"));
+				charge.put("amount", text());
 				charge.put("received", Map.of("type", "boolean"));
 				yield Map.of("type", "array", "items", object(charge));
 			}
-			case "split" -> Map.of("type", List.of("boolean", "null"));
-			case FormReader.MOVEMENT -> Map.of("type", List.of("string", "null"), "enum", Arrays.asList("in", "out", null));
+			case "split" -> Map.of("type", "boolean");
+			case FormReader.MOVEMENT -> Map.of("type", "string", "enum", List.of("in", "out", ""));
 			default -> text();
 		};
 	}
 
 	private static Map<String, Object> text() {
-		return Map.of("type", List.of("string", "null"));
+		return Map.of("type", "string");
 	}
 
 	private static Map<String, Object> list(List<String> entries) {
@@ -368,31 +401,58 @@ public final class FormFiller {
 		return Map.of("type", "object", "properties", properties, "required", List.copyOf(properties.keySet()), "additionalProperties", Boolean.FALSE);
 	}
 
-	/** Everything a document prints, to find a value there. Where it stands, a person sees. */
-	private static final class Printed {
-
-		private final Set<BigDecimal> _numbers;
+	/** The days and months a text prints. */
+	private static final class PrintedDays {
 
 		private final Set<LocalDate> _days = new HashSet<>();
 
 		/** The days that are printed without a year. */
 		private final Set<MonthDay> _daysOfYear = new HashSet<>();
 
-		/** All letters and digits, one after the other: a text may go on in the next line, and a number may have blanks in it. */
-		private final String _signs;
+		private final Set<YearMonth> _months = new HashSet<>();
 
-		Printed(DocumentText document) {
-			_numbers = DocumentChecks.printed(document);
-			String text = WrittenParser.text(document);
-			_signs = signs(text);
+		PrintedDays(Stream<String> lines) {
 			LocalDate anyDay = LocalDate.of(2000, 1, 1);
-			Stream.concat(text.lines(), document.lines().lines().stream().map(line -> line.text())).forEach(line -> {
+			lines.forEach(line -> {
 				List<LocalDate> withYear = ValueParsers.daysIn(line, null);
 				_days.addAll(withYear);
 				if (ValueParsers.isWithoutYear(line) || withYear.size() < ValueParsers.daysIn(line, anyDay).size()) {
 					ValueParsers.daysIn(line, anyDay).stream().map(MonthDay::from).forEach(_daysOfYear::add);
 				}
+				_months.addAll(ValueParsers.monthsIn(line));
 			});
+		}
+
+		boolean contains(LocalDate day) {
+			return _days.contains(day) || _daysOfYear.contains(MonthDay.from(day));
+		}
+
+		/** Whether the day is the first or the last one of a month that is printed as a period. */
+		boolean contains(LocalDate day, boolean isFirst) {
+			return _months.contains(YearMonth.from(day)) && day.equals(isFirst ? day.withDayOfMonth(1) : YearMonth.from(day).atEndOfMonth());
+		}
+	}
+
+	/** Everything a document prints, to find a value there. Where it stands, a person sees, but for the values of a line: they have to be printed beside it. */
+	private static final class Printed {
+
+		private final Set<BigDecimal> _numbers;
+
+		private final PrintedDays _days;
+
+		/** All letters and digits, one after the other: a text may go on in the next line, and a number may have blanks in it. */
+		private final String _signs;
+
+		/** The lines of the document, empty if nobody knows where they are printed. */
+		private final List<String> _lines;
+
+		Printed(DocumentText document, boolean hasPlaces) {
+			_numbers = DocumentChecks.printed(document);
+			String text = WrittenParser.text(document);
+			_signs = signs(text);
+			List<String> lines = document.lines().lines().stream().map(line -> line.text()).toList();
+			_lines = hasPlaces ? lines : List.of();
+			_days = new PrintedDays(Stream.concat(text.lines(), lines.stream()));
 		}
 
 		private static String signs(String text) {
@@ -402,8 +462,112 @@ public final class FormFiller {
 		/** The reading, with an error in the place of each value that is not printed. */
 		FormReading checked(FormReading reading) {
 			Map<String, List<Map<String, Entry>>> lists = new LinkedHashMap<>();
-			reading.lists().forEach((list, rows) -> lists.put(list, rows.stream().map(this::checked).toList()));
+			reading.lists().forEach((list, rows) -> {
+				List<Map<String, Entry>> checked = rows.stream().map(this::checked).toList();
+				lists.put(list, list.equals(FormReader.LINES) ? besideTheirLines(checked) : checked);
+			});
 			return with(reading, checked(reading.entries()), lists);
+		}
+
+		/**
+		 * The rows of an account, with an error in the place of each text that is not printed beside its row: a model puts the number of a mandate on the next line, and by that the
+		 * payment would be assigned. The texts of a row are printed from the line with its day to the one with the day of the next row, or all of them above the amounts.
+		 * Nothing is said of a row whose day and amount are not found.
+		 */
+		private List<Map<String, Entry>> besideTheirLines(List<Map<String, Entry>> rows) {
+			int[] begins = new int[rows.size()];
+			int[] amounts = new int[rows.size()];
+			find(rows, begins, amounts);
+			List<Map<String, Entry>> below = beside(rows, n -> {
+				int next = IntStream.range(n + 1, rows.size()).map(other -> begins[other]).filter(begin -> begin >= 0).findFirst().orElse(_lines.size());
+				return begins[n] < 0 ? null : _lines.subList(begins[n], next);
+			});
+			if (elsewhere(below) == 0) {
+				return below;
+			}
+			List<Map<String, Entry>> above = beside(rows, n -> {
+				int former = IntStream.range(0, n).map(other -> amounts[n - 1 - other]).filter(amount -> amount >= 0).findFirst().orElse(-1);
+				return amounts[n] < 0 ? null : _lines.subList(former + 1, amounts[n] + 1);
+			});
+			// If all texts are on the line after theirs, the first one has none of its own.
+			Map<String, Entry> first = IntStream.range(0, rows.size()).filter(n -> amounts[n] >= 0).mapToObj(above::get).findFirst().orElse(Map.of());
+			boolean isAbove = elsewhere(List.of(first)) < first.values().stream().filter(entry -> entry.value() instanceof String).count();
+			return isAbove && elsewhere(above) < elsewhere(below) ? above : below;
+		}
+
+		private static long elsewhere(List<Map<String, Entry>> rows) {
+			return rows.stream().flatMap(row -> row.values().stream()).filter(entry -> entry.problem() != null && entry.problem().endsWith(ELSEWHERE)).count();
+		}
+
+		/** Finds the line with the day and the one with the amount of each row, one row after the other. Both are -1 if they are not found. */
+		private void find(List<Map<String, Entry>> rows, int[] begins, int[] amounts) {
+			Arrays.fill(begins, -1);
+			Arrays.fill(amounts, -1);
+			List<Set<BigDecimal>> numbers = _lines.stream().map(line -> ValueParsers.printed(line).stream().map(number -> key(number.value())).collect(Collectors.toSet())).toList();
+			List<PrintedDays> days = _lines.stream().map(line -> new PrintedDays(Stream.of(line))).toList();
+			int former = -1;
+			LocalDate formerDay = null;
+			for (int n = 0; n < rows.size(); n++) {
+				if (!(value(rows.get(n), FormReader.DAY) instanceof LocalDate day) || !(value(rows.get(n), "amount") instanceof BigDecimal amount)) {
+					continue;
+				}
+				// The purpose of the line before may name both, too, so a line that begins with the day comes first. The day may be printed once for several rows.
+				int[] found = find(former, line -> days.get(line).contains(day) && ValueParsers.beginsWithDay(_lines.get(line)), line -> numbers.get(line).contains(key(amount)));
+				if (found == null) {
+					found = find(former, line -> days.get(line).contains(day), line -> numbers.get(line).contains(key(amount)));
+				}
+				if (found == null && day.equals(formerDay)) {
+					found = find(former, line -> numbers.get(line).contains(key(amount)), line -> numbers.get(line).contains(key(amount)));
+				}
+				if (found != null) {
+					begins[n] = found[0];
+					amounts[n] = found[1];
+					former = found[1];
+					formerDay = day;
+				}
+			}
+		}
+
+		/** The first line behind the former one that is a beginning, and the first one from there that is an end, <code>null</code> if there are none. */
+		private int[] find(int former, IntPredicate isBegin, IntPredicate isEnd) {
+			int begin = IntStream.range(former + 1, _lines.size()).filter(isBegin).findFirst().orElse(_lines.size());
+			int end = IntStream.range(begin, _lines.size()).filter(isEnd).findFirst().orElse(-1);
+			return end < 0 ? null : new int[] { begin, end };
+		}
+
+		private static BigDecimal key(BigDecimal number) {
+			return number.abs().stripTrailingZeros();
+		}
+
+		private static Object value(Map<String, Entry> row, String name) {
+			Entry entry = row.get(name);
+			return entry == null ? null : entry.value();
+		}
+
+		/** The rows, with an error in the place of each text that is not printed in the lines of its row. */
+		private static List<Map<String, Entry>> beside(List<Map<String, Entry>> rows, IntFunction<List<String>> linesOf) {
+			List<Map<String, Entry>> result = new ArrayList<>();
+			for (int n = 0; n < rows.size(); n++) {
+				List<String> lines = linesOf.apply(n);
+				String signs = lines == null ? null : signs(String.join(" ", lines));
+				Map<String, Entry> row = new LinkedHashMap<>();
+				rows.get(n).forEach((name, entry) -> {
+					String missing = signs == null || !(entry.value() instanceof String text) ? null : parts(name, text).stream().filter(part -> !isIn(signs, signs(part))).findFirst().orElse(null);
+					row.put(name, missing == null ? entry : new Entry(null, "'" + missing + ELSEWHERE, false));
+				});
+				result.add(row);
+			}
+			return result;
+		}
+
+		/** Whether the lines have the word. It may go on in the next one, with a text of another column between. */
+		private static boolean isIn(String signs, String word) {
+			return signs.contains(word) || IntStream.rangeClosed(MIN_PART, word.length() - MIN_PART).anyMatch(n -> signs.contains(word.substring(0, n)) && signs.contains(word.substring(n)));
+		}
+
+		/** What is searched of a text. */
+		private static List<String> parts(String name, String text) {
+			return IDENTIFIERS.contains(name) ? List.of(text) : List.of(text.split("\\s+"));
 		}
 
 		private Map<String, Entry> checked(Map<String, Entry> entries) {
@@ -420,13 +584,10 @@ public final class FormFiller {
 		private String missing(String name, Object value) {
 			return switch (value) {
 				case BigDecimal number -> isPrinted(number) ? null : number.toPlainString();
-				case LocalDate day -> isPrinted(day) ? null : day.toString();
-				case LocalDateTime time -> isPrinted(time.toLocalDate()) && (time.toLocalTime().equals(LocalTime.MIDNIGHT) || _signs.contains(signs(time.toLocalTime().toString()))) ? null
+				case LocalDate day -> _days.contains(day) || Set.of("from", FormReader.TO).contains(name) && _days.contains(day, name.equals("from")) ? null : day.toString();
+				case LocalDateTime time -> _days.contains(time.toLocalDate()) && (time.toLocalTime().equals(LocalTime.MIDNIGHT) || _signs.contains(signs(time.toLocalTime().toString()))) ? null
 					: time.toString();
-				case String text -> {
-					List<String> parts = IDENTIFIERS.contains(name) ? List.of(text) : List.of(text.split("\\s+"));
-					yield parts.stream().filter(part -> !_signs.contains(signs(part))).findFirst().orElse(null);
-				}
+				case String text -> parts(name, text).stream().filter(part -> !_signs.contains(signs(part))).findFirst().orElse(null);
 				case Collection<?> charges -> charges.stream().map(charge -> ofCharge((Map<?, ?>) charge)).filter(part -> part != null).findFirst().orElse(null);
 				default -> null;
 			};
@@ -440,10 +601,6 @@ public final class FormFiller {
 
 		private boolean isPrinted(BigDecimal number) {
 			return number.signum() == 0 || _numbers.contains(number.abs().stripTrailingZeros());
-		}
-
-		private boolean isPrinted(LocalDate day) {
-			return _days.contains(day) || _daysOfYear.contains(MonthDay.from(day));
 		}
 	}
 

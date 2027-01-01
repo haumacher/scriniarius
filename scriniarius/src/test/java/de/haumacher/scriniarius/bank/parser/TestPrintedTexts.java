@@ -120,6 +120,9 @@ public class TestPrintedTexts extends BasicTestCase {
 
 	/** Another security, amount and day say nothing about what a document is. */
 	public void testSameTexts() {
+		for (String[] months : new String[][] { { "März 2031", "Juli 2032" }, { "Mrz. 2031", "Jul. 2032" }, { "3/2031", "07/2032" } }) {
+			assertEquals("", asked(DocumentKind.PURCHASE, trade("Abrechnung Kauf", "Zeitraum|" + months[0]), other("Abrechnung Kauf", "Zeitraum|" + months[1])));
+		}
 		String[] more = { "Seite|1 / 2", "Auftrag 77120 vom 03.05.2031, 09:14 Uhr", "Den Betrag buchen wir am 09.05.2031 ab." };
 		String[] others = { "Seite|1 / 3", "Auftrag 9 vom 1. Juni 2032, 17:02 Uhr", "Den Betrag buchen wir am 11.06.2032 ab." };
 		assertEquals("", asked(DocumentKind.PURCHASE, trade("Abrechnung Kauf", more), other("Abrechnung Kauf", others)));

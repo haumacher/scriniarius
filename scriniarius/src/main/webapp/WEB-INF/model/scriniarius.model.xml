@@ -478,6 +478,8 @@
 				<classifier name="failed"/>
 				<!-- It does not stay: a parser has read it that does not take the place of the former one. -->
 				<classifier name="elsewhere"/>
+				<!-- It is booked by a form a person has confirmed without a parser, and has another file now: it is an open item. -->
+				<classifier name="changed"/>
 			</enum>
 
 			<!-- Who has filled in the form of a document of a bank if it was no parser. -->
@@ -1236,6 +1238,20 @@
 					</property>
 					<!-- What it states, if it is a document of a bank. Whoever takes it away takes the bookings along. -->
 					<reference name="bankDocument"
+						composite="true"
+						type="BankDocument"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+					<!--
+						A form that is to take the place of the one above, which a person has confirmed: a copy to be corrected, or what a
+						language model has filled in from another file. Nothing is booked from it until a person confirms it, too. See
+						de.haumacher.scriniarius.account.FilledForms.
+					-->
+					<reference name="newForm"
 						composite="true"
 						type="BankDocument"
 					>

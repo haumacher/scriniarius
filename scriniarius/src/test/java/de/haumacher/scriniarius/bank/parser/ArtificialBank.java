@@ -348,9 +348,9 @@ public final class ArtificialBank {
 			String[] parts = charge.split("\\|");
 			charges.add(entries("kind", "fee", "label", parts[0], "amount", parts[1]).replace("}", ",\"received\":false}"));
 		}
-		String settlement = entries("portfolio", PORTFOLIO, "isin", ISIN, "wkn", null, "security", "Artificial Fund", "day", "05." + month + ".2031", "quantity", quantity + " Stück",
+		String settlement = entries("portfolio", PORTFOLIO, "isin", ISIN, "wkn", "", "security", "Artificial Fund", "day", "05." + month + ".2031", "quantity", quantity + " Stück",
 			"price", "EUR " + price, "gross", more[0].split("\\|")[1], "net", more[more.length - 1].split("\\|")[1], "paymentDay", "07." + month + ".2031", "iban", IBAN,
-			"label", "Kaufabrechnung Fondsanteile", "movement", null);
+			"label", "Kaufabrechnung Fondsanteile", "movement", "");
 		return "{\"kind\":\"Purchase\",\"bank\":\"Nordlicht Testbank\",\"settlements\":[" + settlement.substring(0, settlement.length() - 1) + ",\"charges\":["
 			+ String.join(",", charges) + "]}]}";
 	}
@@ -359,7 +359,7 @@ public final class ArtificialBank {
 	private static String entries(String... namesAndTexts) {
 		List<String> entries = new ArrayList<>();
 		for (int n = 0; n < namesAndTexts.length; n += 2) {
-			entries.add("\"" + namesAndTexts[n] + "\":" + (namesAndTexts[n + 1] == null ? "null" : "\"" + namesAndTexts[n + 1] + "\""));
+			entries.add("\"" + namesAndTexts[n] + "\":\"" + namesAndTexts[n + 1] + "\"");
 		}
 		return "{" + String.join(",", entries) + "}";
 	}

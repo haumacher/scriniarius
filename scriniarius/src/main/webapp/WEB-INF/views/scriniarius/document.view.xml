@@ -493,6 +493,61 @@
 						</generic-command>
 						<generic-command
 							clique="more"
+							image="css:bi bi-pencil-square"
+							inputs="document, progress"
+							observed-types="scriniarius:Document, scriniarius:BankDocument, scriniarius:ParserRequest"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Correct the form</en>
+								<de>Formular korrigieren</de>
+							</label>
+							<tooltip>
+								<en>Makes the form you can confirm under "Open items" again, with the values it has. What is booked stays until then, and it costs nothing</en>
+								<de>Legt das Formular mit den Angaben, die es hat, noch einmal unter „Offene Punkte“ zum Bestätigen vor. Was gebucht ist, bleibt bis dahin, und es kostet nichts</de>
+							</tooltip>
+							<executability>
+								<visible-if expr="$document != null and $document.get(`scriniarius:Document#bankDocument`).get(`scriniarius:BankDocument#origin`) == `scriniarius:FormOrigin#confirmed` and $document.get(`scriniarius:Document#newForm`) == null"/>
+								<disabled-if expr="if(canWrite($document), scriniariusConfirmedFormRefusal($document), #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de))"/>
+							</executability>
+							<with-transaction>
+								<commitMessage>
+									<en>Began to correct the form of a document.</en>
+									<de>Korrektur des Formulars eines Dokuments begonnen.</de>
+								</commitMessage>
+								<execute-script function="scriniariusCorrectForm($document)"/>
+							</with-transaction>
+						</generic-command>
+						<generic-command
+							clique="more"
+							image="css:bi bi-arrow-counterclockwise"
+							inputs="document, progress"
+							observed-types="scriniarius:Document, scriniarius:BankDocument, scriniarius:ParserRequest"
+							placement="TOOLBAR"
+						>
+							<label>
+								<en>Take back the form</en>
+								<de>Formular zurücknehmen</de>
+							</label>
+							<tooltip>
+								<en>Removes the confirmed form and what only this document has brought. Before, you see how many payments go and what somebody has added to them</en>
+								<de>Entfernt das bestätigte Formular und was nur dieses Dokument gebracht hat. Vorher sehen Sie, wie viele Zahlungen verschwinden und was jemand dazu ergänzt hat</de>
+							</tooltip>
+							<executability>
+								<visible-if expr="$document != null and $document.get(`scriniarius:Document#bankDocument`).get(`scriniarius:BankDocument#origin`) == `scriniarius:FormOrigin#confirmed`"/>
+								<disabled-if expr="if(canWrite($document), scriniariusConfirmedFormRefusal($document), #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de))"/>
+							</executability>
+							<confirm expr="scriniariusTakeBackQuestion($document)"/>
+							<with-transaction>
+								<commitMessage>
+									<en>Took back the form of a document.</en>
+									<de>Formular eines Dokuments zurückgenommen.</de>
+								</commitMessage>
+								<execute-script function="scriniariusTakeBackForm($document)"/>
+							</with-transaction>
+						</generic-command>
+						<generic-command
+							clique="more"
 							image="css:bi bi-files"
 							inputs="document, editing"
 							placement="TOOLBAR"

@@ -304,6 +304,12 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey OPEN_FILLED_FORM;
 
 	/**
+	 * @en File replaced
+	 * @de Datei ersetzt
+	 */
+	public static ResKey OPEN_CHANGED_FILE;
+
+	/**
 	 * @en No parser
 	 * @de Kein Parser
 	 */
@@ -784,8 +790,8 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey REFUSED_PROPOSED;
 
 	/**
-	 * @en Somebody has confirmed the form of this document already.
-	 * @de Das Formular dieses Dokuments hat bereits jemand bestätigt.
+	 * @en Somebody has confirmed the form of this document already. "Correct the form" makes it editable again.
+	 * @de Das Formular dieses Dokuments hat bereits jemand bestätigt. Mit „Formular korrigieren“ lässt es sich wieder bearbeiten.
 	 */
 	public static ResKey REFUSED_CONFIRMED;
 
@@ -802,8 +808,8 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey REFUSED_NO_MODEL_FOR_FORM;
 
 	/**
-	 * @en The document is a scan, and no text was read from it so far. Have it read again first.
-	 * @de Das Dokument ist ein Scan, und daraus wurde bisher kein Text gelesen. Lassen Sie es zuerst erneut lesen.
+	 * @en The document is a scan, and no text was read from its file so far. Have it read again first.
+	 * @de Das Dokument ist ein Scan, und aus seiner Datei wurde bisher kein Text gelesen. Lassen Sie es zuerst erneut lesen.
 	 */
 	public static ResKey REFUSED_NOT_COPIED;
 
@@ -856,10 +862,16 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey NO_FORM_ERROR;
 
 	/**
-	 * @en Filling in the form was cut off twice, e.g. by a restart of the application. It is not begun again by itself.
-	 * @de Das Ausfüllen des Formulars wurde zweimal unterbrochen, z. B. durch einen Neustart der Anwendung. Es beginnt nicht von selbst noch einmal.
+	 * @en Filling in the form was cut off, e.g. by a restart of the application. The language model was asked twice already, so it does not begin again by itself.
+	 * @de Das Ausfüllen des Formulars wurde unterbrochen, z. B. durch einen Neustart der Anwendung. Das Sprachmodell wurde bereits zweimal gefragt, deshalb beginnt es nicht von selbst noch einmal.
 	 */
 	public static ResKey NO_FORM_CUT_OFF;
+
+	/**
+	 * @en The document has got another file meanwhile, so its form was not filled in. Ask for it again if you still need it.
+	 * @de Das Dokument hat inzwischen eine andere Datei, deshalb wurde das Formular nicht ausgefüllt. Fordern Sie es erneut an, wenn Sie es noch brauchen.
+	 */
+	public static ResKey NO_FORM_FILE_CHANGED;
 
 	/**
 	 * @en The file is a scan without a text of its own. The values were only compared with what a language model has read from its pages before. It may have misread the same value
@@ -870,8 +882,8 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey FORM_OF_SCAN;
 
 	/**
-	 * @en Left out, since what the language model has given is not printed in the document or is no such value: {0}.
-	 * @de Weggelassen, da das vom Sprachmodell Genannte nicht im Dokument steht oder kein solcher Wert ist: {0}.
+	 * @en Left out, since what the language model has given is not printed in the document, stands at another line, or is no such value: {0}.
+	 * @de Weggelassen, da das vom Sprachmodell Genannte nicht im Dokument steht, bei einer anderen Zeile steht oder kein solcher Wert ist: {0}.
 	 */
 	public static ResKey1 FORM_NOT_PRINTED__FIELDS;
 
@@ -888,10 +900,28 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey ERROR_NO_FORM_TO_CONFIRM;
 
 	/**
-	 * @en The document has another file than the one the form was filled in from. Discard the form.
-	 * @de Das Dokument hat eine andere Datei als die, aus der das Formular ausgefüllt wurde. Verwerfen Sie das Formular.
+	 * @en The document has got another file since the form was filled in. Compare the form with the file as it is now, or have it filled in again.
+	 * @de Das Dokument hat eine andere Datei bekommen, seit das Formular ausgefüllt wurde. Vergleichen Sie das Formular mit der jetzigen Datei, oder lassen Sie es neu ausfüllen.
 	 */
-	public static ResKey ERROR_FORM_OTHER_FILE;
+	public static ResKey FORM_OTHER_FILE;
+
+	/**
+	 * @en Nobody has confirmed a form of this document that a language model has filled in.
+	 * @de Zu diesem Dokument hat niemand ein Formular bestätigt, das ein Sprachmodell ausgefüllt hat.
+	 */
+	public static ResKey ERROR_NOT_CONFIRMED;
+
+	/**
+	 * @en The document is booked as the form says now. What only this document has brought and is something else now is taken back.
+	 * @de Das Dokument wird gebucht, wie es das Formular jetzt angibt. Was nur dieses Dokument gebracht hat und jetzt anders ist, wird zurückgenommen.
+	 */
+	public static ResKey CONFIRM_AGAIN;
+
+	/**
+	 * @en Take back the form? It is removed, and with it what only this document has brought. Payments that go: {0}.
+	 * @de Das Formular zurücknehmen? Es wird entfernt, und mit ihm, was nur dieses Dokument gebracht hat. Zahlungen, die verschwinden: {0}.
+	 */
+	public static ResKey1 TAKE_BACK__PAYMENTS;
 
 	/**
 	 * @en Automatically assigned: {0}, because of {1}

@@ -3,7 +3,7 @@
 <!--
 	The form a language model has filled in for the document in the "document" channel, beside the document itself. Somebody
 	compares the two, corrects what is wrong and confirms it: nothing is booked before (scriniariusConfirmForm). Or the form is
-	discarded. What is confirmed is the stored form, so the commands wait until an open edit is saved.
+	discarded. If it is to take the place of one that is confirmed already, what is booked stays until then. What is confirmed is the stored form, so the commands wait until an open edit is saved.
 -->
 <view>
 	<channels>
@@ -49,19 +49,48 @@
 					<de>Bestätigen</de>
 				</label>
 				<tooltip>
-					<en>Says that the values below are those of the document. It is booked, and reading the same file again does not change the form</en>
-					<de>Sagt, dass die Angaben unten mit dem Dokument übereinstimmen. Es wird gebucht, und dieselbe Datei erneut zu lesen ändert das Formular nicht</de>
+					<en>Says that the values below are those of the document. It is booked, and reading it again does not change the form</en>
+					<de>Sagt, dass die Angaben unten mit dem Dokument übereinstimmen. Es wird gebucht, und es erneut zu lesen ändert das Formular nicht</de>
 				</tooltip>
 				<executability>
 					<visible-if expr="$waits != null"/>
 					<disabled-if expr="if(!canWrite($document), #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de), if($isEdited, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), if($waits['problems'] != null, #('The form is not complete yet, or its values contradict each other.'@en, 'Das Formular ist noch nicht vollständig, oder seine Werte widersprechen einander.'@de), null)))"/>
 				</executability>
+				<!-- Asks nothing if nothing that is booked goes. -->
+				<confirm expr="scriniariusConfirmQuestion($document)"/>
 				<with-transaction>
 					<commitMessage>
 						<en>Confirmed the form of a document.</en>
 						<de>Formular eines Dokuments bestätigt.</de>
 					</commitMessage>
 					<execute-script function="scriniariusConfirmForm($document)"/>
+				</with-transaction>
+			</generic-command>
+			<generic-command
+				image="css:bi bi-ui-checks"
+				inputs="document, waits, isEdited"
+				observed-types="scriniarius:Document, scriniarius:BankDocument, scriniarius:ParserRequest, scriniarius:Parser"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Have it filled in again</en>
+					<de>Neu ausfüllen lassen</de>
+				</label>
+				<tooltip>
+					<en>The language model fills in the form from the file the document has now. It takes the place of this one</en>
+					<de>Das Sprachmodell füllt das Formular aus der Datei aus, die das Dokument jetzt hat. Es tritt an die Stelle von diesem</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$waits != null and $waits['fileChanged']"/>
+					<disabled-if expr="if(!canWrite($document), #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de), if($isEdited, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), scriniariusFormRefusal($document)))"/>
+				</executability>
+				<confirm expr="#('Have the form of this document filled in again? The language model reads it once or twice, which costs something.'@en, 'Das Formular dieses Dokuments neu ausfüllen lassen? Das Sprachmodell liest es ein- oder zweimal, das kostet etwas.'@de)"/>
+				<with-transaction>
+					<commitMessage>
+						<en>Asked for the form of a document to be filled in.</en>
+						<de>Ausfüllen des Formulars eines Dokuments angefordert.</de>
+					</commitMessage>
+					<execute-script function="scriniariusFillForm($document)"/>
 				</with-transaction>
 			</generic-command>
 			<generic-command
@@ -74,14 +103,14 @@
 					<de>Verwerfen</de>
 				</label>
 				<tooltip>
-					<en>Removes the form. The document is again one that no parser can read</en>
-					<de>Entfernt das Formular. Das Dokument ist wieder eines, das kein Parser lesen kann</de>
+					<en>Removes this form. The document is as it was before</en>
+					<de>Entfernt dieses Formular. Das Dokument ist wie vorher</de>
 				</tooltip>
 				<executability>
 					<visible-if expr="$waits != null"/>
 					<disabled-if expr="if(!canWrite($document), #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de), if($isEdited, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null))"/>
 				</executability>
-				<confirm expr="#('Remove the form? Having it filled in once more costs as much again.'@en, 'Das Formular entfernen? Es noch einmal ausfüllen zu lassen kostet erneut.'@de)"/>
+				<confirm expr="if($waits['booked'], #('Remove this form? What is booked stays.'@en, 'Dieses Formular entfernen? Was gebucht ist, bleibt.'@de), #('Remove the form? Having it filled in once more costs as much again.'@en, 'Das Formular entfernen? Es noch einmal ausfüllen zu lassen kostet erneut.'@de))"/>
 				<with-transaction>
 					<commitMessage>
 						<en>Discarded the form of a document.</en>

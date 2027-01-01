@@ -78,7 +78,7 @@ signs or hashes. All of that is made by `FormReader`, which turns the form into 
 There are three forms, for a settlement, a statement of an account and holdings; `FORMS.md` explains their entries. Which kind
 of document it is, and so which form, is not said by the script but stored beside it (`WrittenParser.kind()`). A parser without a
 kind is one of a former version and returns a whole result as this file describes it. It goes on working. The same forms are filled in by the language model itself, without
-a script, for a single document somebody asks for (`FormFiller`): it gives the printed values instead of expressions.
+a script, for a single document somebody asks for (`FormFiller`): it gives the printed values instead of expressions, as plain texts that are empty for what is not printed.
 
 **Each entry is an expression of its own** (`FormScript`), one line for each:
 
@@ -92,7 +92,7 @@ lines.amount: $row["Betrag"]
 - An entry is compiled and evaluated by itself, one of a list for each row by itself. One that fails leaves the others alone:
   `FormReading` has a value or a reason for each. The same happens when a parser is written, tried and used.
 - An expression gives a text as it is printed. `FormScript` reads it as what the entry is: an amount with its sign or `S` and `H`, a
-  day, also with a month as a word, an IBAN, ISIN or WKN within a text. A minus beside a charge has no effect, its kind says `received`. The year of a line without one follows from the end of
+  day, also with a month as a word (`from` and `to` of a statement take a month as well: its first and its last day), an IBAN, ISIN or WKN within a text. A minus beside a charge has no effect, its kind says `received`. The year of a line without one follows from the end of
   the statement. A charge that is printed in another currency only is converted by the entry `exchangeRate`, and takes the cent the bank has
   rounded otherwise; without a rate of this currency, it is an error. So is any other entry in EUR with another currency beside it, and an amount
   or a balance of an account with more than two decimals: something else was read with it.

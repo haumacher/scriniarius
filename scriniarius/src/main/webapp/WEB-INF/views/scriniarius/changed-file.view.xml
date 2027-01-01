@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The document in the "document" channel that is booked by a form a person has confirmed without a parser, and that has another file now (FilledForms): what is booked, the
+	document itself, and the three answers.
+-->
+<view>
+	<channels>
+		<channel name="document"/>
+	</channels>
+	<panel
+		fill="true"
+		maximizable="true"
+		minimizable="true"
+	>
+		<title>
+			<en>File replaced</en>
+			<de>Datei ersetzt</de>
+		</title>
+		<commands>
+			<generic-command
+				image="css:bi bi-x-lg"
+				inputs="document"
+				observed-types="scriniarius:Document, scriniarius:BankDocument, scriniarius:ParserRequest"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Leave as it is</en>
+					<de>So lassen</de>
+				</label>
+				<tooltip>
+					<en>The confirmed form holds for the new file, too. What is booked stays, and this is no open item any more</en>
+					<de>Das bestätigte Formular gilt auch für die neue Datei. Was gebucht ist, bleibt, und dies ist kein offener Punkt mehr</de>
+				</tooltip>
+				<executability>
+					<null-input-disabled/>
+					<disabled-if expr="if(canWrite($document), scriniariusConfirmedFormRefusal($document), #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de))"/>
+				</executability>
+				<with-transaction>
+					<commitMessage>
+						<en>Left a document as it is booked.</en>
+						<de>Dokument gelassen, wie es gebucht ist.</de>
+					</commitMessage>
+					<execute-script function="scriniariusLeaveForm($document)"/>
+				</with-transaction>
+			</generic-command>
+			<generic-command
+				image="css:bi bi-ui-checks"
+				inputs="document"
+				observed-types="scriniarius:Document, scriniarius:BankDocument, scriniarius:ParserRequest, scriniarius:Parser"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Have it filled in again</en>
+					<de>Neu ausfüllen lassen</de>
+				</label>
+				<tooltip>
+					<en>The language model fills in the form from the file the document has now. What is booked stays until you confirm the new one</en>
+					<de>Das Sprachmodell füllt das Formular aus der Datei aus, die das Dokument jetzt hat. Was gebucht ist, bleibt, bis Sie das neue bestätigen</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$document != null"/>
+					<disabled-if expr="if(canWrite($document), scriniariusFormRefusal($document), #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de))"/>
+				</executability>
+				<confirm expr="#('Have the form of this document filled in again? The language model reads it once or twice, which costs something.'@en, 'Das Formular dieses Dokuments neu ausfüllen lassen? Das Sprachmodell liest es ein- oder zweimal, das kostet etwas.'@de)"/>
+				<with-transaction>
+					<commitMessage>
+						<en>Asked for the form of a document to be filled in.</en>
+						<de>Ausfüllen des Formulars eines Dokuments angefordert.</de>
+					</commitMessage>
+					<execute-script function="scriniariusFillForm($document)"/>
+				</with-transaction>
+			</generic-command>
+			<generic-command
+				image="css:bi bi-arrow-counterclockwise"
+				inputs="document"
+				observed-types="scriniarius:Document, scriniarius:BankDocument, scriniarius:ParserRequest"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Take back</en>
+					<de>Zurücknehmen</de>
+				</label>
+				<tooltip>
+					<en>Removes the confirmed form and what only this document has brought. Before, you see how many payments go and what somebody has added to them</en>
+					<de>Entfernt das bestätigte Formular und was nur dieses Dokument gebracht hat. Vorher sehen Sie, wie viele Zahlungen verschwinden und was jemand dazu ergänzt hat</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$document != null"/>
+					<disabled-if expr="if(canWrite($document), scriniariusConfirmedFormRefusal($document), #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de))"/>
+				</executability>
+				<confirm expr="scriniariusTakeBackQuestion($document)"/>
+				<with-transaction>
+					<commitMessage>
+						<en>Took back the form of a document.</en>
+						<de>Formular eines Dokuments zurückgenommen.</de>
+					</commitMessage>
+					<execute-script function="scriniariusTakeBackForm($document)"/>
+				</with-transaction>
+			</generic-command>
+		</commands>
+		<alert
+			inputs="document"
+			severity="info"
+		>
+			<title>
+				<en>This document has another file now than the one its form was confirmed for.</en>
+				<de>Dieses Dokument hat jetzt eine andere Datei als die, zu der sein Formular bestätigt wurde.</de>
+			</title>
+			<message>
+				<en>Compare what is booked with the document. If it still holds, leave it as it is. Nothing changes until you decide.</en>
+				<de>Vergleichen Sie, was gebucht ist, mit dem Dokument. Gilt es noch, lassen Sie es so. Es ändert sich nichts, bis Sie entscheiden.</de>
+			</message>
+		</alert>
+		<view-ref view="scriniarius/parser-progress.view.xml">
+			<bind
+				channel="document"
+				to="document"
+			/>
+		</view-ref>
+		<form
+			input="document"
+			mode-switch="false"
+			with-inset="true"
+		>
+			<value-input
+				readonly="true"
+				type="scriniarius:Document"
+				value="document"
+			>
+				<label>
+					<en>Document</en>
+					<de>Dokument</de>
+				</label>
+			</value-input>
+			<field attribute="documentDate"/>
+			<view-ref view="scriniarius/bank-document.view.xml">
+				<bind
+					channel="document"
+					to="document"
+				/>
+			</view-ref>
+		</form>
+	</panel>
+</view>

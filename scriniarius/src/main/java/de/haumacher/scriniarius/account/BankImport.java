@@ -45,6 +45,7 @@ import de.haumacher.scriniarius.account.BookingTexts.Agreement;
 import de.haumacher.scriniarius.bank.parser.result.AccountRef;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 import de.haumacher.scriniarius.filing.FileFunctions;
+import de.haumacher.scriniarius.pages.PageContents;
 
 /**
  * Books what a document of a bank states on its account.
@@ -194,7 +195,7 @@ public final class BankImport {
 	static TLObject book(TLObject document, ParseResult result) {
 		note(document);
 		TLObject part = BankRecords.part(document);
-		if (FilledForms.isFilledIn(part) && isSameFile(document) && !ParserReplacement.isReadable(result)) {
+		if (FilledForms.isFilledIn(part) && !ParserReplacement.isReadable(result)) {
 			// A parser that does not manage it is none that reads the document.
 			unread(document);
 			return BankRecords.part(document);
@@ -205,7 +206,7 @@ public final class BankImport {
 		boolean isDecided = ParserReplacement.isDecided(document, result);
 		if (!isDecided) {
 			boolean uncommitted = hasUncommitted();
-			if (fill(document, result, Set.of())) {
+			if (fill(document, result)) {
 				book(document, Map.of(), uncommitted, Set.of());
 			}
 		}
@@ -254,7 +255,11 @@ public final class BankImport {
 
 	/** Whether the document still has the file what is booked was read from. In another file, a line or settlement of another day is another one. */
 	static boolean isSameFile(TLObject document) {
-		TLObject part = BankRecords.part(document);
+		return isSameFile(document, BankRecords.part(document));
+	}
+
+	/** Whether the document still has the file this form of it was read from. */
+	static boolean isSameFile(TLObject document, TLObject part) {
 		Object read = part.tValueByName(READ_FILE);
 		if (read != null) {
 			return read.equals(hash(document));
@@ -272,10 +277,61 @@ public final class BankImport {
 
 	/** The document gets a file with the same content, such as one with turned pages. To be called before. */
 	static void contentKept(TLObject document, BinaryData file) {
-		TLObject part = BankRecords.part(document);
-		if (part != null && (isBooked(part) || FilledForms.isFilledIn(part)) && document.tValueByName("original") == null && isSameFile(document)) {
-			BankRecords.update(part, READ_FILE, hash(file));
+		if (document.tValueByName("original") != null) {
+			return;
 		}
+		for (TLObject part : FilledForms.all(document)) {
+			if ((isBooked(part) || FilledForms.isFilledIn(part)) && isSameFile(document, part)) {
+				BankRecords.update(part, READ_FILE, hash(file));
+			}
+		}
+	}
+
+	/**
+	 * The document has got another file. If both show the same pages, whichever way they are turned, a form that no parser has filled in says what this one says, too.
+	 *
+	 * @param before
+	 *        The former file.
+	 */
+	static void fileReplaced(TLObject document, BinaryData before) {
+		BinaryData file = file(document);
+		if (before == null || file == null || document.tValueByName("original") != null) {
+			return;
+		}
+		String former = hash(before);
+		String now = hash(file);
+		List<TLObject> parts = FilledForms.all(document).stream().filter(FilledForms::isFilledIn).filter(part -> former.equals(part.tValueByName(READ_FILE))).toList();
+		if (parts.isEmpty() || former.equals(now) || !isSameContent(before, file)) {
+			return;
+		}
+		parts.forEach(part -> BankRecords.update(part, READ_FILE, now));
+	}
+
+	private static boolean isSameContent(BinaryData first, BinaryData second) {
+		try {
+			return PageContents.isSame(first, second);
+		} catch (IOException ex) {
+			throw new UncheckedIOException(ex);
+		}
+	}
+
+	/**
+	 * Notes whether the document has another file than the one its form was filled in from without a parser. What is booked stays, and a person is asked what becomes of it
+	 * ({@link OpenItemKind#CHANGED_FILE}).
+	 */
+	static void noteFile(TLObject document) {
+		TLObject part = BankRecords.part(document);
+		BankRecords.update(document, WITH_DELETED, null);
+		if (FilledForms.isConfirmed(part)) {
+			ParserReplacement.fileChanged(part, !isSameFile(document));
+		}
+	}
+
+	/** Somebody has decided that the form holds for the file the document has now, too. */
+	static void keepFile(TLObject document) {
+		TLObject part = BankRecords.part(document);
+		BankRecords.update(part, READ_FILE, hash(document));
+		ParserReplacement.fileChanged(part, false);
 	}
 
 	private static String hash(TLObject document) {
@@ -531,22 +587,22 @@ public final class BankImport {
 	 * Has the payments of the document follow the texts and days another parser reads in it. None is made or deleted, unless the application has taken one back. A settlement whose
 	 * day is another one now may find its money.
 	 *
-	 * @param result
+	 * @param form
 	 *        What {@link #isSame} says to be booked already.
 	 */
-	static void follow(TLObject document, ParseResult result, boolean isSameFile) {
+	static void follow(TLObject document, BankForm form, boolean isSameFile) {
 		if (!hasBookings(document)) {
-			replace(document, result, isSameFile);
+			replace(document, form, isSameFile);
 			return;
 		}
 		boolean uncommitted = hasUncommitted();
-		BankForm form = BankForm.of(result);
 		TLObject part = BankRecords.part(document);
 		Set<String> deleted = deleted(document, form, isSameFile).keys();
 		followTexts(document, form, isSameFile);
 		BankForms.write(part, form);
 		BankRecords.update(part, FAILED_CHECKS, null);
 		BankRecords.update(part, FilledForms.ORIGIN, null);
+		FilledForms.removeNew(document);
 		BankRecords.update(part, READ_FILE, hash(document));
 		storeToBook(document, form, deleted);
 		if (isAnyMissing(part)) {
@@ -587,12 +643,11 @@ public final class BankImport {
 	 * Books the document as it is read now: what it has stated alone and is read otherwise is taken back, everything else stays. The payment of a settlement is changed. One that a
 	 * person has deleted does not come back.
 	 *
-	 * @param result
+	 * @param form
 	 *        What can be booked.
 	 */
-	static void replace(TLObject document, ParseResult result, boolean isSameFile) {
+	static void replace(TLObject document, BankForm form, boolean isSameFile) {
 		boolean uncommitted = hasUncommitted();
-		BankForm form = BankForm.of(result);
 		TLObject dossier = dossierOf(document);
 		Set<String> deleted = deleted(document, form, isSameFile).keys();
 		List<TLObject> lost = lost(document, form, isSameFile);
@@ -603,7 +658,7 @@ public final class BankImport {
 		} else {
 			followTexts(document, form, isSameFile);
 		}
-		fill(document, result, deleted);
+		fill(document, form, List.of(), deleted);
 		book(document, Map.of(), uncommitted || hasUncommitted(), deleted);
 		fileFrom(document, dossier);
 	}
@@ -835,11 +890,9 @@ public final class BankImport {
 	 * What was booked before stays as it is if the document fails now, and the form with it.
 	 * </p>
 	 *
-	 * @param deleted
-	 *        The keys of what stays without a booking.
 	 * @return Whether the form says now what was read.
 	 */
-	private static boolean fill(TLObject document, ParseResult result, Set<String> deleted) {
+	private static boolean fill(TLObject document, ParseResult result) {
 		BankForm form = BankForm.of(result);
 		List<ResKey> failed = BankProblems.of(result);
 		TLObject part = BankRecords.part(document);
@@ -861,40 +914,86 @@ public final class BankImport {
 				BankRecords.withdraw(BankRecords.sourcesOf(document));
 			}
 		}
-		part = BankForms.part(document, form.type());
-		BankForms.write(part, form);
-		BankRecords.update(part, FAILED_CHECKS, BankProblems.stored(failed));
-		BankRecords.update(part, FilledForms.ORIGIN, null);
-		BankRecords.update(part, ParserReplacement.KEPT, null);
-		BankRecords.update(part, READ_FILE, hash(document));
-		storeToBook(document, form, deleted);
+		fill(document, form, failed, Set.of());
 		return true;
 	}
 
 	/**
-	 * Stores a form that no parser has filled in and that waits for a person.
+	 * Gives the document this form in the place of the one it has.
+	 *
+	 * @param failed
+	 *        What is wrong with what was read.
+	 * @param deleted
+	 *        The keys of what stays without a booking.
+	 */
+	private static void fill(TLObject document, BankForm form, List<ResKey> failed, Set<String> deleted) {
+		TLObject part = BankForms.part(document, form.type());
+		BankForms.write(part, form);
+		BankRecords.update(part, FAILED_CHECKS, BankProblems.stored(failed));
+		BankRecords.update(part, FilledForms.ORIGIN, null);
+		FilledForms.removeNew(document);
+		BankRecords.update(part, ParserReplacement.KEPT, null);
+		BankRecords.update(part, READ_FILE, hash(document));
+		storeToBook(document, form, deleted);
+	}
+
+	/**
+	 * Stores a form that no parser has filled in and that waits for a person. What is booked from a form somebody has confirmed stays until this one is confirmed, too.
 	 *
 	 * @param remarks
 	 *        What this person has to look at.
 	 */
 	static void propose(TLObject document, BankForm form, List<ResKey> remarks) {
-		TLObject part = BankForms.part(document, form.type());
+		boolean isNew = FilledForms.isConfirmed(BankRecords.part(document));
+		TLObject part = isNew ? BankForms.newPart(document, form.type()) : BankForms.part(document, form.type());
 		BankForms.write(part, form);
 		BankRecords.update(part, FAILED_CHECKS, BankProblems.stored(remarks));
-		BankRecords.update(part, ParserReplacement.KEPT, null);
 		BankRecords.update(part, READ_FILE, hash(document));
 		FilledForms.proposed(part);
-		conclude(part, "failed", List.of(I18NConstants.NOT_BOOKED_UNCONFIRMED));
+		if (!isNew) {
+			BankRecords.update(part, ParserReplacement.KEPT, null);
+			conclude(part, "failed", List.of(I18NConstants.NOT_BOOKED_UNCONFIRMED));
+		}
+	}
+
+	/** Gives the document a copy of the form that somebody has confirmed, to be corrected. What is booked stays until the copy is confirmed. */
+	static void correct(TLObject document) {
+		TLObject part = BankRecords.part(document);
+		TLObject corrected = BankForms.newPart(document, BankForms.type(part));
+		BankForms.write(corrected, BankForms.read(part));
+		BankRecords.update(corrected, READ_FILE, part.tValueByName(READ_FILE));
+		FilledForms.proposed(corrected);
 	}
 
 	/** Books what a person has confirmed. */
 	static void confirm(TLObject document, BankForm form) {
+		TLObject part = BankRecords.part(document);
+		if (FilledForms.isConfirmed(part)) {
+			boolean isSameFile = isSameFileAsNew(document);
+			boolean isReadDifferently = ParserReplacement.isReadDifferently(part);
+			// What a person has added or deleted is treated as when a parser reads something else.
+			if (isSame(document, form, isSameFile)) {
+				follow(document, form, isSameFile);
+			} else {
+				replace(document, form, isSameFile);
+			}
+			part = BankRecords.part(document);
+			FilledForms.confirmed(part);
+			ParserReplacement.decided(part, isReadDifferently);
+			return;
+		}
 		boolean uncommitted = hasUncommitted();
-		TLObject part = BankForms.part(document, form.type());
+		part = BankForms.part(document, form.type());
 		BankForms.write(part, form);
 		BankRecords.update(part, FAILED_CHECKS, null);
+		BankRecords.update(part, READ_FILE, hash(document));
 		FilledForms.confirmed(part);
 		book(document, Map.of(), uncommitted, Set.of());
+	}
+
+	/** Whether the form that waits beside the confirmed one is of the same file. In another one, a line of another day is another one. */
+	static boolean isSameFileAsNew(TLObject document) {
+		return Objects.equals(FilledForms.newForm(document).tValueByName(READ_FILE), BankRecords.part(document).tValueByName(READ_FILE));
 	}
 
 	/** Whether something was booked or recorded from the document. */
@@ -973,7 +1072,7 @@ public final class BankImport {
 		// Another form may have taken the place of the part.
 		part = BankRecords.part(document);
 		if (!BankForms.isFilled(part)) {
-			fill(document, result, Set.of());
+			fill(document, result);
 			part = BankRecords.part(document);
 		}
 		return BankForms.isFilled(part) ? part : null;
@@ -1157,11 +1256,15 @@ public final class BankImport {
 		}
 	}
 
-	/** The file of the document fits no parser any more. What is booked stays, and so does a form of the same file that no parser has filled in. */
+	/** The file of the document fits no parser any more. What is booked stays, and so does a form that no parser has filled in. */
 	static void unread(TLObject document) {
 		note(document);
 		TLObject part = BankRecords.part(document);
-		if (FilledForms.isFilledIn(part) && isSameFile(document)) {
+		if (FilledForms.isFilledIn(part) && !isSameFile(document)) {
+			noteFile(document);
+			return;
+		}
+		if (FilledForms.isFilledIn(part)) {
 			// A parser that was asked about is not in use any more.
 			BankRecords.update(part, ParserReplacement.KEPT, null);
 			if (FilledForms.isConfirmed(part)) {
@@ -1173,11 +1276,6 @@ public final class BankImport {
 			BankRecords.update(document, WITH_DELETED, null);
 			return;
 		}
-		if (FilledForms.isProposed(part)) {
-			// Nobody can confirm it any more.
-			forget(document);
-			return;
-		}
 		BankRecords.update(document, WITH_DELETED, null);
 		conclude(BankRecords.part(document), "failed", List.of(I18NConstants.ERROR_NOT_READ__DOCUMENT.fill(MetaLabelProvider.INSTANCE.getLabel(document))));
 	}
@@ -1187,9 +1285,16 @@ public final class BankImport {
 		TLObject part = BankRecords.part(document);
 		clearUndecided(part);
 		BankRecords.update(document, WITH_DELETED, null);
+		FilledForms.removeNew(document);
 		document.tUpdateByName(BankRecords.BANK_DOCUMENT, null);
 		part.tDelete();
 		BankRecords.withdraw(BankRecords.sourcesOf(document));
+	}
+
+	/** Takes back all that is booked from a form a person has confirmed, and the form itself. The person has decided that. */
+	static void withdraw(TLObject document) {
+		separateTransfers(BankRecords.sourcesOf(document));
+		forget(document);
 	}
 
 	/**

@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Currency;
@@ -18,6 +19,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
@@ -596,6 +598,20 @@ public final class ValueParsers {
 		+ "|[/-](?<month2>\\d{1,2})[/-](?<year2>\\d{4})(?!\\d)"
 		+ "|\\.?\\s?(?<name>(?i:jan|feb|m\u00e4r|mar|mrz|apr|mai|may|jun|jul|aug|sep|okt|oct|nov|dez|dec)\\p{L}*)\\.?\\s(?<year3>\\d{4})(?!\\d)))");
 
+	/** A month as a word, with or without its year. */
+	private static final String MONTH_NAME = "(?<![\\p{L}\\d])(?<name>(?iu:j\u00e4nner|januar|january|jan|feber|februar|february|feb|m\u00e4rz|m\u00e4r|march|mar|mrz|april|apr|mai|may|juni|june|jun"
+		+ "|juli|july|jul|august|aug|september|sept|sep|oktober|october|okt|oct|november|nov|dezember|december|dez|dec))(?!\\p{L})\\.?(?:[\\s/-]*(?<year>\\d{4})(?![\\d-]|[.,]\\d))?";
+
+	/** A month in a text that has no day: as a word, or as a number with its year. The one that begins behind the year of another one ends a period. */
+	private static final Pattern MONTH_IN_TEXT = Pattern.compile(MONTH_NAME + "|(?<![\\d.,/])(?<!(?<!\\d{4})[-\u2013])(?<month>0?[1-9]|1[0-2])\\s?[/.-]\\s?(?<year2>(?:19|20)\\d{2})(?!\\d|[.,/]\\d)"
+		+ "|(?<![\\d.,/-])(?<year3>(?:19|20)\\d{2})-(?<month2>0[1-9]|1[0-2])(?![\\d-])");
+
+	/** What may stand between the first and the last month of a period. */
+	private static final Pattern TO_MONTH = Pattern.compile("\\s*(?:[-\u2013/]|bis|to|until|und|and)\\s*");
+
+	/** What says that the number behind it counts documents: no. 3/2031 is no month. */
+	private static final Pattern COUNTED = Pattern.compile("(?iu)(?:(?<!\\p{L})(?:nr|no|nummer|number)\\s*[.:]?|#)\\s*$");
+
 	private static final Pattern WKN_IN_TEXT = Pattern.compile("(?<![\\p{L}\\d])(?=[A-Z0-9]*\\d)[A-HJ-NP-Z0-9]{6}(?![\\p{L}\\d])");
 
 	private static final Pattern IBAN_START = Pattern.compile("(?<![A-Za-z0-9])[A-Z]{2}\\d{2}(?=[ \u00a0]?[A-Z0-9])");
@@ -676,6 +692,11 @@ public final class ValueParsers {
 	}
 
 	private static final Pattern OF_UNITS = Pattern.compile("(?i)(?:st(?:\u00fcck|k|\u00fccke)?|ant(?:eile?)?|nom(?:inal)?|shares?)\\.?|%");
+
+	/** Whether the text says that units or percents are counted. */
+	static boolean isOfUnits(String text) {
+		return OF_UNITS.matcher(text).matches();
+	}
 
 	/** Whether the text is a currency, says that units are counted, or has a number of its own. */
 	static boolean isCurrencyOrUnit(String text) {
@@ -769,6 +790,57 @@ public final class ValueParsers {
 		return result;
 	}
 
+	/**
+	 * All months in a text that are printed with their year, in the order they are printed: <code>March 2031</code>, <code>Mrz. 2031</code>, <code>3/2031</code>,
+	 * <code>2031-03</code>. The first one of a period may have that of the last one: <code>January to March 2031</code>. A day names no month, and the number of a statement
+	 * is none.
+	 */
+	public static List<YearMonth> monthsIn(String text) {
+		List<YearMonth> result = new ArrayList<>();
+		if (text == null) {
+			return result;
+		}
+		// Something that is no month and keeps the texts around it apart.
+		String rest = withoutDays(text, "#");
+		Integer open = null;
+		int end = 0;
+		Matcher matcher = MONTH_IN_TEXT.matcher(rest);
+		while (matcher.find()) {
+			YearMonth month = null;
+			Integer named = null;
+			if (matcher.group("name") != null) {
+				named = Integer.valueOf(numberOf(matcher.group("name")));
+				month = matcher.group("year") == null ? null : YearMonth.of(Integer.parseInt(matcher.group("year")), named.intValue());
+			} else if (!COUNTED.matcher(rest.substring(0, matcher.start())).find()) {
+				boolean isYearFirst = matcher.group("year3") != null;
+				month = YearMonth.of(Integer.parseInt(matcher.group(isYearFirst ? "year3" : "year2")), Integer.parseInt(matcher.group(isYearFirst ? "month2" : "month")));
+			}
+			if (month != null) {
+				if (open != null && TO_MONTH.matcher(rest.substring(end, matcher.start())).matches()) {
+					result.add(YearMonth.of(open.intValue() > month.getMonthValue() ? month.getYear() - 1 : month.getYear(), open.intValue()));
+				}
+				result.add(month);
+			}
+			open = month == null ? named : null;
+			end = matcher.end();
+		}
+		return result;
+	}
+
+	/** The text with something else in the place of each month that has a year. */
+	static String withoutMonths(String text, String mark) {
+		return MONTH_IN_TEXT.matcher(text).replaceAll(found -> Matcher.quoteReplacement(found.group("name") != null && found.group("year") == null ? found.group() : mark));
+	}
+
+	private static int numberOf(String month) {
+		String name = month.toLowerCase(Locale.ROOT);
+		// Of Austria.
+		if (name.startsWith("j\u00e4n")) {
+			return 1;
+		}
+		return 1 + IntStream.range(0, MONTHS.size()).filter(n -> Stream.of(MONTHS.get(n).split("\\|")).anyMatch(name::startsWith)).findFirst().orElseThrow();
+	}
+
 	/** The text with something else in the place of each day. */
 	static String withoutDays(String text, String mark) {
 		return DAY_IN_TEXT.matcher(text).replaceAll(Matcher.quoteReplacement(mark));
@@ -800,13 +872,7 @@ public final class ValueParsers {
 		if (matcher.group("month2") != null) {
 			return dayOf(Integer.parseInt(matcher.group("year2")), Integer.parseInt(matcher.group("month2")), day);
 		}
-		String name = matcher.group("name").toLowerCase(Locale.ROOT);
-		for (int n = 0; n < MONTHS.size(); n++) {
-			if (Stream.of(MONTHS.get(n).split("\\|")).anyMatch(name::startsWith)) {
-				return dayOf(Integer.parseInt(matcher.group("year3")), n + 1, day);
-			}
-		}
-		return null;
+		return dayOf(Integer.parseInt(matcher.group("year3")), numberOf(matcher.group("name")), day);
 	}
 
 	/** The first IBAN in a text, without the spaces of its groups; one with correct check digits before others. <code>null</code> if there is none. */

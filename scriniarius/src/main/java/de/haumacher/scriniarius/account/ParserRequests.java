@@ -102,13 +102,15 @@ public final class ParserRequests {
 	 *        What the author gets.
 	 * @param form
 	 *        The form to be filled in, <code>null</code> if a parser is to be written.
+	 * @param calls
+	 *        How often the language model was asked for this form already.
 	 */
-	public record Work(TLObject document, BinaryData file, Object version, Person account, ParserDrafter.Order order, FormFiller.Order form) {
+	public record Work(TLObject document, BinaryData file, Object version, Person account, ParserDrafter.Order order, FormFiller.Order form, int calls) {
 
 		/** The same with the documents of the area that look like this one. This opens some files. */
 		public Work withSimilar() {
 			return new Work(document, file, version, account,
-				new ParserDrafter.Order(order.names(), order.usedTypes(), order.former(), order.remark(), ParserSamples.similar(document, file)), form);
+				new ParserDrafter.Order(order.names(), order.usedTypes(), order.former(), order.remark(), ParserSamples.similar(document, file)), form, calls);
 		}
 	}
 
@@ -277,19 +279,45 @@ public final class ParserRequests {
 
 	/**
 	 * The work on the request was cut off, by a stop of the application or by an error that could not even be stored. It is begun anew once:
-	 * each time costs as much as the first one, and nobody has asked for that.
+	 * each time costs as much as the first one, and nobody has asked for that. For a form, the calls that are left are made: one that has begun counts, whatever became of it.
 	 */
 	public static void cutOff(TLObject request) {
+		if (isForForm(request)) {
+			if (calls(request) >= FormFiller.MAX_CALLS) {
+				fail(request, I18NConstants.NO_FORM_CUT_OFF);
+			} else {
+				request.tUpdateByName(STATE, state(WAITING));
+			}
+			return;
+		}
 		if (Boolean.TRUE.equals(request.tValueByName(RESTARTED))) {
-			fail(request, isForForm(request) ? I18NConstants.NO_FORM_CUT_OFF : I18NConstants.NO_PARSER_CUT_OFF);
+			fail(request, I18NConstants.NO_PARSER_CUT_OFF);
 			return;
 		}
 		request.tUpdateByName(RESTARTED, Boolean.TRUE);
 		restart(request);
 	}
 
-	/** Has the request begun anew, since the document has another file. */
-	public static void restart(TLObject request) {
+	/** How often the language model was asked for the form. Each call is stored before it is made. */
+	private static int calls(TLObject request) {
+		return request.tValueByName(ROUND) instanceof Number calls ? calls.intValue() : 0;
+	}
+
+	/** The document has another file than the work is about. A parser is begun anew. A form ends: nobody has asked to have this file sent. */
+	public static void fileChanged(TLObject request) {
+		if (isForForm(request)) {
+			fail(request, I18NConstants.NO_FORM_FILE_CHANGED);
+		} else {
+			restart(request);
+		}
+	}
+
+	/** Whether the document has got another file since somebody has asked for its form. */
+	private static boolean isFileChanged(TLObject request, TLObject document) {
+		return isForForm(request) && document.tValueByName("fileChanged") instanceof Date changed && request.tValueByName(REQUESTED_AT) instanceof Date asked && changed.after(asked);
+	}
+
+	private static void restart(TLObject request) {
 		request.tUpdateByName(STATE, state(WAITING));
 		request.tUpdateByName(ROUND, null);
 		request.tUpdateByName(SHOWN, null);
@@ -324,10 +352,14 @@ public final class ParserRequests {
 	/**
 	 * Marks the request as begun.
 	 *
-	 * @return <code>null</code> if there is nothing to do, since a parser reads the document meanwhile.
+	 * @return <code>null</code> if there is nothing to do, since a parser reads the document meanwhile, or it has another file than its form was asked for.
 	 */
 	public static Work begin(TLObject request) {
 		TLObject document = request.tContainer();
+		if (isFileChanged(request, document)) {
+			fileChanged(request);
+			return null;
+		}
 		BinaryData file = BankImport.file(document);
 		TLObject active = Parsers.activeOf(document);
 		if (file != null && (active == null || isForForm(request)) && !isRead(document) && Parsers.read(document, file) != null) {
@@ -342,11 +374,11 @@ public final class ParserRequests {
 		}
 		BinaryData loaded = file == null ? null : loaded(file);
 		if (isForForm(request)) {
-			return new Work(document, loaded, version(document, true), account, null, FilledForms.order(document, loaded));
+			return new Work(document, loaded, version(document, true), account, null, FilledForms.order(document, loaded), calls(request));
 		}
 		TLObject former = Parsers.draftOf(document) == null ? active : Parsers.draftOf(document);
 		return new Work(document, loaded, version(document, false), account, new ParserDrafter.Order(Parsers.names(document),
-			Parsers.usedTypes(), former == null ? null : Parsers.toParser(former), (String) request.tValueByName(REMARK), List.of()), null);
+			Parsers.usedTypes(), former == null ? null : Parsers.toParser(former), (String) request.tValueByName(REMARK), List.of()), null, 0);
 	}
 
 	/** @return <code>null</code> if the storage does not have the file. */

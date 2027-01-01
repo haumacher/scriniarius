@@ -8,6 +8,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -1230,12 +1231,18 @@ final class FormScript {
 			String text = text(value);
 			LocalDate near = line == null ? null : name.equals("day") ? end() : day(line);
 			List<LocalDate> days = ValueParsers.daysIn(text, near).stream().distinct().toList();
+			boolean isOfPeriod = name.equals("from") || name.equals("to");
+			if (days.isEmpty() && isOfPeriod && !ValueParsers.isWithoutYear(text)) {
+				List<YearMonth> months = ValueParsers.monthsIn(text);
+				return months.isEmpty() ? fail("no day in the text, and no month with its year", value)
+					: name.equals("from") ? months.get(0).atDay(1) : months.get(months.size() - 1).atEndOfMonth();
+			}
 			if (days.isEmpty()) {
 				return fail(ValueParsers.isWithoutYear(text) ? line == null ? "the day has no year" : "the day has no year, and there is no entry 'to' that says which it is" : "no day in the text",
 					value);
 			}
 			// A text with two days has the first and the last one of a period, or the day of booking and the value date.
-			boolean isPair = days.size() == 2 && line != null || name.equals("from") || name.equals("to");
+			boolean isPair = days.size() == 2 && line != null || isOfPeriod;
 			if (days.size() > 1 && !isPair) {
 				return fail("several days in the text", value);
 			}
