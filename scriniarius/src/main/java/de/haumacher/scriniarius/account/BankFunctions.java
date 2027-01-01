@@ -315,11 +315,15 @@ public class BankFunctions extends TLScriptFunctions {
 	}
 
 	static void checkMayChange(TLObject document, boolean usesSecurity) {
-		Person user = TLContext.currentUser();
-		// Without a user, the application itself is at work.
-		if (usesSecurity && user != null && !ModelAccessRights.getInstance().isAllowed(user, document, SimpleBoundCommandGroup.WRITE)) {
+		if (!mayChange(document, usesSecurity)) {
 			throw new TopLogicException(I18NConstants.ERROR_NO_WRITE_ACCESS);
 		}
+	}
+
+	static boolean mayChange(TLObject document, boolean usesSecurity) {
+		Person user = TLContext.currentUser();
+		// Without a user, the application itself is at work.
+		return !usesSecurity || user == null || ModelAccessRights.getInstance().isAllowed(user, document, SimpleBoundCommandGroup.WRITE);
 	}
 
 	static boolean isHidden(TLObject object, boolean usesSecurity) {

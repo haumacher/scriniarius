@@ -184,6 +184,74 @@ public final class BankImport {
 		book(document, Map.of(), uncommitted);
 	}
 
+	/**
+	 * Fills in the form with what another parser reads in the same file, and books that. What was booked stays with everything a person has
+	 * decided about it.
+	 *
+	 * @param result
+	 *        What can be booked, see {@link #losesDecision(TLObject, ParseResult)}.
+	 */
+	static void replace(TLObject document, ParseResult result) {
+		TLObject part = BankRecords.part(document);
+		BankForm before = BankForms.read(part);
+		BankForm form = BankForm.of(result);
+		boolean isOfAccount = before.type() == BankForm.Type.ACCOUNT && form.type() == BankForm.Type.ACCOUNT;
+		if (isOfAccount) {
+			Map<String, String> keys = keys(before.lines(), form.lines());
+			Stream.concat(BankRecords.sourcesOf(document).stream(), Payments.objects(part.tValueByName(BankForms.LINES)).stream()).filter(line -> keys.containsKey(BankRecords.key(line)))
+				.forEach(line -> line.tUpdateByName(BankRecords.ROW_KEY, keys.get(BankRecords.key(line))));
+		} else if (before.type().isOfSecurities() && form.type().isOfSecurities()) {
+			SecurityImport.follow(document, before, form);
+		}
+		book(document, result);
+		if (isOfAccount) {
+			// Of two texts, the booking has kept the longer one.
+			Map<TLObject, Map<String, BankLine>> documents = new HashMap<>();
+			BankRecords.sourcesOf(document).stream().map(TLObject::tContainer).filter(owner -> owner != null && !Payments.isPayment(owner)).distinct()
+				.forEach(posting -> BankValues.restate(posting, documents));
+		}
+	}
+
+	/**
+	 * The new keys of the lines that have another one since they were read otherwise. Of the lines with the same amount, those without a
+	 * counterpart are the same ones in their order, if there are as many of them as before.
+	 */
+	private static Map<String, String> keys(List<BankLine> before, List<BankLine> now) {
+		Map<Long, List<BankLine>> former = without(before, now);
+		Map<Long, List<BankLine>> added = without(now, before);
+		Map<String, String> result = new HashMap<>();
+		former.forEach((amount, lines) -> {
+			List<BankLine> same = added.getOrDefault(amount, List.of());
+			if (same.size() == lines.size()) {
+				IntStream.range(0, lines.size()).forEach(n -> result.put(lines.get(n).key(), same.get(n).key()));
+			}
+		});
+		return result;
+	}
+
+	/** The lines whose key none of the others has, by their amounts. */
+	private static Map<Long, List<BankLine>> without(List<BankLine> lines, List<BankLine> others) {
+		Set<String> keys = others.stream().map(BankLine::key).collect(Collectors.toSet());
+		return lines.stream().filter(line -> !keys.contains(line.key())).collect(Collectors.groupingBy(line -> Long.valueOf(line.amount())));
+	}
+
+	/**
+	 * Whether a payment would go that a person has assigned, since the result has no line for it. Then the document is better left as it is.
+	 */
+	static boolean losesDecision(TLObject document, ParseResult result) {
+		TLObject part = BankRecords.part(document);
+		if (!BankRecords.isOfAccount(part)) {
+			return false;
+		}
+		BankForm form = BankForm.of(result);
+		Set<String> kept = form.lines().stream().map(BankLine::key).collect(Collectors.toCollection(HashSet::new));
+		kept.addAll(keys(BankForms.lines(part), form.lines()).keySet());
+		return BankRecords.sourcesOf(document).stream().filter(source -> !kept.contains(BankRecords.key(source))).map(TLObject::tContainer)
+			.filter(owner -> owner != null && !Payments.isPayment(owner) && BankRecords.sources(owner).size() == 1).map(TLObject::tContainer).filter(Objects::nonNull)
+			.anyMatch(payment -> Boolean.TRUE.equals(payment.tValueByName(AutomaticAssignment.DECIDED))
+				|| !Payments.assigned(payment).isEmpty() && payment.tValueByName(AutomaticAssignment.BECAUSE) == null);
+	}
+
 	/** Whether the running transaction has changed anything yet. */
 	private static boolean hasUncommitted() {
 		return ((DBKnowledgeBase) PersistencyLayer.getKnowledgeBase()).hasUncommittedChanges();

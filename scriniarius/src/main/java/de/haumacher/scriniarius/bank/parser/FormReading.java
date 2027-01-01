@@ -237,6 +237,58 @@ public record FormReading(DocumentKind kind, Map<String, Entry> entries, Map<Str
 		return result.toString().stripTrailing();
 	}
 
+	/** What two scripts read differently in the same document, a line for each entry. Empty if nothing is different. */
+	static List<String> changes(FormReading before, FormReading after) {
+		List<String> result = new ArrayList<>();
+		Set<String> names = new LinkedHashSet<>(before.entries.keySet());
+		names.addAll(after.entries.keySet());
+		for (String name : names) {
+			if (!isSame(before.entries.get(name), after.entries.get(name))) {
+				result.add(name + ": " + before.text(name) + " -> " + after.text(name));
+			}
+		}
+		Set<String> lists = new LinkedHashSet<>(before.lists.keySet());
+		lists.addAll(after.lists.keySet());
+		for (String list : lists) {
+			List<Map<String, Entry>> former = before.lists.getOrDefault(list, List.of());
+			List<Map<String, Entry>> now = after.lists.getOrDefault(list, List.of());
+			if (former.size() != now.size()) {
+				result.add(list + ": " + former.size() + " -> " + now.size());
+				continue;
+			}
+			Map<String, List<String>> changed = new LinkedHashMap<>();
+			for (int n = 0; n < now.size(); n++) {
+				Set<String> cells = new LinkedHashSet<>(former.get(n).keySet());
+				cells.addAll(now.get(n).keySet());
+				for (String name : cells) {
+					Entry first = former.get(n).get(name);
+					Entry second = now.get(n).get(name);
+					if (!isSame(first, second)) {
+						changed.computeIfAbsent(name, key -> new ArrayList<>())
+							.add((list.equals(FormReader.PARTS) ? name + ", part " : list + "." + name + ", row ") + (n + 1) + ": " + text(first, MAX_VALUE) + " -> " + text(second, MAX_VALUE));
+					}
+				}
+			}
+			changed.forEach((name, rows) -> {
+				result.addAll(rows.subList(0, Math.min(rows.size(), MAX_NAMED)));
+				if (rows.size() > MAX_NAMED) {
+					result.add("and " + (rows.size() - MAX_NAMED) + " more of these");
+				}
+			});
+		}
+		return result;
+	}
+
+	/** Whether both have the same value. Why there is none says nothing about the document. */
+	private static boolean isSame(Entry first, Entry second) {
+		boolean isError = first != null && first.isError();
+		return isError == (second != null && second.isError()) && compared(first).equals(compared(second));
+	}
+
+	private static String compared(Entry entry) {
+		return entry == null || entry.value() == null ? "" : text(entry.value() instanceof BigDecimal number ? number.stripTrailingZeros() : entry.value());
+	}
+
 	/** Said once if it is the same for all documents. */
 	private static String ofAll(List<String> texts) {
 		if (texts.stream().distinct().count() == 1) {
@@ -292,6 +344,13 @@ public record FormReading(DocumentKind kind, Map<String, Entry> entries, Map<Str
 			case FormReader.LINES, FormReader.POSITIONS -> lists.get(name) != null;
 			default -> value(name) != null || isOfPart(name) && lists.get(FormReader.PARTS).stream().anyMatch(part -> part.containsKey(name) && part.get(name).value() != null);
 		};
+	}
+
+	/** Whether the entry has a value anywhere, one of a list in any of its rows. */
+	boolean hasValue(String name) {
+		int dot = name.indexOf('.');
+		return dot < 0 ? isRead(name) : lists.getOrDefault(name.substring(0, dot), List.of()).stream().map(row -> row.get(name.substring(dot + 1)))
+			.anyMatch(entry -> entry != null && entry.value() != null);
 	}
 
 	/** Whether the script reads the entry for each part. */

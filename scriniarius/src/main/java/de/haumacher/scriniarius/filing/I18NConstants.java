@@ -42,6 +42,12 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey TX_TEXTS;
 
 	/**
+	 * @en Booked a document as its new parser reads it.
+	 * @de Dokument so gebucht, wie sein neuer Parser es liest.
+	 */
+	public static ResKey TX_REPLACED;
+
+	/**
 	 * @en Stored what a document of a bank says.
 	 * @de Angaben eines Dokuments einer Bank gespeichert.
 	 */

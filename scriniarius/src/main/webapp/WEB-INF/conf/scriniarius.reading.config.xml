@@ -40,7 +40,8 @@
 
 	What a document of a bank says is stored as its form (Document#bankDocument). One that a former version has booked without
 	storing it is read once more for that, when nothing is waiting, and nothing is booked anew (BankImport.complete). That needs
-	no language model.
+	no language model. Neither does it when a corrected parser has replaced the one that has read a document: where it reads something
+	else, this is booked instead (ParserReplacement), and "follow" changes what the document itself shows of it, unless a person has.
 -->
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"
@@ -94,6 +95,18 @@
   aiChat(["Answer with OK."], maxTokens: scriniariusMaxOutputTokens());
   null;
 }, message -> toString($message))]]></check>
+				<follow><![CDATA[document -> before -> now -> if($before != null, {
+  former = scriniariusBankDescription($before);
+  current = scriniariusBankDescription($now);
+  date = $document.get(`scriniarius:Document#documentDate`);
+  if($current["date"] != null && $date != null && dateFormat("yyyy-MM-dd").format($date) == $former["date"],
+    $document.set(`scriniarius:Document#documentDate`, dateFormat("yyyy-MM-dd").parse($current["date"])));
+  period = description -> scriniariusPeriod($description["from"], $description["until"]);
+  if($document.get(`scriniarius:Document#period`) == $period($former), $document.set(`scriniarius:Document#period`, $period($current)));
+  numbers = description -> $description["numbers"].map(entry -> $entry["number"]).toList();
+  if($document.get(`scriniarius:Document#numbers`).map(entry -> $entry.get(`scriniarius:DocumentNumber#number`)).toList() == $numbers($former) && $numbers($former) != $numbers($current),
+    scriniariusStoreNumbers($document, $current["numbers"]));
+})]]></follow>
 				<read-numbers><![CDATA[document -> scriniariusKnownNumbers($document)]]></read-numbers>
 				<store-numbers><![CDATA[document -> read -> if($document.get(`scriniarius:Document#numbersRead`) != true, {
   /* What a person has entered meanwhile stays in front. */

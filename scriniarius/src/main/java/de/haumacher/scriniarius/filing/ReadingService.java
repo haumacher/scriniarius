@@ -44,6 +44,7 @@ import com.top_logic.util.Resources;
 import com.top_logic.util.model.ModelService;
 
 import de.haumacher.scriniarius.account.BankImport;
+import de.haumacher.scriniarius.account.ParserReplacement;
 import de.haumacher.scriniarius.account.Parsers;
 import de.haumacher.scriniarius.invoice.Invoices;
 import de.haumacher.scriniarius.office.OfficeConverter;
@@ -199,6 +200,15 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		Expr getCheck();
 
 		/**
+		 * Has the document itself follow what the corrected parser of its bank says, after this was booked: a TL-Script function
+		 * <code>document -&gt; before -&gt; now -&gt; ...</code>, run in a transaction. Both are what
+		 * <code>scriniariusReadBankDocument</code> gives, the first one <code>null</code> if it cannot be told any more.
+		 */
+		@Name("follow")
+		@Mandatory
+		Expr getFollow();
+
+		/**
 		 * Reads the numbers of a document from its stored text: a TL-Script function
 		 * <code>document -&gt; ...</code>, run outside a transaction.
 		 */
@@ -255,6 +265,9 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 
 		/** Read the texts of a document that a parser of a former version has booked, see {@link Parsers#withoutTexts()}. */
 		TEXTS,
+
+		/** Read a document of a bank once more that a parser has read which another one has replaced, see {@link ParserReplacement}. */
+		REPLACED,
 
 		/** Read what a document of a bank says that a former version has booked without storing it. */
 		FORM,
@@ -329,6 +342,12 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 	/** The documents of banks of a former version that have no form yet, <code>null</code> before the first look. */
 	private Deque<TLObject> _withoutForm;
 
+	/** The documents read by parsers that were replaced since, each of which is tried once for the same {@link #_replacing}. */
+	private Deque<TLObject> _replaced;
+
+	/** The state of the parsers {@link #_replaced} was made for. */
+	private Object _replacing;
+
 	/** The documents whose texts are still to be read for their parsers, <code>null</code> before the first look. */
 	private Deque<TLObject> _withoutTexts;
 
@@ -359,6 +378,8 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 	private QueryExecutor _store;
 
 	private QueryExecutor _check;
+
+	private QueryExecutor _follow;
 
 	private QueryExecutor _readNumbers;
 
@@ -414,6 +435,9 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 				return 0;
 			case TEXTS:
 				readTexts(step.document());
+				return 0;
+			case REPLACED:
+				readReplaced(step.document());
 				return 0;
 			case FORM:
 				readForm(step.document());
@@ -486,8 +510,8 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 			if (!unconverted.isEmpty()) {
 				return new Step(Kind.CONVERT, Collections.min(unconverted, QUEUE), 0);
 			}
-			TLObject document = nextWithoutForm();
-			return document == null ? new Step(Kind.WAIT, null, halted ? idle : Math.min(idle, modelPause)) : new Step(Kind.FORM, document, 0);
+			Step ofBank = nextOfBank();
+			return ofBank == null ? new Step(Kind.WAIT, null, halted ? idle : Math.min(idle, modelPause)) : ofBank;
 		}
 		if (!waiting.isEmpty()) {
 			TLObject document = Collections.min(waiting, QUEUE);
@@ -495,9 +519,9 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 			return new Step(Kind.READ, document, 0);
 		}
 
-		TLObject ofBank = nextWithoutForm();
+		Step ofBank = nextOfBank();
 		if (ofBank != null) {
-			return new Step(Kind.FORM, ofBank, 0);
+			return ofBank;
 		}
 		if (_withoutNumbers == null) {
 			_withoutNumbers = new ArrayDeque<>(DocumentQueries.withoutNumbers());
@@ -506,12 +530,25 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		return document == null ? new Step(Kind.WAIT, null, idle) : new Step(Kind.NUMBERS, document, 0);
 	}
 
-	/** Which ones are left is stored, so that this goes on after a start. */
-	private TLObject nextWithoutForm() {
+	/**
+	 * The next document of a bank that is booked and to be looked at once more, <code>null</code> if there is none. Which ones are left is stored,
+	 * so that this goes on after a start.
+	 */
+	private Step nextOfBank() {
+		Object parsers = ParserReplacement.stamp();
+		if (!parsers.equals(_replacing)) {
+			_replacing = parsers;
+			_replaced = new ArrayDeque<>(ParserReplacement.outdated());
+		}
+		TLObject replaced = _replaced.poll();
+		if (replaced != null) {
+			return new Step(Kind.REPLACED, replaced, 0);
+		}
 		if (_withoutForm == null) {
 			_withoutForm = new ArrayDeque<>(BankImport.withoutForm());
 		}
-		return _withoutForm.poll();
+		TLObject withoutForm = _withoutForm.poll();
+		return withoutForm == null ? null : new Step(Kind.FORM, withoutForm, 0);
 	}
 
 	/** Makes the PDF file of a document that waits, and leaves it waiting. */
@@ -753,6 +790,33 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		}
 	}
 
+	/** Has what is booked from a document follow the parser that has replaced the one that has read it. That needs no language model. */
+	private void readReplaced(TLObject document) {
+		try {
+			Person account = asRoot(() -> reader(document));
+			ParserReplacement.Reading reading = account == null ? null : asRoot(() -> ParserReplacement.read(document));
+			if (reading == null || stopped()) {
+				return;
+			}
+			// What it is called was given in the language of this account.
+			changing(account, () -> {
+				if (document.tValid()) {
+					inTransaction(I18NConstants.TX_REPLACED, () -> {
+						if (ParserReplacement.store(document, reading)) {
+							followScript().execute(document, reading.before(), reading.now());
+						}
+					});
+				}
+				return null;
+			});
+		} catch (RuntimeException ex) {
+			if (!stopped()) {
+				// Tried again after the next start. Until then, it stays as it was booked.
+				Logger.warn("Document " + document.tIdLocal() + " could not be booked as its new parser reads it.", ex, ReadingService.class);
+			}
+		}
+	}
+
 	/** Gives a document of a bank its form. That needs no language model. */
 	private void readForm(TLObject document) {
 		try {
@@ -878,6 +942,10 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 	private QueryExecutor readNumbersScript() {
 		return _readNumbers != null ? _readNumbers
 			: (_readNumbers = QueryExecutor.compile(getConfig().getReadNumbers()));
+	}
+
+	private QueryExecutor followScript() {
+		return _follow != null ? _follow : (_follow = QueryExecutor.compile(getConfig().getFollow()));
 	}
 
 	private QueryExecutor storeNumbersScript() {

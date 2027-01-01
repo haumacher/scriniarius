@@ -84,6 +84,11 @@
 			inputs="statement, ofSecurities"
 			observed-types="scriniarius:BankDocument, scriniarius:SettledUnits"
 		/>
+		<derived-channel name="canCorrect"
+			expr="$statement != null and scriniariusCanCorrectParser($document)"
+			inputs="document, statement"
+			observed-types="scriniarius:Document, scriniarius:BankDocument, scriniarius:Parser, scriniarius:ParserRequest, scriniarius:Archive"
+		/>
 	</channels>
 	<visible-if
 		expr="$statement != null"
@@ -298,6 +303,17 @@
 					</attribute-table>
 					<field attribute="totalValue"/>
 				</form>
+			</visible-if>
+			<visible-if
+				expr="$canCorrect"
+				input="canCorrect"
+			>
+				<text variant="label">
+					<label>
+						<en>Was something read wrongly? Tell Albert, who can correct that.</en>
+						<de>Wurde etwas falsch gelesen? Sagen Sie es Albert, er kann das korrigieren.</de>
+					</label>
+				</text>
 			</visible-if>
 		</group>
 	</visible-if>

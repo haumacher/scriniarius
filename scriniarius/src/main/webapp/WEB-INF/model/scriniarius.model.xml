@@ -3790,6 +3790,10 @@
 					<reference name="sample"
 						type="Document"
 					/>
+					<!-- The parser that is switched off when this one is released: one that was corrected or written anew. -->
+					<reference name="replaces"
+						type="Parser"
+					/>
 					<!-- The names of the users, since an account may be deleted later. -->
 					<property name="requestedBy"
 						type="tl.core:String"

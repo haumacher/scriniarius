@@ -400,6 +400,48 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey REFUSED_READ;
 
 	/**
+	 * @en The parser this one is to replace was replaced by "{0}" meanwhile. Correct that one.
+	 * @de Der Parser, den dieser ersetzen soll, wurde inzwischen durch „{0}“ ersetzt. Korrigieren Sie diesen.
+	 */
+	public static ResKey1 ERROR_PARSER_REPLACED__TYPE;
+
+	/**
+	 * @en It reads these entries otherwise: {0}.
+	 * @de Anders gelesen werden diese Angaben: {0}.
+	 */
+	public static ResKey1 REPLACES_ENTRIES__FIELDS;
+
+	/**
+	 * @en No document was read with the former parser.
+	 * @de Mit dem bisherigen Parser wurde kein Dokument gelesen.
+	 */
+	public static ResKey REPLACES_NOTHING;
+
+	/**
+	 * @en {0,choice,1#One document was|1<{0} documents were} read with the former parser.
+	 * @de Mit dem bisherigen Parser {0,choice,1#wurde ein Dokument|1<wurden {0} Dokumente} gelesen.
+	 */
+	public static ResKey1 REPLACES_READ__DOCUMENTS;
+
+	/**
+	 * @en {0} documents were read with the former parser, and the newest {1} of them were tried with this one.
+	 * @de Mit dem bisherigen Parser wurden {0} Dokumente gelesen, und die neuesten {1} davon wurden mit diesem probiert.
+	 */
+	public static ResKey2 REPLACES_READ__DOCUMENTS_COMPARED;
+
+	/**
+	 * @en {0,choice,0#None of them gets other values.|1#One of them gets other values, and what was booked follows after the release, except for what somebody has changed.|1<{0} of them get other values, and what was booked follows after the release, except for what somebody has changed.}
+	 * @de {0,choice,0#Keines davon bekommt andere Werte.|1#Eines davon bekommt andere Werte, und was gebucht ist, folgt nach der Freigabe, außer was jemand geändert hat.|1<{0} davon bekommen andere Werte, und was gebucht ist, folgt nach der Freigabe, außer was jemand geändert hat.}
+	 */
+	public static ResKey1 REPLACES_CHANGED__DOCUMENTS;
+
+	/**
+	 * @en {0,choice,1#One stays|1<{0} stay} as booked, since this parser does not read {0,choice,1#it|1<them} completely, its texts are not confirmed, or a payment somebody has assigned would be lost.
+	 * @de {0,choice,1#Eines bleibt|1<{0} bleiben} wie gebucht, weil dieser Parser {0,choice,1#es|1<sie} nicht vollständig liest, Texte darin nicht bestätigt sind oder eine Zahlung verloren ginge, die jemand zugeordnet hat.
+	 */
+	public static ResKey1 REPLACES_KEPT__DOCUMENTS;
+
+	/**
 	 * @en The document is being read. Try it when that is done.
 	 * @de Das Dokument wird gerade gelesen. Versuchen Sie es danach.
 	 */
@@ -1666,10 +1708,16 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey FIELD_CHARGES;
 
 	/**
+	 * @en day of payment
+	 * @de der Zahltag
+	 */
+	public static ResKey FIELD_PAYMENT_DAY;
+
+	/**
 	 * @en value date
 	 * @de die Valuta
 	 */
-	public static ResKey FIELD_PAYMENT_DAY;
+	public static ResKey FIELD_VALUE_DAY;
 
 	/**
 	 * @en IBAN

@@ -158,6 +158,10 @@ the document is read again, and with it all others the parser fits, in all areas
 values was in a document an administrator has confirmed. Otherwise it waits with the texts that are new, since it may be a sale, a cancellation or an
 account in another currency. Statements of an account whose balances prove the lines are not asked about.
 
+If such a parser reads a value wrongly, tell the assistant Albert: "The day of payment is wrong, correct it." Albert changes this one entry,
+tries it with the document and with others of the parser, and leaves the result for the release. Then the documents of the former parser are
+read again, and what is booked follows, except for what somebody has changed by hand.
+
 The inbox of an area without documents says how to begin, with buttons for scanning, uploading and connecting a phone, and
 whether a language model is missing. Until the area has a dossier, a note there says how to create the first one. With nothing
 left to file, it says *Everything is filed.*

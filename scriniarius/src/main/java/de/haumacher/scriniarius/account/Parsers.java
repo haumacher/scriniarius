@@ -16,6 +16,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -37,6 +39,7 @@ import com.top_logic.util.error.TopLogicException;
 
 import de.haumacher.scriniarius.bank.parser.BankDocuments;
 import de.haumacher.scriniarius.bank.parser.DraftException;
+import de.haumacher.scriniarius.bank.parser.ParserCorrection;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter.Draft;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter.Trial;
@@ -44,6 +47,7 @@ import de.haumacher.scriniarius.bank.parser.ParserScripts;
 import de.haumacher.scriniarius.bank.parser.PrintedTexts;
 import de.haumacher.scriniarius.bank.parser.WrittenParser;
 import de.haumacher.scriniarius.bank.parser.result.CheckResult;
+import de.haumacher.scriniarius.bank.parser.result.FormReader;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 import de.haumacher.scriniarius.filing.TypeQueries;
 
@@ -84,6 +88,8 @@ public final class Parsers {
 	static final String RELEASED_KINDS = "releasedKinds";
 
 	static final String SAMPLE = "sample";
+
+	static final String REPLACES = "replaces";
 
 	static final String REQUESTED_BY = "requestedBy";
 
@@ -127,7 +133,33 @@ public final class Parsers {
 
 	/** What the file of the document states, <code>null</code> if no shipped and no active parser fits it. */
 	static ParseResult read(TLObject document, BinaryData file) {
-		List<TLObject> active = active();
+		return read(document, file, active(), Parsers::confirmedTexts, Parsers::releasedKinds);
+	}
+
+	/** What is read with a parser that is not released yet, as if it was. The answer needs all parsers, and is for several documents. */
+	static BiFunction<TLObject, BinaryData, ParseResult> reader(TLObject parser) {
+		TLObject former = replaced(parser);
+		TLObject sample = (TLObject) parser.tValueByName(SAMPLE);
+		Set<String> known = former == null ? new HashSet<>() : new HashSet<>(confirmedTexts(former));
+		Set<String> kinds = former == null ? new HashSet<>() : new HashSet<>(sameKinds(parser, former));
+		BinaryData file = sample == null ? null : BankImport.file(sample);
+		if (file != null) {
+			String texts = texts(parser, sample);
+			known.addAll(texts == null ? List.of() : texts.lines().toList());
+			ParseResult result = ParserDrafter.read(toParser(parser), file, FormChecks::ofParser).result();
+			kinds.addAll(result == null ? List.of() : kinds(result));
+		}
+		Set<TLObject> off = new HashSet<>(withReplaced(parser));
+		if (sample != null) {
+			off.addAll(of(sample));
+		}
+		List<TLObject> parsers = Stream.concat(Stream.of(parser), active().stream().filter(other -> !off.contains(other))).toList();
+		return (document, content) -> read(document, content, parsers, written -> written == parser ? known : confirmedTexts(written),
+			written -> written == parser ? kinds : releasedKinds(written));
+	}
+
+	private static ParseResult read(TLObject document, BinaryData file, List<TLObject> active, Function<TLObject, Set<String>> confirmedTexts,
+			Function<TLObject, Set<String>> releasedKinds) {
 		return BankDocuments.read(file, active.stream().map(Parsers::toParser).toList(), new BankDocuments.Review() {
 			@Override
 			public Collection<String> persons() {
@@ -137,14 +169,14 @@ public final class Parsers {
 			@Override
 			public Set<String> known(ParseResult result) {
 				TLObject written = writer(active, result);
-				return written == null ? Set.of() : confirmedTexts(written);
+				return written == null ? Set.of() : confirmedTexts.apply(written);
 			}
 
 			@Override
 			public ParseResult review(ParseResult result, List<String> unknown) {
 				TLObject written = writer(active, result);
 				List<CheckResult> checks = new ArrayList<>();
-				if (written != null && !releasedKinds(written).containsAll(kinds(result))) {
+				if (written != null && !releasedKinds.apply(written).containsAll(kinds(result))) {
 					// Shown to nobody: BankProblems has a text for it.
 					checks.add(new CheckResult(KIND_CHECK, false, "This kind of document was not released."));
 				}
@@ -233,6 +265,37 @@ public final class Parsers {
 			.collect(Collectors.toSet());
 	}
 
+	/**
+	 * What was confirmed for the parser a new one replaces counts for the new one as far as it is the same: the kinds unless it reads the amounts
+	 * of the lines otherwise, which say what comes in and goes out, and of the texts those that are left when it reads the documents.
+	 */
+	static void takeOver(TLObject parser, TLObject former) {
+		Set<String> kinds = new TreeSet<>(releasedKinds(parser));
+		kinds.addAll(sameKinds(parser, former));
+		BankRecords.update(parser, RELEASED_KINDS, kinds.isEmpty() ? null : String.join(",", kinds));
+		Set<String> known = confirmedTexts(former);
+		for (TLObject document : confirmed(former)) {
+			String texts = texts(parser, document);
+			String same = texts == null ? "" : texts.lines().filter(known::contains).collect(Collectors.joining("\n"));
+			if (!same.isEmpty()) {
+				confirm(parser, document, same);
+			}
+		}
+	}
+
+	/** The released kinds of a parser that hold for the one that replaces it. */
+	private static Set<String> sameKinds(TLObject parser, TLObject former) {
+		WrittenParser written = toParser(parser);
+		WrittenParser replaced = toParser(former);
+		return written.kind() != null && written.kind() == replaced.kind() && !ParserCorrection.differences(replaced, written).contains(FormReader.LINES + ".amount")
+			? releasedKinds(former) : Set.of();
+	}
+
+	/** The documents somebody has confirmed for the parser. */
+	static List<TLObject> confirmed(TLObject parser) {
+		return confirmations(parser).stream().map(TLObject::tContainer).filter(Objects::nonNull).toList();
+	}
+
 	private static List<TLObject> confirmations(TLObject parser) {
 		return referers(parser, CONFIRMATION, PARSER);
 	}
@@ -247,6 +310,11 @@ public final class Parsers {
 		if (texts == null) {
 			return false;
 		}
+		confirm(parser, document, texts);
+		return true;
+	}
+
+	private static void confirm(TLObject parser, TLObject document, String texts) {
 		TLObject confirmation = confirmations(parser).stream().filter(known -> known.tContainer() == document).findFirst().orElse(null);
 		if (confirmation == null) {
 			confirmation = BankRecords.create(CONFIRMATION, document);
@@ -256,7 +324,6 @@ public final class Parsers {
 			document.tUpdateByName(CONFIRMATIONS, all);
 		}
 		BankRecords.update(confirmation, TEXTS, texts);
-		return true;
 	}
 
 	private static String texts(TLObject parser, TLObject document) {
@@ -333,14 +400,14 @@ public final class Parsers {
 	}
 
 	/**
-	 * Has the documents read again that are not booked and that the parser has read, or that it fits and a shipped one has read or one that
+	 * Has the documents read again that are not booked and that the parser or one it replaces has read, or that it fits and a shipped one has read or one that
 	 * nobody has confirmed them for.
 	 */
 	static void queueFailed(TLObject parser) {
-		Object type = parser.tValueByName(DOCUMENT_TYPE);
+		Set<Object> types = types(parser);
 		WrittenParser written = toParser(parser);
 		BankRecords.inState("failed").stream().map(TLObject::tContainer).filter(document -> document != null)
-			.filter(document -> type.equals(BankRecords.part(document).tValueByName(DOCUMENT_TYPE)) || (shippedReader(document) != null || unreleased(document) != null) && fits(document, written))
+			.filter(document -> types.contains(BankRecords.part(document).tValueByName(DOCUMENT_TYPE)) || (shippedReader(document) != null || unreleased(document) != null) && fits(document, written))
 			.forEach(Parsers::queue);
 	}
 
@@ -394,6 +461,25 @@ public final class Parsers {
 
 	static TLObject activeOf(TLObject document) {
 		return of(document).stream().filter(parser -> isIn(parser, ACTIVE)).findFirst().orElse(null);
+	}
+
+	/** The parser that is switched off when this one is released, or was then. <code>null</code> if there is none. */
+	static TLObject replaced(TLObject parser) {
+		return (TLObject) parser.tValueByName(REPLACES);
+	}
+
+	/** The parser and those it replaces, one after the other. */
+	static List<TLObject> withReplaced(TLObject parser) {
+		Set<TLObject> result = new LinkedHashSet<>();
+		for (TLObject next = parser; next != null && result.add(next); next = replaced(next)) {
+			// The next one is taken.
+		}
+		return List.copyOf(result);
+	}
+
+	/** The types a document has that was read by the parser or by one it replaces. */
+	static Set<Object> types(TLObject parser) {
+		return withReplaced(parser).stream().map(each -> each.tValueByName(DOCUMENT_TYPE)).collect(Collectors.toSet());
 	}
 
 	private static List<TLObject> referers(TLObject target, String type, String reference) {
@@ -462,11 +548,14 @@ public final class Parsers {
 	 * <p>
 	 * Of the newest {@value #REGRESSION_LIMIT} documents of banks, {@value #REGRESSION_PER_TYPE} are tried for each other
 	 * parser. The documents a parser for the same sample has read are left out, and those of the shipped one that has read the
-	 * sample: this one is to replace it. So are those that wait for a confirmation, as nobody knows yet whose they are.
+	 * sample: this one is to replace it, as the given one. So are those that wait for a confirmation, as nobody knows yet whose they are.
 	 * </p>
 	 */
-	static String fitsOther(WrittenParser parser, TLObject sample) {
+	static String fitsOther(WrittenParser parser, TLObject sample, TLObject replaced) {
 		Set<Object> own = typesFor(sample);
+		if (replaced != null) {
+			own.addAll(types(replaced));
+		}
 		own.add(parser.documentType());
 		List<String> persons = persons();
 		BinaryData ownFile = BankImport.file(sample);
@@ -518,15 +607,25 @@ public final class Parsers {
 			ResKey reasons = BankProblems.withoutValues(trial.reasons());
 			throw new TopLogicException(reasons == null ? I18NConstants.ERROR_PARSER_NOT_PASSED : I18NConstants.ERROR_PARSER_NOT_PASSED__REASONS.fill(reasons));
 		}
-		String other = fitsOther(written, sample);
+		TLObject replaced = replaced(parser);
+		TLObject successor = replaced == null ? null : active().stream().filter(active -> active != parser && active != replaced && withReplaced(active).contains(replaced)).findFirst().orElse(null);
+		if (successor != null) {
+			throw new TopLogicException(I18NConstants.ERROR_PARSER_REPLACED__TYPE.fill(successor.tValueByName(DOCUMENT_TYPE)));
+		}
+		String other = fitsOther(written, sample, replaced);
 		if (other != null) {
 			throw new TopLogicException(I18NConstants.ERROR_PARSER_FITS_OTHER__TYPE.fill(other));
 		}
 		return trial.result();
 	}
 
-	/** Stores a parser that was written for the document, in place of a former draft for it. */
-	static TLObject store(TLObject document, Draft draft, ParseResult result, Person requestedBy, Date requestedAt) {
+	/**
+	 * Stores a parser that was written for the document, in place of a former draft for it.
+	 *
+	 * @param replaced
+	 *        The parser that is switched off when this one is released, <code>null</code> for none.
+	 */
+	static TLObject store(TLObject document, Draft draft, TLObject replaced, ParseResult result, Person requestedBy, Date requestedAt) {
 		of(document).stream().filter(former -> isIn(former, DRAFT)).forEach(TLObject::tDelete);
 		WrittenParser written = draft.parser();
 		TLObject parser = BankRecords.create("Parser", null);
@@ -538,6 +637,7 @@ public final class Parsers {
 		parser.tUpdateByName(CHECKS, result.checks().stream().map(CheckResult::name).distinct().collect(Collectors.joining("\n")));
 		parser.tUpdateByName(LEFT_OUT, draft.leftOut().isEmpty() ? null : String.join("\n", draft.leftOut()));
 		parser.tUpdateByName(SAMPLE, document);
+		parser.tUpdateByName(REPLACES, replaced);
 		parser.tUpdateByName(REQUESTED_BY, requestedBy == null ? null : MetaLabelProvider.INSTANCE.getLabel(requestedBy));
 		parser.tUpdateByName(REQUESTED_AT, requestedAt);
 		parser.tUpdateByName(STATE, state(DRAFT));

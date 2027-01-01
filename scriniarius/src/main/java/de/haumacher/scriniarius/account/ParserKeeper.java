@@ -4,6 +4,7 @@
 package de.haumacher.scriniarius.account;
 
 import java.util.Date;
+import java.util.stream.Stream;
 
 import com.top_logic.knowledge.service.CommitActions;
 import com.top_logic.knowledge.wrap.person.Person;
@@ -76,9 +77,17 @@ public class ParserKeeper implements TLLifecycleHandler, TLChangeHandler {
 			Parsers.releaseKinds(parser, result);
 			TLObject sample = (TLObject) parser.tValueByName(Parsers.SAMPLE);
 			Parsers.confirm(parser, sample);
-			Parsers.of(sample).stream().filter(former -> former != parser && Parsers.isIn(former, Parsers.ACTIVE))
+			TLObject replaced = Parsers.replaced(parser);
+			if (replaced != null) {
+				Parsers.takeOver(parser, replaced);
+			}
+			Stream.concat(Parsers.of(sample).stream(), Parsers.withReplaced(parser).stream()).filter(former -> former != parser && Parsers.isIn(former, Parsers.ACTIVE))
 				.forEach(former -> former.tUpdateByName(Parsers.STATE, Parsers.state(Parsers.OFF)));
-			Parsers.queue(sample);
+			if (ParserReplacement.isToFollow(sample, parser)) {
+				ParserRequests.settle(sample);
+			} else {
+				Parsers.queue(sample);
+			}
 		}
 		parser.tUpdateByName(Parsers.RELEASED_BY, MetaLabelProvider.INSTANCE.getLabel(TLContext.currentUser()));
 		parser.tUpdateByName(Parsers.RELEASED_AT, new Date());

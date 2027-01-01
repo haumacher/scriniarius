@@ -23,6 +23,7 @@ import com.top_logic.model.TLReference;
 import com.top_logic.model.security.ModelAccessRights;
 import com.top_logic.model.util.TLModelUtil;
 import com.top_logic.tool.boundsec.simple.SimpleBoundCommandGroup;
+import com.top_logic.util.TLContext;
 
 import de.haumacher.scriniarius.bank.parser.DraftException;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter;
@@ -403,16 +404,33 @@ public final class ParserRequests {
 
 	/** The type of a document of another parser that the one written for the document fits, too, <code>null</code> if there is none. */
 	public static String fitsOther(WrittenParser parser, Work work) {
-		return Parsers.fitsOther(parser, work.document());
+		return Parsers.fitsOther(parser, work.document(), Parsers.activeOf(work.document()));
 	}
 
 	/** Stores the parser as a draft, with what it does with other documents. */
 	public static void store(TLObject request, Work work, Draft draft, List<Tried> others) {
 		Trial trial = ParserDrafter.run(draft.parser(), work.file(), work.order().names(), FormChecks::ofParser);
-		Parsers.store(work.document(), draft, trial.result(), (Person) request.tValueByName(REQUESTED_BY), (Date) request.tValueByName(REQUESTED_AT));
+		Parsers.store(work.document(), draft, Parsers.activeOf(work.document()), trial.result(), (Person) request.tValueByName(REQUESTED_BY), (Date) request.tValueByName(REQUESTED_AT));
 		// What the parser was told not to fit goes with the document, as all that was tried with others.
 		Stream<Tried> excluded = draft.excluded().stream().map(sample -> new Tried((TLObject) sample.source(), BankProblems.stored(List.of(I18NConstants.PARSER_EXCLUDED))));
-		request.tUpdateByName(TRIALS, Stream.concat(others.stream(), excluded).filter(tried -> isIn(tried.document(), (TLObject) work.document().tValueByName("area"))).map(tried -> {
+		written(request, Stream.concat(others.stream(), excluded).toList());
+	}
+
+	/** Stores a parser somebody has corrected, as a draft that was asked for and is written. */
+	static TLObject store(TLObject document, Draft draft, TLObject replaced, ParseResult result, List<Tried> others) {
+		TLObject former = of(document);
+		if (former != null) {
+			remove(former);
+		}
+		TLObject request = BankRecords.create("ParserRequest", document);
+		document.tUpdateByName(PARSER_REQUEST, request);
+		written(request, others);
+		return Parsers.store(document, draft, replaced, result, TLContext.currentUser(), new Date());
+	}
+
+	private static void written(TLObject request, List<Tried> others) {
+		TLObject area = (TLObject) request.tContainer().tValueByName("area");
+		request.tUpdateByName(TRIALS, others.stream().filter(tried -> isIn(tried.document(), area)).map(tried -> {
 			TLObject stored = BankRecords.create("ParserTrial", request);
 			stored.tUpdateByName(BankRecords.DOCUMENT, tried.document());
 			stored.tUpdateByName(PROBLEM, tried.problem());

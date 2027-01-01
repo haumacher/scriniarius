@@ -374,6 +374,12 @@ record BankForm(Type type, DocumentKind kind, String documentType, String parser
 		return snapshots.stream().map(ProposedSnapshot::totalValue).filter(Objects::nonNull).reduce(BigDecimal::add).orElse(null);
 	}
 
+	/** Whether both say the same, whatever parser has read it. */
+	boolean isSame(BankForm other) {
+		return new BankForm(type, kind, other.documentType, other.parserVersion, bank, account, day, accountName, coverage, lines, settlementAccount, settlements, positions, totalValue)
+			.equals(other);
+	}
+
 	/** Whether there is something to be booked or recorded. */
 	boolean isEmpty() {
 		return lines.isEmpty() && settlements.isEmpty() && positions.isEmpty() && totalValue == null;

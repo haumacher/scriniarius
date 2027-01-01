@@ -101,6 +101,13 @@ final class BankRecords {
 		return Payments.objects(state(name).tReferers(reference("BankDocument", Payments.STATE)));
 	}
 
+	/** What the parsers with the given types have read in all areas, i.e. the parts {@link #BANK_DOCUMENT}, the newest first. */
+	static List<TLObject> readBy(Collection<?> documentTypes) {
+		TLClass documents = type("BankDocument");
+		return PersistencyLayer.getKnowledgeBase().search(queryResolved(filter(TypeQueries.allOfType(documents), inLiteralSet(flex(MOPrimitive.STRING, "documentType"), documentTypes)),
+			orderDesc(TypeQueries.createRevision(documents)), TLObject.class)).stream().filter(TLObject::tValid).toList();
+	}
+
 	/** Whether the document states the lines of an account, unlike one about securities. */
 	static boolean isOfAccount(TLObject part) {
 		return BankForms.type(part) == BankForm.Type.ACCOUNT;

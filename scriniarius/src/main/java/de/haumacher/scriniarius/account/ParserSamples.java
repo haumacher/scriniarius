@@ -17,6 +17,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -191,15 +193,10 @@ final class ParserSamples {
 	}
 
 	private static void tryOthers(WrittenParser parser, TLObject document, Collection<Sample> shown, Runnable check, Trials trials) {
-		Set<Object> known = shown.stream().map(Sample::source).collect(Collectors.toSet());
-		BinaryData own = BankImport.file(document);
-		int count = 0;
-		for (TLObject other : newest(AREA, (TLObject) document.tValueByName(AREA), OTHER_LIMIT)) {
+		fitting(parser, document, shown.stream().map(Sample::source).collect(Collectors.toSet()), () -> {
 			check.run();
-			BinaryData file = isOther(document, other) && !known.contains(other) ? BankImport.file(other) : null;
-			if (file == null || isSame(document, own, other, file) || !BankDocuments.isRecognized(file, parser)) {
-				continue;
-			}
+			return false;
+		}, (other, file) -> {
 			List<Problem> problems;
 			try {
 				problems = ParserDrafter.read(parser, file, FormChecks::ofParser).problems();
@@ -207,6 +204,27 @@ final class ParserSamples {
 				problems = null;
 			}
 			trials.add(other, file, problems);
+		});
+	}
+
+	/**
+	 * The documents of the area with the signature of the parser.
+	 *
+	 * @param isOver
+	 *        Asked before each file that is opened, whether that is enough.
+	 */
+	static void fitting(WrittenParser parser, TLObject document, Set<?> known, BooleanSupplier isOver, BiConsumer<TLObject, BinaryData> found) {
+		BinaryData own = BankImport.file(document);
+		int count = 0;
+		for (TLObject other : newest(AREA, (TLObject) document.tValueByName(AREA), OTHER_LIMIT)) {
+			if (isOver.getAsBoolean()) {
+				break;
+			}
+			BinaryData file = isOther(document, other) && !known.contains(other) ? BankImport.file(other) : null;
+			if (file == null || isSame(document, own, other, file) || !BankDocuments.isRecognized(file, parser)) {
+				continue;
+			}
+			found.accept(other, file);
 			if (++count == OTHER_FILES) {
 				break;
 			}

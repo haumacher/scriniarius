@@ -148,6 +148,15 @@ What each round has shown is stored at the request for the person who reads the 
 may go or move to another area: their values are replaced in the script, and what became of them is a `ParserTrial`, which goes with them. Work that is cut off by a stop of the application
 is begun anew once; after that, and after any error, somebody has to ask again.
 
+**Single entries are corrected by Albert**, when a user says that a value is wrong (skill `correct-parser` and its tools in `scriniarius.parsers.config.xml`, functions `scriniariusParserEntries`,
+`scriniariusTryParser`, `scriniariusCorrectParser`, class `Corrections`). `ParserCorrection` puts other expressions into the script, or leaves entries out, and compares what both scripts read, in
+the document and in up to 20 others of the parser. The same gates hold as for a draft of the language model, and a correction is refused if another document is not read any more that
+was read before. Of documents the user may not see, the answer has the number only. The result is a draft that refers to the parser it replaces (`Parser#replaces`), and so is a parser written again.
+
+**When a parser that replaces another is released**, that one is switched off, and what was confirmed for it counts for the new one (`Parsers.takeOver`). `ReadingService` then reads its
+documents by both (`ParserReplacement`), and books again those whose form is another one. A document stays as booked if the new parser does not read it, if it has texts
+nobody has confirmed, or if a payment somebody has assigned would be lost. The page of the parser says before the release how many documents that are.
+
 A draft passes if the form is complete and its checks (`FormChecks`, the ones a person's entries have to pass, too) find
 nothing, and if `ScriptReview` finds no fixed position, no value of the document and a signature that names the bank. The name of a person the archive knows counts as a value, unless it is part of the name of the
 bank. The same is checked when it is released, also for a draft of a former version. **A change of `FORMS.md` changes what the language model

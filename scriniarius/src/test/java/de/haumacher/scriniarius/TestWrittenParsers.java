@@ -25,10 +25,15 @@ import junit.framework.Test;
 
 import test.com.top_logic.basic.BasicTestCase;
 
+import com.top_logic.ai.core.agent.AgentApplicationService;
+import com.top_logic.ai.core.agent.AgentPolicyService;
 import com.top_logic.ai.core.execution.AgentExecutionStore;
+import com.top_logic.ai.core.message.ToolCall;
 import com.top_logic.ai.core.provider.ProviderException;
+import com.top_logic.ai.core.provider.ProviderRequest;
 import com.top_logic.ai.core.provider.ScriptedModel.Reply;
 import com.top_logic.ai.core.provider.ScriptedProvider;
+import com.top_logic.ai.tool.api.ToolSchema;
 import com.top_logic.basic.ExceptionUtil;
 import com.top_logic.basic.IdentifierUtil;
 import com.top_logic.basic.exception.I18NFailure;
@@ -896,9 +901,13 @@ public class TestWrittenParsers extends BasicTestCase {
 	}
 
 	private static String tool(Person person, String tool, String argument, String script) {
+		return tool(person, tool, Map.of(argument, script));
+	}
+
+	private static String tool(Person person, String tool, Map<String, String> arguments) {
 		String answer;
 		try {
-			answer = String.valueOf(FilingFixture.run(person, "tool -> arguments -> aiCallTool($tool, $arguments)", tool, new HashMap<>(Map.of(argument, script))));
+			answer = String.valueOf(FilingFixture.run(person, "tool -> arguments -> aiCallTool($tool, $arguments)", tool, new HashMap<>(arguments)));
 		} catch (RuntimeException ex) {
 			answer = ex.toString();
 		}
@@ -1069,10 +1078,14 @@ public class TestWrittenParsers extends BasicTestCase {
 
 	/** The parser for purchases, released with the one of January. */
 	private TLObject purchases() throws Exception {
+		return purchases(ArtificialBank.PURCHASE_SCRIPT);
+	}
+
+	private TLObject purchases(String script) throws Exception {
 		giro(ArtificialBank.IBAN);
 		portfolio();
 		TLObject first = read(_anna, _area, purchase("01", "30", "300,00", "Auftragsart|Kauf"));
-		TLObject parser = written(first, ArtificialBank.answer("Nordlicht:Kauf", ArtificialBank.PURCHASE_SIGNATURE, ArtificialBank.PURCHASE_SCRIPT));
+		TLObject parser = written(first, ArtificialBank.answer("Nordlicht:Kauf", ArtificialBank.PURCHASE_SIGNATURE, script));
 		assertNotNull(text(root(), first) + rounds(root(), first), parser);
 		set(root(), parser, "active");
 		await("It is booked.", () -> "booked".equals(state(first)));
@@ -1439,10 +1452,310 @@ public class TestWrittenParsers extends BasicTestCase {
 		assertNotNull(progress(_anna, restored));
 	}
 
+	private static final String PAYMENT_DAY = "paymentDay: $doc.bankTextBeside(\"Wertstellung\")";
+
+	/** Takes the day of the trade for that of the payment, which no check finds. */
+	private static final String WRONG_DAY = ArtificialBank.PURCHASE_SCRIPT.replace(PAYMENT_DAY, "paymentDay: $doc.bankTextBeside(\"Handelstag\")");
+
+	private TLObject house() {
+		return (TLObject) change(_anna, """
+			area -> scriniariusAddAccount(new(`scriniarius:Dossier`)..set(`scriniarius:Dossier#area`, $area)..set(`scriniarius:Dossier#name`, "House"), "EUR", true, [], null)""", _area);
+	}
+
+	private static String id(TLObject object) {
+		return object.tTable().getName() + ":" + IdentifierUtil.toExternalForm(object.tIdLocal());
+	}
+
+	/** What a tool of the assistant answers. */
+	private static String parser(String tool, Person person, TLObject document, String entries, String leaveOut) {
+		Map<String, String> arguments = new HashMap<>(Map.of("document", id(document)));
+		if (entries != null) {
+			arguments.put("entries", entries);
+		}
+		if (leaveOut != null) {
+			arguments.put("leaveOut", leaveOut);
+		}
+		// Who calls it commits what it changes.
+		String answer = "saveCorrection".equals(tool) ? (String) change(person, "arguments -> aiCallTool('parser.saveCorrection', $arguments)", arguments) : tool(person, "parser." + tool, arguments);
+		HistoryUtils.updateSessionRevision();
+		return answer.replace("\\\"", "\"");
+	}
+
+	/** One entry is corrected by the assistant, tried with the other documents and released. What is booked follows, except for what a person has changed. */
+	public void testCorrection() throws Exception {
+		TLObject former = purchases(WRONG_DAY);
+		TLObject january = (TLObject) eval(root(), "p -> $p.get(`scriniarius:Parser#sample`)", former);
+		TLObject february = later(_anna, _area, purchase("02", "10", "100,00", "Auftragsart|Kauf"));
+		TLObject foreign = later(_ben, _other, purchase("03", "5", "50,00", "Auftragsart|Kauf"));
+		assertEquals("booked", state(february));
+		assertEquals("2031-01-05: Artificial Fund 300.00 (30)\n2031-02-05: Artificial Fund 100.00 (10)", payments());
+		change(_anna, "p -> $p.set(`scriniarius:Payment#date`, dateFormat('yyyy-MM-dd').parse('2031-02-09'))",
+			eval(root(), "all(`scriniarius:Payment`).filter(p -> dateFormat('MM').format($p.get(`scriniarius:Payment#date`)) == '02').singleElement()"));
+		change(_anna, "d -> $d.set(`scriniarius:Document#name`, 'My purchase')", january);
+		assertEquals(Boolean.TRUE, eval(_anna, "d -> scriniariusCanCorrectParser($d)", january));
+		_asked.clear();
+
+		String read = parser("readParser", _anna, january, null, null);
+		assertContains("released, in use", read);
+		assertContains("paymentDay: $doc.bankTextBeside(\"Handelstag\")", read);
+		assertContains("paymentDay: 2031-01-05", read);
+		assertContains("Wertstellung", read);
+
+		String tried = parser("tryCorrection", _anna, january, PAYMENT_DAY, null);
+		assertContains("- paymentDay: 2031-01-05 -> 2031-01-07", tried);
+		assertContains("It can be saved.", tried);
+		assertContains("Tried: 2, with other values: 2, not read any more: 0", tried);
+		assertContains("the user has no access to 1.", tried);
+		assertContains("paymentDay: 2031-02-05 -> 2031-02-07", tried);
+		assertFalse("Another area.", tried.contains("2031-03") || tried.contains("Ben"));
+		assertEquals("Nothing is stored.", 1, parsers());
+
+		String saved = parser("saveCorrection", _anna, january, PAYMENT_DAY, null);
+		assertContains("Saved as the parser 'Nordlicht:Kauf-2'", saved);
+		assertContains("only an administrator can do", saved);
+		assertEquals(2, parsers());
+		assertEquals(WAITS, text(_anna, january));
+		TLObject parser = (TLObject) progress(root(), january).get("parser");
+		assertSame(former, eval(root(), "p -> $p.get(`scriniarius:Parser#replaces`)", parser));
+		assertContains("parsers-anna", (String) eval(root(), "p -> $p.get(`scriniarius:Parser#requestedBy`)", parser));
+		assertNothingOfTheDocument(parser);
+		assertEquals("[purchase-02.pdf: Everything is read that is needed for booking.]", trials(_anna, january));
+		assertNull("Only administrators see it.", english(_anna, "p -> scriniariusParserReplacement($p)", parser));
+		assertEquals("It reads these entries otherwise: Day of payment. 3 documents were read with the former parser. 3 of them get other values, and "
+			+ "what was booked follows after the release, except for what somebody has changed.", english(root(), "p -> scriniariusParserReplacement($p)", parser));
+		awaitRead();
+		HistoryUtils.updateSessionRevision();
+		assertEquals("Nordlicht:Kauf", reader(january));
+
+		// A further correction starts from the draft and takes its place.
+		saved = parser("saveCorrection", _anna, january, "label: $doc.bankTextAfter(\"Kaufabrechnung\")", null);
+		assertContains("Saved as the parser 'Nordlicht:Kauf-2'", saved);
+		assertEquals(2, parsers());
+		TLObject second = (TLObject) progress(root(), january).get("parser");
+		assertSame(former, eval(root(), "p -> $p.get(`scriniarius:Parser#replaces`)", second));
+		assertContains(PAYMENT_DAY, (String) eval(root(), "p -> $p.get(`scriniarius:Parser#script`)", second));
+
+		set(root(), second, "active");
+		await("All follow.", () -> List.of(january, february, foreign).stream().allMatch(d -> "Nordlicht:Kauf-2".equals(reader(d))));
+		assertEquals("2031-01-07: Artificial Fund 300.00 (30)\n2031-02-09: Artificial Fund 100.00 (10)", payments());
+		assertEquals("booked", state(january));
+		assertEquals("The title a person has given stays.", "My purchase", eval(root(), "d -> $d.get(`scriniarius:Document#name`)", january));
+		assertEquals("off", eval(root(), "p -> $p.get(`scriniarius:Parser#state`).get(`tl.model:TLClassifier#name`)", former));
+		assertEquals("The language model was not asked for a parser.", List.of(), _asked);
+		assertNull(english(root(), "p -> scriniariusParserReplacement($p)", second));
+
+		// What was confirmed for the former parser still is.
+		assertEquals("booked", state(later(_anna, _area, purchase("04", "5", "50,00", "Auftragsart|Kauf"))));
+		assertEquals(unknown("'Veräußerung'"), state(later(_anna, _area, purchase("05", "5", "50,00", "Auftragsart|Veräußerung"))));
+	}
+
+	/** What the texts of several documents have confirmed holds for the corrected parser. */
+	public void testConfirmationsOfFormerParser() throws Exception {
+		purchases(WRONG_DAY);
+		TLObject sale = later(_anna, _area, purchase("03", "20", "200,00", "Auftragsart|Veräußerung"));
+		change(root(), "d -> scriniariusReleaseKind($d)", sale);
+		await("It is booked.", () -> "booked".equals(state(sale)));
+		TLObject waiting = later(_anna, _area, purchase("04", "5", "50,00", "Auftragsart|Rückabwicklung"));
+		assertEquals(unknown("'Rückabwicklung'"), state(waiting));
+
+		assertContains("Saved", parser("saveCorrection", _anna, sale, PAYMENT_DAY, null));
+		TLObject parser = (TLObject) progress(root(), sale).get("parser");
+		assertEquals("It reads these entries otherwise: Day of payment. 2 documents were read with the former parser. 2 of them get other values, and "
+			+ "what was booked follows after the release, except for what somebody has changed.", english(root(), "p -> scriniariusParserReplacement($p)", parser));
+		set(root(), parser, "active");
+		await("They follow.", () -> payments().equals("2031-01-07: Artificial Fund 300.00 (30)\n2031-03-07: Artificial Fund 200.00 (20)"));
+		awaitRead();
+		HistoryUtils.updateSessionRevision();
+		assertEquals(unknown("'Rückabwicklung'"), state(waiting));
+		assertEquals("Nordlicht:Kauf-2", reader(waiting));
+		assertEquals("booked", state(later(_anna, _area, purchase("05", "5", "50,00", "Auftragsart|Kauf"))));
+		assertEquals("booked", state(later(_anna, _area, purchase("06", "5", "50,00", "Auftragsart|Veräußerung"))));
+	}
+
+	/** What would not pass for the language model that writes a parser does not pass for the assistant either. */
+	public void testCorrectionRefused() throws Exception {
+		TLObject former = purchases(WRONG_DAY);
+		TLObject january = (TLObject) eval(root(), "p -> $p.get(`scriniarius:Parser#sample`)", former);
+		TLObject february = later(_anna, _area, ArtificialBank.purchase("02", "10", "10,00", "Kurswert|100,00 EUR", "Auftragsart|Kauf", "Provision|4,90 EUR", "Zu Ihren Lasten|104,90 EUR"));
+		change(root(), "d -> scriniariusReleaseKind($d)", february);
+		await("It is booked.", () -> "booked".equals(state(february)));
+
+		for (String[] refused : new String[][] {
+			{ "paymentDay: \"07.01.2031\"", null, "07.01.2031" },
+			{ "security: \"Artificial Fund\"", null, "Artificial Fund" },
+			{ "net: $doc.bankLineAmount(\"Kurswert\") + 0", null, "- " },
+			{ "charges: $doc.bankCharges({\"Handelsentgelt\": \"fee\"})", null, "Documents that were read before would not be read any more: 1" },
+			{ "reference: $doc.bankTextBeside(\"Ordernummer\")", null, "'reference'" },
+			{ "nosuchentry: $doc.bankTextBeside(\"Konto\")", null, "The form has no entry 'nosuchentry'" },
+			{ "paymentDay: nosuchfunction($doc)", null, "nosuchfunction" },
+			{ "paymentDay: $doc.bankTextBeside(\"Handelstag\")", null, "Nothing is changed" },
+			{ null, "net", "net" },
+			{ null, "reference", "no entry 'reference'" },
+			{ null, null, "Nothing" } }) {
+			for (String tool : List.of("tryCorrection", "saveCorrection")) {
+				String answer = parser(tool, _anna, january, refused[0], refused[1]);
+				assertContains(refused[2], answer);
+				assertFalse(answer, answer.contains("It can be saved") || answer.contains("Saved as"));
+			}
+		}
+		assertEquals(1, parsers());
+		assertEquals(0, count("ParserRequest"));
+		assertEquals("Nordlicht:Kauf", reader(january));
+
+		// The one that waits is the only one.
+		assertContains("Saved", parser("saveCorrection", _anna, february, PAYMENT_DAY, null));
+		assertContains("Another correction of this parser", parser("saveCorrection", _anna, january, "label: $doc.bankTextAfter(\"Kaufabrechnung\")", null));
+		assertEquals(2, parsers());
+	}
+
+	/** What no written parser has read cannot be corrected, and nobody corrects what they may not change. Each time, the answer says why. */
+	public void testNothingToCorrect() throws Exception {
+		TLObject document = read(_anna, _area, march());
+		assertContains("No parser has read this document", parser("readParser", _anna, document, null, null));
+		assertEquals(Boolean.FALSE, eval(_anna, "d -> scriniariusCanCorrectParser($d)", document));
+		write(_anna, document);
+		assertContains("The language model is writing a parser", parser("tryCorrection", _anna, document, "iban: $doc.bankTextBeside(\"IBAN\")", null));
+		change(_anna, "d -> scriniariusWithdrawParser($d)", document);
+
+		TLObject old = draft(document, ArtificialBank.TYPE, ArtificialBank.SIGNATURE, ArtificialBank.OLD_SCRIPT, null);
+		assertContains("written by a former version", parser("saveCorrection", _anna, document, "iban: $doc.bankTextBeside(\"IBAN\")", null));
+		change(root(), "p -> $p.delete()", old);
+
+		TLObject shipped = later(_anna, _area, xml(camt("053", "1000.00", line("07.01.", "Example Shop", "Shoes", "-6.00"))));
+		for (String tool : List.of("readParser", "tryCorrection", "saveCorrection")) {
+			assertContains("That one cannot be changed here", parser(tool, _anna, shipped, "readParser".equals(tool) ? null : "bank: \"Other\"", null));
+			String foreign = parser(tool, _ben, shipped, "readParser".equals(tool) ? null : "bank: \"Other\"", null);
+			assertFalse(foreign, foreign.contains("That one cannot be changed here") || foreign.contains("Example"));
+		}
+		assertEquals(0, parsers());
+		assertNull(english(_ben, "d -> scriniariusParserEntries($d)", shipped));
+		assertNull(english(_ben, "d -> scriniariusTryParser($d, null, 'bank')", shipped));
+		assertTrue(failure(() -> change(_ben, "d -> scriniariusCorrectParser($d, null, 'bank')", shipped)).contains("ERROR_NO_WRITE_ACCESS"));
+	}
+
+	/** A line whose text is read otherwise is still the same one, with what a person has assigned. */
+	public void testCorrectedLines() throws Exception {
+		giro(ArtificialBank.IBAN);
+		TLObject house = house();
+		TLObject document = read(_anna, _area, march());
+		TLObject parser = written(document, ArtificialBank.answer().replace("lines.counterparty: $row[\"Wer\"]", "lines.counterparty: $row[\"Art\"]"));
+		set(root(), parser, "active");
+		await("It is booked.", () -> "booked".equals(state(document)));
+		change(_anna, "p -> a -> scriniariusAssignPayment($p, $a)", payment("Ausgang"), house);
+		awaitRead();
+		HistoryUtils.updateSessionRevision();
+		assertEquals(2, count("Payment"));
+
+		assertContains("lines.counterparty, row 1: Eingang -> Beispiel Werke", parser("tryCorrection", _anna, document, "lines.counterparty: $row[\"Wer\"]", null));
+		assertContains("Saved", parser("saveCorrection", root(), document, "lines.counterparty: $row[\"Wer\"]", null));
+		set(root(), (TLObject) progress(root(), document).get("parser"), "active");
+		await("It follows.", () -> !"Nordlicht:Kontoauszug".equals(reader(document)));
+		assertEquals(books(), 2, count("Payment"));
+		assertSame(house, eval(root(), "p -> $p.get(`scriniarius:Payment#postings`).map(x -> $x.get(`scriniarius:Posting#account`)).filter(a -> $a.container().get(`scriniarius:Dossier#name`) == 'House').singleElement()",
+			payment("Laden Beispiel")));
+	}
+
+	/** The document is called and dated as the corrected parser reads it, unless a person has changed that. */
+	public void testDocumentFollows() throws Exception {
+		TLObject former = purchases(ArtificialBank.PURCHASE_SCRIPT.replace("day: $doc.bankTextBeside(\"Handelstag\")", "day: $doc.bankTextBeside(\"Wertstellung\")")
+			.replace("security: $doc.bankTextBeside(\"Wertpapier\")", "security: $doc.bankTextBeside(\"ISIN\")").replace("portfolio: $doc", "reference: $doc.bankTextBeside(\"Depotnummer\")\nportfolio: $doc"));
+		TLObject january = (TLObject) eval(root(), "p -> $p.get(`scriniarius:Parser#sample`)", former);
+		TLObject february = later(_anna, _area, purchase("02", "10", "100,00", "Auftragsart|Kauf"));
+		assertEquals("booked", state(february));
+		change(_anna, "d -> $d.set(`scriniarius:Document#documentDate`, dateFormat('yyyy-MM-dd').parse('2031-02-20'))", february);
+		String shown = "d -> dateFormat('yyyy-MM-dd').format($d.get(`scriniarius:Document#documentDate`)) + ' ' + $d.get(`scriniarius:Document#readTitle`)";
+		String title = (String) eval(root(), shown, january);
+		assertTrue(title, title.startsWith("2031-01-07 ") && title.endsWith(" XX000TEST010"));
+
+		assertContains("Saved", parser("saveCorrection", _anna, february, "day: $doc.bankTextBeside(\"Handelstag\")\nsecurity: $doc.bankTextBeside(\"Wertpapier\")", "reference"));
+		set(root(), (TLObject) progress(root(), february).get("parser"), "active");
+		await("They follow.", () -> List.of(january, february).stream().allMatch(d -> "Nordlicht:Kauf-2".equals(reader(d))));
+		assertEquals(title.replace("01-07", "01-05").replaceAll(" XX000TEST010$", " Artificial Fund"), eval(root(), shown, january));
+		assertTrue((String) eval(root(), shown, february), ((String) eval(root(), shown, february)).matches("2031-02-20 .* Artificial Fund"));
+		assertEquals("[2031-01-05, 2031-02-05]", String.valueOf(eval(root(), """
+			all(`scriniarius:Posting`).filter(x -> $x.get(`scriniarius:Posting#quantity`) != null).map(x -> dateFormat("yyyy-MM-dd").format($x.get(`scriniarius:Posting#bookingDate`))).sort()""")));
+	}
+
+	/** A second parser that reads the documents of a released one, without replacing it, is not released. */
+	public void testSecondParser() throws Exception {
+		TLObject document = read(_anna, _area, march());
+		set(root(), written(document, ArtificialBank.answer()), "active");
+		await("It is read.", () -> state(document).startsWith("noAccount"));
+		TLObject other = later(_anna, _area, april());
+		TLObject second = draft(other, "Nordlicht:Zweiter", ArtificialBank.SIGNATURE, ArtificialBank.SCRIPT, "accountStatement");
+		assertContains("ERROR_PARSER_FITS_OTHER", failure(() -> set(root(), second, "active")));
+		// As one that replaces it, it is.
+		change(root(), "p -> q -> $p.set(`scriniarius:Parser#replaces`, $q)", second, eval(root(), "all(`scriniarius:Parser`).filter(p -> $p.get(`scriniarius:Parser#releasedAt`) != null).singleElement()"));
+		set(root(), second, "active");
+		await("Both are read.", () -> List.of(document, other).stream().allMatch(d -> "Nordlicht:Zweiter".equals(reader(d))));
+		TLObject third = draft(other, "Nordlicht:Dritter", ArtificialBank.SIGNATURE, ArtificialBank.SCRIPT, "accountStatement");
+		change(root(), "p -> q -> $p.set(`scriniarius:Parser#replaces`, $q)", third, eval(root(), "p -> $p.get(`scriniarius:Parser#replaces`)", second));
+		assertContains("ERROR_PARSER_REPLACED", failure(() -> set(root(), third, "active")));
+	}
+
+	/** If a payment would go that a person has assigned, the document stays as it is, and the administrator is told before. */
+	public void testLeftAsBooked() throws Exception {
+		giro(ArtificialBank.IBAN);
+		TLObject house = house();
+		TLObject document = read(_anna, _area, ArtificialBank.export("02.03.2031;Beispiel Werke;12,00;250,50", "05.03.2031;Laden Beispiel;7,00;80,00"));
+		TLObject parser = written(document, ArtificialBank.answer("Nordlicht:Umsatzliste", ArtificialBank.EXPORT_SIGNATURE,
+			ArtificialBank.EXPORT_SCRIPT.replace("lines.amount: $row[\"Euro\"]", "lines.amount: $row[\"Zweck\"]").replace("lines.purpose: $row[\"Zweck\"]", "lines.purpose: $row[\"Name\"]")));
+		assertNotNull(text(root(), document) + rounds(root(), document), parser);
+		set(root(), parser, "active");
+		await("It is booked.", () -> "booked".equals(state(document)));
+		change(_anna, "p -> a -> scriniariusAssignPayment($p, $a)", payment("Laden Beispiel"), house);
+		awaitRead();
+		HistoryUtils.updateSessionRevision();
+		String books = books();
+
+		assertContains("Saved", parser("saveCorrection", _anna, document, "lines.amount: $row[\"Euro\"]", null));
+		TLObject corrected = (TLObject) progress(root(), document).get("parser");
+		assertEquals("It reads these entries otherwise: Amount of a line. One document was read with the former parser. None of them gets other values. "
+			+ "One stays as booked, since this parser does not read it completely, its texts are not confirmed, or a payment somebody has assigned would be lost.",
+			english(root(), "p -> scriniariusParserReplacement($p)", corrected));
+		set(root(), corrected, "active");
+		awaitRead();
+		HistoryUtils.updateSessionRevision();
+		assertEquals(books, books());
+		assertEquals("booked", state(document));
+		assertEquals("Nordlicht:Umsatzliste", reader(document));
+		assertContains("'Nordlicht:Umsatzliste-2', released, in use", parser("readParser", _anna, document, null, null));
+	}
+
+	/** The user tells Albert what is wrong. He loads the skill and uses its tools. */
+	public void testConversation() throws Exception {
+		TLObject former = purchases(WRONG_DAY);
+		TLObject document = (TLObject) eval(root(), "p -> $p.get(`scriniarius:Parser#sample`)", former);
+		String correction = "{\"document\": \"" + id(document) + "\", \"entries\": \"" + PAYMENT_DAY.replace("\"", "\\\"") + "\"}";
+		ScriptedProvider.install((request, turn) -> switch (turn) {
+			case 0 -> Reply.of(new ToolCall("1", name(request, "loadSkill"), "{\"skillId\": \"correct-parser\"}"));
+			case 1 -> Reply.of(new ToolCall("2", name(request, "readParser"), "{\"document\": \"" + id(document) + "\"}"));
+			case 2 -> Reply.of(new ToolCall("3", name(request, "tryCorrection"), correction));
+			case 3 -> Reply.of(new ToolCall("4", name(request, "saveCorrection"), correction));
+			default -> Reply.text("It waits for its release.");
+		});
+		String answer = (String) FilingFixture.run(_anna, "d -> aiAgentChat(\"TL_SingleAgent\", \"The day of the payment is wrong, correct it.\", $d)", document);
+		HistoryUtils.updateSessionRevision();
+		String messages = ScriptedProvider.requests().get(ScriptedProvider.requests().size() - 1).messages().toString();
+		assertEquals("It waits for its release.", answer);
+		assertContains("You never release a parser yourself", messages);
+		assertContains("paymentDay: 2031-01-05 -> 2031-01-07", messages);
+		assertContains("Saved as the parser", messages);
+		assertEquals(2, parsers());
+		assertEquals(WAITS, text(_anna, document));
+	}
+
+	/** The tool is offered to the model by its name. */
+	private static String name(ProviderRequest request, String tool) {
+		List<String> names = request.tools().stream().map(ToolSchema::name).toList();
+		assertTrue(tool + " is not in " + names, names.contains(tool));
+		return tool;
+	}
+
 	/** The tests on the services of the filing. */
 	public static Test suite() {
 		return FilingFixture.suite(TestWrittenParsers.class, ReadingService.Module.INSTANCE, ParserService.Module.INSTANCE, AgentExecutionStore.Module.INSTANCE,
-			ResourcesModule.Module.INSTANCE);
+			AgentApplicationService.Module.INSTANCE, AgentPolicyService.Module.INSTANCE, ResourcesModule.Module.INSTANCE);
 	}
 
 }

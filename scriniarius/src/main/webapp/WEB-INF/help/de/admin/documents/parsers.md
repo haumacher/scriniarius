@@ -53,6 +53,24 @@ Administratoren haben Zugriff auf alle Bereiche. Bei der Freigabe sehen sie desh
 Stimmt etwas nicht, drücken Sie *Neu schreiben* und sagen Sie, was: *Der Empfänger steht in der zweiten Zeile.* Auch der neue Parser wartet auf
 seine Freigabe. Ist der bisherige in Verwendung, bleibt er es bis dahin. Von Hand lässt sich ein Skript nicht ändern.
 
+Sind nur ein oder zwei Werte falsch, geht es mit [Albert](doc:albert#einen-parser-korrigieren) schneller: Öffnen Sie ein Dokument mit dem falschen Wert und sagen Sie, was nicht
+stimmt. Albert ändert nur diese Angaben und lässt den Rest, wie er ist. Darum bitten kann jeder, der das Dokument ändern darf.
+
+## Einen korrigierten Parser freigeben
+
+Ersetzt ein Parser einen freigegebenen, weil Albert ihn korrigiert hat oder er neu geschrieben wurde, steht das oben auf der Seite in einem Kasten:
+welche Angaben er anders liest, wie viele Dokumente der bisherige gelesen hat und wie viele davon andere Werte bekommen. Sind es viele
+Dokumente, werden dafür nur die neuesten verglichen, und der Kasten sagt, wie viele.
+
+Mit der Freigabe wird der bisherige Parser abgeschaltet, und seine Dokumente werden im Hintergrund erneut gelesen. Wo ein Wert jetzt anders ist,
+folgt die Buchung. Was jemand von Hand geändert hat, bleibt, etwa der Vertrag, dem eine Zahlung zugeordnet ist, oder der Titel eines Dokuments. Ein Dokument bleibt so gebucht, wie es ist,
+
+- wenn der neue Parser es nicht vollständig liest,
+- wenn es Texte hat, die niemand bestätigt hat, oder
+- wenn eine Zahlung verloren ginge, die jemand zugeordnet hat.
+
+Was für den bisherigen Parser bestätigt ist, ist es auch für den neuen, solange beide für dieselbe Art von Dokument sind.
+
 ## Abschalten und löschen
 
 *Abschalten* beendet die Verwendung eines Parsers. Was gebucht ist, bleibt. Sie können ihn wieder freigeben. *Löschen* entfernt ihn endgültig.

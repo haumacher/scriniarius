@@ -11,6 +11,7 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -193,6 +194,38 @@ final class FormScript {
 		List<Definition> left = removed.stream().map(_definitions::get).filter(Objects::nonNull).toList();
 		return IntStream.range(0, _lines.size()).filter(line -> left.stream().noneMatch(definition -> definition.firstLine() <= line && line < definition.endLine()))
 			.mapToObj(_lines::get).collect(Collectors.joining("\n"));
+	}
+
+	/** The script with the expressions of another one in place of its own, and with the entries it does not have at its end. Comments are lost. */
+	String with(FormScript changes) {
+		List<String> lines = new ArrayList<>(_lines);
+		changes._definitions.keySet().stream().map(_definitions::get).filter(Objects::nonNull).sorted(Comparator.comparing(Definition::firstLine).reversed()).forEach(definition -> {
+			List<String> place = lines.subList(definition.firstLine(), definition.endLine());
+			String line = indentation(place.get(0)) + text(changes._definitions.get(definition.name()));
+			place.clear();
+			place.add(line);
+		});
+		String indentation = _definitions.values().stream().findFirst().map(first -> indentation(_lines.get(first.firstLine()))).orElse("");
+		changes._definitions.values().stream().filter(definition -> !_definitions.containsKey(definition.name())).forEach(definition -> lines.add(indentation + text(definition)));
+		return String.join("\n", lines);
+	}
+
+	private static String text(Definition definition) {
+		return definition.name() + ": " + definition.expression();
+	}
+
+	private static String indentation(String line) {
+		return line.substring(0, line.length() - line.stripLeading().length());
+	}
+
+	/** What is wrong with the text, so that it cannot be taken apart. */
+	List<String> mistakes() {
+		return List.copyOf(_mistakes);
+	}
+
+	/** The names of the values that other entries use. */
+	Set<String> used() {
+		return _definitions.values().stream().flatMap(definition -> references(definition.expression()).stream()).collect(Collectors.toSet());
 	}
 
 	/**

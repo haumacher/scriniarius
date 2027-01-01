@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import com.top_logic.basic.util.ResKey;
 import com.top_logic.model.TLClassifier;
@@ -153,6 +154,46 @@ final class SecurityImport {
 		// Two documents about one portfolio at the same time would not see each other's bookings.
 		Portfolios.portfolio(portfolio).tTouch();
 		Settlements.match((TLObject) document.tValueByName(Payments.AREA));
+	}
+
+	/**
+	 * Has the payments of the document follow what another parser reads in it, where nobody has changed it: the days and the texts. Anything
+	 * else the booking replaces itself.
+	 */
+	static void follow(TLObject document, BankForm before, BankForm form) {
+		if (before.settlements().size() != form.settlements().size()) {
+			return;
+		}
+		Map<String, List<TLObject>> byIndex = BankRecords.sourcesOf(document).stream().filter(source -> source.tContainer() != null && !Payments.isPayment(source.tContainer()))
+			.collect(Collectors.groupingBy(source -> BankRecords.key(source).replaceFirst("/.*", ""), Collectors.mapping(TLObject::tContainer, Collectors.toList())));
+		for (int n = 0; n < form.settlements().size(); n++) {
+			BankForm.Settlement former = before.settlements().get(n);
+			BankForm.Settlement now = form.settlements().get(n);
+			List<TLObject> postings = byIndex.getOrDefault(String.valueOf(n), List.of());
+			for (TLObject posting : postings) {
+				follow(posting, BankRecords.BOOKING_DATE, Days.stored(former.day()), Days.stored(now.day()));
+				follow(posting, BOOKING_TEXT, former.description(), now.description());
+				for (String name : List.of(REFERENCE, EXECUTION_TIME)) {
+					follow(posting, name, BankValues.stored(former.units().stated().get(name)), BankValues.stored(now.units().stated().get(name)));
+				}
+			}
+			postings.stream().map(TLObject::tContainer).filter(Objects::nonNull).distinct()
+				// If the money is there, the payment has the day of the bank account.
+				.filter(payment -> BankRecords.isFromDocument(payment) && Payments.postings(payment).stream().allMatch(Portfolios::isOfSecurity)).forEach(payment -> {
+					follow(payment, Payments.DATE, Days.stored(dayOf(former)), Days.stored(dayOf(now)));
+					follow(payment, BankRecords.PURPOSE, former.description(), now.description());
+				});
+		}
+	}
+
+	private static LocalDate dayOf(BankForm.Settlement settlement) {
+		return settlement.paymentDay() == null ? settlement.day() : settlement.paymentDay();
+	}
+
+	private static void follow(TLObject object, String attribute, Object before, Object now) {
+		if (now != null && Objects.equals(before, object.tValueByName(attribute))) {
+			BankRecords.update(object, attribute, now);
+		}
 	}
 
 	/** The document waits for its portfolio. */

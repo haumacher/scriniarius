@@ -49,6 +49,24 @@ Administrators have access to all areas. When they release a parser, they theref
 If something is wrong, press *Write again* and say what: *The payee is in the second line.* The new parser waits for its release, too. If the former
 one is in use, it stays so until then. Nobody can change a script by hand.
 
+If only one or two values are wrong, [Albert](doc:albert#correcting-a-parser) is quicker: open a document with the wrong value and say what is wrong. Albert
+changes these entries alone and leaves the rest. Whoever may change the document can ask for that.
+
+## Releasing a corrected parser
+
+If a parser replaces a released one, because Albert has corrected it or it was written again, the page says so in a box at the top: which entries
+it reads otherwise, how many documents the former one has read, and how many of them get other values. Of many documents, only the newest are
+compared for this, and the box says how many.
+
+With the release, the former parser is switched off, and its documents are read again in the background. Where a value is another one now, the
+booking follows. What somebody has changed by hand stays, such as the contract a payment is assigned to or the title of a document. A document stays as it is booked
+
+- if the new parser does not read it completely,
+- if it has texts nobody has confirmed, or
+- if a payment would be lost that somebody has assigned.
+
+What was confirmed for the former parser is confirmed for the new one, too, as long as both are for the same kind of document.
+
 ## Switching off and deleting
 
 *Switch off* ends the use of a parser. What is booked stays. You can release it again. *Delete* removes it for good.

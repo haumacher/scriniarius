@@ -37,6 +37,12 @@
 			inputs="sample, trials"
 			observed-types="scriniarius:ParserRequest, scriniarius:ParserTrial"
 		/>
+		<!-- Reads some documents the former parser has read. -->
+		<derived-channel name="replacement"
+			expr="if($written, scriniariusParserReplacement($selected), null)"
+			inputs="selected, written"
+			observed-types="scriniarius:Parser"
+		/>
 		<derived-channel name="checks"
 			expr="if($written, scriniariusParserChecks($selected), null)"
 			inputs="selected, written"
@@ -212,6 +218,17 @@
 					</message>
 				</alert>
 				<alert
+					inputs="replacement"
+					message-expr="$replacement"
+					severity="info"
+					visible-if="$replacement != null"
+				>
+					<title>
+						<en>This parser replaces a released one.</en>
+						<de>Dieser Parser ersetzt einen freigegebenen.</de>
+					</title>
+				</alert>
+				<alert
 					inputs="alternative"
 					message-expr="if($alternative['passed'],
 						#('The parser &quot;{0}&quot; reads it. As long as the one here is released, it has priority. To use the one of the application, switch this one off.'@en, 'Der Parser „{0}“ liest es. Solange der hier freigegeben ist, hat er Vorrang. Um den der Anwendung zu verwenden, schalten Sie diesen ab.'@de),
@@ -278,6 +295,7 @@
 								</annotations>
 							</value-input>
 							<field attribute="sample"/>
+							<field attribute="replaces"/>
 						</form>
 						<!-- Nothing for somebody who may not see the document. -->
 						<inset>
