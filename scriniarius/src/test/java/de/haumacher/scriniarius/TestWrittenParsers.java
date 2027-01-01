@@ -372,7 +372,7 @@ public class TestWrittenParsers extends BasicTestCase {
 		set(root(), parser, "active");
 		await("It is booked.", () -> "booked".equals(state(one)));
 		TLObject both = add(_anna, _area, OtherBanks.blocks(OtherBanks.REINVESTED, OtherBanks.PAID.replace("12,00|8,84", "11,99|8,83")));
-		assertTrue(state(both), state(both).startsWith("failed: The document states more than was read: a further security, or a further settlement."));
+		assertTrue(state(both), state(both).startsWith("failed: The document states more than was read: a further security, a further settlement, or a further line."));
 		assertEquals(1, count("Payment"));
 	}
 
@@ -465,7 +465,7 @@ public class TestWrittenParsers extends BasicTestCase {
 		assertNull(written(document, incomeAnswer(withoutGross)));
 		assertEquals("The language model has written no parser that passes the checks.", text(_anna, document));
 		assertEquals("Nothing gets better.", 4, rounds(_anna, document).size());
-		assertEquals("1: Not read correctly: Gross amount. In detail: gross: missing", rounds(_anna, document).get(0));
+		assertEquals("1: Not read correctly: Gross amount (missing).", rounds(_anna, document).get(0));
 	}
 
 	private static String message(Throwable failure) {
@@ -523,7 +523,7 @@ public class TestWrittenParsers extends BasicTestCase {
 		}
 		List<?> rounds = rounds(_anna, march);
 		assertEquals(2, rounds.size());
-		assertTrue(rounds.toString(), String.valueOf(rounds.get(0)).startsWith("1: With the document \"" + titleOfJune + "\": "));
+		assertTrue(rounds.toString(), String.valueOf(rounds.get(0)).startsWith("1: With document 2 of those the language model was shown: ") && !rounds.toString().contains(titleOfJune));
 		assertEquals("2: Everything is read that is needed for booking.", rounds.get(1));
 		assertEquals("Those it was written with are no test.", "[]", trials(_anna, march));
 		assertNull(english(_anna, "d -> scriniariusParserTrials($d)", march));
@@ -565,8 +565,8 @@ public class TestWrittenParsers extends BasicTestCase {
 		assertFalse("The other area is none of its business.", _asked.toString().contains("28,00"));
 		assertTrue(text(_anna, march), text(_anna, march).endsWith(" The language model was shown 2 documents for it."));
 		List<?> rounds = rounds(_anna, march);
-		assertTrue(rounds.toString(), rounds.get(0).toString().startsWith("1: The documents shown so far are read, but not “Read by the model”, which is shown to the language model now: "));
-		assertEquals("The parser of the first attempt is not lost.", "1: Everything is read that is needed for booking.", rounds.get(rounds.size() - 1));
+		assertTrue(rounds.toString(), rounds.get(0).toString().startsWith("1: The documents shown so far are read, but not another one of the area, which is shown to the language model now: "));
+		assertEquals("The parser of the first attempt is not lost.", "1: Attempt 1 is taken after all, since none of the later ones was better.\nEverything is read that is needed for booking.", rounds.get(rounds.size() - 1));
 		String trials = trials(root(), march);
 		assertEquals(trials, "Fits 2 other documents. Read completely: 1.", english(_anna, "d -> scriniariusParserTrials($d)", march));
 		assertTrue(trials, trials.startsWith("[income-09.pdf: Everything is read that is needed for booking., income-06.pdf: "));
@@ -582,7 +582,7 @@ public class TestWrittenParsers extends BasicTestCase {
 		await("It is read.", () -> state(march).startsWith("noAccount"));
 	}
 
-	/** What the language model takes for something else is named at the attempt, and the parser does not fit it. */
+	/** What the language model takes for something else is found among the other documents, and the parser does not fit it. */
 	public void testExcludedDocument() throws Exception {
 		TLObject march = read(_anna, _area, ArtificialBank.income("03", "0,50", TAXED));
 		TLObject cancelled = read(_anna, _area, ArtificialBank.income("06", "0,50", "Bruttobetrag|20,00 EUR", "Rückzahlung|20,00 EUR"));
@@ -591,8 +591,9 @@ public class TestWrittenParsers extends BasicTestCase {
 		assertNotNull(parser);
 		List<?> rounds = rounds(_anna, march);
 		assertEquals(2, rounds.size());
-		assertEquals("2: Everything is read that is needed for booking.\nTaken for something else by the language model, so that the parser does not fit it: Read by the model.", rounds.get(1));
-		assertEquals("[]", trials(root(), march));
+		assertEquals("2: Everything is read that is needed for booking.", rounds.get(1));
+		assertEquals("[income-06.pdf: Taken for something else by the language model, so the parser does not fit it.]", trials(root(), march));
+		assertNull("It is none the parser fits.", english(_anna, "d -> scriniariusParserTrials($d)", march));
 		assertNothingOfTheDocument(parser);
 		assertNotNull(cancelled);
 	}
@@ -637,7 +638,7 @@ public class TestWrittenParsers extends BasicTestCase {
 		List<?> rounds = rounds(_anna, document);
 		assertEquals(5, rounds.size());
 		assertEquals("1: The answer of the language model was no parser.", rounds.get(0));
-		assertTrue(rounds.get(1).toString(), rounds.get(1).toString().startsWith("2: Not read correctly: Name of the account. In detail: ") && rounds.get(1).toString().contains("nosuchfunction"));
+		assertTrue(rounds.get(1).toString(), rounds.get(1).toString().startsWith("2: Not read correctly: Name of the account"));
 		assertTrue(rounds.get(2).toString(), rounds.get(2).toString().startsWith("3: ") && rounds.get(2).toString().contains("1,270.50"));
 		assertEquals("4: The parser contains values of the document: 'Beispiel Werke'", rounds.get(3));
 		assertEquals("5: Everything is read that is needed for booking.", rounds.get(4));
@@ -1106,15 +1107,7 @@ public class TestWrittenParsers extends BasicTestCase {
 		await("It is being written.", () -> _asked.size() == 1);
 		assertEquals("The language model is writing a parser: attempt 1 of at most 8. This can take several minutes. You can leave this page.",
 			text(_anna, document));
-		Thread stopping = new Thread(() -> {
-			try {
-				stopParsers();
-			} catch (InterruptedException ex) {
-				// The test fails.
-			}
-		});
-		stopping.start();
-		Thread.sleep(200);
+		Thread stopping = stopping();
 		CountDownLatch hold = _hold;
 		_hold = null;
 		hold.countDown();
@@ -1125,6 +1118,85 @@ public class TestWrittenParsers extends BasicTestCase {
 
 		awaitWritten(document);
 		assertEquals(WAITS, text(_anna, document));
+	}
+
+	/** Each new begin costs as much as the first one. So it is begun anew once, and then somebody has to ask for it. */
+	public void testRestartOnlyOnce() throws Exception {
+		TLObject document = read(_anna, _area, march());
+		_answers = List.of(ArtificialBank.answer());
+		write(_anna, document);
+		for (int n = 1; n <= 3; n++) {
+			// As if the server had ended in the middle.
+			change(root(), "d -> $d.get(`scriniarius:Document#parserRequest`).set(`scriniarius:ParserRequest#state`, `scriniarius:ParserRequestState#writing`)", document);
+			_hold = new CountDownLatch(1);
+			int begun = n;
+			startParsers();
+			await("It is begun or has ended.", () -> _asked.size() == begun || !Boolean.TRUE.equals(progress(_anna, document).get("running")));
+			CountDownLatch hold = _hold;
+			if (n > 1) {
+				assertEquals("Only the first time.", 1, _asked.size());
+				assertEquals("Writing the parser was cut off twice, e.g. by a restart of the application. It is not begun again by itself.", text(_anna, document));
+				break;
+			}
+			Thread stopping = stopping();
+			_hold = null;
+			hold.countDown();
+			stopping.join();
+			HistoryUtils.updateSessionRevision();
+			assertEquals(Boolean.TRUE, progress(_anna, document).get("running"));
+		}
+		_hold = null;
+		assertNull("Who wants it may ask again.", refusal(_anna, document));
+		write(_anna, document);
+		awaitWritten(document);
+		assertEquals(WAITS, text(_anna, document));
+	}
+
+	private static Thread stopping() throws InterruptedException {
+		Thread result = new Thread(() -> {
+			try {
+				stopParsers();
+			} catch (InterruptedException ex) {
+				// The test fails.
+			}
+		});
+		result.start();
+		Thread.sleep(200);
+		return result;
+	}
+
+	/** Also what is no exception ends the request: otherwise it would be begun again and again, and nobody has asked for that. */
+	public void testError() throws Exception {
+		TLObject document = read(_anna, _area, march());
+		// A model that repeats itself: the pattern that reads this runs out of stack.
+		assertNull(written(document, "OTHER: 2" + ", 2".repeat(100_000) + "\n" + ArtificialBank.answer()));
+		assertEquals("Writing the parser failed. The log of the application tells why.", text(_anna, document));
+		stopParsers();
+		startParsers();
+		Thread.sleep(300);
+		assertEquals(1, _asked.size());
+	}
+
+	/** What an attempt has to do with other documents stays when these have gone, so it says nothing of them. */
+	public void testNothingOfOtherDocuments() throws Exception {
+		TLObject march = read(_anna, _area, march());
+		TLObject april = read(_anna, _area, april());
+		from(_area, "Nordlicht Testbank", march, april);
+		change(_anna, "d -> $d.set(`scriniarius:Document#name`, \"Rent of Anna\")", april);
+		String answer = ArtificialBank.answer();
+		TLObject parser = written(march, answer.replace("lines.day:", "accountName: \"Example Housing\"\nlines.day:"), answer.replace("lines.day:", "accountName: $doc.bankTextBeside(\"11.04.2031\")\nlines.day:"),
+			answer.replace("\"Stand am Ende\"", "\"Stand zu Beginn\""), answer);
+		assertNotNull(text(root(), march) + rounds(root(), march), parser);
+		assertTrue("Both are shown.", _asked.get(0).contains("# Document 2"));
+		change(_anna, "d -> $d.delete()", april);
+		HistoryUtils.updateSessionRevision();
+		String stored = String.valueOf(eval(root(), """
+			d -> $d.get(`scriniarius:Document#parserRequest`).get(`scriniarius:ParserRequest#rounds`).map(r ->
+			  [$r.get(`scriniarius:ParserRound#problem`), $r.get(`scriniarius:ParserRound#script`), $r.get(`scriniarius:ParserRound#signature`)]).toList()""", march));
+		for (String value : List.of("Example Housing", "Rent of Anna", "1.170,50", "1170.50", "1,170.50", "11.04.2031")) {
+			assertFalse(value + " in " + stored, stored.contains(value));
+		}
+		assertTrue(rounds(_anna, march).toString(), rounds(_anna, march).toString().contains("document 2"));
 	}
 
 	/** The document goes while its parser is being written, or needs none any more. */

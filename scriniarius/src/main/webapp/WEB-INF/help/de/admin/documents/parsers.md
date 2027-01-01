@@ -35,10 +35,14 @@ Parser. Ob die richtigen Wörter an der richtigen Stelle stehen, sehen nur Sie.
 Fehlt etwas, das zum Buchen nötig ist, sagt die Seite, was, und der Parser lässt sich nicht freigeben. Das gilt auch für Parser, die eine frühere
 Version geschrieben hat und die noch warten. Was schon freigegeben ist, bleibt in Verwendung.
 
-Druckt ein Dokument ein weiteres Wertpapier oder eine weitere Abrechnung, die der Parser nicht gelesen hat, wird nichts daraus gebucht. Ist es das
+Druckt ein Dokument ein weiteres Wertpapier, eine weitere Abrechnung oder einen weiteren Umsatz, den der Parser nicht gelesen hat, wird nichts daraus gebucht. Ist es das
 Dokument, für das der Parser geschrieben wurde, wird er nicht zur Freigabe angeboten. Das kann auch ein Dokument treffen, das ein zweites
 Wertpapier nur nennt, wenn es außerhalb des Fließtexts steht. Lassen Sie den Parser dann neu schreiben, und sagen Sie dazu, was es mit dem anderen Wertpapier
 auf sich hat.
+
+Jedes Dokument muss selbst sagen, was es ist. Passt ein Parser für Käufe zu einem Verkauf oder zu einer Stornierung, wird nichts daraus gebucht. Das gilt
+auch, wenn ein Betrag mit einem Minus gedruckt ist, das dort nicht hingehört, wenn die Abrechnungen eines Dokuments zu mehreren Depots oder Konten
+gehören und wenn die Umsätze eines Kontos in einer anderen Währung als EUR sind.
 
 Von da an gilt der Parser in allen [Bereichen](doc:areas). Die Dokumente, denen ein Parser fehlt, werden von selbst erneut gelesen und gebucht,
 wenn er passt.
@@ -89,5 +93,8 @@ aussehen, und der Parser muss alle lesen.
 Liest ein Parser diese, wird er an den anderen Dokumenten des Bereichs ausprobiert, zu denen er passt. Liest er eines davon nicht, bekommt das
 Sprachmodell auch dieses und macht weiter. Bis zu drei kommen so hinzu. Jedes macht die nächsten Versuche teurer, deshalb sagt die Seite, wie viele
 Dokumente gezeigt wurden. Bringen zwei Versuche hintereinander für ein solches Dokument nichts Neues, wird es aufgegeben, und Dokumente mit demselben
-Problem werden gar nicht erst gezeigt. Wird es dadurch nicht besser, bekommen Sie den Parser, der die meisten Dokumente liest. Das Sprachmodell kann auch
-feststellen, dass ein solches Dokument etwas anderes ist, etwa eine Stornierung. Dann passt der Parser nicht dazu, und der letzte Versuch nennt es.
+Problem werden gar nicht erst gezeigt. Wird es dadurch nicht besser, bekommen Sie den Parser, der die meisten Dokumente liest; der letzte Eintrag sagt, von welchem Versuch er ist. Das Sprachmodell kann auch
+feststellen, dass ein solches Dokument etwas anderes ist, etwa eine Stornierung. Dann passt der Parser nicht dazu, und Sie finden es mit
+diesem Hinweis unter *Andere Dokumente des Bereichs*.
+
+Wird die Anwendung mittendrin neu gestartet, beginnt die Arbeit einmal von vorn. Passiert das ein zweites Mal, endet sie, und Sie können den Parser erneut anfordern.

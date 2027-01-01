@@ -123,18 +123,29 @@ public class ParserService extends ConfiguredManagedClass<ParserService.Config> 
 			// There is only this thread: what is being written here was cut off.
 			List<TLObject> cutOff = ParserRequests.writing();
 			if (!cutOff.isEmpty()) {
-				inTransaction(I18NConstants.TX_WRITING_PARSER, () -> cutOff.forEach(ParserRequests::restart));
+				inTransaction(I18NConstants.TX_WRITING_PARSER, () -> cutOff.forEach(ParserRequests::cutOff));
 			}
 			return ParserRequests.waiting().stream().findFirst().orElse(null);
 		});
 		if (request == null) {
 			return BackgroundLoop.IDLE_TIME;
 		}
-		Work work = changing(administrator(), () -> {
-			Work[] result = new Work[1];
-			inTransaction(I18NConstants.TX_WRITING_PARSER, () -> result[0] = ParserRequests.begin(request));
-			return result[0];
-		});
+		Work work;
+		try {
+			work = changing(administrator(), () -> {
+				Work[] result = new Work[1];
+				inTransaction(I18NConstants.TX_WRITING_PARSER, () -> result[0] = ParserRequests.begin(request));
+				return result[0];
+			});
+		} catch (Error ex) {
+			// The next one would never have its turn.
+			log(ex);
+			changing(administrator(), () -> {
+				inTransaction(I18NConstants.TX_WRITING_PARSER, () -> ParserRequests.fail(request, null));
+				return null;
+			});
+			return 0;
+		}
 		if (work != null) {
 			write(request, work);
 		}
@@ -161,9 +172,9 @@ public class ParserService extends ConfiguredManagedClass<ParserService.Config> 
 			return;
 		} catch (DraftException ex) {
 			failure = ex;
-		} catch (RuntimeException ex) {
-			// Never tried again by itself: it would fail for ever. The message may quote the document, its class and place do not.
-			Logger.error("Writing a parser failed: " + ex.getClass().getName() + where(ex), ParserService.class);
+		} catch (RuntimeException | Error ex) {
+			// Never tried again by itself: it would fail for ever, and the language model costs something each time.
+			log(ex);
 			failure = null;
 		}
 		DraftException reason = failure;
@@ -196,6 +207,11 @@ public class ParserService extends ConfiguredManagedClass<ParserService.Config> 
 			public void tried(int round, WrittenParser parser, Collection<String> leftOut, List<ResKey> reasons) {
 				change(request, work, () -> ParserRequests.tried(request, round, parser, leftOut, reasons));
 			}
+
+			@Override
+			public void taken(int round, WrittenParser parser, Collection<String> leftOut) {
+				change(request, work, () -> ParserRequests.taken(request, round, parser, leftOut));
+			}
 		};
 	}
 
@@ -205,9 +221,10 @@ public class ParserService extends ConfiguredManagedClass<ParserService.Config> 
 		}
 	}
 
-	private static String where(Throwable ex) {
+	/** The message may quote the document, its class and place do not. */
+	private static void log(Throwable ex) {
 		StackTraceElement[] trace = ex.getStackTrace();
-		return trace.length == 0 ? "" : " at " + trace[0];
+		Logger.error("Writing a parser failed: " + ex.getClass().getName() + (trace.length == 0 ? "" : " at " + trace[0]), ParserService.class);
 	}
 
 	/**

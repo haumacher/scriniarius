@@ -54,7 +54,7 @@ public final class FormReader {
 
 		/** A trade, an income, a tax or a movement of units. */
 		SETTLEMENT("bank", "portfolio", "isin", "wkn", "security", "day", QUANTITY, PRICE, PRICE_CURRENCY, GROSS, ORIGINAL_AMOUNT, ORIGINAL_CURRENCY,
-			EXCHANGE_RATE, CHARGES, NET, "paymentDay", "iban", "label", REFERENCE, "executionTime", REINVESTED, "reinvestedPrice", MOVEMENT, "split", ABOUT, PARTS),
+			EXCHANGE_RATE, CHARGES, NET, "paymentDay", "iban", "label", REFERENCE, "executionTime", REINVESTED, "reinvestedPrice", TRANSACTION, MOVEMENT, "split", ABOUT, PARTS),
 
 		/** The lines of an account. */
 		STATEMENT("bank", "iban", "accountName", "from", TO, "openingDay", OPENING, CLOSING, "exportedAt", LINES),
@@ -106,6 +106,9 @@ public final class FormReader {
 
 	public static final String MOVEMENT = "movement";
 
+	/** The text that says what has happened, if the document does not say it clearly without that. */
+	public static final String TRANSACTION = "transaction";
+
 	/** How many units the net amount of an income has bought. */
 	public static final String REINVESTED = "reinvested";
 
@@ -142,6 +145,11 @@ public final class FormReader {
 	private static final String REINVESTMENT = "Reinvestment";
 
 	private static final String EUR = "EUR";
+
+	/** What is said about an amount with a sign that is not the one of the kind. */
+	public static final String WITH_MINUS = "printed with a minus";
+
+	private static final String TAKEN_BACK = WITH_MINUS + ": this takes something back, which is not booked, or it is another number";
 
 	private static final BigDecimal CENT = new BigDecimal("0.01");
 
@@ -265,7 +273,7 @@ public final class FormReader {
 				case SECURITY -> text("isin") == null && text("wkn") == null && !isWrong("isin") && !isWrong("wkn");
 				// No tax was due.
 				case CHARGES -> value(CHARGES) == null && !isZero(amount(NET));
-				case LINES -> _form.rows(LINES) == null && (_kind != DocumentKind.ACCOUNT_STATEMENT || !isSame(amount(OPENING), amount(CLOSING)));
+				case LINES -> _form.rows(LINES) == null && (_kind != DocumentKind.ACCOUNT_STATEMENT || !_form.entries().containsKey(LINES) || !isSame(amount(OPENING), amount(CLOSING)));
 				case POSITIONS -> _form.rows(POSITIONS) == null;
 				default -> value(entry) == null;
 			};
@@ -349,6 +357,7 @@ public final class FormReader {
 		BigDecimal gross = gross(net, sum(charges));
 		balance(charges, gross, net);
 		quantity(gross);
+		signs(net, sum(charges));
 
 		BigDecimal reinvested = isIncome() ? amount(REINVESTED) : null;
 		boolean isReinvested = reinvested != null && reinvested.signum() != 0;
@@ -377,9 +386,6 @@ public final class FormReader {
 
 		boolean isMoved = _kind != DocumentKind.HOLDING_CHANGE;
 		boolean isPaid = _kind == DocumentKind.PURCHASE || _kind == DocumentKind.ADVANCE_TAX;
-		if (_kind == DocumentKind.PURCHASE && amount(QUANTITY) != null && amount(QUANTITY).signum() < 0) {
-			unread(QUANTITY, "the units of a purchase are printed with a minus: this is a cancellation, or not the number of units");
-		}
 		if (!isComplete(GROSS, CHARGES, NET, QUANTITY, REINVESTED, "reinvestedPrice")) {
 			net = signed(net, isPaid);
 		} else if (isMoved) {
@@ -416,6 +422,38 @@ public final class FormReader {
 		String description = Stream.of(label, name).filter(Objects::nonNull).collect(Collectors.joining(" "));
 		return isNothing || postings.isEmpty() ? null
 			: new ProposedTransaction(day, transaction, description.isEmpty() ? null : description, List.copyOf(postings), !isMoved);
+	}
+
+	/**
+	 * Compares the printed signs with the kind, since the amounts are booked with those that follow from it: a minus says that something is
+	 * taken back. One bank prints what a purchase costs with a minus, another one without.
+	 */
+	private void signs(BigDecimal net, BigDecimal charges) {
+		boolean isPurchase = _kind == DocumentKind.PURCHASE;
+		for (String entry : List.of(GROSS, ORIGINAL_AMOUNT)) {
+			if (isNegative(entry) && (!isPurchase || net != null && net.signum() > 0)) {
+				unread(entry, isPurchase ? WITH_MINUS + ", but net is not: this is a cancellation, or one of them is another amount" : TAKEN_BACK);
+			}
+		}
+		BigDecimal gross = amount(GROSS);
+		// What is kept back may be more than the income.
+		boolean isOwed = gross != null && gross.abs().compareTo(charges) < 0;
+		if ((isIncome() || _kind == DocumentKind.SALE) && isNegative(NET) && !isOwed) {
+			unread(NET, TAKEN_BACK);
+		}
+		if (isNegative(QUANTITY) && (isPurchase || isIncome() || _kind == DocumentKind.HOLDING_CHANGE && "in".equals(movement()))) {
+			unread(QUANTITY, isPurchase ? "the units of a purchase are " + WITH_MINUS + ": this is a cancellation, or not the number of units"
+				: isIncome() ? TAKEN_BACK : WITH_MINUS + ", but the units come in");
+		}
+		for (String entry : List.of(PRICE, REINVESTED, "reinvestedPrice")) {
+			if (isNegative(entry)) {
+				unread(entry, TAKEN_BACK);
+			}
+		}
+	}
+
+	private boolean isNegative(String entry) {
+		return amount(entry) != null && amount(entry).signum() < 0;
 	}
 
 	private boolean isIncome() {

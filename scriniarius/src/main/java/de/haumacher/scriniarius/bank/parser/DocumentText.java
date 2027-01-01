@@ -11,7 +11,10 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.Function;
+
+import de.haumacher.scriniarius.bank.parser.PrintedLines.Line;
 
 /**
  * The content of a bank document: the value a parser script receives.
@@ -59,9 +62,9 @@ public final class DocumentText {
 		_lines = lines;
 	}
 
-	/** The same document for somebody who searches something that can be read from a text, see {@link PrintedLines#readAs(Function)}. */
-	DocumentText readAs(Function<String, Object> reader) {
-		return new DocumentText(this, lines().readAs(reader));
+	/** The same document for somebody who searches something that can be read from a text, see {@link PrintedLines#readAs(Function, Set)}. */
+	DocumentText readAs(Function<String, Object> reader, Set<Line> places) {
+		return new DocumentText(this, lines().readAs(reader, places));
 	}
 
 	/**

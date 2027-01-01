@@ -4,6 +4,7 @@
 package de.haumacher.scriniarius.bank.parser;
 
 import java.time.LocalDate;
+import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -108,24 +109,7 @@ public class TestFormScript extends BasicTestCase {
 	}
 
 	private static BinaryData lines(String... lines) {
-		return OtherBanks.pdf(lines(new ArtificialPdf(), lines), "x.pdf");
-	}
-
-	/** Texts separated by <code>|</code>; one that begins with <code>&gt;</code> ends at the right edge, the others begin at 60, 200, 340. */
-	private static ArtificialPdf lines(ArtificialPdf pdf, String... lines) {
-		float y = 60;
-		for (String line : lines) {
-			String[] parts = line.split("\\|");
-			for (int n = 0; n < parts.length; n++) {
-				if (parts[n].startsWith(">")) {
-					pdf.right(540, y, parts[n].substring(1));
-				} else if (!parts[n].isBlank()) {
-					pdf.text(60 + 140 * n, y, parts[n]);
-				}
-			}
-			y += 14;
-		}
-		return pdf;
+		return OtherBanks.pdf(OtherBanks.lines(new ArtificialPdf(), lines), "x.pdf");
 	}
 
 	/** What an entry gives: its value, or the problem. */
@@ -150,7 +134,7 @@ public class TestFormScript extends BasicTestCase {
 		for (String[] line : new String[][] { { "Steuer 25 % auf 7,90 EUR|>1,98- EUR", "-1.98" }, { "Steuer vom 31.12.2030|>1.520,40 H", "1520.40" }, { "Steuer vom 31.12.2030|>1.520,40 S", "-1520.40" },
 			{ "Steuer 25,00 % ........ EUR 1.234,56-", "-1234.56" }, { "Steuer|>-12,00 €", "-12.00" }, { "Steuer|>- 12,00", "-12.00" }, { "Steuer|EUR|>1'234.50", "1234.50" }, { "Steuer: +3,00 EUR", "3.00" },
 			{ "Steuer 25 %|>Soll 4,00", "-4.00" }, { "Steuer|>0,00", "0.00" }, { "Steuer|>1.000,-- EUR", "1000" } }) {
-			assertEquals(line[0], line[1], entry(lines("Text", line[0]), "net: $doc.bankLineAmount(\"Steuer\")"));
+			assertEquals(line[0], line[1], entry(lines("Text", line[0]), "openingBalance: $doc.bankLineAmount(\"Steuer\")"));
 		}
 		assertTrue(entry(lines("Steuer|>USD 5,00"), "net: $doc.bankLineAmount(\"Steuer\")").startsWith("ERROR this entry is an amount in EUR"));
 		FormReading missing = reading(new WrittenParser("A:B", DocumentKind.PURCHASE, "pdf", "net: $doc.bankLineAmount(\"Steuern\")"), lines("Steuer|>5,00"));
@@ -452,7 +436,7 @@ public class TestFormScript extends BasicTestCase {
 
 	/** An IBAN that is not printed in full is none. */
 	public void testMaskedIban() {
-		FormReading reading = reading(new WrittenParser("A:B", DocumentKind.PURCHASE, "pdf", "iban: $doc.bankTextBeside(\"IBAN\")"), lines("IBAN|DExx xxxx 1234 xxxx xxxx 99"));
+		FormReading reading = reading(new WrittenParser("A:B", DocumentKind.PURCHASE, "pdf", "iban: $doc.bankTextBeside(\"IBAN\")"), lines("Kauf", "IBAN|DExx xxxx 1234 xxxx xxxx 99"));
 		assertNull(reading.value("iban"));
 		assertEquals(Map.of(), reading.errors());
 		assertEquals("If no document has a full one, it is no error either.", Map.of(), reading.withoutUseless(List.of(reading)).errors());
@@ -738,7 +722,7 @@ public class TestFormScript extends BasicTestCase {
 		assertEquals(List.of(), trial.problems());
 		assertEquals("-45.45 1.00 44.45", values(trial.result()));
 		trial = trial(DocumentKind.PURCHASE, script + "\nquantity: $doc.bankTextBeside(\"Menge\")",
-			all(head, "Menge|5", "Rohertrag|>45,45 EUR", "Auslagen der Lagerstelle|>1,09 USD", "Umrechnung EUR/USD|>1,1000", "Zur Auszahlung|>46,43 EUR"));
+			all(new String[] { "Testbank", "Beleg über einen Kauf", "Papier|XX000TEST010", "Tag|05.03.2031" }, "Menge|5", "Rohertrag|>45,45 EUR", "Auslagen der Lagerstelle|>1,09 USD", "Umrechnung EUR/USD|>1,1000", "Zur Auszahlung|>46,43 EUR"));
 		assertEquals(List.of(), trial.problems());
 		assertEquals("45.45 0.98 -46.43", values(trial.result()));
 		// More than that is an error.
@@ -822,13 +806,13 @@ public class TestFormScript extends BasicTestCase {
 		assertEquals("[0.75, 0.50]", amounts(rows, lines(all(head, all(new String[] { "|Anfangssaldo|>10,00" }, explained)))));
 		// At the end or the beginning of a page, it is a carry-over.
 		for (boolean isEnd : new boolean[] { true, false }) {
-			ArtificialPdf pdf = lines(new ArtificialPdf(), all(head, isEnd ? booked : new String[] { booked[0], booked[1], booked[2] }));
-			lines(pdf.newPage(), isEnd ? explained : all(new String[] { booked[3] }, explained));
+			ArtificialPdf pdf = OtherBanks.lines(new ArtificialPdf(), all(head, isEnd ? booked : new String[] { booked[0], booked[1], booked[2] }));
+			OtherBanks.lines(pdf.newPage(), isEnd ? explained : all(new String[] { booked[3] }, explained));
 			assertEquals("[-7.00, 1.25, 0.75, 0.50]", amounts(rows, OtherBanks.pdf(pdf, "x.pdf")));
 		}
 		// A day at the foot of the page is no row below it.
-		ArtificialPdf pdf = lines(new ArtificialPdf(), all(head, all(booked, "", "", "", "", "", "", "31.12.2031", "Testbank eG")));
-		lines(pdf.newPage(), explained);
+		ArtificialPdf pdf = OtherBanks.lines(new ArtificialPdf(), all(head, all(booked, "", "", "", "", "", "", "31.12.2031", "Testbank eG")));
+		OtherBanks.lines(pdf.newPage(), explained);
 		assertEquals("[-7.00, 1.25, 0.75, 0.50]", amounts(rows, OtherBanks.pdf(pdf, "x.pdf")));
 	}
 
@@ -953,6 +937,51 @@ public class TestFormScript extends BasicTestCase {
 
 	public static Test suite() {
 		return ParserTests.suite(TestFormScript.class);
+	}
+
+	/** The work for a page does not grow with the number of pages. What is allocated does not depend on the speed of the machine. */
+	public void testManyPages() throws Exception {
+		com.sun.management.ThreadMXBean thread = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+		// The first one loads the classes.
+		int[] pages = { 10, 10, 60 };
+		long[] allocated = new long[pages.length];
+		for (int n = 0; n < pages.length; n++) {
+			DocumentText document = DocumentText.load(longStatement(pages[n]).toPdf());
+			FormScript script = FormScript.of("""
+				bank: "Testbank"
+				to: $doc.bankTextBeside("Bis")
+				openingBalance: $doc.bankTextBeside("Stand vorher")
+				closingBalance: $doc.bankTextBeside("Stand nachher")
+				lines: $doc.bankRows(["Tag", "Vorgang", "Betrag"])
+				lines.day: $row["Tag"]
+				lines.amount: $row["Betrag"]
+				lines.purpose: $row["Vorgang"]""");
+			document.lines();
+			long before = thread.getThreadAllocatedBytes(Thread.currentThread().threadId());
+			FormReading reading = script.read(document, DocumentKind.ACCOUNT_STATEMENT);
+			allocated[n] = thread.getThreadAllocatedBytes(Thread.currentThread().threadId()) - before;
+			assertEquals(Map.of(), reading.errors());
+			assertEquals(30 * pages[n], reading.rows("lines").size());
+		}
+		assertTrue("Six times as many pages need " + allocated[2] + " bytes instead of " + allocated[1], allocated[2] < 8 * allocated[1]);
+	}
+
+	/** The headers are printed again on each page. */
+	private static ArtificialPdf longStatement(int pages) {
+		ArtificialPdf pdf = new ArtificialPdf();
+		for (int page = 0; page < pages; page++) {
+			if (page > 0) {
+				pdf.newPage();
+			} else {
+				pdf.text(60, 40, "Bis").text(200, 40, "31.03.2031").text(60, 52, "Stand vorher").text(200, 52, "0,00 EUR");
+			}
+			pdf.text(60, 80, "Tag").text(160, 80, "Vorgang").right(520, 80, "Betrag");
+			for (int row = 0; row < 30; row++) {
+				pdf.text(60, 100 + 20 * row, "%02d.03.2031".formatted(Integer.valueOf(1 + row))).text(160, 100 + 20 * row, "Karte Laden " + (char) ('A' + row % 20)).right(520, 100 + 20 * row, "1,0" + row % 10);
+			}
+		}
+		pdf.text(60, 760, "Stand nachher").text(200, 760, "%d,%02d EUR".formatted(Integer.valueOf(pages * 3135 / 100), Integer.valueOf(pages * 3135 % 100)));
+		return pdf;
 	}
 
 }

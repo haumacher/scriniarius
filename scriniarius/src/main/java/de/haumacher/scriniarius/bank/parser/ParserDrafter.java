@@ -17,6 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -86,9 +87,15 @@ public final class ParserDrafter {
 		 * @param leftOut
 		 *        The entries this parser does without, see {@link Draft}.
 		 * @param reasons
-		 *        Why it does not pass, for a user. They may quote the document. Empty if it passes.
+		 *        Why it does not pass, for a user. They may quote the document the parser is asked for, but say nothing of others, and neither
+		 *        does the parser. Empty if it passes.
 		 */
 		void tried(int round, WrittenParser parser, Collection<String> leftOut, List<ResKey> reasons);
+
+		/** The parser of a former round is the result after all, since no later one was better. */
+		default void taken(int round, WrittenParser parser, Collection<String> leftOut) {
+			tried(round, parser, leftOut, List.of());
+		}
 
 		/** How many documents the model has been shown by now, with the one the parser is asked for. Each makes the rounds more expensive. */
 		default void shown(int documents) {
@@ -125,9 +132,15 @@ public final class ParserDrafter {
 	 *        An instruction for its author. It may quote the document. <code>null</code> if the values of the entries say it already.
 	 * @param reason
 	 *        What a user is told. It may quote the document, too.
+	 * @param general
+	 *        The same without anything of the document, for a place that is kept when the document has gone.
 	 */
-	public record Problem(String message, ResKey reason) {
-		// Pure data.
+	public record Problem(String message, ResKey reason, ResKey general) {
+
+		/** Creates a {@link Problem} whose reason quotes nothing of the document. */
+		public Problem(String message, ResKey reason) {
+			this(message, reason, reason);
+		}
 	}
 
 	/**
@@ -299,6 +312,12 @@ public final class ParserDrafter {
 	/** The means to find a value, as an expression names them. */
 	private static final Pattern MEANS = Pattern.compile("\\b(?:bank\\w+|(?:after|before|which)(?=\\s*:))");
 
+	/** A text in a message that is quoted. An apostrophe within a word is none. */
+	private static final Pattern QUOTED = Pattern.compile("(?<![\\p{L}\\d])'[^']*'(?![\\p{L}\\d])");
+
+	/** How many of them a user is told. */
+	private static final int MAX_QUOTED = 3;
+
 	private static final Pattern WORD = Pattern.compile("\\w+");
 
 	private static final String SORT = """
@@ -352,10 +371,7 @@ public final class ParserDrafter {
 	 *        Whether it is shown since a parser did not read it. Then the model may take it for something else.
 	 */
 	private record Shown(Sample sample, BinaryData file, DocumentText document, boolean isAdded) {
-
-		String title() {
-			return sample == null ? null : sample.title();
-		}
+		// Pure data.
 	}
 
 	/**
@@ -371,9 +387,24 @@ public final class ParserDrafter {
 	 *        The entries that are not read as they should be.
 	 * @param kinds
 	 *        What is wrong in which document, without its values, to compare it with another round.
+	 * @param foreign
+	 *        The values in the parser that are only in other documents than the one it is asked for.
 	 */
-	private record Attempt(String report, List<ResKey> reasons, int score, Set<String> wrong, Set<String> kinds) {
-		// Pure data.
+	private record Attempt(String report, List<ResKey> reasons, int score, Set<String> wrong, Set<String> kinds, Set<String> foreign) {
+
+		/** The parser as it may be shown at the document, whatever becomes of the others. */
+		WrittenParser shown(WrittenParser parser) {
+			if (parser == null || foreign.isEmpty()) {
+				return parser;
+			}
+			String signature = parser.signature();
+			String script = parser.script();
+			for (String value : foreign) {
+				signature = signature.replace(value, "…");
+				script = script.replace(value, "…");
+			}
+			return new WrittenParser(parser.documentType(), parser.kind(), signature, script);
+		}
 	}
 
 	/** What the rounds have brought so far. */
@@ -425,12 +456,12 @@ public final class ParserDrafter {
 			return _kept != null && _round == round;
 		}
 
-		/** The best parser. */
+		/** The best parser, which is the one of an earlier round, or has been told of already. */
 		Draft end(Progress progress, Reason reason) {
 			if (_kept == null) {
 				throw new DraftException(reason);
 			}
-			progress.tried(_round, _kept.parser(), _kept.leftOut(), List.of());
+			progress.taken(_round, _kept.parser(), _kept.leftOut());
 			return _kept;
 		}
 
@@ -486,7 +517,7 @@ public final class ParserDrafter {
 	}
 
 	private static final Attempt NO_PARSER = new Attempt("The answer does not have the required form: a line TYPE: <Bank>:<Kind>, one code block with the signature"
-		+ " and one with the script.", List.of(I18NConstants.ROUND_NO_PARSER), Integer.MIN_VALUE, Set.of(), Set.of());
+		+ " and one with the script.", List.of(I18NConstants.ROUND_NO_PARSER), Integer.MIN_VALUE, Set.of(), Set.of(), Set.of());
 
 	/**
 	 * A parser that passes on what the model has been shown, and what follows from that.
@@ -667,7 +698,7 @@ public final class ParserDrafter {
 			String other = attempt.reasons().isEmpty() ? _regression.fitsOther(parser) : null;
 			if (other != null) {
 				attempt = new Attempt("The parser also fits a document of the type " + other + ". The signature needs a title or a label that only this kind of document has.",
-					List.of(I18NConstants.ROUND_FITS_OTHER__TYPE.fill(other)), attempt.score() - 1, Set.of(), Set.of("fits " + other));
+					List.of(I18NConstants.ROUND_FITS_OTHER__TYPE.fill(other)), attempt.score() - 1, Set.of(), Set.of("fits " + other), Set.of());
 			}
 			Draft draft = attempt.reasons().isEmpty() ? draft(parser, List.of(), documents, excluded)
 				: other != null ? null : withoutUnread(parser, documents, excluded, order.names(), attempt);
@@ -679,13 +710,11 @@ public final class ParserDrafter {
 				further._passed = new Passed(draft, draft.leftOut().isEmpty() ? withoutOther(answer) : answer(draft.parser()), tries.failed());
 				Failure failure = further.next(round);
 				if (failure == null) {
-					if (!course.isKept(round)) {
-						progress.tried(round, draft.parser(), draft.leftOut(), List.of());
-					}
-					return course.end(progress, Reason.NOT_PASSED);
+					progress.tried(round, draft.parser(), draft.leftOut(), List.of());
+					return course.isKept(round) ? draft : course.end(progress, Reason.NOT_PASSED);
 				}
-				progress.tried(round, draft.parser(), List.of(), failure.problems().stream().map(Problem::reason).distinct()
-					.map(reason -> (ResKey) I18NConstants.ROUND_FAILS_OTHER__TITLE_REASON.fill(failure.sample().title(), reason)).toList());
+				progress.tried(round, draft.parser(), List.of(), failure.problems().stream().map(Problem::general).distinct()
+					.map(reason -> (ResKey) I18NConstants.ROUND_FAILS_OTHER__REASON.fill(reason)).toList());
 				Logger.info("The parser of round " + round + " does not read another document it fits.", ParserDrafter.class);
 				lastReport = message("user", further.add(failure, course, progress));
 				lastAnswer = message("assistant", further._passed.answer());
@@ -694,8 +723,8 @@ public final class ParserDrafter {
 			}
 			String advice = course.add(parser, kind, attempt);
 			boolean isGivenUp = course.isStuck() && further._last != null;
-			progress.tried(round, parser, List.of(), isGivenUp
-				? Stream.concat(attempt.reasons().stream(), Stream.of(I18NConstants.ROUND_GIVEN_UP__TITLE.fill(further._last.sample().title()))).toList() : attempt.reasons());
+			progress.tried(round, attempt.shown(parser), List.of(), isGivenUp
+				? Stream.concat(attempt.reasons().stream(), Stream.of(I18NConstants.ROUND_GIVEN_UP)).toList() : attempt.reasons());
 			// What a run reports may quote the document, so it goes to the model and not to the log.
 			Logger.info("Round " + round + " of writing a parser did not pass.", ParserDrafter.class);
 			if (isGivenUp) {
@@ -834,6 +863,7 @@ public final class ParserDrafter {
 
 		Map<Problem, List<Integer>> problems = new LinkedHashMap<>();
 		Set<String> values = new LinkedHashSet<>();
+		Set<String> foreign = new LinkedHashSet<>();
 		Set<String> wrong = new LinkedHashSet<>(ScriptReview.constructed(parser).keySet());
 		Set<String> kinds = new HashSet<>(wrong);
 		int score = 0;
@@ -842,7 +872,12 @@ public final class ParserDrafter {
 			List<Problem> found = new ArrayList<>(ScriptReview.ofScript(parser));
 			found.addAll(signature(parser, documents.get(n)));
 			found.addAll(trial.problems());
-			values.addAll(ScriptReview.values(parser, documents.get(n).document(), trial.result(), names, readings.get(n).columns()));
+			for (String value : ScriptReview.values(parser, documents.get(n).document(), trial.result(), names, readings.get(n).columns())) {
+				if (values.add(value) && documents.get(n).sample() != null) {
+					// What the first document has, too, was found there before.
+					foreign.add(value);
+				}
+			}
 			Set<String> errors = new LinkedHashSet<>(readings.get(n).errors().keySet());
 			errors.addAll(readings.get(n).missing());
 			wrong.addAll(errors);
@@ -859,7 +894,6 @@ public final class ParserDrafter {
 			}
 		}
 		if (!values.isEmpty()) {
-			problems.put(ScriptReview.ofValues(values), documents.stream().map(documents::indexOf).toList());
 			kinds.add("values");
 		}
 
@@ -871,7 +905,15 @@ public final class ParserDrafter {
 				kinds.add("fits what is excluded");
 				report.append("- The signature still fits the document that is something else. Add a line it does not have. It begins:\n")
 					.append(shorten(WrittenParser.text(other.document()), MIN_BEGINNING)).append('\n');
-				reasons.add(I18NConstants.ROUND_STILL_FITS__TITLE.fill(other.title()));
+				reasons.add(I18NConstants.ROUND_STILL_FITS);
+			}
+		}
+		if (!values.isEmpty()) {
+			report.append("- ").append(ScriptReview.ofValues(values).message()).append('\n');
+			Problem own = ScriptReview.ofValues(values.stream().filter(value -> !foreign.contains(value)).toList());
+			reasons.add(own == null ? I18NConstants.ROUND_VALUES_OF_OTHERS : own.reason());
+			if (own != null && !foreign.isEmpty()) {
+				reasons.add(I18NConstants.ROUND_VALUES_OF_OTHERS);
 			}
 		}
 		problems.forEach((problem, where) -> {
@@ -881,8 +923,8 @@ public final class ParserDrafter {
 					.append('\n');
 			}
 			for (Integer n : isGeneral ? where.subList(0, 1) : where) {
-				String title = isGeneral ? null : documents.get(n.intValue()).title();
-				reasons.add(title == null ? problem.reason() : I18NConstants.ROUND_OF_DOCUMENT__TITLE_REASON.fill(title, problem.reason()));
+				reasons.add(documents.get(n.intValue()).sample() == null ? problem.reason()
+					: I18NConstants.ROUND_OF_DOCUMENT__NUMBER_REASON.fill(Integer.valueOf(n.intValue() + 1), problem.general()));
 			}
 		});
 		String table = FormReading.table(readings);
@@ -890,7 +932,7 @@ public final class ParserDrafter {
 			report.insert(0, report.isEmpty() ? "" : "To correct:\n").append(report.isEmpty() ? "" : "\n").append("What the script has read")
 				.append(documents.size() == 1 ? "" : " ([1] is document 1)").append(", correct each ERROR:\n").append(table);
 		}
-		return new Attempt(report.toString().strip(), reasons.stream().distinct().toList(), score - values.size(), wrong, kinds);
+		return new Attempt(report.toString().strip(), reasons.stream().distinct().toList(), score - values.size(), wrong, kinds, foreign);
 	}
 
 	private static List<Problem> signature(WrittenParser parser, Shown shown) {
@@ -1040,7 +1082,7 @@ public final class ParserDrafter {
 	/** What is wrong with what a script has read. The result has what could be read. */
 	private static Trial trial(WrittenParser parser, DocumentText document, FormReading reading, Checks checks) {
 		List<Problem> problems = new ArrayList<>(
-			reading.mistakes().stream().map(message -> new Problem(message, I18NConstants.ROUND_SCRIPT_FAILED__MESSAGE.fill(inLine(message)))).toList());
+			reading.mistakes().stream().map(message -> new Problem(message, I18NConstants.ROUND_SCRIPT_FAILED__MESSAGE.fill(inLine(quoted(message))))).toList());
 		if (reading.entries().isEmpty() && reading.lists().isEmpty()) {
 			// Nothing else can be said about it.
 			return new Trial(null, problems.isEmpty() ? List.of(new Problem("The script has no entry of the form.", I18NConstants.ROUND_NO_PARSER)) : problems, reading.columns());
@@ -1048,7 +1090,7 @@ public final class ParserDrafter {
 		ParseResult result = WrittenParser.checked(document, parser.kind(), DocumentParser.result(parser.documentType(), parser.script(), document, reading));
 		String further = further(result, reading);
 		for (Problem problem : checks.problems(result)) {
-			problems.add(problem.message() == null && !further.isEmpty() ? new Problem(further, problem.reason()) : problem);
+			problems.add(problem.message() == null && !further.isEmpty() ? new Problem(further, problem.reason(), problem.general()) : problem);
 		}
 		return new Trial(result, problems, reading.columns());
 	}
@@ -1060,6 +1102,11 @@ public final class ParserDrafter {
 		return result.failedChecks().stream().flatMap(check -> Stream.of(FormReader.UNREAD, FormReader.MISSING).filter(check.name()::startsWith)
 			.map(prefix -> check.name().substring(prefix.length())).filter(entry -> !said.contains(entry)).map(entry -> entry + ": " + check.message()))
 			.distinct().collect(Collectors.joining("\n- "));
+	}
+
+	/** What a message for the author quotes. That is the same in each language. */
+	public static String quoted(String message) {
+		return QUOTED.matcher(message).results().map(MatchResult::group).filter(text -> text.length() > 2).distinct().limit(MAX_QUOTED).collect(Collectors.joining(", "));
 	}
 
 	/** The message in the form it is stored in. */

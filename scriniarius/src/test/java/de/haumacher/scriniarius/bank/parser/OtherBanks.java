@@ -605,7 +605,7 @@ public final class OtherBanks {
 		isin: $part.bankTextBeside("Papier")
 		security: $part.bankTextBeside("Papier")
 		quantity: $part.bankTextBeside("Zahl")
-		movement: $part.bankHas("Abgang") ? "out" : "in\"""");
+		movement: $part.bankLine(1)""");
 
 	static BinaryData moved(String... parts) {
 		ArtificialPdf p = new ArtificialPdf().text(60, 50, "Musterkasse Beispielstadt").text(350, 80, "Depot Nr.").text(450, 80, "4711000815").text(60, 110, "Umstellung von Anteilen");
@@ -649,6 +649,23 @@ public final class OtherBanks {
 
 	static BinaryData pdf(ArtificialPdf pdf, String name) {
 		return BinaryDataFactory.createBinaryData(pdf.toPdf(), "application/pdf", name);
+	}
+
+	/** Texts separated by <code>|</code>; one that begins with <code>&gt;</code> ends at the right edge, the others begin at 60, 200, 340. */
+	static ArtificialPdf lines(ArtificialPdf pdf, String... lines) {
+		float y = 60;
+		for (String line : lines) {
+			String[] parts = line.split("\\|");
+			for (int n = 0; n < parts.length; n++) {
+				if (parts[n].startsWith(">")) {
+					pdf.right(540, y, parts[n].substring(1));
+				} else if (!parts[n].isBlank()) {
+					pdf.text(60 + 140 * n, y, parts[n]);
+				}
+			}
+			y += 14;
+		}
+		return pdf;
 	}
 
 }

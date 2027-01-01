@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -67,6 +68,12 @@ public final class DocumentChecks {
 
 	/** The balance per line follows from the amounts. */
 	public static final String BALANCES = "application: balances follow from the amounts";
+
+	/** All settlements of a document are booked in one portfolio and one account. */
+	public static final String ONE_ACCOUNT = "application: all settlements are of one account";
+
+	/** The document says of itself what it was read as. */
+	public static final String KIND = "application: the document is of the kind it was read as";
 
 	private static final BigDecimal CENT = new BigDecimal("0.01");
 
@@ -180,7 +187,22 @@ public final class DocumentChecks {
 		List<CheckResult> failures = new ArrayList<>();
 		add(failures, SNAPSHOTS, snapshots(result));
 		add(failures, BALANCES, balances(result));
+		add(failures, ONE_ACCOUNT, accounts(result));
 		return failures;
+	}
+
+	/**
+	 * Whether the document clearly says that it is something else than it was read as. This is for a parser that returns a whole result: for a
+	 * form, each settlement is compared when it is read.
+	 */
+	static List<CheckResult> otherKind(DocumentText document, ParseResult result) {
+		if (Form.of(result.kind()) != Form.SETTLEMENT || result.transactions().size() != 1) {
+			return List.of();
+		}
+		List<String> names = Stream.concat(Stream.of(result.subject()), result.transactions().get(0).postings().stream()
+			.map(posting -> posting.account() instanceof AccountRef.DepotPosition position ? position.name() : posting.instrument() == null ? null : posting.instrument().name())).toList();
+		String contradiction = StatedKind.contradiction(result.kind(), document.lines(), names);
+		return contradiction == null ? List.of() : List.of(new CheckResult(KIND, false, contradiction));
 	}
 
 	/** What a value may differ from the product of a number of units and a price, which is printed with two decimals at least. */
@@ -378,6 +400,22 @@ public final class DocumentChecks {
 					problems.add("sum of the positions = " + text(sum) + ", total value = " + text(snapshot.totalValue()));
 				}
 			}
+		}
+		return problems;
+	}
+
+	/** The form of a document names one portfolio and one account. With several of them, all would be booked in the first. */
+	private static Set<String> accounts(ParseResult result) {
+		if (Form.of(result.kind()) != Form.SETTLEMENT) {
+			return Set.of();
+		}
+		List<AccountRef> accounts = result.transactions().stream().flatMap(transaction -> transaction.postings().stream()).map(ProposedPosting::account).toList();
+		Set<String> problems = new LinkedHashSet<>();
+		if (accounts.stream().map(account -> account instanceof AccountRef.DepotPosition position ? position.depot() : null).filter(Objects::nonNull).distinct().count() > 1) {
+			problems.add("the settlements are of several portfolios");
+		}
+		if (accounts.stream().map(account -> account instanceof AccountRef.Iban iban ? iban.iban() : null).filter(Objects::nonNull).distinct().count() > 1) {
+			problems.add("the settlements are paid by several accounts");
 		}
 		return problems;
 	}

@@ -5,12 +5,16 @@ package de.haumacher.scriniarius.bank.parser;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.function.Predicate;
@@ -52,6 +56,28 @@ final class PrintedTable {
 		private final List<String> _leftOut = new ArrayList<>();
 
 		private final Set<String> _headers = new LinkedHashSet<>();
+
+		/** The lines of the document that are part of a row, and all lines between the headers and the end of the table. */
+		private final Set<Line> _read = Collections.newSetFromMap(new IdentityHashMap<>());
+
+		private final Set<Line> _inner = Collections.newSetFromMap(new IdentityHashMap<>());
+
+		private final List<Line> _broken = new ArrayList<>();
+
+		/** Whether the line is part of a row. */
+		boolean isRead(Line line) {
+			return _read.contains(line);
+		}
+
+		/** Whether the line is one of the table. */
+		boolean isInner(Line line) {
+			return _inner.contains(line);
+		}
+
+		/** The lines of a text file below its rows that do not have the cells of one, but say nothing that stands below a table. */
+		List<Line> broken() {
+			return _broken;
+		}
 
 		/** The lines with an amount that are part of no row, and the headers of another table that have ended this one. */
 		List<String> leftOut() {
@@ -247,7 +273,13 @@ final class PrintedTable {
 		int last = lines.size();
 		while (last > start && lines.get(last - 1).cells().size() != names.size()) {
 			// A text below the table.
-			rows.leftOut().add(0, lines.get(--last).text());
+			Line line = lines.get(--last);
+			rows.leftOut().add(0, line.text());
+			boolean hasAmount = line.cells().size() > 1 && line.cells().stream().skip(1).anyMatch(cell -> isAmount(cell.text()));
+			if (beginsWithDay(line) || hasAmount && !isBelow(line)) {
+				rows._broken.add(0, line);
+				rows._inner.add(line);
+			}
 		}
 		for (Line line : lines.subList(start, last)) {
 			if (line.cells().size() != names.size()) {
@@ -262,8 +294,37 @@ final class PrintedTable {
 				}
 			}
 			rows.add(row);
+			rows._read.add(line);
 		}
 		return rows;
+	}
+
+	// The whole document
+
+	/** The lines that look like the booking of an account, in a table or not: one begins with a day, has an amount, and is no balance or total. */
+	static List<Line> bookings(List<Line> lines) {
+		return lines.stream().filter(line -> line.cells().size() > 1 && beginsWithDay(line) && !isBelow(line)
+			&& line.cells().stream().skip(1).anyMatch(cell -> isAmount(cell.text()) && ValueParsers.printed(cell.text()).stream().anyMatch(number -> number.isMoney() && number.value().signum() != 0))).toList();
+	}
+
+	/** Whether the first text of the line is or begins with a day. Only numbers may be before it. */
+	private static boolean beginsWithDay(Line line) {
+		for (Cell cell : line.cells()) {
+			String first = cell.text().strip().split("\\s+")[0];
+			if (ValueParsers.isNumeric(first) && !ValueParsers.isNumber(first)) {
+				return true;
+			}
+			if (!first.isEmpty() && !ValueParsers.isNumeric(cell.text())) {
+				return false;
+			}
+		}
+		return false;
+	}
+
+	/** Whether the line is a balance, a carry-over or a total by its name. */
+	private static boolean isBelow(Line line) {
+		return line.cells().stream().map(cell -> cell.text().replaceFirst("^[^\\p{L}]+", "")).anyMatch(text -> NO_ROW.matcher(text).matches())
+			|| BALANCE.matcher(line.text()).find();
 	}
 
 	private static int indexOf(List<String> cells, String name) {
@@ -288,11 +349,13 @@ final class PrintedTable {
 		int end = isDated ? end(all) : all.size();
 		all.subList(end, all.size()).stream().filter(Scanned::hasAmount).forEach(line -> rows.leftOut().add(line.line().text()));
 		List<Scanned> lines = all.subList(0, end);
+		lines.forEach(line -> rows._inner.add(line.line()));
 		boolean isCounted = isCounted(lines);
 		Print print = print(lines, isCounted);
 		float tight = print.tight();
 		boolean hasBlocks = print.hasBlocks();
 		int offset = isCounted ? 0 : offset(lines, print.most());
+		Sums sums = new Sums();
 		Map<String, List<String>> row = null;
 		boolean isOpen = false;
 		boolean hasAmount = false;
@@ -317,7 +380,7 @@ final class PrintedTable {
 			// Where the rows have amounts, what stands far below them without one is the foot of the page. It may begin with a number, too.
 			isLeft = line.gap() >= 0 && !line.hasAmount() && (isLeft || hasStarted && print.most() > 0 && line.gap() > PrintedLines.LINE_GAP * line.line().height());
 			boolean begins;
-			if (isNoRow || isSum(line, rows, print.most())) {
+			if (isNoRow || sums.isSum(line, rows, print.most())) {
 				isNoRow = true;
 				begins = false;
 			} else if (isCounted) {
@@ -328,6 +391,9 @@ final class PrintedTable {
 				begins = numbers < lines.size() && isRow(lines, numbers, print.most()) && (first != null || !line.isBehindTotal()) && (offset > 0 || !(isOpen && hasAmount && isClose && hasBlocks));
 			}
 			if (begins) {
+				if (!rows.isEmpty()) {
+					sums.add(rows.get(rows.size() - 1));
+				}
 				row = new LinkedHashMap<>();
 				rows.add(new LinkedHashMap<>());
 				isOpen = true;
@@ -348,6 +414,7 @@ final class PrintedTable {
 				continue;
 			}
 			hasAmount |= line.hasAmount();
+			rows._read.add(line.line());
 			for (Map.Entry<Column, String> cell : line.cells().entrySet()) {
 				for (String name : cell.getKey().names()) {
 					row.computeIfAbsent(name, key -> new ArrayList<>()).add(cell.getValue());
@@ -434,15 +501,36 @@ final class PrintedTable {
 		return false;
 	}
 
-	/** Whether the line has fewer values than a row, and the sum of those above in one of its columns: a total, whatever it is called. */
-	private static boolean isSum(Scanned line, List<Map<String, String>> rows, long most) {
-		if (rows.size() < 2 || line.cells().containsKey(line.first()) && line.amounts() >= most) {
-			return false;
+	/** What the amounts of the rows add up to, by the column. */
+	private static final class Sums {
+
+		private final Map<String, BigDecimal> _sums = new HashMap<>();
+
+		private final Map<String, Integer> _counts = new HashMap<>();
+
+		/** Adds a row that is complete. */
+		void add(Map<String, String> row) {
+			row.forEach((name, text) -> {
+				if (isAmount(text)) {
+					_sums.merge(name, value(text), BigDecimal::add);
+					_counts.merge(name, Integer.valueOf(1), Integer::sum);
+				}
+			});
 		}
-		return line.cells().entrySet().stream().filter(cell -> isAmount(cell.getValue())).anyMatch(cell -> {
-			List<BigDecimal> values = rows.stream().map(row -> row.get(name(cell.getKey()))).filter(text -> text != null && isAmount(text)).map(PrintedTable::value).toList();
-			return values.size() > 1 && values.stream().reduce(BigDecimal.ZERO, BigDecimal::add).compareTo(value(cell.getValue())) == 0;
-		});
+
+		/** Whether the line has fewer values than a row, and the sum of those above in one of its columns: a total, whatever it is called. */
+		boolean isSum(Scanned line, List<Map<String, String>> rows, long most) {
+			if (rows.size() < 2 || line.cells().containsKey(line.first()) && line.amounts() >= most) {
+				return false;
+			}
+			Map<String, String> last = rows.get(rows.size() - 1);
+			return line.cells().entrySet().stream().filter(cell -> isAmount(cell.getValue())).anyMatch(cell -> {
+				String name = name(cell.getKey());
+				BigDecimal own = last.get(name) != null && isAmount(last.get(name)) ? value(last.get(name)) : null;
+				return _counts.getOrDefault(name, Integer.valueOf(0)).intValue() + (own == null ? 0 : 1) > 1
+					&& _sums.getOrDefault(name, BigDecimal.ZERO).add(own == null ? BigDecimal.ZERO : own).compareTo(value(cell.getValue())) == 0;
+			});
+		}
 	}
 
 	private static BigDecimal value(String text) {
@@ -479,7 +567,7 @@ final class PrintedTable {
 	 */
 	private static List<Scanned> beginning(List<Scanned> lines) {
 		List<Scanned> withAmount = lines.stream().filter(line -> !line.isNoRow()).toList();
-		Set<String> dated = lines.stream().map(Scanned::header).flatMap(header -> header.asked().stream()).map(PrintedTable::name)
+		Set<String> dated = lines.stream().map(Scanned::header).flatMap(header -> header.asked().stream()).map(PrintedTable::name).distinct()
 			.filter(name -> withAmount.stream().anyMatch(line -> isDay(line, column(line.header(), name)))).collect(Collectors.toCollection(LinkedHashSet::new));
 		String first = lines.isEmpty() ? null : name(lines.get(0).header().first());
 		long most = withAmount.stream().filter(line -> has(line, first)).count();
@@ -519,6 +607,8 @@ final class PrintedTable {
 		List<Line> all = document.lines();
 		List<Scanned> result = new ArrayList<>();
 		Header header = null;
+		// Where the texts of a column begin on all pages, by the place of its header, which is the same on most of them.
+		Map<Integer, Optional<Float>> places = new HashMap<>();
 		Line before = null;
 		boolean isAtTop = false;
 		boolean hasHeader = false;
@@ -534,8 +624,8 @@ final class PrintedTable {
 			Header next = header(all, n, headers);
 			if (next != null) {
 				isFirst = header == null;
-				header = new Header(next.columns(), next.asked(), next.lines(), dividing(next, all, n + next.lines()),
-					ends(next, page(all, n + next.lines())), begins(next, all, n + next.lines()));
+				List<Line> page = page(all, n + next.lines());
+				header = new Header(next.columns(), next.asked(), next.lines(), dividing(next, page), ends(next, page), begins(next, all, page, places));
 				next.columns().forEach(column -> rows.headers().addAll(column.names()));
 				hasTotal = false;
 				isEnded = false;
@@ -863,8 +953,11 @@ final class PrintedTable {
 	private static Map<Column, String> cells(Header header, Line line) {
 		Map<Column, String> result = new LinkedHashMap<>();
 		Column before = null;
+		// The sign or the currency printed apart before the next number.
+		String unit = null;
 		for (Cell cell : line.cells()) {
-			for (Cell piece : pieces(header, cell)) {
+			List<Cell> pieces = pieces(header, cell);
+			for (Cell piece : pieces) {
 				String text = piece.text().strip();
 				// Print on the edge of the paper.
 				boolean isOutside = piece.right() < header.columns().get(0).left() - PrintedLines.ALIGNED;
@@ -874,9 +967,26 @@ final class PrintedTable {
 				// The sign or the currency of the number before it.
 				boolean isUnit = before != null && result.get(before) != null && isAmount(result.get(before)) && PrintedLines.UNIT.matcher(text).matches();
 				Column column = isUnit ? before : column(header.columns(), piece, text);
+				if (unit != null) {
+					if (isAmount(text) && column != before) {
+						text = text + " " + unit;
+					} else {
+						result.merge(before, unit, (old, more) -> old + " " + more);
+					}
+					unit = null;
+				}
+				if (!isUnit && column == before && pieces.size() == 1 && PrintedLines.UNIT.matcher(text).matches()
+					&& (ValueParsers.currencyOf(text) != null || ValueParsers.isDebit(text) != null)) {
+					// It has no header, so it would be lost in the text before it.
+					unit = text;
+					continue;
+				}
 				result.merge(column, text, (old, more) -> old + " " + more);
 				before = column;
 			}
+		}
+		if (unit != null) {
+			result.merge(before, unit, (old, more) -> old + " " + more);
 		}
 		return result;
 	}
@@ -885,14 +995,14 @@ final class PrintedTable {
 	 * The columns whose texts follow those of the column before with a blank between them and no gap. That a word begins where a column does
 	 * may be by chance, if a long text reaches below an empty neighbour. In more than half of the rows it is not.
 	 */
-	private static Set<Column> dividing(Header header, List<Line> all, int from) {
+	private static Set<Column> dividing(Header header, List<Line> page) {
 		Map<Column, int[]> counts = new LinkedHashMap<>();
-		for (int n = from; n < all.size() && all.get(n).page() == all.get(from).page(); n++) {
-			if (all.get(n).cells().size() < 2) {
+		for (Line line : page) {
+			if (line.cells().size() < 2) {
 				// Running text.
 				continue;
 			}
-			for (Cell cell : all.get(n).cells()) {
+			for (Cell cell : line.cells()) {
 				TextRun run = cell.run();
 				for (Column column : header.columns()) {
 					if (run.x() < column.left() - PrintedLines.ALIGNED && run.right() > column.left()) {
@@ -928,33 +1038,64 @@ final class PrintedTable {
 		return result;
 	}
 
-	/** Where the texts of each column begin, which is not always where the header does: where the most of those next to it do, if there are several. */
-	private static Map<Column, Float> begins(Header header, List<Line> lines) {
+	/** Where the texts of a column begin, which is not always where the header does: where the most of those next to it do, if there are several. */
+	private static Optional<Float> begin(Column column, List<Line> lines) {
 		List<Float> begins = new ArrayList<>();
+		// Those that touch the number before them say it, too.
+		List<Float> touching = new ArrayList<>();
+		float near = PrintedLines.ALIGNED + 1;
 		for (Line line : lines) {
-			line.cells().forEach(cell -> begins.add(Float.valueOf(cell.left())));
+			for (Cell cell : line.cells()) {
+				add(begins, Float.valueOf(cell.left()), column, near);
+				if (cell.left() < column.left() - PrintedLines.ALIGNED && cell.right() > column.left()) {
+					add(touching, PrintedLines.touching(cell.run(), column.left()), column, near);
+				}
+			}
 		}
-		Map<Column, Float> result = new LinkedHashMap<>();
-		for (Column column : header.columns()) {
-			// Those that touch the number before them say it, too.
-			List<Float> touching = lines.stream().flatMap(line -> line.cells().stream()).map(Cell::run).filter(run -> run.x() < column.left() - PrintedLines.ALIGNED && run.right() > column.left())
-				.map(run -> PrintedLines.touching(run, column.left())).filter(Objects::nonNull).toList();
-			Stream.concat(begins.stream(), touching.stream()).filter(begin -> Math.abs(begin - column.left()) <= PrintedLines.ALIGNED + 1).map(begin -> Map.entry(begin, Stream.concat(begins.stream(), touching.stream()).filter(other -> Math.abs(other - begin) < 1).count()))
-				.filter(begin -> begin.getValue() > 1).max(Map.Entry.comparingByValue()).ifPresent(begin -> result.put(column, begin.getKey()));
+		begins.addAll(touching);
+		float[] sorted = new float[begins.size()];
+		IntStream.range(0, sorted.length).forEach(n -> sorted[n] = begins.get(n).floatValue());
+		Arrays.sort(sorted);
+		// How many are close to each of them.
+		Map<Float, Integer> counts = new HashMap<>();
+		int from = 0;
+		int to = 0;
+		for (float begin : sorted) {
+			while (begin - sorted[from] >= 1) {
+				from++;
+			}
+			while (to < sorted.length && sorted[to] - begin < 1) {
+				to++;
+			}
+			counts.put(Float.valueOf(begin), Integer.valueOf(to - from));
 		}
-		return result;
+		return begins.stream().filter(begin -> Math.abs(begin.floatValue() - column.left()) <= near && counts.get(begin).intValue() > 1).max(Comparator.comparing(counts::get));
 	}
 
-	/** The same for a page. One with a single row says nothing: then, all pages do. */
-	private static Map<Column, Float> begins(Header header, List<Line> all, int from) {
-		Map<Column, Float> result = new LinkedHashMap<>(begins(header, all));
-		result.putAll(begins(header, page(all, from)));
+	/** One that is a little farther away counts for those at the edge. */
+	private static void add(List<Float> begins, Float begin, Column column, float near) {
+		if (begin != null && Math.abs(begin.floatValue() - column.left()) <= near + 1) {
+			begins.add(begin);
+		}
+	}
+
+	/** The same for the columns of a page. One with a single row says nothing: then, all pages do. They are looked at once for each place a header has. */
+	private static Map<Column, Float> begins(Header header, List<Line> all, List<Line> page, Map<Integer, Optional<Float>> places) {
+		Map<Column, Float> result = new LinkedHashMap<>();
+		for (Column column : header.columns()) {
+			begin(column, page).or(() -> places.computeIfAbsent(Integer.valueOf(Math.round(column.left() * 2)), place -> begin(column, all)))
+				.ifPresent(begin -> result.put(column, begin));
+		}
 		return result;
 	}
 
 	/** The lines below the headers of a page. */
 	private static List<Line> page(List<Line> all, int from) {
-		return all.stream().skip(from).filter(line -> line.page() == all.get(from - 1).page()).toList();
+		int end = from;
+		while (end < all.size() && all.get(end).page() == all.get(from - 1).page()) {
+			end++;
+		}
+		return all.subList(from, end);
 	}
 
 	/** The word of the text that begins where the column does, <code>-1</code> if there is none. */

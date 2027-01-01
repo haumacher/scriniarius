@@ -10,8 +10,10 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -19,6 +21,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -28,7 +31,9 @@ import java.util.stream.Stream;
 import com.top_logic.model.search.expr.query.QueryExecutor;
 
 import de.haumacher.scriniarius.bank.parser.FormReading.Entry;
+import de.haumacher.scriniarius.bank.parser.PrintedLines.Line;
 import de.haumacher.scriniarius.bank.parser.ScriptReview.Source;
+import de.haumacher.scriniarius.bank.parser.StatedKind.Objection;
 import de.haumacher.scriniarius.bank.parser.ValueParsers.Printed;
 import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
 import de.haumacher.scriniarius.bank.parser.result.FormReader;
@@ -73,6 +78,8 @@ final class FormScript {
 
 	private static final Pattern REFERENCE = Pattern.compile("\\$(\\w+)");
 
+	private static final Pattern REFERENCE_OR_TEXT = Pattern.compile("\\$(\\w+)|\"(?:[^\"\\\\]|\\\\.)*\"");
+
 	/** A name an expression defines itself: a parameter or a variable of a block. */
 	private static final Pattern LOCAL = Pattern.compile("(\\w+)\\s*(?:->|=(?![=>]))");
 
@@ -111,6 +118,12 @@ final class FormScript {
 
 	private static final int MAX_QUOTED = 80;
 
+	/** How many amounts a message names. */
+	private static final int MAX_OTHERS = 4;
+
+	/** The marks of an amount in favour of the customer. */
+	private static final Set<String> CREDIT = Set.of("+", "H", "Haben");
+
 	/**
 	 * A name with its expression.
 	 *
@@ -123,15 +136,24 @@ final class FormScript {
 		// Pure data.
 	}
 
-	/** What an expression gives, before it is read as what the entry is. */
-	private record Raw(Object value, String problem, boolean isMissing) {
+	/**
+	 * What an expression gives, before it is read as what the entry is.
+	 *
+	 * @param places
+	 *        The lines it was found on. Empty if nothing was searched.
+	 */
+	private record Raw(Object value, String problem, boolean isMissing, Set<Line> places) {
 
-		static Raw of(Object value) {
-			return new Raw(value, null, value == null);
+		static Raw of(Object value, Set<Line> places) {
+			return new Raw(value, null, value == null, places);
 		}
 
 		static Raw failed(String problem) {
-			return new Raw(null, problem, false);
+			return failed(problem, false);
+		}
+
+		static Raw failed(String problem, boolean isMissing) {
+			return new Raw(null, problem, isMissing, Set.of());
 		}
 	}
 
@@ -200,14 +222,34 @@ final class FormScript {
 		return result;
 	}
 
-	/** The expression of an entry, or that of the value it refers to and nothing else, <code>null</code> if there is none. */
+	/**
+	 * The expression of an entry with those of all names it uses, without blanks and brackets that say nothing, so that two that read the
+	 * same are the same. Empty if there is none.
+	 */
+	String normalized(String name) {
+		return Source.of(resolved(name)).compact().replaceAll("\\[(\"[^\"]*\")\\]", "$1");
+	}
+
+	/** The expression of an entry with those of all names it uses in their place, empty if there is none. */
 	String resolved(String name) {
-		Set<String> seen = new HashSet<>();
+		return resolved(name, Set.of());
+	}
+
+	private String resolved(String name, Set<String> open) {
 		Definition definition = _definitions.get(name);
-		while (definition != null && seen.add(definition.name()) && definition.expression().matches("\\$\\w+") && _definitions.containsKey(definition.expression().substring(1))) {
-			definition = _definitions.get(definition.expression().substring(1));
+		if (definition == null || open.contains(name)) {
+			return "";
 		}
-		return definition == null ? null : definition.expression().replaceAll("\\s+", " ");
+		Set<String> inner = new HashSet<>(open);
+		inner.add(name);
+		// The names in a text are none.
+		return REFERENCE_OR_TEXT.matcher(definition.expression()).replaceAll(found -> Matcher.quoteReplacement(
+			found.group(1) == null || !_definitions.containsKey(found.group(1)) ? found.group() : resolved(found.group(1), inner)));
+	}
+
+	/** Whether the expression takes anything from the document, by itself or by the names it uses. */
+	boolean isOfDocument(String name) {
+		return references(resolved(name)).stream().anyMatch(reference -> reference.equals(DOC) || isRow(reference));
 	}
 
 	/** Whether the entry is an amount or another number. */
@@ -383,6 +425,12 @@ final class FormScript {
 
 		private final List<String> _leftOut = new ArrayList<>();
 
+		/** Whether each settlement says that it is something else. */
+		private boolean _isOther;
+
+		/** What says that the table of the lines is not complete, <code>null</code> if nothing does. */
+		private String _missed;
+
 		/** What is being evaluated, to find a definition that refers to itself. */
 		private final Set<String> _open = new LinkedHashSet<>();
 
@@ -412,10 +460,13 @@ final class FormScript {
 			}
 			units(_entries, _values);
 			if (names.contains(FormReader.PARTS)) {
+				if (!_definitions.containsKey(FormReader.PARTS)) {
+					confirm(_entries, _values, null, List.of());
+				}
 				parts(names.stream().filter(_definitions::containsKey).filter(this::isOfPart).toList());
 			}
 			names.stream().filter(FormReader.LISTS::contains).forEach(this::list);
-			return new FormReading(_kind, _entries, _lists, _columns, _leftOut, List.copyOf(mistakes), repeated());
+			return new FormReading(_kind, _entries, _lists, _columns, _leftOut, List.copyOf(mistakes), _missed == null ? repeated() : _missed, _isOther);
 		}
 
 		private boolean isOfPart(String name) {
@@ -437,15 +488,81 @@ final class FormScript {
 				return;
 			}
 			List<Map<String, Entry>> result = new ArrayList<>();
-			for (Object part : (Collection<?>) raw.value()) {
+			List<PrintedLines> parts = ((Collection<?>) raw.value()).stream().map(PrintedLines.class::cast).toList();
+			boolean isOther = !parts.isEmpty();
+			for (PrintedLines part : parts) {
 				Map<String, Raw> values = new HashMap<>();
 				_part = new LinkedHashMap<>();
 				names.forEach(name -> _part.put(name, entry(name, part, values)));
 				units(_part, values);
+				_isOther = false;
+				confirm(_part, values, part, parts);
+				isOther &= _isOther;
 				result.add(_part);
 			}
+			_isOther = isOther;
 			_part = Map.of();
 			_lists.put(FormReader.PARTS, result);
+		}
+
+		/** Compares a settlement with what is printed besides its values: what it is, where the money goes, and whether two amounts are one. */
+		private void confirm(Map<String, Entry> entries, Map<String, Raw> values, PrintedLines part, List<PrintedLines> parts) {
+			Entry place = entries.containsKey(FormReader.TRANSACTION) ? entries.get(FormReader.TRANSACTION) : _entries.get(FormReader.TRANSACTION);
+			if (place == null || !place.isError()) {
+				Objection objection = StatedKind.objection(_kind, _document.lines(), part, parts, place == null ? null : (String) place.value(), List.of(names(entries)));
+				if (objection != null) {
+					entries.put(FormReader.TRANSACTION, new Entry(null, objection.problem(), false));
+					_isOther = objection.isOther();
+				}
+			}
+			Raw net = values.getOrDefault(FormReader.NET, _values.get(FormReader.NET));
+			boolean isPaid = _kind == DocumentKind.PURCHASE || _kind == DocumentKind.ADVANCE_TAX;
+			if (isPaid && net != null && net.value() instanceof String text && entry(entries, FormReader.NET) != null && CREDIT.contains(String.valueOf(ValueParsers.amountIn(text).mark()))) {
+				entries.put(FormReader.NET, new Entry(null, "'" + quoted(text) + "' is money that comes, but for a " + _kind.scriptName() + " money is paid", false));
+			}
+			Raw gross = values.getOrDefault(FormReader.GROSS, _values.get(FormReader.GROSS));
+			if (net != null && gross != null && entry(entries, FormReader.NET) instanceof BigDecimal paid && entry(entries, FormReader.GROSS) instanceof BigDecimal value) {
+				String problem = unconfirmed(entries, gross, net, value, paid, part == null ? _document.lines() : part);
+				if (problem != null) {
+					entries.put(FormReader.NET, new Entry(null, problem, false));
+				}
+			}
+		}
+
+		private String[] names(Map<String, Entry> entries) {
+			return entry(entries, "security") instanceof String name ? new String[] { name } : new String[0];
+		}
+
+		/**
+		 * Why the net amount says nothing about the gross amount, <code>null</code> if it does: it is the same print on the page, so that nobody
+		 * sees a charge that was not read. A document with a single amount has no charge, if the units and their price give this amount.
+		 */
+		private String unconfirmed(Map<String, Entry> entries, Raw gross, Raw net, BigDecimal value, BigDecimal paid, PrintedLines lines) {
+			boolean isCharged = entry(entries, FormReader.CHARGES) instanceof List<?> charges && !charges.isEmpty();
+			if (isCharged || value.abs().compareTo(paid.abs()) != 0 || !isSamePlace(gross, net, value)) {
+				return null;
+			}
+			BigDecimal quantity = entry(entries, FormReader.QUANTITY) instanceof BigDecimal number ? number : null;
+			BigDecimal price = entry(entries, "price") instanceof BigDecimal number ? number : null;
+			boolean isProduct = quantity != null && price != null
+				&& (DocumentChecks.isProduct(quantity, price, value) || DocumentChecks.isProduct(quantity.movePointLeft(2), price, value));
+			List<String> others = lines.money().stream().filter(amount -> Stream.of(value, price, quantity).filter(Objects::nonNull).noneMatch(known -> known.abs().compareTo(amount.value().abs()) == 0))
+				.map(Printed::text).distinct().toList();
+			if (isProduct && others.isEmpty()) {
+				return null;
+			}
+			return "net is the same print as gross, so nothing says whether a charge is missing. " + (others.isEmpty() ? "Add price and quantity, which give the amount"
+				: "Find each of them by its own label. The document also prints " + others.stream().limit(MAX_OTHERS).collect(Collectors.joining(", ")));
+		}
+
+		/** Whether both were read at the same place. Of an expression that does not say where it has read, whether it is the same one. */
+		private boolean isSamePlace(Raw first, Raw second, BigDecimal value) {
+			if (first.places().isEmpty() || second.places().isEmpty()) {
+				return normalized(FormReader.GROSS).equals(normalized(FormReader.NET));
+			}
+			// Two labels with the same amount may stand on one line.
+			return first.places().stream().filter(second.places()::contains)
+				.anyMatch(line -> ValueParsers.printed(line.text()).stream().filter(number -> !number.isPercent() && number.value().abs().compareTo(value.abs()) == 0).count() < 2);
 		}
 
 		private void units(Map<String, Entry> entries, Map<String, Raw> values) {
@@ -546,7 +663,7 @@ final class FormScript {
 		/** What is printed in the whole document by the labels of an entry. */
 		private List<Object> printed(String name) {
 			List<Object> result = new ArrayList<>();
-			PrintedLines lines = _document.lines().readAs(reader(name));
+			PrintedLines lines = _document.lines().readAs(reader(name), new HashSet<>());
 			labels(name, new LinkedHashSet<>()).forEach((function, texts) -> result.addAll(lines.all(texts.stream().distinct().toList(), function)));
 			return result;
 		}
@@ -586,7 +703,10 @@ final class FormScript {
 			if (_definitions.containsKey(list)) {
 				Raw raw = raw(list, null, _values);
 				if (raw.value() == null) {
-					_entries.put(list, new Entry(null, raw.problem(), raw.isMissing()));
+					// Without any line, a statement has no table. One that is not found is something else.
+					List<Line> lines = list.equals(FormReader.LINES) && raw.isMissing() ? PrintedTable.bookings(_document.lines().lines()) : List.of();
+					_entries.put(list, lines.isEmpty() ? new Entry(null, raw.problem(), raw.isMissing())
+						: new Entry(null, raw.problem() + ", but the document has lines with a day and an amount", false));
 					return;
 				}
 				if (!(raw.value() instanceof Collection<?> found)) {
@@ -614,6 +734,10 @@ final class FormScript {
 			rows.stream().filter(Map.class::isInstance).flatMap(row -> ((Map<?, ?>) row).keySet().stream()).map(String::valueOf).distinct()
 				.filter(name -> !_columns.contains(name)).forEach(_columns::add);
 			List<Map<String, Entry>> result = new ArrayList<>();
+			// With both balances, the sum of the lines says more: a credit may be given back.
+			boolean isCompared = value(FormReader.OPENING) != null && value(FormReader.CLOSING) != null;
+			Set<String> signs = isCompared ? Set.of() : columns(rows, text -> ValueParsers.isDebit(text) != null);
+			Set<String> currencies = columns(rows, text -> ValueParsers.currencyOf(text) != null);
 			for (Object row : rows) {
 				Map<String, Raw> values = new HashMap<>();
 				Map<String, Entry> entries = new LinkedHashMap<>();
@@ -631,9 +755,79 @@ final class FormScript {
 						entries.put(mandatory, new Entry(null, entry.problem() == null ? "empty, but each row must have it" : entry.problem(), false));
 					}
 				}
+				if (row instanceof Map<?, ?> cells) {
+					unitsInColumns(list, cells, signs, currencies, entries);
+				}
 				result.add(entries);
 			}
 			_lists.put(list, result);
+			if (list.equals(FormReader.LINES)) {
+				_missed = missed(rows, result);
+			}
+		}
+
+		/** The columns in which each text is one of the given ones. */
+		private Set<String> columns(Collection<?> rows, Predicate<String> isOne) {
+			Map<String, Boolean> result = new LinkedHashMap<>();
+			rows.stream().filter(Map.class::isInstance).flatMap(row -> ((Map<?, ?>) row).entrySet().stream()).filter(cell -> cell.getValue() instanceof String text && !text.isBlank())
+				.forEach(cell -> result.merge(String.valueOf(cell.getKey()), Boolean.valueOf(isOne.test(((String) cell.getValue()).strip())), Boolean::logicalAnd));
+			return result.entrySet().stream().filter(column -> column.getValue().booleanValue()).map(Map.Entry::getKey).collect(Collectors.toCollection(LinkedHashSet::new));
+		}
+
+		/**
+		 * Compares what a row has with what is printed beside the amount in columns of their own, whether the script uses them or not: whether
+		 * it is a debit or a credit, and its currency.
+		 */
+		private void unitsInColumns(String list, Map<?, ?> cells, Set<String> signs, Set<String> currencies, Map<String, Entry> entries) {
+			String entry = list.equals(FormReader.LINES) ? "amount" : "value";
+			if (entries.get(entry) == null || !(entries.get(entry).value() instanceof BigDecimal amount)) {
+				return;
+			}
+			for (String column : signs) {
+				if (entry.equals("amount") && cells.get(column) instanceof String sign && amount.signum() != 0 && ValueParsers.isDebit(sign).booleanValue() != amount.signum() < 0) {
+					entries.put(entry, new Entry(null, "the column '" + column + "' says '" + sign.strip() + "', but the amount is " + amount.toPlainString()
+						+ ": use bankDebitOrCredit with a condition for each of them", false));
+				}
+			}
+			Set<String> printed = currencies.stream().map(cells::get).filter(String.class::isInstance).map(text -> ValueParsers.currencyOf((String) text)).collect(Collectors.toSet());
+			if (!printed.isEmpty() && !printed.contains("EUR") && !isInEur(list, entry, cells)) {
+				entries.put(entry, new Entry(null, "the column '" + currencies.iterator().next() + "' says " + String.join(", ", printed) + ": only amounts in EUR can be booked", false));
+			}
+		}
+
+		/** Whether the amount is in EUR by the header it is below, by its own text, or by the total of all. */
+		private boolean isInEur(String list, String entry, Map<?, ?> cells) {
+			return OF_ROW.matcher(resolved(list + "." + entry)).results().map(column -> column.group(1))
+				.anyMatch(column -> ValueParsers.isInEur(column) || cells.get(column) instanceof String text && ValueParsers.isInEur(text))
+				|| list.equals(FormReader.POSITIONS) && _values.get(FormReader.TOTAL) != null && _values.get(FormReader.TOTAL).value() instanceof String total && ValueParsers.isInEur(total);
+		}
+
+		/**
+		 * The lines of the document that look like bookings and were not read, <code>null</code> if there are none. If the balances show that
+		 * none is missing, only those count that stand in the table itself: what explains something is printed elsewhere.
+		 */
+		private String missed(Collection<?> rows, List<Map<String, Entry>> read) {
+			List<Line> missed = new ArrayList<>(PrintedTable.bookings(_document.lines().lines()));
+			boolean isProven = value(FormReader.OPENING) instanceof BigDecimal opening && value(FormReader.CLOSING) instanceof BigDecimal closing
+				&& read.stream().allMatch(row -> row.get("amount").value() != null)
+				&& read.stream().map(row -> (BigDecimal) row.get("amount").value()).reduce(opening, BigDecimal::add).compareTo(closing) == 0;
+			if (rows instanceof PrintedTable.Rows table) {
+				table.broken().stream().filter(line -> missed.stream().noneMatch(other -> other == line)).forEach(missed::add);
+				missed.removeIf(table::isRead);
+				if (isProven) {
+					missed.removeIf(line -> !table.isInner(line));
+				}
+			} else {
+				// The script has put the rows together. Nobody knows where they are from, but each has its amount.
+				List<String> texts = rows.stream().filter(Map.class::isInstance).map(row -> ((Map<?, ?>) row).values().stream().map(String::valueOf).collect(Collectors.joining(" ")))
+					.collect(Collectors.toCollection(ArrayList::new));
+				missed.removeIf(line -> texts.stream().filter(text -> line.cells().stream().allMatch(cell -> text.contains(cell.text()))).findFirst().map(texts::remove).orElse(Boolean.FALSE).booleanValue());
+				if (isProven) {
+					missed.clear();
+				}
+			}
+			return missed.isEmpty() ? null : "no row was made of " + missed.stream().limit(MAX_OTHERS).map(line -> "'" + quoted(line.text()) + "'").collect(Collectors.joining(", "))
+				+ (missed.size() > MAX_OTHERS ? " and " + (missed.size() - MAX_OTHERS) + " more" : "");
 		}
 
 		/** Evaluates a definition once, for each row if it needs one. */
@@ -660,19 +854,21 @@ final class FormScript {
 			Set<String> references = references(definition.expression());
 			Function<String, Object> reader = reader(definition.name());
 			List<Object> arguments = new ArrayList<>();
+			Set<Line> places = Collections.newSetFromMap(new IdentityHashMap<>());
 			for (String reference : references) {
 				if (reference.equals(DOC)) {
-					arguments.add(_document.readAs(reader));
+					arguments.add(_document.readAs(reader, places));
 				} else if (isRow(reference)) {
-					arguments.add(row instanceof PrintedLines part ? part.readAs(reader) : row);
+					arguments.add(row instanceof PrintedLines part ? part.readAs(reader, places) : row);
 				} else if (!_definitions.containsKey(reference)) {
 					return Raw.failed("$" + reference + " is not defined");
 				} else {
 					Raw raw = raw(reference, row, ofRow);
 					if (raw.problem() != null) {
-						return new Raw(null, "$" + reference + ": " + raw.problem(), raw.isMissing());
+						return Raw.failed("$" + reference + ": " + raw.problem(), raw.isMissing());
 					}
-					arguments.add(raw.value());
+					places.addAll(raw.places());
+					arguments.add(raw.value() instanceof PrintedLines part ? part.readAs(reader, places) : raw.value());
 				}
 			}
 			if (!(compiled(definition, references) instanceof QueryExecutor executor)) {
@@ -683,13 +879,13 @@ final class FormScript {
 				return Raw.failed("the table has no header '" + unknown + "'");
 			}
 			try {
-				return Raw.of(executor.execute(arguments.toArray()));
+				return Raw.of(executor.execute(arguments.toArray()), places);
 			} catch (RuntimeException | StackOverflowError ex) {
 				ParseBlockException block = DocumentParser.block(ex);
 				String message = DocumentParser.rootMessage(ex);
 				// A statement has no blocks.
 				boolean mayHaveBlocks = Form.of(_kind) != Form.STATEMENT && message != null && message.endsWith(PrintedLines.WHICH);
-				return new Raw(null, mayHaveBlocks ? message + ", or bankParts if each belongs to a block of its own" : message, block != null && block.isMissing());
+				return Raw.failed(mayHaveBlocks ? message + ", or bankParts if each belongs to a block of its own" : message, block != null && block.isMissing());
 			}
 		}
 
@@ -723,7 +919,10 @@ final class FormScript {
 				case "exportedAt", "executionTime" -> time(name, value);
 				case FormReader.CHARGES -> charges(value);
 				case "split" -> value instanceof Boolean ? value : fail("true or false expected", value);
-				case FormReader.MOVEMENT -> "in".equals(value) || "out".equals(value) ? value : fail("\"in\" or \"out\" expected", value);
+				case FormReader.MOVEMENT -> {
+					Boolean isIn = StatedKind.isIn(text(value));
+					yield isIn == null ? fail("the text has to say whether the units come or go, by a word such as Eingang or Ausgang or by the sign of their number", value) : isIn.booleanValue() ? "in" : "out";
+				}
 				case "iban" -> {
 					String iban = ValueParsers.findIban(text(value));
 					// One that is printed in parts only cannot be compared with anything.

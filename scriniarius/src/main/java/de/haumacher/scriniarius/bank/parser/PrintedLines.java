@@ -5,11 +5,15 @@ package de.haumacher.scriniarius.bank.parser;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -204,20 +208,29 @@ final class PrintedLines {
 	/** The line a part begins with, <code>null</code> for a whole document. */
 	private final String _title;
 
+	/** Gets the lines on which something was found. */
+	private final Set<Line> _places;
+
 	private PrintedLines(List<Line> lines, boolean isPdf) {
-		this(lines, isPdf, null, null);
+		this(lines, isPdf, null, null, new HashSet<>());
 	}
 
-	private PrintedLines(List<Line> lines, boolean isPdf, Function<String, Object> reader, String title) {
+	private PrintedLines(List<Line> lines, boolean isPdf, Function<String, Object> reader, String title, Set<Line> places) {
+		_places = places;
 		_lines = lines;
 		_isPdf = isPdf;
 		_reader = reader;
 		_title = title;
 	}
 
-	/** The same lines for somebody who searches a day, a number or something else that can be read from a text. */
-	PrintedLines readAs(Function<String, Object> reader) {
-		return new PrintedLines(_lines, _isPdf, reader, _title);
+	/**
+	 * The same lines for somebody who searches a day, a number or something else that can be read from a text.
+	 *
+	 * @param places
+	 *        Gets the lines on which something is found.
+	 */
+	PrintedLines readAs(Function<String, Object> reader, Set<Line> places) {
+		return new PrintedLines(_lines, _isPdf, reader, _title, places);
 	}
 
 	/** The lines of a document, a page or a region. */
@@ -596,7 +609,7 @@ final class PrintedLines {
 		for (int n = begins.size() - 1; n >= 0; n--) {
 			int line = begins.get(n).intValue();
 			int first = Math.max(n == 0 ? area.firstLine() : begins.get(n - 1).intValue() + 1, line - above);
-			result.add(0, new PrintedLines(_lines.subList(first, end), _isPdf, null, _lines.get(line).text()));
+			result.add(0, new PrintedLines(_lines.subList(first, end), _isPdf, _reader, _lines.get(line).text(), _places));
 			end = first;
 		}
 		return result;
@@ -612,7 +625,7 @@ final class PrintedLines {
 		// A title alone does not say that it is the same thing.
 		parts.forEach(part -> same.computeIfAbsent(part._title != null && DIGIT.matcher(part._title).find() ? part._title : part, key -> new ArrayList<>()).add(part));
 		return same.values().stream().map(all -> all.size() == 1 ? all.get(0)
-			: new PrintedLines(all.stream().flatMap(part -> part._lines.stream()).toList(), all.get(0)._isPdf, null, all.get(0)._title)).toList();
+			: new PrintedLines(all.stream().flatMap(part -> part._lines.stream()).toList(), all.get(0)._isPdf, all.get(0)._reader, all.get(0)._title, all.get(0)._places)).toList();
 	}
 
 	/** The first line, for a message. */
@@ -636,6 +649,24 @@ final class PrintedLines {
 			}
 		}
 		return result;
+	}
+
+	/**
+	 * Gives all texts.
+	 *
+	 * @param texts
+	 *        Gets each text with the sentence it is in, <code>null</code> for one that is printed apart.
+	 */
+	void texts(Predicate<Line> isIncluded, BiConsumer<Cell, String> texts) {
+		for (int n = 0; n < _lines.size(); n++) {
+			Line line = _lines.get(n);
+			if (isIncluded.test(line)) {
+				boolean goesOn = goesOn(n);
+				for (Cell cell : line.cells()) {
+					texts.accept(cell, !goesOn && !isSentence(cell.text()) ? null : (goesOn ? _lines.get(n - 1).text() + " " : "") + paragraph(n).replaceAll("\\s+", " "));
+				}
+			}
+		}
 	}
 
 	private static boolean isSentence(String text) {
@@ -812,6 +843,22 @@ final class PrintedLines {
 			+ ". " + advice + ", after: or before: with a text that is printed between them, " + WHICH);
 	}
 
+	private Found placed(Found found) {
+		_places.add(_lines.get(found.line()));
+		return found;
+	}
+
+	/** The amounts of money that are printed apart. */
+	List<Printed> money() {
+		List<Printed> result = new ArrayList<>();
+		texts(line -> true, (cell, sentence) -> {
+			if (sentence == null && ValueParsers.isNumeric(cell.text())) {
+				ValueParsers.printed(cell.text()).stream().filter(number -> number.isMoney() && number.value().signum() != 0).forEach(result::add);
+			}
+		});
+		return result;
+	}
+
 	/** The values of the labels, one for each place where they are printed, if they can be read. */
 	List<Object> all(Collection<String> texts, String function) {
 		Area area = area(null, null);
@@ -860,7 +907,7 @@ final class PrintedLines {
 	 *        On how many lines it may be printed.
 	 */
 	String beside(Collection<String> labels, Area area, String which, int most) {
-		return whole(one(labels, area, this::besideLabel, "beside", which), most);
+		return whole(placed(one(labels, area, this::besideLabel, "beside", which)), most);
 	}
 
 	/** The value with what is printed close below it and begins where it does. A line with another label at the edge of this one ends it. */
@@ -913,7 +960,7 @@ final class PrintedLines {
 	 *        On how many lines it may be printed.
 	 */
 	String below(Collection<String> headers, Area area, String which, int most) {
-		return whole(one(headers, area, this::belowHeader, "below", which), most);
+		return whole(placed(one(headers, area, this::belowHeader, "below", which)), most);
 	}
 
 	private String below(Label label) {
@@ -995,14 +1042,15 @@ final class PrintedLines {
 					// The value may stand on this line alone, and the next one has others.
 					String value = _isPdf && !isValue(ofLine) ? following(rest, end, 2) : ofLine;
 					if (!value.isEmpty()) {
-						found.add(new Found(new Label(n, 0, false, 0, "", 0), value, value, value));
+						int line = n + 1 == _lines.size() || _lines.get(n).text().replaceAll("\\s+", " ").contains(value) ? n : n + 1;
+						found.add(new Found(new Label(n, 0, false, 0, "", 0), value, value, value, line, 0));
 					}
 					from = matcher.end();
 				}
 			}
 			List<Found> read = found.stream().filter(this::isRead).toList();
 			if (!found.isEmpty()) {
-				return only(read.isEmpty() ? found : read, which, "'" + text + "' is printed before different texts: ", "Use more of the words before the value").value();
+				return placed(only(read.isEmpty() ? found : read, which, "'" + text + "' is printed before different texts: ", "Use more of the words before the value")).value();
 			}
 		}
 		throw ParseBlockException.missing("'" + String.join("' / '", texts) + "' is not printed before a text");
@@ -1038,7 +1086,7 @@ final class PrintedLines {
 
 	/** The amount at the end of the line that begins with a label, as it is printed: with its sign and its currency. */
 	String amount(Collection<String> labels, Area area, String which) {
-		return one(labels, area, this::endOfLine, "at the end of the line of", which).value();
+		return placed(one(labels, area, this::endOfLine, "at the end of the line of", which)).value();
 	}
 
 	private Found endOfLine(Label label) {

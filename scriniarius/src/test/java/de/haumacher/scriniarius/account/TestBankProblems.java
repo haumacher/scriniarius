@@ -40,8 +40,8 @@ public class TestBankProblems extends TestCase {
 	/** Each check a parser may name has a text for having passed, too, unless it can only fail. */
 	public void testPassedChecks() {
 		for (String name : BankProblems.CHECKS.keySet()) {
-			if (name.startsWith(FormReader.MISSING) || name.equals(DocumentChecks.COMPLETE)) {
-				// Is stated only if something is missing.
+			if (name.startsWith(FormReader.MISSING) || name.startsWith(FormReader.UNREAD) || Set.of(DocumentChecks.COMPLETE, DocumentChecks.ONE_ACCOUNT, DocumentChecks.KIND).contains(name)) {
+				// Is stated only if something is missing or wrong.
 				continue;
 			}
 			assertEquals(name, name.equals(Parsers.KIND_CHECK), BankProblems.passedCheck(name) == null);

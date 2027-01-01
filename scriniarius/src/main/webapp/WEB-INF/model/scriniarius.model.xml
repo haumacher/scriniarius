@@ -3519,6 +3519,14 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</property>
+					<!-- Whether the work was cut off and begun anew. That happens once, since each time costs as much as the first one. -->
+					<property name="restarted"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
 					<!-- What the language model has taken the document for. The parser fills in the form of this kind. -->
 					<reference name="kind"
 						type="BankDocumentKind"

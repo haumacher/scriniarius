@@ -33,9 +33,13 @@ parser. Whether the right words are in the right place is for you to see.
 If something needed for booking is missing, the page says what, and the parser cannot be released. This also holds for parsers that were
 written by a former version and still wait. Those already released stay in use.
 
-If a document prints a further security, or a further settlement, that the parser has not read, nothing of it is booked, and the parser is not
+If a document prints a further security, a further settlement or a further line of the account that the parser has not read, nothing of it is booked, and the parser is not
 offered for release if it is the document it was written for. This may also affect a document that only names a second security, if it stands apart
 from the running text. Have the parser written again then, and say what the other security is for.
+
+Each document has to say itself what it is. If a parser for purchases fits a sale, or a document that is cancelled, nothing is booked from it. The same holds
+if an amount is printed with a minus that does not belong there, if the settlements of a document are of several portfolios or accounts, and if the
+lines of an account are in another currency than EUR.
 
 From then on, the parser counts for all [areas](doc:areas). The documents that lack a parser are read again by themselves, and booked if it fits.
 
@@ -83,5 +87,8 @@ the parser has to read them all.
 When a parser reads these, it is tried with the other documents of the area it fits. If it does not read one, the language model is shown that
 document, too, and goes on; up to three are added in this way. Each of them makes the next attempts more expensive, so the page says how many
 documents were shown. If two attempts in a row bring nothing new for such a document, it is given up, and those with the same problem are not shown
-at all. If nothing better comes of it, the parser that reads most documents is the one you get. The language model may also find
-that such a document is something else, such as a cancellation. The parser does not fit it then, and the last attempt names it.
+at all. If nothing better comes of it, the parser that reads most documents is the one you get; the last entry says which attempt it is from. The language model may also find
+that such a document is something else, such as a cancellation. The parser does not fit it then, and you find it
+with this note among the *Other documents of the area*.
+
+If the application is restarted in the middle, the work begins anew once. If that happens a second time, it ends, and you can ask for it again.

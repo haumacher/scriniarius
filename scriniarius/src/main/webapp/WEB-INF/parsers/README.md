@@ -101,8 +101,22 @@ lines.amount: $row["Betrag"]
   amount (`originalAmount`), `gross` is net + charges, and the check `original amount / exchange rate = gross amount` compares it within the
   rounding of what is printed. If less than half of the mandatory entries were read, the parser does not fit the document.
 - Nothing is calculated, since a check would compare a value with itself then: `ScriptReview` refuses operators and functions such as `round` and
-  `sum`, a number that is written in the script, a `total` taken from the positions, and one expression for `gross` and `net` without an
-  entry `charges`.
+  `sum`, a number that is written in the script, also by way of another name, a `total` taken from the positions, and one expression for `gross` and
+  `net` without an entry `charges`. The document has to confirm the amounts, too: if `gross` and `net` were read at the same place, they say nothing
+  about a charge, unless quantity * price gives the amount and no other amount is printed.
+- **Each document says itself what it is** (`StatedKind`). The kind is stored with the parser, so it alone would make a purchase of a sale that looks
+  the same. The general words of German and English for buying, selling, income, tax and cancelling, in a title or a text that stands apart, and not in a
+  sentence or the name of a security, are compared with the kind for each settlement. One that says something else is no document of the parser. If it says nothing or both, the
+  entry `transaction` has to name the text that decides, and the script cannot give this text itself. A cancellation is never booked.
+- **A printed sign is compared, never dropped.** A minus at an income, a sale or the units of a purchase fails the entry. What a purchase costs may be
+  printed with a minus or without. `movement` is a text of the document, a word such as *Zugang* or a number with its sign.
+- **No line is lost.** A line with a day and an amount that became no row fails the check that the document is read completely; of a text file, so does any
+  line of the table that cannot be taken apart. If the balances and the lines add up, only lines within the table count. A table that is not found
+  is an error if the document has such lines.
+- **Columns the script does not use** are looked at, too: one with signs or the words for debit and credit has to agree with the amount, unless the balances prove
+  it, and one with another currency than EUR fails the amount. This holds for a column without a header, too.
+- All settlements of a document are of one portfolio and one account; otherwise nothing is booked.
+- A line that begins with `#` is a comment. It is removed before the script is stored.
 - Any other name is a value for the others, which refer to it by `$name`. A continued line is indented.
 
 `ParserDrafter` has it written:
@@ -123,9 +137,13 @@ lines.amount: $row["Betrag"]
    problems; the next one is tried from the parser that had passed. The model may answer `OTHER: 4` if document 4 is something else; then the signature must not fit it. In the end, the draft counts that reads
    most documents, so that one that has passed is never lost.
 
+What each round has shown is stored at the request for the person who reads the document, in their language. It names nothing of the other documents, since these
+may go or move to another area: their values are replaced in the script, and what became of them is a `ParserTrial`, which goes with them. Work that is cut off by a stop of the application
+is begun anew once; after that, and after any error, somebody has to ask again.
+
 A draft passes if the form is complete and its checks (`FormChecks`, the ones a person's entries have to pass, too) find
-nothing, and if `ScriptReview` finds no fixed position, no value of the document and a signature that names the bank. The same
-is checked when it is released, also for a draft of a former version. **A change of `FORMS.md` changes what the language model
+nothing, and if `ScriptReview` finds no fixed position, no value of the document and a signature that names the bank. The name of a person the archive knows counts as a value, unless it is part of the name of the
+bank. The same is checked when it is released, also for a draft of a former version. **A change of `FORMS.md` changes what the language model
 writes**; `TestExamples` runs its examples and compares the entries with those the application reads.
 
 ## What a result says about the document

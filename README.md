@@ -149,8 +149,8 @@ has written stays; if it is emptied, the calculated one is back. Without a patte
 
 A statement of a bank Scriniarius does not know can be taught to it: *Have a parser written* at the document has the language model write a
 parser, in the background. The parser only says what is printed; the bookings are made of it by the application. Fixed checks decide whether it
-passes, not the model: everything needed for booking has to be there and to add up, no security or settlement the document prints may be left
-out, and nothing of the document may be in the parser. An entry the language model cannot find is left out if no
+passes, not the model: everything needed for booking has to be there and to add up, no security, settlement or line of an account the document prints may be
+left out, each document has to say itself that it is a purchase, a sale or an income, and nothing of the document may be in the parser. An entry the language model cannot find is left out if no
 check and no amount depends on it, and the page says so. A parser that passes is tried with the other documents of the area it fits, and the
 language model is shown up to three it does not read, to improve it. Each attempt and what was wrong with it can be seen at the document. The parser is used
 for nothing until an administrator has compared what it reads with the document and released it in *Administration - Documents - Parsers*. Then

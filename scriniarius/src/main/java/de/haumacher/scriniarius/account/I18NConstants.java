@@ -154,10 +154,22 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey CHECK_NUMBERS;
 
 	/**
-	 * @en The document states more than was read: a further security, or a further settlement.
-	 * @de Das Dokument enthält mehr, als gelesen wurde: ein weiteres Wertpapier oder eine weitere Abrechnung.
+	 * @en The document states more than was read: a further security, a further settlement, or a further line.
+	 * @de Das Dokument enthält mehr, als gelesen wurde: ein weiteres Wertpapier, eine weitere Abrechnung oder einen weiteren Umsatz.
 	 */
 	public static ResKey CHECK_COMPLETE;
+
+	/**
+	 * @en The document does not say clearly that it is what its parser is for, or it is a cancellation.
+	 * @de Das Dokument sagt nicht eindeutig, dass es das ist, wofür sein Parser gemacht ist, oder es ist eine Stornierung.
+	 */
+	public static ResKey CHECK_TRANSACTION;
+
+	/**
+	 * @en The settlements of the document are of several portfolios or accounts. They cannot be booked together.
+	 * @de Die Abrechnungen des Dokuments gehören zu mehreren Depots oder Konten. Sie lassen sich nicht zusammen buchen.
+	 */
+	public static ResKey CHECK_SEVERAL_ACCOUNTS;
 
 	/**
 	 * @en The amount of a line cannot be read.
@@ -442,10 +454,16 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey1 PARSER_LEFT_OUT__FIELDS;
 
 	/**
-	 * @en Taken for something else by the language model, so that the parser does not fit it: {0}.
-	 * @de Vom Sprachmodell für etwas anderes gehalten, sodass der Parser nicht dazu passt: {0}.
+	 * @en Taken for something else by the language model, so the parser does not fit it.
+	 * @de Vom Sprachmodell für etwas anderes gehalten, daher passt der Parser nicht dazu.
 	 */
-	public static ResKey1 PARSER_EXCLUDED__TITLES;
+	public static ResKey PARSER_EXCLUDED;
+
+	/**
+	 * @en Attempt {0} is taken after all, since none of the later ones was better.
+	 * @de Versuch {0} wird doch genommen, da keiner der späteren besser war.
+	 */
+	public static ResKey1 PARSER_TAKEN__ROUND;
 
 	/**
 	 * @en The language model was shown {0} documents for it.
@@ -512,6 +530,12 @@ public class I18NConstants extends I18NConstantsBase {
 	 * @de Beim Schreiben des Parsers ist ein Fehler aufgetreten. Den Grund nennt das Protokoll der Anwendung.
 	 */
 	public static ResKey NO_PARSER_ERROR;
+
+	/**
+	 * @en Writing the parser was cut off twice, e.g. by a restart of the application. It is not begun again by itself.
+	 * @de Das Schreiben des Parsers wurde zweimal unterbrochen, z. B. durch einen Neustart der Anwendung. Es beginnt nicht von selbst noch einmal.
+	 */
+	public static ResKey NO_PARSER_CUT_OFF;
 
 	/**
 	 * @en Automatically assigned: {0}, because of {1}
@@ -1660,6 +1684,30 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey FIELD_EXECUTION_TIME;
 
 	/**
+	 * @en {0} (missing)
+	 * @de {0} (fehlt)
+	 */
+	public static ResKey1 FIELD_MISSING__FIELD;
+
+	/**
+	 * @en {0} (printed with a minus: the document may take something back)
+	 * @de {0} (mit Minus gedruckt: Das Dokument nimmt vielleicht etwas zurück)
+	 */
+	public static ResKey1 FIELD_WITH_MINUS__FIELD;
+
+	/**
+	 * @en {0} ({1})
+	 * @de {0} ({1})
+	 */
+	public static ResKey2 FIELD_FOUND__FIELD_TEXTS;
+
+	/**
+	 * @en what was settled
+	 * @de was abgerechnet wurde
+	 */
+	public static ResKey FIELD_TRANSACTION;
+
+	/**
 	 * @en whether the units came in or went out
 	 * @de ob die Stücke zu- oder abgingen
 	 */
@@ -1810,8 +1858,8 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey1 CHECK_NOT_READ__FIELDS;
 
 	/**
-	 * @en Not read correctly: {0}. In detail: {1}
-	 * @de Nicht richtig gelesen: {0}. Im Einzelnen: {1}
+	 * @en Not read correctly: {1}.
+	 * @de Nicht richtig gelesen: {1}.
 	 */
 	public static ResKey2 CHECK_NOT_READ__FIELDS_DETAILS;
 

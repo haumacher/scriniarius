@@ -59,6 +59,9 @@ public class TestParserDrafter extends BasicTestCase {
 	/** What the rounds have told, and which kind before them. */
 	private final List<String> _progress = new ArrayList<>();
 
+	/** What a German user is told of each round. */
+	private final List<String> _german = new ArrayList<>();
+
 	private WrittenParser draft(BinaryData file, Order order, String... answers) {
 		return draftOf(file, order, answers).parser();
 	}
@@ -113,6 +116,7 @@ public class TestParserDrafter extends BasicTestCase {
 			@Override
 			public void tried(int round, WrittenParser parser, Collection<String> leftOut, List<ResKey> reasons) {
 				assertTrue(leftOut.toString(), leftOut.isEmpty() ? _asked.size() == round || round < _asked.size() && reasons.isEmpty() : round <= _asked.size() && reasons.isEmpty());
+				_german.add(reasons.stream().map(Resources.getInstance(Locale.GERMAN)::getString).collect(Collectors.joining(" ")));
 				_progress.add((parser == null ? "nothing" : "parser") + (leftOut.isEmpty() ? "" : " without " + String.join(", ", leftOut)) + ": " + reasons.stream().map(Resources.getInstance(Locale.ENGLISH)::getString).collect(Collectors.joining(" ")));
 			}
 		});
@@ -245,7 +249,7 @@ public class TestParserDrafter extends BasicTestCase {
 		assertEquals(2, _asked.size());
 		assertTrue(_asked.get(1), _asked.get(1).contains("- closingBalance: ERROR 'Endstand' is not printed"));
 		assertTrue("What was right is said, too.", _asked.get(1).contains("- openingBalance: 1100.00"));
-		assertEquals("parser: Not read correctly: Closing balance. In detail: closingBalance: 'Endstand' is not printed. No document has it: find it otherwise, or leave out this entry", _progress.get(1));
+		assertEquals("parser: Not read correctly: Closing balance ('Endstand').", _progress.get(1));
 	}
 
 	public void testNoAnswerIsAskedAgain() {
@@ -531,7 +535,7 @@ public class TestParserDrafter extends BasicTestCase {
 	/** What a form lacks is named by the entry, for the model and for a user. */
 	public void testIncompleteForm() {
 		assertNone(Reason.NOT_PASSED, answer(script("closingBalance: $doc.bankLineAmount(\"Stand am Ende\")\n", "")));
-		assertEquals("parser: Not read correctly: Closing balance. In detail: closingBalance: missing", _progress.get(1));
+		assertEquals("parser: Not read correctly: Closing balance (missing).", _progress.get(1));
 		assertTrue(_asked.get(1), _asked.get(1).contains("- closingBalance: ERROR missing"));
 
 		assertTrue(problems(ArtificialBank.SIGNATURE, script("$row[\"Betrag\"]", "-bankNumberIn($row[\"Betrag\"])")).contains("opening balance + bookings = closing balance"));
@@ -549,7 +553,20 @@ public class TestParserDrafter extends BasicTestCase {
 			"- openingBalance: ERROR wrong expression: a bracket is not closed in $doc", "- closingBalance: ERROR no number in 'Art'", "lines.amount: ERROR all rows: the table has no header 'Summe'", "a $row has: Buchungstag, Art, Wer, Betrag", "1 | 2031-03-02 |")) {
 			assertTrue(part + " in " + report, report.contains(part));
 		}
-		assertTrue(_progress.get(1), _progress.get(1).contains("Not read correctly: IBAN, Opening balance, Closing balance, Amount of a line. In detail: "));
+		assertTrue(_progress.get(1), _progress.get(1).contains("Not read correctly: IBAN ('Kontonummer'), Opening balance, Closing balance ('Art'), Amount of a line ('Summe')."));
+	}
+
+	/** The author gets exact texts in English. A user is told in their language what is wrong, with what the document or the script has. */
+	public void testReasonsForTheUser() {
+		String wrong = ArtificialBank.SCRIPT.replace("\"IBAN\"", "\"Kontonummer\"").replace("$doc.bankLineAmount(\"Stand am Ende\")", "$doc.bankTextBeside(\"Buchungstag\")")
+			.replace("lines.day: $row[\"Buchungstag\"]", "lines.day: $row[\"Wer\"]") + "\ntitle: \"x\"";
+		draft(ArtificialBank.answer(ArtificialBank.TYPE, ArtificialBank.SIGNATURE + "\nListe der  Umsätze | Alle Umsätze", wrong),
+			ArtificialBank.answer().replace("closingBalance: $doc.bankLineAmount(\"Stand am Ende\")\n", ""), ArtificialBank.answer());
+		assertEquals(3, _asked.size());
+		assertEquals("Der Parser erkennt das Dokument nicht, da diese Texte nicht an seinem Anfang stehen: 'Liste der  Umsätze | Alle Umsätze' Das Skript ist gescheitert: 'title'"
+			+ " Nicht richtig gelesen: die IBAN ('Kontonummer'), der Endsaldo ('Art'), der Tag einer Zeile ('Beispiel Werke', 'Laden Beispiel').", _german.get(0));
+		assertEquals("Nicht richtig gelesen: der Endsaldo (fehlt).", _german.get(1));
+		assertTrue(_asked.get(1), _asked.get(1).contains("Liste der  Umsätze | Alle Umsätze") && _asked.get(1).contains("row 1: no day in the text: 'Beispiel Werke'"));
 	}
 
 	/** What does not depend on the document is said once, for the model and for a user. */
@@ -562,8 +579,42 @@ public class TestParserDrafter extends BasicTestCase {
 		for (String once : List.of("must name the bank", "a fixed position in points", "'title' is no entry of this form", "no line has the headers")) {
 			assertEquals(once + " in " + report, 2, report.split(java.util.regex.Pattern.quote(once), -1).length);
 		}
-		assertTrue(_progress.get(1), _progress.get(1).contains("must name the bank"));
-		assertFalse(_progress.get(1), _progress.get(1).substring(0, _progress.get(1).indexOf("must name the bank")).contains("April"));
+		assertTrue(_progress.get(1), _progress.get(1).contains("names the bank"));
+		assertFalse(_progress.get(1), _progress.get(1).contains("With document"));
+	}
+
+	/** A comment is not stored: it may say anything about the document, and no check reads it. */
+	public void testComments() {
+		WrittenParser parser = draft(answer(script("closingBalance:", "# The holder is " + ArtificialBank.HOLDER + "\nclosingBalance:") + "\n   # paid to Laden Beispiel"));
+		assertEquals(1, _asked.size());
+		assertFalse(parser.script(), parser.script().contains("#") || parser.script().contains("Laden Beispiel"));
+		String text = "label: \"Statement\\n# 3\"";
+		assertEquals("What is no comment stays.", text, ScriptReview.Source.of(text).text());
+	}
+
+	/** A bank may have the name of a person. It is no value of the document there, but everywhere else. */
+	public void testBankNamedLikeThePerson() {
+		BinaryData file = OtherBanks.pdf(OtherBanks.lines(new ArtificialPdf(), "Bankhaus Ostermoor", "Anna Ostermoor", "Seeweg 7", "Ihr Kauf", "Tag|04.03.2031", "Papier|XX000TEST010", "Zahl|4",
+			"Wert|86,00 EUR", "Gebühr|2,00 EUR", "Gesamt|88,00 EUR"), "x.pdf");
+		_kinds = List.of("1: Purchase");
+		String script = """
+			bank: "Bankhaus Ostermoor"
+			isin: $doc.bankTextBeside("Papier")
+			day: $doc.bankTextBeside("Tag")
+			quantity: $doc.bankTextBeside("Zahl")
+			gross: $doc.bankLineAmount("Wert")
+			charges: $doc.bankCharges({"Gebühr": "fee"})
+			net: $doc.bankLineAmount("Gesamt")""";
+		String signature = "pdf\nBankhaus Ostermoor\nIhr Kauf\nGesamt";
+		Order order = new Order(List.of("Anna Ostermoor"), Set.of(), null, null, List.of());
+		assertNotNull(draft(file, order, ArtificialBank.answer("Ostermoor:Kauf", signature, script)));
+		for (String wrong : List.of("Anna Ostermoor", "Frau Ostermoor", "Anna")) {
+			_asked.clear();
+			_progress.clear();
+			draft(file, order, ArtificialBank.answer("Ostermoor:Kauf", signature, script + "\nlabel: \"" + wrong + "\""), ArtificialBank.answer("Ostermoor:Kauf", signature, script));
+			assertEquals(wrong, 2, _asked.size());
+			assertTrue(_progress.toString(), _progress.toString().contains("contains values of the document: '" + wrong + "'"));
+		}
 	}
 
 	private static BinaryData income(String... more) {
@@ -589,7 +640,7 @@ public class TestParserDrafter extends BasicTestCase {
 		String withoutGross = ArtificialBank.INCOME_SCRIPT.replace("gross: $doc.bankLineAmount(\"Bruttobetrag\")\n", "");
 		WrittenParser parser = draft(file, order(), incomeAnswer(withoutGross), incomeAnswer(ArtificialBank.INCOME_SCRIPT));
 		assertEquals(DocumentKind.DISTRIBUTION, parser.kind());
-		assertEquals("[Distribution, parser: Not read correctly: Gross amount. In detail: gross: missing, parser: ]", _progress.toString());
+		assertEquals("[Distribution, parser: Not read correctly: Gross amount (missing)., parser: ]", _progress.toString());
 		assertTrue(_asked.get(1).contains("- gross: ERROR missing"));
 	}
 
@@ -609,7 +660,7 @@ public class TestParserDrafter extends BasicTestCase {
 		assertTrue(_asked.get(0).contains("Kirchensteuer"));
 		assertTrue(_asked.get(1), _asked.get(1).contains("- [2] Failed check"));
 		assertFalse(_asked.get(1).contains("- [1] Failed check"));
-		assertTrue(_progress.get(1), _progress.get(1).startsWith("parser: With the document \"June\": "));
+		assertTrue(_progress.get(1), _progress.get(1).startsWith("parser: With document 2 of those the language model was shown: "));
 		assertFalse("The model is not told how the user calls it.", _asked.toString().contains("June"));
 
 		// One the model takes for something else does not count.
@@ -640,7 +691,7 @@ public class TestParserDrafter extends BasicTestCase {
 		assertFalse("What the first one has, too, is not sent twice.", added.contains("Artificial Fund") || added.contains("Nordlicht Testbank"));
 		assertTrue(asked, asked.contains("it was also tried with document 2") && asked.contains("OTHER: 2") && asked.contains("- [2] Failed check"));
 		assertFalse("The model is not told how the user calls it.", _asked.toString().contains("June"));
-		assertTrue(_progress.toString(), _progress.get(1).startsWith("parser: The documents shown so far are read, but not “June”, which is shown to the language model now: "));
+		assertTrue(_progress.toString(), _progress.get(1).startsWith("parser: The documents shown so far are read, but not another one of the area, which is shown to the language model now: "));
 		assertEquals("parser: ", _progress.get(2));
 		assertEquals(3, _progress.size());
 
@@ -674,7 +725,7 @@ public class TestParserDrafter extends BasicTestCase {
 		assertEquals("One round for the parser, two for June, none for July.", 3, _asked.size());
 		assertEquals(List.of(1, 2), _shown);
 		assertEquals(List.of(), draft.shown());
-		assertTrue(_progress.toString(), _progress.get(3).endsWith("The document “June” is given up: the attempts for it bring nothing new."));
+		assertTrue(_progress.toString(), _progress.get(3).endsWith("The document shown last is given up: the attempts for it bring nothing new."));
 		assertFalse(_progress.toString(), _progress.get(2).contains("given up"));
 
 		// More problems than before, or those of an attempt before once more, are no progress.
@@ -725,7 +776,7 @@ public class TestParserDrafter extends BasicTestCase {
 		assertEquals(List.of(), draft.shown());
 		assertFalse(BankDocuments.isRecognized(cancelled.file(), draft.parser()));
 		assertTrue(_asked.get(2), _asked.get(2).contains("The signature still fits the document that is something else") && !_asked.get(2).contains("# Document 2") && !_asked.get(2).contains("OTHER"));
-		assertTrue(_progress.toString(), _progress.get(2).contains("takes the document “Cancelled” for something else, but the parser still fits it"));
+		assertTrue(_progress.toString(), _progress.get(2).contains("takes one of the documents it was shown for something else, but the parser still fits it"));
 
 		// A document that was there from the beginning is not got rid of in this way.
 		clear();

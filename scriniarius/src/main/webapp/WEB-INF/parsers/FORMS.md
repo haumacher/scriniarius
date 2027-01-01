@@ -32,20 +32,20 @@ brackets at the end of a line are those the line is for; the model is told nothi
 - day: date of the trade; of an income or a tax, the day of payment
 - quantity: number of units, or the nominal value of a bond
 - price, priceCurrency: of one unit, or what one unit pays out. priceCurrency only if none is printed beside it: "EUR", or "%" for a price in percent
-- gross: value or income before all charges, not the amount a tax is calculated from. If it is printed in another currency, it is taken as originalAmount, and exchangeRate converts it, and charges, too
-- originalAmount, originalCurrency, exchangeRate: the gross amount in another currency, if it is printed beside that in EUR
-- charges: everything between gross and net: fee, tax, or income (accrued interest)
-- net: the amount in EUR that is paid or credited in the end
-- paymentDay: value date of the net amount
-- iban: IBAN of the account it is paid from or to
+- gross: value or income before all charges, not the amount a tax is calculated from. One in another currency is taken as originalAmount, and exchangeRate converts it and the charges [Purchase, Sale, Dividend, Distribution, Interest, AdvanceTax]
+- originalAmount, originalCurrency, exchangeRate: the gross amount in another currency, if it is printed beside that in EUR [Purchase, Sale, Dividend, Distribution, Interest, AdvanceTax]
+- charges: everything between gross and net: fee, tax, or income (accrued interest) [Purchase, Sale, Dividend, Distribution, Interest, AdvanceTax]
+- net: the amount in EUR finally paid or credited [Purchase, Sale, Dividend, Distribution, Interest, AdvanceTax]
+- paymentDay, iban: value date of the net amount, and IBAN of the account it is paid from or to [Purchase, Sale, Dividend, Distribution, Interest, AdvanceTax]
 - label: title of the document, without the security
 - reference: number of the order or the transaction
 - executionTime: date and time of the trade
-- reinvested, reinvestedPrice: only if the net amount is not paid, but buys further units: how many, and their price [Dividend, Distribution, Interest]
-- movement, split, about: movement is "in" or "out"; split is true for a split; about is the ISIN of a security the document names though none of its units is moved [HoldingChange]
+- reinvested, reinvestedPrice: further units the net amount buys instead of being paid, and their price [Dividend, Distribution, Interest]
+- movement, split, about: movement is the printed text that says whether units come or go, e.g. "Received", or their number with its sign; split is true for a split; about is the ISIN of a security the document names though none of its units is moved [HoldingChange]
+- transaction: only if an error asks for it: the printed text that says what was settled
 - parts: only if a document may have several settlements
 
-Checked: gross and charges give net to the cent, so no charge may be missing. Quantity * price = gross. No security and no settlement of the document is left out.
+Checked: gross and charges give net to the cent, each from its own place, so no charge may be missing. Quantity * price = gross. No security and no settlement is left out.
 
 ## Form of a statement
 
@@ -107,7 +107,7 @@ Checked: quantity * price = value, and the values add up to total.
 - $row["Text"]: the text below a header, with its line breaks, or nothing. If a header stands above another, both have the same text
 - $row["Text"].bankLine(1): its first line; .bankLine(-1): its last one; .bankLinesFrom(2): all from the second one
 - $row["Text"].bankTextAfter("Ref:", before: "Mandate:"): what follows some words in it
-- bankDebitOrCredit($row["Debit"], $row["Credit"]): the amount, if there is a column for each
+- bankDebitOrCredit($row["Debit"], $row["Credit"]): the amount, if there is a column for each. With a column for the sign: bankDebitOrCredit($row["Sign"] == "S" ? $row["Amount"] : null, $row["Sign"] == "H" ? $row["Amount"] : null)
 
 ## Expressions of a text file
 

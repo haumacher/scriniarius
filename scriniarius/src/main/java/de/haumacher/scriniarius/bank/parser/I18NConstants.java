@@ -34,10 +34,10 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey1 ROUND_SCRIPT_FAILED__MESSAGE;
 
 	/**
-	 * @en The parser does not return what is needed for booking: {0}
-	 * @de Der Parser liefert nicht, was zum Buchen nötig ist: {0}
+	 * @en The parser does not return what is needed for booking, or nothing that shows whether it is complete.
+	 * @de Der Parser liefert nicht, was zum Buchen nötig ist, oder nichts, woran sich die Vollständigkeit zeigt.
 	 */
-	public static ResKey1 ROUND_INCOMPLETE__MESSAGE;
+	public static ResKey ROUND_INCOMPLETE;
 
 	/**
 	 * @en The script looks at fixed places of the page, so that it would fail for the next document.
@@ -58,10 +58,34 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey1 ROUND_VALUES__VALUES;
 
 	/**
-	 * @en The parser does not recognize documents of this kind for certain: {0}
-	 * @de Der Parser erkennt Dokumente dieser Art nicht sicher: {0}
+	 * @en The parser contains values of another document the language model was shown.
+	 * @de Der Parser enthält Werte eines anderen Dokuments, das dem Sprachmodell gezeigt wurde.
 	 */
-	public static ResKey1 ROUND_SIGNATURE__MESSAGE;
+	public static ResKey ROUND_VALUES_OF_OTHERS;
+
+	/**
+	 * @en The parser does not recognize the document, since these texts are not at its beginning: {0}
+	 * @de Der Parser erkennt das Dokument nicht, da diese Texte nicht an seinem Anfang stehen: {0}
+	 */
+	public static ResKey1 ROUND_NOT_PRINTED__TEXTS;
+
+	/**
+	 * @en The parser does not say by which texts it recognizes its documents.
+	 * @de Der Parser sagt nicht, an welchen Texten er seine Dokumente erkennt.
+	 */
+	public static ResKey ROUND_NO_SIGNATURE;
+
+	/**
+	 * @en The parser does not recognize documents of this kind for certain: the texts it looks for are too few or too short.
+	 * @de Der Parser erkennt Dokumente dieser Art nicht sicher: Es sind zu wenige oder zu kurze Texte, nach denen er sucht.
+	 */
+	public static ResKey ROUND_WEAK_SIGNATURE;
+
+	/**
+	 * @en The parser does not recognize documents of this kind for certain: none of the texts it looks for names the bank.
+	 * @de Der Parser erkennt Dokumente dieser Art nicht sicher: Keiner der Texte, nach denen er sucht, nennt die Bank.
+	 */
+	public static ResKey ROUND_NO_BANK;
 
 	/**
 	 * @en The parser also fits documents that "{0}" reads.
@@ -70,28 +94,28 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey1 ROUND_FITS_OTHER__TYPE;
 
 	/**
-	 * @en With the document "{0}": {1}
-	 * @de Am Dokument „{0}“: {1}
+	 * @en With document {0} of those the language model was shown: {1}
+	 * @de Am {0}. der Dokumente, die dem Sprachmodell gezeigt wurden: {1}
 	 */
-	public static ResKey2 ROUND_OF_DOCUMENT__TITLE_REASON;
+	public static ResKey2 ROUND_OF_DOCUMENT__NUMBER_REASON;
 
 	/**
-	 * @en The documents shown so far are read, but not “{0}”, which is shown to the language model now: {1}
-	 * @de Die bisher gezeigten Dokumente werden gelesen, aber nicht „{0}“, das dem Sprachmodell jetzt auch gezeigt wird: {1}
+	 * @en The documents shown so far are read, but not another one of the area, which is shown to the language model now: {0}
+	 * @de Die bisher gezeigten Dokumente werden gelesen, aber nicht ein weiteres des Bereichs, das dem Sprachmodell jetzt auch gezeigt wird: {0}
 	 */
-	public static ResKey2 ROUND_FAILS_OTHER__TITLE_REASON;
+	public static ResKey1 ROUND_FAILS_OTHER__REASON;
 
 	/**
-	 * @en The document “{0}” is given up: the attempts for it bring nothing new.
-	 * @de Das Dokument „{0}“ wird aufgegeben: Die Versuche dafür bringen nichts Neues.
+	 * @en The document shown last is given up: the attempts for it bring nothing new.
+	 * @de Das zuletzt gezeigte Dokument wird aufgegeben: Die Versuche dafür bringen nichts Neues.
 	 */
-	public static ResKey1 ROUND_GIVEN_UP__TITLE;
+	public static ResKey ROUND_GIVEN_UP;
 
 	/**
-	 * @en The language model takes the document “{0}” for something else, but the parser still fits it.
-	 * @de Das Sprachmodell hält das Dokument „{0}“ für etwas anderes, aber der Parser passt noch dazu.
+	 * @en The language model takes one of the documents it was shown for something else, but the parser still fits it.
+	 * @de Das Sprachmodell hält eines der gezeigten Dokumente für etwas anderes, aber der Parser passt noch dazu.
 	 */
-	public static ResKey1 ROUND_STILL_FITS__TITLE;
+	public static ResKey ROUND_STILL_FITS;
 
 	static {
 		initConstants(I18NConstants.class);

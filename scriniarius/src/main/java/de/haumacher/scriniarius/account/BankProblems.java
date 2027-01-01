@@ -59,6 +59,9 @@ final class BankProblems {
 		Map.entry("amounts readable", I18NConstants.CHECK_READABLE),
 		Map.entry(DocumentChecks.NUMBERS, I18NConstants.CHECK_NUMBERS),
 		Map.entry(DocumentChecks.COMPLETE, I18NConstants.CHECK_COMPLETE),
+		Map.entry(DocumentChecks.ONE_ACCOUNT, I18NConstants.CHECK_SEVERAL_ACCOUNTS),
+		Map.entry(DocumentChecks.KIND, I18NConstants.CHECK_TRANSACTION),
+		Map.entry(FormReader.UNREAD + FormReader.TRANSACTION, I18NConstants.CHECK_TRANSACTION),
 		Map.entry(CamtReader.READABLE, I18NConstants.CHECK_FILE),
 		Map.entry(CamtReader.ONE_ACCOUNT, I18NConstants.CHECK_ONE_ACCOUNT),
 		Map.entry(CamtReader.LINES, I18NConstants.CHECK_LINES),
@@ -121,6 +124,7 @@ final class BankProblems {
 		Map.entry("label", I18NConstants.FIELD_LABEL),
 		Map.entry("reference", I18NConstants.FIELD_REFERENCE),
 		Map.entry("executionTime", I18NConstants.FIELD_EXECUTION_TIME),
+		Map.entry(FormReader.TRANSACTION, I18NConstants.FIELD_TRANSACTION),
 		Map.entry(FormReader.MOVEMENT, I18NConstants.FIELD_MOVEMENT),
 		Map.entry("split", I18NConstants.FIELD_SPLIT),
 		Map.entry(FormReader.REINVESTED, I18NConstants.FIELD_REINVESTED),
@@ -206,12 +210,32 @@ final class BankProblems {
 
 	/** The names of all entries that could not be read, in one text. */
 	private static ResKey fields(List<CheckResult> checks) {
-		return fields(checks.stream().map(BankProblems::entry).toList());
+		return inOne(checks.stream().map(check -> isWithMinus(check) ? I18NConstants.FIELD_WITH_MINUS__FIELD.fill(field(entry(check))) : field(entry(check))).toList());
+	}
+
+	private static boolean isWithMinus(CheckResult check) {
+		return check.message() != null && check.message().contains(FormReader.WITH_MINUS);
+	}
+
+	/** The entry with what was found for it. What its check says is for the author of the parser, and in the language of the model. */
+	private static ResKey detailed(CheckResult check) {
+		ResKey field = field(entry(check));
+		if (isWithMinus(check)) {
+			return I18NConstants.FIELD_WITH_MINUS__FIELD.fill(field);
+		}
+		if (check.name().startsWith(FormReader.MISSING)) {
+			return I18NConstants.FIELD_MISSING__FIELD.fill(field);
+		}
+		String found = check.message() == null ? "" : ParserDrafter.inLine(ParserDrafter.quoted(check.message()));
+		return found.isEmpty() ? field : I18NConstants.FIELD_FOUND__FIELD_TEXTS.fill(field, found);
 	}
 
 	/** The names of the entries in one text. */
 	static ResKey fields(Collection<String> entries) {
-		List<ResKey> fields = entries.stream().map(BankProblems::field).toList();
+		return inOne(entries.stream().map(BankProblems::field).toList());
+	}
+
+	private static ResKey inOne(List<ResKey> fields) {
 		ResKey.Builder result = ResKey.builder();
 		ResourcesModule.getInstance().getSupportedLocales().forEach(locale -> result.add(locale,
 			fields.stream().map(Resources.getInstance(locale)::getString).distinct().collect(Collectors.joining(", "))));
@@ -237,7 +261,7 @@ final class BankProblems {
 
 	/** The checks of the parser and of what it has read that the document has failed. */
 	static List<ResKey> of(ParseResult document) {
-		List<CheckResult> unread = document.failedChecks().stream().filter(check -> check.name().startsWith(FormReader.UNREAD)).toList();
+		List<CheckResult> unread = document.failedChecks().stream().filter(check -> check.name().startsWith(FormReader.UNREAD) && !CHECKS.containsKey(check.name())).toList();
 		Stream<ResKey> others = document.failedChecks().stream().filter(check -> !unread.contains(check)).map(check -> of(document, check));
 		return Stream.concat(unread.isEmpty() ? Stream.of() : Stream.of(I18NConstants.CHECK_NOT_READ__FIELDS.fill(fields(unread))), others).distinct().toList();
 	}
@@ -256,9 +280,10 @@ final class BankProblems {
 		List<ResKey> all = together(checks.stream().map(check -> of(document, check)).distinct().toList(), further);
 		List<Problem> result = new ArrayList<>();
 		if (!entries.isEmpty()) {
-			String details = entries.stream().map(check -> entry(check) + ": " + (check.name().startsWith(FormReader.MISSING) ? "missing" : check.message()))
-				.collect(Collectors.joining("; "));
-			result.add(new Problem(null, I18NConstants.CHECK_NOT_READ__FIELDS_DETAILS.fill(fields(entries), ParserDrafter.inLine(details))));
+			// The first argument is not shown: it says the same without quoting the document, see general().
+			ResKey fields = fields(entries);
+			result.add(new Problem(null, I18NConstants.CHECK_NOT_READ__FIELDS_DETAILS.fill(fields, inOne(entries.stream().map(BankProblems::detailed).toList())),
+				I18NConstants.CHECK_NOT_READ__FIELDS.fill(fields)));
 		}
 		Set<String> said = new HashSet<>();
 		for (CheckResult check : checks) {
@@ -266,19 +291,23 @@ final class BankProblems {
 			// With the numbers, if somebody gives them.
 			ResKey detailed = all.stream().filter(text -> reason.equals(DETAILED.get(text.plain()))).findFirst().orElse(reason);
 			said.add(ResKey.encode(detailed));
-			result.add(new Problem("Failed check '" + check.name() + "': " + check.message(), detailed));
+			result.add(new Problem("Failed check '" + check.name() + "': " + check.message(), detailed, general(detailed)));
 		}
 		Resources english = Resources.getInstance(Locale.ENGLISH);
-		all.stream().filter(reason -> !said.contains(ResKey.encode(reason))).forEach(reason -> result.add(new Problem(english.getString(reason), reason)));
+		all.stream().filter(reason -> !said.contains(ResKey.encode(reason))).forEach(reason -> result.add(new Problem(english.getString(reason), reason, general(reason))));
 		return result;
+	}
+
+	/** The reason without the values of the document, if there is such a text. */
+	private static ResKey general(ResKey reason) {
+		return reason.plain().equals(NOT_READ_DETAILS) ? I18NConstants.CHECK_NOT_READ__FIELDS.fill(reason.arguments()[0]) : DETAILED.getOrDefault(reason.plain(), reason);
 	}
 
 	/** What can be said of the reasons without quoting the document, in one text. <code>null</code> if there is nothing. */
 	static ResKey withoutValues(List<ResKey> reasons) {
 		Set<ResKey> plain = new LinkedHashSet<>();
 		for (ResKey reason : reasons) {
-			boolean isUnread = reason.plain().equals(NOT_READ_DETAILS);
-			ResKey general = isUnread ? I18NConstants.CHECK_NOT_READ__FIELDS.fill(reason.arguments()[0]) : DETAILED.getOrDefault(reason.plain(), reason);
+			ResKey general = general(reason);
 			if (general.plain().equals(general) || general.plain().equals(MISSING) || general.plain().equals(NOT_READ)) {
 				plain.add(general);
 			}

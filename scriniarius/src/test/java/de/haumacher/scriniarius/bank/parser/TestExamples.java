@@ -131,7 +131,7 @@ public class TestExamples extends BasicTestCase {
 		ParseResult result = run("a settlement as PDF", DocumentKind.DISTRIBUTION, pdf(rows("Mitteilung über einen Ertrag", rows)));
 		assertEquals("[-20.00, 5.00, 0.27, 14.73]", result.transactions().get(0).postings().stream().map(posting -> posting.value().setScale(2).toPlainString()).toList().toString());
 
-		result = run("a settlement as text file", DocumentKind.PURCHASE, text("Beispielbank\nDepot;12345678\nISIN;XX000TEST010\nPapier;Artificial Fund\nAusgeführt;05.03.2031\n"
+		result = run("a settlement as text file", DocumentKind.PURCHASE, text("Beispielbank\nIhr Kauf\nDepot;12345678\nISIN;XX000TEST010\nPapier;Artificial Fund\nAusgeführt;05.03.2031\n"
 			+ "Menge;4\nWarenwert;100,00\nEntgelt;1,50\nSie zahlen;101,50\nKonto;" + IBAN + "\n"));
 		assertEquals("[100.00, 1.50, -101.50]", result.transactions().get(0).postings().stream().map(posting -> posting.value().setScale(2).toPlainString()).toList().toString());
 	}

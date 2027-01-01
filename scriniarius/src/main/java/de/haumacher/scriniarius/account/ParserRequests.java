@@ -11,6 +11,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
+import java.util.stream.Stream;
 
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
@@ -26,7 +27,6 @@ import com.top_logic.tool.boundsec.simple.SimpleBoundCommandGroup;
 import de.haumacher.scriniarius.bank.parser.DraftException;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter.Draft;
-import de.haumacher.scriniarius.bank.parser.ParserDrafter.Sample;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter.Trial;
 import de.haumacher.scriniarius.bank.parser.WrittenParser;
 import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
@@ -59,6 +59,8 @@ public final class ParserRequests {
 	private static final String ROUND = "round";
 
 	private static final String SHOWN = "shown";
+
+	private static final String RESTARTED = "restarted";
 
 	private static final String REMARK = "remark";
 
@@ -235,7 +237,20 @@ public final class ParserRequests {
 		return state(name).tReferers(reference).stream().map(TLObject.class::cast).filter(TLObject::tValid).toList();
 	}
 
-	/** Has the request begun anew. */
+	/**
+	 * The work on the request was cut off, by a stop of the application or by an error that could not even be stored. It is begun anew once:
+	 * each time costs as much as the first one, and nobody has asked for that.
+	 */
+	public static void cutOff(TLObject request) {
+		if (Boolean.TRUE.equals(request.tValueByName(RESTARTED))) {
+			fail(request, I18NConstants.NO_PARSER_CUT_OFF);
+			return;
+		}
+		request.tUpdateByName(RESTARTED, Boolean.TRUE);
+		restart(request);
+	}
+
+	/** Has the request begun anew, since the document has another file. */
 	public static void restart(TLObject request) {
 		request.tUpdateByName(STATE, state(WAITING));
 		request.tUpdateByName(ROUND, null);
@@ -332,9 +347,18 @@ public final class ParserRequests {
 
 	/** Stores what came out of a round, see {@link ParserDrafter.Progress#tried(int, WrittenParser, Collection, List)}. */
 	public static void tried(TLObject request, int round, WrittenParser parser, Collection<String> leftOut, List<ResKey> reasons) {
+		store(request, round, parser, leftOut.isEmpty() ? reasons : passed(leftOut));
+	}
+
+	/** Stores that the parser of a former round is taken after all, see {@link ParserDrafter.Progress#taken(int, WrittenParser, Collection)}. */
+	public static void taken(TLObject request, int round, WrittenParser parser, Collection<String> leftOut) {
+		store(request, round, parser, Stream.concat(Stream.of(I18NConstants.PARSER_TAKEN__ROUND.fill(Integer.valueOf(round))), passed(leftOut).stream()).toList());
+	}
+
+	private static void store(TLObject request, int round, WrittenParser parser, List<ResKey> reasons) {
 		TLObject stored = BankRecords.create("ParserRound", request);
 		stored.tUpdateByName("number", Integer.valueOf(round));
-		stored.tUpdateByName(PROBLEM, BankProblems.stored(leftOut.isEmpty() ? reasons : passed(leftOut, List.of())));
+		stored.tUpdateByName(PROBLEM, BankProblems.stored(reasons));
 		if (parser != null) {
 			stored.tUpdateByName(Parsers.SIGNATURE, parser.signature());
 			stored.tUpdateByName(Parsers.SCRIPT, parser.script());
@@ -343,13 +367,10 @@ public final class ParserRequests {
 	}
 
 	/** That a parser passes, and what has to be known about it. */
-	private static List<ResKey> passed(Collection<String> leftOut, List<String> excluded) {
+	private static List<ResKey> passed(Collection<String> leftOut) {
 		List<ResKey> result = new ArrayList<>(List.of(I18NConstants.PARSER_PASSED));
 		if (!leftOut.isEmpty()) {
 			result.add(I18NConstants.PARSER_LEFT_OUT__FIELDS.fill(BankProblems.fields(leftOut)));
-		}
-		if (!excluded.isEmpty()) {
-			result.add(I18NConstants.PARSER_EXCLUDED__TITLES.fill(String.join(", ", excluded)));
 		}
 		return result;
 	}
@@ -389,17 +410,14 @@ public final class ParserRequests {
 	public static void store(TLObject request, Work work, Draft draft, List<Tried> others) {
 		Trial trial = ParserDrafter.run(draft.parser(), work.file(), work.order().names(), FormChecks::ofParser);
 		Parsers.store(work.document(), draft, trial.result(), (Person) request.tValueByName(REQUESTED_BY), (Date) request.tValueByName(REQUESTED_AT));
-		request.tUpdateByName(TRIALS, others.stream().filter(tried -> isIn(tried.document(), (TLObject) work.document().tValueByName("area"))).map(tried -> {
+		// What the parser was told not to fit goes with the document, as all that was tried with others.
+		Stream<Tried> excluded = draft.excluded().stream().map(sample -> new Tried((TLObject) sample.source(), BankProblems.stored(List.of(I18NConstants.PARSER_EXCLUDED))));
+		request.tUpdateByName(TRIALS, Stream.concat(others.stream(), excluded).filter(tried -> isIn(tried.document(), (TLObject) work.document().tValueByName("area"))).map(tried -> {
 			TLObject stored = BankRecords.create("ParserTrial", request);
 			stored.tUpdateByName(BankRecords.DOCUMENT, tried.document());
 			stored.tUpdateByName(PROBLEM, tried.problem());
 			return stored;
 		}).toList());
-		if (!draft.excluded().isEmpty()) {
-			// What the parser was told not to fit is found at the attempt it is from, which is the last one.
-			List<TLObject> rounds = Payments.objects(request.tValueByName(ROUNDS));
-			rounds.get(rounds.size() - 1).tUpdateByName(PROBLEM, BankProblems.stored(passed(draft.leftOut(), draft.excluded().stream().map(Sample::title).toList())));
-		}
 		request.tUpdateByName(STATE, state(WRITTEN));
 	}
 
@@ -415,8 +433,7 @@ public final class ParserRequests {
 	 *        <code>null</code> for an error of the application.
 	 */
 	public static void fail(TLObject request, DraftException failure) {
-		request.tUpdateByName(STATE, state(FAILED));
-		request.tUpdateByName(PROBLEM, BankProblems.stored(List.of(switch (failure == null ? null : failure.getReason()) {
+		fail(request, switch (failure == null ? null : failure.getReason()) {
 			case null -> I18NConstants.NO_PARSER_ERROR;
 			case UNREADABLE -> I18NConstants.NO_PARSER_UNREADABLE;
 			case NO_TEXT -> I18NConstants.REFUSED_SCAN;
@@ -427,7 +444,12 @@ public final class ParserRequests {
 			case OTHER_KIND -> I18NConstants.NO_PARSER_OTHER_KIND;
 			case NOTHING_TO_BOOK -> I18NConstants.NO_PARSER_NOTHING_TO_BOOK__KIND.fill(failure.getKind().label());
 			case NOT_PASSED -> I18NConstants.NO_PARSER_NOT_PASSED;
-		})));
+		});
+	}
+
+	private static void fail(TLObject request, ResKey reason) {
+		request.tUpdateByName(STATE, state(FAILED));
+		request.tUpdateByName(PROBLEM, BankProblems.stored(List.of(reason)));
 	}
 
 	// For the pages
@@ -467,7 +489,8 @@ public final class ParserRequests {
 	/** How many other documents the parser fits, <code>null</code> if none was tried. */
 	static String trials(TLObject document) {
 		TLObject request = of(document);
-		List<TLObject> trials = request == null ? List.of() : Payments.objects(request.tValueByName(TRIALS));
+		List<TLObject> trials = request == null ? List.of() : Payments.objects(request.tValueByName(TRIALS)).stream()
+			.filter(trial -> !BankProblems.names((String) trial.tValueByName(PROBLEM), I18NConstants.PARSER_EXCLUDED)).toList();
 		return trials.isEmpty() ? null : Parsers.text(I18NConstants.PARSER_TRIALS__COUNT_COMPLETE.fill(Integer.valueOf(trials.size()),
 			Long.valueOf(trials.stream().filter(trial -> trial.tValueByName(PROBLEM) == null).count())));
 	}

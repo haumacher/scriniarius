@@ -17,6 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -61,6 +62,9 @@ final class ScriptReview {
 	/** How many digits make a number of the document. Fewer are in labels, too. */
 	private static final int MIN_DIGITS = 4;
 
+	/** The entries whose text is compared with the kind of the document. It has to be one of the document. */
+	private static final Set<String> OF_DOCUMENT = Set.of(FormReader.TRANSACTION, FormReader.MOVEMENT);
+
 	private static final Pattern NUMBER = Pattern.compile("(?<![\\w$.])\\d+(?:\\.\\d+)?(?![\\w.])");
 
 	/** An operator or a function that makes a number of others. The index of a line or of a number may be negative. */
@@ -84,6 +88,9 @@ final class ScriptReview {
 
 	private static final Pattern WEB_ADDRESS = Pattern.compile("(?i)(?:www\\.)?[\\p{L}\\d-]{3,}\\.(?:de|com|net|org|eu|at|ch|bank|info|fr|nl|be|es|it|lu|uk)");
 
+	/** A word that is part of the name of a bank. */
+	private static final Pattern BANK = Pattern.compile("(?i)bank|banque|banc[ao]|kasse|broker");
+
 	private static final Pattern BIC = Pattern.compile("[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}(?:[A-Z0-9]{3})?");
 
 	/** How many texts besides the format a signature has at least. */
@@ -99,13 +106,29 @@ final class ScriptReview {
 	 * A script, taken apart.
 	 *
 	 * @param text
-	 *        The script without its comments: nothing checks what they say.
+	 *        The script without its comments: nothing checks what they say. A line that begins with # is one, too.
 	 * @param code
 	 *        The same with all its texts empty.
 	 * @param texts
 	 *        Its texts.
 	 */
 	record Source(String text, String code, List<String> texts) {
+
+		/** The script without any blank outside of its texts. */
+		String compact() {
+			StringBuilder result = new StringBuilder();
+			int text = 0;
+			for (int n = 0; n < code.length(); n++) {
+				char c = code.charAt(n);
+				if (c == '"') {
+					result.append('"').append(texts.get(text++)).append('"');
+					n++;
+				} else if (!Character.isWhitespace(c)) {
+					result.append(c);
+				}
+			}
+			return result.toString();
+		}
 
 		static Source of(String script) {
 			StringBuilder text = new StringBuilder();
@@ -114,7 +137,7 @@ final class ScriptReview {
 			int n = 0;
 			while (n < script.length()) {
 				char c = script.charAt(n);
-				if (script.startsWith("//", n)) {
+				if (script.startsWith("//", n) || c == '#' && !script.startsWith("#(", n) && script.substring(script.lastIndexOf('\n', n) + 1, n).isBlank()) {
 					n = end(script, "\n", n);
 				} else if (script.startsWith("/*", n)) {
 					n = Math.min(script.length(), end(script, "*/", n + 2) + 2);
@@ -165,30 +188,31 @@ final class ScriptReview {
 			// It makes a whole result, and has to calculate.
 			return result;
 		}
-		Map<String, String> expressions = FormScript.of(parser.script()).expressions();
+		FormScript script = FormScript.of(parser.script());
+		Map<String, String> expressions = script.expressions();
 		expressions.forEach((name, expression) -> {
-			Source source = Source.of(expression);
-			String calculation = CALCULATION.matcher(source.code()).results().map(found -> found.group().strip().replace("(", "")).distinct().collect(Collectors.joining(" "));
+			String calculation = CALCULATION.matcher(Source.of(expression).code()).results().map(found -> found.group().strip().replace("(", "")).distinct().collect(Collectors.joining(" "));
 			if (!calculation.isEmpty()) {
 				result.put(name, "is calculated (" + calculation + "). Give it as it is printed, the application calculates and compares. If it is not printed, leave out the entry");
-			} else if (FormScript.isNumber(name) && hasNumber(source)) {
+			} else if (FormScript.isNumber(name) && (!script.isOfDocument(name) || has(Source.of(script.resolved(name)), ValueParsers::isNumber))) {
 				result.put(name, "is a number of the script. Read it from the document. If it is not printed, leave out the entry");
+			} else if (OF_DOCUMENT.contains(name) && (!script.isOfDocument(name) || has(Source.of(script.resolved(name)), text -> true))) {
+				result.put(name, "is a text of the script, which would be the same for the next document. Give the function that reads the text the document prints");
 			}
 		});
-		String positions = expressions.get(FormReader.POSITIONS);
-		String total = FormScript.of(parser.script()).resolved(FormReader.TOTAL);
-		if (positions != null && total != null && (total.contains(positions) || total.contains("$" + FormReader.POSITIONS))) {
+		String positions = script.normalized(FormReader.POSITIONS);
+		if (!positions.isEmpty() && script.normalized(FormReader.TOTAL).contains(positions)) {
 			result.putIfAbsent(FormReader.TOTAL, "is taken from the positions, and is to be compared with them. Read the total the document prints");
 		}
-		String gross = FormScript.of(parser.script()).resolved(FormReader.GROSS);
-		if (gross != null && gross.equals(FormScript.of(parser.script()).resolved(FormReader.NET)) && !expressions.containsKey(FormReader.CHARGES)) {
+		String gross = script.normalized(FormReader.GROSS);
+		if (!gross.isEmpty() && gross.equals(script.normalized(FormReader.NET)) && !expressions.containsKey(FormReader.CHARGES)) {
 			result.putIfAbsent(FormReader.GROSS, "and net have the same expression, so that nobody sees a charge that is not read. Add charges with what this bank calls its fees and taxes, or find each amount by its own label");
 		}
 		return result;
 	}
 
-	/** Whether the expression may give a number, or a text with one, that is no argument of a function. */
-	private static boolean hasNumber(Source source) {
+	/** Whether the expression may give a text of the script of some kind that is no argument of a function. */
+	private static boolean has(Source source, Predicate<String> isMeant) {
 		String code = source.code();
 		// For each open bracket, whether it has arguments.
 		Deque<Boolean> brackets = new ArrayDeque<>();
@@ -198,12 +222,12 @@ final class ScriptReview {
 			char c = code.charAt(n);
 			boolean isValue = !brackets.contains(Boolean.TRUE) && "<>=.$".indexOf(before) < 0 && !Character.isLetterOrDigit(before) && before != '_';
 			if (c == '"') {
-				if (isValue && ValueParsers.isNumber(source.texts().get(text))) {
+				if (isValue && !isCompared(code, n + 2) && isMeant.test(source.texts().get(text))) {
 					return true;
 				}
 				text++;
 				n++;
-			} else if (Character.isDigit(c) && isValue) {
+			} else if (Character.isDigit(c) && isValue && isMeant.test(String.valueOf(c))) {
 				return true;
 			} else if ("([{".indexOf(c) >= 0) {
 				brackets.push(Boolean.valueOf(c != '(' || Character.isLetterOrDigit(before) || before == '_'));
@@ -213,6 +237,11 @@ final class ScriptReview {
 			before = Character.isWhitespace(c) ? before : c;
 		}
 		return false;
+	}
+
+	private static boolean isCompared(String code, int index) {
+		String rest = code.substring(Math.min(index, code.length())).strip();
+		return rest.startsWith("==") || rest.startsWith("!=");
 	}
 
 	/** Why the script would fail for the next document, whatever it reads from this one. */
@@ -232,7 +261,7 @@ final class ScriptReview {
 		// An IBAN is found by its parts, too.
 		String found = values.stream().filter(value -> values.stream().noneMatch(other -> !other.equals(value) && other.contains(value))).map(value -> "'" + value + "'").collect(Collectors.joining(", "));
 		return new Problem("The answer contains values of a document: " + found
-			+ ". Read them from the document, and find them by a label the bank prints in every document of this kind.", I18NConstants.ROUND_VALUES__VALUES.fill(ParserDrafter.inLine(found)));
+			+ ". Read them from the document, and find them by a label the bank prints in every document of this kind.", I18NConstants.ROUND_VALUES__VALUES.fill(ParserDrafter.inLine(found)), I18NConstants.ROUND_VALUES_OF_OTHERS);
 	}
 
 	/**
@@ -258,6 +287,10 @@ final class ScriptReview {
 		// One header alone may be any text.
 		Set<String> labels = headers.size() < 2 ? Set.of() : headers.stream().map(DocumentSignature::normalize).collect(Collectors.toSet());
 		Set<String> values = new LinkedHashSet<>();
+		// A bank may have the name of a person. Only together with a word for a bank, it is not the person.
+		List<String> banks = parser.signature().lines().skip(1).flatMap(line -> Stream.of(line.split("\\|"))).map(String::strip)
+			.filter(line -> BANK.matcher(line).find() && normalized.contains(DocumentSignature.normalize(line))).toList();
+		Set<String> ofBank = banks.stream().flatMap(bank -> words(bank).stream()).collect(Collectors.toSet());
 		for (String literal : texts) {
 			numbers(values, literal, normalized);
 			if (!VOCABULARY.contains(literal) && !labels.contains(DocumentSignature.normalize(literal)) && !isInnerLabel(DocumentSignature.normalize(literal), normalized)
@@ -265,8 +298,11 @@ final class ScriptReview {
 				values.add(literal);
 			}
 			Set<String> literalWords = words(literal);
-			names.stream().flatMap(name -> words(name).stream()).filter(word -> word.length() >= MIN_SIGNATURE_TEXT)
-				.filter(word -> literalWords.contains(word) && words.contains(word)).forEach(word -> values.add(literal));
+			Set<String> found = names.stream().flatMap(name -> words(name).stream()).filter(word -> word.length() >= MIN_SIGNATURE_TEXT)
+				.filter(word -> literalWords.contains(word) && words.contains(word)).collect(Collectors.toSet());
+			if (!found.isEmpty() && !(ofBank.containsAll(found) && banks.stream().anyMatch(bank -> letters(bank).contains(letters(literal)) || letters(literal).contains(letters(bank))))) {
+				values.add(literal);
+			}
 		}
 		Set<BigDecimal> printed = DocumentChecks.printed(document);
 		Matcher number = NUMBER.matcher(script.code());
@@ -423,36 +459,34 @@ final class ScriptReview {
 	 *        The text of the document signatures are compared with.
 	 */
 	static List<Problem> signature(WrittenParser parser, boolean isPdf, String beginning) {
-		return signatureProblems(parser, isPdf, beginning).stream()
-			.map(message -> new Problem(message, I18NConstants.ROUND_SIGNATURE__MESSAGE.fill(ParserDrafter.inLine(message)))).toList();
-	}
-
-	private static List<String> signatureProblems(WrittenParser parser, boolean isPdf, String beginning) {
 		DocumentSignature signature;
 		try {
 			signature = DocumentSignature.parse(parser.signature());
 		} catch (IllegalArgumentException ex) {
-			return List.of("The first block is no signature: " + ex.getMessage());
+			return List.of(new Problem("The first block is no signature: " + ex.getMessage(), I18NConstants.ROUND_NO_SIGNATURE));
 		}
 		if (signature.pdf() != isPdf) {
-			return List.of("The first line of the signature must be " + (isPdf ? "pdf" : "text") + ".");
+			return List.of(new Problem("The first line of the signature must be " + (isPdf ? "pdf" : "text") + ".", I18NConstants.ROUND_NO_SIGNATURE));
 		}
-		List<String> problems = new ArrayList<>();
+		List<Problem> problems = new ArrayList<>();
 		String text = DocumentSignature.normalize(beginning);
 		// An alternative is for other documents.
-		List<String> missing = signature.required().stream().filter(line -> line.stream().noneMatch(text::contains)).map(line -> String.join(" | ", line)).toList();
+		List<String> missing = parser.signature().lines().skip(1).map(String::strip).filter(line -> !line.isEmpty() && !line.startsWith("#"))
+			.filter(line -> Stream.of(line.split("\\|")).map(DocumentSignature::normalize).noneMatch(part -> !part.isEmpty() && text.contains(part))).toList();
 		if (!missing.isEmpty()) {
-			problems.add("These texts of the signature are not printed at the beginning of the document: " + String.join(", ", missing) + ".");
+			problems.add(new Problem("These texts of the signature are not printed at the beginning of the document: " + String.join(", ", missing) + ".",
+				I18NConstants.ROUND_NOT_PRINTED__TEXTS.fill(ParserDrafter.inLine(missing.stream().map(line -> "'" + line + "'").collect(Collectors.joining(", "))))));
 		}
 		if (signature.required().stream().flatMap(List::stream).anyMatch(part -> part.length() < MIN_SIGNATURE_TEXT)) {
-			problems.add("A text of the signature is too short: each has at least " + MIN_SIGNATURE_TEXT + " characters.");
+			problems.add(new Problem("A text of the signature is too short: each has at least " + MIN_SIGNATURE_TEXT + " characters.", I18NConstants.ROUND_WEAK_SIGNATURE));
 		}
 		if (Set.copyOf(signature.required()).size() < MIN_SIGNATURE) {
-			problems.add("The signature needs at least " + MIN_SIGNATURE + " different lines below the format.");
+			problems.add(new Problem("The signature needs at least " + MIN_SIGNATURE + " different lines below the format.", I18NConstants.ROUND_WEAK_SIGNATURE));
 		}
 		// A table often does not name the bank.
 		if (isPdf && parser.signature().lines().skip(1).noneMatch(line -> namesBank(line, parser.documentType()))) {
-			problems.add("A line of the signature must name the bank: by the name in TYPE, its web address or its BIC, in each alternative of the line.");
+			problems.add(new Problem("A line of the signature must name the bank: by the name in TYPE, its web address or its BIC, in each alternative of the line.",
+				I18NConstants.ROUND_NO_BANK));
 		}
 		return problems;
 	}
@@ -472,7 +506,7 @@ final class ScriptReview {
 	 * a form, the application makes all that is asked for here.
 	 */
 	static List<Problem> incomplete(WrittenParser parser, ParseResult result) {
-		return incompleteProblems(parser, result).stream().map(message -> new Problem(message, I18NConstants.ROUND_INCOMPLETE__MESSAGE.fill(ParserDrafter.inLine(message)))).toList();
+		return incompleteProblems(parser, result).stream().map(message -> new Problem(message, I18NConstants.ROUND_INCOMPLETE)).toList();
 	}
 
 	private static List<String> incompleteProblems(WrittenParser parser, ParseResult result) {

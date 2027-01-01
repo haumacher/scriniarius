@@ -638,6 +638,31 @@ public final class ValueParsers {
 		return matcher.find() && CURRENCIES.contains(matcher.group(1)) ? matcher.group(1) : null;
 	}
 
+	private static final Pattern SYMBOL = Pattern.compile("[\u20AC$\u00A3]|Euro?");
+
+	/** The code of the currency a text names and nothing else, <code>null</code> if it is none. */
+	static String currencyOf(String text) {
+		String name = text.strip();
+		return CURRENCIES.contains(name) || SYMBOL.matcher(name).matches() ? currencyCode(name) : null;
+	}
+
+	private static final Pattern IN_EUR = Pattern.compile("(?i)\u20AC|(?<!\\p{L})(?:EUR|Euro)(?!\\p{L})");
+
+	/** Whether the text names EUR. */
+	static boolean isInEur(String text) {
+		return IN_EUR.matcher(text).find();
+	}
+
+	private static final Set<String> DEBITS = Set.of("-", "\u2212", "s", "soll", "d", "dr", "debit", "belastung", "lastschrift", "ausgang");
+
+	private static final Set<String> CREDITS = Set.of("+", "h", "haben", "c", "cr", "credit", "gutschrift", "eingang");
+
+	/** Whether a text that names one of both and nothing else says that an amount is a debit, <code>null</code> if it says something else. */
+	static Boolean isDebit(String text) {
+		String name = text.strip().toLowerCase(Locale.ROOT);
+		return DEBITS.contains(name) ? Boolean.TRUE : CREDITS.contains(name) ? Boolean.FALSE : null;
+	}
+
 	private static boolean isCurrency(String text) {
 		return text.length() != 3 || CURRENCIES.contains(text);
 	}

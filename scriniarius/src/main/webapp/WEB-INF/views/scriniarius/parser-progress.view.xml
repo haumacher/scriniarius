@@ -73,21 +73,27 @@
 							>
 								<field attribute="number"/>
 								<field attribute="reason"/>
-								<group
-									collapsed="true"
-									collapsible="true"
+								<!-- An answer that was no parser has no script. -->
+								<visible-if
+									expr="$round.get(`scriniarius:ParserRound#script`) != null"
+									input="round"
 								>
-									<label>
-										<en>Script</en>
-										<de>Skript</de>
-									</label>
-									<field attribute="signature"/>
-									<field attribute="script">
-										<input-control class="com.top_logic.layout.react.codeedit.CodeEditorControlProvider"
-											language="PLAIN"
-										/>
-									</field>
-								</group>
+									<group
+										collapsed="true"
+										collapsible="true"
+									>
+										<label>
+											<en>Script</en>
+											<de>Skript</de>
+										</label>
+										<field attribute="signature"/>
+										<field attribute="script">
+											<input-control class="com.top_logic.layout.react.codeedit.CodeEditorControlProvider"
+												language="PLAIN"
+											/>
+										</field>
+									</group>
+								</visible-if>
 							</form>
 						</item>
 					</object-list>
