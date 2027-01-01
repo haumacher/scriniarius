@@ -174,6 +174,15 @@ public final class ArtificialDepotLetters {
 		return pdf.toPdf();
 	}
 
+	/** The same for one holder, with one tax of the given name. */
+	public static byte[] advanceTaxNamed(String label) {
+		ArtificialPdf pdf = advanceTaxHead("1 von 1");
+		float y = tax(pdf, advanceTaxDays(pdf, 368.6f), label, "24,51 %", "58,44");
+		pdf.text(66.6f, y + 8f, "Gesamtbetrag zu Ihren Lasten").text(236.7f, y + 8f, "EUR").right(401f, y + 7f, "- 58,44");
+		pdf.text(66.6f, y + 32f, "Abrechnungs-IBAN").text(236.7f, y + 32f, "DE43 1234 5678 9012 3456 78");
+		return pdf.text(66.6f, y + 44f, "Valuta").text(236.7f, y + 44f, "03.01.2031").toPdf();
+	}
+
 	/** Nothing is to be paid: the holders have an allowance, or the lump sum is 0. */
 	public static byte[] advanceTaxOfNothing(boolean isAllowance) {
 		ArtificialPdf pdf = advanceTaxHead("1 von 1");

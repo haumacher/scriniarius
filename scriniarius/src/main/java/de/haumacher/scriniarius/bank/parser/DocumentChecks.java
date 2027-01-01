@@ -15,10 +15,15 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import de.haumacher.scriniarius.bank.parser.PageText.TextRun;
 import de.haumacher.scriniarius.bank.parser.result.AccountRef;
 import de.haumacher.scriniarius.bank.parser.result.CheckResult;
+import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
+import de.haumacher.scriniarius.bank.parser.result.FormReader;
+import de.haumacher.scriniarius.bank.parser.result.FormReader.Form;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 import de.haumacher.scriniarius.bank.parser.result.ProposedPosting;
 import de.haumacher.scriniarius.bank.parser.result.ProposedSnapshot;
@@ -45,6 +50,12 @@ public final class DocumentChecks {
 	/** Every number to book or to compare is printed or follows from printed ones. */
 	public static final String NUMBERS = "application: numbers are printed in the document";
 
+	/** Every security and every settlement the document states is in the result. */
+	public static final String COMPLETE = "application: nothing of the document is left out";
+
+	/** What the result says if its positions give the total. Then none is missing. */
+	private static final String POSITIONS_TOTAL = "sum of position values = total value";
+
 	/** The check digits of ISIN and IBAN, and the form of a depot number. */
 	public static final String IDENTIFIERS = "application: identifiers are valid";
 
@@ -60,6 +71,9 @@ public final class DocumentChecks {
 	private static final BigDecimal CENT = new BigDecimal("0.01");
 
 	private static final BigDecimal HALF_CENT = new BigDecimal("0.005");
+
+	/** Parts of units have three decimals at least. */
+	private static final BigDecimal ROUNDED_UNITS = new BigDecimal("0.0005");
 
 	/** A sequence of digits and separators that is no part of a word or a longer sequence. */
 	private static final Pattern TOKEN = Pattern.compile("(?<![\\p{L}\\d.,])\\d[\\d.,]*");
@@ -90,6 +104,72 @@ public final class DocumentChecks {
 	}
 
 	/**
+	 * Whether the document names a security the result does not have.
+	 *
+	 * <p>
+	 * A security that is only mentioned stands within running text. One that is booked is printed apart, so each of these must be in the
+	 * result. This refuses a document that prints another one apart for a different reason: nobody can tell it from a settlement that was
+	 * left out. Only where units are moved without money, the document may name the security this is about; then the parser has to say
+	 * so ({@link FormReader#ABOUT}), and it is printed once. A security without an ISIN is not found.
+	 * </p>
+	 */
+	static List<CheckResult> leftBehind(DocumentText document, ParseResult result) {
+		boolean isOfAccount = result.kind() == DocumentKind.ACCOUNT_STATEMENT || result.kind() == DocumentKind.ACCOUNT_EXPORT;
+		CheckResult total = result.check(POSITIONS_TOTAL);
+		if (isOfAccount || Form.of(result.kind()) == null || total != null && total.passed()) {
+			return List.of();
+		}
+		Set<String> read = new HashSet<>();
+		Set<String> unnamed = new HashSet<>();
+		result.transactions().stream().flatMap(transaction -> transaction.postings().stream()).forEach(posting -> {
+			if (posting.account() instanceof AccountRef.DepotPosition position) {
+				add(read, unnamed, position.isin(), position.wkn());
+			} else if (posting.instrument() != null) {
+				add(read, unnamed, posting.instrument().isin(), posting.instrument().wkn());
+			}
+		});
+		result.snapshots().stream().flatMap(snapshot -> snapshot.positions().stream()).forEach(position -> add(read, unnamed, position.isin(), position.wkn()));
+		// Nothing may be booked for it.
+		Stream.concat(Stream.of(result.fields()), result.fields().get(FormReader.PARTS) instanceof List<?> parts ? parts.stream().map(part -> (Map<?, ?>) part) : Stream.of())
+			.forEach(fields -> add(read, unnamed, fields.get("isin") instanceof String isin ? isin : null, fields.get("wkn") instanceof String wkn ? wkn : null));
+
+		Map<String, List<String>> left = new LinkedHashMap<>();
+		document.lines().securities().stream().filter(place -> !read.contains(place.getKey()))
+			.forEach(place -> left.computeIfAbsent(place.getKey(), key -> new ArrayList<>()).add(place.getValue()));
+		boolean isMoved = result.kind() == DocumentKind.HOLDING_CHANGE;
+		if (isMoved && result.fields().get(FormReader.ABOUT) instanceof String about && left.getOrDefault(about, List.of()).size() == 1) {
+			left.remove(about);
+		}
+		// Who has read no security at all is told so by another check.
+		boolean hasNone = read.isEmpty() && unnamed.isEmpty() && !result.transactions().isEmpty();
+		if (left.size() <= unnamed.size() || hasNone) {
+			return List.of();
+		}
+		return List.of(leftBehind(left.entrySet().stream().map(security -> security.getKey() + " in '" + security.getValue().get(security.getValue().size() - 1) + "'").collect(Collectors.joining(", "))
+			+ (Form.of(result.kind()) == Form.SETTLEMENT ? ". If each of them has a settlement, read them with parts" : ". Each of them needs a position") + (isMoved ? ". If the document is about it, but none of its units is moved, add the line about: with an expression for its ISIN" : "")));
+	}
+
+	static CheckResult leftBehind(String what) {
+		return new CheckResult(COMPLETE, false, "the document states more than the result has: " + what);
+	}
+
+	/** A security without an ISIN may be any of those the document prints. */
+	private static void add(Set<String> read, Set<String> unnamed, String isin, String wkn) {
+		if (isin != null) {
+			read.add(isin);
+		} else if (wkn != null) {
+			unnamed.add(wkn);
+		}
+	}
+
+	/** The check of the identifiers alone, which can be made if other values are missing. */
+	static List<CheckResult> wrongIdentifiers(ParseResult result) {
+		List<CheckResult> failures = new ArrayList<>();
+		add(failures, IDENTIFIERS, identifiers(result));
+		return failures;
+	}
+
+	/**
 	 * The checks that need no document, since they only compare what the result says with itself.
 	 *
 	 * @param result
@@ -106,6 +186,17 @@ public final class DocumentChecks {
 	/** What a value may differ from the product of a number of units and a price, which is printed with two decimals at least. */
 	public static BigDecimal tolerance(BigDecimal quantity) {
 		return CENT.add(quantity.abs().multiply(HALF_CENT));
+	}
+
+	/** The same, where the number of units is rounded, too: what is paid is a round amount, and the units are the part of it that is bought. */
+	public static BigDecimal tolerance(BigDecimal quantity, BigDecimal price) {
+		boolean isPart = quantity.stripTrailingZeros().scale() > 0;
+		return isPart ? tolerance(quantity).add(ROUNDED_UNITS.multiply(price.abs())) : tolerance(quantity);
+	}
+
+	/** Whether a number of units and their price give the amount. */
+	public static boolean isProduct(BigDecimal quantity, BigDecimal price, BigDecimal amount) {
+		return quantity.multiply(price).abs().subtract(amount.abs()).abs().compareTo(tolerance(quantity, price)) <= 0;
 	}
 
 	private static void add(List<CheckResult> failures, String name, Set<String> problems) {
@@ -251,7 +342,7 @@ public final class DocumentChecks {
 	}
 
 	private static void depot(Set<String> problems, String depot) {
-		if (!DEPOT.matcher(depot.strip()).matches()) {
+		if (depot != null && !DEPOT.matcher(depot.strip()).matches()) {
 			problems.add("depot number '" + depot + "' is not a number");
 		}
 	}

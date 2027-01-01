@@ -9,6 +9,9 @@ import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSFloat;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -36,7 +39,7 @@ public class ArtificialPdf {
 
 	private static final float FONT_SIZE = 9f;
 
-	private record Placed(int page, float x, float y, String text, float size) {
+	private record Placed(int page, float x, float y, String text, float size, float next, String nextText) {
 		// Pure data.
 	}
 
@@ -47,6 +50,8 @@ public class ArtificialPdf {
 	private int _page = 0;
 
 	private float _size = FONT_SIZE;
+
+	private float _spacing;
 
 	/**
 	 * Starts a new page: the following texts are placed on it.
@@ -64,11 +69,42 @@ public class ArtificialPdf {
 		return this;
 	}
 
+	/** All letters of the file are so many points farther apart than usual. */
+	public ArtificialPdf spaced(float points) {
+		_spacing = points;
+		return this;
+	}
+
+	/** The font says that its blank has almost no width, as some do. */
+	public ArtificialPdf narrowBlank() {
+		try {
+			COSArray widths = new COSArray();
+			for (int code = 32; code < 127; code++) {
+				widths.add(new COSFloat(code == 32 ? 10 : _font.getWidth(code)));
+			}
+			_font.getCOSObject().setInt(COSName.FIRST_CHAR, 32);
+			_font.getCOSObject().setInt(COSName.LAST_CHAR, 126);
+			_font.getCOSObject().setItem(COSName.WIDTHS, widths);
+			return this;
+		} catch (IOException ex) {
+			throw new UncheckedIOException(ex);
+		}
+	}
+
 	/**
 	 * Places a text as one run starting at the given position.
 	 */
 	public ArtificialPdf text(float x, float y, String text) {
-		_texts.add(new Placed(_page, x, y, text, _size));
+		_texts.add(new Placed(_page, x, y, text, _size, 0, null));
+		return this;
+	}
+
+	/**
+	 * Places two texts the way some programs do: the first one ends with a blank, and the second one follows in the same text object at a
+	 * position of its own. PDFBox takes both for one run.
+	 */
+	public ArtificialPdf joined(float x, float y, String text, float next, String nextText) {
+		_texts.add(new Placed(_page, x, y, text + " ", _size, next, nextText));
 		return this;
 	}
 
@@ -122,8 +158,13 @@ public class ArtificialPdf {
 						}
 						out.beginText();
 						out.setFont(_font, placed.size());
+						out.setCharacterSpacing(_spacing);
 						out.newLineAtOffset(placed.x(), HEIGHT - placed.y());
 						out.showText(placed.text());
+						if (placed.nextText() != null) {
+							out.newLineAtOffset(placed.next() - placed.x(), 0);
+							out.showText(placed.nextText());
+						}
 						out.endText();
 					}
 				}

@@ -37,6 +37,7 @@ import com.top_logic.util.error.TopLogicException;
 import de.haumacher.scriniarius.bank.parser.BankDocuments;
 import de.haumacher.scriniarius.bank.parser.DraftException;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter;
+import de.haumacher.scriniarius.bank.parser.ParserDrafter.Draft;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter.Trial;
 import de.haumacher.scriniarius.bank.parser.ParserScripts;
 import de.haumacher.scriniarius.bank.parser.WrittenParser;
@@ -64,6 +65,8 @@ public final class Parsers {
 
 	static final String DOCUMENT_TYPE = "documentType";
 
+	static final String KIND = "kind";
+
 	static final String STATE = "state";
 
 	static final String SIGNATURE = "signature";
@@ -71,6 +74,8 @@ public final class Parsers {
 	static final String SCRIPT = "script";
 
 	static final String CHECKS = "checks";
+
+	static final String LEFT_OUT = "leftOut";
 
 	static final String RELEASED_KINDS = "releasedKinds";
 
@@ -290,7 +295,7 @@ public final class Parsers {
 	}
 
 	static WrittenParser toParser(TLObject parser) {
-		return new WrittenParser((String) parser.tValueByName(DOCUMENT_TYPE), (String) parser.tValueByName(SIGNATURE),
+		return new WrittenParser((String) parser.tValueByName(DOCUMENT_TYPE), BankForms.documentKind(parser), (String) parser.tValueByName(SIGNATURE),
 			(String) parser.tValueByName(SCRIPT));
 	}
 
@@ -327,6 +332,13 @@ public final class Parsers {
 		return result;
 	}
 
+	/** The types of the parsers a new one for the document replaces: those written for it, and the shipped one that has read it. */
+	static Set<Object> typesFor(TLObject sample) {
+		Set<Object> own = of(sample).stream().map(former -> former.tValueByName(DOCUMENT_TYPE)).collect(Collectors.toCollection(HashSet::new));
+		own.add(shippedReader(sample));
+		return own;
+	}
+
 	/**
 	 * The type of a document of another parser that this one fits, too, <code>null</code> if there is none.
 	 *
@@ -337,9 +349,8 @@ public final class Parsers {
 	 * </p>
 	 */
 	static String fitsOther(WrittenParser parser, TLObject sample) {
-		Set<Object> own = of(sample).stream().map(former -> former.tValueByName(DOCUMENT_TYPE)).collect(Collectors.toCollection(HashSet::new));
+		Set<Object> own = typesFor(sample);
 		own.add(parser.documentType());
-		own.add(shippedReader(sample));
 		TLClass documents = (TLClass) TLModelUtil.findType("scriniarius:BankDocument");
 		Map<String, Integer> tried = new HashMap<>();
 		for (TLObject part : PersistencyLayer.getKnowledgeBase().search(
@@ -375,12 +386,13 @@ public final class Parsers {
 		WrittenParser written = toParser(parser);
 		Trial trial;
 		try {
-			trial = ParserDrafter.run(written, file, names(sample));
+			trial = ParserDrafter.run(written, file, names(sample), FormChecks::ofParser);
 		} catch (DraftException ex) {
 			throw new TopLogicException(I18NConstants.ERROR_PARSER_NOT_PASSED);
 		}
 		if (!trial.isPassed()) {
-			throw new TopLogicException(I18NConstants.ERROR_PARSER_NOT_PASSED);
+			ResKey reasons = BankProblems.withoutValues(trial.reasons());
+			throw new TopLogicException(reasons == null ? I18NConstants.ERROR_PARSER_NOT_PASSED : I18NConstants.ERROR_PARSER_NOT_PASSED__REASONS.fill(reasons));
 		}
 		String other = fitsOther(written, sample);
 		if (other != null) {
@@ -390,14 +402,17 @@ public final class Parsers {
 	}
 
 	/** Stores a parser that was written for the document, in place of a former draft for it. */
-	static TLObject store(TLObject document, WrittenParser written, ParseResult result, Person requestedBy, Date requestedAt) {
+	static TLObject store(TLObject document, Draft draft, ParseResult result, Person requestedBy, Date requestedAt) {
 		of(document).stream().filter(former -> isIn(former, DRAFT)).forEach(TLObject::tDelete);
+		WrittenParser written = draft.parser();
 		TLObject parser = BankRecords.create("Parser", null);
 		parser.tUpdateByName(DOCUMENT_TYPE, written.documentType());
+		parser.tUpdateByName(KIND, written.kind() == null ? null : BankForms.constant(written.kind()));
 		parser.tUpdateByName(SIGNATURE, written.signature());
 		parser.tUpdateByName(SCRIPT, written.script());
 		// Their messages quote the document.
 		parser.tUpdateByName(CHECKS, result.checks().stream().map(CheckResult::name).distinct().collect(Collectors.joining("\n")));
+		parser.tUpdateByName(LEFT_OUT, draft.leftOut().isEmpty() ? null : String.join("\n", draft.leftOut()));
 		parser.tUpdateByName(SAMPLE, document);
 		parser.tUpdateByName(REQUESTED_BY, requestedBy == null ? null : MetaLabelProvider.INSTANCE.getLabel(requestedBy));
 		parser.tUpdateByName(REQUESTED_AT, requestedAt);

@@ -22,6 +22,7 @@ import com.top_logic.knowledge.service.event.Modification;
 import com.top_logic.model.TLClass;
 import com.top_logic.model.TLObject;
 import com.top_logic.model.TLReference;
+import com.top_logic.model.impl.TransientObjectFactory;
 import com.top_logic.model.export.PreloadContext;
 import com.top_logic.model.util.TLModelUtil;
 import com.top_logic.util.model.ModelService;
@@ -313,7 +314,11 @@ final class BankRecords {
 		}
 	}
 
+	/** @param context What the object becomes a part of. That of a form that is only shown is not stored either. */
 	static TLObject create(String type, TLObject context) {
+		if (context != null && context.tTransient()) {
+			return TransientObjectFactory.INSTANCE.createObject(type(type));
+		}
 		return ModelService.getInstance().getFactory().createObject(type(type), context);
 	}
 

@@ -115,11 +115,11 @@ zwei Antworten:
   Minuten. Sie können die Seite inzwischen verlassen.
 - *Braucht keinen Parser*: Der Punkt ist erledigt. Wird das Dokument erneut gelesen oder seine Datei ersetzt, kommt er wieder.
 
-Ist der Parser geschrieben, sehen Sie, was er liest: den Zeitraum, die Salden und die Zahlungen. Vergleichen Sie das mit dem Dokument. Gebucht
+Ist der Parser geschrieben, sehen Sie, was er liest, etwa die Salden und Zahlungen eines Kontos oder die Beträge eines Kaufs. Vergleichen Sie das mit dem Dokument. Gebucht
 wird erst, wenn ein [Administrator](doc:admin/documents/parsers) den Parser freigibt. Dann wird das Dokument von selbst erneut gelesen,
 ebenso andere derselben Form.
 
-Gibt es am Ende keinen Parser, steht am Punkt der Grund, und *Erneut versuchen* beginnt von vorn. Das Dokument braucht einen eigenen Text; ein Scan
+Gibt es am Ende keinen Parser, steht am Punkt der Grund, und *Erneut versuchen* beginnt von vorn. *Versuche des Sprachmodells* zeigt jeden Versuch und was daran falsch war. Das Dokument braucht einen eigenen Text; ein Scan
 genügt nicht. Einen Parser schreiben lassen können Sie auch an jedem Dokument, im Menü *Mehr*.
 
 Dokumente, die gelesen wurden, bevor es diese Seite gab, stehen hier nicht. Lesen Sie eines erneut, wenn Sie es hier haben möchten.

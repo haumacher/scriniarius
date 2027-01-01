@@ -84,7 +84,7 @@ public class TestForeignArea extends BasicTestCase {
 		"TestLoans.testRights", names("LeaveLoanStatement TakeLoanStatement"),
 		"TestWrittenParsers.testAdministration", names("ShippedParser"),
 		"TestWrittenParsers.testInsteadOfShipped", names("ShippedAlternative"),
-		"TestWrittenParsers.testMembers", names("ParserChecks ParserProgress ParserResult Parsers WithdrawParser"),
+		"TestWrittenParsers.testMembers", names("ParserChecks ParserProgress ParserReason ParserResult ParserTrials Parsers WithdrawParser"),
 		"TestWrittenParsers.testKindNotReleased", names("CanReleaseKind ReleaseKind"),
 		"TestAccounts.testNoAccess", names("NewPosting"),
 		"They calculate with what they are given.", names("""
@@ -231,6 +231,7 @@ public class TestForeignArea extends BasicTestCase {
 		put("rows", accounts.stream().map(account -> List.of(Map.of("id", Double.valueOf(1), "account", account, "amount", Integer.valueOf(12)))).toList());
 		put("marks", some(area, "Mark", "true", 5).stream().map(List::of).toList());
 		put("parser", some(area, "Parser", "true", 5));
+		put("tried", some(area, "ParserRound", "true", 5), some(area, "ParserTrial", "true", 5));
 		put("value", some(area, "DocumentValue", "true", 5), "5");
 
 		put("file", file);

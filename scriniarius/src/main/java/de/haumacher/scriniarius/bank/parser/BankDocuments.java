@@ -19,6 +19,7 @@ import com.top_logic.basic.io.binary.BinaryData;
 
 import de.haumacher.scriniarius.bank.parser.DocumentParseException.Reason;
 import de.haumacher.scriniarius.bank.parser.PageText.TextRun;
+import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 
 /**
@@ -185,16 +186,26 @@ public final class BankDocuments {
 
 	private static Parsers further(List<WrittenParser> written, UnaryOperator<ParseResult> review) {
 		Map<String, DocumentSignature> signatures = new TreeMap<>();
-		Map<String, String> scripts = new HashMap<>();
+		Map<String, WrittenParser> parsers = new HashMap<>();
 		for (WrittenParser parser : written) {
 			try {
 				signatures.put(parser.documentType(), DocumentSignature.parse(parser.signature()));
-				scripts.put(parser.documentType(), parser.script());
+				parsers.put(parser.documentType(), parser);
 			} catch (IllegalArgumentException ex) {
 				Logger.error("Documents of the type " + parser.documentType() + " are not recognized: " + ex.getMessage(), BankDocuments.class);
 			}
 		}
-		return new Parsers(signatures, scripts::get, review);
+		return new Parsers(signatures, new DocumentParser.ScriptSource() {
+			@Override
+			public String script(String documentType) {
+				return parsers.get(documentType).script();
+			}
+
+			@Override
+			public DocumentKind form(String documentType) {
+				return parsers.get(documentType).kind();
+			}
+		}, review);
 	}
 
 	/** Reads a file in the format all banks have in common, <code>null</code> for any other one. */
@@ -329,7 +340,7 @@ public final class BankDocuments {
 		for (String type : types) {
 			try {
 				ParseResult result = parser.parse(type, text);
-				results.add(parsers.review() == null ? result : parsers.review().apply(WrittenParser.checked(text, result)));
+				results.add(parsers.review() == null ? result : parsers.review().apply(WrittenParser.checked(text, parsers.scripts().form(type), result)));
 			} catch (DocumentParseException ex) {
 				if (ex.getReason() == Reason.EVALUATION_FAILED) {
 					misfits.add(type + ": " + ex.getProblem());
@@ -348,8 +359,19 @@ public final class BankDocuments {
 		return readWith(file, List.of(further(List.of(parser), UnaryOperator.identity())), null) != null;
 	}
 
+	/** Whether the signature of the parser is that of the file. The script is not run. */
+	public static boolean isRecognized(BinaryData file, WrittenParser parser) {
+		try {
+			byte[] content = content(file);
+			return content != null && !candidates(further(List.of(parser), UnaryOperator.identity()).signatures(), content).isEmpty();
+		} catch (IOException | RuntimeException | StackOverflowError ex) {
+			// A file that cannot be opened is none the parser reads. Another place says so when the document is read.
+			return false;
+		}
+	}
+
 	/** The text at the beginning of a document that signatures are compared with. */
-	static String beginning(BinaryData file) throws IOException {
+	public static String beginning(BinaryData file) throws IOException {
 		byte[] content = content(file);
 		if (content == null) {
 			return "";

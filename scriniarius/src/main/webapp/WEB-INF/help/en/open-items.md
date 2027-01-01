@@ -114,11 +114,11 @@ parser. Otherwise there are two answers:
   minutes. You can leave the page meanwhile.
 - *Needs no parser* settles the item. If the document is read again or its file is replaced, the item comes back.
 
-When the parser is written, you see what it reads: the period, the balances and the payments. Compare them with the document. Nothing is booked
+When the parser is written, you see what it reads, such as the balances and payments of an account or the amounts of a purchase. Compare it with the document. Nothing is booked
 until an [administrator](doc:admin/documents/parsers) releases the parser. Then the document is read again by itself, and so are others
 of the same form.
 
-If there is no parser in the end, the item says why, and *Try again* starts once more. The document needs a text of its own; a scan is not
+If there is no parser in the end, the item says why, and *Try again* starts once more. *Attempts of the language model* shows each attempt and what was wrong with it. The document needs a text of its own; a scan is not
 enough. You can have a parser written at every document, too, in the menu *More*.
 
 Documents that were read before this page existed are not here. Read one again if you want to have it here.

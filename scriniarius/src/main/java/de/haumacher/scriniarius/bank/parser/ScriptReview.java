@@ -4,23 +4,30 @@
 package de.haumacher.scriniarius.bank.parser;
 
 import java.math.BigDecimal;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Deque;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import de.haumacher.scriniarius.bank.parser.ParserDrafter.Problem;
 import de.haumacher.scriniarius.bank.parser.result.AccountRef;
 import de.haumacher.scriniarius.bank.parser.result.CheckResult;
 import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
+import de.haumacher.scriniarius.bank.parser.result.FormReader;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 import de.haumacher.scriniarius.bank.parser.result.ProposedPosting;
 import de.haumacher.scriniarius.bank.parser.result.ProposedSnapshot;
@@ -56,6 +63,9 @@ final class ScriptReview {
 
 	private static final Pattern NUMBER = Pattern.compile("(?<![\\w$.])\\d+(?:\\.\\d+)?(?![\\w.])");
 
+	/** An operator or a function that makes a number of others. The index of a line or of a number may be negative. */
+	private static final Pattern CALCULATION = Pattern.compile("[*/%+]|(?<![(,:]\\s{0,9})-|-(?!\\s*\\d)|\\b(?:round|sum|abs|min|max|average|reduce|floor|ceil)\\s*\\(");
+
 	/** The names of charsets have digits. */
 	private static final Pattern CHARSET = Pattern.compile("(?i)ISO-8859-\\d+|UTF-\\d+|windows-\\d+|cp\\d+");
 
@@ -66,11 +76,11 @@ final class ScriptReview {
 	private static final Set<String> COMMON_ATTRIBUTES = Set.of("bookingText", "tradingVenue", "originalCurrency");
 
 	/** The words of the structure of a result: a text of the document may be one of them, too. */
-	private static final Set<String> VOCABULARY = Stream.concat(ProposedPosting.BANK_ATTRIBUTES.keySet().stream(),
+	private static final Set<String> VOCABULARY = Stream.of(ProposedPosting.BANK_ATTRIBUTES.keySet().stream(), FormReader.names().stream(),
 		Stream.of("kind", "bank", "account", "iban", "depot", "category", "label", "document", "subject", "date", "period", "from", "to", "stated",
 			"fields", "transactions", "snapshots", "checks", "executedAt", "description", "postings", "incomplete", "amount", "value", "sourceLine",
 			"sourceLineHash", "instrument", "isin", "wkn", "name", "snapshotDate", "totalValue", "positions", "role", "opening", "closing", "quantity",
-			"price", "costValue", "rows", "rowKey", "rowNumber", "total", "security", "text")).collect(Collectors.toUnmodifiableSet());
+			"price", "costValue", "rows", "rowKey", "rowNumber", "total", "security", "text")).flatMap(names -> names).collect(Collectors.toUnmodifiableSet());
 
 	private static final Pattern WEB_ADDRESS = Pattern.compile("(?i)(?:www\\.)?[\\p{L}\\d-]{3,}\\.(?:de|com|net|org|eu|at|ch|bank|info|fr|nl|be|es|it|lu|uk)");
 
@@ -138,23 +148,105 @@ final class ScriptReview {
 		}
 	}
 
+	/** Why the script is not accepted, whatever it reads from a document. */
+	static List<Problem> ofScript(WrittenParser parser) {
+		List<Problem> result = new ArrayList<>(fixed(parser));
+		constructed(parser).forEach((name, message) -> result.add(new Problem(name + " " + message, I18NConstants.ROUND_NOT_READ__ENTRY.fill(name))));
+		return result;
+	}
+
 	/**
-	 * Why the parser is tied to the document it was written for.
+	 * The entries that are not read as they are printed, with what is wrong: the checks compare what a bank prints, and say nothing about a
+	 * value that was made to fit. Only what is certain from the script alone is found here.
+	 */
+	static Map<String, String> constructed(WrittenParser parser) {
+		Map<String, String> result = new LinkedHashMap<>();
+		if (parser.kind() == null) {
+			// It makes a whole result, and has to calculate.
+			return result;
+		}
+		Map<String, String> expressions = FormScript.of(parser.script()).expressions();
+		expressions.forEach((name, expression) -> {
+			Source source = Source.of(expression);
+			String calculation = CALCULATION.matcher(source.code()).results().map(found -> found.group().strip().replace("(", "")).distinct().collect(Collectors.joining(" "));
+			if (!calculation.isEmpty()) {
+				result.put(name, "is calculated (" + calculation + "). Give it as it is printed, the application calculates and compares. If it is not printed, leave out the entry");
+			} else if (FormScript.isNumber(name) && hasNumber(source)) {
+				result.put(name, "is a number of the script. Read it from the document. If it is not printed, leave out the entry");
+			}
+		});
+		String positions = expressions.get(FormReader.POSITIONS);
+		String total = FormScript.of(parser.script()).resolved(FormReader.TOTAL);
+		if (positions != null && total != null && (total.contains(positions) || total.contains("$" + FormReader.POSITIONS))) {
+			result.putIfAbsent(FormReader.TOTAL, "is taken from the positions, and is to be compared with them. Read the total the document prints");
+		}
+		String gross = FormScript.of(parser.script()).resolved(FormReader.GROSS);
+		if (gross != null && gross.equals(FormScript.of(parser.script()).resolved(FormReader.NET)) && !expressions.containsKey(FormReader.CHARGES)) {
+			result.putIfAbsent(FormReader.GROSS, "and net have the same expression, so that nobody sees a charge that is not read. Add charges with what this bank calls its fees and taxes, or find each amount by its own label");
+		}
+		return result;
+	}
+
+	/** Whether the expression may give a number, or a text with one, that is no argument of a function. */
+	private static boolean hasNumber(Source source) {
+		String code = source.code();
+		// For each open bracket, whether it has arguments.
+		Deque<Boolean> brackets = new ArrayDeque<>();
+		int text = 0;
+		char before = ' ';
+		for (int n = 0; n < code.length(); n++) {
+			char c = code.charAt(n);
+			boolean isValue = !brackets.contains(Boolean.TRUE) && "<>=.$".indexOf(before) < 0 && !Character.isLetterOrDigit(before) && before != '_';
+			if (c == '"') {
+				if (isValue && ValueParsers.isNumber(source.texts().get(text))) {
+					return true;
+				}
+				text++;
+				n++;
+			} else if (Character.isDigit(c) && isValue) {
+				return true;
+			} else if ("([{".indexOf(c) >= 0) {
+				brackets.push(Boolean.valueOf(c != '(' || Character.isLetterOrDigit(before) || before == '_'));
+			} else if (")]}".indexOf(c) >= 0 && !brackets.isEmpty()) {
+				brackets.pop();
+			}
+			before = Character.isWhitespace(c) ? before : c;
+		}
+		return false;
+	}
+
+	/** Why the script would fail for the next document, whatever it reads from this one. */
+	private static List<Problem> fixed(WrittenParser parser) {
+		String code = Source.of(parser.script()).code();
+		List<String> found = Stream.of(FIXED_EDGE, FIXED_COLUMN, FIXED_PLACE).flatMap(pattern -> pattern.matcher(code).results()).map(MatchResult::group).distinct().toList();
+		return found.isEmpty() ? List.of()
+			: List.of(new Problem("The script has a fixed position in points: " + String.join(" and ", found) + ". The next document prints it elsewhere: find the value by its label.",
+				I18NConstants.ROUND_FIXED_POSITIONS));
+	}
+
+	/** What is said about values of a document in the parser, <code>null</code> if there are none. */
+	static Problem ofValues(Collection<String> values) {
+		if (values.isEmpty()) {
+			return null;
+		}
+		// An IBAN is found by its parts, too.
+		String found = values.stream().filter(value -> values.stream().noneMatch(other -> !other.equals(value) && other.contains(value))).map(value -> "'" + value + "'").collect(Collectors.joining(", "));
+		return new Problem("The answer contains values of a document: " + found
+			+ ". Read them from the document, and find them by a label the bank prints in every document of this kind.", I18NConstants.ROUND_VALUES__VALUES.fill(ParserDrafter.inLine(found)));
+	}
+
+	/**
+	 * The values of a document that are in the parser.
 	 *
 	 * @param result
 	 *        What it reads from the document, <code>null</code> if it does not read it yet.
 	 * @param names
 	 *        Names of persons that must not be in the parser.
+	 * @param headers
+	 *        What was found as a header of a table and so is no value, though a payment may have the same word.
 	 */
-	static List<String> tied(WrittenParser parser, DocumentText document, ParseResult result, Collection<String> names) {
-		List<String> problems = new ArrayList<>();
+	static Set<String> values(WrittenParser parser, DocumentText document, ParseResult result, Collection<String> names, Collection<String> headers) {
 		Source script = Source.of(parser.script());
-		if (FIXED_EDGE.matcher(script.code()).find() || FIXED_COLUMN.matcher(script.code()).find()
-			|| FIXED_PLACE.matcher(script.code()).find()) {
-			problems.add("The script uses fixed positions in points. Compute every position from a label or a header"
-				+ " ($label.bankRight() + 2), and read a table with bankRoleTable.");
-		}
-
 		List<String> texts = new ArrayList<>(script.texts());
 		texts.addAll(List.of(parser.documentType().split(":")));
 		parser.signature().lines().skip(1).flatMap(line -> Stream.of(line.split("\\|"))).map(String::strip).forEach(texts::add);
@@ -162,11 +254,14 @@ final class ScriptReview {
 		String text = WrittenParser.text(document);
 		String normalized = DocumentSignature.normalize(text);
 		Set<String> words = words(text);
-		Map<String, Integer> contents = contents(result);
+		Map<String, Content> contents = contents(result);
+		// One header alone may be any text.
+		Set<String> labels = headers.size() < 2 ? Set.of() : headers.stream().map(DocumentSignature::normalize).collect(Collectors.toSet());
 		Set<String> values = new LinkedHashSet<>();
 		for (String literal : texts) {
 			numbers(values, literal, normalized);
-			if (!VOCABULARY.contains(literal) && isContent(DocumentSignature.normalize(literal), normalized, contents)) {
+			if (!VOCABULARY.contains(literal) && !labels.contains(DocumentSignature.normalize(literal)) && !isInnerLabel(DocumentSignature.normalize(literal), normalized)
+				&& isContent(DocumentSignature.normalize(literal), normalized, contents)) {
 				values.add(literal);
 			}
 			Set<String> literalWords = words(literal);
@@ -184,11 +279,7 @@ final class ScriptReview {
 				values.add(number.group());
 			}
 		}
-		if (!values.isEmpty()) {
-			problems.add("The answer contains values of this document: " + String.join(", ", values)
-				+ ". Read them from the document, and find them by a label or a title the bank prints in every document of this kind.");
-		}
-		return problems;
+		return values;
 	}
 
 	/** The numbers in the text that are printed in the document. */
@@ -202,8 +293,13 @@ final class ScriptReview {
 		}
 	}
 
+	/** Whether the text is a label within a longer text, e.g. <code>EREF:</code> or <code>EREF+</code> within the purpose of a payment. */
+	private static boolean isInnerLabel(String literal, String document) {
+		return literal.length() > 1 && (literal.endsWith(":") || literal.endsWith("+") || document.contains(literal + ":") || document.contains(literal + "+"));
+	}
+
 	/** Whether the text is printed only within the values the script has read: then it is no label. */
-	private static boolean isContent(String literal, String document, Map<String, Integer> contents) {
+	private static boolean isContent(String literal, String document, Map<String, Content> contents) {
 		if (literal.length() < 3) {
 			return false;
 		}
@@ -212,11 +308,11 @@ final class ScriptReview {
 			return false;
 		}
 		int read = 0;
-		for (Map.Entry<String, Integer> value : contents.entrySet()) {
+		for (Map.Entry<String, Content> value : contents.entrySet()) {
 			String content = value.getKey();
 			if (content.contains(literal)) {
-				read += count(content, literal) * Math.min(value.getValue().intValue(), Math.max(1, count(document, content)));
-			} else if (literal.contains(content) && count(document, content) <= value.getValue().intValue()) {
+				read += count(content, literal) * Math.min(value.getValue().whole(), Math.max(1, count(document, content)));
+			} else if (literal.contains(content) && count(document, content) <= value.getValue().whole() + value.getValue().inner()) {
 				// A label together with the value behind it. The name of the bank is printed elsewhere, too.
 				read += printed;
 			}
@@ -232,8 +328,24 @@ final class ScriptReview {
 		return result;
 	}
 
+	/**
+	 * How often a value was read.
+	 *
+	 * @param whole
+	 *        As a value of its own.
+	 * @param inner
+	 *        As a part of another value of the same line, e.g. the name within the purpose. It is printed only once.
+	 */
+	private record Content(int whole, int inner) {
+
+		Content and(Content other) {
+			return new Content(whole + other.whole, inner + other.inner);
+		}
+	}
+
 	/** What the script has read of this one document, prepared by {@link DocumentSignature#normalize(String)}, with the number of times. */
-	private static Map<String, Integer> contents(ParseResult result) {
+	private static Map<String, Content> contents(ParseResult result) {
+		Map<String, Content> found = new HashMap<>();
 		List<String> values = new ArrayList<>();
 		if (result != null) {
 			values.add(result.subject());
@@ -241,12 +353,10 @@ final class ScriptReview {
 			for (ProposedTransaction transaction : result.transactions()) {
 				for (ProposedPosting posting : transaction.postings()) {
 					identifiers(values, posting.account());
-					posting.bankAttributes().forEach((name, value) -> {
-						if (value instanceof String text && !COMMON_ATTRIBUTES.contains(name)) {
-							values.add(text);
-							values.addAll(text.lines().toList());
-						}
-					});
+					List<String> ofLine = posting.bankAttributes().entrySet().stream().filter(entry -> entry.getValue() instanceof String && !COMMON_ATTRIBUTES.contains(entry.getKey()))
+						.map(entry -> (String) entry.getValue()).flatMap(text -> text.lines().count() > 1 ? Stream.concat(Stream.of(text), text.lines()) : Stream.of(text))
+						.map(DocumentSignature::normalize).distinct().toList();
+					ofLine.forEach(text -> add(found, text, ofLine.stream().noneMatch(other -> !other.equals(text) && other.contains(text))));
 					if (posting.instrument() != null) {
 						values.addAll(Stream.of(posting.instrument().isin(), posting.instrument().wkn(), posting.instrument().name()).filter(x -> x != null).toList());
 					}
@@ -258,6 +368,11 @@ final class ScriptReview {
 					values.addAll(Stream.of(position.isin(), position.wkn(), position.name()).filter(x -> x != null).toList());
 				}
 			}
+			for (String list : FormReader.LISTS) {
+				if (result.fields().get(list) instanceof List<?> rows) {
+					rows.forEach(row -> unread(values, list, (Map<?, ?>) row));
+				}
+			}
 			result.fields().forEach((name, value) -> {
 				if (value instanceof String text && PERSONAL_FIELD.matcher(name).matches()) {
 					values.add(text);
@@ -265,14 +380,25 @@ final class ScriptReview {
 				}
 			});
 		}
-		Map<String, Integer> found = new HashMap<>();
-		for (String value : values) {
-			String normalized = value == null ? "" : DocumentSignature.normalize(value);
-			if (normalized.length() >= MIN_SIGNATURE_TEXT) {
-				found.merge(normalized, Integer.valueOf(1), Integer::sum);
-			}
-		}
+		values.stream().filter(Objects::nonNull).forEach(value -> add(found, DocumentSignature.normalize(value), true));
 		return found;
+	}
+
+	private static void add(Map<String, Content> found, String value, boolean isWhole) {
+		if (value.length() >= MIN_SIGNATURE_TEXT) {
+			found.merge(value, isWhole ? new Content(1, 0) : new Content(0, 1), Content::and);
+		}
+	}
+
+	/** Adds what is known of a line or a position nothing was made of, since it is not complete. */
+	private static void unread(List<String> values, String list, Map<?, ?> row) {
+		if (FormReader.mandatoryOf(list).stream().anyMatch(name -> row.get(name) == null)) {
+			row.forEach((name, value) -> {
+				if (value instanceof String text && !COMMON_ATTRIBUTES.contains(name)) {
+					values.add(text);
+				}
+			});
+		}
 	}
 
 	private static void identifiers(List<String> values, AccountRef account) {
@@ -296,7 +422,12 @@ final class ScriptReview {
 	 * @param beginning
 	 *        The text of the document signatures are compared with.
 	 */
-	static List<String> signature(WrittenParser parser, boolean isPdf, String beginning) {
+	static List<Problem> signature(WrittenParser parser, boolean isPdf, String beginning) {
+		return signatureProblems(parser, isPdf, beginning).stream()
+			.map(message -> new Problem(message, I18NConstants.ROUND_SIGNATURE__MESSAGE.fill(ParserDrafter.inLine(message)))).toList();
+	}
+
+	private static List<String> signatureProblems(WrittenParser parser, boolean isPdf, String beginning) {
 		DocumentSignature signature;
 		try {
 			signature = DocumentSignature.parse(parser.signature());
@@ -308,7 +439,8 @@ final class ScriptReview {
 		}
 		List<String> problems = new ArrayList<>();
 		String text = DocumentSignature.normalize(beginning);
-		List<String> missing = signature.required().stream().flatMap(List::stream).filter(part -> !text.contains(part)).toList();
+		// An alternative is for other documents.
+		List<String> missing = signature.required().stream().filter(line -> line.stream().noneMatch(text::contains)).map(line -> String.join(" | ", line)).toList();
 		if (!missing.isEmpty()) {
 			problems.add("These texts of the signature are not printed at the beginning of the document: " + String.join(", ", missing) + ".");
 		}
@@ -335,8 +467,15 @@ final class ScriptReview {
 		return text.replaceAll("[^\\p{L}\\d]+", "").toLowerCase(Locale.ROOT);
 	}
 
-	/** Why the result is no reading of the document. */
-	static List<String> incomplete(WrittenParser parser, ParseResult result) {
+	/**
+	 * Why the result is no reading of the document. This is for a parser that returns a whole result ({@link WrittenParser#kind()}): of
+	 * a form, the application makes all that is asked for here.
+	 */
+	static List<Problem> incomplete(WrittenParser parser, ParseResult result) {
+		return incompleteProblems(parser, result).stream().map(message -> new Problem(message, I18NConstants.ROUND_INCOMPLETE__MESSAGE.fill(ParserDrafter.inLine(message)))).toList();
+	}
+
+	private static List<String> incompleteProblems(WrittenParser parser, ParseResult result) {
 		List<String> problems = new ArrayList<>();
 		if (result.transactions().isEmpty() && result.snapshots().isEmpty()) {
 			problems.add("The result has neither transactions nor snapshots: return what the document states.");
@@ -346,9 +485,7 @@ final class ScriptReview {
 		}
 		List<String> texts = Source.of(parser.script()).texts();
 		for (CheckResult check : result.checks()) {
-			if (!check.passed()) {
-				problems.add("Failed check '" + check.name() + "': " + check.message());
-			} else if (!texts.contains(check.name())) {
+			if (check.passed() && !texts.contains(check.name())) {
 				problems.add("The name of the check '" + check.name() + "' must be a fixed text. Values belong to its message.");
 			}
 		}

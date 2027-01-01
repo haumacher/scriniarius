@@ -194,6 +194,16 @@
 							<container/>
 						</access-parent>
 					</class>
+					<class name="scriniarius:ParserRound">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
+					<class name="scriniarius:ParserTrial">
+						<access-parent>
+							<container/>
+						</access-parent>
+					</class>
 					<!-- Nothing is granted to users: they learn from scriniariusParserProgress what becomes of a parser they have asked for. -->
 					<class name="scriniarius:Parser">
 						<revoke operation="Read"/>

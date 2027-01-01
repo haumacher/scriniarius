@@ -14,14 +14,24 @@ import test.com.top_logic.basic.BasicTestCase;
 import com.top_logic.basic.sql.PooledConnection;
 
 /**
- * The migration that creates the written parsers and the requests for them ({@code Written_parsers.migration.xml}): it makes
- * of the former model the one a new installation has, and a repetition changes nothing.
+ * The migrations that create the written parsers and the requests for them ({@code Written_parsers.migration.xml}) and the forms they fill in
+ * ({@code Forms_of_written_parsers.migration.xml}): they make of the former model the one a new installation has, and a repetition changes nothing.
  */
 public class TestParserMigration extends BasicTestCase {
 
-	private static final String TYPES = "Parser|ParserRequest|ParserRequestState|ParserReleaseState|Document";
+	private static final String TYPES = "Parser|ParserRequest|ParserRequestState|ParserReleaseState|ParserRound|ParserTrial|Document";
 
-	private static final String FORMER = """
+	/** What the forms have added. */
+	private static final String WITHOUT_FORMS = """
+		<delete-reference name="scriniarius:ParserRequest#kind"/>
+		<delete-reference name="scriniarius:ParserRequest#rounds"/>
+		<delete-reference name="scriniarius:ParserRequest#trials"/>
+		<delete-reference name="scriniarius:ParserTrial#document"/>
+		<delete-reference name="scriniarius:Parser#kind"/>
+		<delete-class name="scriniarius:ParserRound"/>
+		<delete-class name="scriniarius:ParserTrial"/>""";
+
+	private static final String FORMER = WITHOUT_FORMS + """
 		<delete-reference name="scriniarius:Document#parserRequest"/>
 		<delete-class name="scriniarius:ParserRequest"/>
 		<delete-class name="scriniarius:Parser"/>
@@ -39,7 +49,7 @@ public class TestParserMigration extends BasicTestCase {
 		inFormer(connection -> {
 			migrate(connection);
 			List<String> model = model(connection, TYPES);
-			assertEquals(5, model.size());
+			assertEquals(7, model.size());
 
 			TestKindsMigration.run(connection, processors(FORMER));
 			assertEquals(1, model(connection, TYPES).size());
@@ -51,8 +61,23 @@ public class TestParserMigration extends BasicTestCase {
 		});
 	}
 
+	/** A database with parsers whose scripts return a whole result. */
+	public void testFormerParsers() throws Exception {
+		inFormer(connection -> {
+			migrate(connection);
+			List<String> model = model(connection, TYPES);
+			TestKindsMigration.run(connection, processors(WITHOUT_FORMS));
+			assertEquals(5, model(connection, TYPES).size());
+			for (int time = 0; time < 2; time++) {
+				TestKindsMigration.run(connection, migration("Forms_of_written_parsers").getProcessors());
+				assertEquals("The upgrade of the model finds no difference.", String.join("\n", model), String.join("\n", model(connection, TYPES)));
+			}
+		});
+	}
+
 	private static void migrate(PooledConnection connection) {
 		TestKindsMigration.run(connection, migration("Written_parsers").getProcessors());
+		TestKindsMigration.run(connection, migration("Forms_of_written_parsers").getProcessors());
 	}
 
 	/** The tests on the services of the filing. */

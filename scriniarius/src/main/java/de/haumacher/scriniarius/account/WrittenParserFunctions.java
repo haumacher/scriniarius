@@ -21,6 +21,7 @@ import com.top_logic.model.search.expr.config.operations.UsesSecurity;
 import com.top_logic.model.util.TLModelUtil;
 import com.top_logic.util.error.TopLogicException;
 
+import de.haumacher.scriniarius.bank.parser.ParserDrafter.Trial;
 import de.haumacher.scriniarius.bank.parser.ParserScripts;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 
@@ -125,9 +126,12 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 	 * @param parser
 	 *        The parser. Without one, it is the one that waits for its release. Only administrators can name one.
 	 * @return Nothing for a document the current user may not see, without such a parser, and if the parser does not fit it
-	 *         any more. Otherwise a dictionary with <code>kind</code>, <code>bank</code>, the <code>account</code> as stated,
-	 *         the period <code>from</code> and <code>to</code>, the balances <code>opening</code> and <code>closing</code>, and
-	 *         the <code>lines</code> as transient objects of the type <code>scriniarius:StatementLine</code>.
+	 *         any more. Otherwise a dictionary with the <code>problems</code> that keep the parser from being released, a text, and
+	 *         with <code>kind</code>, <code>bank</code>, the <code>account</code> as stated, the period <code>from</code> and
+	 *         <code>to</code>, the balances <code>opening</code> and <code>closing</code>. The <code>form</code> it fills in is a
+	 *         transient <code>scriniarius:BankDocument</code>, with the <code>lines</code> of an account, the
+	 *         <code>settlements</code> and the <code>positions</code> of a portfolio also on their own. If the script fails, there
+	 *         are only the problems.
 	 */
 	@Label("What a parser reads")
 	@SideEffectFree
@@ -136,20 +140,32 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 			return null;
 		}
 		TLObject read = parser == null ? Parsers.draftOf(document) : parser;
-		ParseResult result = read == null || read.tTransient() ? null : ParserRequests.result(document, read);
-		if (result == null) {
+		Trial trial = read == null || read.tTransient() ? null : ParserRequests.result(document, read);
+		if (trial == null) {
 			return null;
 		}
-		Coverage coverage = Coverage.of(result);
 		Map<String, Object> values = new LinkedHashMap<>();
+		values.put("problems", BankProblems.text(BankProblems.stored(trial.reasons())));
+		String leftOut = (String) read.tValueByName(Parsers.LEFT_OUT);
+		values.put("leftOut", leftOut == null ? null : Parsers.text(BankProblems.fields(List.of(leftOut.split("\n")))));
+		ParseResult result = trial.result();
+		if (result == null) {
+			return values;
+		}
+		Coverage coverage = Coverage.of(result);
+		BankForm stated = BankForm.of(result);
+		TLObject form = BankForms.preview(stated);
 		values.put("kind", Parsers.text(result.kind().label()));
 		values.put("bank", result.bank());
 		values.put("account", BankImport.stated(result.account()));
 		values.put("from", Days.stored(coverage.from()));
-		values.put("to", Days.stored(coverage.to()));
+		values.put("to", Days.stored(stated.day()));
 		values.put("opening", amount(coverage.opening()));
 		values.put("closing", amount(coverage.closing()));
-		values.put("lines", lines(result));
+		values.put("form", form);
+		values.put(BankForms.LINES, parts(form, BankForms.LINES));
+		values.put(BankForms.SETTLEMENTS, parts(form, BankForms.SETTLEMENTS));
+		values.put(SecurityImport.POSITIONS, parts(form, SecurityImport.POSITIONS));
 		return values;
 	}
 
@@ -157,20 +173,36 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 		return balance == null ? null : Double.valueOf(Cents.toAmount(balance.cents()));
 	}
 
-	private static List<TLObject> lines(ParseResult result) {
-		List<TLObject> lines = new ArrayList<>();
-		if (!BankDescription.isAccount(result.kind())) {
-			return lines;
-		}
-		for (BankLine line : BankLine.of(result)) {
-			TLObject copy = TransientObjectFactory.INSTANCE.createObject((TLClass) TLModelUtil.findType("scriniarius:StatementLine"));
-			copy.tUpdateByName(Payments.DATE, Days.stored(line.day()));
-			copy.tUpdateByName(Payments.AMOUNT, Double.valueOf(Cents.toAmount(line.amount())));
-			copy.tUpdateByName("counterparty", line.posting().counterparty());
-			copy.tUpdateByName(BankRecords.PURPOSE, line.posting().purpose());
-			lines.add(copy);
-		}
-		return lines;
+	/** The parts of a form, none if a form of this type has no such parts. */
+	private static List<TLObject> parts(TLObject form, String reference) {
+		return form.tType().getPart(reference) == null ? List.of() : List.copyOf(Payments.objects(form.tValueByName(reference)));
+	}
+
+	/**
+	 * How a parser written for a document does with the other documents of the area it fits.
+	 *
+	 * @param document
+	 *        The document.
+	 * @return A sentence with their number, and how many of them are read completely. Nothing if there are no others.
+	 */
+	@Label("Other documents a written parser fits")
+	@SideEffectFree
+	public static String parserTrials(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		return BankFunctions.isHidden(document, usesSecurity) ? null : ParserRequests.trials(document);
+	}
+
+	/**
+	 * What came out when a written parser was tried.
+	 *
+	 * @param tried
+	 *        An attempt of the language model (<code>scriniarius:ParserRound</code>), or another document the parser fits
+	 *        (<code>scriniarius:ParserTrial</code>).
+	 * @return Why the parser cannot be used for that, or that it can, in the language of the user.
+	 */
+	@Label("Result of trying a parser")
+	@SideEffectFree
+	public static String parserReason(@Mandatory TLObject tried, @UsesSecurity boolean usesSecurity) {
+		return BankFunctions.isHidden(tried, usesSecurity) ? null : ParserRequests.reason(tried);
 	}
 
 	/**

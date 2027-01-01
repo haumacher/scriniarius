@@ -71,11 +71,62 @@ Beside the shipped scripts there are those the language model has written on req
 (`scriniarius:Parser`, `WrittenParser`). They are tried first, since somebody has decided for them; a script shipped by an
 update for the same documents is used once the written one is switched off. Where a check of the one fails and all of the other
 pass, the other is taken. They have the same limits, and a script never changes: a better
-one is a new parser. `ParserDrafter` has it written: it sends the text runs of the document, this file from "What a script
-is" to "Tests", and `EXAMPLES.md`, and corrects the answer with what running it reports, in at most 8 rounds. What a draft
-has to fulfill beyond its own checks is decided by `ScriptReview`: something to book, balances that add up, checks with
-fixed names, no fixed positions, no value of the document, and a signature that names the bank. So **a change of the guide
-or of the examples changes what the language model writes**; the examples are run by the tests.
+one is a new parser.
+
+**A written script fills in a form.** It says for each entry of the form where the value is printed: no transactions, postings,
+signs or hashes. All of that is made by `FormReader`, which turns the form into the same `ParseResult` a shipped script returns.
+There are three forms, for a settlement, a statement of an account and holdings; `FORMS.md` explains their entries. Which kind
+of document it is, and so which form, is not said by the script but stored beside it (`WrittenParser.kind()`). A parser without a
+kind is one of a former version and returns a whole result as this file describes it. It goes on working.
+
+**Each entry is an expression of its own** (`FormScript`), one line for each:
+
+```
+day: $doc.bankTextBeside("Zahltag")
+lines: $doc.bankRows(["Buchung", "Text", "Betrag"])
+lines.day: $row["Buchung"]
+lines.amount: $row["Betrag"]
+```
+
+- An entry is compiled and evaluated by itself, one of a list for each row by itself. One that fails leaves the others alone:
+  `FormReading` has a value or a reason for each. The same happens when a parser is written, tried and used.
+- An expression gives a text as it is printed. `FormScript` reads it as what the entry is: an amount with its sign or `S` and `H`, a
+  day, also with a month as a word, an IBAN, ISIN or WKN within a text. A minus beside a charge has no effect, its kind says `received`. The year of a line without one follows from the end of
+  the statement. A charge that is printed in another currency only is converted by the entry `exchangeRate`, and takes the cent the bank has
+  rounded otherwise; without a rate of this currency, it is an error. So is any other entry in EUR with another currency beside it, and an amount
+  or a balance of an account with more than two decimals: something else was read with it.
+- Something that is not printed leaves the entry empty; if the document has to state it, a check fails (`form: ` and the entry). Something
+  that is printed and is not what it should be fails the check `entry: ` and the entry. The document has a form nevertheless, so
+  a person sees what was read. The gross amount may have another currency: then it is the original
+  amount (`originalAmount`), `gross` is net + charges, and the check `original amount / exchange rate = gross amount` compares it within the
+  rounding of what is printed. If less than half of the mandatory entries were read, the parser does not fit the document.
+- Nothing is calculated, since a check would compare a value with itself then: `ScriptReview` refuses operators and functions such as `round` and
+  `sum`, a number that is written in the script, a `total` taken from the positions, and one expression for `gross` and `net` without an
+  entry `charges`.
+- Any other name is a value for the others, which refer to it by `$name`. A continued line is indented.
+
+`ParserDrafter` has it written:
+
+1. One short question asks what the document is, with the section "Kinds" of `FORMS.md`. If it is no document of a bank, or
+   one there is nothing to book from, it ends here.
+2. The second question sends the texts of the document and of at most two others that look similar and differ most from each other, and of
+   `FORMS.md` only what this form needs: its entries, the functions that find values, and one example.
+3. The draft has to read all documents it was shown. The language model is told all that is wrong at once, with a table of what each
+   entry gave in each document, in at most 8 rounds. An entry that finds nothing in any of the documents is an error here, too.
+4. If nothing is wrong but entries that cannot be read, and the model was told so once, they are left out of the script, provided that
+   it passes without them on all documents. Which entries a parser can do without is not a list: `ParserDrafter` gives them
+   values far from each other, and if a check finds something then, or other units or amounts would be booked, the entry is needed
+   and the draft fails. The number of the account and texts are not needed in this sense. The round and the parser (`Parser#leftOut`) say what was left out.
+5. A draft that passes is run on the other documents of the area its signature fits (`ParserDrafter.Archive`). One it does not read is shown to the
+   model, without the lines that are printed the same in a document before, and the rounds go on. At most 3 are added, those with another
+   problem first. After 2 rounds in a row that bring neither other nor fewer problems, the document is given up, and with it all that have one of its
+   problems; the next one is tried from the parser that had passed. The model may answer `OTHER: 4` if document 4 is something else; then the signature must not fit it. In the end, the draft counts that reads
+   most documents, so that one that has passed is never lost.
+
+A draft passes if the form is complete and its checks (`FormChecks`, the ones a person's entries have to pass, too) find
+nothing, and if `ScriptReview` finds no fixed position, no value of the document and a signature that names the bank. The same
+is checked when it is released, also for a draft of a former version. **A change of `FORMS.md` changes what the language model
+writes**; `TestExamples` runs its examples and compares the entries with those the application reads.
 
 ## What a result says about the document
 
@@ -313,7 +364,9 @@ document does, also where it needs no text for its own key.
   their colon.
 - **Every line with an amount** between `Kurswert` and the end amount is a posting, whatever its
   label: the label decides the category (the table `categories` of the script: taxes -> `tax`,
-  accrued interest -> `interest`, anything else, known or not, -> `fee`) and is the memo. Sums
+  accrued interest -> `interest`, anything else, known or not, -> `fee`) and is the memo. No check
+  notices a tax that is taken for a fee: a new name of a tax has to be added to all three scripts
+  that know them (this one, `ING:Ertragsabrechnung`, `ING:Vorabpauschale`). Sums
   (`Zwischensumme`) are no postings. The check `gross value + adjustments = end amount` decides
   whether all lines were understood; a proposal that fails it does not balance.
 - **Buy and sell** (`order type is known`): a sell has a negative amount and value on the security
@@ -598,6 +651,10 @@ All blocks are TL-Script functions with the prefix `bank`, implemented in
 PDF points from the top left corner of the page. A block that does not find what it is asked for fails; only the `bankFind...` blocks
 return nothing instead, for the optional parts of a layout.
 
+The text of a PDF is what a reader sees, for all scripts (`PageText`): a blank the next letter is printed over, or with no more room than between
+two letters, is none, whatever the file contains, and one that is to be seen stays. The mark of a footnote, smaller and raised beside a number that
+has its decimals or a day, is left out. Small raised digits behind any other number may be its decimals: they are a text of their own.
+
 | Function | Result |
 |---|---|
 | `bankPageCount(doc)` | Number of pages. |
@@ -651,6 +708,36 @@ return nothing instead, for the optional parts of a layout.
 | `bankRequire(value, description)` | The value; fails with `Not found: <description>` if it is nothing, an empty text or an empty list. |
 | `bankCheck(name, passed, message)` | A named check. |
 | `bankCheckNear(name, leftLabel, left, rightLabel, right, tolerance)` | A named check that two numbers are equal up to a tolerance; the message names both values. |
+
+### Blocks for what a reader sees
+
+The scripts that fill in a form use only these. They work on the document with all its pages, and on a page, a region or a text, too
+(`PrintedLines`, `PrintedTable`): words that stand close together are one text, a gap or a line of dots separates two. In a text
+file, the cells of a line are its texts; the charset and the separator are found by the content. They return texts as they are printed.
+
+A label is a text or a list of texts for the same thing, of which the first that is printed counts. Case does not matter. Where the label
+is the whole text, it comes before texts that only begin with it. **Nothing is guessed:** a label that is printed more than once with
+different values fails and names the places; `after:` and `before:` with a text that is printed between them say which one is meant, or
+`which` with `"first"` or `"last"`. An entry of a form compares what it reads: the same day with other words behind it is the same value.
+A text `before:` that is not printed has no effect; if one `after:` is not printed, there is nothing.
+
+Where a document repeats the same labels, once for each settlement or each security, `bankParts` divides it. All functions of the
+document work on a part. The script gives the parts to the entry `parts` (settlements) or `positions`, and each entry that uses `$part` is
+evaluated for each of them.
+
+| Function | Meaning |
+| --- | --- |
+| `bankLineAmount(document, label, after, before, which)` | The amount at the end of the line that begins with the label, with its sign and its currency: `EUR 4,00-` of `Costs (see page 2) … EUR 4,00-`. |
+| `bankTextBeside(document, label, after, before, which, lines)` | The text behind the label in the same text, or else the next one on the line. With `lines`, also what goes on below it, on so many lines at most, up to one with a label of its own. |
+| `bankTextBelow(document, label, after, before, which, lines)` | The text below a header, with `lines` as for `bankTextBeside`. |
+| `bankTextAfter(document, words, before, after, which)` | What follows some words, also within a text: the rest of the line and the next line, or up to the words `before`. |
+| `bankParts(document, begin, above, after, before)` | The parts of the document. Each begins with the text, or with one of a list, and ends before the next one; `above` lines before it belong to it, too. A part that begins with the same line as the one before, with a number in it, continues that one: a block that goes on on the next page. |
+| `bankHas(document, words)` | Whether the words are printed. |
+| `bankCharges(document, {label: kind}, after, before)` | The amounts at the end of all lines that begin with one of the labels, as the charges of a settlement. The kind is `fee`, `tax` or `income`, with `received` behind it if it is paid to the customer. What is not printed or 0 is left out. An amount in another currency stays as printed, see `exchangeRate`. |
+| `bankRows(document, headers, after, before)` | The rows of a table over all pages, each with the texts by the headers, several lines separated by a line break. All headers on the line make columns, also those not asked for. The order of the headers is of no importance: a row begins where the first column has a value, or the first one with days if that says more. One text of the PDF that reaches over two columns is divided where the second one begins, if a complete value stands before it or most rows have it so; a long text that runs below an empty neighbour stays whole. Lines with a balance, a carry-over or a total are no rows, further lines of a row belong to it, also on the next page. A page without the headers keeps the columns. The headers of another table end it. So does the last balance below rows with days, whatever follows: a table that explains the interest may look like rows. It is none if headers follow, if the same balance was printed between rows before, or if it is a carry-over: the first line of its page, or one with rows on the next page and none below it on its own. Headers may take several lines, the last of them with days. |
+| `bankDebitOrCredit(debit, credit)` | The amount of a line with a column for each, negative for a debit. |
+| `bankLine(text, number)`, `bankLinesFrom(text, number)` | One line of a text or a part, or all from this one, in one line. The first is 1, the last -1. Nothing if there are fewer. |
+| `bankNumberIn(text, number)` | The amount in a text, to compute with it. If there are several, `number` says which: 1 is the first, -1 the last. |
 
 ### Row keys
 

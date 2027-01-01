@@ -5,7 +5,9 @@ package de.haumacher.scriniarius.account;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
@@ -23,8 +25,11 @@ import com.top_logic.tool.boundsec.simple.SimpleBoundCommandGroup;
 
 import de.haumacher.scriniarius.bank.parser.DraftException;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter;
+import de.haumacher.scriniarius.bank.parser.ParserDrafter.Draft;
+import de.haumacher.scriniarius.bank.parser.ParserDrafter.Sample;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter.Trial;
 import de.haumacher.scriniarius.bank.parser.WrittenParser;
+import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 import de.haumacher.scriniarius.filing.FilingFunctions;
 
@@ -49,7 +54,11 @@ public final class ParserRequests {
 
 	private static final String STATE = "state";
 
+	private static final String KIND = "kind";
+
 	private static final String ROUND = "round";
+
+	private static final String SHOWN = "shown";
 
 	private static final String REMARK = "remark";
 
@@ -64,6 +73,10 @@ public final class ParserRequests {
 	private static final String FAILED = "failed";
 
 	private static final String PARSER_STATE = "parserState";
+
+	private static final String ROUNDS = "rounds";
+
+	static final String TRIALS = "trials";
 
 	/**
 	 * What is to be done for a request.
@@ -80,6 +93,21 @@ public final class ParserRequests {
 	 *        What the author gets.
 	 */
 	public record Work(TLObject document, BinaryData file, Object version, Person account, ParserDrafter.Order order) {
+
+		/** The same with the documents of the area that look like this one. This opens some files. */
+		public Work withSimilar() {
+			return new Work(document, file, version, account,
+				new ParserDrafter.Order(order.names(), order.usedTypes(), order.former(), order.remark(), ParserSamples.similar(document, file)));
+		}
+	}
+
+	/**
+	 * What a parser does with a document it was not written for.
+	 *
+	 * @param problem
+	 *        Why it cannot be booked, in the form {@link BankProblems#stored(List)} gives. <code>null</code> if it can.
+	 */
+	public record Tried(TLObject document, String problem) {
 		// Pure data.
 	}
 
@@ -211,6 +239,33 @@ public final class ParserRequests {
 	public static void restart(TLObject request) {
 		request.tUpdateByName(STATE, state(WAITING));
 		request.tUpdateByName(ROUND, null);
+		request.tUpdateByName(SHOWN, null);
+		request.tUpdateByName(KIND, null);
+		clear(request);
+	}
+
+	/** Removes what was tried: all of it quotes documents. */
+	private static void clear(TLObject request) {
+		for (String reference : List.of(ROUNDS, TRIALS)) {
+			List<TLObject> parts = List.copyOf(Payments.objects(request.tValueByName(reference)));
+			request.tUpdateByName(reference, List.of());
+			parts.forEach(TLObject::tDelete);
+		}
+	}
+
+	/**
+	 * The document has gone to another area: what was tried with others of the former one stays behind, and so does what was tried with
+	 * it for them. A parser that is being written is begun anew.
+	 */
+	public static void leaveArea(TLObject document) {
+		TLObject request = of(document);
+		if (request != null) {
+			clear(request);
+		}
+		TLReference tried = (TLReference) TLModelUtil.findPart("scriniarius:ParserTrial#document");
+		for (TLObject trial : List.copyOf(document.tReferers(tried))) {
+			trial.tDelete();
+		}
 	}
 
 	/**
@@ -234,11 +289,11 @@ public final class ParserRequests {
 		}
 		TLObject former = Parsers.draftOf(document) == null ? active : Parsers.draftOf(document);
 		return new Work(document, file == null ? null : loaded(file), version(document), account, new ParserDrafter.Order(Parsers.names(document),
-			Parsers.usedTypes(), former == null ? null : Parsers.toParser(former), (String) request.tValueByName(REMARK)));
+			Parsers.usedTypes(), former == null ? null : Parsers.toParser(former), (String) request.tValueByName(REMARK), List.of()));
 	}
 
 	/** @return <code>null</code> if the storage does not have the file. */
-	private static BinaryData loaded(BinaryData file) {
+	static BinaryData loaded(BinaryData file) {
 		try (InputStream in = file.getStream()) {
 			return BinaryDataFactory.createBinaryData(in.readAllBytes(), file.getContentType(), file.getName());
 		} catch (IOException ex) {
@@ -247,7 +302,7 @@ public final class ParserRequests {
 	}
 
 	private static Object version(TLObject document) {
-		return Arrays.asList(document.tValueByName("fingerprint"), document.tValueByName("fileChanged"));
+		return Arrays.asList(document.tValueByName("fingerprint"), document.tValueByName("fileChanged"), document.tValueByName("area"));
 	}
 
 	/** Whether the result is still wanted. */
@@ -255,7 +310,7 @@ public final class ParserRequests {
 		return request.tValid() && isWriting(request) && work.document().tValid() && request.tContainer() == work.document();
 	}
 
-	/** Whether the document has still the file the work is about. */
+	/** Whether the document has still the file the work is about, and is still in the same area. */
 	public static boolean isUnchanged(Work work) {
 		return work.version().equals(version(work.document()));
 	}
@@ -265,33 +320,112 @@ public final class ParserRequests {
 		request.tUpdateByName(ROUND, Integer.valueOf(round));
 	}
 
+	/** Stores how many documents the language model is shown. */
+	public static void shown(TLObject request, int documents) {
+		request.tUpdateByName(SHOWN, Integer.valueOf(documents));
+	}
+
+	/** Stores what the document was taken for. */
+	public static void kind(TLObject request, DocumentKind kind) {
+		request.tUpdateByName(KIND, BankForms.constant(kind));
+	}
+
+	/** Stores what came out of a round, see {@link ParserDrafter.Progress#tried(int, WrittenParser, Collection, List)}. */
+	public static void tried(TLObject request, int round, WrittenParser parser, Collection<String> leftOut, List<ResKey> reasons) {
+		TLObject stored = BankRecords.create("ParserRound", request);
+		stored.tUpdateByName("number", Integer.valueOf(round));
+		stored.tUpdateByName(PROBLEM, BankProblems.stored(leftOut.isEmpty() ? reasons : passed(leftOut, List.of())));
+		if (parser != null) {
+			stored.tUpdateByName(Parsers.SIGNATURE, parser.signature());
+			stored.tUpdateByName(Parsers.SCRIPT, parser.script());
+		}
+		BankRecords.append(request, ROUNDS, stored);
+	}
+
+	/** That a parser passes, and what has to be known about it. */
+	private static List<ResKey> passed(Collection<String> leftOut, List<String> excluded) {
+		List<ResKey> result = new ArrayList<>(List.of(I18NConstants.PARSER_PASSED));
+		if (!leftOut.isEmpty()) {
+			result.add(I18NConstants.PARSER_LEFT_OUT__FIELDS.fill(BankProblems.fields(leftOut)));
+		}
+		if (!excluded.isEmpty()) {
+			result.add(I18NConstants.PARSER_EXCLUDED__TITLES.fill(String.join(", ", excluded)));
+		}
+		return result;
+	}
+
+	/** Why something the parser reads cannot be booked. */
+	public static List<ParserDrafter.Problem> problems(ParseResult result) {
+		return FormChecks.ofParser(result);
+	}
+
+	/**
+	 * Runs the parser on the other documents of the area it fits. What comes out is for the person who releases it and changes nothing
+	 * about the parser.
+	 *
+	 * @param check
+	 *        Called before each document, to end this with an exception.
+	 */
+	public static List<Tried> tryOthers(Draft draft, Work work, Runnable check) {
+		return ParserSamples.tryOthers(draft.parser(), work.document(), draft.shown(), check);
+	}
+
+	/**
+	 * The other documents of the area, for the author of the parser.
+	 *
+	 * @param check
+	 *        Called before each document, to end this with an exception.
+	 */
+	public static ParserDrafter.Archive archive(Work work, Runnable check) {
+		return (parser, known) -> ParserSamples.tries(parser, work.document(), known, check);
+	}
+
 	/** The type of a document of another parser that the one written for the document fits, too, <code>null</code> if there is none. */
 	public static String fitsOther(WrittenParser parser, Work work) {
 		return Parsers.fitsOther(parser, work.document());
 	}
 
-	/** Stores the parser as a draft. */
-	public static void store(TLObject request, Work work, WrittenParser parser) {
-		Trial trial = ParserDrafter.run(parser, work.file(), work.order().names());
-		Parsers.store(work.document(), parser, trial.result(), (Person) request.tValueByName(REQUESTED_BY), (Date) request.tValueByName(REQUESTED_AT));
+	/** Stores the parser as a draft, with what it does with other documents. */
+	public static void store(TLObject request, Work work, Draft draft, List<Tried> others) {
+		Trial trial = ParserDrafter.run(draft.parser(), work.file(), work.order().names(), FormChecks::ofParser);
+		Parsers.store(work.document(), draft, trial.result(), (Person) request.tValueByName(REQUESTED_BY), (Date) request.tValueByName(REQUESTED_AT));
+		request.tUpdateByName(TRIALS, others.stream().filter(tried -> isIn(tried.document(), (TLObject) work.document().tValueByName("area"))).map(tried -> {
+			TLObject stored = BankRecords.create("ParserTrial", request);
+			stored.tUpdateByName(BankRecords.DOCUMENT, tried.document());
+			stored.tUpdateByName(PROBLEM, tried.problem());
+			return stored;
+		}).toList());
+		if (!draft.excluded().isEmpty()) {
+			// What the parser was told not to fit is found at the attempt it is from, which is the last one.
+			List<TLObject> rounds = Payments.objects(request.tValueByName(ROUNDS));
+			rounds.get(rounds.size() - 1).tUpdateByName(PROBLEM, BankProblems.stored(passed(draft.leftOut(), draft.excluded().stream().map(Sample::title).toList())));
+		}
 		request.tUpdateByName(STATE, state(WRITTEN));
+	}
+
+	/** Whether the document is still there and was not moved meanwhile. */
+	private static boolean isIn(TLObject document, TLObject area) {
+		return document.tValid() && document.tValueByName("area") == area;
 	}
 
 	/**
 	 * Stores why there is no parser.
 	 *
-	 * @param reason
+	 * @param failure
 	 *        <code>null</code> for an error of the application.
 	 */
-	public static void fail(TLObject request, DraftException.Reason reason) {
+	public static void fail(TLObject request, DraftException failure) {
 		request.tUpdateByName(STATE, state(FAILED));
-		request.tUpdateByName(PROBLEM, BankProblems.stored(List.of(switch (reason) {
+		request.tUpdateByName(PROBLEM, BankProblems.stored(List.of(switch (failure == null ? null : failure.getReason()) {
 			case null -> I18NConstants.NO_PARSER_ERROR;
 			case UNREADABLE -> I18NConstants.NO_PARSER_UNREADABLE;
 			case NO_TEXT -> I18NConstants.REFUSED_SCAN;
 			case TOO_LONG -> I18NConstants.NO_PARSER_TOO_LONG;
 			case NO_MODEL -> I18NConstants.NO_PARSER_MODEL;
 			case NO_ANSWER -> I18NConstants.NO_PARSER_NO_ANSWER;
+			case NO_KIND -> I18NConstants.NO_PARSER_NO_KIND;
+			case OTHER_KIND -> I18NConstants.NO_PARSER_OTHER_KIND;
+			case NOTHING_TO_BOOK -> I18NConstants.NO_PARSER_NOTHING_TO_BOOK__KIND.fill(failure.getKind().label());
 			case NOT_PASSED -> I18NConstants.NO_PARSER_NOT_PASSED;
 		})));
 	}
@@ -309,24 +443,49 @@ public final class ParserRequests {
 		}
 		if (isIn(request, WRITING)) {
 			Object round = request.tValueByName(ROUND);
-			return Parsers.text(I18NConstants.PARSER_WRITING__ROUND_ROUNDS.fill(round == null ? Integer.valueOf(1) : round,
-				Integer.valueOf(ParserDrafter.MAX_ROUNDS)));
+			if (round == null) {
+				return Parsers.text(I18NConstants.PARSER_SORTING);
+			}
+			return withShown(request, I18NConstants.PARSER_WRITING__ROUND_ROUNDS.fill(round, Integer.valueOf(ParserDrafter.MAX_ROUNDS)));
 		}
 		if (isIn(request, FAILED)) {
-			return BankProblems.text((String) request.tValueByName(PROBLEM));
+			return BankProblems.text((String) request.tValueByName(PROBLEM)) + ofShown(request);
 		}
-		return Parsers.text(Parsers.draftOf(document) != null ? I18NConstants.PARSER_WRITTEN
+		return withShown(request, Parsers.draftOf(document) != null ? I18NConstants.PARSER_WRITTEN
 			: Parsers.activeOf(document) != null ? I18NConstants.PARSER_RELEASED : I18NConstants.PARSER_DISCARDED);
 	}
 
-	/** What the parser reads in the document, <code>null</code> if it does not fit it any more. */
-	static ParseResult result(TLObject document, TLObject parser) {
+	private static String withShown(TLObject request, ResKey text) {
+		return Parsers.text(text) + ofShown(request);
+	}
+
+	/** With how many documents the language model works, if there are several: each makes an attempt more expensive. */
+	private static String ofShown(TLObject request) {
+		return request.tValueByName(SHOWN) instanceof Number count && count.intValue() > 1 ? " " + Parsers.text(I18NConstants.PARSER_SHOWN__COUNT.fill(count)) : "";
+	}
+
+	/** How many other documents the parser fits, <code>null</code> if none was tried. */
+	static String trials(TLObject document) {
+		TLObject request = of(document);
+		List<TLObject> trials = request == null ? List.of() : Payments.objects(request.tValueByName(TRIALS));
+		return trials.isEmpty() ? null : Parsers.text(I18NConstants.PARSER_TRIALS__COUNT_COMPLETE.fill(Integer.valueOf(trials.size()),
+			Long.valueOf(trials.stream().filter(trial -> trial.tValueByName(PROBLEM) == null).count())));
+	}
+
+	/** Why the parser of a round or of a trial cannot be used, or that it can. */
+	static String reason(TLObject tried) {
+		String problem = (String) tried.tValueByName(PROBLEM);
+		return problem == null ? Parsers.text(I18NConstants.PARSER_PASSED) : BankProblems.text(problem);
+	}
+
+	/** What the parser reads in the document and what speaks against it, <code>null</code> if the file cannot be opened. */
+	static Trial result(TLObject document, TLObject parser) {
 		BinaryData file = BankImport.file(document);
 		if (file == null) {
 			return null;
 		}
 		try {
-			return ParserDrafter.run(Parsers.toParser(parser), file, List.of()).result();
+			return ParserDrafter.run(Parsers.toParser(parser), file, Parsers.names(document), FormChecks::ofParser);
 		} catch (DraftException ex) {
 			return null;
 		}

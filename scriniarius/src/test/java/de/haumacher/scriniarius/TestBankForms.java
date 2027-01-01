@@ -262,7 +262,7 @@ public class TestBankForms extends BasicTestCase {
 		ParseResult result = new ParseResult("TEST:Dividend", "sha256:test", DocumentKind.DIVIDEND, "Test Bank", new AccountRef.Depot(PortfolioSamples.NUMBER), null, day, null, Map.of(),
 			List.of(new ProposedTransaction(day, "Dividend", "Distribution", List.of(money))), List.of(), List.of());
 		TLObject document = unreadable(result);
-		assertEquals("failed: What the document has to say for being booked is missing: The gross amount.", state(document));
+		assertEquals("failed: What the document has to say for being booked is missing: Gross amount.", state(document));
 		assertEquals(0, count("Payment"));
 	}
 

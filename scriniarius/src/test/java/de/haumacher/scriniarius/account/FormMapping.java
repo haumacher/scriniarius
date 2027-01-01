@@ -34,6 +34,22 @@ public final class FormMapping {
 		// Static utility.
 	}
 
+	/** The settlements of the form: what each is, its security, the units and the net amount. */
+	public static List<String> settlements(ParseResult read) {
+		return BankForm.of(read).settlements().stream()
+			.map(settlement -> settlement.kind() + " " + settlement.units().security().isin() + " " + settlement.units().quantity() + " " + settlement.net()).toList();
+	}
+
+	/** The form as the page of a parser shows it, whatever is missing in it. */
+	public static String shown(ParseResult read) {
+		return BankForms.read(BankForms.preview(BankForm.of(read))).toString();
+	}
+
+	/** Makes the form of a result and a result of the form again. */
+	public static ParseResult again(ParseResult read) {
+		return BankForm.of(read).result();
+	}
+
 	/** The form of the document as the application reads it, for a comparison. */
 	public static String form(TLObject document) {
 		TLObject part = BankRecords.part(document);

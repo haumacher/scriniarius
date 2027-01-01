@@ -294,14 +294,16 @@ final class MusterBankDocuments implements Phase {
 
 		String bank = "Sparbank Nordlicht";
 		_household._parser = ArtificialBank.answer(bank.replace(" ", "") + ":Kontoauszug", ArtificialBank.SIGNATURE.replace("Nordlicht Testbank", bank),
-			ArtificialBank.SCRIPT.replace("Nordlicht Testbank", bank).replace("{\"holder\": $page.bankValue([\"Inhaber\"])}", "{\"rowCount\": $rows.size()}"));
+			ArtificialBank.SCRIPT.replace("Nordlicht Testbank", bank));
 		// The service of the texts does not run.
 		FilingFixture.change(FilingFixture.root(), "d -> $d.set(`scriniarius:Document#fileText`, 'Text')", document);
 		_household.change("d -> scriniariusWriteParser($d)", document);
 		FilingFixture.startParsers();
 		try {
 			await(() -> !Boolean.TRUE.equals(progress(document).get("running")));
-			TestCase.assertEquals(String.valueOf(progress(document)), "1200 1210.05 2",
+			Object reasons = FilingFixture.eval(FilingFixture.root(),
+				"d -> $d.get(`scriniarius:Document#parserRequest`).get(`scriniarius:ParserRequest#rounds`).map(r -> $r.get(`scriniarius:ParserRound#reason`)).toList()", document);
+			TestCase.assertEquals(progress(document) + ", rounds: " + reasons, "1200 1210.05 2",
 				_household.eval("d -> { r = scriniariusParserResult($d); [$r['opening'], $r['closing'], $r['lines'].size()].map(x -> toString($x)).join(' '); }", document));
 			FilingFixture.change(FilingFixture.root(), """
 				d -> scriniariusParserProgress($d)["parser"].set(`scriniarius:Parser#state`, `scriniarius:ParserReleaseState#active`)""", document);

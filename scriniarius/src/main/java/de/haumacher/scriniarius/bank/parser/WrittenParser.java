@@ -8,6 +8,7 @@ import java.util.regex.Pattern;
 
 import de.haumacher.scriniarius.bank.parser.PageText.TextRun;
 import de.haumacher.scriniarius.bank.parser.result.CheckResult;
+import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 
 /**
@@ -15,12 +16,15 @@ import de.haumacher.scriniarius.bank.parser.result.ParseResult;
  *
  * @param documentType
  *        The document type, e.g. <code>Testbank:Kontoauszug</code>.
+ * @param kind
+ *        What the documents are: the script fills in the form of this kind ({@link de.haumacher.scriniarius.bank.parser.result.FormReader}). <code>null</code> for one that was written
+ *        before there were forms, and that returns a whole result as a shipped one does.
  * @param signature
  *        The text of its {@link DocumentSignature}.
  * @param script
  *        The text of its script.
  */
-public record WrittenParser(String documentType, String signature, String script) {
+public record WrittenParser(String documentType, DocumentKind kind, String signature, String script) implements DocumentParser.ScriptSource {
 
 	/** The check the shipped parsers have themselves: only amounts in EUR are booked. */
 	private static final String CURRENCY = "amounts in EUR";
@@ -30,13 +34,33 @@ public record WrittenParser(String documentType, String signature, String script
 	private static final Pattern FOREIGN = Pattern.compile(
 		"[$£¥]|\\b(?:USD|CHF|GBP|JPY|SEK|NOK|DKK|PLN|CZK|HUF|RON|BGN|TRY|CAD|AUD|NZD|CNY|HKD|SGD|ZAR|INR|BRL|MXN|ISK|ILS|THB)\\b");
 
+	@Override
+	public String script(String type) {
+		return documentType.equals(type) ? script : null;
+	}
+
+	@Override
+	public DocumentKind form(String type) {
+		return kind;
+	}
+
 	/** The identifier of the version of the script, see {@link ParseResult#parserVersion()}. */
 	public String version() {
 		return DocumentParser.version(script);
 	}
 
-	/** The result with what an author who has seen only one document may not have thought of. */
-	static ParseResult checked(DocumentText document, ParseResult result) {
+	/**
+	 * The result with what an author who has seen only one document may not have thought of.
+	 *
+	 * @param form
+	 *        See {@link #kind()}. A parser without one cannot say why a document names a security none of whose units is moved.
+	 */
+	static ParseResult checked(DocumentText document, DocumentKind form, ParseResult result) {
+		boolean isChecked = form != null || result.kind() != DocumentKind.HOLDING_CHANGE;
+		return currency(document, isChecked ? result.withChecks(DocumentChecks.leftBehind(document, result)) : result);
+	}
+
+	private static ParseResult currency(DocumentText document, ParseResult result) {
 		String text = text(document);
 		if (result.check(CURRENCY) != null || EURO.matcher(text).find() || !FOREIGN.matcher(text).find()) {
 			return result;
@@ -47,8 +71,7 @@ public record WrittenParser(String documentType, String signature, String script
 	/** All texts of the document, each run of a PDF in a line of its own. */
 	static String text(DocumentText document) {
 		if (!document.isPdf()) {
-			String utf8 = document.findText("UTF-8");
-			return utf8 == null ? document.text("ISO-8859-15") : utf8;
+			return document.text();
 		}
 		StringBuilder result = new StringBuilder();
 		for (PageText page : document.pages()) {

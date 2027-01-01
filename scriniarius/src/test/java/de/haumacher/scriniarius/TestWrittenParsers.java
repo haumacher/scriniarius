@@ -12,9 +12,12 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Collectors;
 
 import junit.framework.Test;
 
@@ -24,18 +27,28 @@ import com.top_logic.ai.core.execution.AgentExecutionStore;
 import com.top_logic.ai.core.provider.ProviderException;
 import com.top_logic.ai.core.provider.ScriptedModel.Reply;
 import com.top_logic.ai.core.provider.ScriptedProvider;
+import com.top_logic.basic.ExceptionUtil;
 import com.top_logic.basic.IdentifierUtil;
 import com.top_logic.basic.exception.I18NFailure;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
+import com.top_logic.basic.logging.Level;
+import com.top_logic.basic.tools.CollectingLogListener;
 import com.top_logic.basic.util.ResourcesModule;
 import com.top_logic.knowledge.service.HistoryUtils;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.model.TLObject;
+import com.top_logic.util.Resources;
 
+import de.haumacher.scriniarius.account.FormMapping;
+import de.haumacher.scriniarius.account.ParserRequests;
 import de.haumacher.scriniarius.bank.parser.ArtificialBank;
+import de.haumacher.scriniarius.bank.parser.ArtificialCamt;
 import de.haumacher.scriniarius.bank.parser.ArtificialPdf;
+import de.haumacher.scriniarius.bank.parser.OtherBanks;
+import de.haumacher.scriniarius.bank.parser.ParserDrafter;
 import de.haumacher.scriniarius.bank.parser.ParserScripts;
+import de.haumacher.scriniarius.bank.parser.WrittenParser;
 import de.haumacher.scriniarius.filing.ParserService;
 import de.haumacher.scriniarius.filing.ReadingService;
 
@@ -55,6 +68,12 @@ public class TestWrittenParsers extends BasicTestCase {
 	private TLObject _area;
 
 	private TLObject _other;
+
+	/** The questions what the documents are, and the answer: what each document is taken for, by a word in it. A statement without one. */
+	private final List<String> _sorted = Collections.synchronizedList(new ArrayList<>());
+
+	private static final Map<String, String> KINDS = Map.of("Umsatzliste", "AccountExport", "Sammelmitteilung", "Distribution", "Ertragsabrechnung", "Distribution", "Kaufabrechnung", "Purchase",
+		"Bestandsübersicht", "DepotStatement", "Einladung", "None", "Kosteninformation", "CostReport");
 
 	/** What the language model was asked for a parser, and what it answers, the last answer again and again. */
 	private final List<String> _asked = Collections.synchronizedList(new ArrayList<>());
@@ -83,6 +102,10 @@ public class TestWrittenParsers extends BasicTestCase {
 			if (_silent) {
 				throw new ProviderException(ProviderException.Kind.INVALID_REQUEST, 400, "Refused: " + messages);
 			}
+			if (messages.contains("What is document 1?") || messages.contains("What is each of the documents?")) {
+				_sorted.add(messages);
+				return Reply.text(kindsOf(messages));
+			}
 			if (!messages.contains("Write the signature and the script for the new document.")) {
 				return Reply.text(messages.contains("Answer with OK.") ? "OK" : request.tools().isEmpty()
 					? "{\"title\": \"Read by the model\", \"kind\": \"Statement\", \"numbers\": [], \"text\": \"Some text\"}" : "{\"tags\": [], \"persons\": []}");
@@ -98,6 +121,16 @@ public class TestWrittenParsers extends BasicTestCase {
 			}
 			return Reply.text(_answers.get(Math.min(_asked.size(), _answers.size()) - 1));
 		});
+	}
+
+	private static String kindsOf(String messages) {
+		String[] documents = messages.split("# Document ");
+		List<String> result = new ArrayList<>();
+		for (int n = 1; n < documents.length; n++) {
+			String text = documents[n];
+			result.add(n + ": " + KINDS.entrySet().stream().filter(kind -> text.contains(kind.getKey())).map(Map.Entry::getValue).findFirst().orElse("AccountStatement"));
+		}
+		return String.join("\n", result);
 	}
 
 	@Override
@@ -204,6 +237,459 @@ public class TestWrittenParsers extends BasicTestCase {
 		return count("Parser");
 	}
 
+	private static String stripped(Object value) {
+		return String.valueOf(value).replaceAll("\\.0+(?=[,\\] ]|$)", "");
+	}
+
+	private TLObject giro(String iban) {
+		return (TLObject) change(_anna, """
+			area -> iban -> scriniariusAddAccount(new(`scriniarius:Dossier`)..set(`scriniarius:Dossier#area`, $area)..set(`scriniarius:Dossier#name`, "Giro"), "EUR", true, [], $iban)""", _area, iban);
+	}
+
+	private TLObject portfolio() {
+		return (TLObject) change(_anna, """
+			area -> number -> {
+			  dossier = new(`scriniarius:Dossier`)..set(`scriniarius:Dossier#area`, $area)..set(`scriniarius:Dossier#name`, "Portfolio");
+			  scriniariusSetPortfolio($dossier, $number);
+			  $dossier;
+			}""", _area, ArtificialBank.PORTFOLIO);
+	}
+
+	/** The payments: the day and what is posted where, with the units. */
+	private static String payments() {
+		return ((List<?>) eval(root(), """
+			all(`scriniarius:Payment`).map(p -> dateFormat("yyyy-MM-dd").format($p.get(`scriniarius:Payment#date`)) + ": " + $p.get(`scriniarius:Payment#postings`)
+			  .map(x -> $x.get(`scriniarius:Posting#account`).container().get(`scriniarius:Dossier#name`) + " " + numberFormat("0.00").format($x.get(`scriniarius:Posting#amount`))
+			    + if($x.get(`scriniarius:Posting#quantity`) == null, "", " (" + numberFormat("0.##").format($x.get(`scriniarius:Posting#quantity`)) + ")")).sort().join(", ")).toList()"""))
+			.stream().map(row -> String.valueOf(row).replaceAll("(\\d),(\\d)", "$1.$2")).sorted().collect(Collectors.joining("\n"));
+	}
+
+	/** What each round has told the person, as they see it at the document. */
+	private static List<?> rounds(Person person, TLObject document) {
+		HistoryUtils.updateSessionRevision();
+		return (List<?>) english(person, """
+			d -> { r = $d.get(`scriniarius:Document#parserRequest`); if($r == null, [], $r.get(`scriniarius:ParserRequest#rounds`)
+			  .map(x -> $x.get(`scriniarius:ParserRound#number`) + ": " + $x.get(`scriniarius:ParserRound#reason`)).toList()); }""", document);
+	}
+
+	/** The other documents the draft was tried with. */
+	private static String trials(Person person, TLObject document) {
+		HistoryUtils.updateSessionRevision();
+		return stripped(english(person, """
+			d -> $d.get(`scriniarius:Document#parserRequest`).get(`scriniarius:ParserRequest#trials`)
+			  .map(x -> $x.get(`scriniarius:ParserTrial#document`).get(`scriniarius:Document#file`).label() + ": " + $x.get(`scriniarius:ParserTrial#reason`)).toList()""", document));
+	}
+
+	/** All from one correspondent. */
+	private static void from(TLObject area, String name, TLObject... documents) {
+		change(root(), """
+			area -> name -> documents -> {
+			  sender = new(`scriniarius:Correspondent`)..set(`scriniarius:Correspondent#area`, $area)..set(`scriniarius:Correspondent#name`, $name);
+			  $documents.map(d -> $d.set(`scriniarius:Document#correspondent`, $sender)).size();
+			}""", area, name, List.of(documents));
+	}
+
+	private static final String[] TAXED = { "Bruttobetrag|20,00 EUR", "Kapitalertragsteuer|5,00 EUR", "Solidaritätszuschlag|0,27 EUR", "Auszahlungsbetrag|14,73 EUR" };
+
+	private static final String[] CHURCH_TAXED = { "Bruttobetrag|20,00 EUR", "Kapitalertragsteuer|4,89 EUR", "Solidaritätszuschlag|0,26 EUR", "Kirchensteuer|0,44 EUR",
+		"Auszahlungsbetrag|14,41 EUR" };
+
+	private static String incomeAnswer(String script) {
+		return ArtificialBank.answer("Nordlicht:Ausschuettung", ArtificialBank.INCOME_SIGNATURE, script);
+	}
+
+	private static final String GROSS = "What the document has to say for being booked is missing: Gross amount.";
+
+	/** A purchase with charges and what the fund pays out are booked on both sides, with a parser that only says what is printed. */
+	public void testSettlements() throws Exception {
+		giro(ArtificialBank.IBAN);
+		portfolio();
+		TLObject purchase = read(_anna, _area, ArtificialBank.purchase("01", "30", "10,00", "Kurswert|300,00 EUR", "Provision|4,90 EUR", "Handelsentgelt|1,10 EUR", "Zu Ihren Lasten|306,00 EUR"));
+		TLObject further = read(_anna, _area, ArtificialBank.purchase("02", "10", "12,50", "Kurswert|125,00 EUR", "Provision|4,90 EUR", "Zu Ihren Lasten|129,90 EUR"));
+		TLObject parser = written(purchase, ArtificialBank.answer("Nordlicht:Kauf", ArtificialBank.PURCHASE_SIGNATURE, ArtificialBank.PURCHASE_SCRIPT));
+		assertNotNull(text(root(), purchase) + rounds(root(), purchase), parser);
+		assertEquals(1, _sorted.size());
+		assertEquals("[XX000TEST010, Artificial Fund, 30, 10, 300, -306]", stripped(english(_anna, """
+			d -> { s = scriniariusParserResult($d)["settlements"].singleElement(); [$s.get(`scriniarius:Settlement#isin`), $s.get(`scriniarius:Settlement#name`),
+			  $s.get(`scriniarius:Settlement#quantity`), $s.get(`scriniarius:Settlement#price`), $s.get(`scriniarius:Settlement#gross`), $s.get(`scriniarius:Settlement#net`)]; }""", purchase)));
+		assertEquals("Nothing is stored for the page.", 0, count("Settlement"));
+		set(root(), parser, "active");
+		await("Both are booked.", () -> "booked".equals(state(purchase)) && "booked".equals(state(further)));
+
+		_asked.clear();
+		TLObject march = read(_anna, _area, ArtificialBank.income("03", "0,50", TAXED));
+		TLObject june = read(_anna, _area, ArtificialBank.income("06", "0,50", CHURCH_TAXED));
+		TLObject income = written(march, incomeAnswer(ArtificialBank.INCOME_SCRIPT));
+		assertNotNull(text(root(), march) + rounds(root(), march), income);
+		set(root(), income, "active");
+		await("Both are booked.", () -> "booked".equals(state(march)) && "booked".equals(state(june)));
+		awaitRead();
+		HistoryUtils.updateSessionRevision();
+		String security = """
+			2031-01-07: Artificial Fund 300.00 (30), Gebühren 1.10, Gebühren 4.90
+			2031-02-07: Artificial Fund 125.00 (10), Gebühren 4.90
+			2031-03-17: Erträge -20.00, Steuern 0.27, Steuern 5.00
+			2031-06-17: Erträge -20.00, Steuern 0.26, Steuern 0.44, Steuern 4.89""";
+		assertEquals("The side of the security. The money is stated by the account.", security, payments());
+
+		// The other side comes with the statement of the account, on the days and with the amounts the forms have named.
+		TLObject statement = add(_anna, _area, xml(camt("053", "1000.00", line("07.01.", "Nordlicht Testbank", "Kauf", "-306.00"), line("07.02.", "Nordlicht Testbank", "Kauf", "-129.90"),
+			line("17.03.", "Nordlicht Testbank", "Ertrag", "14.73"), line("17.06.", "Nordlicht Testbank", "Ertrag", "14.41")).withAccount(ArtificialCamt.iban(ArtificialBank.IBAN))));
+		assertEquals("booked", state(statement));
+		assertEquals("""
+			2031-01-07: Artificial Fund 300.00 (30), Gebühren 1.10, Gebühren 4.90, Giro -306.00
+			2031-02-07: Artificial Fund 125.00 (10), Gebühren 4.90, Giro -129.90
+			2031-03-17: Erträge -20.00, Giro 14.73, Steuern 0.27, Steuern 5.00
+			2031-06-17: Erträge -20.00, Giro 14.41, Steuern 0.26, Steuern 0.44, Steuern 4.89""", payments());
+	}
+
+	/** Several settlements in one document: what buys further units is no payment, what is paid is one. */
+	public void testSeveralSettlements() throws Exception {
+		TLObject portfolio = portfolio();
+		change(root(), "d -> $d.get(`scriniarius:Dossier#portfolio`).set(`scriniarius:Portfolio#number`, '0200471100')", portfolio);
+		TLObject both = read(_anna, _area, OtherBanks.blocks(OtherBanks.REINVESTED, OtherBanks.PAID));
+		TLObject parser = written(both, ArtificialBank.answer(OtherBanks.BLOCKS.documentType(), OtherBanks.BLOCKS.signature(), OtherBanks.BLOCKS.script()));
+		assertNotNull(text(root(), both) + rounds(root(), both), parser);
+		assertEquals(2.0, english(_anna, "d -> scriniariusParserResult($d)[\"settlements\"].size()", both));
+		set(root(), parser, "active");
+		await("It is booked.", () -> "booked".equals(state(both)));
+		assertEquals("""
+			2031-11-27: Erträge -12.00, Steuern 0.16, Steuern 3.00
+			2031-11-27: Erträge -32.00, Muster Welt Fonds 32.00 (0.2)""", payments());
+		assertEquals("Nothing is waited for: the income has paid the units.", "[0.2, 32]", stripped(eval(_anna, """
+			scriniariusHoldings(all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#name`) == "Portfolio").singleElement(), false)
+			  .filter(h -> $h["quantity"] > 0).map(h -> [$h["quantity"], $h["value"]]).toList()[0]""")));
+	}
+
+	/** A released parser that reads one settlement books nothing of a document with another one, and says why. */
+	public void testSettlementLeftOut() throws Exception {
+		TLObject portfolio = portfolio();
+		change(root(), "d -> $d.get(`scriniarius:Dossier#portfolio`).set(`scriniarius:Portfolio#number`, '0200471100')", portfolio);
+		TLObject one = read(_anna, _area, OtherBanks.blocks(OtherBanks.PAID));
+		String script = OtherBanks.BLOCKS.script().replaceFirst("parts: .*\n", "").replace("$part.", "$last.") + "\nlast: $doc.bankParts(\"ERTRAG DES FONDS\").lastElement()";
+		TLObject parser = written(one, ArtificialBank.answer("Fondshaus:Einzeln", OtherBanks.BLOCKS.signature(), script));
+		assertNotNull(text(root(), one) + rounds(root(), one), parser);
+		set(root(), parser, "active");
+		await("It is booked.", () -> "booked".equals(state(one)));
+		TLObject both = add(_anna, _area, OtherBanks.blocks(OtherBanks.REINVESTED, OtherBanks.PAID.replace("12,00|8,84", "11,99|8,83")));
+		assertTrue(state(both), state(both).startsWith("failed: The document states more than was read: a further security, or a further settlement."));
+		assertEquals(1, count("Payment"));
+	}
+
+	/** The page of a parser shows a form with whatever is missing in it. */
+	public void testFormsWithGaps() {
+		int count = 0;
+		for (Map.Entry<WrittenParser, BinaryData> entry : OtherBanks.ALL.entrySet()) {
+			WrittenParser parser = entry.getKey();
+			List<String> lines = parser.script().lines().toList();
+			for (int n = 0; n < lines.size(); n++) {
+				for (String other : new String[] { null, "\"Unsinn\"" }) {
+					String script = String.join("\n", OtherBanks.with(lines, n, other));
+					try {
+						FormMapping.shown(ParserDrafter.run(new WrittenParser(parser.documentType(), parser.kind(), parser.signature(), script), entry.getValue(), List.of(), ParserRequests::problems).result());
+						count++;
+					} catch (RuntimeException ex) {
+						throw new AssertionError(script, ex);
+					}
+				}
+			}
+		}
+		assertTrue(String.valueOf(count), count > 200);
+	}
+
+	/** What a portfolio holds is recorded, with its positions. */
+	public void testHoldings() throws Exception {
+		portfolio();
+		TLObject first = read(_anna, _area, ArtificialBank.holdings("06", "1.250,00 EUR", "40|Artificial Fund|XX000TEST010|12,50 EUR|500,00 EUR", "10|Other Fund|XX000TEST028|75,00 EUR|750,00 EUR"));
+		TLObject second = read(_anna, _area, ArtificialBank.holdings("09", "520,00 EUR", "40|Artificial Fund|XX000TEST010|13,00 EUR|520,00 EUR"));
+		TLObject parser = written(first, ArtificialBank.answer("Nordlicht:Bestand", ArtificialBank.HOLDINGS_SIGNATURE, ArtificialBank.HOLDINGS_SCRIPT));
+		assertNotNull(text(root(), first) + rounds(root(), first), parser);
+		assertEquals("28.06.", english(_anna, "d -> dateFormat(\"dd.MM.\").format(scriniariusParserResult($d)[\"to\"])", first));
+		assertEquals("[[Artificial Fund, 40, 12.5, 500], [Other Fund, 10, 75, 750]]", stripped(english(_anna, """
+			d -> scriniariusParserResult($d)["positions"].map(p -> [$p.get(`scriniarius:StatedPosition#name`), $p.get(`scriniarius:StatedPosition#quantity`), $p.get(`scriniarius:StatedPosition#price`),
+			  $p.get(`scriniarius:StatedPosition#value`)]).toList()""", first)));
+		set(root(), parser, "active");
+		await("Both are read.", () -> "recorded".equals(state(first)) && "recorded".equals(state(second)));
+		assertEquals("[[Artificial Fund, 40, 13], [Other Fund, 0, 75]]", stripped(eval(_anna, """
+			scriniariusHoldings(all(`scriniarius:Dossier`).filter(d -> $d.get(`scriniarius:Dossier#name`) == "Portfolio").singleElement(), false)
+			  .map(h -> [$h["dossier"].get(`scriniarius:Dossier#name`), $h["quantity"], $h["price"]]).toList()""")));
+	}
+
+	/** A line has the same identity whoever reads it: a report of the bank in CAMT adds no second payment. */
+	public void testSameLines() throws Exception {
+		giro(ArtificialBank.IBAN);
+		TLObject document = read(_anna, _area, march());
+		TLObject export = read(_anna, _area, ArtificialBank.export("02.03.2031;Beispiel Werke;;250,50", "05.03.2031;Laden Beispiel;;-80,00"));
+		TLObject parser = written(document, ArtificialBank.answer());
+		set(root(), parser, "active");
+		await("It is booked.", () -> "booked".equals(state(document)));
+		assertEquals(2, count("Payment"));
+
+		_asked.clear();
+		TLObject second = written(export, ArtificialBank.answer("Nordlicht:Umsatzliste", ArtificialBank.EXPORT_SIGNATURE, ArtificialBank.EXPORT_SCRIPT));
+		assertNotNull(text(root(), export) + rounds(root(), export), second);
+		set(root(), second, "active");
+		awaitRead();
+		await("It is read.", () -> !"none".equals(state(export)));
+		assertEquals("booked", state(export));
+		assertEquals(books(), 2, count("Payment"));
+
+		TLObject camt = add(_anna, _area,
+			xml(camt("053", "1100.00", line("02.03.", "Beispiel Werke", "", "250.50"), line("05.03.", "Laden Beispiel", "", "-80.00")).withAccount(ArtificialCamt.iban(ArtificialBank.IBAN))));
+		awaitRead();
+		HistoryUtils.updateSessionRevision();
+		assertEquals("booked", state(camt));
+		assertEquals(books(), 2, count("Payment"));
+	}
+
+	/** A draft of a former version that waits and tells only of the money can be seen but not released, and a released one goes on. */
+	public void testOnlyTheMoney() throws Exception {
+		TLObject document = read(_anna, _area, ArtificialBank.income("03", "0,50", TAXED));
+		TLObject old = draft(document, "Nordlicht:Ausschuettung", ArtificialBank.INCOME_SIGNATURE, ArtificialBank.OLD_INCOME_SCRIPT, null);
+		String problems = (String) map(english(root(), "d -> p -> scriniariusParserResult($d, $p)", document, old)).get("problems");
+		assertTrue(problems, problems.contains(GROSS));
+		assertTrue(problems, problems.contains("which security"));
+		try {
+			set(root(), old, "active");
+			fail("It cannot be released.");
+		} catch (RuntimeException ex) {
+			assertTrue(failure(() -> set(root(), old, "active")).contains("ERROR_PARSER_NOT_PASSED"));
+			String message = message(ex);
+			assertTrue(message, message.contains(GROSS));
+		}
+		assertEquals("draft", eval(root(), "p -> $p.get(`scriniarius:Parser#state`).get(`tl.model:TLClassifier#name`)", old));
+		change(root(), "p -> $p.delete()", old);
+
+		// Neither does a new one pass that says no more, and everybody who sees the document sees why.
+		String withoutGross = ArtificialBank.INCOME_SCRIPT.replace("gross: $doc.bankLineAmount(\"Bruttobetrag\")\n", "");
+		assertNull(written(document, incomeAnswer(withoutGross)));
+		assertEquals("The language model has written no parser that passes the checks.", text(_anna, document));
+		assertEquals("Nothing gets better.", 4, rounds(_anna, document).size());
+		assertEquals("1: Not read correctly: Gross amount. In detail: gross: missing", rounds(_anna, document).get(0));
+	}
+
+	private static String message(Throwable failure) {
+		for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+			if (cause instanceof I18NFailure i18n) {
+				return Resources.getInstance(Locale.ENGLISH).getString(i18n.getErrorKey());
+			}
+		}
+		return String.valueOf(failure);
+	}
+
+	/** What a former version has written and an administrator has released reads and books as before. */
+	public void testReleasedBefore() throws Exception {
+		giro(ArtificialBank.IBAN);
+		TLObject document = read(_anna, _area, march());
+		TLObject same = read(_anna, _area, april());
+		TLObject parser = draft(document, ArtificialBank.TYPE, ArtificialBank.SIGNATURE, ArtificialBank.OLD_SCRIPT, null);
+		set(root(), parser, "active");
+		await("Both are booked.", () -> "booked".equals(state(document)) && "booked".equals(state(same)));
+		assertEquals(3, count("Payment"));
+
+		// What is read with a new one instead is the same.
+		String books = books();
+		_answers = List.of(ArtificialBank.answer());
+		change(root(), "d -> scriniariusWriteParser($d, \"Once more.\")", document);
+		awaitWritten(document);
+		TLObject form = (TLObject) progress(root(), document).get("parser");
+		assertNotNull(text(root(), document) + rounds(root(), document), form);
+		set(root(), form, "active");
+		change(_anna, "d -> scriniariusReadAgain($d)", document);
+		awaitRead();
+		HistoryUtils.updateSessionRevision();
+		assertEquals("booked", state(document));
+		assertEquals("Only the key of the lines is another one.", books.replaceAll("\\b[0-9a-f]{64}\\b", "key"), books().replaceAll("\\b[0-9a-f]{64}\\b", "key"));
+	}
+
+	/** One more tax in another document of the same sender: the draft has to read both, and the reason names the one it fails with. */
+	public void testSimilarDocuments() throws Exception {
+		TLObject march = read(_anna, _area, ArtificialBank.income("03", "0,50", TAXED));
+		TLObject june = read(_anna, _area, ArtificialBank.income("06", "0,50", CHURCH_TAXED));
+		TLObject purchase = read(_anna, _area, ArtificialBank.purchase("01", "30", "10,00", "Kurswert|300,00 EUR", "Zu Ihren Lasten|300,00 EUR"));
+		TLObject foreign = read(_ben, _other, ArtificialBank.income("09", "0,70", "Bruttobetrag|28,00 EUR", "Auszahlungsbetrag|28,00 EUR"));
+		from(_area, "Nordlicht Testbank", march, june, purchase);
+		from(_other, "Nordlicht Testbank", foreign);
+		String titleOfJune = (String) eval(root(), "d -> $d.label()", june);
+
+		TLObject parser = written(march, incomeAnswer(ArtificialBank.INCOME_SCRIPT.replace(", \"Kirchensteuer\": \"tax\"", "")), incomeAnswer(ArtificialBank.INCOME_SCRIPT));
+		assertNotNull(text(root(), march) + rounds(root(), march), parser);
+		assertEquals(2, _asked.size());
+		assertTrue(_asked.get(0).contains("# Document 2") && _asked.get(0).contains("14,41"));
+		assertTrue(_asked.get(1).contains("- [2] Failed check"));
+		assertFalse("A purchase is something else.", _asked.get(0).contains("Kaufabrechnung"));
+		for (String asked : List.of(_sorted.get(0), _asked.get(0), _asked.get(1))) {
+			assertFalse("The other area is none of its business.", asked.contains("28,00"));
+		}
+		List<?> rounds = rounds(_anna, march);
+		assertEquals(2, rounds.size());
+		assertTrue(rounds.toString(), String.valueOf(rounds.get(0)).startsWith("1: With the document \"" + titleOfJune + "\": "));
+		assertEquals("2: Everything is read that is needed for booking.", rounds.get(1));
+		assertEquals("Those it was written with are no test.", "[]", trials(_anna, march));
+		assertNull(english(_anna, "d -> scriniariusParserTrials($d)", march));
+	}
+
+	/** Of several documents that look similar, the language model gets those that differ: nothing is learnt from one that is nearly the same. */
+	public void testVariety() throws Exception {
+		TLObject other = read(_anna, _area, ArtificialBank.income("01", "0,50", CHURCH_TAXED));
+		TLObject another = read(_anna, _area, ArtificialBank.income("02", "0,50", "Bruttobetrag|20,00 EUR", "Fremdes Entgelt|1,00 EUR", "Auszahlungsbetrag|19,00 EUR"));
+		TLObject march = read(_anna, _area, ArtificialBank.income("03", "0,50", TAXED));
+		List<TLObject> same = new ArrayList<>();
+		for (String month : List.of("04", "05", "06")) {
+			same.add(read(_anna, _area, ArtificialBank.income(month, "0,50", TAXED)));
+		}
+		from(_area, "Nordlicht Testbank", other, another, march, same.get(0), same.get(1), same.get(2));
+		String script = ArtificialBank.INCOME_SCRIPT.replace("\"Kirchensteuer\": \"tax\"", "\"Kirchensteuer\": \"tax\", \"Fremdes Entgelt\": \"fee\"");
+		assertNotNull(written(march, incomeAnswer(script)));
+		assertEquals(1, _asked.size());
+		assertTrue(_asked.get(0).contains("14,41"));
+		assertTrue(_asked.get(0).contains("Fremdes Entgelt") && !_asked.get(0).contains("15.06.2031"));
+	}
+
+	/**
+	 * A parser is tried with the other documents it fits, and the language model gets one it does not read. If it finds no way to read it,
+	 * that does not keep the parser from being released, but it is seen.
+	 */
+	public void testOtherDocuments() throws Exception {
+		TLObject march = read(_anna, _area, ArtificialBank.income("03", "0,50", TAXED));
+		TLObject june = read(_anna, _area, ArtificialBank.income("06", "0,50", CHURCH_TAXED));
+		TLObject september = read(_anna, _area, ArtificialBank.income("09", "0,50", TAXED));
+		read(_anna, _area, april());
+		read(_ben, _other, ArtificialBank.income("09", "0,70", "Bruttobetrag|28,00 EUR", "Auszahlungsbetrag|28,00 EUR"));
+
+		TLObject parser = written(march, incomeAnswer(ArtificialBank.INCOME_SCRIPT.replace(", \"Kirchensteuer\": \"tax\"", "")));
+		assertNotNull(text(root(), march) + rounds(root(), march), parser);
+		assertFalse("Without a correspondent, none is looked for.", _asked.get(0).contains("# Document 2"));
+		assertTrue("One it does not read is shown.", _asked.get(1).contains("# Document 2") && _asked.get(1).contains("14,41"));
+		assertFalse("One it reads is not.", _asked.toString().contains("15.09.2031"));
+		assertFalse("The other area is none of its business.", _asked.toString().contains("28,00"));
+		assertTrue(text(_anna, march), text(_anna, march).endsWith(" The language model was shown 2 documents for it."));
+		List<?> rounds = rounds(_anna, march);
+		assertTrue(rounds.toString(), rounds.get(0).toString().startsWith("1: The documents shown so far are read, but not “Read by the model”, which is shown to the language model now: "));
+		assertEquals("The parser of the first attempt is not lost.", "1: Everything is read that is needed for booking.", rounds.get(rounds.size() - 1));
+		String trials = trials(root(), march);
+		assertEquals(trials, "Fits 2 other documents. Read completely: 1.", english(_anna, "d -> scriniariusParserTrials($d)", march));
+		assertTrue(trials, trials.startsWith("[income-09.pdf: Everything is read that is needed for booking., income-06.pdf: "));
+		assertNull(english(_ben, "d -> scriniariusParserTrials($d)", march));
+
+		// One that moves to another area is not named here any more.
+		change(root(), "d -> a -> scriniariusMove($d, $a)", june, _other);
+		assertEquals("[income-09.pdf: Everything is read that is needed for booking.]", trials(root(), march));
+		change(_anna, "d -> $d.delete()", september);
+		assertEquals("[]", trials(root(), march));
+
+		set(root(), parser, "active");
+		await("It is read.", () -> state(march).startsWith("noAccount"));
+	}
+
+	/** What the language model takes for something else is named at the attempt, and the parser does not fit it. */
+	public void testExcludedDocument() throws Exception {
+		TLObject march = read(_anna, _area, ArtificialBank.income("03", "0,50", TAXED));
+		TLObject cancelled = read(_anna, _area, ArtificialBank.income("06", "0,50", "Bruttobetrag|20,00 EUR", "Rückzahlung|20,00 EUR"));
+		String answer = incomeAnswer(ArtificialBank.INCOME_SCRIPT);
+		TLObject parser = written(march, answer, "OTHER: 2\n" + answer.replace("\nBruttobetrag\n", "\nBruttobetrag\nAuszahlungsbetrag\n"));
+		assertNotNull(parser);
+		List<?> rounds = rounds(_anna, march);
+		assertEquals(2, rounds.size());
+		assertEquals("2: Everything is read that is needed for booking.\nTaken for something else by the language model, so that the parser does not fit it: Read by the model.", rounds.get(1));
+		assertEquals("[]", trials(root(), march));
+		assertNothingOfTheDocument(parser);
+		assertNotNull(cancelled);
+	}
+
+	/** What is no document to be booked costs one short question. */
+	public void testNothingToWrite() throws Exception {
+		ArtificialPdf invitation = new ArtificialPdf().text(60, 60, "Nordlicht Testbank").text(60, 80, "Einladung zum Sommerfest der Filiale").text(60, 100, "Wir freuen uns auf Sie.");
+		TLObject other = read(_anna, _area, BinaryDataFactory.createBinaryData(invitation.toPdf(), "application/pdf", "invitation.pdf"));
+		assertNull(written(other, ArtificialBank.answer()));
+		assertEquals("This is none of the documents of a bank that can be booked, so no parser was written.", text(_anna, other));
+		ArtificialPdf costs = new ArtificialPdf().text(60, 60, "Nordlicht Testbank").text(60, 80, "Kosteninformation").text(60, 100, "Alle Entgelte im Jahr");
+		TLObject report = read(_anna, _area, BinaryDataFactory.createBinaryData(costs.toPdf(), "application/pdf", "costs.pdf"));
+		assertNull(written(report, ArtificialBank.answer()));
+		String text = text(_anna, report);
+		assertTrue(text, text.startsWith("Nothing is booked from a document of this kind ("));
+		assertEquals(2, _sorted.size());
+		assertTrue("The question is short.", _sorted.get(0).length() < 4000);
+		assertEquals(List.of(), _asked);
+		assertEquals(0, parsers());
+		assertEquals(List.of(), rounds(_anna, other));
+	}
+
+	/** The rounds belong to the document. */
+	public void testRounds() throws Exception {
+		TLObject document = read(_anna, _area, march());
+		CollectingLogListener log = new CollectingLogListener(Set.of(Level.INFO, Level.WARN, Level.ERROR, Level.FATAL), true);
+		TLObject parser;
+		try {
+			parser = written(document, "I would rather not.", ArtificialBank.answer().replace("lines.day:", "accountName: nosuchfunction($doc)\nlines.day:"),
+				ArtificialBank.answer().replace("\"Stand am Ende\"", "\"Stand zu Beginn\""), ArtificialBank.answer().replace("lines.day:", "accountName: \"Beispiel Werke\"\nlines.day:"), ArtificialBank.answer());
+		} finally {
+			log.deactivate();
+		}
+		assertNotNull(parser);
+		String logged = log.getLogEntries().stream()
+			.map(entry -> entry.getMessage() + (entry.getException().hasValue() ? ExceptionUtil.printThrowableToString(entry.getException().get()) : "")).collect(Collectors.joining("\n"));
+		assertTrue("The writing is logged.", logged.contains("ParserService") || logged.contains("parser"));
+		for (String value : List.of(ArtificialBank.IBAN, "Beispiel Werke", "Laden Beispiel", "Mustermann", "1.270,50", "1270.5", "250,50", "80,00")) {
+			assertFalse(value, logged.contains(value));
+		}
+
+		List<?> rounds = rounds(_anna, document);
+		assertEquals(5, rounds.size());
+		assertEquals("1: The answer of the language model was no parser.", rounds.get(0));
+		assertTrue(rounds.get(1).toString(), rounds.get(1).toString().startsWith("2: Not read correctly: Name of the account. In detail: ") && rounds.get(1).toString().contains("nosuchfunction"));
+		assertTrue(rounds.get(2).toString(), rounds.get(2).toString().startsWith("3: ") && rounds.get(2).toString().contains("1,270.50"));
+		assertEquals("4: The parser contains values of the document: 'Beispiel Werke'", rounds.get(3));
+		assertEquals("5: Everything is read that is needed for booking.", rounds.get(4));
+		String scripts = "d -> $d.get(`scriniarius:Document#parserRequest`).get(`scriniarius:ParserRequest#rounds`).map(r -> $r.get(`scriniarius:ParserRound#script`)).toList()";
+		assertTrue(String.valueOf(eval(_anna, scripts, document)).contains("nosuchfunction"));
+		assertNothingOfTheDocument(parser);
+
+		// Who does not see the document sees none of them.
+		assertEquals(0, ((Number) eval(_ben, "all(`scriniarius:ParserRound`).size()")).intValue());
+		assertEquals(5, ((Number) eval(_anna, "all(`scriniarius:ParserRound`).size()")).intValue());
+		Object round = eval(root(), "d -> $d.get(`scriniarius:Document#parserRequest`).get(`scriniarius:ParserRequest#rounds`).firstElement()", document);
+		assertNull(english(_ben, "r -> scriniariusParserReason($r)", round));
+		String query = tool(_ben, "model-query.query", "expression", "all(`scriniarius:ParserRound`).map(r -> $r.get(`scriniarius:ParserRound#script`))");
+		assertFalse(query, query.contains("bankRows"));
+
+		// They are begun anew with the next request, and go with the document.
+		change(root(), "d -> scriniariusWriteParser($d, \"Once more.\")", document);
+		assertEquals(List.of(), rounds(_anna, document));
+		_asked.clear();
+		_answers = List.of(ArtificialBank.answer());
+		awaitWritten(document);
+		assertEquals(1, count("ParserRound"));
+		change(_anna, "d -> $d.delete()", document);
+		assertEquals(0, count("ParserRound"));
+	}
+
+	/** What nothing depends on and the language model does not find is left out. The person sees it at the attempt, the administrator at the parser. */
+	public void testLeftOut() throws Exception {
+		TLObject document = read(_anna, _area, march());
+		String valueDay = ArtificialBank.answer().replace("lines.day:", "lines.valueDay: $row[\"Art\"]\naccountName: nosuchfunction($doc)\nlines.day:");
+		TLObject parser = written(document, valueDay);
+		List<?> rounds = rounds(_anna, document);
+		assertEquals(rounds.toString(), 2, rounds.size());
+		assertTrue(rounds.toString(), rounds.get(0).toString().startsWith("1: Not read correctly: "));
+		String passed = rounds.get(1).toString();
+		assertTrue(passed, passed.startsWith("2: Everything is read that is needed for booking.\nNot found by the language model and left out, since no check and no amount depends on it: "));
+		assertTrue(passed, passed.contains("Name of the account") && passed.contains("Value date"));
+
+		String result = "d -> p -> scriniariusParserResult($d, $p)[\"leftOut\"]";
+		String leftOut = (String) english(root(), result, document, parser);
+		assertEquals("The one who has asked sees it, too.", leftOut, english(_anna, "d -> scriniariusParserResult($d)[\"leftOut\"]", document));
+		assertTrue(leftOut, passed.endsWith(": " + leftOut + "."));
+		assertNothingOfTheDocument(parser);
+		assertFalse(String.valueOf(eval(root(), "p -> $p.get(`scriniarius:Parser#script`)", parser)).contains("nosuchfunction"));
+		assertTrue(failure(() -> change(root(), "p -> $p.set(`scriniarius:Parser#leftOut`, null)", parser)).contains("ERROR_PARSER_FIXED"));
+
+		set(root(), parser, "active");
+		await("It is read.", () -> state(document).startsWith("noAccount"));
+		assertNull("One that lacks nothing says nothing.", english(root(), result, document,
+			draft(document, "Nordlicht:Anderes", ArtificialBank.SIGNATURE, ArtificialBank.SCRIPT, "accountStatement")));
+	}
+
 	/** From the question to the bookings, in all areas. */
 	public void testRelease() throws Exception {
 		TLObject document = read(_anna, _area, march());
@@ -276,7 +762,7 @@ public class TestWrittenParsers extends BasicTestCase {
 	private static void assertNothingOfTheDocument(TLObject parser) {
 		String stored = String.valueOf(eval(root(), """
 			p -> [$p.get(`scriniarius:Parser#documentType`), $p.get(`scriniarius:Parser#signature`), $p.get(`scriniarius:Parser#script`), $p.get(`scriniarius:Parser#checks`),
-			  $p.get(`scriniarius:Parser#releasedKinds`)]""", parser));
+			  $p.get(`scriniarius:Parser#releasedKinds`), $p.get(`scriniarius:Parser#leftOut`)]""", parser));
 		for (String value : List.of(ArtificialBank.IBAN, "Beispiel Werke", "Laden Beispiel", "Mustermann", "1.270,50", "1270.5", "250,50", "80,00")) {
 			assertFalse(value, stored.contains(value));
 		}
@@ -305,9 +791,9 @@ public class TestWrittenParsers extends BasicTestCase {
 	/** None passes: the item says so and can be tried again. */
 	public void testFailures() throws Exception {
 		TLObject document = read(_anna, _area, march());
-		assertNull(written(document, ArtificialBank.answer().replace("[\"Inhaber\"]", "[\"Laden Beispiel\"]")));
+		assertNull(written(document, ArtificialBank.answer().replace("\"Stand zu Beginn\"", "\"Laden Beispiel\"")));
 		assertEquals("The language model has written no parser that passes the checks.", text(_anna, document));
-		assertEquals(8, _asked.size());
+		assertEquals("Nothing gets better.", 4, _asked.size());
 		assertEquals(0, parsers());
 		assertEquals(Boolean.TRUE, progress(_anna, document).get("failed"));
 		assertNull("It can be tried again.", refusal(_anna, document));
@@ -349,11 +835,19 @@ public class TestWrittenParsers extends BasicTestCase {
 		awaitWritten(other);
 		assertEquals("The language model has written no parser that passes the checks.", text(_ben, other));
 
-		TLObject loose = (TLObject) change(root(), """
-			document -> signature -> script -> new(`scriniarius:Parser`)..set(`scriniarius:Parser#documentType`, "Loose:Kontoauszug")..set(`scriniarius:Parser#state`, `scriniarius:ParserReleaseState#draft`)
-			  ..set(`scriniarius:Parser#signature`, $signature)..set(`scriniarius:Parser#script`, $script)..set(`scriniarius:Parser#sample`, $document)""",
-			other, "pdf\nAuszug für die Zeit vom\nStand zu Beginn\nBuchungstag", ArtificialBank.SCRIPT);
-		assertTrue(failure(() -> set(root(), loose, "active")).contains("ERROR_PARSER_NOT_PASSED"));
+		String signature = "pdf\nAuszug für die Zeit vom\nStand zu Beginn\nBuchungstag";
+		for (TLObject loose : List.of(draft(other, "Loose:Kontoauszug", signature, ArtificialBank.OLD_SCRIPT, null),
+			draft(other, "Looser:Kontoauszug", signature, ArtificialBank.SCRIPT, "accountStatement"))) {
+			assertTrue(failure(() -> set(root(), loose, "active")).contains("ERROR_PARSER_NOT_PASSED"));
+		}
+	}
+
+	/** A draft for the document as it was stored before, without asking for one. The kind is that of its form, none for a parser that returns a whole result. */
+	private static TLObject draft(TLObject document, String type, String signature, String script, String kind) {
+		return (TLObject) change(root(), """
+			document -> type -> signature -> script -> new(`scriniarius:Parser`)..set(`scriniarius:Parser#documentType`, $type)..set(`scriniarius:Parser#state`, `scriniarius:ParserReleaseState#draft`)
+			  ..set(`scriniarius:Parser#signature`, $signature)..set(`scriniarius:Parser#script`, $script)..set(`scriniarius:Parser#sample`, $document)""" + (kind == null ? ""
+				: "..set(`scriniarius:Parser#kind`, `scriniarius:BankDocumentKind#" + kind + "`)"), document, type, signature, script);
 	}
 
 	/** Whatever a member uses, the parsers are out of reach. */
@@ -364,6 +858,8 @@ public class TestWrittenParsers extends BasicTestCase {
 		TLObject parser = written(document, ArtificialBank.answer());
 		assertNull(progress(_ben, document));
 		assertNull(english(_ben, "d -> scriniariusParserResult($d)", document));
+		assertNull(english(_ben, "d -> scriniariusParserTrials($d)", document));
+		assertNull(english(_ben, "r -> scriniariusParserReason($r)", eval(root(), "d -> $d.get(`scriniarius:Document#parserRequest`).get(`scriniarius:ParserRequest#rounds`).firstElement()", document)));
 		assertNull(english(_ben, "p -> scriniariusParserChecks($p)", parser));
 		assertEquals(List.of(), eval(_ben, "scriniariusParsers()"));
 		assertTrue(failure(() -> change(_ben, "d -> scriniariusWithdrawParser($d)", document)).contains("ERROR_NO_WRITE_ACCESS"));
@@ -383,7 +879,7 @@ public class TestWrittenParsers extends BasicTestCase {
 			tool(_anna, "script-exec.changeData", "script", script);
 		}
 		String query = tool(_anna, "model-query.query", "expression", "all(`scriniarius:Parser`).map(p -> $p.get(`scriniarius:Parser#script`))");
-		assertFalse(query, query.contains("bankRoleTable"));
+		assertFalse(query, query.contains("bankRows"));
 		assertEquals(1, parsers());
 		assertEquals("draft", eval(root(), "p -> $p.get(`scriniarius:Parser#state`).get(`tl.model:TLClassifier#name`)", parser));
 
@@ -489,12 +985,8 @@ public class TestWrittenParsers extends BasicTestCase {
 		assertEquals("A parser reads the document already.", refusal(_anna, document));
 		assertTrue(failure(() -> write(_anna, document)).contains("REFUSED_READ"));
 		assertNull(refusal(root(), document));
-		_answers = List.of(ArtificialBank.answer("Extra-Konto:Auszug", "pdf\nExtra-Konto\nAlter Saldo\nNeuer Saldo", ParserScripts.INSTANCE.script("ING:Kontoauszug")));
-		write(root(), document);
-		assertNull("The document is no open item.", parserState(document));
-		awaitWritten(document);
-		TLObject parser = (TLObject) progress(root(), document).get("parser");
-		assertNotNull(text(root(), document), parser);
+		// As a former version had it written: a whole result.
+		TLObject parser = draft(document, "Extra-Konto:Auszug", "pdf\nExtra-Konto\nAlter Saldo\nNeuer Saldo", ParserScripts.INSTANCE.script("ING:Kontoauszug"), null);
 		assertEquals("A draft is used for nothing.", "ING:Kontoauszug", reader(document));
 		Map<?, ?> alternative = map(eval(root(), "p -> scriniariusShippedAlternative($p)", parser));
 		assertEquals(Map.of("documentType", "ING:Kontoauszug", "passed", Boolean.TRUE), alternative);

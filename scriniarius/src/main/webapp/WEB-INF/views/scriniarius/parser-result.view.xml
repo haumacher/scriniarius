@@ -3,7 +3,7 @@
 <!--
 	What the parser in the "parser" channel reads in the document in the "document" channel, as it does it now: nothing of it
 	is stored. Without a parser, it is the one that waits for its release. Whoever may not see the document sees nothing of
-	it (scriniariusParserResult).
+	it (scriniariusParserResult). It is the form that will be booked, in the same parts as in bank-document.view.xml.
 -->
 <view>
 	<channels>
@@ -30,8 +30,36 @@
 			expr="[$result['opening'], $result['closing']].map(balance -> if($balance == null, '–', scriniariusMoney($balance))).join(' → ')"
 			inputs="result"
 		/>
+		<derived-channel name="problems"
+			expr="$result['problems']"
+			inputs="result"
+		/>
+		<derived-channel name="leftOut"
+			expr="$result['leftOut']"
+			inputs="result"
+		/>
+		<derived-channel name="form"
+			expr="$result['form']"
+			inputs="result"
+		/>
+		<derived-channel name="ofAccount"
+			expr="$form != null and $form.instanceOf(`scriniarius:AccountStatement`)"
+			inputs="form"
+		/>
 		<derived-channel name="lines"
-			expr="if($result == null, [], $result['lines'])"
+			expr="if($form == null, [], $result['lines'])"
+			inputs="result, form"
+		/>
+		<derived-channel name="settlements"
+			expr="if($form == null, [], $result['settlements'])"
+			inputs="result, form"
+		/>
+		<derived-channel name="hasPositions"
+			expr="$form != null and !$result['positions'].isEmpty()"
+			inputs="result, form"
+		/>
+		<derived-channel name="day"
+			expr="$result['to']"
 			inputs="result"
 		/>
 	</channels>
@@ -40,85 +68,182 @@
 		input="result"
 	>
 		<stack gap="default">
-			<fields>
-				<value-input
-					readonly="true"
-					type="tl.core:String"
-					value="statement"
-				>
-					<label>
-						<en>Read as</en>
-						<de>Gelesen als</de>
-					</label>
-				</value-input>
-				<value-input
-					readonly="true"
-					type="tl.core:String"
-					value="account"
-				>
-					<label>
-						<en>Stated account</en>
-						<de>Angegebenes Konto</de>
-						<tooltip>
-							<en>The IBAN or the number of the portfolio, as the document states it.</en>
-							<de>Die IBAN oder die Depotnummer, wie sie im Dokument steht.</de>
-						</tooltip>
-					</label>
-				</value-input>
-				<value-input
-					readonly="true"
-					type="tl.core:String"
-					value="period"
-				>
-					<label>
-						<en>Covers</en>
-						<de>Umfasst</de>
-						<tooltip>
-							<en>The first and the last day the document covers.</en>
-							<de>Der erste und der letzte Tag, den das Dokument erfasst.</de>
-						</tooltip>
-					</label>
-				</value-input>
-				<value-input
-					readonly="true"
-					type="tl.core:String"
-					value="balances"
-				>
-					<label>
-						<en>Balance before and after</en>
-						<de>Saldo davor und danach</de>
-						<tooltip>
-							<en>The balance before the first and after the last line. A dash stands for one the document does not state.</en>
-							<de>Der Saldo vor der ersten und nach der letzten Zeile. Ein Strich steht für einen, den das Dokument nicht nennt.</de>
-						</tooltip>
-					</label>
-				</value-input>
-			</fields>
-			<!-- The entries are copies. -->
-			<object-list
-				element-channel="line"
-				gap="compact"
-				inputs="lines"
-				items="$lines"
+			<alert
+				inputs="problems"
+				message-expr="$problems"
+				severity="warning"
+				visible-if="$problems != null"
 			>
-				<item>
-					<stack gap="compact">
-						<text
-							input="line"
-							value="[$line.get(`scriniarius:DocumentLine#date`), $line.get(`scriniarius:DocumentLine#counterparty`), scriniariusMoney($line.get(`scriniarius:DocumentLine#amount`))].filter(text -> $text != null).map(text -> label($text)).join(' · ')"
-						/>
-						<text
-							input="line"
-							tone="helper"
-							value="$line.get(`scriniarius:DocumentLine#purpose`)"
-						/>
-					</stack>
-				</item>
-				<empty-text>
-					<en>The parser reads no bookings.</en>
-					<de>Der Parser liest keine Buchungen.</de>
-				</empty-text>
-			</object-list>
+				<title>
+					<en>Nothing can be booked with what the parser reads here.</en>
+					<de>Mit dem, was der Parser hier liest, lässt sich nichts buchen.</de>
+				</title>
+			</alert>
+			<alert
+				inputs="leftOut"
+				message-expr="#('The language model has found no way to read them in the document: {0}. No check and no amount depends on them, and documents are booked without them.'@en, 'Das Sprachmodell hat keinen Weg gefunden, sie im Dokument zu lesen: {0}. Keine Prüfung und kein Betrag hängt davon ab, und Dokumente werden ohne sie gebucht.'@de).fill($leftOut)"
+				severity="info"
+				visible-if="$leftOut != null"
+			>
+				<title>
+					<en>This parser does without some entries.</en>
+					<de>Dieser Parser verzichtet auf einige Angaben.</de>
+				</title>
+			</alert>
+			<visible-if
+				expr="$form != null"
+				input="form"
+			>
+				<fields>
+					<value-input
+						readonly="true"
+						type="tl.core:String"
+						value="statement"
+					>
+						<label>
+							<en>Read as</en>
+							<de>Gelesen als</de>
+						</label>
+					</value-input>
+					<value-input
+						readonly="true"
+						type="tl.core:String"
+						value="account"
+					>
+						<label>
+							<en>Stated account</en>
+							<de>Angegebenes Konto</de>
+							<tooltip>
+								<en>The IBAN or the number of the portfolio, as the document states it.</en>
+								<de>Die IBAN oder die Depotnummer, wie sie im Dokument steht.</de>
+							</tooltip>
+						</label>
+					</value-input>
+					<visible-if
+						expr="$ofAccount"
+						input="ofAccount"
+					>
+						<value-input
+							readonly="true"
+							type="tl.core:String"
+							value="period"
+						>
+							<label>
+								<en>Covers</en>
+								<de>Umfasst</de>
+								<tooltip>
+									<en>The first and the last day the document covers.</en>
+									<de>Der erste und der letzte Tag, den das Dokument erfasst.</de>
+								</tooltip>
+							</label>
+						</value-input>
+						<value-input
+							readonly="true"
+							type="tl.core:String"
+							value="balances"
+						>
+							<label>
+								<en>Balance before and after</en>
+								<de>Saldo davor und danach</de>
+								<tooltip>
+									<en>The balance before the first and after the last line. A dash stands for one the document does not state.</en>
+									<de>Der Saldo vor der ersten und nach der letzten Zeile. Ein Strich steht für einen, den das Dokument nicht nennt.</de>
+								</tooltip>
+							</label>
+						</value-input>
+					</visible-if>
+				</fields>
+			</visible-if>
+			<!-- All parts are copies. -->
+			<visible-if
+				expr="$ofAccount"
+				input="ofAccount"
+			>
+				<object-list
+					element-channel="line"
+					gap="compact"
+					inputs="lines"
+					items="$lines"
+				>
+					<item>
+						<stack gap="compact">
+							<text
+								input="line"
+								value="[$line.get(`scriniarius:DocumentLine#date`), $line.get(`scriniarius:DocumentLine#counterparty`), scriniariusMoney($line.get(`scriniarius:DocumentLine#amount`))].filter(text -> $text != null).map(text -> label($text)).join(' · ')"
+							/>
+							<text
+								input="line"
+								tone="helper"
+								value="$line.get(`scriniarius:DocumentLine#purpose`)"
+							/>
+						</stack>
+					</item>
+					<empty-text>
+						<en>The parser reads no lines.</en>
+						<de>Der Parser liest keine Umsätze.</de>
+					</empty-text>
+				</object-list>
+			</visible-if>
+			<visible-if
+				expr="!$settlements.isEmpty()"
+				input="settlements"
+			>
+				<object-list
+					element-channel="settlement"
+					gap="default"
+					inputs="settlements"
+					items="$settlements"
+				>
+					<item>
+						<view-ref view="scriniarius/settlement.view.xml">
+							<bind
+								channel="settlement"
+								to="settlement"
+							/>
+						</view-ref>
+					</item>
+				</object-list>
+			</visible-if>
+			<visible-if
+				expr="$hasPositions"
+				input="hasPositions"
+			>
+				<fields>
+					<value-input
+						readonly="true"
+						type="tl.core:Date"
+						value="day"
+					>
+						<label>
+							<en>As of</en>
+							<de>Stand</de>
+							<tooltip>
+								<en>The day the portfolio held these positions.</en>
+								<de>Der Tag, an dem diese Bestände im Depot lagen.</de>
+							</tooltip>
+						</label>
+					</value-input>
+				</fields>
+				<form
+					input="form"
+					mode-switch="false"
+				>
+					<attribute-table
+						attribute="positions"
+						offer-columns="false"
+						readonly="true"
+					>
+						<columns>
+							<column attribute="name"/>
+							<column attribute="quantity"/>
+							<column attribute="price"/>
+							<column attribute="value"/>
+							<column attribute="cost"/>
+						</columns>
+					</attribute-table>
+					<field attribute="totalValue"/>
+				</form>
+			</visible-if>
 		</stack>
 	</visible-if>
 </view>

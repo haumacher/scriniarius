@@ -110,8 +110,8 @@ final class MusterHousehold {
 
 	/** An archive with the two areas and nothing in them, as step 1 to 3 of the first preparation leave it. */
 	MusterHousehold() {
-		ScriptedProvider.install((request, turn) -> Reply.text(request.messages().toString().contains("Write the signature and the script for the new document.")
-			? _parser : request.tools().isEmpty() ? _description : "{\"tags\": [], \"persons\": []}"));
+		ScriptedProvider.install((request, turn) -> Reply.text(request.messages().toString().contains("What is document 1?") ? "1: AccountStatement"
+			: request.messages().toString().contains("Write the signature and the script for the new document.") ? _parser : request.tools().isEmpty() ? _description : "{\"tags\": [], \"persons\": []}"));
 		FilingFixture.clearArchive();
 		FilingFixture.kinds();
 		_family = FilingFixture.area();

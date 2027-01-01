@@ -3496,6 +3496,10 @@
 					<property name="round"
 						type="tl.core:Integer"
 					/>
+					<!-- How many documents the language model is shown, with the one the parser is for. -->
+					<property name="shown"
+						type="tl.core:Integer"
+					/>
 					<!-- The account the work is done with. Whoever creates the object is entered, see ParserKeeper. -->
 					<reference name="requestedBy"
 						type="tl.accounts:Person"
@@ -3513,6 +3517,129 @@
 					>
 						<annotations>
 							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- What the language model has taken the document for. The parser fills in the form of this kind. -->
+					<reference name="kind"
+						type="BankDocumentKind"
+					/>
+					<!-- What the language model has written so far, one after the other. -->
+					<reference name="rounds"
+						composite="true"
+						multiple="true"
+						ordered="true"
+						type="ParserRound"
+					/>
+					<!-- What the parser that has passed does with other documents it fits, the newest first. Those it was written with are not among them. -->
+					<reference name="trials"
+						composite="true"
+						multiple="true"
+						ordered="true"
+						type="ParserTrial"
+					/>
+				</attributes>
+			</class>
+
+			<!--
+				An attempt of the language model to write a parser, and why it did not pass. Both may quote the document, so they are a
+				part of it and not of the Parser, which all administrators see.
+			-->
+			<class name="ParserRound">
+				<annotations>
+					<fulltext-relevant value="false"/>
+					<label>
+						<label-provider get-label="round -> $round.get(`scriniarius:ParserRound#number`)"
+							without-security="true"
+						/>
+					</label>
+					<main-properties properties="number,reason"/>
+				</annotations>
+				<attributes>
+					<property name="number"
+						mandatory="true"
+						type="tl.core:Integer"
+					/>
+					<!-- In the form BankProblems stores. Empty if it has passed with all entries; otherwise it may say which ones were left out. -->
+					<property name="problem"
+						type="tl.core:Text"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- The same in the language of the user. -->
+					<property name="reason"
+						type="tl.core:Text"
+					>
+						<annotations>
+							<multi-line/>
+							<storage-algorithm>
+								<query>
+									<expr>round -> scriniariusParserReason($round)</expr>
+								</query>
+							</storage-algorithm>
+						</annotations>
+					</property>
+					<!-- Empty if the answer was no parser. -->
+					<property name="signature"
+						type="tl.core:Text"
+					>
+						<annotations>
+							<multi-line/>
+						</annotations>
+					</property>
+					<property name="script"
+						type="tl.core:Text"
+					>
+						<annotations>
+							<multi-line rows="20"/>
+						</annotations>
+					</property>
+				</attributes>
+			</class>
+
+			<!-- What a new parser does with another document of the area. The person who releases it decides what that means. -->
+			<class name="ParserTrial">
+				<annotations>
+					<fulltext-relevant value="false"/>
+					<label>
+						<label-provider get-label="trial -> label($trial.get(`scriniarius:ParserTrial#document`))"
+							without-security="true"
+						/>
+					</label>
+					<main-properties properties="document,reason"/>
+				</annotations>
+				<attributes>
+					<!-- Empty if it was deleted since. -->
+					<reference name="document"
+						deletion-policy="delete-referer"
+						type="Document"
+					>
+						<annotations>
+							<constraints>
+								<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+							</constraints>
+						</annotations>
+					</reference>
+					<!-- In the form BankProblems stores. Empty if everything was read. -->
+					<property name="problem"
+						type="tl.core:Text"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- The same in the language of the user. -->
+					<property name="reason"
+						type="tl.core:Text"
+					>
+						<annotations>
+							<multi-line/>
+							<storage-algorithm>
+								<query>
+									<expr>trial -> scriniariusParserReason($trial)</expr>
+								</query>
+							</storage-algorithm>
 						</annotations>
 					</property>
 				</attributes>
@@ -3591,6 +3718,17 @@
 							<multi-line/>
 						</annotations>
 					</property>
+					<!-- The names of the entries the language model has found no way for, one in each line. The script does not have them. -->
+					<property name="leftOut"
+						type="tl.core:Text"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ParserKeeper"/>
+							</change-handlers>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
 					<!--
 						The kinds of documents that are booked, as Parsers.kinds names them: those that were shown when it was released, and
 						those released since.
@@ -3622,6 +3760,19 @@
 					<property name="releasedAt"
 						type="tl.core:DateTime"
 					/>
+					<!--
+						The documents it reads. The script fills in the form of this kind (FormReader). Empty for a parser of a former version,
+						whose script returns a whole result: how the result is to be understood is said here and nowhere else.
+					-->
+					<reference name="kind"
+						type="BankDocumentKind"
+					>
+						<annotations>
+							<change-handlers>
+								<handler class="de.haumacher.scriniarius.account.ParserKeeper"/>
+							</change-handlers>
+						</annotations>
+					</reference>
 				</attributes>
 			</class>
 

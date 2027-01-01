@@ -9,6 +9,7 @@ import static de.haumacher.scriniarius.bank.parser.ParserTests.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.Stream;
 
 import junit.framework.Test;
 
@@ -121,6 +122,31 @@ public class TestSettlementVariants extends BasicTestCase {
 		assertEquals("gross value - adjustments = 1183.1 differs from end amount = 1210.1 (tolerance 0.01)",
 			check.message());
 		assertFalse(transaction(result).balanced());
+	}
+
+	/**
+	 * A tax is one under each name ING has for it, in all scripts that read a settlement: the sums are right as well if it is taken for a
+	 * fee, so no check notices.
+	 */
+	public void testNamesOfTaxes() throws DocumentParseException {
+		List<String> taxes = List.of("Kapitalertragsteuer", "Kapitalertragssteuer", "KapSt", "Abgeltungsteuer", "Abgeltungssteuer", "Solidaritätszuschlag", "SolZ", "Kirchensteuer", "KiSt");
+		List<String> sourceTaxes = List.of("Quellensteuer", "QuSt", "Ausländische Quellensteuer", "Einbehaltene Quellensteuer");
+		for (String label : Stream.concat(taxes.stream(), sourceTaxes.stream()).toList()) {
+			for (String printed : List.of(label, label + " 25,00 %", label.toUpperCase())) {
+				ParseResult sale = parse(order("Verkauf", "Stück", "12,00", "EUR", "103,50").eur("Kurswert", "1.242,00").eur("Provision", "6,90").eur(printed, "25,10")
+					.end("Endbetrag zu Ihren Gunsten", "1.210,00"));
+				assertPassed(sale, CHECKS);
+				assertPosting(transaction(sale).postings().get(1), "fee", "Provision", "6.9");
+				assertPosting(transaction(sale).postings().get(2), "tax", printed, "25.1");
+
+				ParseResult income = FormMapping.kept(DocumentParser.getInstance().parse("ING:Ertragsabrechnung", ArtificialSettlementLayout.income("Dividendengutschrift", "25,00")
+					.row("Zins-/Dividendensatz", "EUR", "4,00").eur("Brutto", "100,00").eur(printed, "25,10").end("Gesamtbetrag zu Ihren Gunsten", "74,90").toPdf()));
+				assertEquals(List.of(), income.failedChecks());
+				assertPosting(transaction(income).postings().get(1), "tax", printed, "25.1");
+			}
+			ParseResult advance = DocumentParser.getInstance().parse("ING:Vorabpauschale", ArtificialDepotLetters.advanceTaxNamed(label));
+			assertEquals(label, taxes.contains(label) ? List.of() : List.of("taxes are known"), advance.failedChecks().stream().map(CheckResult::name).toList());
+		}
 	}
 
 	/**

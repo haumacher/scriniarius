@@ -5,9 +5,15 @@ package de.haumacher.scriniarius.account;
 
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -17,7 +23,11 @@ import com.top_logic.util.Resources;
 
 import de.haumacher.scriniarius.bank.parser.CamtReader;
 import de.haumacher.scriniarius.bank.parser.DocumentChecks;
+import de.haumacher.scriniarius.bank.parser.FormReading;
+import de.haumacher.scriniarius.bank.parser.ParserDrafter;
+import de.haumacher.scriniarius.bank.parser.ParserDrafter.Problem;
 import de.haumacher.scriniarius.bank.parser.result.CheckResult;
+import de.haumacher.scriniarius.bank.parser.result.FormReader;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 
 /**
@@ -45,8 +55,10 @@ final class BankProblems {
 		Map.entry(Parsers.KIND_CHECK, I18NConstants.CHECK_KIND),
 		Map.entry("amounts in EUR", I18NConstants.CHECK_CURRENCY),
 		Map.entry("foreign currency lines converted", I18NConstants.CHECK_CONVERSION),
+		Map.entry(FormReader.CONVERSION, I18NConstants.CHECK_RATE),
 		Map.entry("amounts readable", I18NConstants.CHECK_READABLE),
 		Map.entry(DocumentChecks.NUMBERS, I18NConstants.CHECK_NUMBERS),
+		Map.entry(DocumentChecks.COMPLETE, I18NConstants.CHECK_COMPLETE),
 		Map.entry(CamtReader.READABLE, I18NConstants.CHECK_FILE),
 		Map.entry(CamtReader.ONE_ACCOUNT, I18NConstants.CHECK_ONE_ACCOUNT),
 		Map.entry(CamtReader.LINES, I18NConstants.CHECK_LINES),
@@ -81,13 +93,70 @@ final class BankProblems {
 		Map.entry("one security", I18NConstants.CHECK_MOVEMENT),
 		Map.entry("ISIN check digit", I18NConstants.CHECK_IDENTIFIERS),
 		Map.entry("ISIN check digits", I18NConstants.CHECK_IDENTIFIERS),
-		Map.entry("gross, fee and net", I18NConstants.CHECK_FEES));
+		Map.entry("gross, fee and net", I18NConstants.CHECK_FEES),
+		Map.entry(FormReader.MISSING + FormReader.SECURITY, I18NConstants.NOT_BOOKED_NO_SECURITY),
+		Map.entry(FormReader.MISSING + FormReader.MOVEMENT, I18NConstants.CHECK_MOVEMENT));
+
+	/** The names of the entries of the forms. One of a list is there without the list. */
+	private static final Map<String, ResKey> FIELDS = Map.ofEntries(
+		Map.entry("bank", I18NConstants.FIELD_BANK),
+		Map.entry("portfolio", I18NConstants.FIELD_PORTFOLIO),
+		Map.entry("isin", I18NConstants.FIELD_ISIN),
+		Map.entry("wkn", I18NConstants.FIELD_WKN),
+		Map.entry("security", I18NConstants.FIELD_SECURITY),
+		Map.entry("name", I18NConstants.FIELD_SECURITY),
+		Map.entry(FormReader.SECURITY, I18NConstants.FIELD_ISIN),
+		Map.entry(FormReader.DAY, I18NConstants.FIELD_DAY),
+		Map.entry(FormReader.QUANTITY, I18NConstants.FIELD_QUANTITY),
+		Map.entry("price", I18NConstants.FIELD_PRICE),
+		Map.entry("priceCurrency", I18NConstants.FIELD_PRICE_CURRENCY),
+		Map.entry(FormReader.GROSS, I18NConstants.FIELD_GROSS),
+		Map.entry("originalAmount", I18NConstants.FIELD_ORIGINAL_AMOUNT),
+		Map.entry("originalCurrency", I18NConstants.FIELD_ORIGINAL_CURRENCY),
+		Map.entry("exchangeRate", I18NConstants.FIELD_EXCHANGE_RATE),
+		Map.entry(FormReader.CHARGES, I18NConstants.FIELD_CHARGES),
+		Map.entry(FormReader.NET, I18NConstants.FIELD_NET),
+		Map.entry("paymentDay", I18NConstants.FIELD_PAYMENT_DAY),
+		Map.entry("iban", I18NConstants.FIELD_IBAN),
+		Map.entry("label", I18NConstants.FIELD_LABEL),
+		Map.entry("reference", I18NConstants.FIELD_REFERENCE),
+		Map.entry("executionTime", I18NConstants.FIELD_EXECUTION_TIME),
+		Map.entry(FormReader.MOVEMENT, I18NConstants.FIELD_MOVEMENT),
+		Map.entry("split", I18NConstants.FIELD_SPLIT),
+		Map.entry(FormReader.REINVESTED, I18NConstants.FIELD_REINVESTED),
+		Map.entry("reinvestedPrice", I18NConstants.FIELD_REINVESTED_PRICE),
+		Map.entry(FormReader.ABOUT, I18NConstants.FIELD_ABOUT),
+		Map.entry(FormReader.PARTS, I18NConstants.FIELD_PARTS),
+		Map.entry("accountName", I18NConstants.FIELD_ACCOUNT_NAME),
+		Map.entry("from", I18NConstants.FIELD_FROM),
+		Map.entry(FormReader.TO, I18NConstants.FIELD_PERIOD),
+		Map.entry("openingDay", I18NConstants.FIELD_OPENING_DAY),
+		Map.entry(FormReader.OPENING, I18NConstants.FIELD_OPENING),
+		Map.entry(FormReader.CLOSING, I18NConstants.FIELD_CLOSING),
+		Map.entry("exportedAt", I18NConstants.FIELD_EXPORTED_AT),
+		Map.entry(FormReader.LINES, I18NConstants.FIELD_LINES),
+		Map.entry(FormReader.POSITIONS, I18NConstants.FIELD_POSITIONS),
+		Map.entry(FormReader.TOTAL, I18NConstants.FIELD_TOTAL),
+		Map.entry("amount", I18NConstants.FIELD_AMOUNT),
+		Map.entry("valueDay", I18NConstants.FIELD_PAYMENT_DAY),
+		Map.entry("counterparty", I18NConstants.FIELD_COUNTERPARTY),
+		Map.entry("counterpartyAccount", I18NConstants.FIELD_COUNTERPARTY_ACCOUNT),
+		Map.entry("counterpartyBic", I18NConstants.FIELD_COUNTERPARTY_BIC),
+		Map.entry("purpose", I18NConstants.FIELD_PURPOSE),
+		Map.entry("bookingText", I18NConstants.FIELD_BOOKING_TEXT),
+		Map.entry("balance", I18NConstants.FIELD_BALANCE),
+		Map.entry("endToEndReference", I18NConstants.FIELD_END_TO_END),
+		Map.entry("mandateReference", I18NConstants.FIELD_MANDATE),
+		Map.entry("creditorId", I18NConstants.FIELD_CREDITOR),
+		Map.entry("value", I18NConstants.FIELD_VALUE),
+		Map.entry("cost", I18NConstants.FIELD_COST));
 
 	/** What a check says if it passed, by what it says if it failed. */
 	private static final Map<ResKey, ResKey> PASSED = Map.ofEntries(
 		Map.entry(I18NConstants.CHECK_BALANCES, I18NConstants.PASSED_BALANCES),
 		Map.entry(I18NConstants.CHECK_CURRENCY, I18NConstants.PASSED_CURRENCY),
 		Map.entry(I18NConstants.CHECK_CONVERSION, I18NConstants.PASSED_CONVERSION),
+		Map.entry(I18NConstants.CHECK_RATE, I18NConstants.PASSED_RATE),
 		Map.entry(I18NConstants.CHECK_NUMBERS, I18NConstants.PASSED_NUMBERS),
 		Map.entry(I18NConstants.CHECK_READABLE, I18NConstants.PASSED_READABLE),
 		Map.entry(I18NConstants.CHECK_FILE, I18NConstants.PASSED_FILE),
@@ -105,6 +174,12 @@ final class BankProblems {
 		Map.entry(I18NConstants.CHECK_MOVEMENT, I18NConstants.PASSED_MOVEMENT),
 		Map.entry(I18NConstants.CHECK_FEES, I18NConstants.PASSED_FEES));
 
+	private static final ResKey MISSING = I18NConstants.CHECK_MISSING__FIELD.fill(null).plain();
+
+	private static final ResKey NOT_READ = I18NConstants.CHECK_NOT_READ__FIELDS.fill(null).plain();
+
+	private static final ResKey NOT_READ_DETAILS = I18NConstants.CHECK_NOT_READ__FIELDS_DETAILS.fill(null, null).plain();
+
 	/** What gives the numbers, with what says the same without them. */
 	private static final Map<ResKey, ResKey> DETAILED = Map.of(
 		I18NConstants.CHECK_SUM__OPENING_LINES_SUM_CLOSING.fill(null, null, null, null).plain(), I18NConstants.CHECK_BALANCES,
@@ -113,6 +188,34 @@ final class BankProblems {
 
 	private BankProblems() {
 		// Static utility.
+	}
+
+	/** The name of an entry of a form, as {@link FormReading#errors()} names it. */
+	static ResKey field(String entry) {
+		int dot = entry.indexOf('.');
+		ResKey field = FIELDS.get(entry.substring(dot + 1));
+		return dot < 0 ? field
+			: entry.startsWith(FormReader.LINES) ? I18NConstants.FIELD_OF_LINE__FIELD.fill(field) : I18NConstants.FIELD_OF_POSITION__FIELD.fill(field);
+	}
+
+	/** The entry the check is about, <code>null</code> if it is about something else. */
+	private static String entry(CheckResult check) {
+		return Stream.of(FormReader.UNREAD, FormReader.MISSING).filter(check.name()::startsWith).map(prefix -> check.name().substring(prefix.length())).findFirst()
+			.orElse(null);
+	}
+
+	/** The names of all entries that could not be read, in one text. */
+	private static ResKey fields(List<CheckResult> checks) {
+		return fields(checks.stream().map(BankProblems::entry).toList());
+	}
+
+	/** The names of the entries in one text. */
+	static ResKey fields(Collection<String> entries) {
+		List<ResKey> fields = entries.stream().map(BankProblems::field).toList();
+		ResKey.Builder result = ResKey.builder();
+		ResourcesModule.getInstance().getSupportedLocales().forEach(locale -> result.add(locale,
+			fields.stream().map(Resources.getInstance(locale)::getString).distinct().collect(Collectors.joining(", "))));
+		return result.build();
 	}
 
 	/**
@@ -134,12 +237,67 @@ final class BankProblems {
 
 	/** The checks of the parser and of what it has read that the document has failed. */
 	static List<ResKey> of(ParseResult document) {
-		return document.failedChecks().stream().map(check -> check.name().equals(SUM) ? sum(document) : text(check)).distinct().toList();
+		List<CheckResult> unread = document.failedChecks().stream().filter(check -> check.name().startsWith(FormReader.UNREAD)).toList();
+		Stream<ResKey> others = document.failedChecks().stream().filter(check -> !unread.contains(check)).map(check -> of(document, check));
+		return Stream.concat(unread.isEmpty() ? Stream.of() : Stream.of(I18NConstants.CHECK_NOT_READ__FIELDS.fill(fields(unread))), others).distinct().toList();
+	}
+
+	private static ResKey of(ParseResult document, CheckResult check) {
+		return check.name().equals(SUM) ? sum(document) : text(check);
+	}
+
+	/**
+	 * What speaks against booking the document by the checks of its parser and by further reasons, for the author of the parser and for
+	 * a user. All entries that were not read are one problem, and the author is not told: the values of the entries say it.
+	 */
+	static List<Problem> problems(ParseResult document, List<ResKey> further) {
+		List<CheckResult> entries = document.failedChecks().stream().filter(check -> entry(check) != null).toList();
+		List<CheckResult> checks = document.failedChecks().stream().filter(check -> entry(check) == null).toList();
+		List<ResKey> all = together(checks.stream().map(check -> of(document, check)).distinct().toList(), further);
+		List<Problem> result = new ArrayList<>();
+		if (!entries.isEmpty()) {
+			String details = entries.stream().map(check -> entry(check) + ": " + (check.name().startsWith(FormReader.MISSING) ? "missing" : check.message()))
+				.collect(Collectors.joining("; "));
+			result.add(new Problem(null, I18NConstants.CHECK_NOT_READ__FIELDS_DETAILS.fill(fields(entries), ParserDrafter.inLine(details))));
+		}
+		Set<String> said = new HashSet<>();
+		for (CheckResult check : checks) {
+			ResKey reason = of(document, check);
+			// With the numbers, if somebody gives them.
+			ResKey detailed = all.stream().filter(text -> reason.equals(DETAILED.get(text.plain()))).findFirst().orElse(reason);
+			said.add(ResKey.encode(detailed));
+			result.add(new Problem("Failed check '" + check.name() + "': " + check.message(), detailed));
+		}
+		Resources english = Resources.getInstance(Locale.ENGLISH);
+		all.stream().filter(reason -> !said.contains(ResKey.encode(reason))).forEach(reason -> result.add(new Problem(english.getString(reason), reason)));
+		return result;
+	}
+
+	/** What can be said of the reasons without quoting the document, in one text. <code>null</code> if there is nothing. */
+	static ResKey withoutValues(List<ResKey> reasons) {
+		Set<ResKey> plain = new LinkedHashSet<>();
+		for (ResKey reason : reasons) {
+			boolean isUnread = reason.plain().equals(NOT_READ_DETAILS);
+			ResKey general = isUnread ? I18NConstants.CHECK_NOT_READ__FIELDS.fill(reason.arguments()[0]) : DETAILED.getOrDefault(reason.plain(), reason);
+			if (general.plain().equals(general) || general.plain().equals(MISSING) || general.plain().equals(NOT_READ)) {
+				plain.add(general);
+			}
+		}
+		if (plain.isEmpty()) {
+			return null;
+		}
+		ResKey.Builder result = ResKey.builder();
+		ResourcesModule.getInstance().getSupportedLocales().forEach(locale -> result.add(locale,
+			plain.stream().map(Resources.getInstance(locale)::getString).collect(Collectors.joining(" "))));
+		return result.build();
 	}
 
 	/** What a user is told of a failed check. */
 	static ResKey text(CheckResult check) {
 		ResKey text = CHECKS.get(check.name());
+		if (text == null && entry(check) != null) {
+			return I18NConstants.CHECK_MISSING__FIELD.fill(field(entry(check)));
+		}
 		return text == null ? I18NConstants.CHECK_FAILED__NAME.fill(check.name()) : text;
 	}
 
