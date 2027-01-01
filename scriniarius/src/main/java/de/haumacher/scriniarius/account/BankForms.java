@@ -92,7 +92,8 @@ final class BankForms {
 
 	/** Whether what the document says is stored. */
 	static boolean isFilled(TLObject part) {
-		return part.tValueByName(FORM_STATE) == state(FILLED);
+		// By its name: the form of a deleted document has the constant of that time.
+		return FILLED.equals(nameOf(part.tValueByName(FORM_STATE)));
 	}
 
 	/** Which form the part is. */
@@ -210,7 +211,7 @@ final class BankForms {
 	}
 
 	private static void write(TLObject stored, Settlement settlement) {
-		BankRecords.update(stored, KIND, constant("SettlementKind", name(settlement.kind())));
+		BankRecords.update(stored, KIND, settlement.kind() == null ? null : constant("SettlementKind", name(settlement.kind())));
 		BankRecords.update(stored, LABEL, settlement.label());
 		BankRecords.update(stored, "description", settlement.description());
 		BankRecords.update(stored, Payments.DATE, Days.stored(settlement.day()));
@@ -235,7 +236,7 @@ final class BankForms {
 	}
 
 	private static void write(TLObject stored, Charge charge) {
-		BankRecords.update(stored, KIND, constant("ChargeKind", name(charge.kind())));
+		BankRecords.update(stored, KIND, charge.kind() == null ? null : constant("ChargeKind", name(charge.kind())));
 		BankRecords.update(stored, LABEL, charge.label());
 		BankRecords.update(stored, Payments.AMOUNT, number(charge.amount()));
 		BankRecords.update(stored, BankRecords.ROW_KEY, charge.key());
@@ -321,7 +322,7 @@ final class BankForms {
 	}
 
 	private static Settlement settlement(TLObject stored) {
-		return new Settlement(SettlementKind.valueOf(constantName(stored)), text(stored, LABEL), text(stored, "description"), day(stored, Payments.DATE), units(stored),
+		return new Settlement(kind(SettlementKind.class, stored), text(stored, LABEL), text(stored, "description"), day(stored, Payments.DATE), units(stored),
 			Payments.objects(stored.tValueByName(EXECUTIONS)).stream().map(BankForms::units).toList(),
 			Payments.objects(stored.tValueByName(CHARGES)).stream().map(BankForms::charge).toList(), number(stored, "net"), day(stored, "paymentDate"));
 	}
@@ -334,7 +335,7 @@ final class BankForms {
 	}
 
 	private static Charge charge(TLObject stored) {
-		return new Charge(ChargeKind.valueOf(constantName(stored)), text(stored, LABEL), number(stored, Payments.AMOUNT), BankRecords.key(stored));
+		return new Charge(kind(ChargeKind.class, stored), text(stored, LABEL), number(stored, Payments.AMOUNT), BankRecords.key(stored));
 	}
 
 	private static ProposedSnapshotPosition position(TLObject stored) {
@@ -344,8 +345,10 @@ final class BankForms {
 			number(stored, Portfolios.PRICE), number(stored, VALUE), number(stored, COST));
 	}
 
-	private static String constantName(TLObject stored) {
-		return nameOf(stored.tValueByName(KIND)).toUpperCase(Locale.ROOT);
+	/** Missing only while a person fills in a form, see {@link FilledForms}. */
+	private static <E extends Enum<E>> E kind(Class<E> type, TLObject stored) {
+		String name = nameOf(stored.tValueByName(KIND));
+		return name == null ? null : Enum.valueOf(type, name.toUpperCase(Locale.ROOT));
 	}
 
 	private static String nameOf(Object constant) {

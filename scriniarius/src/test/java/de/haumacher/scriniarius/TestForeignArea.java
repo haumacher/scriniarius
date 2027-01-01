@@ -85,6 +85,7 @@ public class TestForeignArea extends BasicTestCase {
 		Map.entry("TestWrittenParsers.testAdministration", names("ShippedParser")),
 		Map.entry("TestWrittenParsers.testInsteadOfShipped", names("ShippedAlternative")),
 		Map.entry("TestWrittenParsers.testMembers", names("CanCorrectParser CorrectParser ParserChecks ParserEntries ParserReplacement KeptReason TryParser ParserProgress ParserReason ParserResult ParserTrials Parsers WithdrawParser")),
+		Map.entry("TestFilledForms.testRights", names("ConfirmForm DiscardForm FormToConfirm")),
 		Map.entry("TestWrittenParsers.testReadDifferently", names("BookAgain BookAgainQuestion BookAsRead FollowReading LeaveAsBooked ReadDifferences")),
 		Map.entry("TestWrittenParsers.testAllNewTexts", names("CanReleaseKind NewTexts ReleaseKind")),
 		Map.entry("TestAccounts.testNoAccess", names("NewPosting")),

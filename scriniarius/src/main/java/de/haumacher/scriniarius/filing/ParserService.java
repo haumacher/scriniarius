@@ -32,17 +32,19 @@ import de.haumacher.scriniarius.account.ParserRequests.Tried;
 import de.haumacher.scriniarius.account.ParserRequests.Work;
 import de.haumacher.scriniarius.bank.parser.DraftException;
 import de.haumacher.scriniarius.bank.parser.DraftException.Reason;
+import de.haumacher.scriniarius.bank.parser.FormFiller;
+import de.haumacher.scriniarius.bank.parser.FormFiller.Filled;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter.Draft;
 import de.haumacher.scriniarius.bank.parser.WrittenParser;
 import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
 
 /**
- * Has the language model write the parsers somebody has asked for, one after the other.
+ * Has the language model write the parsers and fill in the forms somebody has asked for, one after the other.
  *
  * <p>
  * The queue are the requests ({@link ParserRequests}), which also tell how far the work is. One that was cut off by a stop
- * of the application is begun anew. The language model is asked with the account that has asked for the parser.
+ * of the application is begun anew. The language model is asked with the account that has asked for it.
  * </p>
  *
  * <p>
@@ -77,7 +79,8 @@ public class ParserService extends ConfiguredManagedClass<ParserService.Config> 
 	public interface Config extends ConfiguredManagedClass.Config<ParserService> {
 
 		/**
-		 * Asks the language model: a TL-Script function <code>messages -&gt; ...</code>, run outside a transaction. Its result is
+		 * Asks the language model: a TL-Script function <code>messages -&gt; format -&gt; ...</code>, run outside a transaction. The format
+		 * of the answer is that of <code>aiChat</code>, and nothing if the answer is a text. The result is
 		 * a dictionary with the <code>answer</code>, or with the message of a failure as <code>error</code>.
 		 */
 		@Name("ask")
@@ -160,9 +163,15 @@ public class ParserService extends ConfiguredManagedClass<ParserService.Config> 
 				throw new DraftException(Reason.UNREADABLE);
 			}
 			Person account = work.account() == null ? administrator() : work.account();
+			if (begun.form() != null) {
+				Filled filled = inContext(account, () -> new FormFiller(this::ask, ParserRequests::problems).fill(begun.form(),
+					call -> change(request, begun, () -> ParserRequests.round(request, call))));
+				change(request, begun, () -> ParserRequests.store(request, begun, filled));
+				return;
+			}
 			Work full = inContext(account, begun::withSimilar);
 			work = full;
-			Draft draft = inContext(account, () -> new ParserDrafter(this::ask, written -> ParserRequests.fitsOther(written, full), ParserRequests::problems,
+			Draft draft = inContext(account, () -> new ParserDrafter(messages -> ask(messages, null), written -> ParserRequests.fitsOther(written, full), ParserRequests::problems,
 				ParserRequests.archive(full, this::checkRunning))
 				.draft(full.file(), full.order(), progress(request, full)));
 			List<Tried> others = inContext(account, () -> ParserRequests.tryOthers(draft, full, this::checkRunning));
@@ -224,7 +233,7 @@ public class ParserService extends ConfiguredManagedClass<ParserService.Config> 
 	/** The message may quote the document, its class and place do not. */
 	private static void log(Throwable ex) {
 		StackTraceElement[] trace = ex.getStackTrace();
-		Logger.error("Writing a parser failed: " + ex.getClass().getName() + (trace.length == 0 ? "" : " at " + trace[0]), ParserService.class);
+		Logger.error("Writing a parser or filling in a form failed: " + ex.getClass().getName() + (trace.length == 0 ? "" : " at " + trace[0]), ParserService.class);
 	}
 
 	/**
@@ -248,11 +257,11 @@ public class ParserService extends ConfiguredManagedClass<ParserService.Config> 
 		}
 	}
 
-	private String ask(List<Map<String, Object>> messages) {
+	private String ask(List<Map<String, Object>> messages, Map<String, Object> format) {
 		if (_ask == null) {
 			_ask = QueryExecutor.compile(getConfig().getAsk());
 		}
-		Map<?, ?> result = (Map<?, ?>) _ask.execute(messages);
+		Map<?, ?> result = (Map<?, ?>) _ask.execute(messages, format);
 		if (_loop.isStopped()) {
 			// What comes out of a request that is cut off is no answer.
 			throw new CutOff();
@@ -266,7 +275,7 @@ public class ParserService extends ConfiguredManagedClass<ParserService.Config> 
 			return "";
 		}
 		// What the provider says may quote the request.
-		Logger.warn("The language model has not answered to the request for a parser: " + (kind == null ? "unknown failure" : kind.getKey()), ParserService.class);
+		Logger.warn("The language model has not answered to the request for a parser or a form: " + (kind == null ? "unknown failure" : kind.getKey()), ParserService.class);
 		throw new DraftException(com.top_logic.ai.core.scripting.I18NConstants.ERROR_CONTEXT_WINDOW_FULL.plain().equals(kind) ? Reason.TOO_LONG : Reason.NO_MODEL);
 	}
 

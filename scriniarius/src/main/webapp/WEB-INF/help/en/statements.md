@@ -20,7 +20,8 @@ any typing.
 
 Scriniarius does not know every bank yet. A statement it does not know is read by the language model like any other document, and its
 payments are not booked. You find it in the [open items](doc:open-items#no-parser) then, where you can have a
-parser written for it: afterwards Scriniarius knows the statements of this bank. Or you export the transactions there in the format CAMT.
+parser written for it: afterwards Scriniarius knows the statements of this bank. For a single document or a scan, you can have the
+[form filled in](doc:open-items#form-to-confirm) instead. Or you export the transactions there in the format CAMT.
 
 For statements it knows, Scriniarius needs no language model. It checks whether the amounts fit the balances of the statement. If they do
 not, nothing is booked. The document and the [open items](doc:open-items#document-not-booked) say why.

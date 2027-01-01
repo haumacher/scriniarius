@@ -57,6 +57,11 @@
 			inputs="statement"
 			observed-types="scriniarius:BankDocument"
 		/>
+		<derived-channel name="origin"
+			expr="$statement.get(`scriniarius:BankDocument#origin`)"
+			inputs="statement"
+			observed-types="scriniarius:BankDocument"
+		/>
 		<derived-channel name="period"
 			expr="if(!$ofAccount, [], [$statement.get(`scriniarius:AccountStatement#from`), $statement.get(`scriniarius:BankDocument#to`)]).filter(day -> $day != null).map(day -> label($day)).join(' – ')"
 			inputs="statement, ofAccount"
@@ -118,20 +123,40 @@
 					</tooltip>
 				</label>
 			</value-input>
-			<value-input
-				readonly="true"
-				type="tl.core:String"
-				value="parser"
-			>
-				<label>
-					<en>Parser</en>
-					<de>Parser</de>
-					<tooltip>
-						<en>The parser that has read what is shown and booked here.</en>
-						<de>Der Parser, der gelesen hat, was hier gezeigt wird und gebucht ist.</de>
-					</tooltip>
-				</label>
-			</value-input>
+			<switch input="origin">
+				<case test="$origin != null">
+					<value-input
+						readonly="true"
+						type="scriniarius:FormOrigin"
+						value="origin"
+					>
+						<label>
+							<en>Filled in by</en>
+							<de>Ausgefüllt von</de>
+							<tooltip>
+								<en>No parser has read what is shown here. A language model has filled it in, and nothing of it is booked until somebody has confirmed it.</en>
+								<de>Was hier gezeigt wird, hat kein Parser gelesen. Ein Sprachmodell hat es ausgefüllt, und nichts davon wird gebucht, bevor jemand es bestätigt hat.</de>
+							</tooltip>
+						</label>
+					</value-input>
+				</case>
+				<default>
+					<value-input
+						readonly="true"
+						type="tl.core:String"
+						value="parser"
+					>
+						<label>
+							<en>Parser</en>
+							<de>Parser</de>
+							<tooltip>
+								<en>The parser that has read what is shown and booked here.</en>
+								<de>Der Parser, der gelesen hat, was hier gezeigt wird und gebucht ist.</de>
+							</tooltip>
+						</label>
+					</value-input>
+				</default>
+			</switch>
 			<switch input="account">
 				<case test="$account != null">
 					<value-input

@@ -40,6 +40,9 @@ public class TestParserMigration extends BasicTestCase {
 		<delete-property name="scriniarius:BankDocument#toBook"/>
 		<delete-property name="scriniarius:Document#readWithDeleted"/>
 		<delete-enumeration name="scriniarius:KeptState"/>
+		<delete-reference name="scriniarius:BankDocument#origin"/>
+		<delete-property name="scriniarius:ParserRequest#forForm"/>
+		<delete-enumeration name="scriniarius:FormOrigin"/>
 		<delete-reference name="scriniarius:ParserChange#document"/>
 		<delete-class name="scriniarius:ParserChange"/>""";
 
@@ -86,6 +89,7 @@ public class TestParserMigration extends BasicTestCase {
 				TestKindsMigration.run(connection, migration("Confirmed_documents").getProcessors());
 				TestKindsMigration.run(connection, migration("Replaced_parsers").getProcessors());
 				TestKindsMigration.run(connection, migration("Kept_documents").getProcessors());
+				TestKindsMigration.run(connection, migration("Filled_forms").getProcessors());
 				assertEquals("The upgrade of the model finds no difference.", String.join("\n", model), String.join("\n", model(connection, TYPES)));
 			}
 		});
@@ -98,6 +102,7 @@ public class TestParserMigration extends BasicTestCase {
 		TestKindsMigration.run(connection, migration("Confirmed_documents").getProcessors());
 		TestKindsMigration.run(connection, migration("Replaced_parsers").getProcessors());
 		TestKindsMigration.run(connection, migration("Kept_documents").getProcessors());
+		TestKindsMigration.run(connection, migration("Filled_forms").getProcessors());
 	}
 
 	/** The tests on the services of the filing. */

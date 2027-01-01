@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	What filled-form.view.xml shows of the document in the "document" channel: what is missing, what the document does not
+	confirm, and the form itself. What belongs to one settlement is a form of its own, that of the one in the
+	"settlement" channel. The channels "editing" and "editingSettlement" say which form is being edited.
+-->
+<view>
+	<channels>
+		<channel name="document"/>
+		<channel name="editing"/>
+		<channel name="editingSettlement"/>
+		<channel name="chosen"/>
+		<derived-channel name="waits"
+			expr="if($document == null, null, scriniariusFormToConfirm($document))"
+			inputs="document"
+			observed-types="scriniarius:Document, scriniarius:BankDocument, scriniarius:DocumentLine, scriniarius:SettledUnits, scriniarius:SettlementCharge, scriniarius:StatedPosition"
+		/>
+		<derived-channel name="problems"
+			expr="if($waits == null, null, $waits['problems'])"
+			inputs="waits"
+		/>
+		<derived-channel name="remarks"
+			expr="if($waits == null, null, $waits['remarks'])"
+			inputs="waits"
+		/>
+		<derived-channel name="statement"
+			expr="if($waits == null, null, $document.get(`scriniarius:Document#bankDocument`))"
+			inputs="document, waits"
+			observed-types="scriniarius:Document, scriniarius:BankDocument"
+		/>
+		<derived-channel name="ofAccount"
+			expr="$statement != null and $statement.instanceOf(`scriniarius:AccountStatement`)"
+			inputs="statement"
+		/>
+		<derived-channel name="ofPortfolio"
+			expr="$statement != null and $statement.instanceOf(`scriniarius:PortfolioStatement`)"
+			inputs="statement"
+		/>
+		<derived-channel name="settlements"
+			expr="if($statement != null and $statement.instanceOf(`scriniarius:SecuritiesDocument`), $statement.get(`scriniarius:SecuritiesDocument#settlements`).toList(), [])"
+			inputs="statement"
+			observed-types="scriniarius:BankDocument, scriniarius:SettledUnits"
+		/>
+		<derived-channel name="settlement"
+			expr="if($settlements.containsElement($chosen), $chosen, $settlements.firstElement())"
+			inputs="settlements, chosen"
+		/>
+	</channels>
+	<stack>
+		<alert
+			inputs="problems"
+			message-expr="$problems"
+			severity="warning"
+			visible-if="$problems != null"
+		>
+			<title>
+				<en>This cannot be booked yet.</en>
+				<de>So lässt sich das noch nicht buchen.</de>
+			</title>
+		</alert>
+		<alert
+			inputs="remarks"
+			message-expr="$remarks"
+			severity="warning"
+			visible-if="$remarks != null"
+		>
+			<title>
+				<en>Compare the form with the document.</en>
+				<de>Vergleichen Sie das Formular mit dem Dokument.</de>
+			</title>
+		</alert>
+		<alert
+			inputs="remarks"
+			severity="info"
+			visible-if="$remarks == null"
+		>
+			<title>
+				<en>A language model has filled in this form.</en>
+				<de>Ein Sprachmodell hat dieses Formular ausgefüllt.</de>
+			</title>
+			<message>
+				<en>Compare it with the document and correct what is wrong. Nothing is booked until you confirm it.</en>
+				<de>Vergleichen Sie es mit dem Dokument und korrigieren Sie, was falsch ist. Gebucht wird erst, wenn Sie es bestätigen.</de>
+			</message>
+		</alert>
+		<panel fill="false">
+			<title>
+				<en>Document</en>
+				<de>Dokument</de>
+			</title>
+			<form
+				editMode="editing"
+				input="statement"
+				with-inset="true"
+			>
+				<value-input
+					readonly="true"
+					type="scriniarius:Document"
+					value="document"
+				>
+					<label>
+						<en>Document</en>
+						<de>Dokument</de>
+					</label>
+				</value-input>
+				<field attribute="kind"
+					readonly="true"
+				/>
+				<field attribute="bank"/>
+				<field attribute="statedAccount"/>
+				<switch input="ofAccount">
+					<case test="$ofAccount">
+						<field attribute="from"/>
+						<field attribute="to"/>
+						<field attribute="openingBalance"/>
+						<field attribute="closingBalance"/>
+						<attribute-table attribute="lines">
+							<columns>
+								<column attribute="date"/>
+								<column attribute="counterparty"/>
+								<column attribute="amount"/>
+								<column attribute="purpose"
+									hide-when-compact="true"
+								/>
+							</columns>
+						</attribute-table>
+					</case>
+					<default>
+						<field attribute="settlementAccount"/>
+					</default>
+				</switch>
+				<visible-if
+					expr="$ofPortfolio"
+					input="ofPortfolio"
+				>
+					<field attribute="to"/>
+					<field attribute="totalValue"/>
+					<attribute-table attribute="positions">
+						<columns>
+							<column attribute="name"/>
+							<column attribute="isin"/>
+							<column attribute="quantity"/>
+							<column attribute="price"/>
+							<column attribute="value"/>
+						</columns>
+					</attribute-table>
+				</visible-if>
+			</form>
+		</panel>
+		<visible-if
+			expr="$settlements.size() > 1"
+			input="settlements"
+		>
+			<panel fill="false">
+				<title>
+					<en>Settlements</en>
+					<de>Abrechnungen</de>
+				</title>
+				<table
+					inputs="settlements"
+					selection="chosen"
+					types="scriniarius:Settlement"
+				>
+					<columns>
+						<column attribute="kind"/>
+						<column attribute="date"/>
+						<column attribute="name"/>
+						<column attribute="net"/>
+					</columns>
+					<rows>$settlements</rows>
+				</table>
+			</panel>
+		</visible-if>
+		<visible-if
+			expr="$settlement != null"
+			input="settlement"
+		>
+			<panel fill="false">
+				<title>
+					<en>Settlement</en>
+					<de>Abrechnung</de>
+				</title>
+				<form
+					editMode="editingSettlement"
+					input="settlement"
+					with-inset="true"
+				>
+					<field attribute="kind"/>
+					<field attribute="date"/>
+					<field attribute="name"/>
+					<field attribute="isin"/>
+					<field attribute="wkn"/>
+					<field attribute="quantity"/>
+					<field attribute="price"/>
+					<field attribute="priceCurrency"/>
+					<field attribute="gross"/>
+					<field attribute="originalAmount"/>
+					<field attribute="originalCurrency"/>
+					<field attribute="exchangeRate"/>
+					<field attribute="net"/>
+					<field attribute="paymentDate"/>
+					<attribute-table attribute="charges">
+						<columns>
+							<column attribute="kind"/>
+							<column attribute="label"/>
+							<column attribute="amount"/>
+						</columns>
+					</attribute-table>
+					<attribute-table attribute="executions">
+						<columns>
+							<column attribute="name"/>
+							<column attribute="isin"/>
+							<column attribute="quantity"/>
+							<column attribute="price"/>
+							<column attribute="gross"/>
+						</columns>
+					</attribute-table>
+				</form>
+			</panel>
+		</visible-if>
+	</stack>
+</view>

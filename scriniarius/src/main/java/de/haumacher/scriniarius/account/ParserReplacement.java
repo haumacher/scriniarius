@@ -311,7 +311,7 @@ public final class ParserReplacement {
 	 * @return Whether that is done. Otherwise nothing is booked yet, or it cannot be booked as it is read now and has failed.
 	 */
 	static boolean isDecided(TLObject document, ParseResult now) {
-		if (!BankImport.isAnyBooked(document) || unreadBecause(now) != null) {
+		if (!BankImport.isAnyBooked(document) && !isConfirmed(document) || unreadBecause(now) != null) {
 			return false;
 		}
 		if (isReplaced(document, now) || !losing(document, now).isEmpty() || isAnyInDoubt(document, now)) {
@@ -337,8 +337,21 @@ public final class ParserReplacement {
 		return BankImport.deleted(document, BankForm.of(now), BankImport.isSameFile(document));
 	}
 
-	/** Whether what is booked from the document was read by a former parser in the same file. */
+	/** Whether a person has confirmed the form of the file the document still has, which no parser has filled in. */
+	private static boolean isConfirmed(TLObject document) {
+		return FilledForms.isConfirmed(BankRecords.part(document)) && BankImport.isSameFile(document);
+	}
+
+	/** Whether the document can be booked as a parser has read it. */
+	static boolean isReadable(ParseResult result) {
+		return unreadBecause(result) == null;
+	}
+
+	/** Whether what is booked from the document was read by a former parser in the same file, or confirmed by a person without any. */
 	static boolean isReplaced(TLObject document, ParseResult now) {
+		if (isConfirmed(document)) {
+			return true;
+		}
 		TLObject parser = Parsers.active().stream().filter(active -> active.tValueByName(Parsers.DOCUMENT_TYPE).equals(now.documentType())).findFirst().orElse(null);
 		return parser != null && BankImport.isAnyBooked(document) && writer(BankRecords.part(document), parser) != null
 			&& BankImport.isSameFile(document);

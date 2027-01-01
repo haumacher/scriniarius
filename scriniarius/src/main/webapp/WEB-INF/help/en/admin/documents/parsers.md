@@ -124,6 +124,7 @@ confirmed.
 - **No parser passes the checks:** open the document. *Attempts of the language model* shows for each which values it did
   not read correctly and what else was wrong, and its script. The language model has up to eight attempts, and it ends after three in a row that
   are no better than one before. An attempt that only lacks entries no check and no amount depends on passes without them, and the attempt says which. Press *Try again*, or use a stronger language model.
+  For a single document, the [form can be filled in](doc:open-items#form-to-confirm) instead.
 
 If you have said who the documents are from, it helps: the language model then gets up to two more of the same sender that look similar, and
 the parser has to read them all.

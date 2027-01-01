@@ -1,5 +1,5 @@
 ---
-description: Offene Punkte - was Scriniarius bei Zahlungen und Auszügen nicht selbst entscheiden kann, Zahlungen zuordnen, eine Rechnung ohne Konto, eine Zahlung für mehrere Verträge, ein anderer Betrag als im Vertrag, ein neuer oder geänderter Vertrag in einem Brief, Abschläge, die von der Rechnung abweichen, ein Darlehensauszug, der abweicht, ein mögliches Doppel, ein Dokument einer Bank, das nicht gebucht ist, eines, das ein korrigierter Parser anders liest, ein Dokument ohne Parser.
+description: Offene Punkte - was Scriniarius bei Zahlungen und Auszügen nicht selbst entscheiden kann, Zahlungen zuordnen, eine Rechnung ohne Konto, eine Zahlung für mehrere Verträge, ein anderer Betrag als im Vertrag, ein neuer oder geänderter Vertrag in einem Brief, Abschläge, die von der Rechnung abweichen, ein Darlehensauszug, der abweicht, ein mögliches Doppel, ein Dokument einer Bank, das nicht gebucht ist, eines, das ein korrigierter Parser anders liest, ein Dokument ohne Parser, ein Formular, das das Sprachmodell ausgefüllt hat.
 order: 47
 ---
 
@@ -130,10 +130,12 @@ Gibt der Administrator den bisherigen Parser wieder frei, verschwindet der Punkt
 
 Das Dokument ist ein Auszug, eine Wertpapierabrechnung oder eine Tabelle im Format CSV, aber Scriniarius kennt die Form nicht. Es wird abgelegt wie jedes andere, nur Zahlungen werden
 nicht daraus gebucht. Bietet Ihre Bank die Umsätze auch im [Format CAMT](doc:statements#umsätze-im-format-camt) an, brauchen Sie keinen Parser. Sonst gibt es
-zwei Antworten:
+drei Antworten:
 
 - *Parser schreiben lassen*: Das Sprachmodell schreibt einen Parser, der dieses Dokument und andere derselben Form lesen kann. Das dauert einige
   Minuten. Sie können die Seite inzwischen verlassen.
+- *Formular ausfüllen lassen*: Das Sprachmodell füllt das [Formular](#formular-bestätigen) dieses einen Dokuments selbst aus, und Sie bestätigen es. Das geht auch mit einem Scan. Es kostet für
+  jedes Dokument etwas. Kommen solche Dokumente immer wieder, lassen Sie einen Parser schreiben: Er wird einmal bezahlt und liest sie alle.
 - *Braucht keinen Parser*: Der Punkt ist erledigt. Wird das Dokument erneut gelesen oder seine Datei ersetzt, kommt er wieder.
 
 Ist der Parser geschrieben, sehen Sie, was er liest, etwa die Salden und Zahlungen eines Kontos oder die Beträge eines Kaufs. Vergleichen Sie das mit dem Dokument. Gebucht
@@ -141,6 +143,22 @@ wird erst, wenn ein [Administrator](doc:admin/documents/parsers) den Parser frei
 ebenso andere derselben Form.
 
 Gibt es am Ende keinen Parser, steht am Punkt der Grund, und *Erneut versuchen* beginnt von vorn. *Versuche des Sprachmodells* zeigt jeden Versuch und was daran falsch war. Das Dokument braucht einen eigenen Text; ein Scan
-genügt nicht. Einen Parser schreiben lassen können Sie auch an jedem Dokument, im Menü *Mehr*.
+genügt nicht. Einen Parser schreiben oder das Formular ausfüllen lassen können Sie auch am Dokument, im Menü *Mehr*. Von selbst geschieht beides nie.
 
 Dokumente, die gelesen wurden, bevor es diese Seite gab, stehen hier nicht. Lesen Sie eines erneut, wenn Sie es hier haben möchten.
+
+## Formular bestätigen
+
+Das Sprachmodell hat das Formular eines Dokuments ausgefüllt, und noch ist nichts gebucht. Sie sehen das Formular und das Dokument. Vergleichen Sie jeden Wert, denn ein Sprachmodell kann sich verlesen.
+
+- **Etwas ist falsch:** Korrigieren Sie es mit *Bearbeiten* und speichern Sie. Sie können auch Zeilen, Gebühren und Steuern ergänzen oder entfernen. Die Anwendung prüft das Formular sofort noch einmal, ohne
+  das Sprachmodell, und sagt oben, was nicht passt.
+- *Bestätigen*: Das Dokument wird gebucht, wie es im Formular steht. Dieselbe Datei erneut zu lesen ändert das Formular nicht. Liest später ein Parser das Dokument und findet andere
+  Werte, werden Sie [gefragt](#dokument-anders-gelesen).
+- *Verwerfen* entfernt das Formular, und das Dokument ist wieder eines [ohne Parser](#kein-parser).
+
+Das Sprachmodell wird einmal gefragt und ein zweites Mal, wenn etwas nicht passt. Jeder Wert muss im Dokument stehen; was dort nicht steht, wird weggelassen, und die Seite nennt es. Ein Scan hat keinen eigenen
+Text. Seine Werte sind mit dem verglichen, was das Sprachmodell zuvor daraus gelesen hat. Das beweist weniger, denn es kann denselben Wert zweimal falsch gelesen haben.
+
+Das Formular eines Auszugs gibt es nur, wenn der Saldo davor, die Zeilen und der Saldo danach zusammenpassen, denn ein Sprachmodell lässt manchmal Zeilen aus. Sonst, oder wenn das Dokument keine Salden nennt, sagt
+der Punkt das, und Sie können einen Parser schreiben lassen. Wird die Datei ersetzt, bevor Sie das Formular bestätigt haben, entfällt es.

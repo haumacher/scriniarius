@@ -227,6 +227,11 @@ public final class FormReader {
 			: List.of();
 	}
 
+	/** What a posting calls the entries of a line, by their names. Its day and its amount are not among them. */
+	public static Map<String, String> attributesOfLine() {
+		return OF_LINE;
+	}
+
 	/** The entries each row of a list must have. */
 	public static List<String> mandatoryOf(String list) {
 		return list.equals(POSITIONS) ? List.of(QUANTITY) : List.of(DAY, "amount");

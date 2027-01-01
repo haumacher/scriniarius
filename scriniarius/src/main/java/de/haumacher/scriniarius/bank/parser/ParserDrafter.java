@@ -1160,7 +1160,7 @@ public final class ParserDrafter {
 		throw new DraftException(Reason.UNREADABLE);
 	}
 
-	private static Map<String, Object> message(String role, String content) {
+	static Map<String, Object> message(String role, Object content) {
 		Map<String, Object> message = new LinkedHashMap<>();
 		message.put("role", role);
 		message.put("content", content);
@@ -1211,15 +1211,15 @@ public final class ParserDrafter {
 
 	/** The entries of the form, without those of other kinds. */
 	private static String form(DocumentKind kind) {
-		return section("Form of " + formName(kind)).lines().map(line -> {
+		return section("Form of " + formName(Form.of(kind))).lines().map(line -> {
 			Matcher kinds = OF_KINDS.matcher(line);
 			return !kinds.find() ? line : List.of(kinds.group(1).split(", ")).contains(kind.scriptName()) ? line.substring(0, kinds.start()) : null;
 		}).filter(Objects::nonNull).collect(Collectors.joining("\n")).replaceAll("\n{3,}", "\n\n");
 	}
 
 	/** What the headings of the guide call the form. */
-	private static String formName(DocumentKind kind) {
-		return switch (Form.of(kind)) {
+	static String formName(Form form) {
+		return switch (form) {
 			case SETTLEMENT -> "a settlement";
 			case STATEMENT -> "a statement";
 			case HOLDINGS -> "holdings";
@@ -1229,7 +1229,7 @@ public final class ParserDrafter {
 	private static String request(List<Shown> documents, DocumentKind kind, Order order) {
 		boolean isPdf = documents.get(0).document().isPdf();
 		StringBuilder result = new StringBuilder("# Example for another bank\n")
-			.append(section("Example of " + formName(kind) + (isPdf ? " as PDF" : " as text file")));
+			.append(section("Example of " + formName(Form.of(kind)) + (isPdf ? " as PDF" : " as text file")));
 		List<DocumentText> first = documents.stream().filter(shown -> !shown.isAdded()).map(Shown::document).toList();
 		List<String> texts = texts(documents.stream().map(shown -> shown.isAdded() ? added(shown.document(), first) : text(shown.document())).toList());
 		for (int n = 0; n < texts.size(); n++) {
@@ -1266,7 +1266,7 @@ public final class ParserDrafter {
 	}
 
 	/** A section of the guide, without its heading. */
-	private static String section(String heading) {
+	static String section(String heading) {
 		String mark = "\n## " + heading + "\n";
 		String text = Guide.TEXT;
 		int begin = text.indexOf(mark);

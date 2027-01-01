@@ -3,6 +3,8 @@
 What the language model is told about writing a parser: the sections "Kinds" to decide what a document is, and then only the form
 of this kind, the functions for its file format and one example (`ParserDrafter`). Keep it short, each request pays for it. Kinds in
 brackets at the end of a line are those the line is for; the model is told nothing of it for others.
+A model that fills in a form itself (`FormFiller`) gets the kinds and the forms of its document, without the lines that have an
+expression, and the section "Values instead of expressions". It has not said yet which kind it is, so the kinds in brackets stay.
 `FormReader` reads the forms, and the test `TestExamples` runs the examples and compares the names of the entries.
 
 ## Kinds
@@ -108,6 +110,18 @@ Checked: quantity * price = value, and the values add up to total.
 - $row["Text"].bankLine(1): its first line; .bankLine(-1): its last one; .bankLinesFrom(2): all from the second one
 - $row["Text"].bankTextAfter("Ref:", before: "Mandate:"): what follows some words in it
 - bankDebitOrCredit($row["Debit"], $row["Credit"]): the amount, if there is a column for each. With a column for the sign: bankDebitOrCredit($row["Sign"] == "S" ? $row["Amount"] : null, $row["Sign"] == "H" ? $row["Amount"] : null)
+
+## Values instead of expressions
+
+- Copy each value as it is printed, with its sign and its currency: "1.234,50-", "EUR 20,00", "5.3.". Never convert, round, add up or translate anything. null for what is not printed
+- Each value is searched in the document, and one that is not there is refused. So never correct a number that seems to be wrong, and never give one that only follows from others
+- bank, label, security, name and all texts of a line are copied, too. A text that goes on in the next line is one text, without the texts beside it
+- settlements: one for each trade, income or movement with amounts of its own, mostly only one. Parts of one trade are none [Settlement]
+- charges: each amount between gross and net once, with the text before it as label. received is true if it is in favour of the customer, such as a tax that is paid back; a printed minus alone does not say so [Settlement]
+- movement: in if the units come in, out if they go out; split is true only for a split; about is the ISIN of a security the document names though none of its units is moved [Settlement]
+- lines: all lines of the account in the order they are printed, none left out, none twice, also those of the last page. Old and new balances, carry-overs and totals are no lines [Statement]
+- lines.amount: if only a column or a word says that money leaves the account, put a minus before the amount [Statement]
+- positions: all of them in the order they are printed [Holdings]
 
 ## Expressions of a text file
 

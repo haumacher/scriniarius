@@ -77,7 +77,8 @@ one is a new parser.
 signs or hashes. All of that is made by `FormReader`, which turns the form into the same `ParseResult` a shipped script returns.
 There are three forms, for a settlement, a statement of an account and holdings; `FORMS.md` explains their entries. Which kind
 of document it is, and so which form, is not said by the script but stored beside it (`WrittenParser.kind()`). A parser without a
-kind is one of a former version and returns a whole result as this file describes it. It goes on working.
+kind is one of a former version and returns a whole result as this file describes it. It goes on working. The same forms are filled in by the language model itself, without
+a script, for a single document somebody asks for (`FormFiller`): it gives the printed values instead of expressions.
 
 **Each entry is an expression of its own** (`FormScript`), one line for each:
 

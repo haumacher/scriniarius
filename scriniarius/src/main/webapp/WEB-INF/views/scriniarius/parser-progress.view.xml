@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	What has become of the parser somebody has asked for, for the document in the "document" channel. Nothing if nobody has.
+	What has become of the parser or the form somebody has asked for, for the document in the "document" channel. Nothing if nobody has.
 	The page can be left meanwhile: the request is stored at the document, and with it what the language model has written in each
 	attempt.
 -->
@@ -21,6 +21,30 @@
 	</channels>
 	<stack gap="default">
 		<switch input="progress">
+			<case test="$progress != null and $progress['form'] and $progress['failed']">
+				<alert
+					inputs="progress"
+					message-expr="$progress['text']"
+					severity="warning"
+				>
+					<title>
+						<en>The form is not filled in.</en>
+						<de>Das Formular ist nicht ausgefüllt.</de>
+					</title>
+				</alert>
+			</case>
+			<case test="$progress != null and $progress['form']">
+				<alert
+					inputs="progress"
+					message-expr="$progress['text']"
+					severity="info"
+				>
+					<title>
+						<en>Form</en>
+						<de>Formular</de>
+					</title>
+				</alert>
+			</case>
 			<case test="$progress != null and $progress['failed']">
 				<alert
 					inputs="progress"

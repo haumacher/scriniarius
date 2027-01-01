@@ -71,6 +71,11 @@ public record FormReading(DocumentKind kind, Map<String, Entry> entries, Map<Str
 		}
 	}
 
+	/** What stands in a form that no script has read. */
+	public static FormReading of(DocumentKind kind, Map<String, Entry> entries, Map<String, List<Map<String, Entry>>> lists) {
+		return new FormReading(kind, entries, lists, List.of(), List.of(), List.of(), null, OfTable.NONE);
+	}
+
 	/** The value of an entry, <code>null</code> if there is none. */
 	public Object value(String name) {
 		Entry entry = entries.get(name);

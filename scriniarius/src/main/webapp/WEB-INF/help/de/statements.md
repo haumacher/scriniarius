@@ -20,7 +20,8 @@ Fügen Sie die Kontoauszüge Ihrer Bank hinzu wie jedes andere Dokument. Was dar
 
 Scriniarius kennt noch nicht jede Bank. Einen Auszug, den es nicht kennt, liest das Sprachmodell wie jedes andere Dokument, und seine
 Zahlungen werden nicht gebucht. Er steht dann unter [Offene Punkte](doc:open-items#kein-parser). Dort können Sie einen Parser
-schreiben lassen: Danach kennt Scriniarius die Auszüge dieser Bank. Oder Sie exportieren die Umsätze dort im Format CAMT.
+schreiben lassen: Danach kennt Scriniarius die Auszüge dieser Bank. Für ein einzelnes Dokument oder einen Scan lassen
+Sie stattdessen das [Formular ausfüllen](doc:open-items#formular-bestätigen). Oder Sie exportieren die Umsätze dort im Format CAMT.
 
 Für bekannte Auszüge braucht Scriniarius kein Sprachmodell. Es prüft, ob die Beträge zu den Salden des Auszugs passen. Passen sie nicht,
 wird nichts gebucht. Am Dokument und unter [Offene Punkte](doc:open-items#dokument-nicht-gebucht) steht, warum.

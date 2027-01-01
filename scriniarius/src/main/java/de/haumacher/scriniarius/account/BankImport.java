@@ -80,7 +80,7 @@ import de.haumacher.scriniarius.filing.FileFunctions;
 public final class BankImport {
 
 	/** The checks the parser itself has made and the document has failed. */
-	private static final String FAILED_CHECKS = "failedChecks";
+	static final String FAILED_CHECKS = "failedChecks";
 
 	/** Somebody has had the document read again, and nobody has done that yet: then a payment that was deleted comes back. */
 	private static final String WITH_DELETED = "readWithDeleted";
@@ -194,6 +194,11 @@ public final class BankImport {
 	static TLObject book(TLObject document, ParseResult result) {
 		note(document);
 		TLObject part = BankRecords.part(document);
+		if (FilledForms.isFilledIn(part) && isSameFile(document) && !ParserReplacement.isReadable(result)) {
+			// A parser that does not manage it is none that reads the document.
+			unread(document);
+			return BankRecords.part(document);
+		}
 		Object toBook = part == null ? null : part.tValueByName(TO_BOOK);
 		boolean isWithDeleted = withDeleted(document, BankForm.of(result));
 		Object all = isWithDeleted ? part.tValueByName(TO_BOOK) : null;
@@ -209,7 +214,7 @@ public final class BankImport {
 			// It is not booked as it is read now. Who wants that later has not asked for what was deleted.
 			BankRecords.update(part, TO_BOOK, toBook);
 		}
-		if (isDecided && ParserReplacement.isAsking(part)) {
+		if (isDecided && ParserReplacement.isAsking(part) && isAnyBooked(document)) {
 			passed(document);
 		}
 		return part;
@@ -268,7 +273,7 @@ public final class BankImport {
 	/** The document gets a file with the same content, such as one with turned pages. To be called before. */
 	static void contentKept(TLObject document, BinaryData file) {
 		TLObject part = BankRecords.part(document);
-		if (part != null && isBooked(part) && document.tValueByName("original") == null && isSameFile(document)) {
+		if (part != null && (isBooked(part) || FilledForms.isFilledIn(part)) && document.tValueByName("original") == null && isSameFile(document)) {
 			BankRecords.update(part, READ_FILE, hash(file));
 		}
 	}
@@ -317,6 +322,8 @@ public final class BankImport {
 		TLObject part = BankForms.part(document, form.type());
 		BankForms.write(part, form);
 		BankRecords.update(part, FAILED_CHECKS, former.tValueByName(FAILED_CHECKS));
+		BankRecords.update(part, READ_FILE, former.tValueByName(READ_FILE));
+		FilledForms.restore(part, former);
 		book(document, Map.of(), uncommitted, Set.of());
 	}
 
@@ -488,7 +495,8 @@ public final class BankImport {
 		if (!deleted.added().isEmpty()) {
 			return false;
 		}
-		if (!hasBookings(document)) {
+		// What a person has confirmed may still wait for its account.
+		if (!hasBookings(document) && (isBooked(part) || !FilledForms.isConfirmed(part))) {
 			return true;
 		}
 		BankForm before = BankForms.read(part);
@@ -538,6 +546,7 @@ public final class BankImport {
 		followTexts(document, form, isSameFile);
 		BankForms.write(part, form);
 		BankRecords.update(part, FAILED_CHECKS, null);
+		BankRecords.update(part, FilledForms.ORIGIN, null);
 		BankRecords.update(part, READ_FILE, hash(document));
 		storeToBook(document, form, deleted);
 		if (isAnyMissing(part)) {
@@ -855,10 +864,37 @@ public final class BankImport {
 		part = BankForms.part(document, form.type());
 		BankForms.write(part, form);
 		BankRecords.update(part, FAILED_CHECKS, BankProblems.stored(failed));
+		BankRecords.update(part, FilledForms.ORIGIN, null);
 		BankRecords.update(part, ParserReplacement.KEPT, null);
 		BankRecords.update(part, READ_FILE, hash(document));
 		storeToBook(document, form, deleted);
 		return true;
+	}
+
+	/**
+	 * Stores a form that no parser has filled in and that waits for a person.
+	 *
+	 * @param remarks
+	 *        What this person has to look at.
+	 */
+	static void propose(TLObject document, BankForm form, List<ResKey> remarks) {
+		TLObject part = BankForms.part(document, form.type());
+		BankForms.write(part, form);
+		BankRecords.update(part, FAILED_CHECKS, BankProblems.stored(remarks));
+		BankRecords.update(part, ParserReplacement.KEPT, null);
+		BankRecords.update(part, READ_FILE, hash(document));
+		FilledForms.proposed(part);
+		conclude(part, "failed", List.of(I18NConstants.NOT_BOOKED_UNCONFIRMED));
+	}
+
+	/** Books what a person has confirmed. */
+	static void confirm(TLObject document, BankForm form) {
+		boolean uncommitted = hasUncommitted();
+		TLObject part = BankForms.part(document, form.type());
+		BankForms.write(part, form);
+		BankRecords.update(part, FAILED_CHECKS, null);
+		FilledForms.confirmed(part);
+		book(document, Map.of(), uncommitted, Set.of());
 	}
 
 	/** Whether something was booked or recorded from the document. */
@@ -991,6 +1027,10 @@ public final class BankImport {
 	 */
 	private static TLObject book(TLObject document, Map<String, TLObject> decisions, boolean uncommitted, Set<String> deleted) {
 		TLObject part = BankRecords.part(document);
+		if (FilledForms.isProposed(part)) {
+			conclude(part, "failed", List.of(I18NConstants.NOT_BOOKED_UNCONFIRMED));
+			return part;
+		}
 		BankForm form = BankForms.read(part);
 		List<ResKey> problems = problems(part, form);
 		if (!problems.isEmpty()) {
@@ -1117,9 +1157,27 @@ public final class BankImport {
 		}
 	}
 
-	/** The file of the document fits no parser any more. What is booked stays. */
+	/** The file of the document fits no parser any more. What is booked stays, and so does a form of the same file that no parser has filled in. */
 	static void unread(TLObject document) {
 		note(document);
+		TLObject part = BankRecords.part(document);
+		if (FilledForms.isFilledIn(part) && isSameFile(document)) {
+			// A parser that was asked about is not in use any more.
+			BankRecords.update(part, ParserReplacement.KEPT, null);
+			if (FilledForms.isConfirmed(part)) {
+				boolean uncommitted = hasUncommitted();
+				BankForm form = BankForms.read(part);
+				withDeleted(document, form);
+				book(document, Map.of(), uncommitted, deleted(document, form, true).keys());
+			}
+			BankRecords.update(document, WITH_DELETED, null);
+			return;
+		}
+		if (FilledForms.isProposed(part)) {
+			// Nobody can confirm it any more.
+			forget(document);
+			return;
+		}
 		BankRecords.update(document, WITH_DELETED, null);
 		conclude(BankRecords.part(document), "failed", List.of(I18NConstants.ERROR_NOT_READ__DOCUMENT.fill(MetaLabelProvider.INSTANCE.getLabel(document))));
 	}

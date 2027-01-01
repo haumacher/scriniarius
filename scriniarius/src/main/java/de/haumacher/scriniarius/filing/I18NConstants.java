@@ -72,8 +72,8 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey TX_READ_AGAIN;
 
 	/**
-	 * @en Writing a parser for a document.
-	 * @de Parser für ein Dokument wird geschrieben.
+	 * @en The language model works on a document of a bank.
+	 * @de Das Sprachmodell bearbeitet ein Dokument einer Bank.
 	 */
 	public static ResKey TX_WRITING_PARSER;
 

@@ -227,7 +227,7 @@ enum OpenItemKind {
 		@Override
 		List<TLObject> ofArea(PreloadContext context, List<TLObject> found, TLObject area) {
 			// One whose bookings went with an account may ask whether it is booked as it is read now. That is the question then.
-			return found.stream().filter(BankRecords::isToBook).filter(part -> !(ParserReplacement.isAsking(part) && BankImport.isAccountLost(part))).map(TLObject::tContainer).filter(document -> isSettled(document, area)).toList();
+			return found.stream().filter(BankRecords::isToBook).filter(part -> !FilledForms.isProposed(part)).filter(part -> !(ParserReplacement.isAsking(part) && BankImport.isAccountLost(part))).map(TLObject::tContainer).filter(document -> isSettled(document, area)).toList();
 		}
 
 		@Override
@@ -255,6 +255,24 @@ enum OpenItemKind {
 		}
 	},
 
+	/** A document whose form a language model has filled in without a parser ({@link FilledForms}), and nobody has confirmed it yet. */
+	FILLED_FORM("filledForm", I18NConstants.OPEN_FILLED_FORM) {
+		@Override
+		List<TLObject> find() {
+			return FilledForms.proposed();
+		}
+
+		@Override
+		List<TLObject> ofArea(PreloadContext context, List<TLObject> found, TLObject area) {
+			return found.stream().filter(document -> isSettled(document, area)).toList();
+		}
+
+		@Override
+		OpenItem describe(TLObject document, PaymentMarks marks) {
+			return ofDocument(this, document, null, null);
+		}
+	},
+
 	/** A document that seems to be one of a bank, but that no parser can read. */
 	NO_PARSER("noParser", I18NConstants.OPEN_NO_PARSER) {
 		@Override
@@ -264,7 +282,7 @@ enum OpenItemKind {
 
 		@Override
 		List<TLObject> ofArea(PreloadContext context, List<TLObject> found, TLObject area) {
-			return found.stream().filter(document -> isSettled(document, area)).filter(ParserNeed::isNeeded).toList();
+			return found.stream().filter(document -> isSettled(document, area)).filter(ParserNeed::isNeeded).filter(document -> !FilledForms.isProposed(BankRecords.part(document))).toList();
 		}
 
 		@Override

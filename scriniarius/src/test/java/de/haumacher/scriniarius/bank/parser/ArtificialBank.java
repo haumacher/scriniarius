@@ -326,6 +326,44 @@ public final class ArtificialBank {
 		return "TYPE: " + type + "\n```\n" + signature + "\n```\n\n```\n" + script + "\n```";
 	}
 
+	/** What a language model fills in for the {@link #statement(String, String, String...) statement} with the same arguments. */
+	public static String filledStatement(String month, String balances, String... lines) {
+		List<String> rows = new ArrayList<>();
+		for (String line : lines) {
+			String[] parts = line.split("\\|");
+			rows.add(entries("day", parts[0] + month + ".2031", "amount", parts[2], "counterparty", parts[1], "bookingText", parts[2].endsWith("-") ? "Ausgang" : "Eingang"));
+		}
+		String head = entries("kind", "AccountStatement", "bank", "Nordlicht Testbank", "iban", IBAN, "from", "01." + month + ".2031", "to", "28." + month + ".2031",
+			"openingBalance", balances.split(" ")[0], "closingBalance", balances.split(" ")[1]);
+		return head.substring(0, head.length() - 1) + ",\"lines\":[" + String.join(",", rows) + "]}";
+	}
+
+	/**
+	 * What a language model fills in for the {@link #purchase(String, String, String, String...) purchase} with the same arguments. The further rows are the gross
+	 * amount, the fees and the net amount.
+	 */
+	public static String filledPurchase(String month, String quantity, String price, String... more) {
+		List<String> charges = new ArrayList<>();
+		for (String charge : List.of(more).subList(1, more.length - 1)) {
+			String[] parts = charge.split("\\|");
+			charges.add(entries("kind", "fee", "label", parts[0], "amount", parts[1]).replace("}", ",\"received\":false}"));
+		}
+		String settlement = entries("portfolio", PORTFOLIO, "isin", ISIN, "wkn", null, "security", "Artificial Fund", "day", "05." + month + ".2031", "quantity", quantity + " Stück",
+			"price", "EUR " + price, "gross", more[0].split("\\|")[1], "net", more[more.length - 1].split("\\|")[1], "paymentDay", "07." + month + ".2031", "iban", IBAN,
+			"label", "Kaufabrechnung Fondsanteile", "movement", null);
+		return "{\"kind\":\"Purchase\",\"bank\":\"Nordlicht Testbank\",\"settlements\":[" + settlement.substring(0, settlement.length() - 1) + ",\"charges\":["
+			+ String.join(",", charges) + "]}]}";
+	}
+
+	/** A JSON object with names and texts. */
+	private static String entries(String... namesAndTexts) {
+		List<String> entries = new ArrayList<>();
+		for (int n = 0; n < namesAndTexts.length; n += 2) {
+			entries.add("\"" + namesAndTexts[n] + "\":" + (namesAndTexts[n + 1] == null ? "null" : "\"" + namesAndTexts[n + 1] + "\""));
+		}
+		return "{" + String.join(",", entries) + "}";
+	}
+
 	/** The answer with the right parser for {@link #statement(String, String, String...)}. */
 	public static String answer() {
 		return answer(TYPE, SIGNATURE, SCRIPT);

@@ -1,5 +1,5 @@
 ---
-description: Open items - what Scriniarius cannot decide itself about payments and statements, assigning payments, an invoice without an account, a payment for several contracts, another amount than a contract expects, a new contract or a change of one in a letter, advance payments that differ from the bill, the statement of a loan that differs, a possible duplicate, a document of a bank that is not booked, one that a corrected parser reads differently, a document without a parser.
+description: Open items - what Scriniarius cannot decide itself about payments and statements, assigning payments, an invoice without an account, a payment for several contracts, another amount than a contract expects, a new contract or a change of one in a letter, advance payments that differ from the bill, the statement of a loan that differs, a possible duplicate, a document of a bank that is not booked, one that a corrected parser reads differently, a document without a parser, a form the language model has filled in.
 order: 47
 ---
 
@@ -128,10 +128,12 @@ If the administrator releases the former parser again, the item goes by itself.
 
 The document is a statement, a settlement of securities or a table in the format CSV, but Scriniarius does not know its form. It is filed
 like any other, only no payments are booked from it. If your bank offers the transactions in the [format CAMT](doc:statements#transactions-in-the-format-camt), too, you need no
-parser. Otherwise there are two answers:
+parser. Otherwise there are three answers:
 
 - *Have a parser written*: the language model writes a parser that can read this document and others of the same form. This takes several
   minutes. You can leave the page meanwhile.
+- *Have the form filled in*: the language model fills in the [form](#form-to-confirm) of this one document itself, and you confirm it. This also works with a scan. It costs something for
+  each document. If such documents come again, have a parser written: it is paid for once and reads all of them.
 - *Needs no parser* settles the item. If the document is read again or its file is replaced, the item comes back.
 
 When the parser is written, you see what it reads, such as the balances and payments of an account or the amounts of a purchase. Compare it with the document. Nothing is booked
@@ -139,6 +141,22 @@ until an [administrator](doc:admin/documents/parsers) releases the parser. Then 
 of the same form.
 
 If there is no parser in the end, the item says why, and *Try again* starts once more. *Attempts of the language model* shows each attempt and what was wrong with it. The document needs a text of its own; a scan is not
-enough. You can have a parser written at every document, too, in the menu *More*.
+enough. You can have a parser written or the form filled in at the document, too, in the menu *More*. Neither ever happens by itself.
 
 Documents that were read before this page existed are not here. Read one again if you want to have it here.
+
+## Form to confirm
+
+The language model has filled in the form of a document, and nothing is booked yet. You see the form and the document. Compare each value, since a language model may misread something.
+
+- **Something is wrong:** correct it with *Edit* and save. You can also add or remove lines, fees and taxes. The application checks the form again at once, without the
+  language model, and says at the top what does not fit.
+- *Confirm*: the document is booked as the form says. Reading the same file again does not change the form. If a parser reads the document later and its values are
+  other ones, you are [asked](#document-read-differently).
+- *Discard* removes the form, and the document is once more one [without a parser](#no-parser).
+
+The language model is asked once, and a second time if something does not fit. Each value has to be printed in the document; what is not is left out, and the page names it. A scan has no text of its own.
+Its values are compared with what the language model has read from it before, which proves less: it may have misread the same value twice.
+
+The form of a statement is only there if the balance before, the lines and the balance after fit together, since a language model may omit lines. Otherwise, or if the document states no balances, the item
+says so, and you can have a parser written. If the file is replaced before you have confirmed the form, the form goes.

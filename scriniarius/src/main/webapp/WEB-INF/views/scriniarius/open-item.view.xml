@@ -95,6 +95,14 @@
 				/>
 			</view-ref>
 		</case>
+		<case test="$kind == 'filledForm'">
+			<view-ref view="scriniarius/filled-form.view.xml">
+				<bind
+					channel="document"
+					to="item"
+				/>
+			</view-ref>
+		</case>
 		<default>
 			<inset>
 				<text tone="secondary">

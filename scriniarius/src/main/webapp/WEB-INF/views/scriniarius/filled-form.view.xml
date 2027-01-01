@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	The form a language model has filled in for the document in the "document" channel, beside the document itself. Somebody
+	compares the two, corrects what is wrong and confirms it: nothing is booked before (scriniariusConfirmForm). Or the form is
+	discarded. What is confirmed is the stored form, so the commands wait until an open edit is saved.
+-->
+<view>
+	<channels>
+		<channel name="document"/>
+		<channel name="editing"/>
+		<channel name="editingSettlement"/>
+		<derived-channel name="isEdited"
+			expr="$editing == true or $editingSettlement == true"
+			inputs="editing, editingSettlement"
+		/>
+		<derived-channel name="waits"
+			expr="if($document == null, null, scriniariusFormToConfirm($document))"
+			inputs="document"
+			observed-types="scriniarius:Document, scriniarius:BankDocument, scriniarius:DocumentLine, scriniarius:SettledUnits, scriniarius:SettlementCharge, scriniarius:StatedPosition"
+		/>
+		<derived-channel name="file"
+			expr="$document.get(`scriniarius:Document#file`)"
+			inputs="document"
+			observed-types="scriniarius:Document"
+		/>
+		<derived-channel name="contentType"
+			expr="if($file == null, '', binaryContentType($file))"
+			inputs="file"
+		/>
+	</channels>
+	<panel
+		fill="true"
+		maximizable="true"
+		minimizable="true"
+	>
+		<title>
+			<en>Form to confirm</en>
+			<de>Formular bestätigen</de>
+		</title>
+		<commands>
+			<generic-command
+				image="css:bi bi-check-lg"
+				inputs="document, waits, isEdited"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Confirm</en>
+					<de>Bestätigen</de>
+				</label>
+				<tooltip>
+					<en>Says that the values below are those of the document. It is booked, and reading the same file again does not change the form</en>
+					<de>Sagt, dass die Angaben unten mit dem Dokument übereinstimmen. Es wird gebucht, und dieselbe Datei erneut zu lesen ändert das Formular nicht</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$waits != null"/>
+					<disabled-if expr="if(!canWrite($document), #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de), if($isEdited, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), if($waits['problems'] != null, #('The form is not complete yet, or its values contradict each other.'@en, 'Das Formular ist noch nicht vollständig, oder seine Werte widersprechen einander.'@de), null)))"/>
+				</executability>
+				<with-transaction>
+					<commitMessage>
+						<en>Confirmed the form of a document.</en>
+						<de>Formular eines Dokuments bestätigt.</de>
+					</commitMessage>
+					<execute-script function="scriniariusConfirmForm($document)"/>
+				</with-transaction>
+			</generic-command>
+			<generic-command
+				image="css:bi bi-trash"
+				inputs="document, waits, isEdited"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Discard</en>
+					<de>Verwerfen</de>
+				</label>
+				<tooltip>
+					<en>Removes the form. The document is again one that no parser can read</en>
+					<de>Entfernt das Formular. Das Dokument ist wieder eines, das kein Parser lesen kann</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$waits != null"/>
+					<disabled-if expr="if(!canWrite($document), #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de), if($isEdited, #('Save or cancel your changes first.'@en, 'Speichern oder verwerfen Sie zuerst Ihre Änderungen.'@de), null))"/>
+				</executability>
+				<confirm expr="#('Remove the form? Having it filled in once more costs as much again.'@en, 'Das Formular entfernen? Es noch einmal ausfüllen zu lassen kostet erneut.'@de)"/>
+				<with-transaction>
+					<commitMessage>
+						<en>Discarded the form of a document.</en>
+						<de>Formular eines Dokuments verworfen.</de>
+					</commitMessage>
+					<execute-script function="scriniariusDiscardForm($document)"/>
+				</with-transaction>
+			</generic-command>
+		</commands>
+		<split-panel
+			orientation="vertical"
+			resizable="true"
+		>
+			<panes>
+				<pane
+					size="55"
+					unit="%"
+				>
+					<view-ref view="scriniarius/filled-form-content.view.xml">
+						<bind
+							channel="document"
+							to="document"
+						/>
+						<bind
+							channel="editing"
+							to="editing"
+						/>
+						<bind
+							channel="editingSettlement"
+							to="editingSettlement"
+						/>
+					</view-ref>
+				</pane>
+				<pane
+					size="45"
+					unit="%"
+				>
+					<switch input="contentType">
+						<case test="$contentType.stringStartsWith('image/')">
+							<image input="file">
+								<alt>
+									<en>The scanned page.</en>
+									<de>Die gescannte Seite.</de>
+								</alt>
+							</image>
+						</case>
+						<case test="$contentType.stringStartsWith('application/pdf')">
+							<pdf input="file"/>
+						</case>
+						<default>
+							<inset>
+								<text tone="secondary">
+									<label>
+										<en>A file of this type is not shown here. Open the document to download it.</en>
+										<de>Eine Datei dieses Typs wird hier nicht gezeigt. Öffnen Sie das Dokument, um sie herunterzuladen.</de>
+									</label>
+								</text>
+							</inset>
+						</default>
+					</switch>
+				</pane>
+			</panes>
+		</split-panel>
+	</panel>
+</view>

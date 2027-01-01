@@ -158,7 +158,13 @@ the document is read again, and with it all others the parser fits, in all areas
 values was in a document an administrator has confirmed. Otherwise it waits with the texts that are new, since it may be a sale, a cancellation or an
 account in another currency. Statements of an account whose balances prove the lines are not asked about.
 
-If such a parser reads a value wrongly, tell the assistant Albert: "The day of payment is wrong, correct it." Albert changes this one entry,
+For a single document or a scan, which no parser can read, there is *Have the form filled in* beside it: the language model gives the values of this one
+document, as they are printed, for the same entries a parser has. It is asked once, and a second time if a check fails. This costs something for each document and
+never happens by itself. Each value has to be in the text of the document, of a scan in the text that was read from it before, and lines of an account are only taken if the balances
+prove them. The form then waits in the open items beside the document: nothing is booked until somebody has compared the two, corrected what is wrong and
+confirmed it. Reading the same file again keeps a confirmed form. If a parser reads the document later, it takes the place of the form, and asks where it reads other values.
+
+If a written parser reads a value wrongly, tell the assistant Albert: "The day of payment is wrong, correct it." Albert changes this one entry,
 tries it with the document and with others of the parser, and leaves the result for the release. Then the documents of the former parser are
 read again. Texts and days change by themselves, and what somebody has added to the payments or changed about them stays. Where an amount,
 an account, a number of units or the number of lines is another one, the document stays as it is booked and is an open item: *Book again*

@@ -167,7 +167,7 @@ public final class DocumentChecks {
 	}
 
 	/** The check of the identifiers alone, which can be made if other values are missing. */
-	static List<CheckResult> wrongIdentifiers(ParseResult result) {
+	public static List<CheckResult> wrongIdentifiers(ParseResult result) {
 		List<CheckResult> failures = new ArrayList<>();
 		add(failures, IDENTIFIERS, identifiers(result));
 		return failures;

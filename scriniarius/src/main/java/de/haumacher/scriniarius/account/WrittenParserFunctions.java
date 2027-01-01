@@ -263,12 +263,12 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 	}
 
 	/**
-	 * What has become of the parser somebody has asked for.
+	 * What has become of the parser somebody has asked for, or of the form the language model is to fill in itself (<code>scriniariusFillForm</code>).
 	 *
 	 * @param document
 	 *        The document.
 	 * @return Nothing if nobody has asked for one. Otherwise a dictionary with the <code>text</code> that says it in the
-	 *         language of the user, whether it is <code>running</code>, whether it has <code>failed</code>, whether there is a
+	 *         language of the user, whether it is about the <code>form</code> and not about a parser, whether it is <code>running</code>, whether it has <code>failed</code>, whether there is a
 	 *         parser that <code>waits</code> for its release, and for an administrator this <code>parser</code>.
 	 */
 	@Label("Progress of a parser")
@@ -282,6 +282,7 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 		TLObject draft = ParserRequests.isRunning(request) ? null : Parsers.draftOf(document);
 		Map<String, Object> result = new LinkedHashMap<>();
 		result.put("text", text);
+		result.put("form", Boolean.valueOf(ParserRequests.isForForm(request)));
 		result.put("running", Boolean.valueOf(ParserRequests.isRunning(request)));
 		result.put("failed", Boolean.valueOf(ParserRequests.isFailed(request)));
 		result.put("waits", Boolean.valueOf(draft != null && !ParserRequests.isFailed(request)));
