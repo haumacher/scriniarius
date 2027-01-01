@@ -85,7 +85,7 @@ public class TestForeignArea extends BasicTestCase {
 		"TestWrittenParsers.testAdministration", names("ShippedParser"),
 		"TestWrittenParsers.testInsteadOfShipped", names("ShippedAlternative"),
 		"TestWrittenParsers.testMembers", names("ParserChecks ParserProgress ParserReason ParserResult ParserTrials Parsers WithdrawParser"),
-		"TestWrittenParsers.testKindNotReleased", names("CanReleaseKind ReleaseKind"),
+		"TestWrittenParsers.testAllNewTexts", names("CanReleaseKind NewTexts ReleaseKind"),
 		"TestAccounts.testNoAccess", names("NewPosting"),
 		"They calculate with what they are given.", names("""
 			AmountProblem CheckFile Chosen ContractAmountProblem DateInName DaysAfter DistinctNames Done FileNameOf FirstRefusal HasAmount HasNumber InvoicePayment IsEmptyFile IsOfficeFile

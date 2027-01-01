@@ -75,12 +75,12 @@ es so aussieht wie ein bestätigtes: Neben seinen Werten druckt es nichts, was n
 Stornierung oder ein Konto in einer anderen Währung hat irgendwo einen anderen Text, also wird nichts daraus gebucht. Das Dokument steht mit den neuen Texten unter
 [Offene Punkte](doc:open-items#dokument-nicht-gebucht), ebenso eines einer Art, die Sie noch nicht gesehen haben, etwa wenn in einem Export ohne Salden zum ersten Mal Geld hereinkommt.
 
-1. Vergleichen Sie die Art, die Beträge und ihre Vorzeichen mit dem Dokument, und sehen Sie sich die neuen Texte an. Ist es noch das, wofür der Parser es hält?
+1. Vergleichen Sie die Art, die Beträge und ihre Vorzeichen mit dem Dokument, und sehen Sie sich *Neue Texte* an, dort stehen alle vollständig. Ist es noch das, wofür der Parser es hält?
 2. Wenn ja, drücken Sie *Bestätigen*. Diesen Knopf sehen nur Administratoren. Das Dokument wird gebucht, ebenso andere, die auf dasselbe gewartet haben. Seine Texte sind von da an in allen
    Bereichen bekannt, aber niemand in einem anderen Bereich bekommt sie zu sehen.
 3. Ist es etwas anderes, drücken Sie *Parser schreiben lassen*. Das Dokument bekommt einen eigenen Parser.
 
-Rechnen Sie am Anfang mit einigen Rückfragen, etwa beim ersten Dokument mit einer weiteren Steuer, und mit einer, wenn eine Bank ihr Formular ändert. Namen, Nummern, Tage und die Zeilen
+Rechnen Sie am Anfang mit einigen Rückfragen, etwa beim ersten Dokument mit einer weiteren Steuer oder zu einem zweiten Wertpapier, und mit einer, wenn eine Bank ihr Formular ändert. Namen, Nummern, Tage und die Zeilen
 einer Tabelle sind keine Texte der Bank. Bei Auszügen eines Kontos, deren Salden und Umsätze aufgehen, wird nie gefragt.
 
 Die Texte liegen beim bestätigten Dokument. Löschen Sie es, fragt der Parser erneut. Was ein Parser vor dieser Version gebucht hat, gilt als bestätigt.

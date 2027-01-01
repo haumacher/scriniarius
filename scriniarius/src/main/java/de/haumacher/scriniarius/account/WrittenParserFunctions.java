@@ -299,6 +299,21 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 	}
 
 	/**
+	 * The texts of a document that are in no confirmed document of its parser, all of them as they are printed. They are the reason why it is not
+	 * booked.
+	 *
+	 * @param document
+	 *        The document.
+	 * @return The texts in the order of the document, empty if there are none.
+	 */
+	@Label("New texts of a document")
+	@SideEffectFree
+	public static List<String> newTexts(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		TLObject part = BankFunctions.isHidden(document, usesSecurity) ? null : BankRecords.part(document);
+		return part == null ? List.of() : BankProblems.newTexts((String) part.tValueByName("problem"));
+	}
+
+	/**
 	 * Confirms that a document is what the parser that has read it takes it for. This releases its kind, and its texts count as known. The
 	 * document is read again and booked, and so are others that waited for the same. Only administrators can do that.
 	 *
@@ -313,6 +328,9 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 		BankFunctions.checkMayChange(document, usesSecurity);
 		TLObject parser = Parsers.unreleased(document);
 		ParseResult result = parser == null ? null : BankImport.read(document);
+		if (result != null && !newTexts(document, usesSecurity).containsAll(BankProblems.newTexts(BankProblems.stored(BankProblems.of(result))))) {
+			throw new TopLogicException(I18NConstants.ERROR_NEW_TEXTS);
+		}
 		if (result == null || !Parsers.confirm(parser, document)) {
 			throw new TopLogicException(I18NConstants.ERROR_KIND_RELEASED);
 		}

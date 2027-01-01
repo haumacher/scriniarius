@@ -5,9 +5,11 @@ package de.haumacher.scriniarius.bank.parser;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import junit.framework.Test;
@@ -78,9 +80,12 @@ public class TestPrintedTexts extends BasicTestCase {
 
 	/** The new texts of a document, empty if it is booked by itself. What a parser does not read is no matter of texts. */
 	private static String asked(DocumentKind kind, String script, BinaryData confirmed, BinaryData later) {
-		PrintedTexts known = BankDocuments.texts(confirmed, parser(kind, script, confirmed), PERSONS);
-		assertNotNull("It is not read.", known);
-		ParseResult result = BankDocuments.read(later, List.of(parser(kind, script, later)), review(PERSONS, known.all(), false), "test");
+		PrintedTexts texts = BankDocuments.texts(confirmed, parser(kind, script, confirmed), PERSONS);
+		assertNotNull("It is not read.", texts);
+		Set<String> known = new HashSet<>(texts.all());
+		// As if another document on another security had been confirmed, too. See testNameWithOtherWord().
+		known.addAll(List.of("\uE0001 : andere", "\uE0002 : gesellschaft"));
+		ParseResult result = BankDocuments.read(later, List.of(parser(kind, script, later)), review(PERSONS, known, false), "test");
 		assertNotNull("It is not read.", result);
 		List<CheckResult> failed = result.failedChecks();
 		assertTrue(failed.toString(), failed.stream().allMatch(check -> check.name().equals(BankDocuments.UNKNOWN_TEXTS)));
@@ -163,8 +168,71 @@ public class TestPrintedTexts extends BasicTestCase {
 		ArtificialPdf first = OtherBanks.lines(new ArtificialPdf(), both(HEAD, trade("Abrechnung", "Guten Tag Frau Beispiel,")));
 		first.text(60, 600, "Frau").text(60, 612, "Erika Beispiel").text(60, 624, "Musterweg 3").text(60, 636, "99999 Beispielstadt");
 		ArtificialPdf second = OtherBanks.lines(new ArtificialPdf(), both(HEAD, other("Abrechnung", "Guten Tag Frau Beispiel,")));
-		second.text(60, 600, "Frau").text(60, 612, "BEISPIEL ERIKA").text(60, 624, "Hinterhaus").text(60, 636, "Am Anger 12").text(60, 648, "88888 Neustadt");
+		second.text(60, 600, "Frau").text(60, 612, "BEISPIEL ERIKA").text(60, 624, "Am Anger 12 b").text(60, 636, "88888 Neustadt");
 		assertEquals("", asked(DocumentKind.PURCHASE, TRADE, OtherBanks.pdf(first, "x.pdf"), OtherBanks.pdf(second, "x.pdf")));
+	}
+
+	/** Only a block below the name that ends with a place is an address, and only its streets and the place are hidden. */
+	public void testNoAddress() {
+		for (String last : List.of("1500 Stück", "2500 STK", "7000 EUR", "30000 Stück", "30000 EUR", "88888 Neustadt")) {
+			ArtificialPdf first = OtherBanks.lines(new ArtificialPdf(), both(HEAD, trade("Abrechnung")));
+			first.text(60, 600, "Erika Beispiel").text(60, 612, "Am Anger 12").text(60, 624, last);
+			ArtificialPdf second = OtherBanks.lines(new ArtificialPdf(), both(HEAD, other("Abrechnung")));
+			second.text(60, 600, "Erika Beispiel").text(60, 612, "Verkauf").text(60, 624, last);
+			String asked = asked(DocumentKind.PURCHASE, TRADE, OtherBanks.pdf(first, "x.pdf"), OtherBanks.pdf(second, "x.pdf"));
+			assertTrue(last + ": " + asked, asked.contains("Verkauf"));
+		}
+		for (boolean isBeside : new boolean[] { true, false }) {
+			ArtificialPdf first = OtherBanks.lines(new ArtificialPdf(), both(HEAD, trade("Abrechnung")));
+			ArtificialPdf second = OtherBanks.lines(new ArtificialPdf(), both(HEAD, other("Abrechnung")));
+			second.text(200, 600, "Erika Beispiel").text(200, 612, "Verkauf 12").text(200, isBeside ? 624 : 660, "88888 Neustadt");
+			if (isBeside) {
+				second.text(60, 600, "Inhaber").text(60, 612, "Auftrag").text(60, 624, "Ort");
+			}
+			String asked = asked(DocumentKind.PURCHASE, TRADE, OtherBanks.pdf(first, "x.pdf"), OtherBanks.pdf(second, "x.pdf"));
+			assertTrue(asked, asked.contains("Verkauf"));
+		}
+	}
+
+	/** A script may take a word before the name for a part of it. It is the same in the next document, and a name is not. */
+	public void testNameWithOtherWord() {
+		WrittenParser parser = parser(DocumentKind.PURCHASE, TRADE, pdf());
+		Set<String> known = new HashSet<>();
+		String[][] names = { { "Kauf Ahorn AG", "Kauf Ahorn AG" }, { "Kauf Birke SE", "Kauf Birke SE" }, { "Kauf Dritte Ahorn SE", "" }, { "Verkauf Ahorn AG", "Verkauf Ahorn AG" } };
+		for (String[] name : names) {
+			String[] lines = trade("Abrechnung");
+			lines[2] = "Name|" + name[0];
+			ParseResult result = BankDocuments.read(pdf(lines), List.of(parser), review(PERSONS, known, false), "test");
+			String asked = result.failedChecks().stream().map(CheckResult::message).collect(Collectors.joining());
+			assertTrue(name[0] + ": " + asked, name[1].isEmpty() ? asked.isEmpty() : asked.endsWith(name[1]));
+			known.addAll(BankDocuments.texts(pdf(lines), parser, PERSONS).all());
+		}
+	}
+
+	/** What is printed between two rows with a distance of its own belongs to none of them. */
+	public void testSectionOnAPage() {
+		ArtificialPdf first = OtherBanks.lines(new ArtificialPdf(), both(HEAD, "Zeitraum|01.05.2031 - 31.05.2031", "Tag|Text|>Betrag", "03.05.2031|Laden|>-12,30", "04.05.2031|Lohn|>40,00"));
+		ArtificialPdf second = OtherBanks.lines(new ArtificialPdf(), both(HEAD, "Zeitraum|01.06.2031 - 30.06.2031", "Tag|Text|>Betrag", "03.06.2031|Laden|>-12,30", "", "|Noch nicht gebucht", "04.06.2031|Lohn|>40,00"));
+		assertEquals("Noch nicht gebucht", asked(DocumentKind.ACCOUNT_EXPORT, LINES, OtherBanks.pdf(first, "x.pdf"), OtherBanks.pdf(second, "x.pdf")));
+	}
+
+	/** How long it takes does not depend on how many persons there are. */
+	public void testManyPersons() {
+		String[] lines = both(new String[] { "Zeitraum;01.05.2031 - 31.05.2031", "Tag;Text;Betrag" },
+			IntStream.range(0, 20000).mapToObj(n -> "03.05.2031;Laden " + n + " Anna Muster" + n % 300 + ";-12,30").toArray(String[]::new));
+		BinaryData export = text(lines);
+		WrittenParser parser = parser(DocumentKind.ACCOUNT_EXPORT, LINES, export);
+		List<String> persons = IntStream.range(0, 300).mapToObj(n -> "Anna Muster" + n).toList();
+		BankDocuments.texts(export, parser, List.of());
+		long alone = millis(() -> BankDocuments.texts(export, parser, List.of()));
+		long all = millis(() -> BankDocuments.texts(export, parser, persons));
+		assertTrue(alone + " ms without persons, " + all + " ms with 300", all < 2 * alone + 1000);
+	}
+
+	private static long millis(Runnable action) {
+		long start = System.nanoTime();
+		action.run();
+		return (System.nanoTime() - start) / 1_000_000;
 	}
 
 	/** The name of a security may be on two lines, or cut off where it is repeated. */
@@ -186,7 +254,7 @@ public class TestPrintedTexts extends BasicTestCase {
 	public void testExport() {
 		String[] export = { "Zeitraum;01.05.2031 - 31.05.2031", "Tag;Text;Betrag", "03.05.2031;Laden;-12,30", "04.05.2031;Lohn;40,00" };
 		assertEquals("", exported(export, "Zeitraum;01.06.2031 - 30.06.2031", "Tag;Text;Betrag", "03.06.2031;Storno der Miete;-75,10"));
-		assertEquals("Vorgemerkte Umsätze", exported(export, both(export, "Vorgemerkte Umsätze")));
+		assertEquals("Noch nicht gebucht", exported(export, both(export, "Noch nicht gebucht")));
 		assertEquals("Hinweis: vorläufig", exported(both(export, "Hinweis;endgültig", "Stand;vorläufig"), both(export, "Hinweis;vorläufig", "Stand;vorläufig")));
 	}
 
@@ -196,8 +264,20 @@ public class TestPrintedTexts extends BasicTestCase {
 		String[] euro = both(header, "03.05.2031;Laden;-12,30;Euro-Konto", "04.05.2031;Lohn;40,00;Euro-Konto");
 		assertEquals("", exported(euro, both(header, "05.05.2031;Miete;-7,00;Euro-Konto")));
 		assertEquals("In: US-Dollar", exported(euro, both(header, "05.05.2031;Miete;-7,00;US-Dollar")));
-		String[] varying = both(header, "03.05.2031;Laden;-12,30;Bar", "04.05.2031;Lohn;40,00;Karte");
-		assertEquals("It has another text in each document.", "", exported(varying, both(header, "05.05.2031;Miete;-7,00;Scheck")));
+		String[] varying = both(header, "03.05.2031;Laden;-12,30;Bar", "04.05.2031;Lohn;40,00;Karte 17");
+		assertEquals("", exported(varying, both(header, "05.05.2031;Miete;-7,00;Karte 23")));
+		assertEquals("Few texts are known one by one.", "In: US-Dollar", exported(varying, both(header, "05.05.2031;Miete;-7,00;US-Dollar", "06.05.2031;Strom;-9,00;Bar")));
+		String[] many = both(header, IntStream.range(0, 14).mapToObj(n -> "03.05.2031;Laden;-12,30;Filiale " + (char) ('A' + n)).toArray(String[]::new));
+		assertEquals("It has another text in each document.", "", exported(many, both(header, "05.05.2031;Miete;-7,00;Scheck")));
+		assertEquals("In: " + IntStream.range(0, 14).mapToObj(n -> "Filiale " + (char) ('A' + n)).collect(Collectors.joining(", ")), exported(euro, many));
+	}
+
+	/** One cell with a number, or with a text that is in the purpose, too, says nothing about the other ones of its column. */
+	public void testCellsOfColumn() {
+		String[] header = { "Zeitraum;01.05.2031 - 31.05.2031", "Tag;Text;Betrag;In" };
+		String[] euro = both(header, "03.05.2031;Laden;-12,30;Euro-Konto", "04.05.2031;Lohn;40,00;Euro-Konto");
+		assertEquals("In: US-Dollar", exported(euro, both(header, "05.05.2031;Miete;-7,00;US-Dollar", "06.05.2031;Strom;-9,00;4711")));
+		assertEquals("In: US-Dollar", exported(euro, both(header, "05.05.2031;US-Dollar getauscht;-7,00;US-Dollar", "06.05.2031;Strom;-9,00;Euro-Konto")));
 	}
 
 	/** Words for a debit beside amounts without any sign. */
@@ -215,6 +295,9 @@ public class TestPrintedTexts extends BasicTestCase {
 		BinaryData in = text(both(header, "03.05.2031;Laden;12,30;Zufluss", "04.05.2031;Lohn;40,00;Zufluss"));
 		assertEquals("", asked(DocumentKind.ACCOUNT_EXPORT, script, in, text(both(header, "05.05.2031;Miete;7,00;Zufluss"))));
 		assertEquals("Vorgang: Abbuchung", asked(DocumentKind.ACCOUNT_EXPORT, script, in, text(both(header, "05.05.2031;Miete;7,00;Abbuchung"))));
+		// Whatever it is taken for, a column with the same words again and again says what the lines are.
+		String purpose = script.replace("lines.bookingText: ", "lines.counterparty: ");
+		assertEquals("Vorgang: Abbuchung", asked(DocumentKind.ACCOUNT_EXPORT, purpose, in, text(both(header, "05.05.2031;Miete;7,00;Abbuchung"))));
 		BinaryData signed = text(both(header, "03.05.2031;Laden;-12,30;Karte", "04.05.2031;Lohn;40,00;Zufluss"));
 		assertEquals("Here the amounts say it.", "", asked(DocumentKind.ACCOUNT_EXPORT, script, signed, text(both(header, "05.05.2031;Miete;-7,00;Abbuchung"))));
 	}
@@ -304,11 +387,10 @@ public class TestPrintedTexts extends BasicTestCase {
 	/** Two parsers with the same signature: the one is taken whose confirmed documents look like this one. */
 	public void testSeveralParsers() {
 		BinaryData purchase = pdf(trade("Abrechnung Kauf"));
-		BinaryData sale = pdf(trade("Abrechnung Verkauf"));
 		WrittenParser buy = new WrittenParser("Testkasse-Musterau:Kauf", DocumentKind.PURCHASE, parser(DocumentKind.PURCHASE, TRADE, purchase).signature(), TRADE);
 		WrittenParser sell = new WrittenParser("Testkasse-Musterau:Verkauf", DocumentKind.SALE, buy.signature(), TRADE);
-		PrintedTexts bought = BankDocuments.texts(purchase, buy, PERSONS);
-		PrintedTexts sold = BankDocuments.texts(sale, sell, PERSONS);
+		PrintedTexts bought = BankDocuments.texts(pdf(other("Abrechnung Kauf")), buy, PERSONS);
+		PrintedTexts sold = BankDocuments.texts(pdf(other("Abrechnung Verkauf")), sell, PERSONS);
 		BankDocuments.Review review = new BankDocuments.Review() {
 			@Override
 			public Collection<String> persons() {

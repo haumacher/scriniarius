@@ -276,11 +276,15 @@ public final class DocumentChecks {
 	}
 
 	private static void numbers(Set<String> problems, Set<BigDecimal> printed, ProposedTransaction transaction) {
-		Set<BigDecimal> known = new HashSet<>(printed);
+		// Copied only if something is added: an export has thousands of lines and as many numbers.
+		Set<BigDecimal> known = printed;
 		// What a printed exchange rate makes of a printed number.
 		for (ProposedPosting posting : transaction.postings()) {
 			if (posting.bankAttributes().get("exchangeRate") instanceof BigDecimal rate && rate.signum() != 0
 				&& known(printed, rate)) {
+				if (known == printed) {
+					known = new HashSet<>(printed);
+				}
 				for (BigDecimal number : printed) {
 					known.add(key(number.divide(rate.abs(), 2, RoundingMode.HALF_UP)));
 				}

@@ -122,9 +122,6 @@ final class FormScript {
 	/** How many amounts a message names. */
 	private static final int MAX_OTHERS = 4;
 
-	/** How many different texts a column has at most that says for each line what it is. */
-	private static final int MAX_WORDS = 6;
-
 	/** Of how many amounts all sums are compared with a further one. */
 	private static final int MAX_CHARGES = 5;
 
@@ -790,37 +787,48 @@ final class FormScript {
 		}
 
 		/**
-		 * The columns of the table whose texts are in no entry, such as the name of a currency. As long as no amount has a sign, what the bank
-		 * calls each line may say that it is a debit, so that it matters, too. Columns with numbers or days are none.
+		 * What the columns of the table say that is in no entry, such as the name of a currency. As long as no amount has a sign, what the bank
+		 * calls each line may be the only thing that says that it is a debit, so that it matters although it was read.
 		 */
 		private List<Column> unread(String list, Collection<?> rows, Map<String, List<String>> columns, List<Map<String, Entry>> read, boolean isCompared) {
 			List<Column> result = new ArrayList<>();
 			List<?> all = List.copyOf(rows);
 			boolean isUnsigned = list.equals(FormReader.LINES) && !isCompared
 				&& read.stream().map(row -> row.get("amount").value()).noneMatch(amount -> amount instanceof BigDecimal number && number.signum() < 0);
+			Map<String, Set<String>> entries = new HashMap<>();
+			for (String entry : read.isEmpty() ? Set.<String> of() : read.get(0).keySet()) {
+				OF_ROW.matcher(resolved(list + "." + entry)).results().forEach(column -> entries.computeIfAbsent(column.group(1), key -> new HashSet<>()).add(entry));
+			}
 			columns.forEach((name, texts) -> {
-				Set<String> different = new LinkedHashSet<>(texts);
-				if (different.stream().anyMatch(text -> text.chars().anyMatch(Character::isDigit))) {
-					return;
-				}
-				Set<String> entries = new HashSet<>();
+				Set<String> different = new LinkedHashSet<>();
 				for (int n = 0; n < all.size(); n++) {
-					if (((Map<?, ?>) all.get(n)).get(name) instanceof String text && !text.isBlank()) {
-						read.get(n).forEach((entry, value) -> {
-							if (value.value() instanceof String found && found.contains(text(text))) {
-								entries.add(entry);
-							}
-						});
+					if (((Map<?, ?>) all.get(n)).get(name) instanceof String text && !text.isBlank() && !isRead(text, entries.getOrDefault(name, Set.of()), read.get(n))) {
+						different.add(text.strip());
 					}
 				}
-				if (isUnsigned && different.size() <= MAX_WORDS
-					&& (Set.of("bookingText").containsAll(entries) || different.stream().anyMatch(text -> ValueParsers.isDebit(text) != null))) {
-					result.add(new Column(name, different, true));
-				} else if (entries.isEmpty()) {
+				Set<String> words = texts.stream().filter(text -> !ValueParsers.isNumeric(text)).collect(Collectors.toCollection(LinkedHashSet::new));
+				if (isUnsigned && words.size() <= PrintedTexts.MAX_FEW) {
+					// Names of payers are hardly repeated. Words for a kind of booking are.
+					boolean isOfKind = 2 * words.size() <= texts.size() || Set.of("bookingText").equals(entries.get(name)) || words.stream().anyMatch(text -> ValueParsers.isDebit(text) != null);
+					if (!isOfKind && different.isEmpty() && !words.isEmpty()) {
+						result.add(new Column(name, words, true));
+						return;
+					}
+					if (isOfKind) {
+						different.addAll(words);
+					}
+				}
+				if (!different.isEmpty()) {
 					result.add(new Column(name, different, false));
 				}
 			});
 			return result;
+		}
+
+		/** Whether a cell is in one of the entries its column is read for, or is a number or a day one of them was read from. */
+		private boolean isRead(String cell, Set<String> entries, Map<String, Entry> row) {
+			return entries.stream().map(entry -> row.get(entry).value()).anyMatch(value -> value instanceof String found ? found.contains(text(cell))
+				: value != null && ValueParsers.isNumeric(cell));
 		}
 
 		/** The texts of each column that has any, one for each row that has one. */

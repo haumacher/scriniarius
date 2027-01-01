@@ -4,6 +4,11 @@
 <view>
 	<channels>
 		<channel name="document"/>
+		<derived-channel name="newTexts"
+			expr="if($document == null, [], scriniariusNewTexts($document))"
+			inputs="document"
+			observed-types="scriniarius:Document, scriniarius:BankDocument"
+		/>
 	</channels>
 	<panel
 		fill="true"
@@ -99,6 +104,37 @@
 				to="document"
 			/>
 		</view-ref>
+		<!-- Who confirms the document has seen all of them: the reason above names only some. -->
+		<visible-if
+			expr="!$newTexts.isEmpty()"
+			input="newTexts"
+		>
+			<fields with-inset="true">
+				<group
+					border="subtle"
+					collapsible="true"
+				>
+					<label>
+						<en>New texts</en>
+						<de>Neue Texte</de>
+					</label>
+					<text
+						input="newTexts"
+						value="#('{0} in no confirmed document of the parser'@en, '{0} in keinem bestätigten Dokument des Parsers'@de).fill($newTexts.size())"
+						variant="label"
+					/>
+					<object-list
+						element-channel="newText"
+						inputs="newTexts"
+						items="$newTexts"
+					>
+						<item>
+							<text input="newText"/>
+						</item>
+					</object-list>
+				</group>
+			</fields>
+		</visible-if>
 		<view-ref view="scriniarius/parser-progress.view.xml">
 			<bind
 				channel="document"

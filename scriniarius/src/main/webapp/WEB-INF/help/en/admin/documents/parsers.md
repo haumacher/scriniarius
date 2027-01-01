@@ -71,12 +71,12 @@ confirmed one: besides its values, it prints nothing that was not in one of thos
 another text somewhere, so nothing of it is booked. The document is in the [open items](doc:open-items#document-not-booked) with the texts that are new,
 and so is one of a kind you have not seen yet, for example the first incoming payment in an export without balances.
 
-1. Compare the kind, the amounts and their signs with the document, and look at the new texts. Is it still what the parser takes it for?
+1. Compare the kind, the amounts and their signs with the document, and look at *New texts*, which has all of them in full. Is it still what the parser takes it for?
 2. If so, press *Confirm*. Only administrators see this button. The document is booked, and so are others that waited for the same. Its texts are known from then on, in all
    areas, but nobody in another area gets to see them.
 3. If it is something else, press *Have a parser written*. The document gets a parser of its own.
 
-Expect some questions in the beginning, for example for the first document with a further tax, and one when a bank changes its form. Names, numbers, days and the lines
+Expect some questions in the beginning, for example for the first document with a further tax or on a second security, and one when a bank changes its form. Names, numbers, days and the lines
 of a table are no texts of the bank. Statements of an account whose balances and lines add up are never asked about.
 
 The texts are kept with the confirmed document. If you delete it, the parser asks again. What a parser has booked before this version counts as

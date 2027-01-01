@@ -310,10 +310,10 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey CHECK_NEW_TEXTS;
 
 	/**
-	 * @en These texts are in no confirmed document of the parser: {0}. An administrator checks what was read and confirms the document.
-	 * @de Diese Texte stehen in keinem bestätigten Dokument des Parsers: {0}. Ein Administrator prüft, was gelesen wurde, und bestätigt das Dokument.
+	 * @en New texts that are in no confirmed document of the parser ({0}): {1}. An administrator checks what was read and confirms the document.
+	 * @de Neue Texte, die in keinem bestätigten Dokument des Parsers stehen ({0}): {1}. Ein Administrator prüft, was gelesen wurde, und bestätigt das Dokument.
 	 */
-	public static ResKey1 CHECK_NEW_TEXTS__TEXTS;
+	public static ResKey2 CHECK_NEW_TEXTS__NUMBER_TEXTS;
 
 	/**
 	 * @en Only administrators create, change and release parsers.
@@ -362,6 +362,12 @@ public class I18NConstants extends I18NConstantsBase {
 	 * @de Das Dokument wartet nicht mehr auf eine Bestätigung.
 	 */
 	public static ResKey ERROR_KIND_RELEASED;
+
+	/**
+	 * @en The document has new texts that were not shown yet. Read it again and compare it then.
+	 * @de Das Dokument hat neue Texte, die noch nicht gezeigt wurden. Lesen Sie es erneut und vergleichen Sie es dann.
+	 */
+	public static ResKey ERROR_NEW_TEXTS;
 
 	/**
 	 * @en The document has no file.

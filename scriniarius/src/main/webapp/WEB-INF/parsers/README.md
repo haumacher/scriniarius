@@ -106,10 +106,15 @@ lines.amount: $row["Betrag"]
   about a charge, unless quantity * price gives the amount and no other printed amount is this one with further ones added or taken away.
 - **A document is booked by itself only if it looks like a confirmed one** (`PrintedTexts`). The kind is stored with the parser, so it alone would make a purchase of a sale that looks
   the same, and no list of words knows what each bank calls it. So every text besides the values read has to be in a document a person has confirmed for this parser: the one shown at the
-  release and those confirmed since (`Parsers.confirm`). Otherwise the form is stored, nothing is booked (`BankDocuments.UNKNOWN_TEXTS`), and the page names the new texts.
-  Numbers and days are masked; names of securities and persons, the address and the rows of a table do not count, its headers do; running text is compared by sentences.
-  Two texts side by side are one more. A column nothing was read from counts by its text, if all rows have the same. Statements whose balances prove the lines are not asked about.
+  release and those confirmed since (`Parsers.confirm`). Otherwise the form is stored, nothing is booked (`BankDocuments.UNKNOWN_TEXTS`), and the page shows all new texts in full (`scriniariusNewTexts`);
+  what was not shown cannot be confirmed.
+  Numbers and days are masked; names of securities and persons, the streets and the place below a name and the rows of a table do not count, its headers do; running text is compared by
+  sentences. Two texts side by side are one more. Of a name, the first and the last word count until the confirmed documents have two different ones, since a script may have read a word for
+  the transaction with it. Cells that are in no entry count one by one, with the header of their column, as long as it has few different texts; if no amount has a sign, so do those that are
+  in one, if they are repeated. A line between two rows of a PDF that stands as close as the second line of a text is taken for one. Statements whose balances prove the lines are not asked about.
   The texts are stored at the confirmed document (`scriniarius:ParserConfirmation`) and nowhere else. If several parsers fit a document, the one is taken that knows the most of its texts.
+- **An account in another currency is refused** (`WrittenParser.checked`), although its balances prove the lines: if another currency than EUR stands beside a balance or the account, in a header
+  of the table or as the value of a label. In a line of the account or with a rate it says nothing.
 - **A printed sign is compared, never dropped.** A minus at an income, a sale or the units of a purchase fails the entry. What a purchase costs may be
   printed with a minus or without. `movement` is a number with its sign, or whether the document prints the text that says that units come.
 - **No line is lost.** A line with a day, in any column or also in words, and an amount that became no row fails the check that the document is read completely; of a text file, so does any

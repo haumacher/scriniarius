@@ -13,7 +13,8 @@
 	The kinds of documents are one list for all areas: every user reads them and their values, administrators keep them.
 
 	The parsers a language model has written are read, released, switched off and deleted by administrators only, whatever
-	tool somebody uses. Everybody who may change a document may ask for one.
+	tool somebody uses. Everybody who may change a document may ask for one. What a document was confirmed for is seen and
+	deleted with the document, and written by the application only, since it counts in all areas.
 
 	Every user works with the scanners, and sees the accounts and the person contacts, to name the
 	persons a document concerns. The remembered area is the user's own. Nothing is granted
@@ -206,8 +207,10 @@
 					</class>
 					<class name="scriniarius:ParserConfirmation">
 						<access-parent>
-							<container/>
+							<container operations="Read,Delete"/>
 						</access-parent>
+						<revoke operation="Write"/>
+						<revoke operation="Create"/>
 					</class>
 					<!-- Nothing is granted to users: they learn from scriniariusParserProgress what becomes of a parser they have asked for. -->
 					<class name="scriniarius:Parser">

@@ -104,7 +104,7 @@ vergleichen Sie. Ist die Datei unvollständig, [ersetzen](doc:documents) Sie sie
 von Scriniarius.
 
 Nennt der Grund Texte, die in keinem bestätigten Dokument des Parsers stehen, stimmen die Beträge, aber das Dokument sieht anders aus als die, die sein Parser
-bisher gebucht hat. Es kann ein Verkauf sein, wo er Käufe liest, oder eine Stornierung. Ein Administrator vergleicht und
+bisher gebucht hat. Der Grund nennt einige dieser Texte, *Neue Texte* darunter hat alle. Es kann ein Verkauf sein, wo er Käufe liest, oder eine Stornierung. Ein Administrator vergleicht und
 [bestätigt es](doc:admin/documents/parsers#ein-dokument-bestätigen), oder Sie lassen einen Parser dafür schreiben.
 
 Ein Auszug, dessen Konto es noch nicht gibt, steht nicht hier, sondern im [Eingang](doc:filing).

@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -42,7 +43,7 @@ import de.haumacher.scriniarius.bank.parser.result.ParseResult;
  * <p>
  * Numbers and days are no texts, and neither are the names of the security and of persons, the address and the rows of a table that was read,
  * of which the headers count. Running text is taken apart into sentences, so that it does not matter where a line ends. Two texts side by side
- * are a further one: a known word beside another label says something else.
+ * are a further one: a known word beside another label says something else. Where it is not clear what a text is, it counts.
  * </p>
  */
 public final class PrintedTexts {
@@ -55,14 +56,25 @@ public final class PrintedTexts {
 
 	private static final String BESIDE = " | ";
 
-	/** Between the header of a column and its only text. */
-	private static final String ALWAYS = " = ";
-
 	/** Between the header of a column and one of its texts. */
 	private static final String OF_EACH = " : ";
 
-	/** Of a column that has several texts. */
+	/** Of a column whose texts are different in each document. */
 	private static final String ANY = "*";
+
+	/** How many different texts a column has at most whose texts are compared one by one. */
+	static final int MAX_FEW = 12;
+
+	/** How many texts of a column with more of them are shown to who confirms that it may have any. */
+	private static final int MAX_LISTED = 200;
+
+	/** The first and the last word of the name of a security. They may be none of it, as long as they are the same in all documents. */
+	private static final String FIRST_OF_NAME = NAME + "1" + OF_EACH;
+
+	private static final String LAST_OF_NAME = NAME + "2" + OF_EACH;
+
+	/** Between the texts in {@link #together}. No document has it within a text. */
+	private static final String SEPARATOR = "\u2028";
 
 	private static final Pattern MONTH = Pattern.compile("(?iu)(?<!\\p{L})(?:januar|january|februar|february|m\u00e4rz|march|april|mai|may|juni|june|juli|july|august|september|oktober|october|november|dezember|december)(?!\\p{L})");
 
@@ -80,11 +92,18 @@ public final class PrintedTexts {
 
 	private static final Pattern TO_PERSON = Pattern.compile("(?iu)(?<!\\p{L})(?:herrn?|frau|mrs?|ms)\\.?\\s+(?:(?:dr|prof)\\.?\\s+)*(\\p{L}[\\p{L}'-]+)");
 
-	/** The last line of an address. */
-	private static final Pattern PLACE = Pattern.compile("(?:[A-Z]{1,2}[ -])?\\d{4,5} \\p{L}.*");
+	/** The last line of an address: a name behind five digits, or behind those another country has, with its letters. */
+	private static final Pattern PLACE = Pattern.compile("(?:\\d{5}|[A-Z]{1,2}[ -]\\d{4,5}) (\\p{L}[\\p{L}.-]*)(?: [\\p{L}(][\\p{L}()./ -]*)?");
+
+	/** A line above it: a street with its number. */
+	private static final Pattern STREET = Pattern.compile("\\p{L}[\\p{L}.' -]*\\s\\d{1,4}(?:\\s?[a-zA-Z]|\\s?[-/]\\s?\\d{1,4})?");
+
+	private static final Pattern PERSON = Pattern.compile("(?iu)(?:(?:herrn?|frau|mrs?|ms)\\.?\\s+)?" + NAME);
+
+	private static final Pattern OF_WORD = Pattern.compile("[\\p{L}\\p{N}]+");
 
 	/** How many lines an address has at most below the name. */
-	private static final int ADDRESS = 5;
+	private static final int ADDRESS = 4;
 
 	/** On how many lines a name is printed at most. */
 	private static final int NAME_LINES = 4;
@@ -103,7 +122,7 @@ public final class PrintedTexts {
 	 * @param rows
 	 *        The lines that are a part of a row.
 	 * @param columns
-	 *        Those that say something about the rows that is in no entry.
+	 *        What its columns say about the rows that is in no entry.
 	 */
 	record OfTable(Set<Line> rows, List<Column> columns) {
 
@@ -114,12 +133,11 @@ public final class PrintedTexts {
 	 * A column of a table that was read.
 	 *
 	 * @param texts
-	 *        What is printed in it, each text once.
-	 * @param isEach
-	 *        Whether it matters what the cells say. Otherwise it only does as long as all say the same: a column with several texts has others in
-	 *        each document.
+	 *        What is printed in it and was not read, each text once.
+	 * @param isUnclear
+	 *        Whether they may be texts of the payers. They count only if those of this column do in a confirmed document.
 	 */
-	record Column(String header, Set<String> texts, boolean isEach) {
+	record Column(String header, Set<String> texts, boolean isUnclear) {
 		// Pure data.
 	}
 
@@ -130,9 +148,18 @@ public final class PrintedTexts {
 	 *        What a reader recognizes it by.
 	 * @param parts
 	 *        The texts it is made of, if it says that they stand side by side.
+	 * @param group
+	 *        What the texts of the same place begin with, <code>null</code> if it is for itself.
+	 * @param most
+	 *        With more texts of the group than that, any other one is known: they are different in each document.
+	 * @param isUnclear
+	 *        Whether it counts only if there is a known one of its group.
 	 */
-	private record Text(String shown, List<String> parts) {
-		// Pure data.
+	private record Text(String shown, List<String> parts, String group, int most, boolean isUnclear) {
+
+		Text(String shown, List<String> parts) {
+			this(shown, parts, null, 0, false);
+		}
 	}
 
 	private final Map<String, Text> _texts = new LinkedHashMap<>();
@@ -141,6 +168,13 @@ public final class PrintedTexts {
 
 	/** The text of each cell without the names, empty for one that is a part of a name or of an address. */
 	private final Map<Cell, String> _cells = new IdentityHashMap<>();
+
+	/** The places of each word, so that nobody looks for a name in all lines. */
+	private final Map<String, List<Place>> _places = new HashMap<>();
+
+	private record Place(int line, Cell cell) {
+		// Pure data.
+	}
 
 	private PrintedTexts(List<Line> lines) {
 		_lines = lines;
@@ -157,9 +191,12 @@ public final class PrintedTexts {
 	static PrintedTexts of(DocumentText document, FormReading form, ParseResult result, Collection<String> persons) {
 		PrintedTexts texts = new PrintedTexts(document.lines().lines());
 		texts._lines.forEach(line -> line.cells().forEach(cell -> texts._cells.put(cell, cell.text())));
+		OfTable table = form == null ? texts.ofResult(result) : form.table();
+		texts.findWords(table.rows());
 		securities(form, result).forEach(texts::hide);
 		texts.hidePersons(persons);
-		texts.collect(form == null ? texts.ofResult(result) : form.table());
+		texts.collect(table);
+		settled(form, result).forEach(texts::addName);
 		return texts;
 	}
 
@@ -185,26 +222,44 @@ public final class PrintedTexts {
 
 	/** All texts in a form that is compared with those of other documents. None has a line break. */
 	public Set<String> all() {
-		return Collections.unmodifiableSet(_texts.keySet());
+		return _texts.entrySet().stream().filter(text -> !text.getValue().isUnclear()).map(Map.Entry::getKey).collect(Collectors.toCollection(LinkedHashSet::new));
 	}
 
 	/**
 	 * The texts that are not among the given ones, as they are printed. Nothing is said of the others.
 	 */
 	List<String> unknown(Set<String> known) {
-		return _texts.entrySet().stream().filter(text -> !isKnown(text.getKey(), known))
+		Map<String, Boolean> isAny = new HashMap<>();
+		return _texts.entrySet().stream().filter(text -> !known.contains(text.getKey()))
 			// What stands beside a text that is new itself says no more.
-			.filter(text -> text.getValue().parts().stream().allMatch(part -> isKnown(part, known))).map(text -> text.getValue().shown()).distinct().toList();
+			.filter(text -> text.getValue().parts().stream().allMatch(known::contains))
+			.filter(text -> text.getValue().group() == null || !isAny.computeIfAbsent(text.getValue().group(), group -> Boolean.valueOf(isAny(group, text.getValue(), known))).booleanValue())
+			.map(text -> text.getValue().shown()).distinct().toList();
 	}
 
-	private static boolean isKnown(String text, Set<String> known) {
-		int always = text.indexOf(ALWAYS);
-		return known.contains(text) || always >= 0 && known.contains(text.substring(0, always) + ALWAYS + ANY);
+	/** Whether the confirmed documents have so many texts of the group that another one says nothing. */
+	private static boolean isAny(String group, Text text, Set<String> known) {
+		long count = known.stream().filter(other -> other.startsWith(group)).limit(text.most() + 1L).count();
+		return known.contains(group + ANY) || count > text.most() || text.isUnclear() && count == 0;
+	}
+
+	/** All of the texts in one, for {@link #apart}. */
+	public static String together(List<String> texts) {
+		return texts.stream().map(text -> ParserDrafter.inLine(text.replace(SEPARATOR, " "))).collect(Collectors.joining(SEPARATOR));
+	}
+
+	/** The texts that were put {@link #together}. */
+	public static List<String> apart(String together) {
+		return List.of(together.split(SEPARATOR));
 	}
 
 	/** So many of the texts as fit into a message, in one line, and how many more there are. */
 	public static String inOne(List<String> texts) {
-		return ParserDrafter.inLine(named(texts).stream().map(text -> "'" + text + "'").collect(Collectors.joining(", "))) + (texts.size() > MAX_NAMED ? " \u2026 (+" + (texts.size() - MAX_NAMED) + ")" : "");
+		return named(texts).stream().map(text -> "'" + text + "'").collect(Collectors.joining(", ")) + more(texts.size(), MAX_NAMED);
+	}
+
+	private static String more(int texts, int shown) {
+		return texts > shown ? " \u2026 (+" + (texts - shown) + ")" : "";
 	}
 
 	private static List<String> named(List<String> texts) {
@@ -221,7 +276,42 @@ public final class PrintedTexts {
 				result.transactions().stream().flatMap(transaction -> transaction.postings().stream())
 					.flatMap(posting -> Stream.of(posting.account() instanceof AccountRef.DepotPosition position ? position.name() : null, posting.instrument() == null ? null : posting.instrument().name())),
 				result.snapshots().stream().flatMap(snapshot -> snapshot.positions().stream()).map(position -> position.name()));
+		return names(names);
+	}
+
+	private static Set<String> names(Stream<Object> names) {
 		return names.filter(Objects::nonNull).map(String::valueOf).filter(name -> WORD.matcher(name).find()).collect(Collectors.toCollection(LinkedHashSet::new));
+	}
+
+	/** The names of the securities a settlement is about, unlike those in the rows of a table. */
+	private static Set<String> settled(FormReading form, ParseResult result) {
+		return names(form != null
+			? Stream.concat(Stream.of(form.value("security")), form.lists().containsKey(FormReader.PARTS) ? form.rows(FormReader.PARTS).stream().map(part -> part.get("security")) : Stream.of())
+			: result.transactions().stream().flatMap(transaction -> transaction.postings().stream()).map(posting -> posting.instrument() == null ? null : posting.instrument().name()));
+	}
+
+	/**
+	 * Adds the words a name begins and ends with. A script may have read more than the name, such as a word for a purchase before it. That is
+	 * the same in the next document, and a name is not.
+	 */
+	private void addName(String name) {
+		List<String> words = Stream.of(name.strip().split("\\s+")).map(word -> key(masked(word))).filter(word -> !word.isEmpty()).toList();
+		String shown = ParserDrafter.inLine(name.strip());
+		_texts.putIfAbsent(FIRST_OF_NAME + words.get(0), new Text(shown, List.of(), FIRST_OF_NAME, 1, false));
+		_texts.putIfAbsent(LAST_OF_NAME + words.get(words.size() - 1), new Text(shown, List.of(), LAST_OF_NAME, 1, false));
+	}
+
+	/** Finds the words of all lines besides those of the table that was read. */
+	private void findWords(Set<Line> rows) {
+		for (int n = 0; n < _lines.size(); n++) {
+			if (!rows.contains(_lines.get(n))) {
+				for (Cell cell : _lines.get(n).cells()) {
+					Place place = new Place(n, cell);
+					OF_WORD.matcher(cell.text()).results().map(word -> word.group().toLowerCase(Locale.ROOT)).distinct()
+						.forEach(word -> _places.computeIfAbsent(word, key -> new ArrayList<>()).add(place));
+				}
+			}
+		}
 	}
 
 	private void hidePersons(Collection<String> persons) {
@@ -240,27 +330,39 @@ public final class PrintedTexts {
 		_cells.replaceAll((cell, text) -> TO_PERSON.matcher(text).replaceAll(found -> Matcher.quoteReplacement(
 			words.contains(key(found.group(1))) ? found.group().substring(0, found.group().length() - found.group(1).length()) + NAME : found.group())));
 		for (int n = 0; n < _lines.size(); n++) {
-			for (Cell cell : _lines.get(n).cells()) {
-				if (_cells.get(cell).matches("(?iu)(?:(?:herrn?|frau|mrs?|ms)\\.?\\s+)?" + NAME)) {
-					hideAddress(n, cell);
-				}
+			if (!_lines.get(n).cells().isEmpty() && PERSON.matcher(_cells.get(_lines.get(n).cells().get(0))).matches()) {
+				hideAddress(n);
 			}
 		}
 	}
 
-	/** Hides what stands below a name, if it ends with a place. */
-	private void hideAddress(int line, Cell name) {
+	/**
+	 * Hides the streets and the place below a name. They are one block: each is the first text of its line, begins where the name does, and is as
+	 * far from the line before as the others. Any other line between them stays, since it may be what the document is called.
+	 */
+	private void hideAddress(int line) {
 		List<Cell> address = new ArrayList<>();
+		Line before = _lines.get(line);
+		float left = before.cells().get(0).left();
+		float distance = 0;
 		for (int n = line + 1; n < Math.min(_lines.size(), line + 1 + ADDRESS); n++) {
-			Cell below = _lines.get(n).page() != _lines.get(line).page() ? null
-				: _lines.get(n).cells().stream().filter(cell -> Math.abs(cell.left() - name.left()) <= PrintedLines.ALIGNED).findFirst().orElse(null);
-			if (below == null) {
+			Line below = _lines.get(n);
+			Cell cell = below.cells().get(0);
+			float gap = below.y() - before.y();
+			if (below.page() != before.page() || Math.abs(cell.left() - left) > PrintedLines.ALIGNED || gap > PrintedLines.LINE_GAP * below.height()
+				|| distance > 0 && Math.abs(gap - distance) > PrintedLines.ALIGNED) {
 				return;
 			}
-			address.add(below);
-			if (PLACE.matcher(below.text()).matches()) {
-				address.forEach(cell -> _cells.put(cell, ""));
+			distance = gap;
+			before = below;
+			Matcher place = PLACE.matcher(cell.text());
+			if (place.matches() && !ValueParsers.isCurrencyOrUnit(place.group(1))) {
+				address.add(cell);
+				address.forEach(part -> _cells.put(part, ""));
 				return;
+			}
+			if (STREET.matcher(cell.text()).matches()) {
+				address.add(cell);
 			}
 		}
 	}
@@ -268,19 +370,22 @@ public final class PrintedTexts {
 	/** Hides a name wherever it is printed, also on several lines or only its beginning. */
 	private void hide(String name) {
 		List<String> words = Stream.of(name.strip().split("\\s+")).filter(word -> !word.isEmpty()).toList();
+		Matcher first = OF_WORD.matcher(words.get(0));
+		List<Place> places = first.find() ? _places.getOrDefault(first.group().toLowerCase(Locale.ROOT), List.of()) : List.of();
+		if (places.isEmpty()) {
+			return;
+		}
 		Pattern whole = pattern("", words, "");
 		// Its first words at the end of a cell, by their number.
 		List<Pattern> beginnings = IntStream.range(0, words.size()).mapToObj(count -> pattern("", words.subList(0, count), "\\s*$")).toList();
-		for (int n = 0; n < _lines.size(); n++) {
-			for (Cell cell : _lines.get(n).cells()) {
-				String text = whole.matcher(_cells.get(cell)).replaceAll(NAME);
-				_cells.put(cell, text);
-				for (int count = words.size() - 1; count > 0; count--) {
-					Matcher atEnd = beginnings.get(count).matcher(text);
-					if (atEnd.find() && (goesOn(n + 1, words.subList(count, words.size()), NAME_LINES - 1) || count >= BEGINNING && atEnd.start() == 0)) {
-						_cells.put(cell, text.substring(0, atEnd.start()) + NAME);
-						break;
-					}
+		for (Place place : places) {
+			String text = whole.matcher(_cells.get(place.cell())).replaceAll(NAME);
+			_cells.put(place.cell(), text);
+			for (int count = words.size() - 1; count > 0; count--) {
+				Matcher atEnd = beginnings.get(count).matcher(text);
+				if (atEnd.find() && (goesOn(place.line() + 1, words.subList(count, words.size()), NAME_LINES - 1) || count >= BEGINNING && atEnd.start() == 0)) {
+					_cells.put(place.cell(), text.substring(0, atEnd.start()) + NAME);
+					break;
 				}
 			}
 		}
@@ -344,14 +449,18 @@ public final class PrintedTexts {
 			}
 		}
 		addParagraph(paragraph);
-		for (Column column : table.columns()) {
-			String header = masked(column.header());
-			if (column.isEach()) {
-				column.texts().forEach(text -> _texts.putIfAbsent(key(header) + OF_EACH + key(masked(text)), new Text(shown(header) + ": " + shown(masked(text)), List.of())));
-			} else {
-				_texts.putIfAbsent(key(header) + ALWAYS + (column.texts().size() == 1 ? key(masked(column.texts().iterator().next())) : ANY),
-					new Text(shown(header) + ": " + String.join(", ", named(List.copyOf(column.texts()))), List.of()));
-			}
+		table.columns().forEach(this::addColumn);
+	}
+
+	private void addColumn(Column column) {
+		String header = masked(column.header());
+		String group = key(header) + OF_EACH;
+		Map<String, String> texts = new LinkedHashMap<>();
+		column.texts().stream().map(PrintedTexts::masked).filter(text -> WORD.matcher(text).find()).forEach(text -> texts.putIfAbsent(key(text), shown(text)));
+		if (texts.size() <= MAX_FEW) {
+			texts.forEach((key, text) -> _texts.putIfAbsent(group + key, new Text(shown(header) + ": " + text, List.of(), group, MAX_FEW, column.isUnclear())));
+		} else {
+			_texts.putIfAbsent(group + ANY, new Text(shown(header) + ": " + texts.values().stream().limit(MAX_LISTED).collect(Collectors.joining(", ")) + more(texts.size(), MAX_LISTED), List.of()));
 		}
 	}
 

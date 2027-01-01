@@ -27,6 +27,7 @@ import de.haumacher.scriniarius.bank.parser.DocumentChecks;
 import de.haumacher.scriniarius.bank.parser.FormReading;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter.Problem;
+import de.haumacher.scriniarius.bank.parser.PrintedTexts;
 import de.haumacher.scriniarius.bank.parser.result.CheckResult;
 import de.haumacher.scriniarius.bank.parser.result.FormReader;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
@@ -183,7 +184,7 @@ final class BankProblems {
 
 	private static final ResKey NOT_READ_DETAILS = I18NConstants.CHECK_NOT_READ__FIELDS_DETAILS.fill(null, null).plain();
 
-	private static final ResKey NEW_TEXTS = I18NConstants.CHECK_NEW_TEXTS__TEXTS.fill(null).plain();
+	private static final ResKey NEW_TEXTS = I18NConstants.CHECK_NEW_TEXTS__NUMBER_TEXTS.fill(null, null).plain();
 
 	/** What gives the numbers or texts of the document, with what says the same without them. */
 	private static final Map<ResKey, ResKey> DETAILED = Map.of(
@@ -270,7 +271,7 @@ final class BankProblems {
 
 	private static ResKey of(ParseResult document, CheckResult check) {
 		return check.name().equals(SUM) ? sum(document)
-			: check.name().equals(BankDocuments.UNKNOWN_TEXTS) ? I18NConstants.CHECK_NEW_TEXTS__TEXTS.fill(check.message()) : text(check);
+			: check.name().equals(BankDocuments.UNKNOWN_TEXTS) ? newTexts(PrintedTexts.apart(check.message()), check.message()) : text(check);
 	}
 
 	/**
@@ -387,10 +388,26 @@ final class BankProblems {
 		return stored != null && restored(stored).stream().map(ResKey::plain).allMatch(reason -> reason.equals(I18NConstants.CHECK_KIND) || reason.equals(NEW_TEXTS));
 	}
 
-	/** The stored reasons in the language of the reader. */
+	/** The stored reasons in the language of the reader. Of many new texts, it names some, see {@link #newTexts(String)}. */
 	static String text(String stored) {
 		Resources resources = Resources.getInstance();
-		return stored == null ? null : restored(stored).stream().map(resources::getString).collect(Collectors.joining("\n"));
+		return stored == null ? null : restored(stored).stream().map(reason -> {
+			List<String> texts = newTexts(reason);
+			return texts.isEmpty() ? reason : newTexts(texts, PrintedTexts.inOne(texts));
+		}).map(resources::getString).collect(Collectors.joining("\n"));
+	}
+
+	private static ResKey newTexts(List<String> texts, String shown) {
+		return I18NConstants.CHECK_NEW_TEXTS__NUMBER_TEXTS.fill(Integer.valueOf(texts.size()), shown);
+	}
+
+	/** All texts the stored reasons say are in no confirmed document, as they are printed. */
+	static List<String> newTexts(String stored) {
+		return restored(stored).stream().map(BankProblems::newTexts).flatMap(List::stream).toList();
+	}
+
+	private static List<String> newTexts(ResKey reason) {
+		return reason.plain().equals(NEW_TEXTS) ? PrintedTexts.apart((String) reason.arguments()[1]) : List.of();
 	}
 
 }

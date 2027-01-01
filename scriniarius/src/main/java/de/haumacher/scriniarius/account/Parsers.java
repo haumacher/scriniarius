@@ -149,7 +149,7 @@ public final class Parsers {
 					checks.add(new CheckResult(KIND_CHECK, false, "This kind of document was not released."));
 				}
 				if (!unknown.isEmpty() && result.allChecksPassed()) {
-					checks.add(new CheckResult(BankDocuments.UNKNOWN_TEXTS, false, PrintedTexts.inOne(unknown)));
+					checks.add(new CheckResult(BankDocuments.UNKNOWN_TEXTS, false, PrintedTexts.together(unknown)));
 				}
 				return result.withChecks(checks);
 			}

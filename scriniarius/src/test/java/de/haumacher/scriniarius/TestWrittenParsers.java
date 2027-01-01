@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import junit.framework.Test;
@@ -1051,7 +1052,7 @@ public class TestWrittenParsers extends BasicTestCase {
 	}
 
 	private static String unknown(String texts) {
-		return "failed: These texts are in no confirmed document of the parser: " + texts + ". An administrator checks what was read and confirms the document.";
+		return "failed: New texts that are in no confirmed document of the parser (" + texts.chars().filter(c -> c == '\'').count() / 2 + "): " + texts + ". An administrator checks what was read and confirms the document.";
 	}
 
 	/** Adds a further document and waits until it is read. */
@@ -1119,6 +1120,67 @@ public class TestWrittenParsers extends BasicTestCase {
 		HistoryUtils.updateSessionRevision();
 		assertEquals(2, count("ParserConfirmation"));
 		assertEquals("booked", state(later(_anna, _area, purchase("08", "7", "70,00", "Auftragsart|Veräußerung"))));
+	}
+
+	/** What is confirmed has been shown: the reason names some of the texts, the page has all of them in full. */
+	public void testAllNewTexts() throws Exception {
+		purchases();
+		List<String> texts = IntStream.range(0, 9).mapToObj(n -> (char) ('A' + n)).flatMap(n -> Stream.of("Zusatz " + n, "Besondere Vereinbarung ".repeat(6) + "Ende " + n)).toList();
+		TLObject document = later(_anna, _area, purchase("02", "10", "100,00", Stream.concat(Stream.of("Auftragsart|Kauf"), IntStream.range(0, 9).mapToObj(n -> texts.get(2 * n) + "|" + texts.get(2 * n + 1))).toArray(String[]::new)));
+		String reason = state(document);
+		assertTrue(reason, reason.startsWith("failed: New texts that are in no confirmed document of the parser (18): 'Zusatz A', 'Besondere") && reason.contains("\u2026 (+13)"));
+		assertFalse(reason, reason.contains("Ende A"));
+		assertEquals(texts, eval(_anna, "d -> scriniariusNewTexts($d)", document));
+		assertEquals("Nobody else gets to see them.", List.of(), eval(_ben, "d -> scriniariusNewTexts($d)", document));
+		assertEquals(Boolean.FALSE, eval(_ben, "d -> scriniariusCanReleaseKind($d)", document));
+		assertTrue(failure(() -> change(_ben, "d -> scriniariusReleaseKind($d)", document)).contains("ERROR_PARSER_ADMINISTRATORS"));
+		change(root(), "d -> scriniariusReleaseKind($d)", document);
+		await("It is booked.", () -> "booked".equals(state(document)));
+		assertEquals(List.of(), eval(_anna, "d -> scriniariusNewTexts($d)", document));
+	}
+
+	/** If a confirmed document has gone in the meantime, its texts are new again, and nobody has seen them. */
+	public void testNewTextsNotShown() throws Exception {
+		purchases();
+		TLObject second = later(_anna, _area, purchase("02", "10", "100,00", "Auftragsart|Kauf", "Hinweis|Keine Gebühr"));
+		change(root(), "d -> scriniariusReleaseKind($d)", second);
+		await("It is booked.", () -> "booked".equals(state(second)));
+		TLObject third = later(_anna, _area, purchase("03", "10", "100,00", "Auftragsart|Tausch", "Hinweis|Keine Gebühr"));
+		assertEquals(List.of("Tausch"), eval(_anna, "d -> scriniariusNewTexts($d)", third));
+		change(_anna, "d -> $d.delete()", second);
+		assertTrue(failure(() -> change(root(), "d -> scriniariusReleaseKind($d)", third)).contains("ERROR_NEW_TEXTS"));
+		assertEquals(1, count("ParserConfirmation"));
+		change(_anna, "d -> scriniariusReadAgain($d)", third);
+		awaitRead();
+		HistoryUtils.updateSessionRevision();
+		assertEquals(List.of("Tausch", "Hinweis", "Keine Gebühr"), eval(_anna, "d -> scriniariusNewTexts($d)", third));
+		change(root(), "d -> scriniariusReleaseKind($d)", third);
+		await("It is booked.", () -> "booked".equals(state(third)));
+	}
+
+	/** What is confirmed counts in all areas, so nobody writes it, whatever documents they may change. */
+	public void testConfirmationOfMember() throws Exception {
+		TLObject parser = purchases();
+		TLObject waiting = later(_anna, _area, purchase("02", "10", "100,00", "Auftragsart|Tausch"));
+		Object texts = eval(root(), "all(`scriniarius:ParserConfirmation`).singleElement().get(`scriniarius:ParserConfirmation#texts`)");
+		assertEquals("It is visible with its document.", 1.0, eval(_anna, "all(`scriniarius:ParserConfirmation`).size()"));
+		String widen = "all(`scriniarius:ParserConfirmation`).singleElement().set(`scriniarius:ParserConfirmation#texts`, \"tausch\")";
+		String add = """
+			{
+			  known = all(`scriniarius:ParserConfirmation`).singleElement();
+			  d = all(`scriniarius:Document`).filter(d -> $d.get(`scriniarius:Document#parserConfirmations`).isEmpty()).singleElement();
+			  $d.set(`scriniarius:Document#parserConfirmations`, [new(`scriniarius:ParserConfirmation`)..set(`scriniarius:ParserConfirmation#parser`, $known.get(`scriniarius:ParserConfirmation#parser`))
+			    ..set(`scriniarius:ParserConfirmation#texts`, "tausch")]);
+			}""";
+		for (String script : List.of(widen, add)) {
+			String refused = failure(() -> change(_anna, script));
+			assertTrue(script + refused, refused.contains("PERMISSION_DENIED"));
+			tool(_anna, "script-exec.changeData", "script", script);
+		}
+		assertEquals(1, count("ParserConfirmation"));
+		assertEquals(texts, eval(root(), "all(`scriniarius:ParserConfirmation`).singleElement().get(`scriniarius:ParserConfirmation#texts`)"));
+		assertEquals(unknown("'Tausch'"), state(waiting));
+		assertNotNull(parser);
 	}
 
 	/** A document of one area is known in the other, but nothing of it is shown there. */

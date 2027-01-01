@@ -391,7 +391,7 @@ public final class BankDocuments {
 		for (String type : types) {
 			try {
 				Parsed parsed = parser.parsed(type, text);
-				ParseResult result = parsers.isWritten() ? WrittenParser.checked(text, parsers.scripts().form(type), parsed.result()) : parsed.result();
+				ParseResult result = parsers.isWritten() ? WrittenParser.checked(text, parsed.form(), parsed.result()) : parsed.result();
 				Review review = parsers.review();
 				List<String> unknown = review == null || !PrintedTexts.isAsked(result) ? List.of()
 					: PrintedTexts.of(text, parsed.form(), result, review.persons()).unknown(review.known(result));
@@ -428,7 +428,7 @@ public final class BankDocuments {
 				return null;
 			}
 			Parsed parsed = new DocumentParser(parser).parsed(parser.documentType(), text);
-			ParseResult result = WrittenParser.checked(text, parser.kind(), parsed.result());
+			ParseResult result = WrittenParser.checked(text, parsed.form(), parsed.result());
 			return result.allChecksPassed() ? PrintedTexts.of(text, parsed.form(), result, persons) : null;
 		} catch (DocumentParseException | IOException | RuntimeException | StackOverflowError ex) {
 			// The message may quote the file.

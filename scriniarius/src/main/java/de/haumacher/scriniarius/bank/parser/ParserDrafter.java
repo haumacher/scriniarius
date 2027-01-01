@@ -835,7 +835,7 @@ public final class ParserDrafter {
 
 	/** What is read, without the check that everything is printed: the values are made up. */
 	private static ParseResult result(WrittenParser parser, DocumentText document, FormReading reading) {
-		return WrittenParser.checked(document, parser.kind(), FormReader.read(parser.documentType(), parser.version(), reading));
+		return WrittenParser.checked(document, reading, FormReader.read(parser.documentType(), parser.version(), reading));
 	}
 
 	/** What is booked: how many units and which amount for what, and when it is paid, but not in which account, and what a bank says besides. */
@@ -1087,7 +1087,7 @@ public final class ParserDrafter {
 			// Nothing else can be said about it.
 			return new Trial(null, problems.isEmpty() ? List.of(new Problem("The script has no entry of the form.", I18NConstants.ROUND_NO_PARSER)) : problems, reading.columns());
 		}
-		ParseResult result = WrittenParser.checked(document, parser.kind(), DocumentParser.result(parser.documentType(), parser.script(), document, reading));
+		ParseResult result = WrittenParser.checked(document, reading, DocumentParser.result(parser.documentType(), parser.script(), document, reading));
 		String further = further(result, reading);
 		for (Problem problem : checks.problems(result)) {
 			problems.add(problem.message() == null && !further.isEmpty() ? new Problem(further, problem.reason(), problem.general()) : problem);

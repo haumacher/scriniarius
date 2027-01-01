@@ -282,6 +282,23 @@ public class TestRefusedDocuments extends BasicTestCase {
 		assertEquals("Both say the same.", "-12.30 40.00", exported(LINES, rows));
 	}
 
+	/** The balances prove the lines of an account in another currency, too, and EUR may be printed anywhere. */
+	public void testAccountInOtherCurrency() {
+		String[] lines = { "03.05.2031|Laden|>-12,30", "04.05.2031|Lohn|>40,00" };
+		String[] note = { "", "", "Umrechnung in EUR auf Anfrage", "SEK|>11,4021" };
+		assertEquals("A rate says nothing of the account.", "-12.30 40.00", booked(DocumentKind.ACCOUNT_STATEMENT, LINES, both(statement("100,00", "127,70", lines), note)));
+		assertEquals("Neither does what a line was paid in.", "-12.30",
+			booked(DocumentKind.ACCOUNT_STATEMENT, LINES, both(statement("100,00", "87,70", "03.05.2031|Laden 140,10 SEK|>-12,30"), note)));
+		assertRefused("SEK", booked(DocumentKind.ACCOUNT_STATEMENT, LINES, both(new String[] { "Geführt in|SEK" }, both(statement("100,00", "127,70", lines), note))));
+		assertRefused("SEK", booked(DocumentKind.ACCOUNT_STATEMENT, LINES, both(new String[] { "Konto 4711 in SEK" }, both(statement("100,00", "127,70", lines), note))));
+		assertRefused("SEK", booked(DocumentKind.ACCOUNT_STATEMENT, LINES, both(statement("100,00 SEK", "127,70 SEK", lines), note)));
+		assertRefused("SEK", booked(DocumentKind.ACCOUNT_STATEMENT, LINES, both(statement("100,00", "127,70", lines), new String[] { "Stand 31.05.2031|127,70 SEK|>11,20 EUR" })));
+		String[] headed = statement("100,00", "127,70", lines);
+		headed[2] = "Tag|Text|>Betrag SEK";
+		assertRefused("SEK", booked(DocumentKind.ACCOUNT_STATEMENT, LINES, both(headed, note)));
+		assertRefused("SEK", exported(LINES, both(new String[] { "Alle Kurse in EUR", "Währung;SEK" }, export("03.05.2031;Laden;-12,30"))));
+	}
+
 	/** The same on a page, where a column has to be recognized by what is below its header. */
 	public void testColumnsOfAPage() {
 		String script = LINES.replaceFirst("openingBalance: .*\n", "").replaceFirst("closingBalance: .*\n", "");

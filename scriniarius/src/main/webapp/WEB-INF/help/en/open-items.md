@@ -103,7 +103,7 @@ The amounts do not add up to the balance of the statement, or something else is 
 compare. If the file is incomplete, [replace](doc:documents) it. *Read again* reads the same file once more, which helps after an update of Scriniarius.
 
 If the reason names texts that are in no confirmed document of the parser, nothing is wrong with the amounts, but the document looks different from those its parser
-has booked so far. It may be a sale where it reads purchases, or a cancellation. An administrator compares it and [confirms it](doc:admin/documents/parsers#confirming-a-document),
+has booked so far. The reason names some of these texts, *New texts* below it has all. It may be a sale where it reads purchases, or a cancellation. An administrator compares it and [confirms it](doc:admin/documents/parsers#confirming-a-document),
 or you have a parser written for it.
 
 A statement whose account does not exist yet is not here but in the [inbox](doc:filing).
