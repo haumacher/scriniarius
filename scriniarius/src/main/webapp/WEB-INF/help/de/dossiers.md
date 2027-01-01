@@ -23,6 +23,9 @@ Ein Doppelklick auf ein Dokument öffnet es anstelle der Liste. Das tun auch der
 Ein einfacher Klick wählt ein Dokument nur aus. Die Befehle über der Liste gelten für die gewählten, siehe
 [Mehrere Dokumente auf einmal](doc:documents#mehrere-dokumente-auf-einmal).
 
+Jede Akte hat eine eigene Adresse: Wählen Sie sie aus und setzen Sie im Browser ein Lesezeichen, dann kommen Sie direkt zu ihr
+zurück.
+
 ## Eine Akte anlegen
 
 Am einfachsten geht es von einem Dokument aus: [*Neue Akte*](doc:filing#es-hat-sich-keine-akte-gefunden) zeigt Ihnen dort, woran die

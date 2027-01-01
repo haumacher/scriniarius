@@ -35,6 +35,12 @@
 			inputs="chosenArea, areas"
 			reverse="$value"
 		/>
+		<!-- The area in the address. One that names none, or an unknown one, leaves the area as it is. -->
+		<derived-channel name="areaId"
+			expr="objectId($area)"
+			inputs="area"
+			reverse="{ found = $value.objectResolve(`scriniarius:Area`); if($found == null, $area, $found); }"
+		/>
 		<!-- The area picked in the header, until its command has made it the one shown. -->
 		<channel name="pickedArea"
 			init="$area"
@@ -72,6 +78,13 @@
 		<!-- Whether the dock is open. -->
 		<channel name="albertOpen"/>
 	</channels>
+	<param-bindings>
+		<bind
+			channel="areaId"
+			prefix="area"
+			route-param="area"
+		/>
+	</param-bindings>
 	<app-shell>
 		<window-channels>
 			<!-- What the page on screen has open, written by the pages with <feed-channel>. -->

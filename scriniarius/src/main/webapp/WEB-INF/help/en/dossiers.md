@@ -21,6 +21,8 @@ one. On a phone, tap it. *Documents* above it takes you back to the list, where 
 A single click only selects a document. The commands above the list are for the selected ones, see
 [Several documents at once](doc:documents#several-documents-at-once).
 
+Each dossier has an address of its own: select it and set a bookmark in your browser to get back to it directly.
+
 ## Creating a dossier
 
 The easiest way starts at a document: [*New dossier*](doc:filing#no-dossier-was-found) there shows you what the dossier can

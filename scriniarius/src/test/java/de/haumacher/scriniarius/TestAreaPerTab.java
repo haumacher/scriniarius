@@ -124,6 +124,38 @@ public class TestAreaPerTab extends BasicTestCase {
 		assertEquals("No access any more.", _company, area(second));
 	}
 
+	/** The address names the area shown. One that names another opens it in this tab only, and is no choice. */
+	public void testAddress() throws Exception {
+		ViewContext tab = tab();
+		choose(tab, _family);
+		assertEquals(id(_family), value(tab, "areaId"));
+		ViewContext other = tab();
+
+		address(tab, id(_sports));
+		update(tab, other);
+		assertEquals(_sports, area(tab));
+		assertEquals(_sports, value(tab, "pickedArea"));
+		assertEquals(id(_sports), value(tab, "areaId"));
+		assertEquals(_family, area(other));
+		assertEquals("Not remembered.", _family, area(tab()));
+
+		TLObject closed = FilingFixture.area("Closed", _other);
+		HistoryUtils.updateSessionRevision();
+		for (String id : new String[] { id(closed), "unknown", "4711", "", null }) {
+			address(tab, id);
+			assertEquals(id, _sports, area(tab));
+			assertEquals(id, id(_sports), value(tab, "areaId"));
+		}
+	}
+
+	private void address(ViewContext tab, String id) throws Exception {
+		inContext(() -> channel(tab, "areaId").set(id));
+	}
+
+	private static String id(TLObject area) {
+		return (String) FilingFixture.eval(FilingFixture.root(), "area -> objectId($area)", area);
+	}
+
 	/** The first area that appears is shown without a reload. */
 	public void testFirstArea() throws Exception {
 		change("all(`scriniarius:Area`).delete()");

@@ -26,6 +26,12 @@
 			init="if($selected != null and $selected.instanceOf(`scriniarius:Dossier`), $selected, null)"
 			inputs="selected"
 		/>
+		<!-- The selected dossier in the address, nothing for the inbox. -->
+		<derived-channel name="dossierId"
+			expr="if($selected != null and $selected.instanceOf(`scriniarius:Dossier`), objectId($selected), null)"
+			inputs="selected, area"
+			reverse="{ found = $value.objectResolve(`scriniarius:Dossier`); if($found != null and $found.get(`scriniarius:Dossier#area`) == $area, $found, null); }"
+		/>
 		<!-- The way to the document opened in place of the list; empty for the list. -->
 		<channel name="path"/>
 		<!-- The documents selected in the list. Another dossier shows its list, without a selection. -->
@@ -186,6 +192,17 @@
 		.toList())))]]></expr>
 		</derived-channel>
 	</channels>
+	<param-bindings>
+		<bind
+			channel="dossierId"
+			route-param="dossier"
+		>
+			<label class="com.top_logic.layout.view.tiles.ScriptedTileLabel"
+				expr="$dossier.get(`scriniarius:Dossier#name`)"
+				inputs="dossier"
+			/>
+		</bind>
+	</param-bindings>
 	<stack>
 		<!-- What Albert is told the user has open. -->
 		<feed-channel
