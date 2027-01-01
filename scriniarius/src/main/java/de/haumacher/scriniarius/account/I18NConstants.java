@@ -520,8 +520,8 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey BOOK_AGAIN_TWICE;
 
 	/**
-	 * @en Somebody has deleted a payment of this document. It cannot be told which one that is now, so it may be booked again.
-	 * @de Jemand hat eine Zahlung dieses Dokuments gelöscht. Welche das jetzt ist, lässt sich nicht erkennen. Sie kann deshalb wieder gebucht werden.
+	 * @en Somebody has deleted these payments. They are not booked. "Read again" brings them back:
+	 * @de Diese Zahlungen hat jemand gelöscht. Sie werden nicht gebucht. „Erneut lesen“ bringt sie zurück:
 	 */
 	public static ResKey BOOK_AGAIN_DELETED;
 

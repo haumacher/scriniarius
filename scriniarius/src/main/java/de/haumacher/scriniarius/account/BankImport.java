@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -90,6 +91,9 @@ public final class BankImport {
 	/** The hash of the file the document was read from. Empty if a former version has read it. */
 	private static final String READ_FILE = "readFile";
 
+	/** Instead of keys: everything, since a former version has taken it back and not noted what. */
+	private static final String ALL = "all";
+
 	/** Instead of a hash: the file the document has now is another one than that it was read from. */
 	private static final String OTHER_FILE = "other";
 
@@ -140,17 +144,13 @@ public final class BankImport {
 	}
 
 	/**
-	 * Reads the document and books it, within the running transaction. Somebody wants it, so payments that were deleted come back.
+	 * Reads the document and books it, within the running transaction.
 	 *
 	 * @return What is stored about it, <code>null</code> if it is none of a bank.
 	 */
 	public static TLObject run(TLObject document) {
 		ParseResult result = read(document);
-		if (result == null) {
-			return null;
-		}
-		BankRecords.update(document, WITH_DELETED, Boolean.TRUE);
-		return book(document, result);
+		return result == null ? null : book(document, result);
 	}
 
 	/** Whether the payment is the interest a statement of a lender has brought. It follows from all statements of the loan. */
@@ -197,20 +197,22 @@ public final class BankImport {
 		Object toBook = part == null ? null : part.tValueByName(TO_BOOK);
 		boolean isWithDeleted = withDeleted(document, BankForm.of(result));
 		Object all = isWithDeleted ? part.tValueByName(TO_BOOK) : null;
-		part = bookOrDecide(document, result);
+		boolean isDecided = ParserReplacement.isDecided(document, result);
+		if (!isDecided) {
+			boolean uncommitted = hasUncommitted();
+			if (fill(document, result, Set.of())) {
+				book(document, Map.of(), uncommitted, Set.of());
+			}
+		}
+		part = BankRecords.part(document);
 		if (isWithDeleted && all.equals(part.tValueByName(TO_BOOK))) {
 			// It is not booked as it is read now. Who wants that later has not asked for what was deleted.
 			BankRecords.update(part, TO_BOOK, toBook);
 		}
-		return part;
-	}
-
-	private static TLObject bookOrDecide(TLObject document, ParseResult result) {
-		if (ParserReplacement.isDecided(document, result)) {
-			return BankRecords.part(document);
+		if (isDecided && ParserReplacement.isAsking(part)) {
+			passed(document);
 		}
-		boolean uncommitted = hasUncommitted();
-		return fill(document, result, Set.of()) ? book(document, Map.of(), uncommitted, Set.of()) : BankRecords.part(document);
+		return part;
 	}
 
 	/**
@@ -237,12 +239,11 @@ public final class BankImport {
 		if (part == null || !isBooked(part)) {
 			return;
 		}
-		Set<String> toBook = toBook(part);
 		if (part.tValueByName(READ_FILE) == null) {
 			BankRecords.update(part, READ_FILE, isSameFile(document) ? hash(document) : OTHER_FILE);
 		}
-		if (part.tValueByName(TO_BOOK) == null && !toBook.isEmpty()) {
-			BankRecords.update(part, TO_BOOK, String.join("\n", toBook));
+		if (part.tValueByName(TO_BOOK) == null && isAccountLost(part)) {
+			BankRecords.update(part, TO_BOOK, ALL);
 		}
 	}
 
@@ -264,8 +265,19 @@ public final class BankImport {
 		return changed.getTime() <= day;
 	}
 
+	/** The document gets a file with the same content, such as one with turned pages. To be called before. */
+	static void contentKept(TLObject document, BinaryData file) {
+		TLObject part = BankRecords.part(document);
+		if (part != null && isBooked(part) && document.tValueByName("original") == null && isSameFile(document)) {
+			BankRecords.update(part, READ_FILE, hash(file));
+		}
+	}
+
 	private static String hash(TLObject document) {
-		BinaryData file = file(document);
+		return hash(file(document));
+	}
+
+	private static String hash(BinaryData file) {
 		try {
 			return file == null ? null : FileFunctions.fileHash(file);
 		} catch (IOException ex) {
@@ -273,12 +285,15 @@ public final class BankImport {
 		}
 	}
 
-	/** What is booked from the document stays, and nothing is wrong with it any more, unless something of its form is not booked. */
+	/** What is booked from the document stays, and nothing is wrong with it any more, unless something the application has taken back is not booked. */
 	static void passed(TLObject document) {
 		TLObject part = BankRecords.part(document);
 		BankForm form = BankForms.read(part);
-		// Of several settlements a former version has taken back with the account of a security, a person may have deleted some before. Nothing tells which ones.
-		if (part.tValueByName(Payments.STATE) != BankRecords.state("failed") || isAnyMissing(part) || isAccountLost(part)) {
+		if (part.tValueByName(Payments.STATE) != BankRecords.state("failed")) {
+			return;
+		}
+		if (isAnyMissing(part)) {
+			conclude(part, "failed", List.of(I18NConstants.NOT_BOOKED_ACCOUNT_DELETED));
 			return;
 		}
 		conclude(part, !BankRecords.undecided(part).isEmpty() ? "undecided" : form.type() == BankForm.Type.ACCOUNT || !form.settlements().isEmpty() ? "booked"
@@ -307,25 +322,26 @@ public final class BankImport {
 
 	/** Whether a line or a settlement is still to be booked. One whose payment a person has deleted is not. */
 	private static boolean isAnyMissing(TLObject part) {
-		return !isBooked(part) || !toBook(part).isEmpty();
+		return !isBooked(part) || part.tValueByName(TO_BOOK) != null || isAccountLost(part);
 	}
 
 	/** The bookings went with the account of a security, and the document was not booked since. */
-	private static boolean isAccountLost(TLObject part) {
+	static boolean isAccountLost(TLObject part) {
 		return BankProblems.names((String) part.tValueByName("problem"), I18NConstants.NOT_BOOKED_ACCOUNT_DELETED);
 	}
 
-	/** What is not booked but has to be: the application has taken it back, or somebody has had the document read again. */
-	private static Set<String> toBook(TLObject part) {
+	/**
+	 * What is not booked but has to be: the application has taken it back, or somebody has had the document read again.
+	 *
+	 * @param form
+	 *        What the document is booked by.
+	 */
+	private static Set<String> toBook(TLObject part, BankForm form) {
 		String stored = (String) part.tValueByName(TO_BOOK);
-		if (stored != null) {
-			return Set.of(stored.split("\n"));
+		if (stored == null ? isAccountLost(part) : stored.equals(ALL)) {
+			return Set.copyOf(keys(form));
 		}
-		if (isAccountLost(part) && BankForms.type(part).isOfSecurities() && Payments.objects(part.tValueByName(BankForms.SETTLEMENTS)).size() == 1) {
-			// A former version has not noted it. There was a booking to take back, and it can only be this one.
-			return Set.copyOf(keys(BankForms.read(part)));
-		}
-		return Set.of();
+		return stored == null ? Set.of() : Set.of(stored.split("\n"));
 	}
 
 	/**
@@ -356,42 +372,86 @@ public final class BankImport {
 	/**
 	 * What a person has deleted.
 	 *
+	 * @param former
+	 *        The keys of the lines and settlements whose payments it were.
 	 * @param keys
-	 *        The keys the lines and settlements have now whose payment it was. They stay without one.
-	 * @param isUnclear
-	 *        Whether a payment was deleted of which it cannot be told any more which line or settlement it belonged to.
+	 *        The keys they have now. They stay without a payment. A line has still the same amount, and a settlement the same security, units and amounts.
+	 * @param added
+	 *        The keys of the other lines and settlements that are not those that are booked. They are new, and a person decides, since somebody has deleted something.
 	 */
-	record Deleted(Set<String> keys, boolean isUnclear) {
+	record Deleted(Set<String> former, Set<String> keys, Set<String> added) {
 
-		private static final Deleted NOTHING = new Deleted(Set.of(), false);
+		private static final Deleted NOTHING = new Deleted(Set.of(), Set.of(), Set.of());
 
 	}
 
-	/** What of the form was booked from the document before, and its payment is gone since a person has deleted it. */
+	/** What of the form was booked from the document before, and its payment is gone since a person has deleted it. The place of a line alone does not tell that. */
 	static Deleted deleted(TLObject document, BankForm form, boolean isSameFile) {
 		TLObject part = BankRecords.part(document);
 		if (part == null || !isBooked(part)) {
 			return Deleted.NOTHING;
 		}
-		// One of a former version may have no form yet.
-		BankForm before = BankForms.isFilled(part) ? BankForms.read(part) : form;
-		Set<String> keys = keysOfDeleted(document, before);
-		if (keys.isEmpty()) {
+		boolean isFilled = BankForms.isFilled(part);
+		BankForm before = isFilled ? BankForms.read(part) : form;
+		Set<String> former = keysOfDeleted(document, before);
+		if (former.isEmpty()) {
 			return Deleted.NOTHING;
 		}
-		List<String> sources = BankRecords.sourcesOf(document).stream().map(BankRecords::key).toList();
-		if (!(before.type().isOfSecurities() ? SecurityImport.lines(before).keySet() : Set.copyOf(keys(before))).containsAll(sources)) {
-			// It was not booked from this form.
-			long booked = before.type().isOfSecurities() ? BankRecords.sourcesOf(document).stream().map(BankImport::paymentOf).distinct().count() : sources.size();
-			return new Deleted(Set.of(), booked + BankRecords.undecided(part).size() < keys(before).size());
+		Set<String> booked = booked(document);
+		Set<String> added = new LinkedHashSet<>(keys(form));
+		if (!isFilled || !isBookedBy(document, before)) {
+			// A former version has booked it, and nothing tells from what. So it is not known what was deleted.
+			added.removeAll(booked);
+			return isFilled && paymentsOf(document) >= keys(before).size() ? Deleted.NOTHING : new Deleted(Set.of(), Set.of(), added);
 		}
-		if (before.type().isOfSecurities() != form.type().isOfSecurities() || before.type() == BankForm.Type.ACCOUNT && form.type() != BankForm.Type.ACCOUNT) {
-			return new Deleted(Set.of(), true);
+		boolean isOfSecurities = before.type().isOfSecurities();
+		if (isOfSecurities != form.type().isOfSecurities() || !isOfSecurities && before.type() != form.type() || isMoved(document, form)) {
+			return new Deleted(former, Set.of(), added);
 		}
-		Map<String, String> same = before.type().isOfSecurities() ? SecurityImport.mainKeys(before, form, isSameFile) : samePlaces(before.lines(), form.lines(), isSameFile);
-		Set<String> found = keys.stream().map(same::get).filter(Objects::nonNull).collect(Collectors.toSet());
-		boolean isAnyNew = !same.values().containsAll(keys(form));
-		return new Deleted(found, isAnyNew && !same.keySet().containsAll(keys) || isMoved(document, form) && accountOf(document, form) == null);
+		Map<String, String> same = isOfSecurities ? SecurityImport.mainKeys(before, form, isSameFile) : keys(before.lines(), form.lines(), isSameFile);
+		same.forEach((key, now) -> {
+			if (!former.contains(key)) {
+				added.remove(now);
+			}
+		});
+		BiPredicate<String, String> hasSameFigures = isOfSecurities ? SecurityImport.sameFigures(before, form) : sameAmount(before, form);
+		Set<String> found = new LinkedHashSet<>();
+		List<String> left = new ArrayList<>();
+		for (String key : former) {
+			String now = same.get(key);
+			if (now != null && hasSameFigures.test(key, now)) {
+				found.add(now);
+			} else {
+				left.add(key);
+			}
+		}
+		added.removeAll(found);
+		for (String key : left) {
+			added.stream().filter(now -> hasSameFigures.test(key, now)).findFirst().ifPresent(now -> {
+				found.add(now);
+				added.remove(now);
+			});
+		}
+		return new Deleted(former, found, added);
+	}
+
+	private static BiPredicate<String, String> sameAmount(BankForm before, BankForm form) {
+		Map<String, BankLine> former = byKey(before.lines());
+		Map<String, BankLine> lines = byKey(form.lines());
+		return (key, now) -> former.get(key).amount() == lines.get(now).amount();
+	}
+
+	/** Whether all bookings of the document are lines or settlements of the form. */
+	private static boolean isBookedBy(TLObject document, BankForm form) {
+		Set<String> keys = form.type().isOfSecurities() ? SecurityImport.lines(form).keySet() : Set.copyOf(keys(form));
+		return BankRecords.sourcesOf(document).stream().map(BankRecords::key).allMatch(keys::contains);
+	}
+
+	/** How many lines or settlements of the document are booked, or still to be decided about. */
+	private static long paymentsOf(TLObject document) {
+		TLObject part = BankRecords.part(document);
+		List<TLObject> sources = BankRecords.sourcesOf(document);
+		return BankRecords.undecided(part).size() + (BankForms.type(part).isOfSecurities() ? sources.stream().map(BankImport::paymentOf).distinct().count() : sources.size());
 	}
 
 	/** The keys of the lines and settlements of the document whose payment a person has deleted. */
@@ -403,13 +463,13 @@ public final class BankImport {
 	private static Set<String> keysOfDeleted(TLObject document, BankForm before) {
 		Set<String> keys = new LinkedHashSet<>(keys(before));
 		keys.removeAll(booked(document));
-		keys.removeAll(toBook(BankRecords.part(document)));
+		keys.removeAll(toBook(BankRecords.part(document), before));
 		return keys;
 	}
 
 	/**
 	 * Whether the form differs from what is booked from the document in texts and days only: each line has one counterpart with the same numbers, and none is left over. So has
-	 * each settlement and each holding. Where nothing is booked, nothing is changed, so a line or settlement whose payment a person has deleted may say anything.
+	 * each settlement and each holding. A line or settlement whose payment a person has deleted changes nothing, whether it is still there or not ({@link #deleted}).
 	 *
 	 * @param isSameFile
 	 *        Whether the file is the one that was booked. In another one, a line or a settlement of another day is another one.
@@ -417,27 +477,22 @@ public final class BankImport {
 	static boolean isSame(TLObject document, BankForm form, boolean isSameFile) {
 		TLObject part = BankRecords.part(document);
 		Deleted deleted = deleted(document, form, isSameFile);
-		if (deleted.isUnclear()) {
+		if (!deleted.added().isEmpty()) {
 			return false;
 		}
 		if (!hasBookings(document)) {
 			return true;
 		}
 		BankForm before = BankForms.read(part);
-		if (!BankForms.isFilled(part) || !SecurityImport.without(before, deleted.keys(), form, isSameFile).hasSameFigures(form) || before.lines().size() != form.lines().size()
-			|| SecurityImport.same(before, form, isSameFile).size() != form.settlements().size()) {
+		if (!BankForms.isFilled(part) || !before.withSettlements(List.of()).hasSameFigures(form.withSettlements(List.of())) || !SecurityImport.isSame(before, form, deleted, isSameFile)) {
 			return false;
 		}
 		Map<String, String> keys = keys(before.lines(), form.lines(), isSameFile);
-		samePlaces(before.lines(), form.lines(), isSameFile).forEach((key, now) -> {
-			if (deleted.keys().contains(now)) {
-				keys.put(key, now);
-			}
-		});
+		keys.keySet().removeAll(deleted.former());
 		Map<String, BankLine> lines = byKey(form.lines());
-		return lines.size() == form.lines().size() && Set.copyOf(keys.values()).size() == lines.size()
-			&& before.lines().stream().allMatch(line -> keys.containsKey(line.key())
-				&& (deleted.keys().contains(keys.get(line.key())) || line.hasSameFigures(lines.get(keys.get(line.key())))));
+		return lines.size() == form.lines().size() && Set.copyOf(keys.values()).size() + (form.type().isOfSecurities() ? 0 : deleted.keys().size()) == lines.size()
+			&& before.lines().stream().filter(line -> !deleted.former().contains(line.key()))
+				.allMatch(line -> keys.containsKey(line.key()) && line.hasSameFigures(lines.get(keys.get(line.key()))));
 	}
 
 	/** Whether anything of the document is booked or recorded, or was before its account was deleted. */
@@ -453,7 +508,7 @@ public final class BankImport {
 			return true;
 		}
 		BankForm form = BankForms.read(part);
-		return isBooked(part) && form.lines().isEmpty() && form.settlements().isEmpty();
+		return !isAnyMissing(part) && form.lines().isEmpty() && form.settlements().isEmpty();
 	}
 
 	/**
@@ -678,7 +733,7 @@ public final class BankImport {
 			.toArray(Agreement[]::new)).toArray(Agreement[][]::new);
 	}
 
-	/** As {@link #keys}, and if the file is the same one and has as many lines as before, those that are left and have the same place belong together, whatever they say. */
+	/** As {@link #keys}, and if the file is the same one and has as many lines as before, those that are left are compared with those at the same place. That is for showing them only. */
 	static Map<String, String> samePlaces(List<BankLine> before, List<BankLine> now, boolean isSameFile) {
 		Map<String, String> keys = keys(before, now, isSameFile);
 		if (isSameFile && before.size() == now.size()) {
@@ -1114,13 +1169,16 @@ public final class BankImport {
 	 */
 	static void takeBack(TLObject document, Set<String> deleted) {
 		TLObject part = BankRecords.part(document);
-		// More than one account may be deleted at once.
-		Set<String> keys = new HashSet<>(deleted);
-		keys.removeAll(toBook(part));
 		clearUndecided(part);
 		BankRecords.withdraw(BankRecords.sourcesOf(document));
 		if (BankForms.isFilled(part)) {
-			storeToBook(document, BankForms.read(part), keys);
+			BankForm form = BankForms.read(part);
+			// More than one account may be deleted at once.
+			Set<String> keys = new HashSet<>(deleted);
+			keys.removeAll(toBook(part, form));
+			storeToBook(document, form, keys);
+		} else {
+			BankRecords.update(part, TO_BOOK, ALL);
 		}
 		conclude(part, "failed", List.of(I18NConstants.NOT_BOOKED_ACCOUNT_DELETED));
 	}

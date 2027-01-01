@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.util.ResKey;
@@ -45,6 +46,7 @@ import de.haumacher.scriniarius.bank.parser.WrittenParser;
 import de.haumacher.scriniarius.bank.parser.result.DocumentTitle;
 import de.haumacher.scriniarius.bank.parser.result.FormReader;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
+import de.haumacher.scriniarius.bank.parser.result.ProposedPosting.Security;
 import de.haumacher.scriniarius.bank.parser.result.ProposedSnapshotPosition;
 
 /**
@@ -254,6 +256,10 @@ public final class ParserReplacement {
 		}
 		BankImport.note(document);
 		if (!decide(document, reading.now())) {
+			if (isAsking(BankRecords.part(document))) {
+				// It stays as it is booked, and nothing is wrong with that.
+				BankImport.passed(document);
+			}
 			return false;
 		}
 		followTitle(document, reading);
@@ -264,10 +270,6 @@ public final class ParserReplacement {
 		String kept = keptBecause(document, now);
 		if (kept != null) {
 			keep(document, kept);
-			if (kept.equals(DIFFERS)) {
-				// It stays as it is booked, and nothing is wrong with that.
-				BankImport.passed(document);
-			}
 			return false;
 		}
 		String state = elsewhere(document, now);
@@ -312,7 +314,7 @@ public final class ParserReplacement {
 		if (!BankImport.isAnyBooked(document) || unreadBecause(now) != null) {
 			return false;
 		}
-		if (isReplaced(document, now) || !losing(document, now).isEmpty() || isAnyDeletedUnclear(document, now)) {
+		if (isReplaced(document, now) || !losing(document, now).isEmpty() || !deleted(document, now).added().isEmpty()) {
 			decide(document, now);
 		} else {
 			replace(document, now);
@@ -325,9 +327,8 @@ public final class ParserReplacement {
 		return BankImport.going(BankImport.lost(document, BankForm.of(now), BankImport.isSameFile(document))).stream().filter(payment -> !BankRecords.ofPerson(payment).isEmpty()).toList();
 	}
 
-	/** Whether it cannot be told which line or settlement belongs to a payment a person has deleted, so that it might come back. */
-	private static boolean isAnyDeletedUnclear(TLObject document, ParseResult now) {
-		return BankImport.deleted(document, BankForm.of(now), BankImport.isSameFile(document)).isUnclear();
+	private static BankImport.Deleted deleted(TLObject document, ParseResult now) {
+		return BankImport.deleted(document, BankForm.of(now), BankImport.isSameFile(document));
 	}
 
 	/** Whether what is booked from the document was read by a former parser in the same file. */
@@ -355,6 +356,11 @@ public final class ParserReplacement {
 
 	private static TLObject state(String name) {
 		return (TLObject) TLModelUtil.resolveQualifiedName("scriniarius:KeptState#" + name);
+	}
+
+	/** Whether a person is asked whether the document is booked again. */
+	static boolean isAsking(TLObject part) {
+		return part.tValueByName(KEPT) == state(DIFFERS);
 	}
 
 	/** The documents of all areas that ask whether they are booked again. */
@@ -413,10 +419,36 @@ public final class ParserReplacement {
 		if (!others.isEmpty()) {
 			result.add(named(I18NConstants.BOOK_AGAIN_TWICE, others));
 		}
-		if (isAnyDeletedUnclear(document, now)) {
-			result.add(Parsers.text(I18NConstants.BOOK_AGAIN_DELETED));
+		List<String> deleted = named(BankForm.of(now), deleted(document, now).keys());
+		if (!deleted.isEmpty()) {
+			result.add(named(I18NConstants.BOOK_AGAIN_DELETED, deleted));
 		}
 		return String.join("\n\n", result);
+	}
+
+	/** The lines and settlements with the keys, each with its day, whom or what it is about, and its amount. */
+	private static List<String> named(BankForm form, Set<String> keys) {
+		List<String> result = new ArrayList<>();
+		for (BankLine line : form.lines()) {
+			if (keys.contains(line.key())) {
+				result.add(named(line.day(), Stream.of(line.posting().counterparty(), line.posting().purpose()).filter(text -> text != null && !text.isBlank()).findFirst().orElse(""),
+					BigDecimal.valueOf(line.amount(), 2)));
+			}
+		}
+		List<String> settlements = form.settlements().isEmpty() ? List.of() : SecurityImport.mainKeys(form);
+		for (int n = 0; n < settlements.size(); n++) {
+			if (settlements.get(n) != null && keys.contains(settlements.get(n))) {
+				BankForm.Settlement settlement = form.settlements().get(n);
+				Security security = settlement.units().security();
+				result.add(named(settlement.day(), security == null ? "" : security.name() == null ? SecurityImport.nameOf(security) : security.name(),
+					settlement.units().gross() == null ? settlement.net() : settlement.units().gross()));
+			}
+		}
+		return result;
+	}
+
+	private static String named(LocalDate day, String text, BigDecimal amount) {
+		return Stream.of(Days.text(day), text, amount == null ? "" : shown(amount) + " €").filter(part -> part != null && !part.isEmpty()).collect(Collectors.joining(", "));
 	}
 
 	/** What came in or went out with the payment. */
@@ -438,7 +470,8 @@ public final class ParserReplacement {
 		}
 		TLObject parser = replacing(document);
 		ParseResult now = BankImport.read(document);
-		return parser != null && (now == null || isReplaced(document, now)) ? changes(document, parser, now, null) : now == null ? List.of() : changes(document, differences(document, now), null);
+		return parser != null && (now == null || isReplaced(document, now)) ? changes(document, parser, now, null) : now == null ? List.of()
+			: changes(document, withAdded(document, now, differences(document, now)), null);
 	}
 
 	/** The accounts, amounts and units that are read otherwise than they are booked. */
@@ -483,6 +516,33 @@ public final class ParserReplacement {
 		}
 		compare(differences, FormReader.TOTAL, 0, before.totalValue(), now.totalValue());
 		return differences;
+	}
+
+	/** The differences with the lines and settlements that are not booked and that nobody has deleted, also if both parsers read them alike. */
+	private static List<Difference> withAdded(TLObject document, ParseResult now, List<Difference> differences) {
+		Set<String> added = deleted(document, now).added();
+		if (added.isEmpty()) {
+			return differences;
+		}
+		List<Difference> result = new ArrayList<>(differences);
+		BankForm form = BankForm.of(now);
+		for (int n = 0; n < form.lines().size(); n++) {
+			if (added.contains(form.lines().get(n).key()) && !isAnyOf(differences, n + 1)) {
+				compare(result, n + 1, null, form.lines().get(n));
+			}
+		}
+		List<String> settlements = form.settlements().isEmpty() ? List.of() : SecurityImport.mainKeys(form);
+		for (int n = 0; n < settlements.size(); n++) {
+			// What is read of a single one has no number.
+			if (settlements.get(n) != null && added.contains(settlements.get(n)) && !isAnyOf(differences, n + 1) && !(settlements.size() == 1 && isAnyOf(differences, 0))) {
+				compare(result, n + 1, null, form.settlements().get(n));
+			}
+		}
+		return result;
+	}
+
+	private static boolean isAnyOf(List<Difference> differences, int number) {
+		return differences.stream().anyMatch(difference -> difference.number() == number);
 	}
 
 	private static void compare(List<Difference> differences, int number, BankLine before, BankLine now) {
@@ -606,7 +666,7 @@ public final class ParserReplacement {
 			differences = List.of();
 		}
 		// One of a former version fills in no form.
-		return changes(document, differences.isEmpty() && now != null ? differences(document, now) : differences, effect);
+		return changes(document, now == null ? differences : withAdded(document, now, differences.isEmpty() ? differences(document, now) : differences), effect);
 	}
 
 	private static List<TLObject> changes(TLObject document, List<Difference> differences, String effect) {

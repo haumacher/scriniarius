@@ -117,7 +117,8 @@ und eine Zahlung würde verschwinden, zu der jemand etwas ergänzt hat. Sie sehe
 
 - *Neu buchen*: Was nur dieses Dokument gebracht hat und anders gelesen wird, wird zurückgenommen, und die neuen Werte werden gebucht. Vorher erfahren Sie, welche Zahlungen
   verloren gehen, zu denen jemand etwas ergänzt hat, etwa eine Notiz, eine Zuordnung oder eine Rechnung. Zahlungen, deren Werte bleiben, behalten das alles.
-  Auch die Zahlung einer Abrechnung, deren Stückzahl oder Beträge sich ändern, bleibt dieselbe.
+  Auch die Zahlung einer Abrechnung, deren Stückzahl oder Beträge sich ändern, bleibt dieselbe. Zeilen und Abrechnungen ohne Zahlung werden gebucht. Nicht gebucht werden Zahlungen, die jemand gelöscht hat
+  und die noch im Dokument stehen: Die Rückfrage nennt sie.
 - *So lassen*: Es ändert sich nichts. Gefragt werden Sie wieder, wenn ein anderer Parser dafür freigegeben oder das Dokument erneut gelesen wird.
 
 Stehen in einem anderen Dokument zum Teil dieselben Zeilen, bleiben dessen Zahlungen, und eine Zeile kann zunächst doppelt gebucht sein. Die Rückfrage nennt diese Dokumente.

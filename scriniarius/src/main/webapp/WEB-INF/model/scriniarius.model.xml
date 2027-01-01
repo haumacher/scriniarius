@@ -1791,8 +1791,9 @@
 						</annotations>
 					</property>
 					<!--
-						Whether somebody has had a document of a bank read again (scriniariusReadAgain), and it was not read since: then payments that
-						were deleted are booked again. They are not if the application reads it by itself, e.g. since a parser was released.
+						Whether a user has chosen to read a document of a bank again (scriniariusReadAgain), and it was not read since: then payments
+						that were deleted are booked again. They are not if it is read for any other reason, e.g. since a parser was released or the
+						file was replaced.
 					-->
 					<property name="readWithDeleted"
 						type="tl.core:Boolean"
@@ -2829,8 +2830,8 @@
 					</property>
 					<!--
 						The keys of the lines or settlements that are not booked and have to be, one in each line: their bookings went with the
-						account of a security, or somebody has had the document read again. The payment of any other one without a booking was
-						deleted by a person, and does not come back by itself.
+						account of a security, or a user has chosen to read the document again. "all" stands for every one: a former version has not
+						noted which. The payment of any other one without a booking was deleted by a person, and does not come back by itself.
 					-->
 					<property name="toBook"
 						type="tl.core:Text"

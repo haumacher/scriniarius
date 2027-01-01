@@ -49,6 +49,7 @@ import com.top_logic.knowledge.service.HistoryUtils;
 import com.top_logic.knowledge.wrap.person.Person;
 import com.top_logic.model.TLObject;
 import com.top_logic.util.Resources;
+import com.top_logic.util.TLContextManager;
 
 import de.haumacher.scriniarius.account.FormMapping;
 import de.haumacher.scriniarius.account.ParserRequests;
@@ -61,6 +62,7 @@ import de.haumacher.scriniarius.bank.parser.ParserScripts;
 import de.haumacher.scriniarius.bank.parser.WrittenParser;
 import de.haumacher.scriniarius.filing.ParserService;
 import de.haumacher.scriniarius.filing.ReadingService;
+import de.haumacher.scriniarius.webdav.WebDavService;
 
 /**
  * Parsers the language model writes on request: who asks for one, who releases it, and what is read with it. The model is
@@ -2025,7 +2027,7 @@ public class TestWrittenParsers extends BasicTestCase {
 	}
 
 	private static void readAgain(Person person, TLObject... documents) {
-		change(person, "documents -> $documents.map(d -> scriniariusReadAgain($d)).size()", List.of(documents));
+		change(person, "documents -> scriniariusReadAgainAll($documents)", List.of(documents));
 	}
 
 	private static String onPayments(String script) {
@@ -2520,27 +2522,54 @@ public class TestWrittenParsers extends BasicTestCase {
 			2031-03-20: Giro -7.00""", payments());
 	}
 
-	/** Also if the correction changes the amount of that line: nothing that is booked changes then, so nothing is asked. */
+	/** Who deletes a payment with a wrong amount and then has the parser corrected gets the right one: it is none of those that were deleted. */
 	public void testDeletedWithOtherAmount() throws Exception {
 		giro(ArtificialBank.IBAN);
-		TLObject former = exports(exported("", "02.03.2031;Beispiel Werke;12,00;250,50", "03.03.2031;Example Bank;-3,00;-4,00"), WRONG_AMOUNT);
-		TLObject document = later(_anna, _area, exported("", "05.03.2031;Laden Beispiel;7,00;-80,00", "07.03.2031;Example Shop;-20,00;-20,00"));
+		TLObject former = exports(exported("", "02.03.2031;Beispiel Werke;250,50;250,50", "03.03.2031;Example Bank;-3,00;-3,00"), WRONG_AMOUNT);
+		TLObject document = later(_anna, _area, exported("", "05.03.2031;Laden Beispiel;7,00;-80,00", "06.03.2031;Example Bar;-30,00;-30,00", "07.03.2031;Example Shop;-20,00;-20,00"));
 		TLObject single = later(_anna, _area, exported("", "09.03.2031;Example Housing;3,00;-9,00"));
 		assertEquals("booked", state(document));
 		assertEquals("booked", state(single));
-		delete("Laden Beispiel");
-		delete("Example Housing");
+		for (String payee : List.of("Laden Beispiel", "Example Bar", "Example Housing")) {
+			delete(payee);
+		}
 		note("Example Shop", "A present");
 		set(root(), corrected(sample(former), AMOUNT), "active");
-		await("They follow.", () -> List.of(document, single).stream().allMatch(d -> "Nordlicht:Umsatzliste-2".equals(reader(d))));
-		awaitRead();
-		String before = "2031-03-02: Giro 12.00\n2031-03-03: Giro -3.00\n2031-03-07: Giro -20.00";
+		await("Both ask.", () -> asking() == 2);
+		String before = "2031-03-02: Giro 250.50\n2031-03-03: Giro -3.00\n2031-03-07: Giro -20.00";
 		assertEquals(before, payments());
-		assertEquals("[null, null, A present]", onPayments(NOTES));
-		await("Only the first one asks.", () -> asking() == 1);
+		assertContains("7.00 -> -80.00", differences(document));
+		assertFalse(differences(document), differences(document).contains("-30.00"));
+		assertContains("3.00 -> -9.00", differences(single));
+		String question = question(_anna, document);
+		assertContains("Somebody has deleted these payments.", question);
+		assertContains("Example Bar, -30.00 €", question);
+		assertFalse(question, question.contains("Laden Beispiel"));
+		assertFalse(question(_anna, single).contains("deleted"));
+
+		change(_anna, "d -> scriniariusBookAgain($d)", document);
+		change(_anna, "d -> scriniariusBookAgain($d)", single);
+		assertEquals("2031-03-02: Giro 250.50\n2031-03-03: Giro -3.00\n2031-03-05: Giro -80.00\n2031-03-07: Giro -20.00\n2031-03-09: Giro -9.00", payments());
+		assertEquals("A present", eval(root(), "p -> $p.get(`scriniarius:Payment#notes`)", payment("Example Shop")));
+		assertEquals(0, asking());
 		readAgain(_anna, document);
 		awaitRead();
-		assertEquals(before.replace("2031-03-07", "2031-03-05: Giro -80.00\n2031-03-07"), payments());
+		assertContains("2031-03-06: Giro -30.00", payments());
+	}
+
+	/** The same for a settlement with the wrong units. */
+	public void testDeletedWithOtherUnits() throws Exception {
+		TLObject former = withFees(WRONG_UNITS);
+		TLObject document = sample(former);
+		change(_anna, "all(`scriniarius:Payment`).singleElement().delete()");
+		set(root(), corrected(document, UNITS), "active");
+		await("It asks.", () -> asking() == 1);
+		assertEquals("", payments());
+		assertContains("12 -> 30", differences(document));
+		assertFalse(question(_anna, document).contains("deleted"));
+		change(_anna, "d -> scriniariusBookAgain($d)", document);
+		assertEquals("2031-01-07: Artificial Fund 300.00 (30), Gebühren 5.00", payments());
+		assertEquals("booked", state(document));
 	}
 
 	/** The confirmation of a document for the new parser brings nothing back either. */
@@ -2587,24 +2616,164 @@ public class TestWrittenParsers extends BasicTestCase {
 		assertEquals(1, count("Payment"));
 	}
 
-	/** If it cannot be told which line the deleted payment belongs to now, the document asks and says so. */
-	public void testDeletedUnclear() throws Exception {
+	/** The place of a line does not make it the deleted one: that is not read any more, and another one is in its place. */
+	public void testDeletedLineGone() throws Exception {
 		giro(ArtificialBank.IBAN);
-		TLObject document = read(_anna, _area, exported("", "02.03.2031;Beispiel Werke;250,50;250,50", "05.03.2031;Laden Beispiel;7,00;-80,00", "06.03.2031;Example Shop;-20,00;-20,00"));
-		TLObject former = draft(document, "Nordlicht:Umsatzliste", ArtificialBank.EXPORT_SIGNATURE, ArtificialBank.OLD_EXPORT_SCRIPT
-			.replace(".bankNumberRows(false)", ".bankNumberRows(false).filter(row -> $row[\"Name\"] != \"Example Shop\")").replace("$row[\"Euro\"].bankNumber()", "$row[\"Zweck\"].bankNumber()"), null);
+		TLObject document = read(_anna, _area, exported("", "02.03.2031;Beispiel Werke;Lohn;250,50", "05.03.2031;Laden Beispiel;Schuhe;-80,00", "06.03.2031;Example Shop;Hut;-20,00"));
+		TLObject former = draft(document, "Nordlicht:Umsatzliste", ArtificialBank.EXPORT_SIGNATURE, without("Example Shop"), null);
 		set(root(), former, "active");
 		await("It is booked.", () -> "booked".equals(state(document)));
-		assertEquals("2031-03-02: Giro 250.50\n2031-03-05: Giro 7.00", payments());
+		assertEquals("2031-03-02: Giro 250.50\n2031-03-05: Giro -80.00", payments());
 		delete("Laden Beispiel");
-		TLObject corrected = draft(document, "Nordlicht:Umsatzliste-2", ArtificialBank.EXPORT_SIGNATURE, ArtificialBank.EXPORT_SCRIPT, "accountExport");
+		TLObject corrected = draft(document, "Nordlicht:Umsatzliste-2", ArtificialBank.EXPORT_SIGNATURE, without("Laden Beispiel"), null);
 		change(root(), "p -> q -> $p.set(`scriniarius:Parser#replaces`, $q)", corrected, former);
 		set(root(), corrected, "active");
 		await("It asks.", () -> asking() == 1);
 		assertEquals("2031-03-02: Giro 250.50", payments());
-		assertContains("Somebody has deleted a payment of this document.", question(_anna, document));
+		assertContains("-20.00", differences(document));
+		assertFalse(question(_anna, document).contains("deleted"));
 		change(_anna, "d -> scriniariusBookAgain($d)", document);
-		assertEquals("2031-03-02: Giro 250.50\n2031-03-05: Giro -80.00\n2031-03-06: Giro -20.00", payments());
+		assertEquals("2031-03-02: Giro 250.50\n2031-03-06: Giro -20.00", payments());
+	}
+
+	private static String without(String payee) {
+		return ArtificialBank.OLD_EXPORT_SCRIPT.replace(".bankNumberRows(false)", ".bankNumberRows(false).filter(row -> $row[\"Name\"] != \"" + payee + "\")");
+	}
+
+	/** What a former version has taken back with the account of a security, and not noted, is booked again with all settlements of the document. */
+	public void testLostBeforeUpdate() throws Exception {
+		checkLostBeforeUpdate(true);
+	}
+
+	/** So is one without a form. */
+	public void testLostWithoutForm() throws Exception {
+		checkLostBeforeUpdate(false);
+	}
+
+	private void checkLostBeforeUpdate(boolean hasForm) throws Exception {
+		change(root(), "d -> $d.get(`scriniarius:Dossier#portfolio`).set(`scriniarius:Portfolio#number`, '0200471100')", portfolio());
+		TLObject document = read(_anna, _area, OtherBanks.blocks(OtherBanks.REINVESTED, OtherBanks.PAID));
+		TLObject former = written(document, ArtificialBank.answer(OtherBanks.BLOCKS.documentType(), OtherBanks.BLOCKS.signature(),
+			OtherBanks.BLOCKS.script().replace("security: $part.bankTextBeside(\"Fonds:\")", "security: $part.bankTextBeside(\"ISIN:\")")));
+		set(root(), former, "active");
+		await("It is booked.", () -> "booked".equals(state(document)));
+		String part = "d -> $d.get(`scriniarius:Document#bankDocument`)";
+		if (!hasForm) {
+			change(root(), part + ".get(`scriniarius:SecuritiesDocument#settlements`).foreach(s -> $s.delete())", document);
+			change(root(), part + ".set(`scriniarius:BankDocument#formState`, `scriniarius:BankFormState#missing`)", document);
+		}
+		change(_anna, "all(`scriniarius:Account`).filter(a -> $a.get(`scriniarius:Account#isin`) == 'XX000TEST010').singleElement().delete()");
+		if (hasForm) {
+			change(root(), part + ".set(`scriniarius:BankDocument#toBook`, null)", document);
+		}
+		HistoryUtils.updateSessionRevision();
+		assertEquals("", payments());
+		set(root(), corrected(document, "security: $part.bankTextBeside(\"Fonds:\")"), "active");
+		await("It is read.", () -> reader(document).endsWith("-2") && !state(document).startsWith("failed"));
+		awaitRead();
+		assertEquals("""
+			2031-11-27: Erträge -12.00, Steuern 0.16, Steuern 3.00
+			2031-11-27: Erträge -32.00, Muster Welt Fonds 32.00 (0.2)""", payments());
+		assertEquals("booked", state(document));
+		assertEquals(0, asking());
+	}
+
+	/** If one settlement has gone with the account of its security, and the deleted one was read with the wrong units, the document asks, and both are booked then. */
+	public void testDeletedWrongBesideLost() throws Exception {
+		change(root(), "d -> $d.get(`scriniarius:Dossier#portfolio`).set(`scriniarius:Portfolio#number`, '0200471100')", portfolio());
+		TLObject document = read(_anna, _area, OtherBanks.blocks(OtherBanks.REINVESTED, OtherBanks.PAID));
+		TLObject former = written(document, ArtificialBank.answer(OtherBanks.BLOCKS.documentType(), OtherBanks.BLOCKS.signature(),
+			OtherBanks.BLOCKS.script().replace("security: $part.bankTextBeside(\"Fonds:\")", "security: $part.bankTextBeside(\"ISIN:\")")));
+		set(root(), former, "active");
+		await("It is booked.", () -> "booked".equals(state(document)));
+		change(root(), "d -> $d.get(`scriniarius:Document#bankDocument`).get(`scriniarius:SecuritiesDocument#settlements`).filter(s -> $s.get(`scriniarius:Settlement#isin`) == 'XX000TEST028').singleElement().set(`scriniarius:Settlement#quantity`, 12)", document);
+		change(_anna, "all(`scriniarius:Payment`).filter(p -> $p.get(`scriniarius:Payment#postings`).filter(x -> $x.get(`scriniarius:Posting#quantity`) != null).isEmpty()).singleElement().delete()");
+		change(_anna, "all(`scriniarius:Account`).filter(a -> $a.get(`scriniarius:Account#isin`) == 'XX000TEST010').singleElement().delete()");
+		HistoryUtils.updateSessionRevision();
+		set(root(), corrected(document, "security: $part.bankTextBeside(\"Fonds:\")"), "active");
+		await("It asks.", () -> asking() == 1);
+		assertEquals("", payments());
+		change(_anna, "d -> scriniariusBookAgain($d)", document);
+		assertEquals("""
+			2031-11-27: Erträge -12.00, Steuern 0.16, Steuern 3.00
+			2031-11-27: Erträge -32.00, Muster Welt Fonds 32.00 (0.2)""", payments());
+		assertEquals("booked", state(document));
+		assertEquals(0, asking());
+	}
+
+	/** Saving the file again is no command to bring anything back, whether it is the same one or another one. */
+	public void testDeletedAndSavedAgain() throws Exception {
+		giro(ArtificialBank.IBAN);
+		TLObject former = exports(exported("", "02.03.2031;Beispiel Werke;Lohn;250,50", "03.03.2031;Example Bank;Entgelt;-3,00"), ArtificialBank.EXPORT_SCRIPT);
+		TLObject document = sample(former);
+		delete("Example Bank");
+		BinaryData same = (BinaryData) document.tValueByName("file");
+		save(document, BinaryDataFactory.createBinaryData(same.getStream().readAllBytes(), same.getContentType(), same.getName()));
+		assertEquals("2031-03-02: Giro 250.50", payments());
+		assertEquals("booked", state(document));
+		assertEquals(0, asking());
+
+		save(document, exported("", "02.03.2031;Beispiel Werke;Lohn;250,50", "04.03.2031;Example Bank;Entgelt neu;-3,00", "05.03.2031;Example Shop;Hut;-20,00"));
+		assertEquals("2031-03-02: Giro 250.50", payments());
+		assertEquals(1, asking());
+		assertContains("-20.00", differences(document));
+		assertContains("Example Bank, -3.00 €", question(_anna, document));
+		change(_anna, "d -> scriniariusBookAgain($d)", document);
+		assertEquals("2031-03-02: Giro 250.50\n2031-03-05: Giro -20.00", payments());
+	}
+
+	/** Who has chosen to read the document again gets everything back, also if its file is saved before it is read. */
+	public void testReadAgainAndSaved() throws Exception {
+		giro(ArtificialBank.IBAN);
+		TLObject document = sample(exports(exported("", "02.03.2031;Beispiel Werke;Lohn;250,50", "03.03.2031;Example Bank;Entgelt;-3,00"), ArtificialBank.EXPORT_SCRIPT));
+		delete("Example Bank");
+		change(_anna, "d -> {scriniariusReadAgainAll([$d]); scriniariusReadAgain($d);}", document);
+		awaitRead();
+		HistoryUtils.updateSessionRevision();
+		assertEquals("2031-03-02: Giro 250.50\n2031-03-03: Giro -3.00", payments());
+		assertEquals(0, asking());
+	}
+
+	/** As a file manager does. */
+	private void save(TLObject document, BinaryData file) throws Exception {
+		TLContextManager.inPersonContext(_anna, () -> {
+			HistoryUtils.updateSessionRevision();
+			WebDavService service = WebDavService.getInstance();
+			service.writeFile(node(service, service.root(), document), file);
+		});
+		awaitRead();
+		HistoryUtils.updateSessionRevision();
+	}
+
+	private static WebDavService.Node node(WebDavService service, WebDavService.Node folder, TLObject document) {
+		for (WebDavService.Node child : service.children(folder)) {
+			WebDavService.Node found = document.equals(child.getModel()) ? child : child.isFolder() ? node(service, child, document) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
+	/** Turned pages say the same: the document follows, also if the corrected parser is the first one that reads the new file. */
+	public void testPagesTurned() throws Exception {
+		String day = "day: $doc.bankTextBeside(\"Handelstag\")";
+		TLObject former = purchases(ArtificialBank.PURCHASE_SCRIPT.replace("\n" + day, "\nday: $doc.bankTextBeside(\"Wertstellung\")"));
+		TLObject document = sample(former);
+		change(_anna, "all(`scriniarius:Payment`).singleElement().set(`scriniarius:Payment#notes`, 'A present')");
+		String identity = onPayments(IDENTITY);
+		TLObject corrected = corrected(document, day);
+		change(root(), """
+			d -> p -> {
+				scriniariusPagesSave($d, $d.get(`scriniarius:Document#file`), scriniariusPagesChange(scriniariusPagesOriginal(1), 1, "turn"));
+				$p.set(`scriniarius:Parser#state`, `scriniarius:ParserReleaseState#active`);
+			}""", document, corrected);
+		await("It is read.", () -> "Nordlicht:Kauf-2".equals(reader(document)) || asking() > 0);
+		awaitRead();
+		assertEquals(0, asking());
+		assertEquals("2031-01-07: Artificial Fund 300.00 (30)", payments());
+		assertEquals("[A present]", onPayments(NOTES));
+		assertEquals(identity, onPayments(IDENTITY));
 	}
 
 	/** What a person decides about one line brings no other one back. */
@@ -3020,7 +3189,7 @@ public class TestWrittenParsers extends BasicTestCase {
 
 	/** The tests on the services of the filing. */
 	public static Test suite() {
-		return FilingFixture.suite(TestWrittenParsers.class, ReadingService.Module.INSTANCE, ParserService.Module.INSTANCE, AgentExecutionStore.Module.INSTANCE,
+		return FilingFixture.suite(TestWrittenParsers.class, ReadingService.Module.INSTANCE, ParserService.Module.INSTANCE, AgentExecutionStore.Module.INSTANCE, WebDavService.Module.INSTANCE,
 			AgentApplicationService.Module.INSTANCE, AgentPolicyService.Module.INSTANCE, ResourcesModule.Module.INSTANCE);
 	}
 

@@ -206,8 +206,8 @@
 							<de>Dokument erneut lesen lassen</de>
 						</label>
 						<description>
-							<en><![CDATA[<p>Queues a document to have its file read by the language model and to be filed. The reading is done in the background, once the transaction is committed and the documents waiting longer are read. A document whose file the application cannot read (<code>scriniariusCanRead</code>) is only compared with the marks of the dossiers again. Payments of a document of a bank that were deleted are booked again.</p>]]></en>
-							<de><![CDATA[<p>Stellt ein Dokument an, damit das Sprachmodell seine Datei liest und es abgelegt wird. Gelesen wird im Hintergrund, sobald die Transaktion abgeschlossen ist und die Dokumente gelesen sind, die schon länger warten. Ein Dokument, dessen Datei die Anwendung nicht lesen kann (<code>scriniariusCanRead</code>), wird nur erneut mit den Kennzeichen der Akten verglichen. Gelöschte Zahlungen eines Dokuments einer Bank werden wieder gebucht.</p>]]></de>
+							<en><![CDATA[<p>Queues a document to have its file read by the language model and to be filed. The reading is done in the background, once the transaction is committed and the documents waiting longer are read. A document whose file the application cannot read (<code>scriniariusCanRead</code>) is only compared with the marks of the dossiers again. Payments of a document of a bank that somebody has deleted come back only with <code>withDeleted</code>.</p>]]></en>
+							<de><![CDATA[<p>Stellt ein Dokument an, damit das Sprachmodell seine Datei liest und es abgelegt wird. Gelesen wird im Hintergrund, sobald die Transaktion abgeschlossen ist und die Dokumente gelesen sind, die schon länger warten. Ein Dokument, dessen Datei die Anwendung nicht lesen kann (<code>scriniariusCanRead</code>), wird nur erneut mit den Kennzeichen der Akten verglichen. Zahlungen eines Dokuments einer Bank, die jemand gelöscht hat, kommen nur mit <code>withDeleted</code> wieder.</p>]]></de>
 						</description>
 						<parameters>
 							<parameter name="document"
@@ -219,11 +219,19 @@
 									<de>Das Dokument.</de>
 								</description>
 							</parameter>
+							<parameter name="withDeleted"
+								type="tl.core:Boolean"
+							>
+								<description>
+									<en>Whether payments come back that somebody has deleted. True for the command of a user only.</en>
+									<de>Ob Zahlungen wiederkommen, die jemand gelöscht hat. Nur beim Befehl eines Benutzers wahr.</de>
+								</description>
+							</parameter>
 						</parameters>
 						<implementation><![CDATA[{
   $document.set(`scriniarius:Document#readStoredText`, null);
-  /* Somebody wants it: a payment of a bank document that was deleted comes back. */
-  if($document.get(`scriniarius:Document#bankDocument`) != null, $document.set(`scriniarius:Document#readWithDeleted`, true));
+  /* Without the parameter it stays as it is: a user may have chosen it before, and the document was not read since. */
+  if($withDeleted == true && $document.get(`scriniarius:Document#bankDocument`) != null, $document.set(`scriniarius:Document#readWithDeleted`, true));
   /* The change handler of the state does the same, but sees no change another handler makes. */
   if(!scriniariusIsQueued($document), $document.set(`scriniarius:Document#queuedAt`, now()));
   $document.set(`scriniarius:Document#filingState`, `scriniarius:FilingState#pending`);
@@ -1085,6 +1093,9 @@
     throw(#('The file of the document was changed meanwhile. Open the pages again to edit them.'@en, 'Die Datei des Dokuments wurde inzwischen geändert. Öffnen Sie die Seiten erneut, um sie zu bearbeiten.'@de)));
   if(!scriniariusPagesSummary($arrangement)["changed"], [$document], {
     files = scriniariusPagesArrange($file, $arrangement);
+    /* Turned pages say the same. Moved ones do, too, but in another order, and so are compared as another file. */
+    summary = scriniariusPagesSummary($arrangement);
+    if($files.size() == 1 && $summary["deleted"] == 0 && $summary["pages"] == $summary["pages"].sort(), scriniariusBankContentKept($document, $files[0]));
     $document.set(`scriniarius:Document#file`, $files[0]);
     /* A document made of another file is recognized by its original, which stays as it is. */
     $document.set(`scriniarius:Document#fingerprint`, scriniariusFingerprint(scriniariusAddedFile($document)));

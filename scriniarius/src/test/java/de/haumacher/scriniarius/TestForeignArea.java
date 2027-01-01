@@ -236,6 +236,7 @@ public class TestForeignArea extends BasicTestCase {
 		put("parser", some(area, "Parser", "true", 5));
 		put("tried", some(area, "ParserRound", "true", 5), some(area, "ParserTrial", "true", 5));
 		put("value", some(area, "DocumentValue", "true", 5), "5");
+		put("withDeleted", List.of(true, false));
 
 		put("file", file);
 		put("original", file);

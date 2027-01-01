@@ -116,7 +116,7 @@ somebody has added something to. You see the former and the new values. Compare 
 
 - *Book again*: what only this document has brought and is read differently is taken back, and the new values are booked. Before, you are told which payments go that
   somebody has added something to, e.g. a note, an assignment or an invoice. Payments whose values stay keep all that. So does the payment of a settlement whose units or
-  amounts change: it stays the same one.
+  amounts change: it stays the same one. Lines and settlements without a payment are booked. Payments somebody has deleted and that the document still states are not: the question names them.
 - *Leave as it is*: nothing changes. You are asked again when another parser is released for it, or when the document is read again.
 
 If another document states some of the same lines, its payments stay, and a line may be booked twice at first. The question names these documents. Were they read by the same

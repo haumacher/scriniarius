@@ -488,7 +488,7 @@
 						</parameters>
 						<implementation><![CDATA[{
   effect = scriniariusReadAgainEffect($documents);
-  $effect["documents"].foreach(d -> scriniariusReadAgain($d));
+  $effect["documents"].foreach(d -> scriniariusReadAgain($d, true));
   { "number": $effect["number"], "skipped": $effect["skipped"], "message": $effect["message"] };
 }]]></implementation>
 					</configured-script>

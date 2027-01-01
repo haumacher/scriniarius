@@ -170,9 +170,11 @@ another file, is booked anew only if no payment goes that a person has added som
 In another file, a line or settlement of another day is another one. Which file was read is stored with the form (`BankDocument#readFile`, a hash), so a parser of the application that an update has
 changed does not make another file of it. In the same file, lines left over are paired as those of two documents (`LineMatching`). A document of a former version has no hash: it counts as the same file unless
 that was changed after the document was read (`Document#fileChanged`).
-A payment a person has deleted stays deleted whenever the application reads the document by itself, also after a confirmation, and nothing is asked because of it (`BankImport.deleted`). The application fills in
-only what it has taken back with the account of a security: `BankDocument#toBook` has the keys of these lines and settlements. *Read again* (`scriniariusReadAgain`, `Document#readWithDeleted`), and `scriniariusImportBankDocument` for a document it reads itself, notes all others
-there, too, and so brings deleted payments back. If it cannot be told which line a deleted payment belongs to now, the document asks.
+A payment a person has deleted stays deleted whenever the document is read (`BankImport.deleted`), also with another file, as long as the document states it: a line with the same amount on the same account, or a
+settlement with the same security, units and amounts. Its place alone says nothing. Every other line without a booking is new: the document asks, the list names the line, and `scriniariusBookAgain` books it. The question names what stays
+deleted. What the application has taken back itself with the account of a security is booked again: `BankDocument#toBook` has the keys of these settlements, and if a former version has noted none, all are. Only the commands
+of a user (*Read again* at the document, at a failed one and for several) bring deleted payments back: they call `scriniariusReadAgain` with `withDeleted`, which sets `Document#readWithDeleted`. Turned pages
+do not make another file: `scriniariusPagesSave` stores the new hash. Further documents made by splitting one know nothing of what was deleted, and are booked as new ones.
 The page of the parser lists before the release what changes (`scriniariusParserReplacement`). A parser cannot be deleted while documents are booked as it has read them and another one of the chain is there.
 
 A draft passes if the form is complete and its checks (`FormChecks`, the ones a person's entries have to pass, too) find

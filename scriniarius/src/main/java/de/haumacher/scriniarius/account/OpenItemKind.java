@@ -226,7 +226,8 @@ enum OpenItemKind {
 
 		@Override
 		List<TLObject> ofArea(PreloadContext context, List<TLObject> found, TLObject area) {
-			return found.stream().filter(BankRecords::isToBook).map(TLObject::tContainer).filter(document -> isSettled(document, area)).toList();
+			// One whose bookings went with an account may ask whether it is booked as it is read now. That is the question then.
+			return found.stream().filter(BankRecords::isToBook).filter(part -> !(ParserReplacement.isAsking(part) && BankImport.isAccountLost(part))).map(TLObject::tContainer).filter(document -> isSettled(document, area)).toList();
 		}
 
 		@Override

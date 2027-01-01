@@ -296,19 +296,26 @@ final class SecurityImport {
 		return key.startsWith(TRADE) ? key.substring(TRADE.length()) : key;
 	}
 
-	/** What was read before, with what is read now for the settlements whose main posting has one of the keys now, so that they are not compared. */
-	static BankForm without(BankForm before, Set<String> keys, BankForm form, boolean isSameFile) {
-		if (keys.isEmpty() || before.settlements().isEmpty()) {
-			return before;
-		}
+	/** Whether the settlements with the keys, before and now, are about the same security with the same units and amounts. */
+	static BiPredicate<String, String> sameFigures(BankForm before, BankForm form) {
+		List<String> former = mainKeys(before);
 		List<String> now = mainKeys(form);
-		List<BankForm.Settlement> settlements = new ArrayList<>(before.settlements());
-		same(before, form, isSameFile).forEach((n, m) -> {
-			if (keys.contains(now.get(m.intValue()))) {
-				settlements.set(n.intValue(), form.settlements().get(m.intValue()));
-			}
-		});
-		return before.withSettlements(settlements);
+		return (key, other) -> before.settlements().get(former.indexOf(key)).hasSameFigures(form.settlements().get(now.indexOf(other)));
+	}
+
+	/** Whether each settlement has one counterpart with the same units and amounts, besides those whose payment a person has deleted. */
+	static boolean isSame(BankForm before, BankForm form, BankImport.Deleted deleted, boolean isSameFile) {
+		if (before.settlements().isEmpty() && form.settlements().isEmpty()) {
+			return true;
+		}
+		Map<Integer, Integer> same = new HashMap<>(same(before, form, isSameFile));
+		// A settlement without any posting has no key.
+		List<String> former = mainKeys(before).stream().map(String::valueOf).toList();
+		List<String> now = mainKeys(form).stream().map(String::valueOf).toList();
+		same.keySet().removeIf(n -> deleted.former().contains(former.get(n.intValue())));
+		return IntStream.range(0, former.size()).filter(n -> !deleted.former().contains(former.get(n))).boxed()
+			.allMatch(n -> same.containsKey(n) && before.settlements().get(n.intValue()).hasSameFigures(form.settlements().get(same.get(n).intValue())))
+			&& IntStream.range(0, now.size()).boxed().allMatch(m -> same.containsValue(m) || deleted.keys().contains(now.get(m.intValue())));
 	}
 
 	/** The key of the posting that tells most: the units, or else the first one. */
