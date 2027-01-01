@@ -26,6 +26,8 @@ import com.top_logic.tool.boundsec.simple.SimpleBoundCommandGroup;
 import com.top_logic.util.TLContext;
 
 import de.haumacher.scriniarius.bank.parser.DraftException;
+import de.haumacher.scriniarius.bank.parser.FormFiller;
+import de.haumacher.scriniarius.bank.parser.FormFiller.Filled;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter.Draft;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter.Trial;
@@ -35,7 +37,8 @@ import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 import de.haumacher.scriniarius.filing.FilingFunctions;
 
 /**
- * Requests for a parser, each stored at the document it is for (<code>Document#parserRequest</code>).
+ * Requests for a parser, each stored at the document it is for (<code>Document#parserRequest</code>). One may also be for the form of this document alone, which the
+ * language model fills in itself ({@link FilledForms}).
  *
  * <p>
  * The state of the requests is the queue of the service that works on them
@@ -51,7 +54,7 @@ public final class ParserRequests {
 
 	static final String REQUESTED_AT = "requestedAt";
 
-	private static final String PDF = "application/pdf";
+	static final String PDF = "application/pdf";
 
 	private static final String STATE = "state";
 
@@ -64,6 +67,9 @@ public final class ParserRequests {
 	private static final String RESTARTED = "restarted";
 
 	private static final String REMARK = "remark";
+
+	/** Whether the form is to be filled in, without a parser. */
+	private static final String FOR_FORM = "forForm";
 
 	private static final String PROBLEM = "problem";
 
@@ -94,13 +100,17 @@ public final class ParserRequests {
 	 *        The account that has asked for it, <code>null</code> if there is none any more that may see the document.
 	 * @param order
 	 *        What the author gets.
+	 * @param form
+	 *        The form to be filled in, <code>null</code> if a parser is to be written.
+	 * @param calls
+	 *        How often the language model was asked for this form already.
 	 */
-	public record Work(TLObject document, BinaryData file, Object version, Person account, ParserDrafter.Order order) {
+	public record Work(TLObject document, BinaryData file, Object version, Person account, ParserDrafter.Order order, FormFiller.Order form, int calls) {
 
 		/** The same with the documents of the area that look like this one. This opens some files. */
 		public Work withSimilar() {
 			return new Work(document, file, version, account,
-				new ParserDrafter.Order(order.names(), order.usedTypes(), order.former(), order.remark(), ParserSamples.similar(document, file)));
+				new ParserDrafter.Order(order.names(), order.usedTypes(), order.former(), order.remark(), ParserSamples.similar(document, file)), form, calls);
 		}
 	}
 
@@ -125,6 +135,11 @@ public final class ParserRequests {
 
 	static boolean isRunning(TLObject request) {
 		return isIn(request, WAITING) || isIn(request, WRITING);
+	}
+
+	/** Whether the language model is to fill in the form of the document itself. */
+	static boolean isForForm(TLObject request) {
+		return request != null && Boolean.TRUE.equals(request.tValueByName(FOR_FORM));
 	}
 
 	static boolean isWriting(TLObject request) {
@@ -153,17 +168,12 @@ public final class ParserRequests {
 		if (!pdf && !ParserNeed.isTable(file) && !String.valueOf(file.getContentType()).startsWith("text/plain")) {
 			return I18NConstants.REFUSED_FORMAT;
 		}
-		// The text of a new file is taken in a moment. If it has none, the request will tell.
-		if (pdf && document.tValueByName("fileText") == null && document.tValueByName("textState") != TLModelUtil.resolveQualifiedName("scriniarius:TextState#pending")
-			&& document.tValueByName("textState") != TLModelUtil.resolveQualifiedName("scriniarius:TextState#known")) {
+		if (pdf && hasNoText(document)) {
 			return I18NConstants.REFUSED_SCAN;
 		}
-		Object filing = document.tValueByName("filingState");
-		if (filing == Parsers.filingState("pending") || filing == Parsers.filingState("reading")) {
-			return I18NConstants.REFUSED_QUEUED;
-		}
-		if (isRunning(of(document))) {
-			return I18NConstants.REFUSED_RUNNING;
+		ResKey busy = busy(document);
+		if (busy != null) {
+			return busy;
 		}
 		boolean isKeeper = Parsers.isKeeper();
 		if (!isKeeper && Parsers.draftOf(document) != null) {
@@ -176,14 +186,48 @@ public final class ParserRequests {
 		return FilingFunctions.hasModel() ? null : I18NConstants.REFUSED_NO_MODEL;
 	}
 
+	/** Whether the PDF has no text of its own. That of a new file is taken in a moment; if it has none, the request will tell. */
+	static boolean hasNoText(TLObject document) {
+		Object state = document.tValueByName("textState");
+		return document.tValueByName("fileText") == null && state != TLModelUtil.resolveQualifiedName("scriniarius:TextState#pending")
+			&& state != TLModelUtil.resolveQualifiedName("scriniarius:TextState#known");
+	}
+
+	/** Why nothing can be asked for now, <code>null</code> if it can: the document is being read, or the language model is at work for it. */
+	static ResKey busy(TLObject document) {
+		Object filing = document.tValueByName("filingState");
+		if (filing == Parsers.filingState("pending") || filing == Parsers.filingState("reading")) {
+			return I18NConstants.REFUSED_QUEUED;
+		}
+		TLObject request = of(document);
+		return !isRunning(request) ? null : isForForm(request) ? I18NConstants.REFUSED_FILLING : I18NConstants.REFUSED_RUNNING;
+	}
+
 	/** Whether a parser reads the file the document has. */
-	private static boolean isRead(TLObject document) {
+	static boolean isRead(TLObject document) {
 		TLObject part = BankRecords.part(document);
-		return part != null && document.tValueByName(PARSER_STATE) == null;
+		return part != null && document.tValueByName(PARSER_STATE) == null && !FilledForms.isFilledIn(part);
 	}
 
 	/** Asks for a parser. The commit starts the work. */
 	static TLObject create(TLObject document, String remark) {
+		TLObject request = create(document);
+		request.tUpdateByName(REMARK, remark == null || remark.isBlank() ? null : remark.strip());
+		if (!isRead(document)) {
+			// Its page is the one of the open item. A document that is to get a better parser stays read.
+			document.tUpdateByName(PARSER_STATE, TLModelUtil.resolveQualifiedName("scriniarius:ParserState#missing"));
+		}
+		return request;
+	}
+
+	/** Asks for the form of the document. The commit starts the work. */
+	static TLObject createForForm(TLObject document) {
+		TLObject request = create(document);
+		request.tUpdateByName(FOR_FORM, Boolean.TRUE);
+		return request;
+	}
+
+	private static TLObject create(TLObject document) {
 		TLObject former = of(document);
 		if (former != null) {
 			document.tUpdateByName(PARSER_REQUEST, null);
@@ -191,12 +235,7 @@ public final class ParserRequests {
 		}
 		TLObject request = BankRecords.create("ParserRequest", document);
 		request.tUpdateByName(STATE, state(WAITING));
-		request.tUpdateByName(REMARK, remark == null || remark.isBlank() ? null : remark.strip());
 		document.tUpdateByName(PARSER_REQUEST, request);
-		if (!isRead(document)) {
-			// Its page is the one of the open item. A document that is to get a better parser stays read.
-			document.tUpdateByName(PARSER_STATE, TLModelUtil.resolveQualifiedName("scriniarius:ParserState#missing"));
-		}
 		return request;
 	}
 
@@ -205,7 +244,7 @@ public final class ParserRequests {
 		boolean wasMissing = document.tValueByName(PARSER_STATE) != null;
 		BankRecords.update(document, PARSER_STATE, null);
 		TLObject request = of(document);
-		if (request != null && (wasMissing && isIn(request, WAITING) || !isRunning(request) && Parsers.draftOf(document) == null)) {
+		if (request != null && (isForForm(request) || wasMissing && isIn(request, WAITING) || !isRunning(request) && Parsers.draftOf(document) == null)) {
 			remove(request);
 		}
 	}
@@ -240,9 +279,17 @@ public final class ParserRequests {
 
 	/**
 	 * The work on the request was cut off, by a stop of the application or by an error that could not even be stored. It is begun anew once:
-	 * each time costs as much as the first one, and nobody has asked for that.
+	 * each time costs as much as the first one, and nobody has asked for that. For a form, the calls that are left are made: one that has begun counts, whatever became of it.
 	 */
 	public static void cutOff(TLObject request) {
+		if (isForForm(request)) {
+			if (calls(request) >= FormFiller.MAX_CALLS) {
+				fail(request, I18NConstants.NO_FORM_CUT_OFF);
+			} else {
+				request.tUpdateByName(STATE, state(WAITING));
+			}
+			return;
+		}
 		if (Boolean.TRUE.equals(request.tValueByName(RESTARTED))) {
 			fail(request, I18NConstants.NO_PARSER_CUT_OFF);
 			return;
@@ -251,8 +298,26 @@ public final class ParserRequests {
 		restart(request);
 	}
 
-	/** Has the request begun anew, since the document has another file. */
-	public static void restart(TLObject request) {
+	/** How often the language model was asked for the form. Each call is stored before it is made. */
+	private static int calls(TLObject request) {
+		return request.tValueByName(ROUND) instanceof Number calls ? calls.intValue() : 0;
+	}
+
+	/** The document has another file than the work is about. A parser is begun anew. A form ends: nobody has asked to have this file sent. */
+	public static void fileChanged(TLObject request) {
+		if (isForForm(request)) {
+			fail(request, I18NConstants.NO_FORM_FILE_CHANGED);
+		} else {
+			restart(request);
+		}
+	}
+
+	/** Whether the document has got another file since somebody has asked for its form. */
+	private static boolean isFileChanged(TLObject request, TLObject document) {
+		return isForForm(request) && document.tValueByName("fileChanged") instanceof Date changed && request.tValueByName(REQUESTED_AT) instanceof Date asked && changed.after(asked);
+	}
+
+	private static void restart(TLObject request) {
 		request.tUpdateByName(STATE, state(WAITING));
 		request.tUpdateByName(ROUND, null);
 		request.tUpdateByName(SHOWN, null);
@@ -287,13 +352,17 @@ public final class ParserRequests {
 	/**
 	 * Marks the request as begun.
 	 *
-	 * @return <code>null</code> if there is nothing to do, since a parser reads the document meanwhile.
+	 * @return <code>null</code> if there is nothing to do, since a parser reads the document meanwhile, or it has another file than its form was asked for.
 	 */
 	public static Work begin(TLObject request) {
 		TLObject document = request.tContainer();
+		if (isFileChanged(request, document)) {
+			fileChanged(request);
+			return null;
+		}
 		BinaryData file = BankImport.file(document);
 		TLObject active = Parsers.activeOf(document);
-		if (file != null && active == null && !isRead(document) && Parsers.read(document, file) != null) {
+		if (file != null && (active == null || isForForm(request)) && !isRead(document) && Parsers.read(document, file) != null) {
 			remove(request);
 			Parsers.queue(document);
 			return null;
@@ -303,9 +372,13 @@ public final class ParserRequests {
 		if (account != null && !ModelAccessRights.getInstance().isAllowed(account, document, SimpleBoundCommandGroup.READ)) {
 			account = null;
 		}
+		BinaryData loaded = file == null ? null : loaded(file);
+		if (isForForm(request)) {
+			return new Work(document, loaded, version(document, true), account, null, FilledForms.order(document, loaded), calls(request));
+		}
 		TLObject former = Parsers.draftOf(document) == null ? active : Parsers.draftOf(document);
-		return new Work(document, file == null ? null : loaded(file), version(document), account, new ParserDrafter.Order(Parsers.names(document),
-			Parsers.usedTypes(), former == null ? null : Parsers.toParser(former), (String) request.tValueByName(REMARK), List.of()));
+		return new Work(document, loaded, version(document, false), account, new ParserDrafter.Order(Parsers.names(document),
+			Parsers.usedTypes(), former == null ? null : Parsers.toParser(former), (String) request.tValueByName(REMARK), List.of()), null, 0);
 	}
 
 	/** @return <code>null</code> if the storage does not have the file. */
@@ -317,8 +390,9 @@ public final class ParserRequests {
 		}
 	}
 
-	private static Object version(TLObject document) {
-		return Arrays.asList(document.tValueByName("fingerprint"), document.tValueByName("fileChanged"), document.tValueByName("area"));
+	/** What the work depends on. The form says the same in each area. */
+	private static Object version(TLObject document, boolean isForForm) {
+		return Arrays.asList(document.tValueByName("fingerprint"), document.tValueByName("fileChanged"), isForForm ? null : document.tValueByName("area"));
 	}
 
 	/** Whether the result is still wanted. */
@@ -328,7 +402,7 @@ public final class ParserRequests {
 
 	/** Whether the document has still the file the work is about, and is still in the same area. */
 	public static boolean isUnchanged(Work work) {
-		return work.version().equals(version(work.document()));
+		return work.version().equals(version(work.document(), work.form() != null));
 	}
 
 	/** Stores how far the work is. */
@@ -402,6 +476,16 @@ public final class ParserRequests {
 		return (parser, known) -> ParserSamples.tries(parser, work.document(), known, check);
 	}
 
+	/** Stores the form, which waits for a person, or why it is of no use. */
+	public static void store(TLObject request, Work work, Filled filled) {
+		List<ResKey> refused = FilledForms.propose(work.document(), work.form(), filled);
+		if (refused.isEmpty()) {
+			remove(request);
+		} else {
+			fail(request, refused);
+		}
+	}
+
 	/** The type of a document of another parser that the one written for the document fits, too, <code>null</code> if there is none. */
 	public static String fitsOther(WrittenParser parser, Work work) {
 		return Parsers.fitsOther(parser, work.document(), Parsers.activeOf(work.document()), document -> true);
@@ -445,12 +529,25 @@ public final class ParserRequests {
 	}
 
 	/**
-	 * Stores why there is no parser.
+	 * Stores why there is no parser or no form.
 	 *
 	 * @param failure
 	 *        <code>null</code> for an error of the application.
 	 */
 	public static void fail(TLObject request, DraftException failure) {
+		if (isForForm(request)) {
+			fail(request, switch (failure == null ? null : failure.getReason()) {
+				case null -> I18NConstants.NO_FORM_ERROR;
+				case UNREADABLE -> I18NConstants.NO_PARSER_UNREADABLE;
+				case NO_TEXT -> I18NConstants.REFUSED_NOT_COPIED;
+				case TOO_LONG -> I18NConstants.NO_PARSER_TOO_LONG;
+				case NO_MODEL -> I18NConstants.NO_PARSER_MODEL;
+				case NO_ANSWER -> I18NConstants.NO_PARSER_NO_ANSWER;
+				case NO_KIND, OTHER_KIND, NOTHING_TO_BOOK -> I18NConstants.NO_FORM_OTHER_KIND;
+				case NOT_PASSED -> I18NConstants.NO_FORM_NOT_PASSED;
+			});
+			return;
+		}
 		fail(request, switch (failure == null ? null : failure.getReason()) {
 			case null -> I18NConstants.NO_PARSER_ERROR;
 			case UNREADABLE -> I18NConstants.NO_PARSER_UNREADABLE;
@@ -466,8 +563,12 @@ public final class ParserRequests {
 	}
 
 	private static void fail(TLObject request, ResKey reason) {
+		fail(request, List.of(reason));
+	}
+
+	private static void fail(TLObject request, List<ResKey> reasons) {
 		request.tUpdateByName(STATE, state(FAILED));
-		request.tUpdateByName(PROBLEM, BankProblems.stored(List.of(reason)));
+		request.tUpdateByName(PROBLEM, BankProblems.stored(reasons));
 	}
 
 	// For the pages
@@ -477,6 +578,10 @@ public final class ParserRequests {
 		TLObject request = of(document);
 		if (request == null) {
 			return Parsers.draftOf(document) == null ? null : Parsers.text(I18NConstants.PARSER_WRITTEN);
+		}
+		if (isForForm(request) && isRunning(request)) {
+			Object call = request.tValueByName(ROUND);
+			return Parsers.text(call == null ? I18NConstants.FORM_WAITING : I18NConstants.FORM_FILLING__CALL_CALLS.fill(call, Integer.valueOf(FormFiller.MAX_CALLS)));
 		}
 		if (isIn(request, WAITING)) {
 			return Parsers.text(I18NConstants.PARSER_WAITING);

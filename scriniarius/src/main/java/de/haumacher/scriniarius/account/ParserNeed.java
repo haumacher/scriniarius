@@ -30,6 +30,8 @@ final class ParserNeed {
 
 	private static final Set<String> STATEMENT = Set.of("statement");
 
+	private static final Set<String> SETTLEMENT = Set.of("securities settlement");
+
 	private static final String TABLE = "text/csv";
 
 	private ParserNeed() {
@@ -51,12 +53,18 @@ final class ParserNeed {
 		if (document.tValueByName(ParserRequests.PARSER_REQUEST) != null) {
 			return true;
 		}
-		return isOfKind(document, KINDS) || hasTable(document);
+		// What a person has or will have confirmed is the form of the document without a parser.
+		return !FilledForms.isFilledIn(BankRecords.part(document)) && (isOfKind(document, KINDS) || hasTable(document));
 	}
 
 	/** Whether the document lists what was paid to and by others: a statement by its kind, or a table. */
 	static boolean isStatement(TLObject document) {
 		return isOfKind(document, STATEMENT) || hasTable(document);
+	}
+
+	/** Whether the document is the settlement of something about securities by its kind. */
+	static boolean isSettlement(TLObject document) {
+		return isOfKind(document, SETTLEMENT);
 	}
 
 	private static boolean isOfKind(TLObject document, Set<String> kinds) {

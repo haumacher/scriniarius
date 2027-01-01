@@ -3,6 +3,8 @@
 What the language model is told about writing a parser: the sections "Kinds" to decide what a document is, and then only the form
 of this kind, the functions for its file format and one example (`ParserDrafter`). Keep it short, each request pays for it. Kinds in
 brackets at the end of a line are those the line is for; the model is told nothing of it for others.
+A model that fills in a form itself (`FormFiller`) gets the kinds and the forms of its document, without the lines that have an
+expression, and the section "Values instead of expressions". It has not said yet which kind it is, so the kinds in brackets stay.
 `FormReader` reads the forms, and the test `TestExamples` runs the examples and compares the names of the entries.
 
 ## Kinds
@@ -50,19 +52,19 @@ Checked: gross and charges give net to the cent, each from its own place, so no 
 ## Form of a statement
 
 - bank: name of the bank
-- iban: IBAN of the account; leave it out if none is printed
+- iban: of the account; leave it out if none is printed
 - accountName: what the bank calls the account
-- from, to: first and last day of the period; both may take the text with the whole period
-- openingDay: day printed beside the old balance, only if there is no first day
+- from, to: first and last day of the period; both may take its whole text, also of months, but no statement number. Without one, to is the day beside the new balance
+- openingDay: day beside the old balance, only without a first day
 - openingBalance, closingBalance: balance before the first and after the last line
-- exportedAt: day an export was made
-- lines: the table with the lines; then for each line:
+- exportedAt: day of an export
+- lines: the table with the lines; for each:
 - lines.day: day of booking; lines.valueDay: value date; both may take a text with both days
 - lines.amount: negative if money leaves the account
-- lines.counterparty: who pays or is paid; lines.counterpartyAccount: IBAN of the other side; lines.counterpartyBic
-- lines.purpose: the text of the payment, complete; lines.bookingText: what the bank calls the line, e.g. standing order
-- lines.balance: balance after the line, if it is printed beside it
-- lines.reference, lines.endToEndReference, lines.mandateReference, lines.creditorId: if they are printed
+- lines.counterparty: who pays or is paid; lines.counterpartyAccount: their IBAN; lines.counterpartyBic
+- lines.purpose: the whole text of the payment; lines.bookingText: what the bank calls the line, e.g. standing order
+- lines.balance: balance after the line, if printed beside it
+- lines.reference, lines.endToEndReference, lines.mandateReference, lines.creditorId: if printed
 
 Checked: openingBalance + all amounts = closingBalance to the cent. All days are within the period.
 
@@ -108,6 +110,20 @@ Checked: quantity * price = value, and the values add up to total.
 - $row["Text"].bankLine(1): its first line; .bankLine(-1): its last one; .bankLinesFrom(2): all from the second one
 - $row["Text"].bankTextAfter("Ref:", before: "Mandate:"): what follows some words in it
 - bankDebitOrCredit($row["Debit"], $row["Credit"]): the amount, if there is a column for each. With a column for the sign: bankDebitOrCredit($row["Sign"] == "S" ? $row["Amount"] : null, $row["Sign"] == "H" ? $row["Amount"] : null)
+
+## Values instead of expressions
+
+- Copy each value as it is printed, with its sign and its currency: "1.234,50-", "EUR 20,00", "5.3.". Never convert, round, add up or translate anything. "" for what is not printed, and false or an empty list where the structure has one
+- Each value is searched in the document, and one that is not there is refused. So never correct a number that seems to be wrong, and never give one that only follows from others
+- A currency in a column of its own may be given with the amount or left out. Only one other than EUR has to be given
+- bank, label, security, name and all texts of a line are copied, too. A text that goes on in the next line is one text, without the texts beside it
+- bank: the one that has issued the document, if it names others, too
+- settlements: one for each trade, income or movement with amounts of its own, mostly only one. Parts of one trade are none [Settlement]
+- charges: each amount between gross and net once, with the text before it as label. received is true if it is in favour of the customer, such as a tax that is paid back; a printed minus alone does not say so. An empty list if there are none [Settlement]
+- movement: in if the units come in, out if they go out; split is true only for a split; about is the ISIN of a security the document names though none of its units is moved [Settlement]
+- lines: all lines of the account in the order they are printed, none left out, none twice, also those of the last page. Old and new balances, carry-overs and totals are no lines. Every text, IBAN and number of a line is printed beside it, not beside the next one [Statement]
+- lines.amount: if only a column or a word says that money leaves the account, put a minus before the amount [Statement]
+- positions: all of them in the order they are printed [Holdings]
 
 ## Expressions of a text file
 

@@ -80,6 +80,32 @@ final class FormChecks {
 			DocumentChecks.contradictions(form.result()).stream().map(BankProblems::text).forEach(known::add);
 			return BankProblems.problems(document, known);
 		}
+		List<ResKey> problems = unproven(form);
+		if (isNothing(form, document)) {
+			problems.add(I18NConstants.CHECK_NOTHING);
+		}
+		return BankProblems.problems(document, BankProblems.together(problems(form), problems));
+	}
+
+	/** Why a form a person has completed cannot be booked that no parser has filled in, empty if it can. Nothing but its amounts proves it, so none may be missing. */
+	static List<ResKey> ofPerson(BankForm form) {
+		List<ResKey> problems = unproven(form);
+		if (form.isEmpty() && form.kind() != DocumentKind.ADVANCE_TAX && form.type() != BankForm.Type.ACCOUNT) {
+			problems.add(I18NConstants.CHECK_NOTHING);
+		}
+		// All that is missing, also if something else is.
+		return BankProblems.together(Stream.concat(problems(form).stream(), problems.stream()).toList(), List.of());
+	}
+
+	/** Why the balances do not prove the lines of an account, empty if they do. */
+	static List<ResKey> balances(BankForm form) {
+		List<ResKey> result = new ArrayList<>();
+		balances(result, form);
+		return result;
+	}
+
+	/** The amounts that are missing and that the others are compared with. */
+	private static List<ResKey> unproven(BankForm form) {
 		List<ResKey> problems = new ArrayList<>();
 		if (form.settlements().stream().anyMatch(settlement -> settlement.net() == null && settlement.kind() != SettlementKind.SPLIT
 			&& settlement.kind() != SettlementKind.TRANSFER && !settlement.isReinvestment())) {
@@ -93,10 +119,7 @@ final class FormChecks {
 				problems.add(missing(I18NConstants.FIELD_CLOSING));
 			}
 		}
-		if (isNothing(form, document)) {
-			problems.add(I18NConstants.CHECK_NOTHING);
-		}
-		return BankProblems.problems(document, BankProblems.together(problems(form), problems));
+		return problems;
 	}
 
 	/** Whether the document says less than one of its kind may say. */

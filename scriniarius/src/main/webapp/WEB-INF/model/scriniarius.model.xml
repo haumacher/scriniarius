@@ -478,6 +478,16 @@
 				<classifier name="failed"/>
 				<!-- It does not stay: a parser has read it that does not take the place of the former one. -->
 				<classifier name="elsewhere"/>
+				<!-- It is booked by a form a person has confirmed without a parser, and has another file now: it is an open item. -->
+				<classifier name="changed"/>
+			</enum>
+
+			<!-- Who has filled in the form of a document of a bank if it was no parser. -->
+			<enum name="FormOrigin">
+				<!-- A language model. Nothing is booked from it until a person has confirmed it. -->
+				<classifier name="proposed"/>
+				<!-- A language model, and a person has compared it with the document. -->
+				<classifier name="confirmed"/>
 			</enum>
 
 			<!-- What a settlement is about. -->
@@ -1228,6 +1238,20 @@
 					</property>
 					<!-- What it states, if it is a document of a bank. Whoever takes it away takes the bookings along. -->
 					<reference name="bankDocument"
+						composite="true"
+						type="BankDocument"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
+					<!--
+						A form that is to take the place of the one above, which a person has confirmed: a copy to be corrected, or what a
+						language model has filled in from another file. Nothing is booked from it until a person confirms it, too. See
+						de.haumacher.scriniarius.account.FilledForms.
+					-->
+					<reference name="newForm"
 						composite="true"
 						type="BankDocument"
 					>
@@ -2809,6 +2833,14 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</property>
+					<!-- Empty if a parser has filled in the form. See de.haumacher.scriniarius.account.FilledForms. -->
+					<reference name="origin"
+						type="FormOrigin"
+					>
+						<annotations>
+							<visibility value="read-only"/>
+						</annotations>
+					</reference>
 					<!-- Why it stays as the parser has read it that another one has replaced. Empty if it follows, or has still to. -->
 					<reference name="kept"
 						type="KeptState"
@@ -3546,9 +3578,9 @@
 			</class>
 
 			<!--
-				That the language model is to write a parser for the document this belongs to, and how far it is
-				(de.haumacher.scriniarius.account.ParserRequests). The parser itself is a Parser. A further attempt is a new
-				object.
+				That the language model is to write a parser for the document this belongs to, or is to fill in the form of this one document
+				itself, and how far it is (de.haumacher.scriniarius.account.ParserRequests). The parser itself is a Parser, and the form is the
+				BankDocument of the document. A further attempt is a new object.
 			-->
 			<class name="ParserRequest">
 				<annotations>
@@ -3563,7 +3595,15 @@
 						mandatory="true"
 						type="ParserRequestState"
 					/>
-					<!-- How many parsers the language model has begun, one after the other. -->
+					<!-- Whether the form is to be filled in, without a parser. Empty if a parser is to be written. -->
+					<property name="forForm"
+						type="tl.core:Boolean"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
+					<!-- How many parsers the language model has begun, one after the other. For a form, how often it was asked. -->
 					<property name="round"
 						type="tl.core:Integer"
 					/>

@@ -132,6 +132,7 @@ Die Texte liegen beim bestätigten Dokument. Löschen Sie es, fragt der Parser e
   nicht besser sind als ein früherer, ist Schluss. Fehlen einem Versuch nur Angaben, von denen keine Prüfung und kein Betrag abhängt, besteht er ohne sie, und der
   Versuch sagt, welche.
   Versuchen Sie es erneut oder nehmen Sie ein stärkeres Sprachmodell.
+  Für ein einzelnes Dokument lässt sich stattdessen das [Formular ausfüllen](doc:open-items#formular-bestätigen).
 
 Es hilft, wenn der Absender der Dokumente eingetragen ist: Das Sprachmodell bekommt dann bis zu zwei weitere desselben Absenders, die ähnlich
 aussehen, und der Parser muss alle lesen.

@@ -6,6 +6,7 @@ package de.haumacher.scriniarius.bank.parser;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import junit.framework.TestCase;
 
@@ -105,6 +106,22 @@ public class TestValueParsers extends TestCase {
 
 		assertFails(ValueParsers::isinWkn, null, "", PLAN.isin(), "(" + PLAN.wkn() + ")",
 			"XX0000TEST1 (TEST01)", "xx0000test16 (TEST01)", "XX0000TEST16 (TEST)", "XX0000TEST1X (TEST01)");
+	}
+
+	/** A month with its year is a period. A day, an amount and the number of a statement are none. */
+	public void testMonths() {
+		for (String march : List.of("March 2031", "März 2031", "MÄRZ 2031", "Mrz. 2031", "Mar 2031", "3/2031", "03/2031", "03.2031", "3-2031", "2031-03", "Zeitraum: März 2031", "für März/2031")) {
+			assertEquals(march, "[2031-03]", ValueParsers.monthsIn(march).toString());
+		}
+		assertEquals("[2031-01]", ValueParsers.monthsIn("Jänner 2031").toString());
+		assertEquals("[2031-01, 2031-03]", ValueParsers.monthsIn("January to March 2031").toString());
+		assertEquals("[2031-01, 2031-03]", ValueParsers.monthsIn("Jan. – Mrz. 2031").toString());
+		assertEquals("[2030-11, 2031-01]", ValueParsers.monthsIn("November bis Januar 2031").toString());
+		assertEquals("[2030-12, 2031-02]", ValueParsers.monthsIn("12/2030 - 02/2031").toString());
+		assertEquals("[2030-12, 2031-02]", ValueParsers.monthsIn("12/2030-02/2031").toString());
+		for (String none : List.of("31.03.2031", "31. März 2031", "2031-03-31", "13/2031", "0/2031", "März", "2031", "Nr. 3/2031", "No 3/2031", "Mara 2031", "1.3.2031,5", "EUR 12.2031,50", "01-03/2031", "4.03.2031")) {
+			assertEquals(none, "[]", ValueParsers.monthsIn(none).toString());
+		}
 	}
 
 	public void testIban() {

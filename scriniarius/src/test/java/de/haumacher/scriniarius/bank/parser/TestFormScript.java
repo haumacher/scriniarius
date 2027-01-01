@@ -114,7 +114,7 @@ public class TestFormScript extends BasicTestCase {
 
 	/** What an entry gives: its value, or the problem. */
 	private static String entry(BinaryData file, String entry) {
-		boolean isStatement = List.of("openingBalance", "to", "lines", "exportedAt").contains(entry.substring(0, entry.indexOf(':')));
+		boolean isStatement = List.of("openingBalance", "from", "to", "openingDay", "lines", "exportedAt").contains(entry.substring(0, entry.indexOf(':')));
 		FormReading reading = reading(new WrittenParser("A:B", isStatement ? DocumentKind.ACCOUNT_STATEMENT : DocumentKind.PURCHASE, "pdf", entry), file);
 		String name = entry.substring(0, entry.indexOf(':'));
 		FormReading.Entry read = reading.entries().get(name);
@@ -933,6 +933,20 @@ public class TestFormScript extends BasicTestCase {
 		} catch (Exception ex) {
 			throw new AssertionError(parser.documentType() + " as " + kind + "\n" + script, ex);
 		}
+	}
+
+	/** A period that is printed as months goes from the first day to the last one. */
+	public void testPeriodOfMonths() {
+		for (String period : List.of("Februar 2032", "02/2032", "Feb 2032")) {
+			BinaryData file = lines("Testkasse", "Zeitraum|" + period);
+			assertEquals("2032-02-01", entry(file, "from: $doc.bankTextBeside(\"Zeitraum\")"));
+			assertEquals("2032-02-29", entry(file, "to: $doc.bankTextBeside(\"Zeitraum\")"));
+		}
+		BinaryData file = lines("Testkasse", "Zeitraum|November bis Januar 2031", "Stand|Januar 2031");
+		assertEquals("2030-11-01", entry(file, "from: $doc.bankTextBeside(\"Zeitraum\")"));
+		assertEquals("2031-01-31", entry(file, "to: $doc.bankTextBeside(\"Zeitraum\")"));
+		assertTrue("A balance is of a day.", entry(file, "openingDay: $doc.bankTextBeside(\"Stand\")").startsWith("ERROR no day in the text"));
+		assertTrue(entry(lines("Auszug|Nr. 3/2031"), "to: $doc.bankTextBeside(\"Auszug\")").startsWith("ERROR no day in the text, and no month with its year"));
 	}
 
 	public static Test suite() {

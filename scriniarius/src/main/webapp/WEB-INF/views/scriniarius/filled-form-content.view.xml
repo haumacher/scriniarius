@@ -1,0 +1,433 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	What filled-form.view.xml shows of the document in the "document" channel: what is missing, what the document does not
+	confirm, and the form itself. What belongs to one settlement is a form of its own, that of the one in the
+	"settlement" channel. The channels "editing" and "editingSettlement" say which form is being edited.
+-->
+<view>
+	<channels>
+		<channel name="document"/>
+		<channel name="editing"/>
+		<channel name="editingSettlement"/>
+		<channel name="chosen"/>
+		<derived-channel name="waits"
+			expr="if($document == null, null, scriniariusFormToConfirm($document))"
+			inputs="document"
+			observed-types="scriniarius:Document, scriniarius:BankDocument, scriniarius:DocumentLine, scriniarius:SettledUnits, scriniarius:SettlementCharge, scriniarius:StatedPosition"
+		/>
+		<derived-channel name="problems"
+			expr="if($waits == null, null, $waits['problems'])"
+			inputs="waits"
+		/>
+		<derived-channel name="remarks"
+			expr="if($waits == null, null, $waits['remarks'])"
+			inputs="waits"
+		/>
+		<derived-channel name="statement"
+			expr="if($waits == null, null, $waits['form'])"
+			inputs="waits"
+		/>
+		<derived-channel name="replaces"
+			expr="$waits != null and $waits['booked']"
+			inputs="waits"
+		/>
+		<derived-channel name="ofAccount"
+			expr="$statement != null and $statement.instanceOf(`scriniarius:AccountStatement`)"
+			inputs="statement"
+		/>
+		<derived-channel name="ofPortfolio"
+			expr="$statement != null and $statement.instanceOf(`scriniarius:PortfolioStatement`)"
+			inputs="statement"
+		/>
+		<!-- Reads the file. -->
+		<derived-channel name="elsewhere"
+			expr="if($waits == null, null, scriniariusTextsElsewhere($document))"
+			inputs="document, waits"
+		/>
+		<derived-channel name="anyElsewhere"
+			expr="$elsewhere != null and !$elsewhere.keySet().isEmpty()"
+			inputs="elsewhere"
+		/>
+		<!-- What somebody has to look at is not folded. -->
+		<derived-channel name="foldLines"
+			expr="$ofAccount and !$anyElsewhere and $statement.get(`scriniarius:AccountStatement#lines`).size() > 10"
+			inputs="statement, ofAccount, anyElsewhere"
+			observed-types="scriniarius:BankDocument, scriniarius:DocumentLine"
+		/>
+		<!-- Reads the file. -->
+		<derived-channel name="further"
+			expr="if($waits == null, [], scriniariusFurtherAmounts($document))"
+			inputs="document, waits"
+		/>
+		<derived-channel name="furtherNumber"
+			expr="$further.size()"
+			inputs="further"
+		/>
+		<derived-channel name="settlements"
+			expr="if($statement != null and $statement.instanceOf(`scriniarius:SecuritiesDocument`), $statement.get(`scriniarius:SecuritiesDocument#settlements`).toList(), [])"
+			inputs="statement"
+			observed-types="scriniarius:BankDocument, scriniarius:SettledUnits"
+		/>
+		<derived-channel name="settlement"
+			expr="if($settlements.containsElement($chosen), $chosen, $settlements.firstElement())"
+			inputs="settlements, chosen"
+		/>
+	</channels>
+	<stack>
+		<alert
+			inputs="replaces"
+			severity="info"
+			visible-if="$replaces"
+		>
+			<title>
+				<en>The document is booked by a form that was confirmed before.</en>
+				<de>Das Dokument ist durch ein Formular gebucht, das schon bestätigt war.</de>
+			</title>
+			<message>
+				<en>That stays so until you confirm this one. If you discard it, nothing changes.</en>
+				<de>Das bleibt so, bis Sie dieses hier bestätigen. Wenn Sie es verwerfen, ändert sich nichts.</de>
+			</message>
+		</alert>
+		<alert
+			inputs="problems"
+			message-expr="$problems"
+			severity="warning"
+			visible-if="$problems != null"
+		>
+			<title>
+				<en>This cannot be booked yet.</en>
+				<de>So lässt sich das noch nicht buchen.</de>
+			</title>
+		</alert>
+		<alert
+			inputs="remarks"
+			message-expr="$remarks"
+			severity="warning"
+			visible-if="$remarks != null"
+		>
+			<title>
+				<en>Compare the form with the document.</en>
+				<de>Vergleichen Sie das Formular mit dem Dokument.</de>
+			</title>
+		</alert>
+		<alert
+			inputs="anyElsewhere"
+			severity="warning"
+			visible-if="$anyElsewhere"
+		>
+			<title>
+				<en>Some values are printed at another line of the document.</en>
+				<de>Einige Angaben stehen im Dokument bei einer anderen Zeile.</de>
+			</title>
+			<message>
+				<en>“Further values of the lines” names them at the line they were given for. Look whether they belong to it, and correct what is wrong.</en>
+				<de>„Weitere Angaben der Zeilen“ nennt sie bei der Zeile, für die sie angegeben sind. Sehen Sie nach, ob sie dazu gehören, und korrigieren Sie, was falsch ist.</de>
+			</message>
+		</alert>
+		<alert
+			inputs="remarks, replaces"
+			severity="info"
+			visible-if="$remarks == null and !$replaces"
+		>
+			<title>
+				<en>A language model has filled in this form.</en>
+				<de>Ein Sprachmodell hat dieses Formular ausgefüllt.</de>
+			</title>
+			<message>
+				<en>Compare it with the document and correct what is wrong. Nothing is booked until you confirm it.</en>
+				<de>Vergleichen Sie es mit dem Dokument und korrigieren Sie, was falsch ist. Gebucht wird erst, wenn Sie es bestätigen.</de>
+			</message>
+		</alert>
+		<panel fill="false">
+			<title>
+				<en>Document</en>
+				<de>Dokument</de>
+			</title>
+			<form
+				editMode="editing"
+				input="statement"
+				with-inset="true"
+			>
+				<value-input
+					readonly="true"
+					type="scriniarius:Document"
+					value="document"
+				>
+					<label>
+						<en>Document</en>
+						<de>Dokument</de>
+					</label>
+				</value-input>
+				<field attribute="kind"
+					readonly="true"
+				/>
+				<field attribute="bank"/>
+				<field attribute="statedAccount"/>
+				<switch input="ofAccount">
+					<case test="$ofAccount">
+						<field attribute="from">
+							<input-control class="de.haumacher.scriniarius.account.PeriodDayControlProvider"/>
+						</field>
+						<field attribute="to">
+							<input-control class="de.haumacher.scriniarius.account.PeriodDayControlProvider"
+								last="true"
+							/>
+						</field>
+						<field attribute="openingBalance"/>
+						<field attribute="closingBalance"/>
+						<attribute-table attribute="lines">
+							<columns>
+								<column attribute="date"/>
+								<column attribute="counterparty"/>
+								<column attribute="amount"/>
+								<column attribute="purpose"
+									hide-when-compact="true"
+								/>
+							</columns>
+						</attribute-table>
+						<!-- They decide to which dossier a payment is assigned, so nothing of them stays unseen. -->
+						<switch input="foldLines">
+							<case test="$foldLines">
+								<group
+									border="subtle"
+									collapsed="true"
+									collapsible="true"
+								>
+									<label>
+										<en>Further values of the lines</en>
+										<de>Weitere Angaben der Zeilen</de>
+									</label>
+									<attribute-table attribute="lines"
+										offer-columns="false"
+									>
+										<columns>
+											<column attribute="date"
+												readonly="true"
+											/>
+											<column attribute="counterparty"
+												readonly="true"
+											/>
+											<column attribute="amount"
+												readonly="true"
+											/>
+											<computed-column name="elsewhere"
+												exists-if="$anyElsewhere"
+												inputs="elsewhere, anyElsewhere"
+												type="tl.core:String"
+												width="220"
+											>
+												<label>
+													<en>Printed elsewhere</en>
+													<de>Steht anderswo</de>
+												</label>
+												<value>$elsewhere[$row]</value>
+											</computed-column>
+											<column attribute="counterpartyAccount"/>
+											<column attribute="counterpartyBic"/>
+											<column attribute="mandateReference"/>
+											<column attribute="creditorId"/>
+											<column attribute="reference"/>
+											<column attribute="endToEndReference"/>
+											<column attribute="bookingText"/>
+											<column attribute="valueDate"/>
+											<column attribute="statedBalance"/>
+										</columns>
+									</attribute-table>
+								</group>
+							</case>
+							<default>
+								<group
+									border="subtle"
+									collapsible="true"
+								>
+									<label>
+										<en>Further values of the lines</en>
+										<de>Weitere Angaben der Zeilen</de>
+									</label>
+									<attribute-table attribute="lines"
+										offer-columns="false"
+									>
+										<columns>
+											<column attribute="date"
+												readonly="true"
+											/>
+											<column attribute="counterparty"
+												readonly="true"
+											/>
+											<column attribute="amount"
+												readonly="true"
+											/>
+											<computed-column name="elsewhere"
+												exists-if="$anyElsewhere"
+												inputs="elsewhere, anyElsewhere"
+												type="tl.core:String"
+												width="220"
+											>
+												<label>
+													<en>Printed elsewhere</en>
+													<de>Steht anderswo</de>
+												</label>
+												<value>$elsewhere[$row]</value>
+											</computed-column>
+											<column attribute="counterpartyAccount"/>
+											<column attribute="counterpartyBic"/>
+											<column attribute="mandateReference"/>
+											<column attribute="creditorId"/>
+											<column attribute="reference"/>
+											<column attribute="endToEndReference"/>
+											<column attribute="bookingText"/>
+											<column attribute="valueDate"/>
+											<column attribute="statedBalance"/>
+										</columns>
+									</attribute-table>
+								</group>
+							</default>
+						</switch>
+					</case>
+					<default>
+						<field attribute="settlementAccount"/>
+					</default>
+				</switch>
+				<visible-if
+					expr="$ofPortfolio"
+					input="ofPortfolio"
+				>
+					<field attribute="to"/>
+					<field attribute="totalValue"/>
+					<attribute-table attribute="positions">
+						<columns>
+							<column attribute="name"/>
+							<column attribute="isin"/>
+							<column attribute="quantity"/>
+							<column attribute="price"/>
+							<column attribute="value"/>
+						</columns>
+					</attribute-table>
+				</visible-if>
+			</form>
+		</panel>
+		<visible-if
+			expr="$settlements.size() > 1"
+			input="settlements"
+		>
+			<panel fill="false">
+				<title>
+					<en>Settlements</en>
+					<de>Abrechnungen</de>
+				</title>
+				<table
+					inputs="settlements"
+					selection="chosen"
+					types="scriniarius:Settlement"
+				>
+					<columns>
+						<column attribute="kind"/>
+						<column attribute="date"/>
+						<column attribute="name"/>
+						<column attribute="net"/>
+					</columns>
+					<rows>$settlements</rows>
+				</table>
+			</panel>
+		</visible-if>
+		<visible-if
+			expr="$settlement != null"
+			input="settlement"
+		>
+			<panel fill="false">
+				<title>
+					<en>Settlement</en>
+					<de>Abrechnung</de>
+				</title>
+				<form
+					editMode="editingSettlement"
+					input="settlement"
+					with-inset="true"
+				>
+					<field attribute="kind"/>
+					<field attribute="date"/>
+					<field attribute="name"/>
+					<field attribute="isin"/>
+					<field attribute="wkn"/>
+					<field attribute="quantity"/>
+					<field attribute="price"/>
+					<field attribute="priceCurrency"/>
+					<field attribute="gross"/>
+					<field attribute="originalAmount"/>
+					<field attribute="originalCurrency"/>
+					<field attribute="exchangeRate"/>
+					<field attribute="net"/>
+					<field attribute="paymentDate"/>
+					<attribute-table attribute="charges">
+						<columns>
+							<column attribute="kind"/>
+							<column attribute="label"/>
+							<column attribute="amount"/>
+						</columns>
+					</attribute-table>
+					<attribute-table attribute="executions">
+						<columns>
+							<column attribute="name"/>
+							<column attribute="isin"/>
+							<column attribute="quantity"/>
+							<column attribute="price"/>
+							<column attribute="gross"/>
+						</columns>
+					</attribute-table>
+				</form>
+			</panel>
+		</visible-if>
+		<visible-if
+			expr="!$further.isEmpty()"
+			input="further"
+		>
+			<panel
+				fill="false"
+				minimizable="true"
+			>
+				<title>
+					<en>Printed amounts that are not in the form</en>
+					<de>Gedruckte Beträge, die nicht im Formular stehen</de>
+				</title>
+				<title-content>
+					<text input="furtherNumber"/>
+				</title-content>
+				<inset>
+					<text tone="secondary">
+						<label>
+							<en>Look whether one of them is a tax or a fee that is missing above. Others, such as last year's sum, need not be entered.</en>
+							<de>Sehen Sie nach, ob eine Steuer oder Gebühr darunter ist, die oben fehlt. Andere, z. B. die Summe des Vorjahres, müssen nicht eingetragen werden.</de>
+						</label>
+					</text>
+				</inset>
+				<table inputs="further">
+					<columns>
+						<computed-column name="amount"
+							type="tl.core:String"
+							width="140"
+						>
+							<label>
+								<en>Amount</en>
+								<de>Betrag</de>
+							</label>
+							<value>$row['amount']</value>
+						</computed-column>
+						<!-- The last one gets the room that is left. -->
+						<computed-column name="line"
+							type="tl.core:String"
+							width="400"
+						>
+							<label>
+								<en>Line in the document</en>
+								<de>Zeile im Dokument</de>
+							</label>
+							<value>$row['line']</value>
+						</computed-column>
+					</columns>
+					<rows>$further</rows>
+				</table>
+			</panel>
+		</visible-if>
+	</stack>
+</view>

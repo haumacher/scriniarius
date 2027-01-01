@@ -2,8 +2,8 @@
 
 <!--
 	The document in the "document" channel that seems to be one of a bank, but that no parser can read, so that nothing of
-	it is booked. The language model can write one, which an administrator releases; or it needs none, which is stored at the
-	document (scriniariusNoParser).
+	it is booked. The language model can write one, which an administrator releases, or fill in the form of this one document
+	(filled-form.view.xml); or it needs none, which is stored at the document (scriniariusNoParser).
 -->
 <view>
 	<channels>
@@ -97,7 +97,7 @@
 					<de>Das Sprachmodell schreibt einen Parser, der dieses Dokument und andere derselben Form lesen kann. Ein Administrator muss ihn freigeben.</de>
 				</tooltip>
 				<executability>
-					<visible-if expr="$progress == null"/>
+					<visible-if expr="$progress == null or ($progress['form'] and !$progress['running'])"/>
 					<disabled-if expr="if(canWrite($document), scriniariusParserRefusal($document), #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de))"/>
 				</executability>
 				<with-transaction>
@@ -123,7 +123,7 @@
 					<de>Das Sprachmodell schreibt einen Parser, der dieses Dokument und andere derselben Form lesen kann. Ein Administrator muss ihn freigeben.</de>
 				</tooltip>
 				<executability>
-					<visible-if expr="$progress != null and ($progress['failed'] or (!$progress['running'] and !$progress['waits']))"/>
+					<visible-if expr="$progress != null and !$progress['form'] and ($progress['failed'] or (!$progress['running'] and !$progress['waits']))"/>
 					<disabled-if expr="if(canWrite($document), scriniariusParserRefusal($document), #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de))"/>
 				</executability>
 				<with-transaction>
@@ -132,6 +132,33 @@
 						<de>Parser angefordert.</de>
 					</commitMessage>
 					<execute-script function="scriniariusWriteParser($document)"/>
+				</with-transaction>
+			</generic-command>
+			<generic-command
+				image="css:bi bi-ui-checks"
+				inputs="document, progress"
+				observed-types="scriniarius:Document, scriniarius:BankDocument, scriniarius:ParserRequest, scriniarius:Parser"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Have the form filled in</en>
+					<de>Formular ausfüllen lassen</de>
+				</label>
+				<tooltip>
+					<en>The language model fills in the form of this one document itself. Nothing is booked until you have compared it with the document and confirmed it</en>
+					<de>Das Sprachmodell füllt das Formular dieses einen Dokuments selbst aus. Gebucht wird erst, wenn Sie es mit dem Dokument verglichen und bestätigt haben</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$document != null and ($progress == null or (!$progress['running'] and !$progress['waits'])) and scriniariusHasForm($document)"/>
+					<disabled-if expr="if(canWrite($document), scriniariusFormRefusal($document), #('You may not change the document.'@en, 'Sie dürfen das Dokument nicht ändern.'@de))"/>
+				</executability>
+				<confirm expr="#('Have the form of this document filled in? The language model reads it once or twice, which costs something for each document. For documents that come again, a parser is the better choice: it is paid for once and reads all of them.'@en, 'Das Formular dieses Dokuments ausfüllen lassen? Das Sprachmodell liest es ein- oder zweimal, das kostet für jedes Dokument etwas. Für Dokumente, die immer wieder kommen, ist ein Parser die bessere Wahl: Er wird einmal bezahlt und liest sie alle.'@de)"/>
+				<with-transaction>
+					<commitMessage>
+						<en>Asked for the form of a document to be filled in.</en>
+						<de>Ausfüllen des Formulars eines Dokuments angefordert.</de>
+					</commitMessage>
+					<execute-script function="scriniariusFillForm($document)"/>
 				</with-transaction>
 			</generic-command>
 			<generic-command

@@ -227,6 +227,11 @@ public final class FormReader {
 			: List.of();
 	}
 
+	/** What a posting calls the entries of a line, by their names. Its day and its amount are not among them. */
+	public static Map<String, String> attributesOfLine() {
+		return OF_LINE;
+	}
+
 	/** The entries each row of a list must have. */
 	public static List<String> mandatoryOf(String list) {
 		return list.equals(POSITIONS) ? List.of(QUANTITY) : List.of(DAY, "amount");
@@ -283,7 +288,7 @@ public final class FormReader {
 	private void missing(String entry) {
 		_missing.add(entry);
 		_checks.add(new CheckResult(MISSING + entry, false, "The entry '" + entry + "' is missing: a document of the kind " + _kind.scriptName()
-			+ " has to state it."));
+			+ " has to state it." + (entry.equals(TO) ? " If no period is printed, it is the day beside the new balance." : "")));
 	}
 
 	private void unread(String entry, String problem) {

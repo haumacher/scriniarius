@@ -8,6 +8,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -180,6 +181,17 @@ final class FormScript {
 		FormScript result = new FormScript(Source.of(script).text().lines().toList());
 		result.parse();
 		return result;
+	}
+
+	/**
+	 * Reads what somebody has written down for the entries of a form as the document prints it, as if a script had found it there.
+	 *
+	 * @param form
+	 *        The texts by the names of the entries; <code>charges</code>, <code>lines</code> and <code>positions</code> are lists with a dictionary for each, and so is
+	 *        <code>parts</code>, with the entries of each settlement.
+	 */
+	static FormReading filled(DocumentText document, DocumentKind kind, Map<String, Object> form) {
+		return new FormScript(List.of()).new Evaluation(document, kind).read(form);
 	}
 
 	/** The script without some entries, and without the values only these have used. */
@@ -474,6 +486,9 @@ final class FormScript {
 		/** The entries of the part that is being read. */
 		private Map<String, Entry> _part = Map.of();
 
+		/** Whether somebody has filled in the form without a script, so that nothing says where the values are printed. */
+		private boolean _isFilledIn;
+
 		Evaluation(DocumentText document, DocumentKind kind) {
 			_document = document;
 			_kind = kind;
@@ -504,6 +519,58 @@ final class FormScript {
 			}
 			names.stream().filter(FormReader.LISTS::contains).forEach(this::list);
 			return new FormReading(_kind, _entries, _lists, _columns, _leftOut, List.copyOf(mistakes), _missed == null ? repeated() : _missed, _table);
+		}
+
+		/** Reads a form that is filled in, see {@link FormScript#filled}. */
+		FormReading read(Map<String, Object> form) {
+			_isFilledIn = true;
+			List<String> names = Form.of(_kind).entries();
+			List<Map<?, ?>> parts = rows(form.get(FormReader.PARTS));
+			fill(_entries, _values, names, form);
+			if (parts.size() == 1) {
+				fill(_entries, _values, names, parts.get(0));
+			}
+			units(_entries, _values);
+			if (names.contains(FormReader.PARTS) && parts.size() < 2) {
+				confirm(_entries, _values, null);
+			}
+			if (parts.size() > 1) {
+				List<Map<String, Entry>> result = new ArrayList<>();
+				for (Map<?, ?> part : parts) {
+					Map<String, Raw> values = new HashMap<>();
+					_part = new LinkedHashMap<>();
+					fill(_part, values, names, part);
+					units(_part, values);
+					confirm(_part, values, null);
+					result.add(_part);
+				}
+				_part = Map.of();
+				_lists.put(FormReader.PARTS, result);
+			}
+			names.stream().filter(FormReader.LISTS::contains).filter(list -> form.get(list) instanceof Collection<?>).forEach(list -> _lists.put(list, rows(form.get(list)).stream().map(row -> {
+				Map<String, Entry> entries = new LinkedHashMap<>();
+				FormReader.entriesOf(list).stream().filter(name -> isGiven(row.get(name))).forEach(name -> entries.put(name, typed(name, row.get(name), entries)));
+				FormReader.mandatoryOf(list).forEach(name -> entries.putIfAbsent(name, new Entry(null, "missing, but each row must have it", false)));
+				return entries;
+			}).toList()));
+			return FormReading.of(_kind, _entries, _lists);
+		}
+
+		private static List<Map<?, ?>> rows(Object list) {
+			return list instanceof Collection<?> rows ? rows.stream().filter(Map.class::isInstance).<Map<?, ?>> map(Map.class::cast).toList() : List.of();
+		}
+
+		private static boolean isGiven(Object value) {
+			return value != null && !(value instanceof String text && text.isBlank()) && !(value instanceof Collection<?> all && all.isEmpty());
+		}
+
+		/** Reads the values of a form, or of one of its settlements. */
+		private void fill(Map<String, Entry> entries, Map<String, Raw> values, List<String> names, Map<?, ?> form) {
+			names.stream().filter(name -> !FormReader.LISTS.contains(name) && !name.equals(FormReader.PARTS) && isGiven(form.get(name))).forEach(name -> {
+				Object value = form.get(name);
+				values.put(name, Raw.of(value, Set.of()));
+				entries.put(name, typed(name, value, null));
+			});
 		}
 
 		private boolean isOfPart(String name) {
@@ -595,6 +662,9 @@ final class FormScript {
 
 		/** Whether both were read at the same place. Of an expression that does not say where it has read, whether it is the same one. */
 		private boolean isSamePlace(Raw first, Raw second, BigDecimal value) {
+			if (_isFilledIn) {
+				return _document.lines().lines().stream().flatMap(line -> ValueParsers.printed(line.text()).stream()).filter(number -> number.value().abs().compareTo(value.abs()) == 0).count() == 1;
+			}
 			if (first.places().isEmpty() || second.places().isEmpty()) {
 				return normalized(FormReader.GROSS).equals(normalized(FormReader.NET));
 			}
@@ -1161,12 +1231,18 @@ final class FormScript {
 			String text = text(value);
 			LocalDate near = line == null ? null : name.equals("day") ? end() : day(line);
 			List<LocalDate> days = ValueParsers.daysIn(text, near).stream().distinct().toList();
+			boolean isOfPeriod = name.equals("from") || name.equals("to");
+			if (days.isEmpty() && isOfPeriod && !ValueParsers.isWithoutYear(text)) {
+				List<YearMonth> months = ValueParsers.monthsIn(text);
+				return months.isEmpty() ? fail("no day in the text, and no month with its year", value)
+					: name.equals("from") ? months.get(0).atDay(1) : months.get(months.size() - 1).atEndOfMonth();
+			}
 			if (days.isEmpty()) {
 				return fail(ValueParsers.isWithoutYear(text) ? line == null ? "the day has no year" : "the day has no year, and there is no entry 'to' that says which it is" : "no day in the text",
 					value);
 			}
 			// A text with two days has the first and the last one of a period, or the day of booking and the value date.
-			boolean isPair = days.size() == 2 && line != null || name.equals("from") || name.equals("to");
+			boolean isPair = days.size() == 2 && line != null || isOfPeriod;
 			if (days.size() > 1 && !isPair) {
 				return fail("several days in the text", value);
 			}

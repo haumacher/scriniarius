@@ -560,7 +560,7 @@ public final class PrintedTexts {
 
 	/** The text with one mark for all numbers and days that follow each other. The currency and the S or H beside an amount stay: they say something. */
 	private static String masked(String text) {
-		String result = ValueParsers.withoutDays(text, NUMBER);
+		String result = ValueParsers.withoutMonths(ValueParsers.withoutDays(text, NUMBER), NUMBER);
 		result = MONTH.matcher(result).replaceAll(NUMBER);
 		result = WITH_UNIT.matcher(result).replaceAll(" ");
 		result = WITH_DIGIT.matcher(result).replaceAll(NUMBER);
