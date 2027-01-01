@@ -4,7 +4,7 @@
 
 	<groupId>de.haumacher</groupId>
 	<artifactId>scriniarius-build</artifactId>
-	<version>1.10.0-SNAPSHOT</version>
+	<version>1.11.0-SNAPSHOT</version>
 	<name>${project.artifactId}</name>
 
 	<!-- The manufacturer the dialog "About Scriniarius" names, for the modules as well. -->
