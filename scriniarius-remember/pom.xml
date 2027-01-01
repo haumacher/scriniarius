@@ -6,7 +6,7 @@
 	<parent>
 		<groupId>de.haumacher</groupId>
 		<artifactId>scriniarius-build</artifactId>
-		<version>1.11.0</version>
+		<version>1.12.0-SNAPSHOT</version>
 	</parent>
 
 	<artifactId>scriniarius-remember</artifactId>
