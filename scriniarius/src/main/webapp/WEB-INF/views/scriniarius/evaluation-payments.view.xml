@@ -10,11 +10,6 @@
 	<channels>
 		<channel name="number"/>
 		<channel name="opened"/>
-		<derived-channel name="open"
-			expr="$opened"
-			inputs="opened"
-			reverse="if($value != null and $value.instanceOf(`scriniarius:Payment`), $value, null)"
-		/>
 		<derived-channel name="lines"
 			inputs="number"
 			observed-types="scriniarius:Payment, scriniarius:Posting, scriniarius:Account, scriniarius:Dossier, scriniarius:Document, scriniarius:BankDocument, scriniarius:StatedPosition, scriniarius:Contract, scriniarius:ContractStep"
@@ -129,12 +124,13 @@
 						/>
 					</columns>
 					<rows>$rows</rows>
+					<selectable>$row.instanceOf(`scriniarius:Payment`)</selectable>
 					<on-activate class="com.top_logic.layout.view.command.GenericViewCommand">
 						<label>
 							<en>Open</en>
 							<de>Öffnen</de>
 						</label>
-						<write-channel name="open"/>
+						<write-channel name="opened"/>
 					</on-activate>
 				</table>
 			</regular>

@@ -624,8 +624,12 @@ changes of the last 90 days. A deleted document leaves the list "Deleted documen
 
 **The first run after the upgrade discards everything older than 90 days**, however many years that is.
 
-One thing is not discarded: the engine records every answer of the language model, with the text of the document it has read, and
-keeps it in *Administration › AI › Activity* for good. [In an urgent case](#in-an-urgent-case) tells how to delete these.
+One thing is not discarded: the engine records every request to the language model with its instructions, its thinking and its answer,
+and so the text of the document it has read, and keeps this in *Administration › AI › Activity* for good.
+[In an urgent case](#in-an-urgent-case) tells how to delete it. The file of the document is recorded with its name only.
+
+The tokens and the cost each account has used are kept for 365 days, with the name of the account, but nothing of what was asked or
+answered. The variable `tl_ai_usage_retention_days` sets another number of days, 0 keeps them for good.
 
 - *Administration › System › Services*, service *Task scheduler*, task *History*, has the period (`retention-period`) and the
   schedule. The task is switched off with *Deactivate* in *Administration › System › Scheduler*, which also shows
@@ -654,7 +658,7 @@ keeps it in *Administration › AI › Activity* for good. [In an urgent case](#
 A password was leaked, or somebody's documents have to be erased at once. The present files and documents have to be replaced
 or deleted first. Then, as an administrator:
 
-1. Delete what the language model has read. The engine records each of its answers, with the text of the document, and shows
+1. Delete what the language model has read. The engine records each request and its answer, with the text of the document, and shows
    them in *Administration › AI › Activity*. They are not part of the documents, and nothing deletes them by itself. In
    *Administration › Development › Script console*, enter this and press *Apply*:
 

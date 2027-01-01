@@ -6,7 +6,7 @@
 
 	The rows are the payments, as in payment-list.view.xml. Between them are lines calculated from the holdings documents
 	state: what was there before the first booking, and in red where a settlement is missing. Such a line is a transient AccountLine and no
-	payment: "picked", "shown" and "open" leave it out.
+	payment: it cannot be selected or opened, and "shown" leaves it out.
 -->
 <view help="portfolio">
 	<channels>
@@ -14,20 +14,10 @@
 		<channel name="selection"/>
 		<channel name="displayed"/>
 		<channel name="opened"/>
-		<derived-channel name="picked"
-			expr="$selection"
-			inputs="selection"
-			reverse="$value.filter(row -> $row.instanceOf(`scriniarius:Payment`))"
-		/>
 		<derived-channel name="shown"
 			expr="$displayed"
 			inputs="displayed"
 			reverse="$value.filter(row -> $row.instanceOf(`scriniarius:Payment`))"
-		/>
-		<derived-channel name="open"
-			expr="$opened"
-			inputs="opened"
-			reverse="if($value != null and $value.instanceOf(`scriniarius:Payment`), $value, null)"
 		/>
 		<derived-channel name="lines"
 			inputs="dossier"
@@ -182,7 +172,7 @@
 					inputs="rows, index"
 					observed-types="scriniarius:Payment"
 					row-role="{ computed = $index[$row]['line']['computed']; if($computed == 'missing', 'error', if($computed == 'opening', 'info', null)); }"
-					selection="picked"
+					selection="selection"
 					selection-mode="multi"
 					types="scriniarius:Payment"
 				>
@@ -307,12 +297,13 @@
 						/>
 					</columns>
 					<rows>$rows</rows>
+					<selectable>$row.instanceOf(`scriniarius:Payment`)</selectable>
 					<on-activate class="com.top_logic.layout.view.command.GenericViewCommand">
 						<label>
 							<en>Open</en>
 							<de>Öffnen</de>
 						</label>
-						<write-channel name="open"/>
+						<write-channel name="opened"/>
 					</on-activate>
 				</table>
 			</regular>
