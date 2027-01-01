@@ -663,6 +663,25 @@ public final class ValueParsers {
 		return DEBITS.contains(name) ? Boolean.TRUE : CREDITS.contains(name) ? Boolean.FALSE : null;
 	}
 
+	private static final Set<String> MARKS = Set.of("+", "-", "\u2212", "s", "h", "soll", "haben", "d", "c", "dr", "cr", "debit", "credit");
+
+	/** Whether a text that is no word of a payment says that an amount is a debit or a credit. */
+	static boolean isMark(String text) {
+		return MARKS.contains(text.strip().toLowerCase(Locale.ROOT));
+	}
+
+	/** Whether the text is a dash, which may stand for nothing. */
+	static boolean isDash(String text) {
+		return text.strip().matches("[-\u2212\u2013]");
+	}
+
+	private static final Pattern OF_UNITS = Pattern.compile("(?i)(?:st(?:\u00fcck|k|\u00fccke)?|ant(?:eile?)?|nom(?:inal)?|shares?)\\.?|%");
+
+	/** Whether the text is a currency, says that units are counted, or has a number of its own. */
+	static boolean isCurrencyOrUnit(String text) {
+		return isDash(text) || currencyOf(text) != null || OF_UNITS.matcher(text.strip()).matches() || isNumber(text);
+	}
+
 	private static boolean isCurrency(String text) {
 		return text.length() != 3 || CURRENCIES.contains(text);
 	}
@@ -748,6 +767,16 @@ public final class ValueParsers {
 			}
 		}
 		return result;
+	}
+
+	/** The text with something else in the place of each day. */
+	static String withoutDays(String text, String mark) {
+		return DAY_IN_TEXT.matcher(text).replaceAll(Matcher.quoteReplacement(mark));
+	}
+
+	/** Whether the text begins with a day, or is one if it is a whole cell. */
+	static boolean beginsWithDay(String text) {
+		return DAY_IN_TEXT.matcher(text.strip()).lookingAt();
 	}
 
 	/** Whether a day is printed without its year. */

@@ -54,7 +54,7 @@ public final class FormReader {
 
 		/** A trade, an income, a tax or a movement of units. */
 		SETTLEMENT("bank", "portfolio", "isin", "wkn", "security", "day", QUANTITY, PRICE, PRICE_CURRENCY, GROSS, ORIGINAL_AMOUNT, ORIGINAL_CURRENCY,
-			EXCHANGE_RATE, CHARGES, NET, "paymentDay", "iban", "label", REFERENCE, "executionTime", REINVESTED, "reinvestedPrice", TRANSACTION, MOVEMENT, "split", ABOUT, PARTS),
+			EXCHANGE_RATE, CHARGES, NET, "paymentDay", "iban", "label", REFERENCE, "executionTime", REINVESTED, "reinvestedPrice", MOVEMENT, "split", ABOUT, PARTS),
 
 		/** The lines of an account. */
 		STATEMENT("bank", "iban", "accountName", "from", TO, "openingDay", OPENING, CLOSING, "exportedAt", LINES),
@@ -105,9 +105,6 @@ public final class FormReader {
 	public static final String NET = "net";
 
 	public static final String MOVEMENT = "movement";
-
-	/** The text that says what has happened, if the document does not say it clearly without that. */
-	public static final String TRANSACTION = "transaction";
 
 	/** How many units the net amount of an income has bought. */
 	public static final String REINVESTED = "reinvested";

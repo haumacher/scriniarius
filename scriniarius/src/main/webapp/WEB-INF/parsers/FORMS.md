@@ -41,8 +41,7 @@ brackets at the end of a line are those the line is for; the model is told nothi
 - reference: number of the order or the transaction
 - executionTime: date and time of the trade
 - reinvested, reinvestedPrice: further units the net amount buys instead of being paid, and their price [Dividend, Distribution, Interest]
-- movement, split, about: movement is the printed text that says whether units come or go, e.g. "Received", or their number with its sign; split is true for a split; about is the ISIN of a security the document names though none of its units is moved [HoldingChange]
-- transaction: only if an error asks for it: the printed text that says what was settled
+- movement, split, about: movement is the number of units with its sign, or whether they come: $doc.bankTextBeside("Booking") == "Received"; split is true for a split; about is the ISIN of a security the document names though none of its units is moved [HoldingChange]
 - parts: only if a document may have several settlements
 
 Checked: gross and charges give net to the cent, each from its own place, so no charge may be missing. Quantity * price = gross. No security and no settlement is left out.
@@ -85,7 +84,7 @@ Checked: quantity * price = value, and the values add up to total.
 
 ## Expressions
 
-- "text": what the bank prints in every document: "Testbank eG"
+- "text": only for bank, label and priceCurrency, as each document has it: "Testbank eG"
 - $doc.bankTextBeside("Date"): the text beside a label, or behind it: "Date: 1.2.2031"
 - $doc.bankLineAmount("Costs"): the amount at the end of the line that begins so, with or without a currency behind it: "Costs (see page 2) ..... EUR 4,00-"
 - $doc.bankTextBelow("ISIN"): the text below a header. Both give one line only; for a text on two, $doc.bankTextBeside("Name", lines: 2)
@@ -93,7 +92,7 @@ Checked: quantity * price = value, and the values add up to total.
 - In all of them, a label is the beginning of what is printed, on any page; ["Fee", "Costs"] is either label. If it is printed with different values, give a longer one, or add which: "first" or which: "last", or say where to look: $doc.bankLineAmount("Total", after: "Summary", before: "Taxes"). A text of before: that is not printed has no effect
 - A label that is not printed gives nothing. That is an error only if the entry is mandatory or no document has it
 - The entry takes what it needs from the text: "40 units" is a quantity, and "XX000TEST010/TEST01" may be given for isin and for wkn
-- $doc.bankHas("corrected") ? "a" : "b": whether some words are printed
+- $doc.bankHas("corrected"): whether some words are printed
 - $isin is the value of another entry, and any other name one for later use. bankNumberIn(text, 1) is the first number in a text, -1 the last one
 
 ## Expressions of a settlement

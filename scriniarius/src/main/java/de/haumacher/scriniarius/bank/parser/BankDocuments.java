@@ -7,18 +7,21 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
-import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 import com.top_logic.basic.Logger;
 import com.top_logic.basic.io.binary.BinaryData;
 
 import de.haumacher.scriniarius.bank.parser.DocumentParseException.Reason;
+import de.haumacher.scriniarius.bank.parser.DocumentParser.Parsed;
 import de.haumacher.scriniarius.bank.parser.PageText.TextRun;
+import de.haumacher.scriniarius.bank.parser.result.CheckResult;
 import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 
@@ -69,6 +72,9 @@ public final class BankDocuments {
 	/** How many bytes at the beginning of a text file are searched for a signature: its header is there. */
 	private static final int SIGNATURE_BYTES = 64 * 1024;
 
+	/** The check that keeps a document from being booked that has texts no confirmed one has. */
+	public static final String UNKNOWN_TEXTS = "application: all texts are those of confirmed documents";
+
 	/** What the log calls a file of which nobody says where it belongs. */
 	private static final String UNKNOWN = "a file";
 
@@ -101,21 +107,40 @@ public final class BankDocuments {
 	 *        The parsers that are not shipped with the application. Somebody has released them, so they are tried first. A shipped
 	 *        one is taken if none of them fits, or if a check fails with the one that does and none with the shipped one.
 	 * @param review
-	 *        Adds further checks to what a written parser reads.
+	 *        Says whether what a written parser reads may be booked. If several of them fit, the one is taken whose confirmed documents look
+	 *        like this one.
 	 * @param name
 	 *        What the log calls the file. It must not tell anything of its content.
 	 */
-	public static ParseResult read(BinaryData file, List<WrittenParser> written, UnaryOperator<ParseResult> review, String name) {
+	public static ParseResult read(BinaryData file, List<WrittenParser> written, Review review, String name) {
 		ParseResult standard = readStandard(file, name);
 		return standard != null ? standard
 			: readWith(file, written.isEmpty() ? List.of(shipped()) : List.of(further(written, review), shipped()), name);
 	}
 
 	/**
-	 * Like {@link #read(BinaryData, List, UnaryOperator, String)}, for a file without a name.
+	 * Like {@link #read(BinaryData, List, Review, String)}, for a file without a name that nobody asks about.
 	 */
 	static ParseResult read(BinaryData file, List<WrittenParser> written) {
-		return read(file, written, UnaryOperator.identity(), UNKNOWN);
+		return read(file, written, null, UNKNOWN);
+	}
+
+	/** Says whether something that a written parser has read may be booked. */
+	public interface Review {
+
+		/** Names of persons the document may be addressed to. They are no texts of the bank. */
+		Collection<String> persons();
+
+		/** The texts of the documents a person has confirmed for the parser that has read this, see {@link PrintedTexts#all()}. */
+		Set<String> known(ParseResult result);
+
+		/**
+		 * The result with further checks.
+		 *
+		 * @param unknown
+		 *        The texts of the document that are in none of the confirmed ones, as they are printed. Empty if it does not matter.
+		 */
+		ParseResult review(ParseResult result, List<String> unknown);
 	}
 
 	/**
@@ -139,7 +164,7 @@ public final class BankDocuments {
 			if (content == null) {
 				return false;
 			}
-			Map<String, DocumentSignature> signatures = new TreeMap<>(further(written, UnaryOperator.identity()).signatures());
+			Map<String, DocumentSignature> signatures = new TreeMap<>(further(written, null).signatures());
 			signatures.putAll(shipped().signatures());
 			return !candidates(signatures, content).isEmpty();
 		} catch (IOException ex) {
@@ -167,24 +192,24 @@ public final class BankDocuments {
 	/** Like {@link #read(BinaryData)}, with other scripts for a test. */
 	static ParseResult read(BinaryData file, DocumentParser.ScriptSource scripts,
 			Map<String, DocumentSignature> signatures) {
-		return readWith(file, List.of(new Parsers(signatures, scripts, null)), UNKNOWN);
+		return readWith(file, List.of(new Parsers(signatures, scripts, false, null)), UNKNOWN);
 	}
 
 	/**
-	 * Parsers that are tried together: if several of them fit, none is taken.
+	 * Parsers that are tried together.
 	 *
 	 * @param review
-	 *        Adds further checks to what a written parser reads, <code>null</code> for the shipped ones.
+	 *        See {@link BankDocuments#read(BinaryData, List, Review, String)}, <code>null</code> if nobody asks.
 	 */
-	private record Parsers(Map<String, DocumentSignature> signatures, DocumentParser.ScriptSource scripts, UnaryOperator<ParseResult> review) {
+	private record Parsers(Map<String, DocumentSignature> signatures, DocumentParser.ScriptSource scripts, boolean isWritten, Review review) {
 		// Pure data.
 	}
 
 	private static Parsers shipped() {
-		return new Parsers(Signatures.SHIPPED, ParserScripts.INSTANCE, null);
+		return new Parsers(Signatures.SHIPPED, ParserScripts.INSTANCE, false, null);
 	}
 
-	private static Parsers further(List<WrittenParser> written, UnaryOperator<ParseResult> review) {
+	private static Parsers further(List<WrittenParser> written, Review review) {
 		Map<String, DocumentSignature> signatures = new TreeMap<>();
 		Map<String, WrittenParser> parsers = new HashMap<>();
 		for (WrittenParser parser : written) {
@@ -205,7 +230,7 @@ public final class BankDocuments {
 			public DocumentKind form(String documentType) {
 				return parsers.get(documentType).kind();
 			}
-		}, review);
+		}, true, review);
 	}
 
 	/** Reads a file in the format all banks have in common, <code>null</code> for any other one. */
@@ -307,16 +332,16 @@ public final class BankDocuments {
 			if (text == null) {
 				text = document.open();
 			}
-			List<ParseResult> results = parse(types, text, parsers, misfits);
-			if (results.size() > 1) {
-				Logger.warn("Several parsers fit " + (name == null ? UNKNOWN : name) + ", none of them is taken: "
-					+ results.stream().map(ParseResult::documentType).collect(Collectors.joining(", ")), BankDocuments.class);
-				continue;
-			}
+			List<Candidate> results = parse(types, text, parsers, misfits);
 			if (results.isEmpty()) {
 				continue;
 			}
-			ParseResult result = results.get(0);
+			ParseResult result = best(results);
+			if (result == null) {
+				Logger.warn("Several parsers fit " + (name == null ? UNKNOWN : name) + ", none of them is taken: "
+					+ results.stream().map(candidate -> candidate.result().documentType()).collect(Collectors.joining(", ")), BankDocuments.class);
+				continue;
+			}
 			if (result.failedChecks().isEmpty()) {
 				return result;
 			}
@@ -333,14 +358,44 @@ public final class BankDocuments {
 		return null;
 	}
 
+	/**
+	 * What one of several parsers reads.
+	 *
+	 * @param isRead
+	 *        Whether nothing is wrong with it. Somebody may have to be asked nevertheless.
+	 * @param unknown
+	 *        How many texts of the document are in none of those that were confirmed.
+	 */
+	private record Candidate(ParseResult result, boolean isRead, int unknown) {
+		// Pure data.
+	}
+
+	/**
+	 * The result of the parser that fits: the only one that reads the document without a mistake, or of several the one that knows the most
+	 * of its texts. <code>null</code> if nothing tells them apart.
+	 */
+	private static ParseResult best(List<Candidate> all) {
+		if (all.size() == 1) {
+			return all.get(0).result();
+		}
+		List<Candidate> read = all.stream().filter(Candidate::isRead).toList();
+		int least = read.stream().mapToInt(Candidate::unknown).min().orElse(0);
+		List<Candidate> best = read.stream().filter(candidate -> candidate.unknown() == least).toList();
+		return best.size() == 1 ? best.get(0).result() : null;
+	}
+
 	/** @param misfits Gets why which of the parsers does not fit. */
-	private static List<ParseResult> parse(List<String> types, DocumentText text, Parsers parsers, List<String> misfits) {
+	private static List<Candidate> parse(List<String> types, DocumentText text, Parsers parsers, List<String> misfits) {
 		DocumentParser parser = new DocumentParser(parsers.scripts());
-		List<ParseResult> results = new ArrayList<>();
+		List<Candidate> results = new ArrayList<>();
 		for (String type : types) {
 			try {
-				ParseResult result = parser.parse(type, text);
-				results.add(parsers.review() == null ? result : parsers.review().apply(WrittenParser.checked(text, parsers.scripts().form(type), result)));
+				Parsed parsed = parser.parsed(type, text);
+				ParseResult result = parsers.isWritten() ? WrittenParser.checked(text, parsers.scripts().form(type), parsed.result()) : parsed.result();
+				Review review = parsers.review();
+				List<String> unknown = review == null || !PrintedTexts.isAsked(result) ? List.of()
+					: PrintedTexts.of(text, parsed.form(), result, review.persons()).unknown(review.known(result));
+				results.add(new Candidate(review == null ? result : review.review(result, unknown), result.allChecksPassed(), unknown.size()));
 			} catch (DocumentParseException ex) {
 				if (ex.getReason() == Reason.EVALUATION_FAILED) {
 					misfits.add(type + ": " + ex.getProblem());
@@ -356,14 +411,58 @@ public final class BankDocuments {
 
 	/** Whether the given parser alone reads the file, whatever its checks say. */
 	public static boolean fits(BinaryData file, WrittenParser parser) {
-		return readWith(file, List.of(further(List.of(parser), UnaryOperator.identity())), null) != null;
+		return readWith(file, List.of(further(List.of(parser), null)), null) != null;
+	}
+
+	/**
+	 * The texts of a file that were not read as values.
+	 *
+	 * @param persons
+	 *        See {@link Review#persons()}.
+	 * @return <code>null</code> if the parser does not fit the file, or cannot read it without a mistake.
+	 */
+	public static PrintedTexts texts(BinaryData file, WrittenParser parser, Collection<String> persons) {
+		try {
+			DocumentText text = isRecognized(file, parser) ? open(file) : null;
+			if (text == null) {
+				return null;
+			}
+			Parsed parsed = new DocumentParser(parser).parsed(parser.documentType(), text);
+			ParseResult result = WrittenParser.checked(text, parser.kind(), parsed.result());
+			return result.allChecksPassed() ? PrintedTexts.of(text, parsed.form(), result, persons) : null;
+		} catch (DocumentParseException | IOException | RuntimeException | StackOverflowError ex) {
+			// The message may quote the file.
+			Logger.info("The texts of a file cannot be told: the parser for " + parser.documentType() + " does not fit it.", BankDocuments.class);
+			return null;
+		}
+	}
+
+	/** Whether the parser reads the file without a mistake, and it looks like one with the given texts, so that nobody would be asked. */
+	public static boolean isLike(BinaryData file, WrittenParser parser, Collection<String> persons, PrintedTexts known) {
+		ParseResult result = readWith(file, List.of(further(List.of(parser), new Review() {
+			@Override
+			public Collection<String> persons() {
+				return persons;
+			}
+
+			@Override
+			public Set<String> known(ParseResult read) {
+				return known.all();
+			}
+
+			@Override
+			public ParseResult review(ParseResult read, List<String> unknown) {
+				return unknown.isEmpty() ? read : read.withChecks(List.of(new CheckResult(UNKNOWN_TEXTS, false, "")));
+			}
+		})), null);
+		return result != null && result.allChecksPassed();
 	}
 
 	/** Whether the signature of the parser is that of the file. The script is not run. */
 	public static boolean isRecognized(BinaryData file, WrittenParser parser) {
 		try {
 			byte[] content = content(file);
-			return content != null && !candidates(further(List.of(parser), UnaryOperator.identity()).signatures(), content).isEmpty();
+			return content != null && !candidates(further(List.of(parser), null).signatures(), content).isEmpty();
 		} catch (IOException | RuntimeException | StackOverflowError ex) {
 			// A file that cannot be opened is none the parser reads. Another place says so when the document is read.
 			return false;

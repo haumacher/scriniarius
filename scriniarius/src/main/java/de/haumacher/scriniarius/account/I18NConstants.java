@@ -160,12 +160,6 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey CHECK_COMPLETE;
 
 	/**
-	 * @en The document does not say clearly that it is what its parser is for, or it is a cancellation.
-	 * @de Das Dokument sagt nicht eindeutig, dass es das ist, wofür sein Parser gemacht ist, oder es ist eine Stornierung.
-	 */
-	public static ResKey CHECK_TRANSACTION;
-
-	/**
 	 * @en The settlements of the document are of several portfolios or accounts. They cannot be booked together.
 	 * @de Die Abrechnungen des Dokuments gehören zu mehreren Depots oder Konten. Sie lassen sich nicht zusammen buchen.
 	 */
@@ -292,8 +286,8 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey OPEN_UNDECIDED_LINE;
 
 	/**
-	 * @en Statement not booked
-	 * @de Auszug nicht gebucht
+	 * @en Document not booked
+	 * @de Dokument nicht gebucht
 	 */
 	public static ResKey OPEN_FAILED_DOCUMENT;
 
@@ -308,6 +302,18 @@ public class I18NConstants extends I18NConstantsBase {
 	 * @de Dokumente dieser Art hat ein Administrator für den Parser noch nicht freigegeben.
 	 */
 	public static ResKey CHECK_KIND;
+
+	/**
+	 * @en The document has texts that are in no confirmed document of its parser.
+	 * @de Das Dokument hat Texte, die in keinem bestätigten Dokument seines Parsers stehen.
+	 */
+	public static ResKey CHECK_NEW_TEXTS;
+
+	/**
+	 * @en These texts are in no confirmed document of the parser: {0}. An administrator checks what was read and confirms the document.
+	 * @de Diese Texte stehen in keinem bestätigten Dokument des Parsers: {0}. Ein Administrator prüft, was gelesen wurde, und bestätigt das Dokument.
+	 */
+	public static ResKey1 CHECK_NEW_TEXTS__TEXTS;
 
 	/**
 	 * @en Only administrators create, change and release parsers.
@@ -352,8 +358,8 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey1 ERROR_PARSER_FITS_OTHER__TYPE;
 
 	/**
-	 * @en All documents of this kind are released already.
-	 * @de Alle Dokumente dieser Art sind bereits freigegeben.
+	 * @en The document does not wait for a confirmation any more.
+	 * @de Das Dokument wartet nicht mehr auf eine Bestätigung.
 	 */
 	public static ResKey ERROR_KIND_RELEASED;
 
@@ -1700,12 +1706,6 @@ public class I18NConstants extends I18NConstantsBase {
 	 * @de {0} ({1})
 	 */
 	public static ResKey2 FIELD_FOUND__FIELD_TEXTS;
-
-	/**
-	 * @en what was settled
-	 * @de was abgerechnet wurde
-	 */
-	public static ResKey FIELD_TRANSACTION;
 
 	/**
 	 * @en whether the units came in or went out

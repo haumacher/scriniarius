@@ -276,7 +276,7 @@ final class PrintedTable {
 			Line line = lines.get(--last);
 			rows.leftOut().add(0, line.text());
 			boolean hasAmount = line.cells().size() > 1 && line.cells().stream().skip(1).anyMatch(cell -> isAmount(cell.text()));
-			if (beginsWithDay(line) || hasAmount && !isBelow(line)) {
+			if (line.cells().stream().anyMatch(cell -> isDay(cell.text())) || beginsWithDay(line) || hasAmount && !isBelow(line)) {
 				rows._broken.add(0, line);
 				rows._inner.add(line);
 			}
@@ -301,20 +301,30 @@ final class PrintedTable {
 
 	// The whole document
 
-	/** The lines that look like the booking of an account, in a table or not: one begins with a day, has an amount, and is no balance or total. */
-	static List<Line> bookings(List<Line> lines) {
-		return lines.stream().filter(line -> line.cells().size() > 1 && beginsWithDay(line) && !isBelow(line)
-			&& line.cells().stream().skip(1).anyMatch(cell -> isAmount(cell.text()) && ValueParsers.printed(cell.text()).stream().anyMatch(number -> number.isMoney() && number.value().signum() != 0))).toList();
+	/**
+	 * The lines that look like the booking of an account, in a table or not: one has a day and an amount, and is no balance or total.
+	 *
+	 * @param isAnywhere
+	 *        Whether the day may be in any cell. Otherwise the line begins with it.
+	 */
+	static List<Line> bookings(List<Line> lines, boolean isAnywhere) {
+		return lines.stream().filter(line -> line.cells().size() > 1 && (beginsWithDay(line) || isAnywhere && line.cells().stream().anyMatch(cell -> isDay(cell.text()))) && !isBelow(line)
+			&& line.cells().stream().anyMatch(cell -> !isDay(cell.text()) && isAmount(cell.text())
+				&& ValueParsers.printed(cell.text()).stream().anyMatch(number -> number.isMoney() && number.value().signum() != 0))).toList();
+	}
+
+	/** Whether the text is a day and nothing else, or two of them. */
+	private static boolean isDay(String text) {
+		return ValueParsers.beginsWithDay(text) && ValueParsers.withoutDays(text, "").isBlank();
 	}
 
 	/** Whether the first text of the line is or begins with a day. Only numbers may be before it. */
-	private static boolean beginsWithDay(Line line) {
+	static boolean beginsWithDay(Line line) {
 		for (Cell cell : line.cells()) {
-			String first = cell.text().strip().split("\\s+")[0];
-			if (ValueParsers.isNumeric(first) && !ValueParsers.isNumber(first)) {
+			if (ValueParsers.beginsWithDay(cell.text())) {
 				return true;
 			}
-			if (!first.isEmpty() && !ValueParsers.isNumeric(cell.text())) {
+			if (!cell.text().isBlank() && !ValueParsers.isNumeric(cell.text())) {
 				return false;
 			}
 		}

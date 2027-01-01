@@ -214,7 +214,23 @@ public class DocumentParser {
 		return parse(documentType, script(documentType), text);
 	}
 
-	private ParseResult parse(String documentType, String script, DocumentText text)
+	/**
+	 * What a document says, with the form a script has filled in, <code>null</code> if it returns a whole result.
+	 */
+	record Parsed(ParseResult result, FormReading form) {
+		// Pure data.
+	}
+
+	private ParseResult parse(String documentType, String script, DocumentText text) throws DocumentParseException {
+		return parsed(documentType, script, text).result();
+	}
+
+	/** Like {@link #parse(String, DocumentText)}. */
+	Parsed parsed(String documentType, DocumentText text) throws DocumentParseException {
+		return parsed(documentType, script(documentType), text);
+	}
+
+	private Parsed parsed(String documentType, String script, DocumentText text)
 			throws DocumentParseException {
 		DocumentKind form = _scripts.form(documentType);
 		if (form != null) {
@@ -223,7 +239,7 @@ public class DocumentParser {
 				throw new DocumentParseException(Reason.EVALUATION_FAILED, documentType,
 					"The document does not fit the parser for '" + documentType + "': " + String.join("; ", reading.problems()), null);
 			}
-			return result(documentType, script, text, reading);
+			return new Parsed(result(documentType, script, text, reading), reading);
 		}
 
 		QueryExecutor executor = compile(documentType, script);
@@ -238,7 +254,7 @@ public class DocumentParser {
 		try {
 			ParseResult result = ParseResultReader.read(documentType, version(script), value);
 			// A failed check of the script stops the document already, and it names the cause better.
-			return result.allChecksPassed() ? result.withChecks(DocumentChecks.failures(text, result)) : result;
+			return new Parsed(result.allChecksPassed() ? result.withChecks(DocumentChecks.failures(text, result)) : result, null);
 		} catch (MalformedResultException ex) {
 			throw new DocumentParseException(Reason.MALFORMED_RESULT, documentType,
 				"The parser for '" + documentType + "' returned a malformed result: " + ex.getMessage(), ex);

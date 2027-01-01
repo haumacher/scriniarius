@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.Deque;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -17,10 +18,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Predicate;
 import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -62,8 +63,29 @@ final class ScriptReview {
 	/** How many digits make a number of the document. Fewer are in labels, too. */
 	private static final int MIN_DIGITS = 4;
 
-	/** The entries whose text is compared with the kind of the document. It has to be one of the document. */
-	private static final Set<String> OF_DOCUMENT = Set.of(FormReader.TRANSACTION, FormReader.MOVEMENT);
+	/** The entries that may be the same in every document of a kind: nothing that is booked depends on them. */
+	private static final Set<String> MAY_BE_FIXED = Set.of("bank", "label", "accountName", "priceCurrency", "split");
+
+	/** What the code of a script is made of, as far as it matters where a text or a number of the script goes. */
+	private static final Pattern TOKEN = Pattern.compile("\"\"|\\d+(?:\\.\\d+)?|\\$?[A-Za-z_]\\w*|[=!<>]=|->|\\S");
+
+	private static final Set<String> COMPARISON = Set.of("==", "!=", "<", ">", "<=", ">=");
+
+	/** The functions that only look for what they are told or count by it. Their first argument is what they look at. */
+	private static final Set<String> SEARCHING = Set.of("stringContains", "stringStartsWith", "stringEndsWith", "regexGroup", "isStringEqual",
+		"isStringGreater", "equals", "isEqual", "isGreater", "gt", "ge", "lt", "le", "isFloatEqual", "isFloatGreater", "compare", "containsElement", "containsAll",
+		"containsSome", "elementIndex", "elementAt", "subList", "subString", "split");
+
+	/** The functions of the blocks that make a value of all they are given. */
+	private static final Set<String> MAKING = Set.of("bankDebitOrCredit", "bankGermanIban");
+
+	/** A part of a pattern that is replaced. */
+	private static final Pattern GROUP = Pattern.compile("\\$(?:\\d|\\{\\w+\\})");
+
+	/** What takes a part of a text away. */
+	private static final Pattern REPLACED = Pattern.compile("\\b(?:regex|split)\\(\\s*\"\"");
+
+	private static final Pattern SAYS_SOMETHING = Pattern.compile("[\\p{L}\\p{N}+\\-\u2212]");
 
 	private static final Pattern NUMBER = Pattern.compile("(?<![\\w$.])\\d+(?:\\.\\d+)?(?![\\w.])");
 
@@ -137,7 +159,7 @@ final class ScriptReview {
 			int n = 0;
 			while (n < script.length()) {
 				char c = script.charAt(n);
-				if (script.startsWith("//", n) || c == '#' && !script.startsWith("#(", n) && script.substring(script.lastIndexOf('\n', n) + 1, n).isBlank()) {
+				if (script.startsWith("//", n) || c == '#' && script.substring(script.lastIndexOf('\n', n) + 1, n).isBlank()) {
 					n = end(script, "\n", n);
 				} else if (script.startsWith("/*", n)) {
 					n = Math.min(script.length(), end(script, "*/", n + 2) + 2);
@@ -194,10 +216,18 @@ final class ScriptReview {
 			String calculation = CALCULATION.matcher(Source.of(expression).code()).results().map(found -> found.group().strip().replace("(", "")).distinct().collect(Collectors.joining(" "));
 			if (!calculation.isEmpty()) {
 				result.put(name, "is calculated (" + calculation + "). Give it as it is printed, the application calculates and compares. If it is not printed, leave out the entry");
-			} else if (FormScript.isNumber(name) && (!script.isOfDocument(name) || has(Source.of(script.resolved(name)), ValueParsers::isNumber))) {
+			} else if (FormScript.isNumber(name) && !script.isOfDocument(name)) {
 				result.put(name, "is a number of the script. Read it from the document. If it is not printed, leave out the entry");
-			} else if (OF_DOCUMENT.contains(name) && (!script.isOfDocument(name) || has(Source.of(script.resolved(name)), text -> true))) {
-				result.put(name, "is a text of the script, which would be the same for the next document. Give the function that reads the text the document prints");
+			} else if (!MAY_BE_FIXED.contains(name)) {
+				// A list and the charges have names of their own, but no numbers.
+				boolean isNamed = FormReader.LISTS.contains(name) || name.equals(FormReader.PARTS) || name.equals(FormReader.CHARGES) || !FormReader.names().contains(name.substring(name.indexOf('.') + 1));
+				String fixed = fixedValue(Source.of(script.resolved(name)), isNamed);
+				if (fixed != null) {
+					result.put(name, "may be " + fixed + ", which is a value of the script and would be the same for the next document. Read it from the document. If it is not printed, leave out the entry"
+						+ (name.equals(FormReader.MOVEMENT) ? ". Whether units come may be a comparison: $doc.bankTextBeside(\"...\") == \"...\"" : ""));
+				} else if (FormScript.isNumber(name) && isWithoutSign(Source.of(script.resolved(name)))) {
+					result.put(name, "loses the sign the document prints. Give the text as it is printed, the application reads it");
+				}
 			}
 		});
 		String positions = script.normalized(FormReader.POSITIONS);
@@ -211,37 +241,118 @@ final class ScriptReview {
 		return result;
 	}
 
-	/** Whether the expression may give a text of the script of some kind that is no argument of a function. */
-	private static boolean has(Source source, Predicate<String> isMeant) {
-		String code = source.code();
-		// For each open bracket, whether it has arguments.
-		Deque<Boolean> brackets = new ArrayDeque<>();
+	/**
+	 * An open bracket.
+	 *
+	 * @param function
+	 *        The function whose arguments are in it, <code>null</code> if there is none.
+	 * @param isMethod
+	 *        Whether the function is called on something, which is its first argument then.
+	 */
+	private record Bracket(String open, String function, boolean isMethod, boolean isIndex) {
+		// Pure data.
+	}
+
+	/**
+	 * A text or a number of the script that may become the value of the entry, <code>null</code> if there is none. What is compared with
+	 * something, or tells a function what to look for, is none.
+	 *
+	 * @param isNamed
+	 *        Whether texts without digits are names and no values.
+	 */
+	private static String fixedValue(Source source, boolean isNamed) {
+		List<String> tokens = TOKEN.matcher(source.code()).results().map(MatchResult::group).toList();
+		Deque<Bracket> brackets = new ArrayDeque<>();
+		Deque<Integer> arguments = new ArrayDeque<>();
 		int text = 0;
-		char before = ' ';
-		for (int n = 0; n < code.length(); n++) {
-			char c = code.charAt(n);
-			boolean isValue = !brackets.contains(Boolean.TRUE) && "<>=.$".indexOf(before) < 0 && !Character.isLetterOrDigit(before) && before != '_';
-			if (c == '"') {
-				if (isValue && !isCompared(code, n + 2) && isMeant.test(source.texts().get(text))) {
-					return true;
-				}
-				text++;
-				n++;
-			} else if (Character.isDigit(c) && isValue && isMeant.test(String.valueOf(c))) {
-				return true;
-			} else if ("([{".indexOf(c) >= 0) {
-				brackets.push(Boolean.valueOf(c != '(' || Character.isLetterOrDigit(before) || before == '_'));
-			} else if (")]}".indexOf(c) >= 0 && !brackets.isEmpty()) {
-				brackets.pop();
+		for (int n = 0; n < tokens.size(); n++) {
+			String token = tokens.get(n);
+			String before = n == 0 ? "" : tokens.get(n - 1);
+			String next = n + 1 == tokens.size() ? "" : tokens.get(n + 1);
+			if ("([{".contains(token)) {
+				boolean isCall = token.equals("(") && before.matches("[A-Za-z_]\\w*");
+				brackets.push(new Bracket(token, isCall ? before : null, isCall && n > 1 && tokens.get(n - 2).equals("."), token.equals("[") && before.matches("[\\w$]+|[\\])]|\"\"")));
+				arguments.push(Integer.valueOf(0));
+				continue;
 			}
-			before = Character.isWhitespace(c) ? before : c;
+			if (")]}".contains(token)) {
+				if (!brackets.isEmpty()) {
+					brackets.pop();
+					arguments.pop();
+				}
+				continue;
+			}
+			if (token.equals(",") && !arguments.isEmpty()) {
+				arguments.push(Integer.valueOf(arguments.pop().intValue() + 1));
+				continue;
+			}
+			boolean isText = token.equals("\"\"");
+			if (!isText && !Character.isDigit(token.charAt(0)) && !token.equals("true") && !token.equals("false")) {
+				continue;
+			}
+			String value = isText ? source.texts().get(text++) : token;
+			boolean isSaying = isText ? SAYS_SOMETHING.matcher(GROUP.matcher(value).replaceAll("")).find() && (!isNamed || value.chars().anyMatch(Character::isDigit))
+				: !isNamed || Character.isDigit(token.charAt(0));
+			boolean isKey = next.equals(":") && Set.of("{", ",", ";").contains(before);
+			if (isSaying && !isKey && !COMPARISON.contains(before) && !COMPARISON.contains(next) && !isSearched(brackets, arguments, tokens, n)) {
+				return isText ? "\"" + value + "\"" : value;
+			}
+		}
+		return null;
+	}
+
+	/** Whether a text or a number only tells a function or an index what to look for. */
+	private static boolean isSearched(Deque<Bracket> brackets, Deque<Integer> arguments, List<String> tokens, int index) {
+		Iterator<Integer> argument = arguments.iterator();
+		int depth = 0;
+		for (Bracket bracket : brackets) {
+			int position = argument.next().intValue() + (bracket.isMethod() ? 1 : 0);
+			depth++;
+			if (bracket.isIndex()) {
+				return true;
+			}
+			if (bracket.open().equals("[") && isLookedUp(tokens, index, depth)) {
+				return true;
+			}
+			String function = bracket.function();
+			if (function != null) {
+				return function.equals("regex") || position > 0 && !MAKING.contains(function) && (function.startsWith("bank") || SEARCHING.contains(function));
+			}
 		}
 		return false;
 	}
 
-	private static boolean isCompared(String code, int index) {
-		String rest = code.substring(Math.min(index, code.length())).strip();
-		return rest.startsWith("==") || rest.startsWith("!=");
+	/** Whether the list that ends with the given closing bracket is only asked whether it has something. */
+	private static boolean isLookedUp(List<String> tokens, int index, int depth) {
+		int open = depth;
+		for (int n = index; n < tokens.size(); n++) {
+			open += "([{".contains(tokens.get(n)) ? 1 : ")]}".contains(tokens.get(n)) ? -1 : 0;
+			if (open == 0) {
+				return n + 2 < tokens.size() && tokens.get(n + 1).equals(".") && tokens.get(n + 2).startsWith("contains");
+			}
+		}
+		return false;
+	}
+
+	/** Whether the expression may take the sign away from a number. */
+	private static boolean isWithoutSign(Source source) {
+		Matcher replaced = REPLACED.matcher(source.code());
+		while (replaced.find()) {
+			if (replaced.group().startsWith("regex") && !source.code().contains("regexReplace(")) {
+				// It is only searched.
+				continue;
+			}
+			int text = (int) source.code().substring(0, replaced.end()).chars().filter(c -> c == '"').count() / 2;
+			try {
+				if (Pattern.compile(source.texts().get(text - 1)).matcher("-1,00 1,00-").results().anyMatch(found -> found.group().contains("-"))) {
+					return true;
+				}
+			} catch (PatternSyntaxException ex) {
+				// The function will say so.
+				return false;
+			}
+		}
+		return false;
 	}
 
 	/** Why the script would fail for the next document, whatever it reads from this one. */

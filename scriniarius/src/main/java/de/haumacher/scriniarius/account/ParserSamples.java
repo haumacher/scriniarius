@@ -139,11 +139,14 @@ final class ParserSamples {
 		return result;
 	}
 
-	/** Whether another one than the parsers that are to be replaced has read the document: it is something else then. */
+	/**
+	 * Whether no other one than the parsers that are to be replaced has read the document: it is something else then, unless nobody has
+	 * confirmed it for that one.
+	 */
 	private static boolean isUnread(TLObject document, Set<Object> own) {
 		TLObject part = BankRecords.part(document);
 		Object type = part == null ? null : part.tValueByName(Parsers.DOCUMENT_TYPE);
-		return type == null || own.contains(type);
+		return type == null || own.contains(type) || Parsers.unreleased(document) != null;
 	}
 
 	/**

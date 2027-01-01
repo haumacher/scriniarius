@@ -33,7 +33,6 @@ import de.haumacher.scriniarius.bank.parser.ParserDrafter.Progress;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter.Sample;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter.Tries;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter.Trial;
-import de.haumacher.scriniarius.bank.parser.result.CheckResult;
 import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
 import de.haumacher.scriniarius.bank.parser.result.FormReader.Form;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
@@ -216,7 +215,7 @@ public class TestParserDrafter extends BasicTestCase {
 		assertEquals("Nobody knows which of the written ones is right.", "ING:Kontoauszug",
 			BankDocuments.read(file, List.of(passing, ingParser("Copy:Other", true))).documentType());
 		assertEquals("What is added later counts, too.", "ING:Kontoauszug", BankDocuments.read(file, List.of(passing),
-			result -> result.withChecks(List.of(new CheckResult("later", false, null))), "test").documentType());
+			TestPrintedTexts.review(List.of(), Set.of(), true), "test").documentType());
 
 		// The shipped one reads it, but its checks fail.
 		BinaryData wrong = ing("1.013,50");
@@ -489,7 +488,7 @@ public class TestParserDrafter extends BasicTestCase {
 			{ "gross", "[$net, 5].sum()", "is calculated (sum)" },
 			{ "quantity", "1", "is a number of the script" },
 			{ "quantity", "\"100\"", "is a number of the script" },
-			{ "quantity", "$doc.bankHas(\"x\") ? $doc.bankTextBeside(\"Bestand\") : (1)", "is a number of the script" } }) {
+			{ "quantity", "$doc.bankHas(\"x\") ? $doc.bankTextBeside(\"Bestand\") : (1)", "may be 1, which is a value of the script" } }) {
 			String script = ArtificialBank.INCOME_SCRIPT.replaceFirst("(?m)^" + wrong[0] + ": .*$", Matcher.quoteReplacement(wrong[0] + ": " + wrong[1]));
 			String found = String.valueOf(constructed(DocumentKind.DISTRIBUTION, script));
 			assertTrue(wrong[1] + ": " + found, found.startsWith("{" + wrong[0] + "=" + wrong[2]));
@@ -585,7 +584,7 @@ public class TestParserDrafter extends BasicTestCase {
 
 	/** A comment is not stored: it may say anything about the document, and no check reads it. */
 	public void testComments() {
-		WrittenParser parser = draft(answer(script("closingBalance:", "# The holder is " + ArtificialBank.HOLDER + "\nclosingBalance:") + "\n   # paid to Laden Beispiel"));
+		WrittenParser parser = draft(answer(script("closingBalance:", "# The holder is " + ArtificialBank.HOLDER + "\nclosingBalance:") + "\n   # paid to Laden Beispiel\n#(Laden Beispiel)"));
 		assertEquals(1, _asked.size());
 		assertFalse(parser.script(), parser.script().contains("#") || parser.script().contains("Laden Beispiel"));
 		String text = "label: \"Statement\\n# 3\"";

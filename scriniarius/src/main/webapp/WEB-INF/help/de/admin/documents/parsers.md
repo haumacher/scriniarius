@@ -1,5 +1,5 @@
 ---
-description: Die Seite Parser - welche Dokumente von Banken gelesen werden können, einen vom Sprachmodell geschriebenen Parser prüfen und freigeben, neu schreiben lassen, abschalten, neue Arten von Dokumenten.
+description: Die Seite Parser - welche Dokumente von Banken gelesen werden können, einen vom Sprachmodell geschriebenen Parser prüfen und freigeben, neu schreiben lassen, abschalten, ein Dokument bestätigen, das anders aussieht.
 order: 20
 ---
 
@@ -15,7 +15,7 @@ mit einer neuen Version. Liest einer von ihnen ein Dokument falsch, lassen Sie [
 ## Einen Parser freigeben
 
 Die Anwendung hat den Parser schon geprüft: Alles, was zum Buchen nötig ist, ist da, die Beträge gehen auf, und nichts aus dem Dokument steht im
-Parser. Ob die richtigen Wörter an der richtigen Stelle stehen, sehen nur Sie.
+Parser. Ob die richtigen Wörter an der richtigen Stelle stehen, sehen nur Sie: Dokumente, die so aussehen wie dieses, werden ohne Rückfrage gebucht.
 
 1. Wählen Sie den Parser aus. Unter seinem Zustand steht, was er in dem Dokument liest, für das er geschrieben wurde, so wie es gebucht wird.
 2. Öffnen Sie das Dokument bei *Geschrieben für* und vergleichen Sie:
@@ -40,9 +40,8 @@ Dokument, für das der Parser geschrieben wurde, wird er nicht zur Freigabe ange
 Wertpapier nur nennt, wenn es außerhalb des Fließtexts steht. Lassen Sie den Parser dann neu schreiben, und sagen Sie dazu, was es mit dem anderen Wertpapier
 auf sich hat.
 
-Jedes Dokument muss selbst sagen, was es ist. Passt ein Parser für Käufe zu einem Verkauf oder zu einer Stornierung, wird nichts daraus gebucht. Das gilt
-auch, wenn ein Betrag mit einem Minus gedruckt ist, das dort nicht hingehört, wenn die Abrechnungen eines Dokuments zu mehreren Depots oder Konten
-gehören und wenn die Umsätze eines Kontos in einer anderen Währung als EUR sind.
+Nichts gebucht wird auch, wenn ein Betrag mit einem Minus gedruckt ist, das dort nicht hingehört, wenn die Abrechnungen eines Dokuments zu mehreren
+Depots oder Konten gehören und wenn die Umsätze eines Kontos in einer anderen Währung als EUR sind.
 
 Von da an gilt der Parser in allen [Bereichen](doc:areas). Die Dokumente, denen ein Parser fehlt, werden von selbst erneut gelesen und gebucht,
 wenn er passt.
@@ -69,11 +68,22 @@ Gehen bei einem Dokument die Prüfungen des einen Parsers nicht auf, die des and
 Auch eine neue Version von Scriniarius kann einen Parser für dieselben Dokumente mitbringen. Der freigegebene bleibt in Verwendung. Wählen Sie ihn
 aus, sehen Sie einen Hinweis auf den der Anwendung. Um diesen zu verwenden, schalten Sie den freigegebenen ab.
 
-## Art freigeben
+## Ein Dokument bestätigen
 
-Sie geben einen Parser für die Art von Dokument frei, die Sie gesehen haben, etwa Auszüge eines Kontos. Liest er später eine andere, etwa eine
-Abrechnung, oder kommt in einem Export ohne Salden zum ersten Mal Geld herein, wird nichts gebucht. Das Dokument steht unter
-[Offene Punkte](doc:open-items#auszug-nicht-gebucht), und nur Administratoren finden dort *Art freigeben*.
+Mit der Freigabe eines Parsers ist das Dokument bestätigt, für das er geschrieben wurde. Von da an wird ein Dokument nur dann von selbst gebucht, wenn
+es so aussieht wie ein bestätigtes: Neben seinen Werten druckt es nichts, was nicht in einem davon stand. Ein Verkauf, den ein Parser für Käufe liest, eine
+Stornierung oder ein Konto in einer anderen Währung hat irgendwo einen anderen Text, also wird nichts daraus gebucht. Das Dokument steht mit den neuen Texten unter
+[Offene Punkte](doc:open-items#dokument-nicht-gebucht), ebenso eines einer Art, die Sie noch nicht gesehen haben, etwa wenn in einem Export ohne Salden zum ersten Mal Geld hereinkommt.
+
+1. Vergleichen Sie die Art, die Beträge und ihre Vorzeichen mit dem Dokument, und sehen Sie sich die neuen Texte an. Ist es noch das, wofür der Parser es hält?
+2. Wenn ja, drücken Sie *Bestätigen*. Diesen Knopf sehen nur Administratoren. Das Dokument wird gebucht, ebenso andere, die auf dasselbe gewartet haben. Seine Texte sind von da an in allen
+   Bereichen bekannt, aber niemand in einem anderen Bereich bekommt sie zu sehen.
+3. Ist es etwas anderes, drücken Sie *Parser schreiben lassen*. Das Dokument bekommt einen eigenen Parser.
+
+Rechnen Sie am Anfang mit einigen Rückfragen, etwa beim ersten Dokument mit einer weiteren Steuer, und mit einer, wenn eine Bank ihr Formular ändert. Namen, Nummern, Tage und die Zeilen
+einer Tabelle sind keine Texte der Bank. Bei Auszügen eines Kontos, deren Salden und Umsätze aufgehen, wird nie gefragt.
+
+Die Texte liegen beim bestätigten Dokument. Löschen Sie es, fragt der Parser erneut. Was ein Parser vor dieser Version gebucht hat, gilt als bestätigt.
 
 ## Wenn kein Parser zustande kommt
 

@@ -106,6 +106,11 @@ final class BankRecords {
 		return BankForms.type(part) == BankForm.Type.ACCOUNT;
 	}
 
+	/** Whether something is booked or recorded from the document: it is about an account or securities. */
+	static boolean isToBook(TLObject part) {
+		return isOfAccount(part) || BankForms.type(part).isOfSecurities();
+	}
+
 	/** The account a statement is booked on, <code>null</code> for any other document. */
 	static TLObject account(TLObject part) {
 		return isOfAccount(part) ? (TLObject) part.tValueByName(Payments.ACCOUNT) : null;

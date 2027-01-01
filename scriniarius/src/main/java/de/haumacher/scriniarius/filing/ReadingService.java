@@ -253,6 +253,9 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		/** Read the document. */
 		READ,
 
+		/** Read the texts of a document that a parser of a former version has booked, see {@link Parsers#withoutTexts()}. */
+		TEXTS,
+
 		/** Read what a document of a bank says that a former version has booked without storing it. */
 		FORM,
 
@@ -325,6 +328,9 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 
 	/** The documents of banks of a former version that have no form yet, <code>null</code> before the first look. */
 	private Deque<TLObject> _withoutForm;
+
+	/** The documents whose texts are still to be read for their parsers, <code>null</code> before the first look. */
+	private Deque<TLObject> _withoutTexts;
 
 	/** The documents whose numbers are still to be read, <code>null</code> before the first look. */
 	private Deque<TLObject> _withoutNumbers;
@@ -406,6 +412,9 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 			case READ:
 				read(step.document());
 				return 0;
+			case TEXTS:
+				readTexts(step.document());
+				return 0;
 			case FORM:
 				readForm(step.document());
 				return 0;
@@ -421,6 +430,15 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		List<TLObject> cutOff = DocumentQueries.inState(READING);
 		if (!cutOff.isEmpty()) {
 			inTransaction(I18NConstants.TX_READING, () -> cutOff.forEach(document -> setState(document, PENDING)));
+		}
+
+		// Before any other document: without them, a parser would ask about what it has always booked.
+		if (_withoutTexts == null) {
+			_withoutTexts = new ArrayDeque<>(Parsers.withoutTexts());
+		}
+		TLObject booked = _withoutTexts.poll();
+		if (booked != null) {
+			return new Step(Kind.TEXTS, booked, 0);
 		}
 
 		boolean halted = Boolean.TRUE.equals(Archive.root().tValueByName(HALTED));
@@ -714,6 +732,25 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 			}
 			return null;
 		});
+	}
+
+	/** Stores the texts of a document for the parser that has booked it. */
+	private void readTexts(TLObject document) {
+		try {
+			Map<TLObject, String> read = asRoot(() -> document.tValid() ? Parsers.readTexts(document) : Map.of());
+			if (stopped()) {
+				return;
+			}
+			changing(administrator(), () -> {
+				inTransaction(I18NConstants.TX_TEXTS, () -> Parsers.storeTexts(read));
+				return null;
+			});
+		} catch (RuntimeException ex) {
+			if (!stopped()) {
+				// Tried again after the next start. Until then, the parser may ask about a document like this one.
+				Logger.warn("The texts of document " + document.tIdLocal() + " could not be stored.", ex, ReadingService.class);
+			}
+		}
 	}
 
 	/** Gives a document of a bank its form. That needs no language model. */

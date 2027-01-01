@@ -1,5 +1,5 @@
 ---
-description: The page Parsers - which documents of banks can be read, checking and releasing a parser the language model has written, writing it again, switching it off, new kinds of documents.
+description: The page Parsers - which documents of banks can be read, checking and releasing a parser the language model has written, writing it again, switching it off, confirming a document that looks different.
 order: 20
 ---
 
@@ -15,7 +15,7 @@ If one of them reads a document wrongly, [have one of your own written](#replaci
 ## Releasing a parser
 
 The application has checked the parser already: everything needed for booking is there, the amounts add up, and nothing of the document is in the
-parser. Whether the right words are in the right place is for you to see.
+parser. Whether the right words are in the right place is for you to see: documents that look like this one are booked without a question.
 
 1. Select the parser. Below its state you see what it reads in the document it was written for, as it will be booked.
 2. Open the document at *Written for* and compare:
@@ -37,9 +37,8 @@ If a document prints a further security, a further settlement or a further line 
 offered for release if it is the document it was written for. This may also affect a document that only names a second security, if it stands apart
 from the running text. Have the parser written again then, and say what the other security is for.
 
-Each document has to say itself what it is. If a parser for purchases fits a sale, or a document that is cancelled, nothing is booked from it. The same holds
-if an amount is printed with a minus that does not belong there, if the settlements of a document are of several portfolios or accounts, and if the
-lines of an account are in another currency than EUR.
+Nothing is booked either if an amount is printed with a minus that does not belong there, if the settlements of a document are of several portfolios
+or accounts, and if the lines of an account are in another currency than EUR.
 
 From then on, the parser counts for all [areas](doc:areas). The documents that lack a parser are read again by themselves, and booked if it fits.
 
@@ -65,11 +64,23 @@ If the checks of the one parser fail for a document and those of the other pass,
 An update of Scriniarius may bring a parser for the same documents, too. The released one stays in use. Select it, and you see a note about the one
 of the application. To use that one, switch the released one off.
 
-## Release kind
+## Confirming a document
 
-You release a parser for the kind of document you have seen, such as the statements of an account. If it reads another kind later, such as
-a settlement, or an export without balances with the first incoming payment, nothing is booked. The document is in the
-[open items](doc:open-items#statement-not-booked), where only administrators find *Release kind*.
+When you release a parser, the document it was written for counts as confirmed. From then on, a document is booked by itself only if it looks like a
+confirmed one: besides its values, it prints nothing that was not in one of those. A sale a parser for purchases reads, a cancellation or an account in another currency has
+another text somewhere, so nothing of it is booked. The document is in the [open items](doc:open-items#document-not-booked) with the texts that are new,
+and so is one of a kind you have not seen yet, for example the first incoming payment in an export without balances.
+
+1. Compare the kind, the amounts and their signs with the document, and look at the new texts. Is it still what the parser takes it for?
+2. If so, press *Confirm*. Only administrators see this button. The document is booked, and so are others that waited for the same. Its texts are known from then on, in all
+   areas, but nobody in another area gets to see them.
+3. If it is something else, press *Have a parser written*. The document gets a parser of its own.
+
+Expect some questions in the beginning, for example for the first document with a further tax, and one when a bank changes its form. Names, numbers, days and the lines
+of a table are no texts of the bank. Statements of an account whose balances and lines add up are never asked about.
+
+The texts are kept with the confirmed document. If you delete it, the parser asks again. What a parser has booked before this version counts as
+confirmed.
 
 ## If no parser comes
 

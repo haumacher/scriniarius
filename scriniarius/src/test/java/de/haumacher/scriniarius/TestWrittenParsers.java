@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import junit.framework.Test;
 
@@ -128,7 +129,7 @@ public class TestWrittenParsers extends BasicTestCase {
 		List<String> result = new ArrayList<>();
 		for (int n = 1; n < documents.length; n++) {
 			String text = documents[n];
-			result.add(n + ": " + KINDS.entrySet().stream().filter(kind -> text.contains(kind.getKey())).map(Map.Entry::getValue).findFirst().orElse("AccountStatement"));
+			result.add(n + ": " + (text.contains("Verkauf") ? "Sale" : KINDS.entrySet().stream().filter(kind -> text.contains(kind.getKey())).map(Map.Entry::getValue).findFirst().orElse("AccountStatement")));
 		}
 		return String.join("\n", result);
 	}
@@ -322,7 +323,10 @@ public class TestWrittenParsers extends BasicTestCase {
 		TLObject income = written(march, incomeAnswer(ArtificialBank.INCOME_SCRIPT));
 		assertNotNull(text(root(), march) + rounds(root(), march), income);
 		set(root(), income, "active");
-		await("Both are booked.", () -> "booked".equals(state(march)) && "booked".equals(state(june)));
+		await("The one that was released is booked, and the other one has a tax that was not.", () -> "booked".equals(state(march)) && state(june).startsWith("failed"));
+		assertEquals(unknown("'Kirchensteuer'"), state(june));
+		change(root(), "d -> scriniariusReleaseKind($d)", june);
+		await("It is known now.", () -> "booked".equals(state(june)));
 		awaitRead();
 		HistoryUtils.updateSessionRevision();
 		String security = """
@@ -1044,6 +1048,135 @@ public class TestWrittenParsers extends BasicTestCase {
 		assertEquals(1, ((Number) eval(_anna, "a -> scriniariusOpenItemCount($a)", _area)).intValue());
 		change(_anna, "d -> scriniariusNoParser($d)", document);
 		assertNull(progress(_anna, document));
+	}
+
+	private static String unknown(String texts) {
+		return "failed: These texts are in no confirmed document of the parser: " + texts + ". An administrator checks what was read and confirms the document.";
+	}
+
+	/** Adds a further document and waits until it is read. */
+	private TLObject later(Person person, TLObject area, BinaryData file) throws Exception {
+		TLObject document = (TLObject) change(person, "area -> file -> scriniariusAddFile($area, null, $file.label(), $file, true)", area, file);
+		awaitRead();
+		HistoryUtils.updateSessionRevision();
+		return document;
+	}
+
+	private static BinaryData purchase(String month, String quantity, String gross, String... more) {
+		return ArtificialBank.purchase(month, quantity, "10,00", Stream.concat(Stream.of("Kurswert|" + gross + " EUR"), Stream.concat(Stream.of(more), Stream.of("Zu Ihren Lasten|" + gross + " EUR"))).toArray(String[]::new));
+	}
+
+	/** The parser for purchases, released with the one of January. */
+	private TLObject purchases() throws Exception {
+		giro(ArtificialBank.IBAN);
+		portfolio();
+		TLObject first = read(_anna, _area, purchase("01", "30", "300,00", "Auftragsart|Kauf"));
+		TLObject parser = written(first, ArtificialBank.answer("Nordlicht:Kauf", ArtificialBank.PURCHASE_SIGNATURE, ArtificialBank.PURCHASE_SCRIPT));
+		assertNotNull(text(root(), first) + rounds(root(), first), parser);
+		set(root(), parser, "active");
+		await("It is booked.", () -> "booked".equals(state(first)));
+		return parser;
+	}
+
+	/** A document is booked by itself only if an administrator has confirmed one that looks like it. After that, all like it are. */
+	public void testNewTexts() throws Exception {
+		TLObject parser = purchases();
+		assertEquals("booked", state(later(_anna, _area, purchase("02", "10", "100,00", "Auftragsart|Kauf"))));
+		assertEquals("Only what a person has confirmed is kept.", 1, count("ParserConfirmation"));
+
+		TLObject sale = later(_anna, _area, purchase("03", "20", "200,00", "Auftragsart|Veräußerung"));
+		TLObject another = later(_anna, _area, purchase("04", "5", "50,00", "Auftragsart|Veräußerung"));
+		TLObject third = later(_anna, _area, purchase("05", "5", "50,00", "Auftragsart|Rückabwicklung"));
+		assertEquals(unknown("'Veräußerung'"), state(sale));
+		assertEquals(unknown("'Rückabwicklung'"), state(third));
+		assertEquals("Nothing is booked from them.", 2, count("Payment"));
+		assertEquals("The open items have all of them, with the new text.", "[1, 2]", stripped(eval(_anna, """
+			area -> {
+			  reasons = scriniariusOpenItems($area).filter(i -> $i["kind"] == "failedDocument").map(i -> $i["details"]);
+			  [$reasons.filter(r -> $r.stringContains("Rückabwicklung")).size(), $reasons.filter(r -> $r.stringContains("Veräußerung")).size()];
+			}""", _area)));
+		assertEquals("What was read is there.", "[20]", stripped(eval(_anna, "d -> $d.get(`scriniarius:Document#bankDocument`).get(`scriniarius:SecuritiesDocument#settlements`).map(s -> $s.get(`scriniarius:Settlement#quantity`)).toList()", sale)));
+		assertNothingOfTheDocument(parser);
+
+		assertEquals(Boolean.FALSE, eval(_anna, "d -> scriniariusCanReleaseKind($d)", sale));
+		assertEquals(Boolean.TRUE, eval(root(), "d -> scriniariusCanReleaseKind($d)", sale));
+		assertTrue(failure(() -> change(_anna, "d -> scriniariusReleaseKind($d)", sale)).contains("ERROR_PARSER_ADMINISTRATORS"));
+		change(root(), "d -> scriniariusReleaseKind($d)", sale);
+		await("The one that waits for the same is read again, too.", () -> "booked".equals(state(sale)) && "booked".equals(state(another)));
+		awaitRead();
+		HistoryUtils.updateSessionRevision();
+		assertEquals("This one waits for something else.", unknown("'Rückabwicklung'"), state(third));
+		assertEquals(Boolean.FALSE, eval(root(), "d -> scriniariusCanReleaseKind($d)", sale));
+		assertEquals("booked", state(later(_anna, _area, purchase("06", "7", "70,00", "Auftragsart|Veräußerung"))));
+		assertEquals(2, count("ParserConfirmation"));
+
+		// The texts go with the document, and come back with it.
+		change(_anna, "d -> $d.delete()", sale);
+		assertEquals(1, count("ParserConfirmation"));
+		assertEquals(unknown("'Veräußerung'"), state(later(_anna, _area, purchase("07", "7", "70,00", "Auftragsart|Veräußerung"))));
+		change(_anna, "a -> scriniariusRestore(scriniariusDeletedDocuments($a, 10).firstElement())", _area);
+		awaitRead();
+		HistoryUtils.updateSessionRevision();
+		assertEquals(2, count("ParserConfirmation"));
+		assertEquals("booked", state(later(_anna, _area, purchase("08", "7", "70,00", "Auftragsart|Veräußerung"))));
+	}
+
+	/** A document of one area is known in the other, but nothing of it is shown there. */
+	public void testNewTextsOfAnotherArea() throws Exception {
+		purchases();
+		change(_ben, """
+			area -> number -> scriniariusSetPortfolio(new(`scriniarius:Dossier`)..set(`scriniarius:Dossier#area`, $area)..set(`scriniarius:Dossier#name`, "Portfolio of Ben"), $number)""", _other, ArtificialBank.PORTFOLIO);
+		assertEquals("booked", state(later(_ben, _other, purchase("02", "10", "100,00", "Auftragsart|Kauf"))));
+		TLObject foreign = later(_ben, _other, purchase("03", "10", "100,00", "Auftragsart|Tausch"));
+		assertEquals("Only what it prints itself.", unknown("'Tausch'"), state(foreign));
+		assertEquals(0.0, eval(_ben, "all(`scriniarius:ParserConfirmation`).size()"));
+		change(root(), "d -> scriniariusReleaseKind($d)", foreign);
+		await("It is booked.", () -> "booked".equals(state(foreign)));
+		assertEquals(1.0, eval(_ben, "all(`scriniarius:ParserConfirmation`).size()"));
+		assertEquals(1.0, eval(_anna, "all(`scriniarius:ParserConfirmation`).size()"));
+		TLObject own = later(_anna, _area, purchase("04", "10", "100,00", "Auftragsart|Umtausch"));
+		assertEquals(unknown("'Umtausch'"), state(own));
+	}
+
+	/** What the parser takes for something else gets a parser of its own, with the same signature. */
+	public void testParserForNewTexts() throws Exception {
+		TLObject purchases = purchases();
+		TLObject sale = later(_anna, _area, purchase("03", "20", "200,00", "Auftragsart|Verkauf"));
+		TLObject another = later(_anna, _area, purchase("04", "5", "50,00", "Auftragsart|Verkauf"));
+		assertEquals(unknown("'Verkauf'"), state(sale));
+		assertNull("Nobody has confirmed that it is a purchase.", refusal(_anna, sale));
+		change(root(), "d -> $d.set(`scriniarius:Document#fileText`, \"Text\")", sale);
+
+		_asked.clear();
+		TLObject parser = written(sale, ArtificialBank.answer("Nordlicht:Verkauf", ArtificialBank.PURCHASE_SIGNATURE, ArtificialBank.PURCHASE_SCRIPT));
+		assertNotNull(text(root(), sale) + rounds(root(), sale), parser);
+		set(root(), parser, "active");
+		await("Both are booked with the new one.", () -> "booked".equals(state(sale)) && "booked".equals(state(another)));
+		assertEquals("Nordlicht:Verkauf", reader(sale));
+		assertEquals("Nordlicht:Verkauf", reader(another));
+		assertEquals("Nordlicht:Kauf", reader(later(_anna, _area, purchase("05", "5", "50,00", "Auftragsart|Kauf"))));
+		assertNotNull(purchases);
+	}
+
+	/** What a parser of a former version has booked counts as confirmed. */
+	public void testBookedBefore() throws Exception {
+		TLObject parser = purchases();
+		TLObject second = later(_anna, _area, purchase("02", "10", "100,00", "Auftragsart|Kauf", "Hinweis|Keine Gebühr"));
+		change(root(), "d -> scriniariusReleaseKind($d)", second);
+		await("It is booked.", () -> "booked".equals(state(second)));
+		TLObject waiting = later(_anna, _area, purchase("03", "10", "100,00", "Auftragsart|Tausch"));
+		stopReading();
+		change(root(), "all(`scriniarius:ParserConfirmation`).delete()");
+		for (int time = 0; time < 2; time++) {
+			startupActions("Confirmed_documents");
+			assertEquals("The one that waits is not booked.", 2, count("ParserConfirmation"));
+		}
+		startReading();
+		assertEquals("booked", state(later(_anna, _area, purchase("04", "10", "100,00", "Auftragsart|Kauf", "Hinweis|Keine Gebühr"))));
+		assertEquals(unknown("'Weiterer Hinweis'"), state(later(_anna, _area, purchase("05", "10", "100,00", "Auftragsart|Kauf", "Weiterer Hinweis|Keine Gebühr"))).replace(", 'Weiterer Hinweis: Keine Gebühr'", ""));
+		assertEquals(unknown("'Tausch'"), state(waiting));
+		assertEquals(0.0, eval(root(), "all(`scriniarius:ParserConfirmation`).filter(c -> $c.get(`scriniarius:ParserConfirmation#texts`) == null).size()"));
+		assertNotNull(parser);
 	}
 
 	/** Money coming in was not shown when the parser was released, and nothing proves the sign. */

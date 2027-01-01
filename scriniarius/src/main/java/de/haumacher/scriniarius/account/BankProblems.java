@@ -21,6 +21,7 @@ import com.top_logic.basic.util.ResKey;
 import com.top_logic.basic.util.ResourcesModule;
 import com.top_logic.util.Resources;
 
+import de.haumacher.scriniarius.bank.parser.BankDocuments;
 import de.haumacher.scriniarius.bank.parser.CamtReader;
 import de.haumacher.scriniarius.bank.parser.DocumentChecks;
 import de.haumacher.scriniarius.bank.parser.FormReading;
@@ -53,6 +54,7 @@ final class BankProblems {
 		Map.entry(DocumentChecks.BALANCES, I18NConstants.CHECK_BALANCES),
 		Map.entry(DocumentChecks.SNAPSHOTS, I18NConstants.CHECK_POSITIONS),
 		Map.entry(Parsers.KIND_CHECK, I18NConstants.CHECK_KIND),
+		Map.entry(BankDocuments.UNKNOWN_TEXTS, I18NConstants.CHECK_NEW_TEXTS),
 		Map.entry("amounts in EUR", I18NConstants.CHECK_CURRENCY),
 		Map.entry("foreign currency lines converted", I18NConstants.CHECK_CONVERSION),
 		Map.entry(FormReader.CONVERSION, I18NConstants.CHECK_RATE),
@@ -60,8 +62,6 @@ final class BankProblems {
 		Map.entry(DocumentChecks.NUMBERS, I18NConstants.CHECK_NUMBERS),
 		Map.entry(DocumentChecks.COMPLETE, I18NConstants.CHECK_COMPLETE),
 		Map.entry(DocumentChecks.ONE_ACCOUNT, I18NConstants.CHECK_SEVERAL_ACCOUNTS),
-		Map.entry(DocumentChecks.KIND, I18NConstants.CHECK_TRANSACTION),
-		Map.entry(FormReader.UNREAD + FormReader.TRANSACTION, I18NConstants.CHECK_TRANSACTION),
 		Map.entry(CamtReader.READABLE, I18NConstants.CHECK_FILE),
 		Map.entry(CamtReader.ONE_ACCOUNT, I18NConstants.CHECK_ONE_ACCOUNT),
 		Map.entry(CamtReader.LINES, I18NConstants.CHECK_LINES),
@@ -124,7 +124,6 @@ final class BankProblems {
 		Map.entry("label", I18NConstants.FIELD_LABEL),
 		Map.entry("reference", I18NConstants.FIELD_REFERENCE),
 		Map.entry("executionTime", I18NConstants.FIELD_EXECUTION_TIME),
-		Map.entry(FormReader.TRANSACTION, I18NConstants.FIELD_TRANSACTION),
 		Map.entry(FormReader.MOVEMENT, I18NConstants.FIELD_MOVEMENT),
 		Map.entry("split", I18NConstants.FIELD_SPLIT),
 		Map.entry(FormReader.REINVESTED, I18NConstants.FIELD_REINVESTED),
@@ -184,8 +183,11 @@ final class BankProblems {
 
 	private static final ResKey NOT_READ_DETAILS = I18NConstants.CHECK_NOT_READ__FIELDS_DETAILS.fill(null, null).plain();
 
-	/** What gives the numbers, with what says the same without them. */
+	private static final ResKey NEW_TEXTS = I18NConstants.CHECK_NEW_TEXTS__TEXTS.fill(null).plain();
+
+	/** What gives the numbers or texts of the document, with what says the same without them. */
 	private static final Map<ResKey, ResKey> DETAILED = Map.of(
+		NEW_TEXTS, I18NConstants.CHECK_NEW_TEXTS,
 		I18NConstants.CHECK_SUM__OPENING_LINES_SUM_CLOSING.fill(null, null, null, null).plain(), I18NConstants.CHECK_BALANCES,
 		I18NConstants.CHECK_NET__GROSS_CHARGES_EXPECTED_NET.fill(null, null, null, null).plain(), I18NConstants.CHECK_SETTLEMENT,
 		I18NConstants.CHECK_GROSS__QUANTITY_PRICE_PRODUCT_GROSS.fill(null, null, null, null).plain(), I18NConstants.CHECK_SETTLEMENT);
@@ -267,7 +269,8 @@ final class BankProblems {
 	}
 
 	private static ResKey of(ParseResult document, CheckResult check) {
-		return check.name().equals(SUM) ? sum(document) : text(check);
+		return check.name().equals(SUM) ? sum(document)
+			: check.name().equals(BankDocuments.UNKNOWN_TEXTS) ? I18NConstants.CHECK_NEW_TEXTS__TEXTS.fill(check.message()) : text(check);
 	}
 
 	/**
@@ -377,6 +380,11 @@ final class BankProblems {
 	/** Whether the reason is one of the stored ones. */
 	static boolean names(String stored, ResKey reason) {
 		return stored != null && Stream.of(stored.split("\n")).anyMatch(ResKey.encode(reason)::equals);
+	}
+
+	/** Whether the stored reasons only say that nobody has confirmed yet that the document is what its parser takes it for. */
+	static boolean isUnconfirmed(String stored) {
+		return stored != null && restored(stored).stream().map(ResKey::plain).allMatch(reason -> reason.equals(I18NConstants.CHECK_KIND) || reason.equals(NEW_TEXTS));
 	}
 
 	/** The stored reasons in the language of the reader. */

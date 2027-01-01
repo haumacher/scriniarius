@@ -1244,6 +1244,17 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</reference>
+					<!-- The parsers somebody has confirmed this document for, with its texts: Parsers.confirm. They go with the document. -->
+					<reference name="parserConfirmations"
+						composite="true"
+						multiple="true"
+						type="ParserConfirmation"
+					>
+						<annotations>
+							<fulltext-relevant value="false"/>
+							<visibility value="hidden"/>
+						</annotations>
+					</reference>
 					<reference name="dossiers"
 						inverse-reference="documents"
 						kind="forwards"
@@ -3648,6 +3659,30 @@
 									<expr>trial -> scriniariusParserReason($trial)</expr>
 								</query>
 							</storage-algorithm>
+						</annotations>
+					</property>
+				</attributes>
+			</class>
+
+			<!--
+				That somebody has confirmed that a document is what its parser takes it for. Another document whose texts are all in confirmed ones
+				of this parser is booked without a question, see PrintedTexts.
+			-->
+			<class name="ParserConfirmation">
+				<annotations>
+					<fulltext-relevant value="false"/>
+				</annotations>
+				<attributes>
+					<reference name="parser"
+						deletion-policy="delete-referer"
+						type="Parser"
+					/>
+					<!-- One in each line. Empty until the texts of a document are read that a parser of a former version has booked. -->
+					<property name="texts"
+						type="tl.core:Text"
+					>
+						<annotations>
+							<visibility value="hidden"/>
 						</annotations>
 					</property>
 				</attributes>

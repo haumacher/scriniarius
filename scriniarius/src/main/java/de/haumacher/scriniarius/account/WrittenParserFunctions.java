@@ -285,27 +285,27 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 	}
 
 	/**
-	 * Whether a document is not booked for the only reason that an administrator has not released documents of its kind for
-	 * the parser that has read it.
+	 * Whether a document is not booked for the only reason that an administrator has not confirmed it for the parser that has read it: no
+	 * document of its kind was released, or it has texts that are in no confirmed one.
 	 *
 	 * @param document
 	 *        The document.
-	 * @return <code>true</code> only for a user who can release them with <code>scriniariusReleaseKind</code>.
+	 * @return <code>true</code> only for a user who can confirm it with <code>scriniariusReleaseKind</code>.
 	 */
-	@Label("Whether a kind of document can be released")
+	@Label("Whether a document can be confirmed for its parser")
 	@SideEffectFree
 	public static boolean canReleaseKind(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
 		return !BankFunctions.isHidden(document, usesSecurity) && Parsers.isKeeper() && Parsers.unreleased(document) != null;
 	}
 
 	/**
-	 * Releases documents of the kind of the given one for the parser that has read it. They are read again and booked. Only
-	 * administrators can do that.
+	 * Confirms that a document is what the parser that has read it takes it for. This releases its kind, and its texts count as known. The
+	 * document is read again and booked, and so are others that waited for the same. Only administrators can do that.
 	 *
 	 * @param document
-	 *        A document that is not booked since its kind is not released.
+	 *        A document that is not booked since its kind is not released or it has new texts.
 	 */
-	@Label("Release a kind of document")
+	@Label("Confirm a document for its parser")
 	public static void releaseKind(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
 		if (!Parsers.isKeeper()) {
 			throw new TopLogicException(I18NConstants.ERROR_PARSER_ADMINISTRATORS);
@@ -313,10 +313,11 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 		BankFunctions.checkMayChange(document, usesSecurity);
 		TLObject parser = Parsers.unreleased(document);
 		ParseResult result = parser == null ? null : BankImport.read(document);
-		if (result == null) {
+		if (result == null || !Parsers.confirm(parser, document)) {
 			throw new TopLogicException(I18NConstants.ERROR_KIND_RELEASED);
 		}
 		Parsers.releaseKinds(parser, result);
+		Parsers.queueFailed(parser);
 	}
 
 	/**

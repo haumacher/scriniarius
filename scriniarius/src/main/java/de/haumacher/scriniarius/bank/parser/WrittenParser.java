@@ -57,8 +57,7 @@ public record WrittenParser(String documentType, DocumentKind kind, String signa
 	 */
 	static ParseResult checked(DocumentText document, DocumentKind form, ParseResult result) {
 		boolean isChecked = form != null || result.kind() != DocumentKind.HOLDING_CHANGE;
-		ParseResult checked = form == null ? result.withChecks(DocumentChecks.otherKind(document, result)) : result;
-		return currency(document, isChecked ? checked.withChecks(DocumentChecks.leftBehind(document, checked)) : checked);
+		return currency(document, isChecked ? result.withChecks(DocumentChecks.leftBehind(document, result)) : result);
 	}
 
 	private static ParseResult currency(DocumentText document, ParseResult result) {

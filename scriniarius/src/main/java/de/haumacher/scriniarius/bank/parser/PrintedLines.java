@@ -11,9 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.BiConsumer;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -651,25 +649,8 @@ final class PrintedLines {
 		return result;
 	}
 
-	/**
-	 * Gives all texts.
-	 *
-	 * @param texts
-	 *        Gets each text with the sentence it is in, <code>null</code> for one that is printed apart.
-	 */
-	void texts(Predicate<Line> isIncluded, BiConsumer<Cell, String> texts) {
-		for (int n = 0; n < _lines.size(); n++) {
-			Line line = _lines.get(n);
-			if (isIncluded.test(line)) {
-				boolean goesOn = goesOn(n);
-				for (Cell cell : line.cells()) {
-					texts.accept(cell, !goesOn && !isSentence(cell.text()) ? null : (goesOn ? _lines.get(n - 1).text() + " " : "") + paragraph(n).replaceAll("\\s+", " "));
-				}
-			}
-		}
-	}
-
-	private static boolean isSentence(String text) {
+	/** Whether the text is running text. */
+	static boolean isSentence(String text) {
 		return LOWER_WORD.matcher(text).results().count() >= SENTENCE;
 	}
 
@@ -850,13 +831,8 @@ final class PrintedLines {
 
 	/** The amounts of money that are printed apart. */
 	List<Printed> money() {
-		List<Printed> result = new ArrayList<>();
-		texts(line -> true, (cell, sentence) -> {
-			if (sentence == null && ValueParsers.isNumeric(cell.text())) {
-				ValueParsers.printed(cell.text()).stream().filter(number -> number.isMoney() && number.value().signum() != 0).forEach(result::add);
-			}
-		});
-		return result;
+		return IntStream.range(0, _lines.size()).filter(line -> !goesOn(line)).boxed().flatMap(line -> _lines.get(line.intValue()).cells().stream()).map(Cell::text)
+			.filter(ValueParsers::isNumeric).flatMap(text -> ValueParsers.printed(text).stream()).filter(number -> number.isMoney() && number.value().signum() != 0).toList();
 	}
 
 	/** The values of the labels, one for each place where they are printed, if they can be read. */

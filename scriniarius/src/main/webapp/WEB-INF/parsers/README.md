@@ -101,21 +101,23 @@ lines.amount: $row["Betrag"]
   amount (`originalAmount`), `gross` is net + charges, and the check `original amount / exchange rate = gross amount` compares it within the
   rounding of what is printed. If less than half of the mandatory entries were read, the parser does not fit the document.
 - Nothing is calculated, since a check would compare a value with itself then: `ScriptReview` refuses operators and functions such as `round` and
-  `sum`, a number that is written in the script, also by way of another name, a `total` taken from the positions, and one expression for `gross` and
+  `sum`, a text or number of the script as the value of any entry but `bank`, `label`, `accountName`, `priceCurrency` and `split`, by way of a function or another name, too, a pattern that cuts off a sign, a `total` taken from the positions, and one expression for `gross` and
   `net` without an entry `charges`. The document has to confirm the amounts, too: if `gross` and `net` were read at the same place, they say nothing
-  about a charge, unless quantity * price gives the amount and no other amount is printed.
-- **Each document says itself what it is** (`StatedKind`). The kind is stored with the parser, so it alone would make a purchase of a sale that looks
-  the same. The general words of German and English for buying, selling, income, tax and cancelling, in a title or a text that stands apart, and not in a
-  sentence or the name of a security, are compared with the kind for each settlement. One that says something else is no document of the parser. If it says nothing or both, the
-  entry `transaction` has to name the text that decides, and the script cannot give this text itself. A cancellation is never booked.
+  about a charge, unless quantity * price gives the amount and no other printed amount is this one with further ones added or taken away.
+- **A document is booked by itself only if it looks like a confirmed one** (`PrintedTexts`). The kind is stored with the parser, so it alone would make a purchase of a sale that looks
+  the same, and no list of words knows what each bank calls it. So every text besides the values read has to be in a document a person has confirmed for this parser: the one shown at the
+  release and those confirmed since (`Parsers.confirm`). Otherwise the form is stored, nothing is booked (`BankDocuments.UNKNOWN_TEXTS`), and the page names the new texts.
+  Numbers and days are masked; names of securities and persons, the address and the rows of a table do not count, its headers do; running text is compared by sentences.
+  Two texts side by side are one more. A column nothing was read from counts by its text, if all rows have the same. Statements whose balances prove the lines are not asked about.
+  The texts are stored at the confirmed document (`scriniarius:ParserConfirmation`) and nowhere else. If several parsers fit a document, the one is taken that knows the most of its texts.
 - **A printed sign is compared, never dropped.** A minus at an income, a sale or the units of a purchase fails the entry. What a purchase costs may be
-  printed with a minus or without. `movement` is a text of the document, a word such as *Zugang* or a number with its sign.
-- **No line is lost.** A line with a day and an amount that became no row fails the check that the document is read completely; of a text file, so does any
+  printed with a minus or without. `movement` is a number with its sign, or whether the document prints the text that says that units come.
+- **No line is lost.** A line with a day, in any column or also in words, and an amount that became no row fails the check that the document is read completely; of a text file, so does any
   line of the table that cannot be taken apart. If the balances and the lines add up, only lines within the table count. A table that is not found
   is an error if the document has such lines.
 - **Columns the script does not use** are looked at, too: one with signs or the words for debit and credit has to agree with the amount, unless the balances prove
-  it, and one with another currency than EUR fails the amount. This holds for a column without a header, too.
-- All settlements of a document are of one portfolio and one account; otherwise nothing is booked.
+  it, and one with another currency than EUR fails the amount. So does a text that is no sign or currency in a column that has one in another row. This holds for a column without a header, too.
+- All settlements of a document are of one portfolio and one account, and if one of them names it, each does; otherwise nothing is booked.
 - A line that begins with `#` is a comment. It is removed before the script is stored.
 - Any other name is a value for the others, which refer to it by `$name`. A continued line is indented.
 

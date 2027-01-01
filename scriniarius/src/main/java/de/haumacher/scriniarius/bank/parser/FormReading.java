@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import de.haumacher.scriniarius.bank.parser.PrintedTexts.OfTable;
 import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
 import de.haumacher.scriniarius.bank.parser.result.FormReader;
 
@@ -34,11 +35,11 @@ import de.haumacher.scriniarius.bank.parser.result.FormReader;
  *        What is wrong with the script whatever the document says.
  * @param leftBehind
  *        What says that the document has more settlements or lines than were read, <code>null</code> if nothing does.
- * @param isOther
- *        Whether the document says that it is a settlement of another kind.
+ * @param table
+ *        What was read of the table of a list.
  */
 public record FormReading(DocumentKind kind, Map<String, Entry> entries, Map<String, List<Map<String, Entry>>> lists, List<String> columns, List<String> leftOut,
-		List<String> mistakes, String leftBehind, boolean isOther) {
+		List<String> mistakes, String leftBehind, OfTable table) {
 
 	/** How many rows with the same problem are named. */
 	private static final int MAX_NAMED = 3;
@@ -102,7 +103,7 @@ public record FormReading(DocumentKind kind, Map<String, Entry> entries, Map<Str
 				return changedRow;
 			}).toList());
 		}
-		return new FormReading(kind, changed, changedLists, columns, leftOut, mistakes, leftBehind, isOther);
+		return new FormReading(kind, changed, changedLists, columns, leftOut, mistakes, leftBehind, table);
 	}
 
 	/** What went wrong, by the name of the entry; one of a list is named with the list: <code>lines.amount</code>. */
@@ -153,12 +154,12 @@ public record FormReading(DocumentKind kind, Map<String, Entry> entries, Map<Str
 
 	/**
 	 * Whether the script is one for this document: it has read at least half of what a document of the kind must state. Otherwise the
-	 * document is another one, whatever its signature says. So is one that says itself that it is something else.
+	 * document is another one, whatever its signature says.
 	 */
 	boolean fits() {
 		List<String> mandatory = FormReader.mandatoryEntries(kind);
 		long read = mandatory.stream().filter(this::isRead).count();
-		return !isOther && 2 * read >= mandatory.size() && read > 0;
+		return 2 * read >= mandatory.size() && read > 0;
 	}
 
 	/**
@@ -179,7 +180,7 @@ public record FormReading(DocumentKind kind, Map<String, Entry> entries, Map<Str
 			}
 			checkedLists.put(list, checkedRows);
 		});
-		return new FormReading(kind, checked, checkedLists, columns, leftOut, mistakes, leftBehind, isOther);
+		return new FormReading(kind, checked, checkedLists, columns, leftOut, mistakes, leftBehind, table);
 	}
 
 	private static Entry useless(Entry entry) {

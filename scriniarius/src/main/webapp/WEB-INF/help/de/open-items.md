@@ -1,5 +1,5 @@
 ---
-description: Offene Punkte - was Scriniarius bei Zahlungen und Auszügen nicht selbst entscheiden kann, Zahlungen zuordnen, eine Rechnung ohne Konto, eine Zahlung für mehrere Verträge, ein anderer Betrag als im Vertrag, ein neuer oder geänderter Vertrag in einem Brief, Abschläge, die von der Rechnung abweichen, ein Darlehensauszug, der abweicht, ein mögliches Doppel, ein Auszug, der nicht gebucht ist, ein Dokument ohne Parser.
+description: Offene Punkte - was Scriniarius bei Zahlungen und Auszügen nicht selbst entscheiden kann, Zahlungen zuordnen, eine Rechnung ohne Konto, eine Zahlung für mehrere Verträge, ein anderer Betrag als im Vertrag, ein neuer oder geänderter Vertrag in einem Brief, Abschläge, die von der Rechnung abweichen, ein Darlehensauszug, der abweicht, ein mögliches Doppel, ein Dokument einer Bank, das nicht gebucht ist, ein Dokument ohne Parser.
 order: 47
 ---
 
@@ -97,11 +97,15 @@ Bis dahin ist die Zeile nicht gebucht, und der Saldo weicht vom Auszug ab.
 Auch eine [Wertpapierabrechnung](doc:portfolio#abrechnung-und-bankkonto) fragt so, wenn mehrere Zahlungen ihr Geld sein können. Ihre Stücke sind schon
 gebucht. Mit *Keine davon* wartet sie weiter auf den Auszug.
 
-## Auszug nicht gebucht
+## Dokument nicht gebucht
 
 Die Beträge ergeben nicht den Saldo des Auszugs, oder etwas anderes stimmt nicht. Der Grund steht oben. Öffnen Sie das Dokument und
 vergleichen Sie. Ist die Datei unvollständig, [ersetzen](doc:documents) Sie sie. *Erneut lesen* liest dieselbe Datei noch einmal, das hilft nach einer neuen Version
 von Scriniarius.
+
+Nennt der Grund Texte, die in keinem bestätigten Dokument des Parsers stehen, stimmen die Beträge, aber das Dokument sieht anders aus als die, die sein Parser
+bisher gebucht hat. Es kann ein Verkauf sein, wo er Käufe liest, oder eine Stornierung. Ein Administrator vergleicht und
+[bestätigt es](doc:admin/documents/parsers#ein-dokument-bestätigen), oder Sie lassen einen Parser dafür schreiben.
 
 Ein Auszug, dessen Konto es noch nicht gibt, steht nicht hier, sondern im [Eingang](doc:filing).
 

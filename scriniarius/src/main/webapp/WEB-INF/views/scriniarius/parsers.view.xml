@@ -106,8 +106,8 @@
 							<de>Freigeben</de>
 						</label>
 						<tooltip>
-							<en>From now on, documents are read and booked with this parser, in all areas, also those that lack a parser now</en>
-							<de>Ab jetzt werden Dokumente mit diesem Parser gelesen und gebucht, in allen Bereichen, auch die, denen bisher ein Parser fehlt</de>
+							<en>From now on, documents are read with this parser in all areas, also those that lack a parser now. Those that look like the one shown are booked, others wait until you confirm them</en>
+							<de>Ab jetzt werden Dokumente in allen Bereichen mit diesem Parser gelesen, auch die, denen bisher ein Parser fehlt. Die so aussehen wie das gezeigte, werden gebucht, andere warten, bis Sie sie bestätigen</de>
 						</tooltip>
 						<executability>
 							<visible-if expr="$written and $selected.get(`scriniarius:Parser#state`) != `scriniarius:ParserReleaseState#active`"/>

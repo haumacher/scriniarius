@@ -72,9 +72,6 @@ public final class DocumentChecks {
 	/** All settlements of a document are booked in one portfolio and one account. */
 	public static final String ONE_ACCOUNT = "application: all settlements are of one account";
 
-	/** The document says of itself what it was read as. */
-	public static final String KIND = "application: the document is of the kind it was read as";
-
 	private static final BigDecimal CENT = new BigDecimal("0.01");
 
 	private static final BigDecimal HALF_CENT = new BigDecimal("0.005");
@@ -189,20 +186,6 @@ public final class DocumentChecks {
 		add(failures, BALANCES, balances(result));
 		add(failures, ONE_ACCOUNT, accounts(result));
 		return failures;
-	}
-
-	/**
-	 * Whether the document clearly says that it is something else than it was read as. This is for a parser that returns a whole result: for a
-	 * form, each settlement is compared when it is read.
-	 */
-	static List<CheckResult> otherKind(DocumentText document, ParseResult result) {
-		if (Form.of(result.kind()) != Form.SETTLEMENT || result.transactions().size() != 1) {
-			return List.of();
-		}
-		List<String> names = Stream.concat(Stream.of(result.subject()), result.transactions().get(0).postings().stream()
-			.map(posting -> posting.account() instanceof AccountRef.DepotPosition position ? position.name() : posting.instrument() == null ? null : posting.instrument().name())).toList();
-		String contradiction = StatedKind.contradiction(result.kind(), document.lines(), names);
-		return contradiction == null ? List.of() : List.of(new CheckResult(KIND, false, contradiction));
 	}
 
 	/** What a value may differ from the product of a number of units and a price, which is printed with two decimals at least. */
@@ -404,20 +387,48 @@ public final class DocumentChecks {
 		return problems;
 	}
 
-	/** The form of a document names one portfolio and one account. With several of them, all would be booked in the first. */
+	/**
+	 * The form of a document names one portfolio and one account. With several of them, or if one settlement does not say which, all would be
+	 * booked in the first.
+	 */
 	private static Set<String> accounts(ParseResult result) {
-		if (Form.of(result.kind()) != Form.SETTLEMENT) {
+		if (Form.of(result.kind()) != Form.SETTLEMENT || result.transactions().size() < 2) {
 			return Set.of();
 		}
-		List<AccountRef> accounts = result.transactions().stream().flatMap(transaction -> transaction.postings().stream()).map(ProposedPosting::account).toList();
 		Set<String> problems = new LinkedHashSet<>();
-		if (accounts.stream().map(account -> account instanceof AccountRef.DepotPosition position ? position.depot() : null).filter(Objects::nonNull).distinct().count() > 1) {
-			problems.add("the settlements are of several portfolios");
+		List<?> parts = result.fields().get(FormReader.PARTS) instanceof List<?> read ? read : null;
+		List<Object> portfolios = new ArrayList<>();
+		List<Object> accounts = new ArrayList<>();
+		if (parts != null) {
+			// An income has no posting in the portfolio, but its part names it.
+			parts.forEach(part -> {
+				portfolios.add(((Map<?, ?>) part).get("portfolio"));
+				accounts.add(((Map<?, ?>) part).get("iban"));
+			});
+		} else {
+			result.transactions().stream().flatMap(transaction -> transaction.postings().stream()).map(ProposedPosting::account).forEach(account -> {
+				switch (account) {
+					case AccountRef.DepotPosition position -> portfolios.add(position.depot());
+					case AccountRef.Iban iban -> accounts.add(iban.iban());
+					case AccountRef.DocumentAccount none -> accounts.add(null);
+					default -> {
+						// Says nothing about the account.
+					}
+				}
+			});
 		}
-		if (accounts.stream().map(account -> account instanceof AccountRef.Iban iban ? iban.iban() : null).filter(Objects::nonNull).distinct().count() > 1) {
-			problems.add("the settlements are paid by several accounts");
-		}
+		add(problems, portfolios, "the settlements are of several portfolios", "the portfolio of one of the settlements was not read, but that of another");
+		add(problems, accounts, "the settlements are paid by several accounts", "the account of one of the settlements was not read, but that of another");
 		return problems;
+	}
+
+	private static void add(Set<String> problems, List<Object> accounts, String several, String missing) {
+		long different = accounts.stream().filter(Objects::nonNull).distinct().count();
+		if (different > 1) {
+			problems.add(several);
+		} else if (different == 1 && accounts.contains(null)) {
+			problems.add(missing);
+		}
 	}
 
 	private static Set<String> balances(ParseResult result) {

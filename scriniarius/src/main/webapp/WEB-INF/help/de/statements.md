@@ -23,7 +23,7 @@ Zahlungen werden nicht gebucht. Er steht dann unter [Offene Punkte](doc:open-ite
 schreiben lassen: Danach kennt Scriniarius die Auszüge dieser Bank. Oder Sie exportieren die Umsätze dort im Format CAMT.
 
 Für bekannte Auszüge braucht Scriniarius kein Sprachmodell. Es prüft, ob die Beträge zu den Salden des Auszugs passen. Passen sie nicht,
-wird nichts gebucht. Am Dokument und unter [Offene Punkte](doc:open-items#auszug-nicht-gebucht) steht, warum.
+wird nichts gebucht. Am Dokument und unter [Offene Punkte](doc:open-items#dokument-nicht-gebucht) steht, warum.
 
 Was gelesen wurde, steht am Dokument unter *Angaben der Bank*, ob es gebucht ist oder nicht: Öffnen Sie *Zeilen des Auszugs*, und Sie sehen jede Zeile
 mit Tag, Gegenseite, Verwendungszweck und Betrag. *Zahlung* führt zu der Zahlung, in der sie gebucht ist, und bleibt leer, solange es keine gibt. Stimmt

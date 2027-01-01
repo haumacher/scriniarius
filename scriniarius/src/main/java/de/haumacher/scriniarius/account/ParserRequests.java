@@ -168,8 +168,8 @@ public final class ParserRequests {
 		if (!isKeeper && Parsers.draftOf(document) != null) {
 			return I18NConstants.REFUSED_WRITTEN;
 		}
-		// An administrator may have a better one written, also in place of a shipped one.
-		if (isRead(document) && !(isKeeper && (Parsers.activeOf(document) != null || Parsers.shippedReader(document) != null))) {
+		// An administrator may have a better one written, also in place of a shipped one. What nobody has confirmed may be something else.
+		if (isRead(document) && Parsers.unreleased(document) == null && !(isKeeper && (Parsers.activeOf(document) != null || Parsers.shippedReader(document) != null))) {
 			return I18NConstants.REFUSED_READ;
 		}
 		return FilingFunctions.hasModel() ? null : I18NConstants.REFUSED_NO_MODEL;

@@ -214,7 +214,10 @@ enum OpenItemKind {
 		}
 	},
 
-	/** A statement or an export of an account that contradicts itself or cannot be read any more, so that it is not booked. */
+	/**
+	 * A document of a bank that contradicts itself, cannot be read any more or looks different from those confirmed for its parser, so that it
+	 * is not booked.
+	 */
 	FAILED_DOCUMENT("failedDocument", I18NConstants.OPEN_FAILED_DOCUMENT) {
 		@Override
 		List<TLObject> find() {
@@ -223,7 +226,7 @@ enum OpenItemKind {
 
 		@Override
 		List<TLObject> ofArea(PreloadContext context, List<TLObject> found, TLObject area) {
-			return found.stream().filter(BankRecords::isOfAccount).map(TLObject::tContainer).filter(document -> isSettled(document, area)).toList();
+			return found.stream().filter(BankRecords::isToBook).map(TLObject::tContainer).filter(document -> isSettled(document, area)).toList();
 		}
 
 		@Override

@@ -605,7 +605,7 @@ public final class OtherBanks {
 		isin: $part.bankTextBeside("Papier")
 		security: $part.bankTextBeside("Papier")
 		quantity: $part.bankTextBeside("Zahl")
-		movement: $part.bankLine(1)""");
+		movement: $part.bankHas("Zugang")""");
 
 	static BinaryData moved(String... parts) {
 		ArtificialPdf p = new ArtificialPdf().text(60, 50, "Musterkasse Beispielstadt").text(350, 80, "Depot Nr.").text(450, 80, "4711000815").text(60, 110, "Umstellung von Anteilen");
