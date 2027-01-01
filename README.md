@@ -160,7 +160,8 @@ account in another currency. Statements of an account whose balances prove the l
 
 If such a parser reads a value wrongly, tell the assistant Albert: "The day of payment is wrong, correct it." Albert changes this one entry,
 tries it with the document and with others of the parser, and leaves the result for the release. Then the documents of the former parser are
-read again, and what is booked follows, except for what somebody has changed or added by hand. The page of the parser lists before the
+read again, and what is booked follows, except for what somebody has changed or added by hand. Documents that state the same bookings
+follow all together or not at all, so that nothing is booked twice, and each that stays says why. The page of the parser lists before the
 release what changes. Releasing the former parser again undoes the correction.
 
 The inbox of an area without documents says how to begin, with buttons for scanning, uploading and connecting a phone, and

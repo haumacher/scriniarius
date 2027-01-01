@@ -55,7 +55,7 @@ Zahltag ist falsch, korrigiere das.“ Albert sucht die richtige Stelle im Dokum
 sagt Ihnen, was sich ändern würde. Sobald Sie zustimmen, speichert er den korrigierten Parser.
 
 Verwendet wird er dann noch nicht: Ein Administrator muss ihn freigeben, das übernimmt Albert nicht. Was gebucht ist, folgt nach der Freigabe, außer
-was jemand von Hand geändert oder ergänzt hat. Albert berichtet nur von Dokumenten, auf die Sie Zugriff haben. Sie brauchen das Recht, das Dokument zu ändern. Parser, die zur Anwendung gehören, lassen sich nicht korrigieren.
+was jemand von Hand geändert oder ergänzt hat. Albert berichtet nur von Dokumenten, auf die Sie Zugriff haben; was aus allen anderen wird, sieht der Administrator vor der Freigabe. Sie brauchen das Recht, das Dokument zu ändern. Parser, die zur Anwendung gehören, lassen sich nicht korrigieren.
 
 ## Einen anderen Assistenten verwenden
 

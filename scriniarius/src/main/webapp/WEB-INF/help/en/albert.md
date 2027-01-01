@@ -56,7 +56,7 @@ payment is wrong, correct it". Albert looks for the right place in the document,
 what would change. Once you agree, it saves the corrected parser.
 
 It is not in use yet then: an administrator has to release it, which Albert does not do for them. What is booked follows after the release, except for what
-somebody has changed or added by hand. Albert only tells you about documents you have access to. You need the right to change the document. Parsers that belong to the application cannot be corrected.
+somebody has changed or added by hand. Albert only tells you about documents you have access to; what becomes of all others, the administrator sees before the release. You need the right to change the document. Parsers that belong to the application cannot be corrected.
 
 ## Using another assistant
 

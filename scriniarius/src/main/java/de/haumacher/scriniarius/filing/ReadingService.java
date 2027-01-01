@@ -8,6 +8,7 @@ import static de.haumacher.scriniarius.filing.Archive.*;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
@@ -348,6 +349,12 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 	/** The state of the parsers {@link #_replaced} was made for. */
 	private Object _replacing;
 
+	/** The documents that stay as a former parser has read them, as far as they may follow since something was confirmed. Each is tried once for the same {@link #_confirmed}. */
+	private Deque<TLObject> _kept;
+
+	/** What was confirmed when {@link #_kept} was made, <code>null</code> before the first look. */
+	private Object _confirmed;
+
 	/** The documents whose texts are still to be read for their parsers, <code>null</code> before the first look. */
 	private Deque<TLObject> _withoutTexts;
 
@@ -548,8 +555,25 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		return _replaced.poll();
 	}
 
-	/** The next document of a bank a former version has booked that has no form yet, <code>null</code> if there is none. Which ones are left is stored, too. */
+	/** The next document that stays as a former parser has read it and may follow now, since somebody has confirmed something. <code>null</code> if there is none. */
+	private TLObject nextKept() {
+		Object confirmed = ParserReplacement.confirmations();
+		if (!confirmed.equals(_confirmed)) {
+			_kept = new ArrayDeque<>(ParserReplacement.unconfirmed(_confirmed == null));
+			_confirmed = confirmed;
+		}
+		return _kept.poll();
+	}
+
+	/**
+	 * The next document of a bank that is read again when no other one waits, <code>null</code> if there is none: one that may follow its new parser now, or one a former version has
+	 * booked that has no form yet. Which ones are left is stored, too.
+	 */
 	private Step nextOfBank() {
+		TLObject kept = nextKept();
+		if (kept != null) {
+			return new Step(Kind.REPLACED, kept, 0);
+		}
 		if (_withoutForm == null) {
 			_withoutForm = new ArrayDeque<>(BankImport.withoutForm());
 		}
@@ -750,6 +774,10 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 				// In a session of its own, which sees what a person changed while the document was read.
 				changing(account, () -> {
 					if (isIn(state, document)) {
+						if (document.tValueByName("bankDocument") != null) {
+							// It was booked before, and may be one that is to be tried once more together with others.
+							_replacing = null;
+						}
 						inTransaction(I18NConstants.TX_FILED, () -> storeScript().execute(document, reading));
 					}
 					return null;
@@ -796,43 +824,38 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		}
 	}
 
-	/** Has what is booked from a document follow the parser that has replaced the one that has read it. That needs no language model. */
+	/** Has what is booked from a document follow the parser that has replaced the one that has read it, and all that state the same bookings. That needs no language model. */
 	private void readReplaced(TLObject document) {
+		List<TLObject> documents = new ArrayList<>(List.of(document));
 		try {
 			Person account = asRoot(() -> reader(document));
-			ParserReplacement.Reading reading = asRoot(() -> document.tValid() ? ParserReplacement.read(document) : null);
-			if (reading == null || stopped()) {
+			ParserReplacement.Together together = asRoot(() -> document.tValid() ? ParserReplacement.read(document) : null);
+			if (together == null || stopped()) {
 				return;
 			}
+			documents.addAll(together.readings().keySet());
 			if (account == null) {
-				keepReplaced(document);
+				keepReplaced(documents);
 				return;
 			}
 			// What it is called was given in the language of this account.
 			changing(account, () -> {
-				if (document.tValid()) {
-					inTransaction(I18NConstants.TX_REPLACED, () -> {
-						if (ParserReplacement.store(document, reading)) {
-							followScript().execute(document, reading.before(), reading.now());
-						}
-					});
-				}
+				inTransaction(I18NConstants.TX_REPLACED,
+					() -> ParserReplacement.store(together).forEach((other, reading) -> followScript().execute(other, reading.before(), reading.now())));
 				return null;
 			});
 		} catch (RuntimeException ex) {
 			if (!stopped()) {
-				// Tried again after the next start. Until then, it stays as it was booked.
+				// Tried again after the next start. Until then, all stay as they were booked.
 				Logger.warn("Document " + document.tIdLocal() + " could not be booked as its new parser reads it.", ex, ReadingService.class);
-				keepReplaced(document);
+				keepReplaced(documents);
 			}
 		}
 	}
 
-	private void keepReplaced(TLObject document) {
+	private void keepReplaced(List<TLObject> documents) {
 		changing(administrator(), () -> {
-			if (document.tValid()) {
-				inTransaction(I18NConstants.TX_REPLACED, () -> ParserReplacement.failed(document));
-			}
+			inTransaction(I18NConstants.TX_REPLACED, () -> documents.stream().filter(TLObject::tValid).forEach(ParserReplacement::failed));
 			return null;
 		});
 	}

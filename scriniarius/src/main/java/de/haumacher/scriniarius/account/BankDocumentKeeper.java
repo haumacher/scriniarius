@@ -30,7 +30,12 @@ public class BankDocumentKeeper implements TLLifecycleHandler, TLChangeHandler {
 	@Override
 	public Modification deleting(TLObject document, CommitActions commitActions) {
 		// The statement of a lender is no document a parser reads, but its interest is booked like a line of one.
-		return BankRecords.part(document) == null && document.tValueByName(Loans.LOAN_STATEMENT) == null ? Modification.NONE : BankRecords.losing(document);
+		Modification loss = BankRecords.part(document) == null && document.tValueByName(Loans.LOAN_STATEMENT) == null ? Modification.NONE : BankRecords.losing(document);
+		if (!ParserReplacement.isAwaited(document)) {
+			return loss;
+		}
+		Object area = document.tValueByName(Payments.AREA);
+		return loss.andThen(() -> ParserReplacement.queueWaiting(area, document));
 	}
 
 	@Override

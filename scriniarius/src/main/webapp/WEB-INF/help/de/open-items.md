@@ -107,6 +107,9 @@ Nennt der Grund Texte, die in keinem bestätigten Dokument des Parsers stehen, s
 bisher gebucht hat. Der Grund nennt einige dieser Texte, *Neue Texte* darunter hat alle. Es kann ein Verkauf sein, wo er Käufe liest, oder eine Stornierung. Ein Administrator vergleicht und
 [bestätigt es](doc:admin/documents/parsers#ein-dokument-bestätigen), oder Sie lassen einen Parser dafür schreiben.
 
+Nennt der Grund ein anderes Dokument, das einige der Zeilen mit anderen Werten enthält, bleibt jenes so, wie ein [bisheriger Parser](doc:admin/documents/parsers#einen-korrigierten-parser-freigeben) es gelesen hat. Öffnen Sie es: Dort
+steht, was es hindert zu folgen. Ist das erledigt, wird dieses von selbst gebucht.
+
 Ein Auszug, dessen Konto es noch nicht gibt, steht nicht hier, sondern im [Eingang](doc:filing).
 
 ## Kein Parser

@@ -106,6 +106,9 @@ If the reason names texts that are in no confirmed document of the parser, nothi
 has booked so far. The reason names some of these texts, *New texts* below it has all. It may be a sale where it reads purchases, or a cancellation. An administrator compares it and [confirms it](doc:admin/documents/parsers#confirming-a-document),
 or you have a parser written for it.
 
+If the reason names another document that has some of the same lines with other values, that one stays as a [former parser](doc:admin/documents/parsers#releasing-a-corrected-parser) has read it. Open it: it says what keeps it from
+following. This one is booked by itself when that is done.
+
 A statement whose account does not exist yet is not here but in the [inbox](doc:filing).
 
 ## No parser

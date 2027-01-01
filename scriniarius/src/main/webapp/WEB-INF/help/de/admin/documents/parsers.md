@@ -61,17 +61,27 @@ stimmt. Albert ändert nur diese Angaben und lässt den Rest, wie er ist. Darum 
 Ersetzt ein Parser einen freigegebenen, weil Albert ihn korrigiert hat oder er neu geschrieben wurde, steht das oben auf der Seite in einem Kasten:
 welche Angaben er anders liest, wie viele Dokumente der bisherige gelesen hat und wie viele davon andere Werte bekommen. Öffnen Sie darunter *Was
 sich in den Dokumenten ändert*, um jeden Wert zu sehen, den bisherigen und den neuen, und ob die Buchung folgt. Sind es viele Dokumente, werden dafür
-nur die neuesten verglichen, und der Kasten sagt, wie viele nicht.
+nur die neuesten verglichen und die, in denen dieselben Buchungen stehen, und der Kasten sagt, wie viele nicht. Er sagt auch, wie viele nicht mehr
+vollständig gelesen werden: Wer Albert um die Korrektur gebeten hat, erfährt nur von den Dokumenten, auf die er Zugriff hat.
 
 Mit der Freigabe wird der bisherige Parser abgeschaltet, und seine Dokumente werden im Hintergrund erneut gelesen, noch vor allen anderen. Wo ein
 Wert jetzt anders ist, folgt die Buchung, auch in ein anderes Konto oder Depot. Was jemand von Hand geändert oder ergänzt hat, bleibt, etwa der
 Vertrag, dem eine Zahlung zugeordnet ist, eine Notiz oder der Titel eines Dokuments. Ein Dokument bleibt so gebucht, wie es ist,
 
 - wenn der neue Parser es nicht vollständig liest,
-- wenn es Texte hat, die niemand bestätigt hat, oder
-- wenn etwas verloren ginge, was jemand zu einer seiner Zahlungen ergänzt oder entschieden hat, etwa eine Notiz, eine Akte oder die Rechnung.
+- wenn es Texte hat, die niemand bestätigt hat,
+- wenn etwas verloren ginge, was jemand zu einer seiner Zahlungen ergänzt oder entschieden hat, etwa eine Notiz, eine Akte oder die Rechnung, oder
+- wenn ein anderes Dokument bleibt, in dem zum Teil dieselben Buchungen stehen. Exporte, die sich überschneiden, folgen alle zusammen oder gar nicht, damit nichts
+  doppelt gebucht wird.
 
-Warum, steht dann beim Dokument selbst. Was für den bisherigen Parser bestätigt ist, ist es auch für den neuen, solange beide für dieselbe Art von
+Warum, steht dann beim Dokument selbst. Soll es doch folgen, entfernen Sie, was es daran hindert, etwa die Notiz, und drücken Sie *Erneut lesen*. Sind Texte zu
+bestätigen, kommt das Dokument mit *Erneut lesen* dafür zu den [offenen Punkten](doc:open-items); Dokumente, denen nur diese Bestätigung fehlte, folgen von selbst.
+
+Solange ein Dokument bleibt, wird ein neues nicht gebucht, das einige seiner Zeilen mit anderen Werten enthält. Es wartet bei den [offenen
+Punkten](doc:open-items#dokument-nicht-gebucht) und nennt das Dokument, das bleibt. Manchmal lässt sich das nicht erkennen, etwa weil der neue Parser jenes Dokument gar nicht
+liest. Dann steht beim Dokument, dass Zeilen vielleicht doppelt gebucht werden.
+
+Was für den bisherigen Parser bestätigt ist, ist es auch für den neuen, solange beide für dieselbe Art von
 Dokument sind.
 
 War die Korrektur ein Fehler? Wählen Sie den bisherigen Parser aus und drücken Sie *Freigeben*. Der korrigierte wird abgeschaltet, und die Dokumente
@@ -80,8 +90,9 @@ folgen auf dieselbe Weise zurück. Die Seite zeigt vorher, was sich dadurch änd
 ## Abschalten und löschen
 
 *Abschalten* beendet die Verwendung eines Parsers. Was gebucht ist, bleibt. Sie können ihn wieder freigeben, und ein anderer, der inzwischen an
-seiner Stelle freigegeben wurde, wird dann abgeschaltet. *Löschen* entfernt ihn endgültig. Das muss warten, solange Dokumente, die er gelesen hat,
-noch dem Parser folgen müssen, der ihn ersetzt.
+seiner Stelle freigegeben wurde, wird dann abgeschaltet. *Löschen* entfernt ihn endgültig. Das wird abgelehnt, solange Dokumente so gebucht
+sind, wie er sie gelesen hat, und es einen anderen Parser gibt, dem sie folgen könnten. Um eine schlechte Korrektur loszuwerden, geben Sie erst den bisherigen Parser frei,
+warten Sie, bis die Dokumente ihm gefolgt sind, und löschen Sie dann den korrigierten.
 
 ## Einen Parser der Anwendung ersetzen
 

@@ -31,7 +31,7 @@ import com.top_logic.util.error.TopLogicException;
  * <li>With each release, all others for the same document and those connected with it because one replaces another ({@link Parsers#chain(TLObject)}) are
  * switched off: of two that read the same, none would be taken. The documents they have read follow ({@link ParserReplacement}), also back to a
  * former parser that is released again. At the first release, the document is read again. The others that fit now are found by the reading.</li>
- * <li>A parser is not deleted as long as documents have to follow for which it is needed.</li>
+ * <li>A parser is not deleted as long as documents are booked as it has read them and another one is connected with it: without it, they could follow none.</li>
  * </ul>
  */
 public class ParserKeeper implements TLLifecycleHandler, TLChangeHandler {
@@ -83,6 +83,7 @@ public class ParserKeeper implements TLLifecycleHandler, TLChangeHandler {
 		Parsers.chain(parser).stream().filter(former -> former != parser).forEach(former -> Parsers.takeOver(parser, former));
 		Stream.concat(sample == null ? Stream.of() : Parsers.of(sample).stream(), Parsers.chain(parser).stream())
 			.filter(former -> former != parser && Parsers.isIn(former, Parsers.ACTIVE)).distinct().forEach(former -> former.tUpdateByName(Parsers.STATE, Parsers.state(Parsers.OFF)));
+		ParserReplacement.released(parser);
 		if (isNew) {
 			Parsers.confirm(parser, sample);
 			if (ParserReplacement.isToFollow(sample, parser)) {
@@ -97,7 +98,7 @@ public class ParserKeeper implements TLLifecycleHandler, TLChangeHandler {
 	}
 
 	/**
-	 * Refuses to delete a parser as long as documents it has read have still to follow the one that replaces it: what it has read in them is needed for that.
+	 * Refuses to delete a parser as long as documents are booked as it has read them, if there is another one they can follow: what it has read in them is needed for that.
 	 * The others stay connected without it.
 	 */
 	@Override

@@ -11,7 +11,9 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.top_logic.dob.attr.MOPrimitive;
@@ -151,6 +153,19 @@ final class BankRecords {
 	/** The lines of the document that are booked: those of postings, and the former ones of payments. */
 	static List<TLObject> sourcesOf(TLObject document) {
 		return Payments.objects(document.tReferers(reference("PostingSource", DOCUMENT)));
+	}
+
+	/** The documents that state a booking the given one states, too. */
+	static Set<TLObject> connected(TLObject document) {
+		List<TLObject> owners = sourcesOf(document).stream().map(TLObject::tContainer).filter(Objects::nonNull).distinct().toList();
+		List<TLObject> postings = owners.stream().filter(owner -> !Payments.isPayment(owner)).toList();
+		try (PreloadContext context = new PreloadContext()) {
+			preloadSources(context, postings);
+			Set<TLObject> result = Stream.concat(postings.stream().map(BankRecords::sources), owners.stream().filter(Payments::isPayment).map(BankRecords::formerSources))
+				.flatMap(List::stream).map(BankRecords::document).filter(Objects::nonNull).collect(Collectors.toCollection(LinkedHashSet::new));
+			result.remove(document);
+			return result;
+		}
 	}
 
 	static List<TLObject> sources(TLObject posting) {

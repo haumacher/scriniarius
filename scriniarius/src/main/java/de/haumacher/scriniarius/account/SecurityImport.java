@@ -19,6 +19,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import com.top_logic.basic.util.ResKey;
 import com.top_logic.model.TLClassifier;
@@ -223,6 +224,39 @@ final class SecurityImport {
 			}
 			return Payments.postings(payment.getKey()).stream().filter(posting -> !Portfolios.isOfSecurity(posting)).anyMatch(money -> Cents.ofPosting(money) != -total.longValue());
 		});
+	}
+
+	/** The sources with the document whose posting the other reading does not state any more, or with other values. */
+	static List<TLObject> lost(TLObject document, BankForm before, BankForm form) {
+		Map<String, Object> former = values(before.result());
+		Map<String, Object> now = values(form.result());
+		return BankRecords.sourcesOf(document).stream().filter(source -> {
+			Object value = now.get(BankRecords.key(source));
+			return value == null || !value.equals(former.get(BankRecords.key(source)));
+		}).toList();
+	}
+
+	/** What is posted, by what tells it from all others. */
+	private static Map<String, Object> values(ParseResult result) {
+		Map<String, Object> values = new HashMap<>();
+		for (int n = 0; n < result.transactions().size(); n++) {
+			ProposedTransaction transaction = result.transactions().get(n);
+			List<ProposedPosting> postings = transaction.postings().stream().filter(posting -> role(posting.account()) != null).toList();
+			Security about = transaction.postings().stream().map(SecurityImport::security).filter(Objects::nonNull).findFirst().orElse(null);
+			List<String> keys = keys(postings, n);
+			for (int m = 0; m < postings.size(); m++) {
+				ProposedPosting posting = postings.get(m);
+				Security named = security(posting) == null ? about : security(posting);
+				values.put(keys.get(m), List.of(named == null ? "" : nameOf(named), role(posting.account()), Long.valueOf(Cents.round(posting.value().doubleValue())),
+					isPosition(posting) ? Double.valueOf(posting.amount().doubleValue()) : ""));
+			}
+		}
+		return values;
+	}
+
+	/** What the security is found by, or else its name. */
+	static String nameOf(Security security) {
+		return Stream.of(security.isin(), security.wkn(), security.name()).filter(Objects::nonNull).findFirst().orElse("");
 	}
 
 	/** Whether the settlement with the number the key begins with is about another security than before. */

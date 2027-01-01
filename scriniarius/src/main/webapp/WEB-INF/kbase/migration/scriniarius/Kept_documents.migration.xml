@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
 <!--
-	A document of a bank says why it stays as a former parser has read it. The page of the parsers lists what a release changes, with objects that
+	A document of a bank says why it stays as a former parser has read it, and what the new one reads otherwise. The page of the parsers lists what a release changes, with objects that
 	are never stored.
 -->
 <migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
@@ -71,6 +71,13 @@
 	</dependencies>
 	<processors>
 		<create-property name="scriniarius:BankDocument#kept"
+			type="tl.core:Text"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:BankDocument#keptLines"
 			type="tl.core:Text"
 		>
 			<annotations>

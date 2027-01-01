@@ -2788,6 +2788,14 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</property>
+					<!-- The lines and settlements the parser in use reads otherwise in it, as long as it stays: another document that states one of them waits. One in each line, see de.haumacher.scriniarius.account.BankImport#otherwise. -->
+					<property name="keptLines"
+						type="tl.core:Text"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
 					<!-- Empty for a document of a former version, until it is queued. See de.haumacher.scriniarius.filing.ReadingService. -->
 					<reference name="formState"
 						type="BankFormState"

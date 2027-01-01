@@ -42,8 +42,8 @@ import de.haumacher.scriniarius.bank.parser.ParserDrafter.Trial;
  * </p>
  *
  * <p>
- * They only tell about documents the user may see: with a count of the others, somebody could find out step by step what those print. Whether one of them would not be read any
- * more is only said when a correction is saved that nothing else speaks against. The administrator who releases the parser gets the numbers ({@link ParserReplacement}).
+ * They only tell about documents the user may see: with a count of the others, or only whether one of them is still read, somebody could find out step by step what those print.
+ * What becomes of them is shown to the administrator who releases the parser ({@link ParserReplacement}).
  * </p>
  */
 final class Corrections {
@@ -167,7 +167,7 @@ final class Corrections {
 				return "Nothing was tried:\n" + list(attempt.correction().mistakes());
 			}
 			List<String> refusals = refusals(document, attempt);
-			return text(attempt) + "\n\n## Saving\n\n" + (refusals.isEmpty() ? "It can be saved, unless a document the user has no access to would not be read any more." : "It would be refused:\n" + list(refusals));
+			return text(attempt) + "\n\n## Saving\n\n" + (refusals.isEmpty() ? "It can be saved." : "It would be refused:\n" + list(refusals));
 		} catch (DraftException ex) {
 			return "The file of the document cannot be read.";
 		}
@@ -191,9 +191,6 @@ final class Corrections {
 			List<String> refusals = refusals(document, attempt);
 			if (!refusals.isEmpty()) {
 				return answer(false, "Nothing was saved:\n" + list(refusals) + "\n\n" + text(attempt));
-			}
-			if (attempt.others().breaksHidden(attempt.correction())) {
-				return answer(false, "Nothing was saved:\n- At least one document the user has no access to would not be read any more.\n\n" + text(attempt));
 			}
 			TLObject parser = store(document, attempt);
 			return answer(true, "Saved as the parser '" + parser.tValueByName(Parsers.DOCUMENT_TYPE) + "'. It waits for its release on the page of the parsers in the administration, "
@@ -295,16 +292,12 @@ final class Corrections {
 
 		private int _changed;
 
-		/** Those the user may not see. */
-		private final List<TLObject> _hidden;
-
 		private final int _left;
 
 		Others(TLObject document, Base base, ParserCorrection correction) {
 			long end = System.currentTimeMillis() + MAX_TIME;
 			Set<TLObject> all = documents(document, base);
 			Set<TLObject> documents = all.stream().filter(Corrections::isVisible).collect(Collectors.toCollection(LinkedHashSet::new));
-			_hidden = all.stream().filter(other -> !documents.contains(other)).toList();
 			for (TLObject other : documents) {
 				if (_count == MAX_OTHERS || System.currentTimeMillis() > end) {
 					break;
@@ -317,24 +310,6 @@ final class Corrections {
 				ParserSamples.fitting(correction.parser(), document, all, () -> _count == MAX_OTHERS || System.currentTimeMillis() > end,
 					(other, file) -> tryOn(other, file, correction));
 			}
-		}
-
-		/** Whether a document the user may not see is not read any more. It tries as many of them as of the others. */
-		boolean breaksHidden(ParserCorrection correction) {
-			long end = System.currentTimeMillis() + MAX_TIME;
-			for (TLObject other : _hidden.subList(0, Math.min(_hidden.size(), MAX_OTHERS))) {
-				if (System.currentTimeMillis() > end) {
-					break;
-				}
-				try {
-					if (correction.tryOnOther(BankImport.file(other), FormChecks::ofParser).isBroken()) {
-						return true;
-					}
-				} catch (DraftException ex) {
-					// The former one did not read it either.
-				}
-			}
-			return false;
 		}
 
 		/** Those somebody has confirmed come first, then those of the same area. */
@@ -387,7 +362,7 @@ final class Corrections {
 			if (_left > 0) {
 				result.append("\nNot tried: ").append(_left);
 			}
-			result.append("\nOnly documents the user has access to are counted. There may be others the user has no access to. They are tried when the correction is saved.");
+			result.append("\nOnly documents the user has access to are counted. What becomes of all others is shown to an administrator on the page of the parsers before the release.");
 			_shown.forEach(shown -> result.append("\n\n").append(shown));
 			int further = _changed + _broken - _shown.size();
 			if (further > 0) {

@@ -3,8 +3,10 @@
  */
 package de.haumacher.scriniarius.account;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -158,8 +160,18 @@ public final class BankImport {
 			|| Payments.ASSIGNED.equals(attribute) || BankRecords.SOURCES.equals(attribute) || BankRecords.FORMER_SOURCES.equals(attribute);
 	}
 
-	/** Fills in the form of the document with what was read, and books it. */
+	/**
+	 * Fills in the form of the document with what was read, and books it. One that has stayed as its former parser has read it, or that others depend on which have, is
+	 * booked together with these in the background instead.
+	 */
 	static TLObject book(TLObject document, ParseResult result) {
+		if (ParserReplacement.isDecidedTogether(document, result)) {
+			return BankRecords.part(document);
+		}
+		return bookAlone(document, result);
+	}
+
+	private static TLObject bookAlone(TLObject document, ParseResult result) {
 		boolean uncommitted = hasUncommitted();
 		return fill(document, result) ? book(document, Map.of(), uncommitted) : BankRecords.part(document);
 	}
@@ -189,7 +201,7 @@ public final class BankImport {
 	 * decided about it, unless the document is about another account or portfolio now: then it is booked there, as if it had been moved.
 	 *
 	 * @param result
-	 *        What can be booked, see {@link #keptBecause(TLObject, ParseResult)}.
+	 *        What can be booked, see {@link #keptBecause(Map, Collection)}.
 	 */
 	static void replace(TLObject document, ParseResult result) {
 		TLObject part = BankRecords.part(document);
@@ -210,7 +222,7 @@ public final class BankImport {
 			} else if (before.type().isOfSecurities() && form.type().isOfSecurities()) {
 				SecurityImport.follow(document, before, form);
 			}
-			book(document, result);
+			bookAlone(document, result);
 			if (isOfAccount) {
 				// Of two texts, the booking has kept the longer one.
 				Map<TLObject, Map<String, BankLine>> documents = new HashMap<>();
@@ -315,27 +327,127 @@ public final class BankImport {
 	}
 
 	/**
-	 * Why the document is better left as it is booked, <code>null</code> if it can be booked as another parser reads it: a payment would go, or get other
-	 * amounts, about which a person has said something.
+	 * Which of the documents are better left as they are booked, and why, if all of them are booked as another parser reads them: a payment would go, or get other
+	 * amounts, about which a person has said something, or a booking would be there twice, since a document that is not among them states it as before.
+	 *
+	 * @param documents
+	 *        What is read in each of them.
+	 * @param unknown
+	 *        Further documents of which it is not known what becomes of them.
 	 */
-	static ResKey keptBecause(TLObject document, ParseResult result) {
-		TLObject part = BankRecords.part(document);
-		BankForm form = BankForm.of(result);
-		if (isMoved(document, form)) {
-			// Also if another document states the same: that one would stay, and not be found there.
-			return BankRecords.sourcesOf(document).stream().map(BankImport::paymentOf).anyMatch(payment -> payment != null && BankRecords.isOfPerson(payment)) ? I18NConstants.KEPT_MOVED : null;
-		}
-		boolean loses = BankRecords.isOfAccount(part) ? losesLines(lost(document, keys(BankForms.lines(part), form.lines()), form))
-			: BankForms.type(part).isOfSecurities() && SecurityImport.loses(document, BankForms.read(part), result);
-		return loses ? I18NConstants.KEPT_ADDED : null;
+	static Map<TLObject, ResKey> keptBecause(Map<TLObject, ParseResult> documents, Collection<TLObject> unknown) {
+		Map<TLObject, List<TLObject>> lost = new LinkedHashMap<>();
+		documents.forEach((document, result) -> {
+			TLObject part = BankRecords.part(document);
+			BankForm form = BankForm.of(result);
+			lost.put(document, isMoved(document, form) ? BankRecords.sourcesOf(document)
+				: BankRecords.isOfAccount(part) ? lost(document, keys(BankForms.lines(part), form.lines()), form)
+				: BankForms.type(part).isOfSecurities() ? SecurityImport.lost(document, BankForms.read(part), form) : List.of());
+		});
+		Set<TLObject> all = lost.values().stream().flatMap(List::stream).collect(Collectors.toSet());
+		Map<TLObject, ResKey> result = new LinkedHashMap<>();
+		documents.forEach((document, read) -> {
+			ResKey reason = keptBecause(document, read, lost.get(document), all, unknown);
+			if (reason != null) {
+				result.put(document, reason);
+			}
+		});
+		return result;
 	}
 
-	private static boolean losesLines(List<TLObject> sources) {
-		return sources.stream().filter(source -> isLastOf(sources, source)).map(BankImport::paymentOf).anyMatch(payment -> payment != null && BankRecords.isOfPerson(payment));
+	/**
+	 * @param lost
+	 *        The sources with the document that go.
+	 * @param all
+	 *        Those that go with any of the documents.
+	 */
+	private static ResKey keptBecause(TLObject document, ParseResult read, List<TLObject> lost, Set<TLObject> all, Collection<TLObject> unknown) {
+		TLObject part = BankRecords.part(document);
+		BankForm form = BankForm.of(read);
+		if (isMoved(document, form)) {
+			// Also if another document states the same: that one would stay, and not be found there.
+			if (lost.stream().map(BankImport::paymentOf).anyMatch(payment -> payment != null && BankRecords.isOfPerson(payment))) {
+				return I18NConstants.KEPT_MOVED;
+			}
+		} else if (BankRecords.isOfAccount(part) ? losesLines(lost, all) : BankForms.type(part).isOfSecurities() && SecurityImport.loses(document, BankForms.read(part), read)) {
+			return I18NConstants.KEPT_ADDED;
+		}
+		if (otherwise(document, form).isEmpty()) {
+			return null;
+		}
+		return lost.stream().map(TLObject::tContainer).filter(owner -> owner != null && !Payments.isPayment(owner)).flatMap(posting -> BankRecords.sources(posting).stream())
+			.filter(source -> !all.contains(source)).map(BankRecords::document).filter(other -> other != null && other != document && !unknown.contains(other)).findFirst()
+			.map(other -> (ResKey) I18NConstants.KEPT_STATED__DOCUMENT.fill(MetaLabelProvider.INSTANCE.getLabel(other))).orElse(null);
+	}
+
+	private static boolean losesLines(List<TLObject> sources, Set<TLObject> all) {
+		return sources.stream().filter(source -> isLastOf(all, source)).map(BankImport::paymentOf).anyMatch(payment -> payment != null && BankRecords.isOfPerson(payment));
+	}
+
+	/** What is written of each line or settlement, in this order. All days it has are in one entry. */
+	private enum Entry {
+		ACCOUNT, KEY, DAYS, AMOUNT, COUNTERPARTY, PURPOSE
+	}
+
+	/** Separates the entries of what is written of a line, and the days. */
+	private static final String TAB = "\t", COMMA = ",";
+
+	/**
+	 * The lines and settlements the form has otherwise than what is booked from the document, each in the form {@link #statesOne} compares. If nothing is booked, these are all.
+	 */
+	static List<String> otherwise(TLObject document, BankForm form) {
+		TLObject part = BankRecords.part(document);
+		List<String> stated = stated(form);
+		if (!isBooked(part) || isMoved(document, form)) {
+			return stated;
+		}
+		List<String[]> before = stated(BankForms.read(part)).stream().map(BankImport::entries).toList();
+		return stated.stream().filter(line -> before.stream().noneMatch(other -> isSame(entries(line), other))).toList();
+	}
+
+	/** Whether one of the lines or settlements is the same as one of the others. */
+	static boolean statesOne(Collection<String> lines, Collection<String> others) {
+		List<String[]> compared = others.stream().map(BankImport::entries).toList();
+		return lines.stream().map(BankImport::entries).anyMatch(line -> compared.stream().anyMatch(other -> isSame(line, other)));
+	}
+
+	private static List<String> stated(BankForm form) {
+		return Stream.concat(
+			form.lines().stream().map(line -> written(form.account(), line.key(),
+				Stream.of(line.posting().valueDate(), line.posting().bookingDate(), line.executedAt()).filter(Objects::nonNull).distinct().map(String::valueOf).collect(Collectors.joining(COMMA)),
+				String.valueOf(line.amount()), line.posting().counterparty(), line.posting().purpose())),
+			// Two trades are the same if all of this is.
+			form.settlements().stream().map(settlement -> written(form.account(), String.join("/", settlement.units().security() == null ? "" : SecurityImport.nameOf(settlement.units().security()),
+				String.valueOf(settlement.day()), plain(settlement.units().quantity()), plain(settlement.units().gross())), null, null, null, null)))
+			.toList();
+	}
+
+	private static String plain(BigDecimal number) {
+		return number == null ? "" : number.stripTrailingZeros().toPlainString();
+	}
+
+	private static String written(String... entries) {
+		return Stream.of(entries).map(entry -> entry == null ? "" : entry.replaceAll("\\s+", " ")).collect(Collectors.joining(TAB));
+	}
+
+	private static String[] entries(String written) {
+		return written.split(TAB, -1);
+	}
+
+	private static boolean isSame(String[] line, String[] other) {
+		String account = line[Entry.ACCOUNT.ordinal()];
+		String otherAccount = other[Entry.ACCOUNT.ordinal()];
+		if (!account.isEmpty() && !otherAccount.isEmpty() && !account.equals(otherAccount)) {
+			return false;
+		}
+		// Without any text, nothing tells them apart.
+		return line[Entry.KEY.ordinal()].equals(other[Entry.KEY.ordinal()]) || !line[Entry.AMOUNT.ordinal()].isEmpty() && line[Entry.AMOUNT.ordinal()].equals(other[Entry.AMOUNT.ordinal()])
+			&& !Collections.disjoint(List.of(line[Entry.DAYS.ordinal()].split(COMMA)), List.of(other[Entry.DAYS.ordinal()].split(COMMA)))
+			&& BookingTexts.compare(line[Entry.COUNTERPARTY.ordinal()], line[Entry.PURPOSE.ordinal()], other[Entry.COUNTERPARTY.ordinal()], other[Entry.PURPOSE.ordinal()]) != Agreement.CONFLICT;
 	}
 
 	/** Whether nothing states the posting any more without the given sources. */
-	private static boolean isLastOf(List<TLObject> sources, TLObject source) {
+	private static boolean isLastOf(Collection<TLObject> sources, TLObject source) {
 		TLObject owner = source.tContainer();
 		return owner != null && (Payments.isPayment(owner) || sources.containsAll(BankRecords.sources(owner)));
 	}
@@ -385,6 +497,9 @@ public final class BankImport {
 		TLObject part = BankRecords.part(document);
 		if (part != null && isBooked(part)) {
 			List<ResKey> problems = BankProblems.together(failed, FormChecks.problems(form));
+			if (problems.isEmpty()) {
+				problems = ParserReplacement.waitsBecause(document, form);
+			}
 			if (!problems.isEmpty()) {
 				BankRecords.update(part, "documentType", form.documentType());
 				BankRecords.update(part, "parserVersion", form.parserVersion());
@@ -400,12 +515,12 @@ public final class BankImport {
 		part = BankForms.part(document, form.type());
 		BankForms.write(part, form);
 		BankRecords.update(part, FAILED_CHECKS, BankProblems.stored(failed));
-		BankRecords.update(part, ParserReplacement.KEPT, null);
+		ParserReplacement.follows(document);
 		return true;
 	}
 
 	/** Whether something was booked or recorded from the document. */
-	private static boolean isBooked(TLObject part) {
+	static boolean isBooked(TLObject part) {
 		return BankRecords.account(part) != null || BankRecords.portfolio(part) != null;
 	}
 
@@ -545,6 +660,13 @@ public final class BankImport {
 				file(document, account.tContainer());
 			}
 			return part;
+		}
+		if (!isBooked(part)) {
+			List<ResKey> waits = ParserReplacement.waitsBecause(document, form);
+			if (!waits.isEmpty()) {
+				conclude(part, "failed", waits);
+				return part;
+			}
 		}
 		if (form.type().isOfSecurities()) {
 			SecurityImport.book(document, part, form.result(), decisions);
