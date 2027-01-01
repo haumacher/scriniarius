@@ -720,6 +720,12 @@
 							to="document"
 						/>
 					</view-ref>
+					<view-ref view="scriniarius/bank-document-kept.view.xml">
+						<bind
+							channel="document"
+							to="document"
+						/>
+					</view-ref>
 					<form
 						editMode="editing"
 						input="document"

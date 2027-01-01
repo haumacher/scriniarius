@@ -40,8 +40,8 @@
 
 	What a document of a bank says is stored as its form (Document#bankDocument). One that a former version has booked without
 	storing it is read once more for that, when nothing is waiting, and nothing is booked anew (BankImport.complete). That needs
-	no language model. Neither does it when a corrected parser has replaced the one that has read a document: where it reads something
-	else, this is booked instead (ParserReplacement), and "follow" changes what the document itself shows of it, unless a person has.
+	no language model. Neither does it when another parser has replaced the one that has read a document: where it reads something
+	else, this is booked instead (ParserReplacement), before any other document is read, and "follow" changes what the document itself shows of it, unless a person has.
 -->
 <application config:interface="com.top_logic.basic.config.ApplicationConfig$Config"
 	xmlns:config="http://www.top-logic.com/ns/config/6.0"

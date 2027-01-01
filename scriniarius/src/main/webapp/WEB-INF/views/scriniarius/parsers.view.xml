@@ -37,11 +37,15 @@
 			inputs="sample, trials"
 			observed-types="scriniarius:ParserRequest, scriniarius:ParserTrial"
 		/>
-		<!-- Reads some documents the former parser has read. -->
+		<!-- Reads some documents another parser has read: the text, and a line for each value that changes. -->
 		<derived-channel name="replacement"
 			expr="if($written, scriniariusParserReplacement($selected), null)"
 			inputs="selected, written"
 			observed-types="scriniarius:Parser"
+		/>
+		<derived-channel name="changes"
+			expr="if($replacement == null, [], $replacement['changes'])"
+			inputs="replacement"
 		/>
 		<derived-channel name="checks"
 			expr="if($written, scriniariusParserChecks($selected), null)"
@@ -219,15 +223,47 @@
 				</alert>
 				<alert
 					inputs="replacement"
-					message-expr="$replacement"
+					message-expr="$replacement['text']"
 					severity="info"
 					visible-if="$replacement != null"
 				>
 					<title>
-						<en>This parser replaces a released one.</en>
-						<de>Dieser Parser ersetzt einen freigegebenen.</de>
+						<en>When this parser is released, it is used instead of another one.</en>
+						<de>Wird dieser Parser freigegeben, wird er statt eines anderen verwendet.</de>
 					</title>
 				</alert>
+				<visible-if
+					expr="!$changes.isEmpty()"
+					input="changes"
+				>
+					<fields with-inset="true">
+						<group
+							border="subtle"
+							collapsed="true"
+							collapsible="true"
+						>
+							<label>
+								<en>What changes in the documents</en>
+								<de>Was sich in den Dokumenten ändert</de>
+							</label>
+							<panel fill="false">
+								<table
+									inputs="changes"
+									types="scriniarius:ParserChange"
+								>
+									<columns>
+										<column attribute="document"/>
+										<column attribute="entry"/>
+										<column attribute="before"/>
+										<column attribute="after"/>
+										<column attribute="effect"/>
+									</columns>
+									<rows>$changes</rows>
+								</table>
+							</panel>
+						</group>
+					</fields>
+				</visible-if>
 				<alert
 					inputs="alternative"
 					message-expr="if($alternative['passed'],

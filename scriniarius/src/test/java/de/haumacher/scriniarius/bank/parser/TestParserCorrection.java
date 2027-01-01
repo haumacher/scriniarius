@@ -75,6 +75,35 @@ public class TestParserCorrection extends BasicTestCase {
 		assertFalse(effect(correction(STATEMENT, null, "lines.amount"), lines).problems().isEmpty());
 	}
 
+	/** What is wrong whatever is changed is told apart from what a change has caused, and told before anything is tried. */
+	public void testNotBecauseOfChange() {
+		String[] lines = { "02.|Beispiel Werke|250,50", "05.|Laden Beispiel|80,00-" };
+		WrittenParser older = new WrittenParser(ArtificialBank.TYPE, DocumentKind.ACCOUNT_STATEMENT, "pdf\nAuszug für die Zeit vom\nStand zu Beginn\nBuchungstag",
+			ArtificialBank.SCRIPT.replaceFirst("lines\\.bookingText: .*", "lines.bookingText: \"Umsatz\""));
+		String counterparty = "lines.counterparty: $row[\"Art\"]";
+		Effect effect = effect(correction(older, counterparty), lines);
+		assertEquals(List.of(), effect.problems());
+		assertEquals(effect.unrelated().toString(), 2, effect.unrelated().size());
+		for (String problem : effect.unrelated()) {
+			assertTrue(problem, problem.startsWith("This is not because of a change") && problem.contains("An administrator can have the parser written again"));
+		}
+		String described = ParserCorrection.describe(older, ArtificialBank.statement("03", "1.100,00 1.270,50", lines), List.of(), ParserRequests::problems);
+		effect.unrelated().forEach(problem -> assertTrue(described, described.contains(problem)));
+
+		// Somebody can do something about the one, and causes another one.
+		effect = effect(correction(older, "lines.bookingText: $row[\"Art\"]"), lines);
+		assertEquals(1, effect.unrelated().size());
+		effect = effect(correction(STATEMENT, "lines.bookingText: \"Umsatz\""), lines);
+		assertEquals(1, effect.problems().size());
+		assertEquals(List.of(), effect.unrelated());
+
+		// A check that has failed before.
+		WrittenParser wrong = new WrittenParser(STATEMENT.documentType(), STATEMENT.kind(), STATEMENT.signature(), STATEMENT.script().replace("\"Stand am Ende\"", "\"Stand zu Beginn\""));
+		effect = effect(correction(wrong, counterparty), lines);
+		assertFalse(effect.problems().isEmpty());
+		assertTrue(effect.problems().toString(), effect.problems().get(0).endsWith("(The parser without the change has this problem, too.)"));
+	}
+
 	/** What cannot be tried is said without a document. */
 	public void testMistakes() {
 		assertEquals(1, correction(PURCHASE, "").mistakes().size());

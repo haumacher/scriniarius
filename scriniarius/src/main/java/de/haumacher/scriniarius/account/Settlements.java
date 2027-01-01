@@ -138,6 +138,19 @@ final class Settlements {
 		BankRecords.update(payment, BankRecords.PURPOSE, main.tValueByName("bookingText"));
 	}
 
+	/** Whether somebody has written another day, payee or purpose into a payment without a line of the bank account than the settlement says. */
+	static boolean isChanged(TLObject payment) {
+		TLObject main = main(payment);
+		TLObject dossier = Portfolios.securityOf(main).tContainer();
+		if (dossier != null && !Objects.equals(payment.tValueByName(BankRecords.PAYEE), dossier.tValueByName(Portfolios.NAME))
+			|| !Objects.equals(payment.tValueByName(BankRecords.PURPOSE), main.tValueByName("bookingText"))) {
+			return true;
+		}
+		LocalDate day = Days.of(payment.tValueByName(Payments.DATE));
+		return BankRecords.sources(main).stream().map(source -> BankForms.read(BankRecords.part(BankRecords.document(source)))).flatMap(form -> form.settlements().stream())
+			.noneMatch(settlement -> SecurityImport.dayOf(settlement).equals(day));
+	}
+
 	/** The settlements of the area that wait for their money. */
 	static List<TLObject> waiting(TLObject area) {
 		TLReference state = Payments.part("scriniarius:Payment", Payments.STATE);

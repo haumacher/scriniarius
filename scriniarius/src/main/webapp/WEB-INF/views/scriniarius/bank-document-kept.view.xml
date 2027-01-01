@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	Why the document in the "document" channel stays as a former parser has read it (ParserReplacement). Nothing if it follows its parser.
+-->
+<view>
+	<channels>
+		<channel name="document"/>
+		<derived-channel name="kept"
+			expr="scriniariusKeptReason($document)"
+			inputs="document"
+			observed-types="scriniarius:Document, scriniarius:BankDocument"
+		/>
+	</channels>
+	<alert
+		inputs="kept"
+		message-expr="$kept"
+		severity="info"
+		visible-if="$kept != null"
+	>
+		<title>
+			<en>The document stays as its former parser has read it.</en>
+			<de>Das Dokument bleibt, wie sein bisheriger Parser es gelesen hat.</de>
+		</title>
+	</alert>
+</view>

@@ -237,14 +237,34 @@ public record FormReading(DocumentKind kind, Map<String, Entry> entries, Map<Str
 		return result.toString().stripTrailing();
 	}
 
-	/** What two scripts read differently in the same document, a line for each entry. Empty if nothing is different. */
-	static List<String> changes(FormReading before, FormReading after) {
-		List<String> result = new ArrayList<>();
+	/**
+	 * A value two scripts read differently in the same document.
+	 *
+	 * @param entry
+	 *        Its name, with that of its list for the cell of a row.
+	 * @param number
+	 *        That of the row or the part, 0 for an entry of the document.
+	 * @param isPart
+	 *        Whether it is about one of several settlements.
+	 * @param before
+	 *        <code>null</code> if there was none. For a list, the number of its rows.
+	 * @param after
+	 *        The same for the other script.
+	 * @param text
+	 *        All of it for the assistant.
+	 */
+	public record Difference(String entry, int number, boolean isPart, Object before, Object after, String text) {
+		// Pure data.
+	}
+
+	/** What two scripts read differently in the same document. Empty if nothing is different. */
+	static List<Difference> differences(FormReading before, FormReading after) {
+		List<Difference> result = new ArrayList<>();
 		Set<String> names = new LinkedHashSet<>(before.entries.keySet());
 		names.addAll(after.entries.keySet());
 		for (String name : names) {
 			if (!isSame(before.entries.get(name), after.entries.get(name))) {
-				result.add(name + ": " + before.text(name) + " -> " + after.text(name));
+				result.add(new Difference(name, 0, false, before.value(name), after.value(name), name + ": " + before.text(name) + " -> " + after.text(name)));
 			}
 		}
 		Set<String> lists = new LinkedHashSet<>(before.lists.keySet());
@@ -253,10 +273,11 @@ public record FormReading(DocumentKind kind, Map<String, Entry> entries, Map<Str
 			List<Map<String, Entry>> former = before.lists.getOrDefault(list, List.of());
 			List<Map<String, Entry>> now = after.lists.getOrDefault(list, List.of());
 			if (former.size() != now.size()) {
-				result.add(list + ": " + former.size() + " -> " + now.size());
+				result.add(new Difference(list, 0, false, Integer.valueOf(former.size()), Integer.valueOf(now.size()), list + ": " + former.size() + " -> " + now.size()));
 				continue;
 			}
-			Map<String, List<String>> changed = new LinkedHashMap<>();
+			boolean isPart = list.equals(FormReader.PARTS);
+			Map<String, List<Difference>> changed = new LinkedHashMap<>();
 			for (int n = 0; n < now.size(); n++) {
 				Set<String> cells = new LinkedHashSet<>(former.get(n).keySet());
 				cells.addAll(now.get(n).keySet());
@@ -264,18 +285,26 @@ public record FormReading(DocumentKind kind, Map<String, Entry> entries, Map<Str
 					Entry first = former.get(n).get(name);
 					Entry second = now.get(n).get(name);
 					if (!isSame(first, second)) {
-						changed.computeIfAbsent(name, key -> new ArrayList<>())
-							.add((list.equals(FormReader.PARTS) ? name + ", part " : list + "." + name + ", row ") + (n + 1) + ": " + text(first, MAX_VALUE) + " -> " + text(second, MAX_VALUE));
+						String entry = isPart ? name : list + "." + name;
+						changed.computeIfAbsent(name, key -> new ArrayList<>()).add(new Difference(entry, n + 1, isPart, first == null ? null : first.value(), second == null ? null : second.value(),
+							entry + (isPart ? ", part " : ", row ") + (n + 1) + ": " + text(first, MAX_VALUE) + " -> " + text(second, MAX_VALUE)));
 					}
 				}
 			}
-			changed.forEach((name, rows) -> {
-				result.addAll(rows.subList(0, Math.min(rows.size(), MAX_NAMED)));
-				if (rows.size() > MAX_NAMED) {
-					result.add("and " + (rows.size() - MAX_NAMED) + " more of these");
-				}
-			});
+			changed.values().forEach(result::addAll);
 		}
+		return result;
+	}
+
+	/** The differences for the assistant, a line for each. Of a column with many of them, it says how many more there are. */
+	static List<String> changes(FormReading before, FormReading after) {
+		List<String> result = new ArrayList<>();
+		differences(before, after).stream().collect(Collectors.groupingBy(Difference::entry, LinkedHashMap::new, Collectors.mapping(Difference::text, Collectors.toList()))).values().forEach(rows -> {
+			result.addAll(rows.subList(0, Math.min(rows.size(), MAX_NAMED)));
+			if (rows.size() > MAX_NAMED) {
+				result.add("and " + (rows.size() - MAX_NAMED) + " more of these");
+			}
+		});
 		return result;
 	}
 

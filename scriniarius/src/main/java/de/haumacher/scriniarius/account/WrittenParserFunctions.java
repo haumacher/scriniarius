@@ -21,6 +21,7 @@ import com.top_logic.model.search.expr.config.operations.UsesSecurity;
 import com.top_logic.model.util.TLModelUtil;
 import com.top_logic.util.error.TopLogicException;
 
+import de.haumacher.scriniarius.account.ParserReplacement.Extent;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter.Trial;
 import de.haumacher.scriniarius.bank.parser.ParserScripts;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
@@ -178,20 +179,36 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 	}
 
 	/**
-	 * What the release of a parser changes that replaces another one.
+	 * What the release of a parser changes that is used instead of another one.
 	 *
 	 * <p>
-	 * For this, the newest documents the former one has read are read with the new one. Nothing is stored.
+	 * For this, the newest documents the other one has read are read with both. Nothing is stored.
 	 * </p>
 	 *
 	 * @param parser
-	 *        A parser that waits for its release.
-	 * @return A text in the language of the user. Nothing if it replaces none, and for anybody but administrators.
+	 *        A parser that waits for its release, or is switched off and may be released again.
+	 * @return A dictionary with a <code>text</code> in the language of the user and the <code>changes</code>: for each value that is another one a
+	 *         <code>scriniarius:ParserChange</code>, of the documents the user has access to. Nothing if no other parser is concerned, and for anybody but administrators.
 	 */
 	@Label("What the release of a parser changes")
 	@SideEffectFree
-	public static String parserReplacement(@Mandatory TLObject parser) {
-		return parser == null || parser.tTransient() || !Parsers.isKeeper() || !Parsers.isIn(parser, Parsers.DRAFT) ? null : Parsers.text(ParserReplacement.description(parser));
+	public static Map<String, Object> parserReplacement(@Mandatory TLObject parser) {
+		Extent extent = parser == null || parser.tTransient() || !Parsers.isKeeper() ? null : ParserReplacement.extent(parser);
+		return extent == null ? null : Map.of("text", Parsers.text(extent.text()), "changes", extent.changes());
+	}
+
+	/**
+	 * Why a document of a bank stays as it was booked, although its parser was replaced since.
+	 *
+	 * @param document
+	 *        The document.
+	 * @return The reason in the language of the user. Nothing if it follows its parser.
+	 */
+	@Label("Why a document does not follow its parser")
+	@SideEffectFree
+	public static String keptReason(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		TLObject part = document == null || BankFunctions.isHidden(document, usesSecurity) ? null : BankRecords.part(document);
+		return part == null ? null : BankProblems.text((String) part.tValueByName(ParserReplacement.KEPT));
 	}
 
 	/**

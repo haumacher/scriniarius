@@ -1044,12 +1044,23 @@ public final class ParserDrafter {
 		Trial read = read(parser, shown.document(), checks);
 		List<Problem> problems = new ArrayList<>(read.problems());
 		problems.addAll(signature(parser, shown));
-		problems.addAll(ScriptReview.ofScript(parser));
-		Problem values = ScriptReview.ofValues(ScriptReview.values(parser, shown.document(), read.result(), names, read.headers()));
+		problems.addAll(script(parser, shown.document(), read, names));
+		return new Trial(read.result(), problems, read.headers());
+	}
+
+	/** Why the signature of a parser would be refused, whatever its script reads. */
+	static List<Problem> signature(WrittenParser parser, BinaryData file, DocumentText document) {
+		return signature(parser, new Shown(null, file, document, false));
+	}
+
+	/** Why the expressions of a parser would be refused, whatever they read. */
+	static List<Problem> script(WrittenParser parser, DocumentText document, Trial read, Collection<String> names) {
+		List<Problem> problems = new ArrayList<>(ScriptReview.ofScript(parser));
+		Problem values = ScriptReview.ofValues(ScriptReview.values(parser, document, read.result(), names, read.headers()));
 		if (values != null) {
 			problems.add(values);
 		}
-		return new Trial(read.result(), problems, read.headers());
+		return problems;
 	}
 
 	/**

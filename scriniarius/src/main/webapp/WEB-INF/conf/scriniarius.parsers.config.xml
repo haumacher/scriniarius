@@ -7,8 +7,8 @@
 	The skill correct-parser says how, and Albert loads it when he is asked for that. Its three tools only call functions of the
 	application (Corrections): "readParser" tells which expression finds which value, "tryCorrection" evaluates others without storing anything,
 	"saveCorrection" stores them as a draft. What passes there is what passes when a parser is written: nothing of a document in an
-	expression, all checks, no other document that is not read any more. The parser in use stays as it is until an administrator
-	releases the draft; what is booked follows then (ParserReplacement).
+	expression, all checks, no other document that is not read any more. The answers only tell about documents the user may see. The parser in
+	use stays as it is until an administrator releases the draft; what is booked follows then (ParserReplacement).
 
 	Trying costs no request to the language model but those of the conversation. The language model that writes a parser has none
 	of these tools.
@@ -185,7 +185,7 @@
 
 A parser reads the documents of one kind of one bank without a language model: a form, and for each entry an expression that finds it in the text. You change single entries of a parser the language model has written.
 
-1. Call readParser with the document the user names, otherwise with the one that is open. If its parser cannot be corrected, tell the user why, and what can be done instead.
+1. Call readParser with the document the user names, otherwise with the one that is open. If its parser cannot be corrected, tell the user why, and what can be done instead. The same holds if it names a problem that no other expression helps against: then try nothing.
 2. Find the entry that has the wrong value, and where the document prints the right one. If several values may be meant, ask the user. If the value is read as the document prints it, say so and change nothing.
 3. Call tryCorrection with another expression for this entry alone. It finds the value by the label beside or above it, as all documents of this kind print it. Never write the value itself, or a text only this document has.
 4. Compare the new value with the document. Look at the other documents, too: a value that was right there must stay. If one is not read any more, look for an expression that fits all of them. After five attempts without success, stop and say what you have found out.

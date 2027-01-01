@@ -5,6 +5,7 @@ package de.haumacher.scriniarius.bank.parser;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -14,6 +15,7 @@ import java.util.stream.Collectors;
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.util.Resources;
 
+import de.haumacher.scriniarius.bank.parser.FormReading.Difference;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter.Checks;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter.Problem;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter.Trial;
@@ -35,6 +37,12 @@ import de.haumacher.scriniarius.bank.parser.result.FormReader.Form;
  */
 public final class ParserCorrection {
 
+	/** What the assistant is told about a parser that would not be released any more as it is. */
+	private static final String NOT_BECAUSE = "This is not because of a change, the parser does not pass as it is: ";
+
+	/** Behind a problem another expression may solve, but that this one has not caused. */
+	private static final String AS_BEFORE = " (The parser without the change has this problem, too.)";
+
 	/** How much of a document is described. */
 	private static final int MAX_DOCUMENT = 9_000;
 
@@ -47,12 +55,15 @@ public final class ParserCorrection {
 	 *        What speaks against booking what the former parser reads.
 	 * @param problems
 	 *        The same for the corrected one.
+	 * @param unrelated
+	 *        What speaks against the corrected parser whatever is changed: the signature, or an expression nobody has changed. Only for the document the
+	 *        correction is made for.
 	 * @param values
 	 *        The corrected entries that have a value in the document.
 	 * @param trial
 	 *        What the corrected parser does with the document.
 	 */
-	public record Effect(List<String> changes, List<String> before, List<String> problems, Set<String> values, Trial trial) {
+	public record Effect(List<String> changes, List<String> before, List<String> problems, List<String> unrelated, Set<String> values, Trial trial) {
 
 		/** Whether the document is not read any more. */
 		public boolean isBroken() {
@@ -148,14 +159,33 @@ public final class ParserCorrection {
 	 */
 	public Effect tryOn(BinaryData file, Collection<String> names, Checks checks) {
 		DocumentText document = ParserDrafter.open(file);
-		List<String> problems = new ArrayList<>(texts(ParserDrafter.run(_parser, file, names, checks).problems()));
+		Effect effect = tryOn(document, checks);
+		List<String> problems = new ArrayList<>(effect.problems().stream().map(problem -> effect.before().contains(problem) ? problem + AS_BEFORE : problem).toList());
+		Set<String> former = new HashSet<>(texts(ParserDrafter.script(_former, document, ParserDrafter.read(_former, file, checks), names)));
+		List<String> unrelated = new ArrayList<>(ofSignature(_parser, file, document));
+		for (String problem : texts(ParserDrafter.script(_parser, document, effect.trial(), names))) {
+			if (former.contains(problem)) {
+				unrelated.add(ofExpression(problem));
+			} else {
+				problems.add(problem);
+			}
+		}
 		for (String name : _leftOut) {
 			if (ParserDrafter.isNeeded(_parser, document, name, checks)) {
 				problems.add("'" + name + "' cannot be left out: a check compares something with it, or it is booked.");
 			}
 		}
-		Effect effect = tryOn(document, checks);
-		return new Effect(effect.changes(), effect.before(), problems, effect.values(), effect.trial());
+		return new Effect(effect.changes(), effect.before(), problems, unrelated, effect.values(), effect.trial());
+	}
+
+	/** What is wrong with the signature. No correction changes it: the rules were others when the parser was released. */
+	private static List<String> ofSignature(WrittenParser parser, BinaryData file, DocumentText document) {
+		return texts(ParserDrafter.signature(parser, file, document)).stream()
+			.map(problem -> NOT_BECAUSE + problem + " No other expression helps. An administrator can have the parser written again on the page of the parsers.").toList();
+	}
+
+	private static String ofExpression(String problem) {
+		return NOT_BECAUSE + problem + " Correct this expression as well. If that does not help: An administrator can have the parser written again on the page of the parsers.";
 	}
 
 	/** Runs both parsers on another document. */
@@ -167,12 +197,26 @@ public final class ParserCorrection {
 		FormReading before = read(_former, document);
 		FormReading after = read(_parser, document);
 		Trial trial = ParserDrafter.trial(_parser, document, after, checks);
-		return new Effect(FormReading.changes(before, after), texts(ParserDrafter.trial(_former, document, before, checks).problems()), texts(trial.problems()),
+		return new Effect(FormReading.changes(before, after), texts(ParserDrafter.trial(_former, document, before, checks).problems()), texts(trial.problems()), List.of(),
 			_entries.stream().filter(after::hasValue).collect(Collectors.toSet()), trial);
 	}
 
 	private static FormReading read(WrittenParser parser, DocumentText document) {
 		return FormScript.of(parser.script()).read(document, parser.kind());
+	}
+
+	/**
+	 * The values that the second parser reads otherwise in the document than the first one. None if they fill in different forms, or if one of them is of a former version.
+	 *
+	 * @throws DraftException
+	 *         If the file cannot be read.
+	 */
+	public static List<Difference> compare(WrittenParser first, WrittenParser second, BinaryData file) {
+		if (first.kind() == null || first.kind() != second.kind()) {
+			return List.of();
+		}
+		DocumentText document = ParserDrafter.open(file);
+		return FormReading.differences(read(first, document), read(second, document));
 	}
 
 	/** The names of the entries two parsers find in different ways, also of those only one of them has. */
@@ -185,10 +229,13 @@ public final class ParserCorrection {
 	}
 
 	/** The expressions of a parser with what each of them reads in a document, the document as they see it, and how an expression is written. */
-	public static String describe(WrittenParser parser, BinaryData file, Checks checks) {
+	public static String describe(WrittenParser parser, BinaryData file, Collection<String> names, Checks checks) {
 		DocumentText document = ParserDrafter.open(file);
 		FormReading reading = read(parser, document);
-		List<String> problems = texts(ParserDrafter.trial(parser, document, reading, checks).problems());
+		Trial trial = ParserDrafter.trial(parser, document, reading, checks);
+		List<String> problems = new ArrayList<>(texts(trial.problems()));
+		problems.addAll(ofSignature(parser, file, document));
+		texts(ParserDrafter.script(parser, document, trial, names)).forEach(problem -> problems.add(ofExpression(problem)));
 		return "## Entries\n\n" + parser.script().strip() + "\n\n## What they read in this document\n\n" + FormReading.table(List.of(reading))
 			+ "\n\n## Problems\n\n" + (problems.isEmpty() ? "None" : "- " + String.join("\n- ", problems)) + "\n\n## The document\n\n" + ParserDrafter.shorten(ParserDrafter.text(document), MAX_DOCUMENT).strip()
 			+ "\n\n## Entries of this form\n\n" + ParserDrafter.guide(parser.kind(), document.isPdf());

@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -17,6 +18,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import com.top_logic.basic.util.ResKey;
 import com.top_logic.model.TLClassifier;
@@ -181,13 +183,67 @@ final class SecurityImport {
 				// If the money is there, the payment has the day of the bank account.
 				.filter(payment -> BankRecords.isFromDocument(payment) && Payments.postings(payment).stream().allMatch(Portfolios::isOfSecurity)).forEach(payment -> {
 					follow(payment, Payments.DATE, Days.stored(dayOf(former)), Days.stored(dayOf(now)));
+					follow(payment, BankRecords.PAYEE, nameOf(former), nameOf(now));
 					follow(payment, BankRecords.PURPOSE, former.description(), now.description());
 				});
 		}
 	}
 
-	private static LocalDate dayOf(BankForm.Settlement settlement) {
+	static LocalDate dayOf(BankForm.Settlement settlement) {
 		return settlement.paymentDay() == null ? settlement.day() : settlement.paymentDay();
+	}
+
+	private static String nameOf(BankForm.Settlement settlement) {
+		return settlement.units().security() == null ? null : settlement.units().security().name();
+	}
+
+	/**
+	 * Whether a payment a person has said something about would go or lose that if the document was read otherwise: the settlement is not there any more or is about
+	 * something else, or its money is another amount than the one that is booked.
+	 */
+	static boolean loses(TLObject document, BankForm before, ParseResult result) {
+		List<BankForm.Settlement> former = before.settlements();
+		List<BankForm.Settlement> now = BankForm.of(result).settlements();
+		Map<String, Long> totals = new HashMap<>();
+		for (int n = 0; n < result.transactions().size(); n++) {
+			List<ProposedPosting> postings = result.transactions().get(n).postings().stream().filter(posting -> role(posting.account()) != null).toList();
+			List<String> keys = keys(postings, n);
+			int main = IntStream.range(0, postings.size()).filter(index -> isPosition(postings.get(index))).findFirst().orElse(0);
+			if (!keys.isEmpty()) {
+				totals.put(keys.get(main), Long.valueOf(postings.stream().mapToLong(posting -> Cents.round(posting.value().doubleValue())).sum()));
+			}
+		}
+		Map<TLObject, List<String>> payments = BankRecords.sourcesOf(document).stream().filter(source -> source.tContainer() != null && !Payments.isPayment(source.tContainer()))
+			.filter(source -> source.tContainer().tContainer() != null)
+			.collect(Collectors.groupingBy(source -> source.tContainer().tContainer(), LinkedHashMap::new, Collectors.mapping(BankRecords::key, Collectors.toList())));
+		return payments.entrySet().stream().filter(payment -> BankRecords.isOfPerson(payment.getKey())).anyMatch(payment -> {
+			Long total = payment.getValue().stream().map(totals::get).filter(Objects::nonNull).findFirst().orElse(null);
+			if (total == null || former.size() != now.size() && payment.getValue().stream().anyMatch(key -> isOther(former, now, key))) {
+				return true;
+			}
+			return Payments.postings(payment.getKey()).stream().filter(posting -> !Portfolios.isOfSecurity(posting)).anyMatch(money -> Cents.ofPosting(money) != -total.longValue());
+		});
+	}
+
+	/** Whether the settlement with the number the key begins with is about another security than before. */
+	private static boolean isOther(List<BankForm.Settlement> former, List<BankForm.Settlement> now, String key) {
+		String number = key.replaceFirst("/.*", "");
+		if (number.equals(key)) {
+			return false;
+		}
+		int index = Integer.parseInt(number);
+		return index >= former.size() || index >= now.size() || !Objects.equals(former.get(index).units().security(), now.get(index).units().security());
+	}
+
+	private static boolean isPosition(ProposedPosting posting) {
+		return posting.account() instanceof AccountRef.DepotPosition;
+	}
+
+	/** What tells the postings of a settlement from all others, without that of the money. */
+	private static List<String> keys(List<ProposedPosting> postings, int index) {
+		Map<String, Integer> numbers = new HashMap<>();
+		return postings.stream().map(posting -> posting.sourceLineHash() != null ? posting.sourceLineHash()
+			: index + "/" + role(posting.account()) + "/" + numbers.merge(role(posting.account()), Integer.valueOf(1), Integer::sum)).toList();
 	}
 
 	private static void follow(TLObject object, String attribute, Object before, Object now) {
@@ -204,7 +260,7 @@ final class SecurityImport {
 	}
 
 	/** The portfolio with the number, or if the document names none, the one it is in. */
-	private static TLObject portfolio(TLObject document, String number) {
+	static TLObject portfolio(TLObject document, String number) {
 		Collection<TLObject> found = number != null ? Portfolios.withNumber((TLObject) document.tValueByName(Payments.AREA), number)
 			: new LinkedHashSet<>(Payments.objects(document.tValueByName(Payments.DOSSIERS)).stream().map(Portfolios::above).filter(Objects::nonNull).toList());
 		return found.size() == 1 ? found.iterator().next() : null;
@@ -282,7 +338,7 @@ final class SecurityImport {
 		BigDecimal sum = BigDecimal.ZERO;
 		LocalDate moneyDay = null;
 		boolean hasMoney = false;
-		Map<String, Integer> numbers = new HashMap<>();
+		Iterator<String> keys = keys(transaction.postings().stream().filter(posting -> role(posting.account()) != null).toList(), index).iterator();
 		for (ProposedPosting posting : transaction.postings()) {
 			sum = sum.add(posting.value());
 			String role = role(posting.account());
@@ -294,8 +350,7 @@ final class SecurityImport {
 			Security named = security(posting);
 			TLObject security = security(named == null ? about : named);
 			boolean isPosition = role.equals(Portfolios.SECURITY);
-			String key = posting.sourceLineHash() != null ? posting.sourceLineHash() : index + "/" + role + "/" + numbers.merge(role, Integer.valueOf(1), Integer::sum);
-			parts.add(new Part(key, isPosition ? security : Portfolios.category(_portfolio, role), security, Cents.round(posting.value().doubleValue()),
+			parts.add(new Part(keys.next(), isPosition ? security : Portfolios.category(_portfolio, role), security, Cents.round(posting.value().doubleValue()),
 				isPosition ? Double.valueOf(posting.amount().doubleValue()) : null, isPosition ? movement(transaction, posting) : null, posting));
 		}
 		if (parts.isEmpty() || hasMoney && sum.signum() != 0) {

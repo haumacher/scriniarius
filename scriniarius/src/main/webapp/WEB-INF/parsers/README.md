@@ -151,11 +151,16 @@ is begun anew once; after that, and after any error, somebody has to ask again.
 **Single entries are corrected by Albert**, when a user says that a value is wrong (skill `correct-parser` and its tools in `scriniarius.parsers.config.xml`, functions `scriniariusParserEntries`,
 `scriniariusTryParser`, `scriniariusCorrectParser`, class `Corrections`). `ParserCorrection` puts other expressions into the script, or leaves entries out, and compares what both scripts read, in
 the document and in up to 20 others of the parser. The same gates hold as for a draft of the language model, and a correction is refused if another document is not read any more that
-was read before. Of documents the user may not see, the answer has the number only. The result is a draft that refers to the parser it replaces (`Parser#replaces`), and so is a parser written again.
+was read before. The answers only tell about documents the user may see: with a number of the others, somebody could find out step by step what those print. Saving tries the others, too, if
+nothing else speaks against the correction, and says at most that one would not be read any more. What the parser in use does not pass either, such as a signature without the
+name of the bank by older rules, is told apart from what the change has caused, and told by `scriniariusParserEntries` at once. The result is a draft that refers to the parser it replaces (`Parser#replaces`), and so is a parser written again.
 
-**When a parser that replaces another is released**, that one is switched off, and what was confirmed for it counts for the new one (`Parsers.takeOver`). `ReadingService` then reads its
-documents by both (`ParserReplacement`), and books again those whose form is another one. A document stays as booked if the new parser does not read it, if it has texts
-nobody has confirmed, or if a payment somebody has assigned would be lost. The page of the parser says before the release how many documents that are.
+**Of the parsers connected by `Parser#replaces`, one is in use** (`Parsers.chain`, in both directions): each release switches the others off, also that of a former parser, which undoes
+a correction. What was confirmed for them counts for the released one (`Parsers.takeOver`); a column the former parser has compared is still compared if this one reads it for an entry.
+Before anything else is read, `ReadingService` reads the documents of the others by both (`ParserReplacement`), and books again those whose form is another one, on another account
+or portfolio if they state that now. A line keeps its payment if there is no doubt which one it was (`BankImport.keys`). A document stays as booked if the new parser does
+not read it, if it has texts nobody has confirmed, or if something a person has added to a payment or decided about it would be lost (`BankRecords.isOfPerson`); why is stored at it
+(`BankDocument#kept`). The page of the parser lists before the release what changes (`scriniariusParserReplacement`). A parser cannot be deleted while documents have to follow for which it is needed.
 
 A draft passes if the form is complete and its checks (`FormChecks`, the ones a person's entries have to pass, too) find
 nothing, and if `ScriptReview` finds no fixed position, no value of the document and a signature that names the bank. The name of a person the archive knows counts as a value, unless it is part of the name of the

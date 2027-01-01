@@ -38,7 +38,12 @@ import de.haumacher.scriniarius.bank.parser.ParserDrafter.Trial;
  * <p>
  * The assistant does that with the tools of <code>scriniarius.parsers.config.xml</code>: it reads the parser, tries other expressions, and has the
  * result stored as a draft. That replaces the former parser when an administrator releases it, and passes the same checks as one the language model
- * has written. All answers are texts for the assistant. Of a document the user may not see, they say nothing but that there is one.
+ * has written. All answers are texts for the assistant.
+ * </p>
+ *
+ * <p>
+ * They only tell about documents the user may see: with a count of the others, somebody could find out step by step what those print. Whether one of them would not be read any
+ * more is only said when a correction is saved that nothing else speaks against. The administrator who releases the parser gets the numbers ({@link ParserReplacement}).
  * </p>
  */
 final class Corrections {
@@ -142,7 +147,7 @@ final class Corrections {
 		try {
 			return "Parser '" + parser.tValueByName(Parsers.DOCUMENT_TYPE) + "', " + (base.isDraft() ? "waits for its release, not in use" : "released, in use") + "\nKind: "
 				+ BankForms.documentKind(parser).scriptName() + "\nLeft out, since nothing was found for them: " + (leftOut == null ? "nothing" : leftOut.replace("\n", ", "))
-				+ "\n\n" + ParserCorrection.describe(Parsers.toParser(parser), BankImport.file(document), FormChecks::ofParser);
+				+ "\n\n" + ParserCorrection.describe(Parsers.toParser(parser), BankImport.file(document), Parsers.names(document), FormChecks::ofParser);
 		} catch (DraftException ex) {
 			return "The file of the document cannot be read.";
 		}
@@ -162,7 +167,7 @@ final class Corrections {
 				return "Nothing was tried:\n" + list(attempt.correction().mistakes());
 			}
 			List<String> refusals = refusals(document, attempt);
-			return text(attempt) + "\n\n## Saving\n\n" + (refusals.isEmpty() ? "It can be saved." : "It would be refused:\n" + list(refusals));
+			return text(attempt) + "\n\n## Saving\n\n" + (refusals.isEmpty() ? "It can be saved, unless a document the user has no access to would not be read any more." : "It would be refused:\n" + list(refusals));
 		} catch (DraftException ex) {
 			return "The file of the document cannot be read.";
 		}
@@ -186,6 +191,9 @@ final class Corrections {
 			List<String> refusals = refusals(document, attempt);
 			if (!refusals.isEmpty()) {
 				return answer(false, "Nothing was saved:\n" + list(refusals) + "\n\n" + text(attempt));
+			}
+			if (attempt.others().breaksHidden(attempt.correction())) {
+				return answer(false, "Nothing was saved:\n- At least one document the user has no access to would not be read any more.\n\n" + text(attempt));
 			}
 			TLObject parser = store(document, attempt);
 			return answer(true, "Saved as the parser '" + parser.tValueByName(Parsers.DOCUMENT_TYPE) + "'. It waits for its release on the page of the parsers in the administration, "
@@ -228,16 +236,17 @@ final class Corrections {
 	/** Why the correction is not stored. */
 	private static List<String> refusals(TLObject document, Attempt attempt) {
 		List<String> result = new ArrayList<>(attempt.own().problems());
+		result.addAll(attempt.own().unrelated());
 		Others others = attempt.others();
 		if (others._broken > 0) {
 			result.add("Documents that were read before would not be read any more: " + others._broken);
 		}
 		attempt.correction().entries().stream().filter(name -> !attempt.own().values().contains(name) && !others._values.contains(name) && isShown(attempt, name))
-			.forEach(name -> result.add("'" + name + "' finds nothing, neither in this document nor in another one."));
+			.forEach(name -> result.add("'" + name + "' finds nothing, neither in this document nor in another one the user has access to."));
 		TLObject replaced = attempt.base().replaced();
 		if (result.isEmpty()) {
 			// This opens further files.
-			String other = Parsers.fitsOther(attempt.correction().parser(), document, replaced);
+			String other = Parsers.fitsOther(attempt.correction().parser(), document, replaced, Corrections::isVisible);
 			if (other != null) {
 				result.add("It would also book documents of the parser '" + other + "'.");
 			}
@@ -256,18 +265,22 @@ final class Corrections {
 
 	private static String text(Attempt attempt) {
 		Effect own = attempt.own();
+		List<String> problems = Stream.concat(own.problems().stream(), own.unrelated().stream()).toList();
 		return "## This document, before -> after\n\n" + (own.changes().isEmpty() ? "No value changes." : list(own.changes())) + "\n\n## Problems\n\n"
-			+ (own.problems().isEmpty() ? "None" : list(own.problems())) + "\n\n## Other documents of this parser\n\n" + attempt.others().text();
+			+ (problems.isEmpty() ? "None" : list(problems)) + "\n\n## Other documents of this parser\n\n" + attempt.others().text();
 	}
 
 	private static String list(Collection<String> lines) {
 		return lines.stream().map(line -> "- " + line).collect(Collectors.joining("\n"));
 	}
 
-	/** What a correction does to the other documents of the parser, in all areas. */
-	private static final class Others {
+	private static boolean isVisible(TLObject document) {
+		Person user = TLContext.currentUser();
+		return user == null || ModelAccessRights.getInstance().isAllowed(user, document, SimpleBoundCommandGroup.READ);
+	}
 
-		private final Person _user = TLContext.currentUser();
+	/** What a correction does to the other documents of the parser the user may see. */
+	private static final class Others {
 
 		private final List<Tried> _tried = new ArrayList<>();
 
@@ -282,31 +295,51 @@ final class Corrections {
 
 		private int _changed;
 
-		/** Those of {@link #_broken} and {@link #_changed} the user may not see. */
-		private int _hidden;
+		/** Those the user may not see. */
+		private final List<TLObject> _hidden;
 
 		private final int _left;
 
 		Others(TLObject document, Base base, ParserCorrection correction) {
 			long end = System.currentTimeMillis() + MAX_TIME;
-			Set<TLObject> documents = documents(document, base);
+			Set<TLObject> all = documents(document, base);
+			Set<TLObject> documents = all.stream().filter(Corrections::isVisible).collect(Collectors.toCollection(LinkedHashSet::new));
+			_hidden = all.stream().filter(other -> !documents.contains(other)).toList();
 			for (TLObject other : documents) {
 				if (_count == MAX_OTHERS || System.currentTimeMillis() > end) {
 					break;
 				}
-				tryOn(document, other, BankImport.file(other), correction);
+				tryOn(other, BankImport.file(other), correction);
 			}
 			_left = documents.size() - _count;
 			if (base.isDraft() && _left == 0) {
 				// Nothing was read with it yet.
-				ParserSamples.fitting(correction.parser(), document, documents, () -> _count == MAX_OTHERS || System.currentTimeMillis() > end,
-					(other, file) -> tryOn(document, other, file, correction));
+				ParserSamples.fitting(correction.parser(), document, all, () -> _count == MAX_OTHERS || System.currentTimeMillis() > end,
+					(other, file) -> tryOn(other, file, correction));
 			}
+		}
+
+		/** Whether a document the user may not see is not read any more. It tries as many of them as of the others. */
+		boolean breaksHidden(ParserCorrection correction) {
+			long end = System.currentTimeMillis() + MAX_TIME;
+			for (TLObject other : _hidden.subList(0, Math.min(_hidden.size(), MAX_OTHERS))) {
+				if (System.currentTimeMillis() > end) {
+					break;
+				}
+				try {
+					if (correction.tryOnOther(BankImport.file(other), FormChecks::ofParser).isBroken()) {
+						return true;
+					}
+				} catch (DraftException ex) {
+					// The former one did not read it either.
+				}
+			}
+			return false;
 		}
 
 		/** Those somebody has confirmed come first, then those of the same area. */
 		private static Set<TLObject> documents(TLObject document, Base base) {
-			List<TLObject> parsers = Parsers.withReplaced(base.parser());
+			List<TLObject> parsers = Parsers.chain(base.parser());
 			Set<TLObject> result = new LinkedHashSet<>();
 			for (TLObject parser : parsers) {
 				if (parser.tValueByName(Parsers.SAMPLE) instanceof TLObject sample) {
@@ -323,7 +356,7 @@ final class Corrections {
 			return result;
 		}
 
-		private void tryOn(TLObject document, TLObject other, BinaryData file, ParserCorrection correction) {
+		private void tryOn(TLObject other, BinaryData file, ParserCorrection correction) {
 			_count++;
 			Effect effect;
 			try {
@@ -344,9 +377,7 @@ final class Corrections {
 			} else {
 				_changed++;
 			}
-			if (_user != null && !ModelAccessRights.getInstance().isAllowed(_user, other, SimpleBoundCommandGroup.READ)) {
-				_hidden++;
-			} else if (_shown.size() < MAX_SHOWN) {
+			if (_shown.size() < MAX_SHOWN) {
 				_shown.add("'" + MetaLabelProvider.INSTANCE.getLabel(other) + "' " + (effect.isBroken() ? "is not read any more:\n" + list(effect.problems()) : "changes:\n" + list(effect.changes())));
 			}
 		}
@@ -356,11 +387,9 @@ final class Corrections {
 			if (_left > 0) {
 				result.append("\nNot tried: ").append(_left);
 			}
-			if (_hidden > 0) {
-				result.append("\nOf those that change or are not read any more, the user has no access to ").append(_hidden).append('.');
-			}
+			result.append("\nOnly documents the user has access to are counted. There may be others the user has no access to. They are tried when the correction is saved.");
 			_shown.forEach(shown -> result.append("\n\n").append(shown));
-			int further = _changed + _broken - _hidden - _shown.size();
+			int further = _changed + _broken - _shown.size();
 			if (further > 0) {
 				result.append("\n\nand ").append(further).append(" more");
 			}

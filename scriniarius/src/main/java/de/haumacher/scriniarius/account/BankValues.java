@@ -11,6 +11,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import com.top_logic.model.TLObject;
 
@@ -159,6 +160,20 @@ final class BankValues {
 		String purpose = oneLine(posting.tValueByName(BankRecords.PURPOSE));
 		return new Taken((Date) (booked == null ? posting.tValueByName(BankRecords.VALUE_DATE) : booked),
 			oneLine(posting.tValueByName("counterparty")), purpose == null ? oneLine(posting.tValueByName("bookingText")) : purpose);
+	}
+
+	/**
+	 * Whether somebody has written another day, payee or purpose than the one the payment has taken over. Of a transfer, either line may have been the one it was taken from.
+	 */
+	static boolean isChanged(TLObject payment) {
+		if (Settlements.isSettled(payment) && Payments.postings(payment).stream().allMatch(Portfolios::isOfSecurity)) {
+			return Settlements.isChanged(payment);
+		}
+		List<Taken> taken = Payments.postings(payment).stream().filter(posting -> !Portfolios.isOfSecurity(posting) && Transfers.isStated(posting)).map(BankValues::taken).toList();
+		// Without a line, nobody knows what the payment has said.
+		return taken.isEmpty() || taken.stream().noneMatch(line -> line.date() == null || Days.of(line.date()).equals(Days.of(payment.tValueByName(Payments.DATE))))
+			|| taken.stream().noneMatch(line -> Objects.equals(line.payee(), oneLine(payment.tValueByName(BankRecords.PAYEE))))
+			|| taken.stream().noneMatch(line -> Objects.equals(line.purpose(), oneLine(payment.tValueByName(BankRecords.PURPOSE))));
 	}
 
 	private static void follow(TLObject posting, Taken before, Taken now) {

@@ -173,6 +173,18 @@ final class BankRecords {
 		return Boolean.TRUE.equals(payment.tValueByName(FROM_DOCUMENT));
 	}
 
+	/**
+	 * Whether a person has entered the payment, or has added, changed or decided anything about it. Such a payment is not given up because a document is read otherwise.
+	 */
+	static boolean isOfPerson(TLObject payment) {
+		return !isFromDocument(payment) || Boolean.TRUE.equals(payment.tValueByName(AutomaticAssignment.DECIDED))
+			|| payment.tValueByName("notes") instanceof String notes && !notes.isBlank()
+			|| Stream.of(Payments.DOSSIERS, Payments.NOT_INVOICES, Payments.ONLY_ONCE).anyMatch(name -> !Payments.objects(payment.tValueByName(name)).isEmpty())
+			|| payment.tValueByName(Payments.INVOICE) != null && !Boolean.TRUE.equals(payment.tValueByName(AutomaticAssignment.BY_INVOICE))
+			|| payment.tValueByName(AutomaticAssignment.BECAUSE) == null && Payments.assigned(payment).stream().anyMatch(posting -> !Portfolios.isOfSecurity(posting))
+			|| BankValues.isChanged(payment);
+	}
+
 	/** The accounts of the area with the IBAN: at most one, unless a script has just written a second one. */
 	static List<TLObject> withIban(TLObject area, String iban) {
 		return Payments.objects(area.tReferers(reference("Account", Payments.AREA))).stream()

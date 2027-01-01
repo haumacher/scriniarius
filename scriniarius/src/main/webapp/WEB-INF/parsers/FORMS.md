@@ -30,7 +30,8 @@ brackets at the end of a line are those the line is for; the model is told nothi
 - portfolio: number of the securities account
 - isin, wkn, security: the security; security is its name
 - day: date of the trade; of an income or a tax, the day of payment
-- quantity: number of units, or the nominal value of a bond
+- quantity: number of units, or the nominal value of a bond [Purchase, Sale, HoldingChange]
+- quantity: the units the amount is paid for, or the nominal value of a bond; not units that are moved [Dividend, Distribution, Interest, AdvanceTax]
 - price, priceCurrency: of one unit, or what one unit pays out. priceCurrency only if none is printed beside it: "EUR", or "%" for a price in percent
 - gross: value or income before all charges, not the amount a tax is calculated from. One in another currency is taken as originalAmount, and exchangeRate converts it and the charges [Purchase, Sale, Dividend, Distribution, Interest, AdvanceTax]
 - originalAmount, originalCurrency, exchangeRate: the gross amount in another currency, if it is printed beside that in EUR [Purchase, Sale, Dividend, Distribution, Interest, AdvanceTax]

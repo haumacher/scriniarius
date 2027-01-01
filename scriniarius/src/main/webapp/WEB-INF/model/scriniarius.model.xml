@@ -2780,6 +2780,14 @@
 							<visibility value="hidden"/>
 						</annotations>
 					</property>
+					<!-- Why it stays as the parser has read it that another one has replaced, in the same form. Empty if it follows, or has still to. -->
+					<property name="kept"
+						type="tl.core:Text"
+					>
+						<annotations>
+							<visibility value="hidden"/>
+						</annotations>
+					</property>
 					<!-- Empty for a document of a former version, until it is queued. See de.haumacher.scriniarius.filing.ReadingService. -->
 					<reference name="formState"
 						type="BankFormState"
@@ -3664,6 +3672,38 @@
 				</attributes>
 			</class>
 
+			<!-- What the release of a parser changes in a document the former one has read. Calculated for the page and never stored. -->
+			<class name="ParserChange">
+				<annotations>
+					<fulltext-relevant value="false"/>
+					<label>
+						<label-provider get-label="change -> label($change.get(`scriniarius:ParserChange#document`))"
+							without-security="true"
+						/>
+					</label>
+					<main-properties properties="document,entry,before,after,effect"/>
+				</annotations>
+				<attributes>
+					<reference name="document"
+						type="Document"
+					/>
+					<!-- Empty if the document is not read as a whole. -->
+					<property name="entry"
+						type="tl.core:String"
+					/>
+					<property name="before"
+						type="tl.core:Text"
+					/>
+					<property name="after"
+						type="tl.core:Text"
+					/>
+					<!-- Whether the document follows, or why it does not. -->
+					<property name="effect"
+						type="tl.core:Text"
+					/>
+				</attributes>
+			</class>
+
 			<!--
 				That somebody has confirmed that a document is what its parser takes it for. Another document whose texts are all in confirmed ones
 				of this parser is booked without a question, see PrintedTexts.
@@ -3790,7 +3830,7 @@
 					<reference name="sample"
 						type="Document"
 					/>
-					<!-- The parser that is switched off when this one is released: one that was corrected or written anew. -->
+					<!-- The parser this one was made to replace, by a correction or written anew. Of all that are connected by it, one is in use. -->
 					<reference name="replaces"
 						type="Parser"
 					/>

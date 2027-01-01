@@ -464,6 +464,11 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 		if (booked != null) {
 			return new Step(Kind.TEXTS, booked, 0);
 		}
+		// Neither: until they say what the new parser reads, the lines of another document that states the same would be booked once more.
+		TLObject replaced = nextReplaced();
+		if (replaced != null) {
+			return new Step(Kind.REPLACED, replaced, 0);
+		}
 
 		boolean halted = Boolean.TRUE.equals(Archive.root().tValueByName(HALTED));
 		long modelPause = _model.pause();
@@ -531,19 +536,20 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 	}
 
 	/**
-	 * The next document of a bank that is booked and to be looked at once more, <code>null</code> if there is none. Which ones are left is stored,
-	 * so that this goes on after a start.
+	 * The next document that has to follow the parser that is used instead of the one that has read it, <code>null</code> if there is none. Which ones are left is stored, so
+	 * that this goes on after a start.
 	 */
-	private Step nextOfBank() {
+	private TLObject nextReplaced() {
 		Object parsers = ParserReplacement.stamp();
 		if (!parsers.equals(_replacing)) {
 			_replacing = parsers;
 			_replaced = new ArrayDeque<>(ParserReplacement.outdated());
 		}
-		TLObject replaced = _replaced.poll();
-		if (replaced != null) {
-			return new Step(Kind.REPLACED, replaced, 0);
-		}
+		return _replaced.poll();
+	}
+
+	/** The next document of a bank a former version has booked that has no form yet, <code>null</code> if there is none. Which ones are left is stored, too. */
+	private Step nextOfBank() {
 		if (_withoutForm == null) {
 			_withoutForm = new ArrayDeque<>(BankImport.withoutForm());
 		}
@@ -794,8 +800,12 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 	private void readReplaced(TLObject document) {
 		try {
 			Person account = asRoot(() -> reader(document));
-			ParserReplacement.Reading reading = account == null ? null : asRoot(() -> ParserReplacement.read(document));
+			ParserReplacement.Reading reading = asRoot(() -> document.tValid() ? ParserReplacement.read(document) : null);
 			if (reading == null || stopped()) {
+				return;
+			}
+			if (account == null) {
+				keepReplaced(document);
 				return;
 			}
 			// What it is called was given in the language of this account.
@@ -813,8 +823,18 @@ public class ReadingService extends ConfiguredManagedClass<ReadingService.Config
 			if (!stopped()) {
 				// Tried again after the next start. Until then, it stays as it was booked.
 				Logger.warn("Document " + document.tIdLocal() + " could not be booked as its new parser reads it.", ex, ReadingService.class);
+				keepReplaced(document);
 			}
 		}
+	}
+
+	private void keepReplaced(TLObject document) {
+		changing(administrator(), () -> {
+			if (document.tValid()) {
+				inTransaction(I18NConstants.TX_REPLACED, () -> ParserReplacement.failed(document));
+			}
+			return null;
+		});
 	}
 
 	/** Gives a document of a bank its form. That needs no language model. */

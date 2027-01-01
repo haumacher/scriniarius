@@ -404,7 +404,7 @@ public final class ParserRequests {
 
 	/** The type of a document of another parser that the one written for the document fits, too, <code>null</code> if there is none. */
 	public static String fitsOther(WrittenParser parser, Work work) {
-		return Parsers.fitsOther(parser, work.document(), Parsers.activeOf(work.document()));
+		return Parsers.fitsOther(parser, work.document(), Parsers.activeOf(work.document()), document -> true);
 	}
 
 	/** Stores the parser as a draft, with what it does with other documents. */

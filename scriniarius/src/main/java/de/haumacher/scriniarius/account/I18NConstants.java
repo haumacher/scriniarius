@@ -424,8 +424,8 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey1 REPLACES_READ__DOCUMENTS;
 
 	/**
-	 * @en {0} documents were read with the former parser, and the newest {1} of them were tried with this one.
-	 * @de Mit dem bisherigen Parser wurden {0} Dokumente gelesen, und die neuesten {1} davon wurden mit diesem probiert.
+	 * @en {0} documents were read with the former parser, and the newest {1,choice,1#one|1<{1}} of them {1,choice,1#was|1<were} compared.
+	 * @de Mit dem bisherigen Parser wurden {0} Dokumente gelesen, und {1,choice,1#das neueste|1<die neuesten {1}} davon {1,choice,1#wurde|1<wurden} verglichen.
 	 */
 	public static ResKey2 REPLACES_READ__DOCUMENTS_COMPARED;
 
@@ -436,10 +436,88 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey1 REPLACES_CHANGED__DOCUMENTS;
 
 	/**
-	 * @en {0,choice,1#One stays|1<{0} stay} as booked, since this parser does not read {0,choice,1#it|1<them} completely, its texts are not confirmed, or a payment somebody has assigned would be lost.
-	 * @de {0,choice,1#Eines bleibt|1<{0} bleiben} wie gebucht, weil dieser Parser {0,choice,1#es|1<sie} nicht vollständig liest, Texte darin nicht bestätigt sind oder eine Zahlung verloren ginge, die jemand zugeordnet hat.
+	 * @en {0,choice,1#One stays|1<{0} stay} as booked; why is said below.
+	 * @de {0,choice,1#Eines bleibt|1<{0} bleiben} wie gebucht; warum, steht unten.
 	 */
 	public static ResKey1 REPLACES_KEPT__DOCUMENTS;
+
+	/**
+	 * @en {0,choice,1#One of these documents is|1<{0} of these documents are} not listed, since you have no access to {0,choice,1#it|1<them}.
+	 * @de {0,choice,1#Eines dieser Dokumente ist|1<{0} dieser Dokumente sind} nicht aufgeführt, weil Sie keinen Zugriff darauf haben.
+	 */
+	public static ResKey1 REPLACES_HIDDEN__DOCUMENTS;
+
+	/**
+	 * @en {0,choice,1#One older document was|1<{0} older documents were} not compared, so that nothing is said about {0,choice,1#it|1<them} here. What was booked follows there, too.
+	 * @de {0,choice,1#Ein älteres Dokument wurde|1<{0} ältere Dokumente wurden} nicht verglichen, sodass hier nichts darüber steht. Auch dort folgt, was gebucht ist.
+	 */
+	public static ResKey1 REPLACES_NOT_COMPARED__DOCUMENTS;
+
+	/**
+	 * @en What was booked follows
+	 * @de Was gebucht ist, folgt
+	 */
+	public static ResKey CHANGE_FOLLOWS;
+
+	/**
+	 * @en {0} (settlement {1})
+	 * @de {0} (Abrechnung {1})
+	 */
+	public static ResKey2 CHANGE_IN_PART__FIELD_NUMBER;
+
+	/**
+	 * @en {0} (row {1})
+	 * @de {0} (Zeile {1})
+	 */
+	public static ResKey2 CHANGE_IN_ROW__FIELD_NUMBER;
+
+	/**
+	 * @en received
+	 * @de erhalten
+	 */
+	public static ResKey CHANGE_RECEIVED;
+
+	/**
+	 * @en The new parser does not read it completely, or an administrator would have to confirm it first.
+	 * @de Der neue Parser liest es nicht vollständig, oder ein Administrator müsste es erst bestätigen.
+	 */
+	public static ResKey KEPT_NOT_READ;
+
+	/**
+	 * @en It was booked by a former version, which has not stored what it says.
+	 * @de Es wurde von einer früheren Version gebucht, die nicht gespeichert hat, was darin steht.
+	 */
+	public static ResKey KEPT_FORMER_VERSION;
+
+	/**
+	 * @en Otherwise something would be lost that somebody has added or decided about one of its payments.
+	 * @de Sonst ginge verloren, was jemand zu einer seiner Zahlungen ergänzt oder entschieden hat.
+	 */
+	public static ResKey KEPT_ADDED;
+
+	/**
+	 * @en The new parser finds another account or portfolio in it. If it was booked there, something would be lost that somebody has added or decided about one of its payments.
+	 * @de Der neue Parser findet darin ein anderes Konto oder Depot. Würde es dort gebucht, ginge verloren, was jemand zu einer seiner Zahlungen ergänzt oder entschieden hat.
+	 */
+	public static ResKey KEPT_MOVED;
+
+	/**
+	 * @en It could not be booked again. That is tried once more after the next start of the application.
+	 * @de Es ließ sich nicht neu buchen. Nach dem nächsten Start der Anwendung wird das noch einmal versucht.
+	 */
+	public static ResKey KEPT_FAILED;
+
+	/**
+	 * @en Documents that "{0}" has read still have to follow the parser that is used instead. That happens in the background. Delete the parser when it is done.
+	 * @de Dokumente, die „{0}“ gelesen hat, müssen noch dem Parser folgen, der jetzt verwendet wird. Das geschieht im Hintergrund. Löschen Sie den Parser, wenn es erledigt ist.
+	 */
+	public static ResKey1 ERROR_PARSER_FOLLOWED__TYPE;
+
+	/**
+	 * @en A parser that replaces "{0}" waits for its release, and the documents that were read follow then. Release or delete that one first.
+	 * @de Ein Parser, der „{0}“ ersetzt, wartet auf seine Freigabe, und die gelesenen Dokumente folgen ihm dann. Geben Sie erst diesen frei oder löschen Sie ihn.
+	 */
+	public static ResKey1 ERROR_PARSER_WAITING__TYPE;
 
 	/**
 	 * @en The document is being read. Try it when that is done.

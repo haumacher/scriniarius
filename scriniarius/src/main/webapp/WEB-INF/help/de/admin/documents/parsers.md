@@ -28,7 +28,7 @@ Parser. Ob die richtigen Wörter an der richtigen Stelle stehen, sehen nur Sie: 
    Wird eines nicht vollständig gelesen, können Sie den Parser trotzdem freigeben: Aus diesem Dokument wird nichts gebucht. Hat es dieselbe Form, ist *Neu schreiben*
    besser.
 4. Steht dort *Dieser Parser verzichtet auf einige Angaben*, hat das Sprachmodell keinen Weg gefunden, sie zu lesen, etwa eine Kontonummer, die nur
-   zum Teil gedruckt ist. Die Beträge werden ohne sie genauso gebucht. Fehlt das Konto oder das Depot, zählt das des Dossiers, in dem das
+   zum Teil gedruckt ist. Die Beträge werden ohne sie genauso gebucht. Fehlt das Konto oder das Depot, zählt das der Akte, in der das
    Dokument liegt. Brauchen Sie eine davon, sagen Sie bei *Neu schreiben*, wo sie steht.
 5. Drücken Sie *Freigeben*.
 
@@ -59,21 +59,29 @@ stimmt. Albert ändert nur diese Angaben und lässt den Rest, wie er ist. Darum 
 ## Einen korrigierten Parser freigeben
 
 Ersetzt ein Parser einen freigegebenen, weil Albert ihn korrigiert hat oder er neu geschrieben wurde, steht das oben auf der Seite in einem Kasten:
-welche Angaben er anders liest, wie viele Dokumente der bisherige gelesen hat und wie viele davon andere Werte bekommen. Sind es viele
-Dokumente, werden dafür nur die neuesten verglichen, und der Kasten sagt, wie viele.
+welche Angaben er anders liest, wie viele Dokumente der bisherige gelesen hat und wie viele davon andere Werte bekommen. Öffnen Sie darunter *Was
+sich in den Dokumenten ändert*, um jeden Wert zu sehen, den bisherigen und den neuen, und ob die Buchung folgt. Sind es viele Dokumente, werden dafür
+nur die neuesten verglichen, und der Kasten sagt, wie viele nicht.
 
-Mit der Freigabe wird der bisherige Parser abgeschaltet, und seine Dokumente werden im Hintergrund erneut gelesen. Wo ein Wert jetzt anders ist,
-folgt die Buchung. Was jemand von Hand geändert hat, bleibt, etwa der Vertrag, dem eine Zahlung zugeordnet ist, oder der Titel eines Dokuments. Ein Dokument bleibt so gebucht, wie es ist,
+Mit der Freigabe wird der bisherige Parser abgeschaltet, und seine Dokumente werden im Hintergrund erneut gelesen, noch vor allen anderen. Wo ein
+Wert jetzt anders ist, folgt die Buchung, auch in ein anderes Konto oder Depot. Was jemand von Hand geändert oder ergänzt hat, bleibt, etwa der
+Vertrag, dem eine Zahlung zugeordnet ist, eine Notiz oder der Titel eines Dokuments. Ein Dokument bleibt so gebucht, wie es ist,
 
 - wenn der neue Parser es nicht vollständig liest,
 - wenn es Texte hat, die niemand bestätigt hat, oder
-- wenn eine Zahlung verloren ginge, die jemand zugeordnet hat.
+- wenn etwas verloren ginge, was jemand zu einer seiner Zahlungen ergänzt oder entschieden hat, etwa eine Notiz, eine Akte oder die Rechnung.
 
-Was für den bisherigen Parser bestätigt ist, ist es auch für den neuen, solange beide für dieselbe Art von Dokument sind.
+Warum, steht dann beim Dokument selbst. Was für den bisherigen Parser bestätigt ist, ist es auch für den neuen, solange beide für dieselbe Art von
+Dokument sind.
+
+War die Korrektur ein Fehler? Wählen Sie den bisherigen Parser aus und drücken Sie *Freigeben*. Der korrigierte wird abgeschaltet, und die Dokumente
+folgen auf dieselbe Weise zurück. Die Seite zeigt vorher, was sich dadurch ändert.
 
 ## Abschalten und löschen
 
-*Abschalten* beendet die Verwendung eines Parsers. Was gebucht ist, bleibt. Sie können ihn wieder freigeben. *Löschen* entfernt ihn endgültig.
+*Abschalten* beendet die Verwendung eines Parsers. Was gebucht ist, bleibt. Sie können ihn wieder freigeben, und ein anderer, der inzwischen an
+seiner Stelle freigegeben wurde, wird dann abgeschaltet. *Löschen* entfernt ihn endgültig. Das muss warten, solange Dokumente, die er gelesen hat,
+noch dem Parser folgen müssen, der ihn ersetzt.
 
 ## Einen Parser der Anwendung ersetzen
 

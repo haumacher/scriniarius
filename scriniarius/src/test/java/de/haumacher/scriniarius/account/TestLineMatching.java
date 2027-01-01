@@ -3,11 +3,17 @@
  */
 package de.haumacher.scriniarius.account;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
 
 import junit.framework.TestCase;
 
 import de.haumacher.scriniarius.account.BookingTexts.Agreement;
+import de.haumacher.scriniarius.bank.parser.result.AccountRef;
+import de.haumacher.scriniarius.bank.parser.result.ProposedPosting;
 
 /**
  * Test of {@link LineMatching}: the decision table for lines that another source may have booked
@@ -101,4 +107,31 @@ public class TestLineMatching extends TestCase {
 		// Equal numbers, but the days do not let both lines find a candidate.
 		assertDecision(result(0, OPEN, NEW), "CC", "C-", "--");
 	}
+
+	/** Lines are the same only if nothing else is possible. */
+	public void testSameLines() {
+		BankLine rent = line("03-01", "Example Housing", 500, 1);
+		BankLine shop = line("03-02", "Example Shop", 20, 2);
+		BankLine named = line("03-01", "Housing", 500, 1);
+		assertEquals("The only one of this day.", Map.of(rent.key(), named.key()), BankImport.keys(List.of(rent, shop), List.of(named, shop)));
+		BankLine april = line("04-01", "Example Housing", 500, 2);
+		BankLine aprilNamed = line("04-01", "Housing", 500, 2);
+		assertEquals(Map.of(rent.key(), named.key(), april.key(), aprilNamed.key()), BankImport.keys(List.of(rent, april), List.of(named, aprilNamed)));
+		BankLine may = line("05-01", "Somebody else", 500, 2);
+		assertEquals("One is gone, and another one of the same amount was found.", Map.of(rent.key(), named.key()), BankImport.keys(List.of(rent, april), List.of(named, may)));
+		assertEquals("Nothing is common.", Map.of(), BankImport.keys(List.of(rent, shop), List.of(may, shop, line("05-02", "Example Works", 7, 3))));
+		// All days were wrong. The amounts tell which line is which, unless they are the same read from both ends.
+		BankLine first = line("06-01", "Example Housing", 500, 1);
+		BankLine second = line("06-02", "Example Shop", 20, 2);
+		assertEquals(Map.of(rent.key(), first.key(), shop.key(), second.key()), BankImport.keys(List.of(rent, shop), List.of(first, second)));
+		BankLine last = line("06-03", "Example Housing", 500, 2);
+		assertEquals(Map.of(), BankImport.keys(List.of(rent, april), List.of(first, last)));
+	}
+
+	private static BankLine line(String day, String payee, int amount, int number) {
+		LocalDate date = LocalDate.parse("2031-" + day);
+		BigDecimal value = BigDecimal.valueOf(amount);
+		return new BankLine(new ProposedPosting(new AccountRef.DocumentAccount(), value, value, null, day + payee + amount, Integer.valueOf(number), Map.of("bookingDate", date, "counterparty", payee)), date, null);
+	}
+
 }

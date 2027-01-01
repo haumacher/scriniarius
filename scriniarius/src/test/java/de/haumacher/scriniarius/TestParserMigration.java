@@ -19,7 +19,7 @@ import com.top_logic.basic.sql.PooledConnection;
  */
 public class TestParserMigration extends BasicTestCase {
 
-	private static final String TYPES = "Parser|ParserRequest|ParserRequestState|ParserReleaseState|ParserRound|ParserTrial|ParserConfirmation|Document";
+	private static final String TYPES = "Parser|ParserRequest|ParserRequestState|ParserReleaseState|ParserRound|ParserTrial|ParserConfirmation|ParserChange|BankDocument|Document";
 
 	/** What the forms have added. */
 	private static final String WITHOUT_FORMS = """
@@ -34,7 +34,10 @@ public class TestParserMigration extends BasicTestCase {
 		<delete-reference name="scriniarius:Parser#kind"/>
 		<delete-reference name="scriniarius:Parser#replaces"/>
 		<delete-class name="scriniarius:ParserRound"/>
-		<delete-class name="scriniarius:ParserTrial"/>""";
+		<delete-class name="scriniarius:ParserTrial"/>
+		<delete-property name="scriniarius:BankDocument#kept"/>
+		<delete-reference name="scriniarius:ParserChange#document"/>
+		<delete-class name="scriniarius:ParserChange"/>""";
 
 	private static final String FORMER = WITHOUT_FORMS + """
 		<delete-reference name="scriniarius:Document#parserRequest"/>
@@ -54,10 +57,10 @@ public class TestParserMigration extends BasicTestCase {
 		inFormer(connection -> {
 			migrate(connection);
 			List<String> model = model(connection, TYPES);
-			assertEquals(8, model.size());
+			assertEquals(10, model.size());
 
 			TestKindsMigration.run(connection, processors(FORMER));
-			assertEquals(1, model(connection, TYPES).size());
+			assertEquals(2, model(connection, TYPES).size());
 
 			for (int time = 0; time < 2; time++) {
 				migrate(connection);
@@ -72,12 +75,13 @@ public class TestParserMigration extends BasicTestCase {
 			migrate(connection);
 			List<String> model = model(connection, TYPES);
 			TestKindsMigration.run(connection, processors(WITHOUT_FORMS));
-			assertEquals(5, model(connection, TYPES).size());
+			assertEquals(6, model(connection, TYPES).size());
 			for (int time = 0; time < 2; time++) {
 				TestKindsMigration.run(connection, migration("Forms_of_written_parsers").getProcessors());
 				TestKindsMigration.run(connection, migration("Restart_of_parser_requests").getProcessors());
 				TestKindsMigration.run(connection, migration("Confirmed_documents").getProcessors());
 				TestKindsMigration.run(connection, migration("Replaced_parsers").getProcessors());
+				TestKindsMigration.run(connection, migration("Kept_documents").getProcessors());
 				assertEquals("The upgrade of the model finds no difference.", String.join("\n", model), String.join("\n", model(connection, TYPES)));
 			}
 		});
@@ -89,6 +93,7 @@ public class TestParserMigration extends BasicTestCase {
 		TestKindsMigration.run(connection, migration("Restart_of_parser_requests").getProcessors());
 		TestKindsMigration.run(connection, migration("Confirmed_documents").getProcessors());
 		TestKindsMigration.run(connection, migration("Replaced_parsers").getProcessors());
+		TestKindsMigration.run(connection, migration("Kept_documents").getProcessors());
 	}
 
 	/** The tests on the services of the filing. */
