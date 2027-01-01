@@ -882,8 +882,8 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey FORM_OF_SCAN;
 
 	/**
-	 * @en Left out, since what the language model has given is not printed in the document, stands at another line, or is no such value: {0}.
-	 * @de Weggelassen, da das vom Sprachmodell Genannte nicht im Dokument steht, bei einer anderen Zeile steht oder kein solcher Wert ist: {0}.
+	 * @en Left out, since what the language model has given is not printed in the document or is no such value: {0}.
+	 * @de Weggelassen, da das vom Sprachmodell Genannte nicht im Dokument steht oder kein solcher Wert ist: {0}.
 	 */
 	public static ResKey1 FORM_NOT_PRINTED__FIELDS;
 

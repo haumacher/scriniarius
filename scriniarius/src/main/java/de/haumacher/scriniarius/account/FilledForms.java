@@ -339,6 +339,39 @@ final class FilledForms {
 	}
 
 	/**
+	 * The names of the values of each line of the form that waits that are printed in the document, but at another line. They may be right, and a person looks at them. Nothing of it
+	 * is stored. Nothing is said of a scan, since nobody knows where its texts stand.
+	 *
+	 * @return The lines there is something to say of, each with a text in the language of the user.
+	 */
+	static Map<TLObject, String> textsElsewhere(TLObject document) {
+		TLObject part = waiting(document);
+		BinaryData file = BankImport.file(document);
+		if (part == null || file == null || !BankRecords.isOfAccount(part)) {
+			return Map.of();
+		}
+		List<Set<String>> names;
+		try {
+			FormFiller.Order order = order(document, file);
+			if (order.readText() != null) {
+				return Map.of();
+			}
+			names = FormFiller.elsewhere(order.document(), reading(part));
+		} catch (DraftException ex) {
+			// Somebody has given the document a file nobody can open.
+			return Map.of();
+		}
+		Map<TLObject, String> result = new LinkedHashMap<>();
+		List<TLObject> lines = Payments.objects(part.tValueByName(BankForms.LINES));
+		for (int n = 0; n < names.size(); n++) {
+			if (!names.get(n).isEmpty()) {
+				result.put(lines.get(n), Parsers.text(BankProblems.fields(names.get(n))));
+			}
+		}
+		return result;
+	}
+
+	/**
 	 * What the user is asked before the form that waits is confirmed: what is taken back, and what of a person goes with it.
 	 *
 	 * @return <code>null</code> if nothing is taken back.

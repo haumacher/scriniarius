@@ -40,9 +40,19 @@
 			expr="$statement != null and $statement.instanceOf(`scriniarius:PortfolioStatement`)"
 			inputs="statement"
 		/>
-		<derived-channel name="manyLines"
-			expr="$ofAccount and $statement.get(`scriniarius:AccountStatement#lines`).size() > 10"
-			inputs="statement, ofAccount"
+		<!-- Reads the file. -->
+		<derived-channel name="elsewhere"
+			expr="if($waits == null, null, scriniariusTextsElsewhere($document))"
+			inputs="document, waits"
+		/>
+		<derived-channel name="anyElsewhere"
+			expr="$elsewhere != null and !$elsewhere.keySet().isEmpty()"
+			inputs="elsewhere"
+		/>
+		<!-- What somebody has to look at is not folded. -->
+		<derived-channel name="foldLines"
+			expr="$ofAccount and !$anyElsewhere and $statement.get(`scriniarius:AccountStatement#lines`).size() > 10"
+			inputs="statement, ofAccount, anyElsewhere"
 			observed-types="scriniarius:BankDocument, scriniarius:DocumentLine"
 		/>
 		<!-- Reads the file. -->
@@ -100,6 +110,20 @@
 				<en>Compare the form with the document.</en>
 				<de>Vergleichen Sie das Formular mit dem Dokument.</de>
 			</title>
+		</alert>
+		<alert
+			inputs="anyElsewhere"
+			severity="warning"
+			visible-if="$anyElsewhere"
+		>
+			<title>
+				<en>Some values are printed at another line of the document.</en>
+				<de>Einige Angaben stehen im Dokument bei einer anderen Zeile.</de>
+			</title>
+			<message>
+				<en>“Further values of the lines” names them at the line they were given for. Look whether they belong to it, and correct what is wrong.</en>
+				<de>„Weitere Angaben der Zeilen“ nennt sie bei der Zeile, für die sie angegeben sind. Sehen Sie nach, ob sie dazu gehören, und korrigieren Sie, was falsch ist.</de>
+			</message>
 		</alert>
 		<alert
 			inputs="remarks, replaces"
@@ -163,8 +187,8 @@
 							</columns>
 						</attribute-table>
 						<!-- They decide to which dossier a payment is assigned, so nothing of them stays unseen. -->
-						<switch input="manyLines">
-							<case test="$manyLines">
+						<switch input="foldLines">
+							<case test="$foldLines">
 								<group
 									border="subtle"
 									collapsed="true"
@@ -187,6 +211,18 @@
 											<column attribute="amount"
 												readonly="true"
 											/>
+											<computed-column name="elsewhere"
+												exists-if="$anyElsewhere"
+												inputs="elsewhere, anyElsewhere"
+												type="tl.core:String"
+												width="220"
+											>
+												<label>
+													<en>Printed elsewhere</en>
+													<de>Steht anderswo</de>
+												</label>
+												<value>$elsewhere[$row]</value>
+											</computed-column>
 											<column attribute="counterpartyAccount"/>
 											<column attribute="counterpartyBic"/>
 											<column attribute="mandateReference"/>
@@ -222,6 +258,18 @@
 											<column attribute="amount"
 												readonly="true"
 											/>
+											<computed-column name="elsewhere"
+												exists-if="$anyElsewhere"
+												inputs="elsewhere, anyElsewhere"
+												type="tl.core:String"
+												width="220"
+											>
+												<label>
+													<en>Printed elsewhere</en>
+													<de>Steht anderswo</de>
+												</label>
+												<value>$elsewhere[$row]</value>
+											</computed-column>
 											<column attribute="counterpartyAccount"/>
 											<column attribute="counterpartyBic"/>
 											<column attribute="mandateReference"/>

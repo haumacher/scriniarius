@@ -447,7 +447,7 @@ public class TestFilledForms extends BasicTestCase {
 		assertContains("gross: '210.00' is not printed in the document", _asked.get(1));
 		Map<?, ?> waiting = waiting(_anna, document);
 		assertEquals("What the document has to say for being booked is missing: Gross amount.", waiting.get("problems"));
-		assertContains("Left out, since what the language model has given is not printed in the document, stands at another line, or is no such value: Gross amount.", waiting.get("remarks"));
+		assertContains("Left out, since what the language model has given is not printed in the document or is no such value: Gross amount.", waiting.get("remarks"));
 		failure(() -> confirm(_anna, document));
 		assertEquals("", payments());
 
@@ -466,8 +466,8 @@ public class TestFilledForms extends BasicTestCase {
 	public void testCorrectedLine() throws Exception {
 		giro();
 		TLObject document = statementOfMarch();
-		filled(document, MARCH_FORM.replace("Beispiel Werke", "Laden Werke"));
-		assertContains("Left out, since what the language model has given is not printed in the document, stands at another line, or is no such value: Payee", waiting(_anna, document).get("remarks"));
+		filled(document, MARCH_FORM.replace("Beispiel Werke", "Invented Works"));
+		assertContains("Left out, since what the language model has given is not printed in the document or is no such value: Payee", waiting(_anna, document).get("remarks"));
 		String line = "d -> $d.get(`scriniarius:Document#bankDocument`).get(`scriniarius:AccountStatement#lines`).firstElement()";
 		change(_anna, line + ".set(`scriniarius:StatementLine#amount`, 250.0)", document);
 		assertContains("1,270.50", waiting(_anna, document).get("problems"));
@@ -481,7 +481,32 @@ public class TestFilledForms extends BasicTestCase {
 		readAgain(_anna, document);
 		assertNull(origin(document));
 		assertEquals(MARCH_BOOKED, payments());
-		assertEquals("A text that stands at another line is asked for once more.", 2, _asked.size());
+		assertEquals("What is not printed is asked for once more.", 2, _asked.size());
+	}
+
+	/** A value that is printed at another line stays and is named at its own, without a second call. It is a hint, and a person decides. */
+	public void testTextElsewhere() throws Exception {
+		giro();
+		String[] lines = { "02.|Beispiel Werke|250,50", "05.|Laden Beispiel|80,00-", "09.|Verein Muster|30,00-" };
+		TLObject document = read(_anna, _area, statement("03", "1.100,00 1.240,50", lines), "Statement");
+		assertEquals("[]", elsewhere(_anna, document));
+		filled(document, filledStatement("03", "1.100,00 1.240,50", lines).replace("Beispiel Werke", "Verein Muster"));
+		assertEquals("A text at another line costs no second call.", 1, _asked.size());
+		assertEquals("[Verein Muster: Payee or payer]", elsewhere(_anna, document));
+		assertEquals("[]", elsewhere(_ben, document));
+		assertNull(waiting(_anna, document).get("problems"));
+		assertNull(waiting(_anna, document).get("remarks"));
+		change(_anna, "d -> $d.get(`scriniarius:Document#bankDocument`).get(`scriniarius:AccountStatement#lines`).firstElement().set(`scriniarius:StatementLine#counterparty`, 'Beispiel Werke')",
+			document);
+		assertEquals("[]", elsewhere(_anna, document));
+		confirm(_anna, document);
+		assertEquals("[]", elsewhere(_anna, document));
+	}
+
+	private static String elsewhere(Person person, TLObject document) {
+		HistoryUtils.updateSessionRevision();
+		return String.valueOf(english(person, "d -> { index = scriniariusTextsElsewhere($d); $index.keySet().toList().map(l -> $l.get(`scriniarius:StatementLine#counterparty`) + ': ' + $index[$l]); }",
+			document));
 	}
 
 	/** A person may also add and remove lines and charges. What is not complete yet is a problem and no error. */

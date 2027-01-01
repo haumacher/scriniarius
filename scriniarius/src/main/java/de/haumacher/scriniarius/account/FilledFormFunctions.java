@@ -121,6 +121,25 @@ public class FilledFormFunctions extends TLScriptFunctions {
 	}
 
 	/**
+	 * The values in the lines of a form to be confirmed that are printed in the document, but at another line: the number of a mandate, perhaps, by which the payment would be assigned
+	 * to the wrong dossier.
+	 *
+	 * <p>
+	 * A text that is printed at the line directly before or after its own may go unnoticed. The file is read for that, and nothing is stored.
+	 * </p>
+	 *
+	 * @param document
+	 *        The document.
+	 * @return An index: for each such line (<code>scriniarius:StatementLine</code>) the names of these values, in the language of the user. Empty if there are none, if the document is
+	 *         a scan or no statement of an account, and if no form waits.
+	 */
+	@Label("Values of a form that are printed at another line")
+	@SideEffectFree
+	public static Map<TLObject, String> textsElsewhere(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		return BankFunctions.isHidden(document, usesSecurity) ? Map.of() : FilledForms.textsElsewhere(document);
+	}
+
+	/**
 	 * What a user is asked before a form is confirmed (<code>scriniariusConfirmForm</code>) that takes the place of one that was confirmed before: what somebody has added to its
 	 * payments and is lost, and what may be booked twice then.
 	 *

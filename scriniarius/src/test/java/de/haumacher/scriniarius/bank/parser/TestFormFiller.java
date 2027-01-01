@@ -6,9 +6,12 @@ package de.haumacher.scriniarius.bank.parser;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import junit.framework.Test;
@@ -17,6 +20,7 @@ import test.com.top_logic.basic.BasicTestCase;
 
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
+import com.top_logic.basic.json.JSON;
 import com.top_logic.util.Resources;
 
 import de.haumacher.scriniarius.account.ParserRequests;
@@ -239,7 +243,7 @@ public class TestFormFiller extends BasicTestCase {
 		assertTrue(schema.toString(), schema.get("type") instanceof String);
 		if (schema.get("type").equals("object")) {
 			Map<?, ?> properties = (Map<?, ?>) schema.get("properties");
-			assertEquals(properties.keySet(), new java.util.LinkedHashSet<>((List<?>) schema.get("required")));
+			assertEquals(properties.keySet(), new LinkedHashSet<>((List<?>) schema.get("required")));
 			properties.values().forEach(entry -> check((Map<?, ?>) entry));
 		} else if (schema.get("type").equals("array")) {
 			check((Map<?, ?>) schema.get("items"));
@@ -288,40 +292,129 @@ public class TestFormFiller extends BasicTestCase {
 		return FILLED.substring(0, FILLED.indexOf("\"lines\":")) + "\"lines\":[" + String.join(",", rows) + "]}";
 	}
 
-	/** What decides where a payment is assigned has to be printed beside its line, not beside the next one. */
-	public void testTextOfOtherLine() {
-		String[] head = { "Nordlicht Testbank", "Auszug für die Zeit vom 01.03.2031 bis 28.03.2031", "IBAN|" + ArtificialBank.IBAN, "Vorher|>1.100,00" };
-		String[] first = { "02.03.|Beispiel Werke|>250,50", "|Lohn und Gehalt", "|Kunde AB-771" };
-		String[] second = { "05.03.|Laden Beispiel|>80,00-", "|Rechnung vom 02.03. über 250,50", "|Mandat MX-4410" };
-		String right = rows(row("02.03.", "250,50", "counterparty", "Beispiel Werke", "purpose", "Lohn und Gehalt", "reference", "AB-771"),
-			row("05.03.", "80,00-", "counterparty", "Laden Beispiel", "purpose", "Rechnung vom 02.03. über 250,50", "mandateReference", "MX-4410"));
-		String wrong = rows(row("02.03.", "250,50", "counterparty", "Beispiel Werke", "purpose", "Lohn und Gehalt", "reference", "AB-771", "mandateReference", "MX-4410"),
-			row("05.03.", "80,00-", "counterparty", "Laden Beispiel", "purpose", "Rechnung vom 02.03. über 250,50"));
-		BinaryData below = file(head, first, second);
-		BinaryData above = file(head, turned(first), turned(second));
-		for (BinaryData file : List.of(below, above)) {
-			Filled filled = fill(new Order(file, STATEMENTS, null), right);
-			assertEquals("", texts(filled));
-			assertEquals(1, _asked.size());
-			filled = fill(new Order(file, STATEMENTS, null), wrong, wrong);
-			assertTrue(said(2), said(2).contains("lines.mandateReference: row 1: 'MX-4410' is not printed beside this row, but elsewhere in the document"));
-			assertEquals(List.of("lines.mandateReference"), List.copyOf(filled.leftOut()));
-			assertFalse(filled.result().toString(), filled.result().toString().contains("MX-4410"));
-			assertTrue(filled.result().toString(), filled.result().toString().contains("AB-771"));
+	private static final String[] HEAD = { "Nordlicht Testbank", "Auszug für die Zeit vom 01.03.2031 bis 28.03.2031", "IBAN|" + ArtificialBank.IBAN, "Vorher|>1.100,00" };
+
+	/** The texts of four lines: who it is, and two more rows. A text may begin with the day of the next line. Two amounts in a row are the same. */
+	private static final String[][] ENTRIES = { { "Beispiel Werke", "05.03. bis 07.03.2031 Lohn", "Kunde AB-771", "250,50" },
+		{ "Laden Beispiel", "08.03. bis 10.03.2031 Rechnung über 20,00", "Mandat MX-4410", "80,00-" }, { "Verein Muster", "11.03. bis 14.03.2031 Beitrag", "Mandat VM-9023", "80,00-" },
+		{ "Kiosk Beispiel", "Zeitung", "Mandat KB-5151", "20,00-" } };
+
+	private static final String[] DAYS = { "02.03.", "05.03.", "08.03.", "11.03." };
+
+	/** What a model gives for the {@link #ENTRIES} if it puts each mandate where the given number of the line says. */
+	private static String entries(int... mandates) {
+		List<String> rows = new ArrayList<>();
+		for (int n = 0; n < ENTRIES.length; n++) {
+			String mandate = mandates[n] == 0 ? "" : ENTRIES[mandates[n]][2].substring("Mandat ".length());
+			rows.add(row(DAYS[n], ENTRIES[n][3], "counterparty", ENTRIES[n][0], "purpose", ENTRIES[n][1], "reference", n == 0 ? "AB-771" : "", "mandateReference", mandate));
+		}
+		return rows(rows.toArray(String[]::new)).replace("1.270,50", "1.170,50");
+	}
+
+	/** The {@link #ENTRIES} with the amount in the given row of each, and the value date below the day of booking. */
+	private static BinaryData entriesFile(int amountRow, int pageBreakInside) {
+		return entriesFile(amountRow, pageBreakInside, null, true);
+	}
+
+	/** The same with another text in the second row of the first line and of the last one. The value date of a line is the day of booking of the next one. */
+	private static BinaryData entriesFile(int amountRow, int pageBreakInside, String text, boolean hasValueDate) {
+		ArtificialPdf pdf = OtherBanks.lines(new ArtificialPdf(), HEAD);
+		float y = 130;
+		for (int n = 0; n < ENTRIES.length; n++) {
+			for (int row = 0; row < 3; row++) {
+				if (n == pageBreakInside && row == 1) {
+					OtherBanks.lines(pdf.newPage(), "Nordlicht Testbank|Seite 2");
+					y = 90;
+				}
+				boolean isBelow = row > 0 && !hasValueDate;
+				if (row == 0 || row == 1 && hasValueDate) {
+					pdf.text(60, y, row == 0 ? DAYS[n] : n + 1 < DAYS.length ? DAYS[n + 1] : "14.03.");
+				}
+				pdf.text(isBelow ? 60 : 200, y, text != null && row == 1 && n % 3 == 0 ? text : ENTRIES[n][row]);
+				if (row == amountRow) {
+					pdf.right(540, y, ENTRIES[n][3]);
+				}
+				y += 14;
+			}
+		}
+		pdf.text(60, y, "Nachher").right(540, y, "1.170,50");
+		return OtherBanks.pdf(pdf, "entries.pdf");
+	}
+
+	private static List<Set<String>> elsewhere(BinaryData file, String answer) {
+		DocumentText document = new Order(file, STATEMENTS, null).document();
+		Map<String, Object> form = new LinkedHashMap<>();
+		try {
+			((Map<?, ?>) JSON.fromString(answer)).forEach((name, value) -> form.put((String) name, value));
+		} catch (JSON.ParseException ex) {
+			throw new AssertionError(ex);
+		}
+		return FormFiller.elsewhere(document, FormScript.filled(document, DocumentKind.ACCOUNT_STATEMENT, form));
+	}
+
+	/** All values are right: one call, and nothing is left out or named, wherever the amount of a line stands. */
+	public void testTextsOfLines() {
+		for (int layout = 0; layout < 18; layout++) {
+			int amountRow = layout % 3;
+			int pageBreakInside = layout / 3 % 3;
+			boolean hasValueDate = layout < 9;
+			String message = "Amount in row " + amountRow + ", page break in " + pageBreakInside + ", value date " + hasValueDate;
+			BinaryData file = entriesFile(amountRow, pageBreakInside, null, hasValueDate);
+			Filled filled = fill(new Order(file, STATEMENTS, null), entries(0, 1, 2, 3));
+			assertEquals(message, "", texts(filled));
+			assertEquals(message, List.of(), List.copyOf(filled.leftOut()));
+			assertEquals(message, 1, _asked.size());
+			assertEquals(message, "[[], [], [], []]", elsewhere(file, entries(0, 1, 2, 3)).toString());
 		}
 	}
 
-	private static String[] turned(String[] lines) {
-		String[] result = lines.clone();
-		result[0] = lines[2];
-		result[2] = lines[0];
-		return result;
+	/** A mandate that is printed at another line decides where the payment is assigned. It is named, but it stays, and nobody is asked again. */
+	public void testTextOfOtherLine() {
+		for (int amountRow = 0; amountRow < 3; amountRow++) {
+			BinaryData file = entriesFile(amountRow, 2);
+			// The line after next, and the one before the last.
+			String wrong = entries(2, 3, 0, 1);
+			assertEquals("[[mandateReference], [mandateReference], [], [mandateReference]]", elsewhere(file, wrong).toString());
+			Filled filled = fill(new Order(file, STATEMENTS, null), wrong);
+			assertEquals("", texts(filled));
+			assertEquals(1, _asked.size());
+			assertTrue(filled.leftOut().toString(), filled.leftOut().isEmpty());
+			assertTrue(filled.result().toString(), filled.result().transactions().get(0).toString().contains("VM-9023"));
+			// Nobody knows whether a row between two amounts belongs to the one or the other. Behind the amount of the next line, it is none of this one.
+			assertEquals(amountRow == 2 ? "[[], [], [], []]" : "[[], [mandateReference], [], []]", elsewhere(file, entries(0, 2, 1, 0)).toString());
+			// What is printed nowhere is not printed elsewhere. It is left out.
+			String invented = entries(0, 1, 2, 3).replace("VM-9023", "ZZ-9999");
+			assertEquals("[[], [], [], []]", elsewhere(file, invented).toString());
+			assertEquals(List.of("lines.mandateReference"), List.copyOf(fill(new Order(file, STATEMENTS, null), invented, invented).leftOut()));
+			assertEquals(2, _asked.size());
+			// Without the amounts, nobody knows where a line begins.
+			assertEquals("[[], [], [], []]", elsewhere(file, wrong.replace("250,50", "250,51")).toString());
+			assertEquals("[[], [], [], []]", elsewhere(file, wrong.replace("\"amount\":\"250,50\"", "\"amount\":\"\"")).toString());
+		}
 	}
 
-	private static BinaryData file(String[]... parts) {
-		List<String> lines = new ArrayList<>(java.util.stream.Stream.of(parts).flatMap(java.util.stream.Stream::of).toList());
-		lines.add("Nachher|>1.270,50");
-		return OtherBanks.pdf(OtherBanks.lines(new ArtificialPdf(), lines.toArray(String[]::new)), "lines.pdf");
+	/** A long word goes on in the next row, with a text of another column between. Two parts that only happen to be there are no word. */
+	public void testBrokenWord() {
+		String[] lines = { "02.03.|Muster Werke, Auf-|>250,50", "03.03.|trag Nordwind", "05.03.|Laden Beispiel|>80,00-", "06.03.|Zeitung", "08.03.|Verein Muster|>20,00-", "|Ende" };
+		ArtificialPdf pdf = OtherBanks.lines(new ArtificialPdf(), java.util.stream.Stream.of(HEAD, lines, new String[] { "Nachher|>1.250,50" }).flatMap(java.util.stream.Stream::of).toArray(String[]::new));
+		BinaryData file = OtherBanks.pdf(pdf, "broken.pdf");
+		String last = row("08.03.", "20,00-", "counterparty", "Verein Muster");
+		String second = row("05.03.", "80,00-", "counterparty", "Laden Beispiel", "purpose", "Zeitung");
+		String right = rows(row("02.03.", "250,50", "purpose", "Auftrag Nordwind"), second, last).replace("1.270,50", "1.250,50");
+		assertEquals("[[], [], []]", elsewhere(file, right).toString());
+		assertEquals(List.of(), List.copyOf(fill(new Order(file, STATEMENTS, null), right).leftOut()));
+		assertEquals(1, _asked.size());
+		// "En" and "de" are in "Laden" and in the IBAN.
+		assertEquals("[[purpose], [], []]", elsewhere(file, rows(row("02.03.", "250,50", "purpose", "Ende"), second, last)).toString());
+	}
+
+	/** An amount that is printed in the text of another line, too, may stand at both places. So less is named, but nothing that is right. */
+	public void testAmountInText() {
+		for (int amountRow = 0; amountRow < 3; amountRow++) {
+			String text = "Rest von 80,00 und 250,50";
+			BinaryData file = entriesFile(amountRow, -1, text, true);
+			assertEquals("[[], [], [], []]", elsewhere(file, entries(0, 1, 2, 3).replace(ENTRIES[0][1], text).replace("Zeitung", text)).toString());
+		}
 	}
 
 	/** The model is told only of the forms its document may have, and nothing of expressions. */

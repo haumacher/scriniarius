@@ -160,13 +160,14 @@ Das Sprachmodell hat das Formular eines Dokuments ausgefüllt, und noch ist nich
 Beginn und Ende eines Auszugs können Sie auch als Monat eingeben, etwa *März 2031* oder *3/2031*. Gemeint sind dann dessen erster und letzter Tag.
 
 *Weitere Angaben der Zeilen* zeigt zu jeder Zeile, was die Bank sonst nennt, etwa die IBAN der Gegenseite und das Mandat. Danach richtet sich, welcher Akte eine Zahlung zugeordnet wird. Sehen Sie also
-nach, ob sie zu dieser Zeile gehören. Bei vielen Zeilen ist der Abschnitt zugeklappt.
+nach, ob sie zu dieser Zeile gehören. Bei vielen Zeilen ist der Abschnitt zugeklappt. Steht eine Angabe im Dokument weiter entfernt bei einer anderen Zeile, nennt sie die Spalte
+*Steht anderswo*. Das ist ein Hinweis: Die Angabe bleibt, und Bestätigen können Sie trotzdem. Eine Angabe der Zeile direkt davor oder danach fällt nicht immer auf.
 
 *Gedruckte Beträge, die nicht im Formular stehen* nennt bei Wertpapieren jeden Betrag des Dokuments, der weder im Formular steht noch sich daraus ergibt, mit seiner Zeile. Fehlt oben eine Steuer oder
 Gebühr, steht sie hier. Andere, etwa Summen des Jahres, sind in Ordnung. Es ist ein Hinweis, Bestätigen können Sie trotzdem.
 
-Das Sprachmodell wird einmal gefragt und ein zweites Mal, wenn etwas nicht passt. Jeder Wert muss im Dokument stehen; was dort nicht steht, wird weggelassen, und die Seite nennt es. Das gilt auch für
-Angaben, die bei einer anderen Zeile stehen. Ein Scan hat keinen eigenen Text. Seine Werte sind mit dem verglichen, was das Sprachmodell zuvor daraus gelesen hat. Das beweist weniger, denn es kann
+Das Sprachmodell wird einmal gefragt und ein zweites Mal, wenn etwas nicht passt. Jeder Wert muss im Dokument stehen; was dort nicht steht, wird weggelassen, und die Seite nennt es.
+Ein Scan hat keinen eigenen Text. Seine Werte sind mit dem verglichen, was das Sprachmodell zuvor daraus gelesen hat. Das beweist weniger, denn es kann
 denselben Wert zweimal falsch gelesen haben, und bei welcher Zeile etwas steht, wird nicht geprüft.
 
 Das Formular eines Auszugs gibt es nur, wenn der Saldo davor, die Zeilen und der Saldo danach zusammenpassen, denn ein Sprachmodell lässt manchmal Zeilen aus. Sonst, oder wenn das Dokument keine Salden nennt, sagt

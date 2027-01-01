@@ -158,13 +158,14 @@ The language model has filled in the form of a document, and nothing is booked y
 You can also enter the beginning and the end of a statement as a month, for example *March 2031* or *3/2031*. That means its first and its last day.
 
 *Further values of the lines* shows what else the bank states about each line, such as the IBAN of the other side and the mandate. They decide to which dossier a payment is assigned, so look whether they
-belong to this line. If there are many lines, the section is folded.
+belong to this line. If there are many lines, the section is folded. If the document prints a value further away, at another line, the column *Printed elsewhere* names it. That is a hint: the value
+stays, and you can confirm all the same. A value of the line directly before or after may go unnoticed.
 
 *Printed amounts that are not in the form* lists, for securities, each amount of the document that neither is in the form nor follows from it, with its line. If a tax or a fee is missing above, it is here.
 Others, such as the sums of the year, are fine. This is a hint, and you can confirm all the same.
 
-The language model is asked once, and a second time if something does not fit. Each value has to be in the document; what is not there is left out, and the page names it. So is what stands at another
-line. A scan has no text of its own. Its values are compared with what the language model has read from it before. That proves less, since it may have misread the same value twice, and at which line
+The language model is asked once, and a second time if something does not fit. Each value has to be in the document; what is not there is left out, and the page names it. A
+scan has no text of its own. Its values are compared with what the language model has read from it before. That proves less, since it may have misread the same value twice, and at which line
 something stands is not checked.
 
 The form of a statement is only there if the balance before, the lines and the balance after fit together, since a language model may omit lines. Otherwise, or if the document states no balances, the item
