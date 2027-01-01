@@ -67,12 +67,13 @@ import de.haumacher.scriniarius.filing.DocumentQueries;
  * somebody has set meanwhile stays.
  * </p>
  */
-class Restoring {
+public class Restoring {
 
 	/** What belongs to the archive of an area. */
 	private static final Set<String> RESTORABLE =
 		Set.of("scriniarius:Document", "scriniarius:DocumentNumber", "scriniarius:DocumentValue", "scriniarius:Dossier",
-			"scriniarius:Account", "scriniarius:Contract", "scriniarius:ContractStep", "scriniarius:Portfolio", "scriniarius:ParserRequest", "scriniarius:Mark", "scriniarius:Correspondent", "scriniarius:Tag");
+			"scriniarius:Account", "scriniarius:Contract", "scriniarius:ContractStep", "scriniarius:Portfolio", "scriniarius:ParserRequest", "scriniarius:ParserRound", "scriniarius:ParserTrial", "scriniarius:ParserConfirmation",
+			"scriniarius:Mark", "scriniarius:Correspondent", "scriniarius:Tag");
 
 	/** What is stored about the content of a document of a bank. */
 	private static final Set<String> STATED =
@@ -249,7 +250,8 @@ class Restoring {
 		}
 	}
 
-	private static boolean sameContent(BinaryData first, BinaryData second) {
+	/** Whether both files have the same bytes. */
+	public static boolean sameContent(BinaryData first, BinaryData second) {
 		try (InputStream a = first.getStream(); InputStream b = second.getStream()) {
 			return StreamUtilities.equalsStreamContents(a, b);
 		} catch (IOException ex) {

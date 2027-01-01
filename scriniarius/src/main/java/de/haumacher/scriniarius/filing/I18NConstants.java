@@ -36,6 +36,12 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey TX_NUMBERS;
 
 	/**
+	 * @en Stored the texts of a document for its parser.
+	 * @de Texte eines Dokuments für seinen Parser gespeichert.
+	 */
+	public static ResKey TX_TEXTS;
+
+	/**
 	 * @en Stored what a document of a bank says.
 	 * @de Angaben eines Dokuments einer Bank gespeichert.
 	 */

@@ -21,8 +21,10 @@ import java.util.stream.Stream;
 
 import com.top_logic.element.meta.MetaElementUtil;
 import com.top_logic.model.export.PreloadContext;
+import com.top_logic.model.TLClass;
 import com.top_logic.model.TLClassifier;
 import com.top_logic.model.TLObject;
+import com.top_logic.model.impl.TransientObjectFactory;
 import com.top_logic.model.util.TLModelUtil;
 
 import de.haumacher.scriniarius.account.BankForm.Charge;
@@ -116,9 +118,16 @@ final class BankForms {
 		return part;
 	}
 
+	/** The form as an object that is not stored, to be shown before anything is booked from it. */
+	static TLObject preview(BankForm form) {
+		TLObject part = TransientObjectFactory.INSTANCE.createObject((TLClass) TLModelUtil.findType("scriniarius:" + form.type().typeName()));
+		write(part, form);
+		return part;
+	}
+
 	/** Fills in the part, which is of the type of the form. */
 	static void write(TLObject part, BankForm form) {
-		BankRecords.update(part, KIND, constant("BankDocumentKind", firstLow(form.kind().scriptName())));
+		BankRecords.update(part, KIND, constant(form.kind()));
 		BankRecords.update(part, "documentType", form.documentType());
 		BankRecords.update(part, "parserVersion", form.parserVersion());
 		BankRecords.update(part, "bank", form.bank());
@@ -260,7 +269,13 @@ final class BankForms {
 			isOfPortfolio ? number(part, TOTAL_VALUE) : null);
 	}
 
-	private static DocumentKind documentKind(TLObject part) {
+	/** The kind in the model. */
+	static TLObject constant(DocumentKind kind) {
+		return constant("BankDocumentKind", firstLow(kind.scriptName()));
+	}
+
+	/** What the document is, also of a parser: that of its documents. */
+	static DocumentKind documentKind(TLObject part) {
 		String name = nameOf(part.tValueByName(KIND));
 		return name == null ? null : Stream.of(DocumentKind.values()).filter(kind -> firstLow(kind.scriptName()).equals(name)).findFirst().orElse(null);
 	}

@@ -136,7 +136,10 @@ public final class Labels {
 		}
 		float width = last.right() - first.x();
 		String printed = text.toString().strip();
-		if (start == stop && normalize(printed).length() > label.length()) {
+		if (start == stop) {
+			if (normalize(printed).length() <= label.length()) {
+				return first;
+			}
 			// The label at the start of a longer run: its share of the width.
 			width = first.w() * label.length() / Math.max(1, printed.length());
 			printed = printed.substring(0, Math.min(printed.length(), label.length()));

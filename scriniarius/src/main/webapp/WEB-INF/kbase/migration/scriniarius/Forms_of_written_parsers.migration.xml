@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	A written parser fills in the form of a kind of document, and the document keeps what the language model has tried and what the
+	parser does with others. A parser that is there has no kind: its script returns a whole result, as before. No existing object is
+	changed.
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Forms_of_written_parsers"
+		module="scriniarius"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_27736_Upgrade_layout"
+			module="tl-monitoring"
+		/>
+		<dependency name="Ticket_30712_delete_reindexing"
+			module="tl-layout-view"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-auth-pac4j"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-core"
+		/>
+		<dependency name="Remembered_devices"
+			module="scriniarius-remember"
+		/>
+		<dependency name="Files_taken"
+			module="scriniarius-mail"
+		/>
+		<dependency name="Access_of_scanner"
+			module="scriniarius-sftp"
+		/>
+		<dependency name="Ticket_30367_remove_agent_access_tokens"
+			module="tl-layout-view-agent"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-a2a"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-mcp-server"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-views"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-passkey"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-selfservice"
+		/>
+		<dependency name="Forms_of_bank_documents"
+			module="scriniarius"
+		/>
+	</dependencies>
+	<processors>
+		<create-class name="scriniarius:ParserRound"
+			abstract="false"
+			final="false"
+			without-primary-generalization="true"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<label>
+					<label-provider get-label="round -> $round.get(`scriniarius:ParserRound#number`)"
+						without-security="true"
+					/>
+				</label>
+				<main-properties properties="number,reason"/>
+			</annotations>
+		</create-class>
+		<add-class-generalizations name="scriniarius:ParserRound">
+			<generalizations>
+				<generalization type="tl.model:TLObject"/>
+			</generalizations>
+		</add-class-generalizations>
+		<create-class name="scriniarius:ParserTrial"
+			abstract="false"
+			final="false"
+			without-primary-generalization="true"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<label>
+					<label-provider get-label="trial -> label($trial.get(`scriniarius:ParserTrial#document`))"
+						without-security="true"
+					/>
+				</label>
+				<main-properties properties="document,reason"/>
+			</annotations>
+		</create-class>
+		<add-class-generalizations name="scriniarius:ParserTrial">
+			<generalizations>
+				<generalization type="tl.model:TLObject"/>
+			</generalizations>
+		</add-class-generalizations>
+		<create-reference name="scriniarius:ParserRequest#kind"
+			type="scriniarius:BankDocumentKind"
+		/>
+		<create-property name="scriniarius:ParserRequest#shown"
+			type="tl.core:Integer"
+		/>
+		<create-reference name="scriniarius:ParserRequest#rounds"
+			composite="true"
+			multiple="true"
+			ordered="true"
+			type="scriniarius:ParserRound"
+		/>
+		<create-reference name="scriniarius:ParserRequest#trials"
+			composite="true"
+			multiple="true"
+			ordered="true"
+			type="scriniarius:ParserTrial"
+		/>
+		<create-property name="scriniarius:ParserRound#number"
+			mandatory="true"
+			type="tl.core:Integer"
+		/>
+		<create-property name="scriniarius:ParserRound#problem"
+			type="tl.core:Text"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:ParserRound#reason"
+			type="tl.core:Text"
+		>
+			<annotations>
+				<multi-line/>
+				<storage-algorithm>
+					<query>
+						<expr>round -> scriniariusParserReason($round)</expr>
+					</query>
+				</storage-algorithm>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:ParserRound#signature"
+			type="tl.core:Text"
+		>
+			<annotations>
+				<multi-line/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:ParserRound#script"
+			type="tl.core:Text"
+		>
+			<annotations>
+				<multi-line rows="20"/>
+			</annotations>
+		</create-property>
+		<create-reference name="scriniarius:ParserTrial#document"
+			deletion-policy="delete-referer"
+			type="scriniarius:Document"
+		>
+			<annotations>
+				<constraints>
+					<constraint class="de.haumacher.scriniarius.area.PartAreaCheck"/>
+				</constraints>
+			</annotations>
+		</create-reference>
+		<create-property name="scriniarius:ParserTrial#problem"
+			type="tl.core:Text"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:ParserTrial#reason"
+			type="tl.core:Text"
+		>
+			<annotations>
+				<multi-line/>
+				<storage-algorithm>
+					<query>
+						<expr>trial -> scriniariusParserReason($trial)</expr>
+					</query>
+				</storage-algorithm>
+			</annotations>
+		</create-property>
+		<create-property name="scriniarius:Parser#leftOut"
+			type="tl.core:Text"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.ParserKeeper"/>
+				</change-handlers>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-reference name="scriniarius:Parser#kind"
+			type="scriniarius:BankDocumentKind"
+		>
+			<annotations>
+				<change-handlers>
+					<handler class="de.haumacher.scriniarius.account.ParserKeeper"/>
+				</change-handlers>
+			</annotations>
+		</create-reference>
+	</processors>
+</migration>

@@ -11,6 +11,9 @@ public class ParseBlockException extends RuntimeException {
 
 	private final String _problem;
 
+	/** Whether the document does not have what was searched, see {@link #isMissing()}. */
+	private boolean _isMissing;
+
 	/**
 	 * Creates a {@link ParseBlockException} whose message may quote the document.
 	 */
@@ -41,6 +44,7 @@ public class ParseBlockException extends RuntimeException {
 	private ParseBlockException(String problem, boolean isProblem) {
 		super(problem);
 		_problem = isProblem ? problem : null;
+		_isMissing = isProblem;
 	}
 
 	/**
@@ -51,6 +55,11 @@ public class ParseBlockException extends RuntimeException {
 	 */
 	public static ParseBlockException missing(String problem) {
 		return new ParseBlockException(problem, true);
+	}
+
+	/** Whether something was not found, which another document may well lack. Otherwise, something was found and is not what it should be. */
+	public boolean isMissing() {
+		return _isMissing;
 	}
 
 	/**

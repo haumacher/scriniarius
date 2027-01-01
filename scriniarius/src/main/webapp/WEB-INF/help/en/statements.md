@@ -23,7 +23,7 @@ payments are not booked. You find it in the [open items](doc:open-items#no-parse
 parser written for it: afterwards Scriniarius knows the statements of this bank. Or you export the transactions there in the format CAMT.
 
 For statements it knows, Scriniarius needs no language model. It checks whether the amounts fit the balances of the statement. If they do
-not, nothing is booked. The document and the [open items](doc:open-items#statement-not-booked) say why.
+not, nothing is booked. The document and the [open items](doc:open-items#document-not-booked) say why.
 
 What was read is shown at the document under *Stated by the bank*, whether it is booked or not: open *Lines of the statement*, and you see each line
 with its day, the other side, the purpose and the amount. *Payment* leads to the payment it is booked in, and is empty as long as it is in none. Compare it

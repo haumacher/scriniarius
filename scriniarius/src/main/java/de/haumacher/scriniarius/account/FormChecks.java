@@ -18,7 +18,11 @@ import de.haumacher.scriniarius.account.BankForm.Settlement;
 import de.haumacher.scriniarius.account.BankForm.SettlementKind;
 import de.haumacher.scriniarius.account.BankForm.Units;
 import de.haumacher.scriniarius.bank.parser.DocumentChecks;
+import de.haumacher.scriniarius.bank.parser.ParserDrafter.Problem;
+import de.haumacher.scriniarius.bank.parser.result.CheckResult;
 import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
+import de.haumacher.scriniarius.bank.parser.result.FormReader;
+import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 
 /**
  * What has to be right about the form of a document of a bank before anything is booked from it, whoever has filled it in.
@@ -42,7 +46,7 @@ final class FormChecks {
 	/** Why the form is not booked, empty if nothing is wrong with it. */
 	static List<ResKey> problems(BankForm form) {
 		List<ResKey> result = new ArrayList<>();
-		form.settlements().forEach(settlement -> complete(result, settlement));
+		form.settlements().forEach(settlement -> complete(result, settlement, form.kind() == DocumentKind.ADVANCE_TAX));
 		if (form.lines().stream().anyMatch(line -> line.day() == null)) {
 			result.add(missing(I18NConstants.FIELD_DAY));
 		}
@@ -58,11 +62,58 @@ final class FormChecks {
 		return BankProblems.together(result, List.of());
 	}
 
+	/**
+	 * What speaks against using a parser that reads this, whether it fills in a form or returns a whole result: there is nothing that
+	 * could be booked, or something is missing or wrong.
+	 *
+	 * <p>
+	 * A person may leave out the net amount, since it follows from the others. A parser must not: it is what the others are compared
+	 * with.
+	 * </p>
+	 */
+	static List<Problem> ofParser(ParseResult document) {
+		BankForm form = BankForm.of(document);
+		if (document.failedChecks().stream().map(CheckResult::name).anyMatch(name -> name.startsWith(FormReader.MISSING) || name.startsWith(FormReader.UNREAD))) {
+			// What can be compared nevertheless.
+			List<ResKey> known = new ArrayList<>();
+			form.settlements().forEach(settlement -> gross(known, settlement));
+			DocumentChecks.contradictions(form.result()).stream().map(BankProblems::text).forEach(known::add);
+			return BankProblems.problems(document, known);
+		}
+		List<ResKey> problems = new ArrayList<>();
+		if (form.settlements().stream().anyMatch(settlement -> settlement.net() == null && settlement.kind() != SettlementKind.SPLIT
+			&& settlement.kind() != SettlementKind.TRANSFER && !settlement.isReinvestment())) {
+			problems.add(missing(I18NConstants.FIELD_NET));
+		}
+		if (form.kind() == DocumentKind.ACCOUNT_STATEMENT) {
+			if (form.coverage().opening() == null) {
+				problems.add(missing(I18NConstants.FIELD_OPENING));
+			}
+			if (form.coverage().closing() == null) {
+				problems.add(missing(I18NConstants.FIELD_CLOSING));
+			}
+		}
+		if (isNothing(form, document)) {
+			problems.add(I18NConstants.CHECK_NOTHING);
+		}
+		return BankProblems.problems(document, BankProblems.together(problems(form), problems));
+	}
+
+	/** Whether the document says less than one of its kind may say. */
+	private static boolean isNothing(BankForm form, ParseResult document) {
+		if (!form.isEmpty()) {
+			return false;
+		}
+		// An account may have no lines in a month, and a tax may be covered by an allowance.
+		return !(form.coverage() != null && form.coverage().opening() != null && form.coverage().closing() != null)
+			&& !(form.kind() == DocumentKind.ADVANCE_TAX && document.fields().get(FormReader.NET) instanceof BigDecimal net && net.signum() == 0);
+	}
+
 	private static ResKey missing(ResKey field) {
 		return I18NConstants.CHECK_MISSING__FIELD.fill(field);
 	}
 
-	private static void complete(List<ResKey> problems, Settlement settlement) {
+	private static void complete(List<ResKey> problems, Settlement settlement, boolean isTax) {
 		if (settlement.units().security() == null) {
 			problems.add(I18NConstants.NOT_BOOKED_NO_SECURITY);
 		}
@@ -82,7 +133,7 @@ final class FormChecks {
 		}
 		if (settlement.kind() == SettlementKind.TAX && settlement.charges().isEmpty()) {
 			// Only the money is known, and not what it is for.
-			problems.add(missing(I18NConstants.FIELD_GROSS));
+			problems.add(missing(isTax ? I18NConstants.FIELD_TAXES : I18NConstants.FIELD_GROSS));
 		}
 	}
 
@@ -105,14 +156,18 @@ final class FormChecks {
 	}
 
 	private static void sums(List<ResKey> problems, Settlement settlement) {
-		if (settlement.kind() != SettlementKind.SPLIT && settlement.kind() != SettlementKind.TRANSFER) {
-			// Units that come or go without a trade have no value.
-			units(settlement).forEach(units -> gross(problems, units));
-		}
+		gross(problems, settlement);
 		if (settlement.net() != null && settlement.net().compareTo(settlement.expectedNet()) != 0) {
 			BigDecimal gross = units(settlement).stream().map(Units::gross).filter(amount -> amount != null).reduce(BigDecimal.ZERO, BigDecimal::add);
 			problems.add(I18NConstants.CHECK_NET__GROSS_CHARGES_EXPECTED_NET.fill(money(gross), money(settlement.charged()), money(settlement.expectedNet()),
 				money(settlement.net())));
+		}
+	}
+
+	private static void gross(List<ResKey> problems, Settlement settlement) {
+		if (settlement.kind() != SettlementKind.SPLIT && settlement.kind() != SettlementKind.TRANSFER) {
+			// Units that come or go without a trade have no value.
+			units(settlement).forEach(units -> gross(problems, units));
 		}
 	}
 
@@ -133,7 +188,7 @@ final class FormChecks {
 			return;
 		}
 		BigDecimal product = quantity.multiply(units.price());
-		BigDecimal tolerance = DocumentChecks.tolerance(quantity).add(hasCents(traded) ? BigDecimal.ZERO : HALF);
+		BigDecimal tolerance = DocumentChecks.tolerance(quantity, units.price()).add(hasCents(traded) ? BigDecimal.ZERO : HALF);
 		if (gross.abs().subtract(product.abs()).abs().compareTo(tolerance) > 0) {
 			problems.add(I18NConstants.CHECK_GROSS__QUANTITY_PRICE_PRODUCT_GROSS.fill(number(units.quantity()), number(units.price()), money(product.abs()),
 				money(gross.abs())));

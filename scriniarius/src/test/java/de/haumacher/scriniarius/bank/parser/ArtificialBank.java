@@ -3,12 +3,16 @@
  */
 package de.haumacher.scriniarius.bank.parser;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.top_logic.basic.io.binary.BinaryData;
 import com.top_logic.basic.io.binary.BinaryDataFactory;
 
 /**
- * Statements of a bank that does not exist and that no shipped parser reads, and a parser for them as a language model would
- * write it. All data is invented.
+ * Documents of a bank that does not exist and that no shipped parser reads, and the parsers for them as a language model would
+ * write them: scripts that fill in a form, and for statements also those that return a whole result, as a former version had them
+ * written. All data is invented.
  */
 public final class ArtificialBank {
 
@@ -31,6 +35,21 @@ public final class ArtificialBank {
 
 	/** Reads the {@link #statement(String, String, String...) statements}. */
 	public static final String SCRIPT = """
+		// The statement of the bank.
+		bank: "Nordlicht Testbank"
+		iban: $doc.bankTextBeside("IBAN")
+		from: $doc.bankTextAfter("Auszug für die Zeit vom")
+		to: $doc.bankTextAfter("Auszug für die Zeit vom")
+		openingBalance: $doc.bankLineAmount("Stand zu Beginn")
+		closingBalance: $doc.bankLineAmount("Stand am Ende")
+		lines: $doc.bankRows(["Buchungstag", "Art", "Wer", "Betrag"])
+		lines.day: $row["Buchungstag"]
+		lines.amount: $row["Betrag"]
+		lines.bookingText: $row["Art"]
+		lines.counterparty: $row["Wer"]""";
+
+	/** The same as a whole result. */
+	public static final String OLD_SCRIPT = """
 		// The statement of the bank.
 		doc -> {
 			page = $doc.bankPage(0);
@@ -82,6 +101,16 @@ public final class ArtificialBank {
 
 	/** Reads the {@link #export(String...) exports}, which state no balance. */
 	public static final String EXPORT_SCRIPT = """
+		bank: "Nordlicht Testbank"
+		iban: $doc.bankTextBeside("Konto")
+		lines: $doc.bankRows(["Buchung", "Name", "Zweck", "Euro"])
+		lines.day: $row["Buchung"]
+		lines.amount: $row["Euro"]
+		lines.counterparty: $row["Name"]
+		lines.purpose: $row["Zweck"]""";
+
+	/** The same as a whole result. */
+	public static final String OLD_EXPORT_SCRIPT = """
 		doc -> {
 			csv = $doc.bankCsv("ISO-8859-15", ";");
 			iban = $csv.bankCsvFields(["Buchung"])["Konto"][0].bankIban();
@@ -103,6 +132,98 @@ public final class ArtificialBank {
 		}
 		""";
 
+	/** The number of the portfolio all documents on securities are about. */
+	public static final String PORTFOLIO = "77 123456";
+
+	public static final String ISIN = "XX000TEST010";
+
+	/** Tells the settlements of an income from others. */
+	public static final String INCOME_SIGNATURE = """
+		pdf
+		Nordlicht Testbank
+		Ertragsabrechnung
+		Ertrag je Anteil
+		Bruttobetrag""";
+
+	/** Reads the settlements of an income, with whatever taxes they print. */
+	public static final String INCOME_SCRIPT = """
+		bank: "Nordlicht Testbank"
+		portfolio: $doc.bankTextBeside("Depotnummer")
+		isin: $doc.bankTextBeside("ISIN")
+		security: $doc.bankTextBeside("Wertpapier")
+		label: "Ertragsabrechnung Ausschüttung"
+		day: $doc.bankTextBeside("Zahltag")
+		quantity: $doc.bankTextBeside("Bestand")
+		price: $doc.bankTextBeside("Ertrag je Anteil")
+		gross: $doc.bankLineAmount("Bruttobetrag")
+		charges: $doc.bankCharges({"Kapitalertragsteuer": "tax", "Solidaritätszuschlag": "tax", "Kirchensteuer": "tax"})
+		net: $doc.bankLineAmount("Auszahlungsbetrag")
+		paymentDay: $doc.bankTextBeside("Wertstellung")
+		iban: $doc.bankTextBeside("Konto")""";
+
+	/** As the language model has written it for a former version: it passes its own checks, but tells only of the money. */
+	public static final String OLD_INCOME_SCRIPT = """
+		doc -> {
+			page = $doc.bankPage(0);
+			iban = $page.bankValue(["Konto"]).bankIban();
+			net = $page.bankValue(["Auszahlungsbetrag"]).bankNumber();
+			{
+				"kind": "Distribution", "bank": "Nordlicht Testbank", "account": {"depot": $page.bankValue(["Depotnummer"])},
+				"date": $page.bankValue(["Zahltag"]).bankDate(), "fields": {"net": $net},
+				"transactions": [{
+					"executedAt": $page.bankValue(["Zahltag"]).bankDate(), "description": $page.bankAnchorPrefix("Ertragsabrechnung").bankText(),
+					"postings": [{"account": {"iban": $iban}, "amount": $net, "value": $net}], "incomplete": true
+				}],
+				"checks": [bankCheck("IBAN check digits", $iban.bankIbanValid(), $iban)]
+			}
+		}
+		""";
+
+	/** Tells the settlements of a purchase from others. */
+	public static final String PURCHASE_SIGNATURE = """
+		pdf
+		Nordlicht Testbank
+		Kaufabrechnung
+		Handelstag
+		Kurswert""";
+
+	/** Reads the settlements of a purchase. */
+	public static final String PURCHASE_SCRIPT = """
+		bank: "Nordlicht Testbank"
+		portfolio: $doc.bankTextBeside("Depotnummer")
+		isin: $doc.bankTextBeside("ISIN")
+		security: $doc.bankTextBeside("Wertpapier")
+		label: "Kaufabrechnung Fondsanteile"
+		day: $doc.bankTextBeside("Handelstag")
+		quantity: $doc.bankTextBeside("Anzahl")
+		price: $doc.bankTextBeside("Kurs")
+		gross: $doc.bankLineAmount("Kurswert")
+		charges: $doc.bankCharges({"Provision": "fee", "Handelsentgelt": "fee"})
+		net: $doc.bankLineAmount("Zu Ihren Lasten")
+		paymentDay: $doc.bankTextBeside("Wertstellung")
+		iban: $doc.bankTextBeside("Konto")""";
+
+	/** Tells the {@link #holdings(String, String, String...) holdings} from others. */
+	public static final String HOLDINGS_SIGNATURE = """
+		pdf
+		Nordlicht Testbank
+		Bestandsübersicht zum
+		Bezeichnung
+		Gesamtwert""";
+
+	/** Reads the {@link #holdings(String, String, String...) holdings}. */
+	public static final String HOLDINGS_SCRIPT = """
+		bank: "Nordlicht Testbank"
+		portfolio: $doc.bankTextBeside("Depotnummer")
+		day: $doc.bankTextAfter("Bestandsübersicht zum")
+		positions: $doc.bankRows(["Bestand", "Bezeichnung", "Kurs", "Wert"])
+		positions.isin: $row["Bezeichnung"]
+		positions.name: $row["Bezeichnung"].bankLine(1)
+		positions.quantity: $row["Bestand"]
+		positions.price: $row["Kurs"]
+		positions.value: $row["Wert"]
+		total: $doc.bankTextBeside("Gesamtwert")""";
+
 	private ArtificialBank() {
 		// Static functions only.
 	}
@@ -118,15 +239,15 @@ public final class ArtificialBank {
 	 *        The day, the payee and the amount of each line, separated by <code>|</code>.
 	 */
 	public static BinaryData statement(String month, String balances, String... lines) {
-		return pdf(month, "statement-" + month + ".pdf", page("Nordlicht Testbank", month, balances, lines));
+		return pdf("statement-" + month + ".pdf", page("Nordlicht Testbank", month, balances, lines));
 	}
 
 	/** The same of another bank that prints the same words. */
 	public static BinaryData otherBank(String month, String balances, String... lines) {
-		return pdf(month, "other-" + month + ".pdf", page("Artificial Savings", month, balances, lines));
+		return pdf("other-" + month + ".pdf", page("Artificial Savings", month, balances, lines));
 	}
 
-	private static BinaryData pdf(String month, String name, ArtificialPdf page) {
+	private static BinaryData pdf(String name, ArtificialPdf page) {
 		return BinaryDataFactory.createBinaryData(page.toPdf(), "application/pdf", name);
 	}
 
@@ -142,6 +263,56 @@ public final class ArtificialBank {
 			y += 15;
 		}
 		return pdf.text(60, y + 10, "Stand am Ende").right(520, y + 10, balances.split(" ")[1]);
+	}
+
+	/**
+	 * The settlement of what 40 units of a fund pay out in a month of the year 2031.
+	 *
+	 * @param more
+	 *        The gross amount, the taxes and the net amount, each as <code>label|amount</code>.
+	 */
+	public static BinaryData income(String month, String perUnit, String... more) {
+		return settlement("Ertragsabrechnung Ausschüttung", "income-" + month + ".pdf", List.of("Zahltag|15." + month + ".2031", "Bestand|40 Stück", "Ertrag je Anteil|EUR " + perUnit),
+			"17." + month + ".2031", more);
+	}
+
+	/** The settlement of the purchase of some units of the fund. The further rows are as for {@link #income(String, String, String...)}. */
+	public static BinaryData purchase(String month, String quantity, String price, String... more) {
+		return settlement("Kaufabrechnung Fondsanteile", "purchase-" + month + ".pdf", List.of("Handelstag|05." + month + ".2031", "Anzahl|" + quantity + " Stück", "Kurs|EUR " + price),
+			"07." + month + ".2031", more);
+	}
+
+	private static BinaryData settlement(String title, String name, List<String> rows, String paid, String... more) {
+		List<String> all = new ArrayList<>(List.of("Depotnummer|" + PORTFOLIO, "ISIN|" + ISIN, "Wertpapier|Artificial Fund"));
+		all.addAll(rows);
+		all.addAll(List.of(more));
+		all.addAll(List.of("Wertstellung|" + paid, "Konto|" + IBAN));
+		ArtificialPdf pdf = new ArtificialPdf().text(60, 60, "Nordlicht Testbank").text(60, 80, title);
+		float y = 110;
+		for (String row : all) {
+			pdf.text(60, y, row.split("\\|")[0]).text(220, y, row.split("\\|")[1]);
+			y += 15;
+		}
+		return pdf(name, pdf);
+	}
+
+	/**
+	 * What the portfolio holds at the end of a month.
+	 *
+	 * @param positions
+	 *        The number of units, the name, the ISIN, the price and the value of each, separated by <code>|</code>.
+	 */
+	public static BinaryData holdings(String month, String total, String... positions) {
+		ArtificialPdf pdf = new ArtificialPdf().text(60, 60, "Nordlicht Testbank").text(60, 80, "Bestandsübersicht zum 28." + month + ".2031");
+		pdf.text(60, 100, "Depotnummer").text(220, 100, PORTFOLIO);
+		pdf.text(60, 130, "Bestand").text(140, 130, "Bezeichnung").right(400, 130, "Kurs").right(520, 130, "Wert");
+		float y = 150;
+		for (String position : positions) {
+			String[] parts = position.split("\\|");
+			pdf.text(60, y, parts[0]).text(140, y, parts[1]).right(400, y, parts[3]).right(520, y, parts[4]).text(140, y + 11, parts[2]);
+			y += 30;
+		}
+		return pdf("holdings-" + month + ".pdf", pdf.text(60, y + 10, "Gesamtwert").text(220, y + 10, total));
 	}
 
 	/** An export of lines, each with day, payee, purpose and amount separated by <code>;</code>. */

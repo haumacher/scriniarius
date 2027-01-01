@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+	A document keeps which parsers somebody has confirmed it for, and its texts. What a parser has booked before counts as confirmed. The
+	texts are read in the background (ReadingService).
+-->
+<migration config:interface="com.top_logic.knowledge.service.migration.MigrationConfig"
+	xmlns:config="http://www.top-logic.com/ns/config/6.0"
+>
+	<version name="Confirmed_documents"
+		module="scriniarius"
+	/>
+	<dependencies>
+		<dependency name="Ticket_30973_Generic_type_of_stored_layouts"
+			module="tl"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-element"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-model-search"
+		/>
+		<dependency name="Ticket_27736_Upgrade_layout"
+			module="tl-monitoring"
+		/>
+		<dependency name="Ticket_30712_delete_reindexing"
+			module="tl-layout-view"
+		/>
+		<dependency name="Ticket_30084_direct_script_annotations"
+			module="tl-contact"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-auth-pac4j"
+		/>
+		<dependency name="Ticket_29715_binary_inline"
+			module="tl-model-wysiwyg"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-core"
+		/>
+		<dependency name="Remembered_devices"
+			module="scriniarius-remember"
+		/>
+		<dependency name="Files_taken"
+			module="scriniarius-mail"
+		/>
+		<dependency name="Access_of_scanner"
+			module="scriniarius-sftp"
+		/>
+		<dependency name="Ticket_30367_remove_agent_access_tokens"
+			module="tl-layout-view-agent"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-a2a"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-mcp-server"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-ai-views"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-passkey"
+		/>
+		<dependency name="Ticket_30712_fulltext_relevant"
+			module="tl-security-selfservice"
+		/>
+		<dependency name="Restart_of_parser_requests"
+			module="scriniarius"
+		/>
+	</dependencies>
+	<processors>
+		<create-class name="scriniarius:ParserConfirmation"
+			abstract="false"
+			final="false"
+			without-primary-generalization="true"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+			</annotations>
+		</create-class>
+		<add-class-generalizations name="scriniarius:ParserConfirmation">
+			<generalizations>
+				<generalization type="tl.model:TLObject"/>
+			</generalizations>
+		</add-class-generalizations>
+		<create-reference name="scriniarius:ParserConfirmation#parser"
+			deletion-policy="delete-referer"
+			type="scriniarius:Parser"
+		/>
+		<create-property name="scriniarius:ParserConfirmation#texts"
+			type="tl.core:Text"
+		>
+			<annotations>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-property>
+		<create-reference name="scriniarius:Document#parserConfirmations"
+			composite="true"
+			multiple="true"
+			type="scriniarius:ParserConfirmation"
+		>
+			<annotations>
+				<fulltext-relevant value="false"/>
+				<visibility value="hidden"/>
+			</annotations>
+		</create-reference>
+	</processors>
+	<startup-actions>
+		<migration-script>
+			<script><![CDATA[{
+  booked = [`scriniarius:BankDocumentState#booked`, `scriniarius:BankDocumentState#undecided`, `scriniarius:BankDocumentState#recorded`, `scriniarius:BankDocumentState#nothingToBook`];
+  all(`scriniarius:Parser`).filter(parser -> $parser.get(`scriniarius:Parser#releasedAt`) != null).foreach(parser -> {
+    type = $parser.get(`scriniarius:Parser#documentType`);
+    read = all(`scriniarius:BankDocument`).filter(part -> $part.get(`scriniarius:BankDocument#documentType`) == $type && $booked.containsElement($part.get(`scriniarius:BankDocument#state`)))
+      .map(part -> $part.container());
+    concat($read, [$parser.get(`scriniarius:Parser#sample`)]).filter(document -> $document != null).toSet()
+      .filter(document -> $document.get(`scriniarius:Document#parserConfirmations`).filter(known -> $known.get(`scriniarius:ParserConfirmation#parser`) == $parser).isEmpty())
+      .foreach(document -> {
+        confirmation = new(`scriniarius:ParserConfirmation`, $document);
+        $confirmation.set(`scriniarius:ParserConfirmation#parser`, $parser);
+        $document.add(`scriniarius:Document#parserConfirmations`, $confirmation);
+      });
+  });
+}]]></script>
+		</migration-script>
+	</startup-actions>
+</migration>

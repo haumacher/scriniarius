@@ -11,6 +11,10 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.function.Function;
+
+import de.haumacher.scriniarius.bank.parser.PrintedLines.Line;
 
 /**
  * The content of a bank document: the value a parser script receives.
@@ -23,7 +27,7 @@ import java.util.Locale;
  * </p>
  *
  * <p>
- * The content is read completely when loading; the object is immutable and holds no reference to
+ * The content is read completely when loading; the object does not change and holds no reference to
  * the PDF.
  * </p>
  */
@@ -39,6 +43,9 @@ public final class DocumentText {
 	/** The bytes of a text file, <code>null</code> for a PDF. */
 	private final byte[] _content;
 
+	/** Made when somebody asks for them. */
+	private PrintedLines _lines;
+
 	private DocumentText(List<PageText> pages) {
 		_pages = List.copyOf(pages);
 		_content = null;
@@ -47,6 +54,17 @@ public final class DocumentText {
 	private DocumentText(byte[] content) {
 		_pages = List.of();
 		_content = content.clone();
+	}
+
+	private DocumentText(DocumentText document, PrintedLines lines) {
+		_pages = document._pages;
+		_content = document._content;
+		_lines = lines;
+	}
+
+	/** The same document for somebody who searches something that can be read from a text, see {@link PrintedLines#readAs(Function, Set)}. */
+	DocumentText readAs(Function<String, Object> reader, Set<Line> places) {
+		return new DocumentText(this, lines().readAs(reader, places));
 	}
 
 	/**
@@ -135,6 +153,20 @@ public final class DocumentText {
 	 */
 	public List<PageText> pages() {
 		return _pages;
+	}
+
+	/** What is printed, as a reader sees it. */
+	synchronized PrintedLines lines() {
+		if (_lines == null) {
+			_lines = isPdf() ? PrintedLines.ofPages(_pages) : PrintedLines.ofText(text());
+		}
+		return _lines;
+	}
+
+	/** The text of a text file in the charset its content fits. */
+	String text() {
+		String utf8 = findText("UTF-8");
+		return utf8 == null ? text("ISO-8859-15") : utf8;
 	}
 
 	/**

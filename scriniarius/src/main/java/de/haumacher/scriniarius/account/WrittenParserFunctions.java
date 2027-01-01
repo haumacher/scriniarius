@@ -21,6 +21,7 @@ import com.top_logic.model.search.expr.config.operations.UsesSecurity;
 import com.top_logic.model.util.TLModelUtil;
 import com.top_logic.util.error.TopLogicException;
 
+import de.haumacher.scriniarius.bank.parser.ParserDrafter.Trial;
 import de.haumacher.scriniarius.bank.parser.ParserScripts;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 
@@ -125,9 +126,12 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 	 * @param parser
 	 *        The parser. Without one, it is the one that waits for its release. Only administrators can name one.
 	 * @return Nothing for a document the current user may not see, without such a parser, and if the parser does not fit it
-	 *         any more. Otherwise a dictionary with <code>kind</code>, <code>bank</code>, the <code>account</code> as stated,
-	 *         the period <code>from</code> and <code>to</code>, the balances <code>opening</code> and <code>closing</code>, and
-	 *         the <code>lines</code> as transient objects of the type <code>scriniarius:StatementLine</code>.
+	 *         any more. Otherwise a dictionary with the <code>problems</code> that keep the parser from being released, a text, and
+	 *         with <code>kind</code>, <code>bank</code>, the <code>account</code> as stated, the period <code>from</code> and
+	 *         <code>to</code>, the balances <code>opening</code> and <code>closing</code>. The <code>form</code> it fills in is a
+	 *         transient <code>scriniarius:BankDocument</code>, with the <code>lines</code> of an account, the
+	 *         <code>settlements</code> and the <code>positions</code> of a portfolio also on their own. If the script fails, there
+	 *         are only the problems.
 	 */
 	@Label("What a parser reads")
 	@SideEffectFree
@@ -136,20 +140,32 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 			return null;
 		}
 		TLObject read = parser == null ? Parsers.draftOf(document) : parser;
-		ParseResult result = read == null || read.tTransient() ? null : ParserRequests.result(document, read);
-		if (result == null) {
+		Trial trial = read == null || read.tTransient() ? null : ParserRequests.result(document, read);
+		if (trial == null) {
 			return null;
 		}
-		Coverage coverage = Coverage.of(result);
 		Map<String, Object> values = new LinkedHashMap<>();
+		values.put("problems", BankProblems.text(BankProblems.stored(trial.reasons())));
+		String leftOut = (String) read.tValueByName(Parsers.LEFT_OUT);
+		values.put("leftOut", leftOut == null ? null : Parsers.text(BankProblems.fields(List.of(leftOut.split("\n")))));
+		ParseResult result = trial.result();
+		if (result == null) {
+			return values;
+		}
+		Coverage coverage = Coverage.of(result);
+		BankForm stated = BankForm.of(result);
+		TLObject form = BankForms.preview(stated);
 		values.put("kind", Parsers.text(result.kind().label()));
 		values.put("bank", result.bank());
 		values.put("account", BankImport.stated(result.account()));
 		values.put("from", Days.stored(coverage.from()));
-		values.put("to", Days.stored(coverage.to()));
+		values.put("to", Days.stored(stated.day()));
 		values.put("opening", amount(coverage.opening()));
 		values.put("closing", amount(coverage.closing()));
-		values.put("lines", lines(result));
+		values.put("form", form);
+		values.put(BankForms.LINES, parts(form, BankForms.LINES));
+		values.put(BankForms.SETTLEMENTS, parts(form, BankForms.SETTLEMENTS));
+		values.put(SecurityImport.POSITIONS, parts(form, SecurityImport.POSITIONS));
 		return values;
 	}
 
@@ -157,20 +173,36 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 		return balance == null ? null : Double.valueOf(Cents.toAmount(balance.cents()));
 	}
 
-	private static List<TLObject> lines(ParseResult result) {
-		List<TLObject> lines = new ArrayList<>();
-		if (!BankDescription.isAccount(result.kind())) {
-			return lines;
-		}
-		for (BankLine line : BankLine.of(result)) {
-			TLObject copy = TransientObjectFactory.INSTANCE.createObject((TLClass) TLModelUtil.findType("scriniarius:StatementLine"));
-			copy.tUpdateByName(Payments.DATE, Days.stored(line.day()));
-			copy.tUpdateByName(Payments.AMOUNT, Double.valueOf(Cents.toAmount(line.amount())));
-			copy.tUpdateByName("counterparty", line.posting().counterparty());
-			copy.tUpdateByName(BankRecords.PURPOSE, line.posting().purpose());
-			lines.add(copy);
-		}
-		return lines;
+	/** The parts of a form, none if a form of this type has no such parts. */
+	private static List<TLObject> parts(TLObject form, String reference) {
+		return form.tType().getPart(reference) == null ? List.of() : List.copyOf(Payments.objects(form.tValueByName(reference)));
+	}
+
+	/**
+	 * How a parser written for a document does with the other documents of the area it fits.
+	 *
+	 * @param document
+	 *        The document.
+	 * @return A sentence with their number, and how many of them are read completely. Nothing if there are no others.
+	 */
+	@Label("Other documents a written parser fits")
+	@SideEffectFree
+	public static String parserTrials(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		return BankFunctions.isHidden(document, usesSecurity) ? null : ParserRequests.trials(document);
+	}
+
+	/**
+	 * What came out when a written parser was tried.
+	 *
+	 * @param tried
+	 *        An attempt of the language model (<code>scriniarius:ParserRound</code>), or another document the parser fits
+	 *        (<code>scriniarius:ParserTrial</code>).
+	 * @return Why the parser cannot be used for that, or that it can, in the language of the user.
+	 */
+	@Label("Result of trying a parser")
+	@SideEffectFree
+	public static String parserReason(@Mandatory TLObject tried, @UsesSecurity boolean usesSecurity) {
+		return BankFunctions.isHidden(tried, usesSecurity) ? null : ParserRequests.reason(tried);
 	}
 
 	/**
@@ -253,27 +285,42 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 	}
 
 	/**
-	 * Whether a document is not booked for the only reason that an administrator has not released documents of its kind for
-	 * the parser that has read it.
+	 * Whether a document is not booked for the only reason that an administrator has not confirmed it for the parser that has read it: no
+	 * document of its kind was released, or it has texts that are in no confirmed one.
 	 *
 	 * @param document
 	 *        The document.
-	 * @return <code>true</code> only for a user who can release them with <code>scriniariusReleaseKind</code>.
+	 * @return <code>true</code> only for a user who can confirm it with <code>scriniariusReleaseKind</code>.
 	 */
-	@Label("Whether a kind of document can be released")
+	@Label("Whether a document can be confirmed for its parser")
 	@SideEffectFree
 	public static boolean canReleaseKind(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
 		return !BankFunctions.isHidden(document, usesSecurity) && Parsers.isKeeper() && Parsers.unreleased(document) != null;
 	}
 
 	/**
-	 * Releases documents of the kind of the given one for the parser that has read it. They are read again and booked. Only
-	 * administrators can do that.
+	 * The texts of a document that are in no confirmed document of its parser, all of them as they are printed. They are the reason why it is not
+	 * booked.
 	 *
 	 * @param document
-	 *        A document that is not booked since its kind is not released.
+	 *        The document.
+	 * @return The texts in the order of the document, empty if there are none.
 	 */
-	@Label("Release a kind of document")
+	@Label("New texts of a document")
+	@SideEffectFree
+	public static List<String> newTexts(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
+		TLObject part = BankFunctions.isHidden(document, usesSecurity) ? null : BankRecords.part(document);
+		return part == null ? List.of() : BankProblems.newTexts((String) part.tValueByName("problem"));
+	}
+
+	/**
+	 * Confirms that a document is what the parser that has read it takes it for. This releases its kind, and its texts count as known. The
+	 * document is read again and booked, and so are others that waited for the same. Only administrators can do that.
+	 *
+	 * @param document
+	 *        A document that is not booked since its kind is not released or it has new texts.
+	 */
+	@Label("Confirm a document for its parser")
 	public static void releaseKind(@Mandatory TLObject document, @UsesSecurity boolean usesSecurity) {
 		if (!Parsers.isKeeper()) {
 			throw new TopLogicException(I18NConstants.ERROR_PARSER_ADMINISTRATORS);
@@ -281,10 +328,14 @@ public class WrittenParserFunctions extends TLScriptFunctions {
 		BankFunctions.checkMayChange(document, usesSecurity);
 		TLObject parser = Parsers.unreleased(document);
 		ParseResult result = parser == null ? null : BankImport.read(document);
-		if (result == null) {
+		if (result != null && !newTexts(document, usesSecurity).containsAll(BankProblems.newTexts(BankProblems.stored(BankProblems.of(result))))) {
+			throw new TopLogicException(I18NConstants.ERROR_NEW_TEXTS);
+		}
+		if (result == null || !Parsers.confirm(parser, document)) {
 			throw new TopLogicException(I18NConstants.ERROR_KIND_RELEASED);
 		}
 		Parsers.releaseKinds(parser, result);
+		Parsers.queueFailed(parser);
 	}
 
 	/**

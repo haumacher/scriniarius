@@ -75,6 +75,7 @@ public class ParserKeeper implements TLLifecycleHandler, TLChangeHandler {
 			ParseResult result = Parsers.checkRelease(parser);
 			Parsers.releaseKinds(parser, result);
 			TLObject sample = (TLObject) parser.tValueByName(Parsers.SAMPLE);
+			Parsers.confirm(parser, sample);
 			Parsers.of(sample).stream().filter(former -> former != parser && Parsers.isIn(former, Parsers.ACTIVE))
 				.forEach(former -> former.tUpdateByName(Parsers.STATE, Parsers.state(Parsers.OFF)));
 			Parsers.queue(sample);

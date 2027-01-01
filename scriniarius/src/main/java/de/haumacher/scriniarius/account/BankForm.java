@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,10 +15,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import de.haumacher.scriniarius.bank.parser.result.AccountRef;
 import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
+import de.haumacher.scriniarius.bank.parser.result.FormReader;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 import de.haumacher.scriniarius.bank.parser.result.ProposedPosting;
 import de.haumacher.scriniarius.bank.parser.result.ProposedPosting.Security;
@@ -104,10 +107,11 @@ record BankForm(Type type, DocumentKind kind, String documentType, String parser
 			if (SPLIT._transaction.equals(transaction.kind())) {
 				return SPLIT;
 			}
-			if (TRANSFER._transaction.equals(transaction.kind()) || units.stream().allMatch(posting -> posting.value().signum() == 0)) {
+			if (TRANSFER._transaction.equals(transaction.kind()) || units.stream().allMatch(posting -> posting.value() != null && posting.value().signum() == 0)) {
 				return TRANSFER;
 			}
-			return units.get(0).amount().signum() < 0 ? SALE : PURCHASE;
+			BigDecimal quantity = units.get(0).amount();
+			return (quantity == null ? SALE._transaction.equals(transaction.kind()) : quantity.signum() < 0) ? SALE : PURCHASE;
 		}
 
 	}
@@ -156,6 +160,11 @@ record BankForm(Type type, DocumentKind kind, String documentType, String parser
 			return sum.add(charged()).negate();
 		}
 
+		/** Whether an income pays the units, so that no money moves. */
+		boolean isReinvestment() {
+			return kind == SettlementKind.PURCHASE && charges.stream().anyMatch(charge -> charge.kind() == ChargeKind.INCOME) && expectedNet().signum() == 0;
+		}
+
 		/** The sum of the charges. */
 		BigDecimal charged() {
 			return charges.stream().map(Charge::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -180,8 +189,10 @@ record BankForm(Type type, DocumentKind kind, String documentType, String parser
 		}
 
 		private static Security security(ProposedPosting posting) {
-			return posting.account() instanceof AccountRef.DepotPosition position ? new Security(position.isin(), position.wkn(), position.name())
+			Security security = posting.account() instanceof AccountRef.DepotPosition position ? new Security(position.isin(), position.wkn(), position.name())
 				: posting.instrument();
+			// By its name alone, nobody can tell which one it is.
+			return security == null || security.isin() == null && security.wkn() == null ? null : security;
 		}
 
 		private ProposedTransaction transaction(String depot, String settlementAccount) {
@@ -251,13 +262,13 @@ record BankForm(Type type, DocumentKind kind, String documentType, String parser
 			}
 			Security named = posting == null ? null : Settlement.security(posting);
 			return new Units(named == null ? about : named, quantity, price, currency,
-				posting == null ? null : isOfUnits ? signed(kind, posting.value()) : posting.value().negate(),
+				posting == null || posting.value() == null ? null : isOfUnits ? signed(kind, posting.value()) : posting.value().negate(),
 				posting == null ? null : posting.sourceLineHash(), stated);
 		}
 
 		/** What is sold is printed without a sign. */
 		private static BigDecimal signed(SettlementKind kind, BigDecimal number) {
-			return kind == SettlementKind.SALE ? number.negate() : number;
+			return number != null && kind == SettlementKind.SALE ? number.negate() : number;
 		}
 
 		/** What it changes in the portfolio: an income is what somebody else has paid. */
@@ -273,7 +284,8 @@ record BankForm(Type type, DocumentKind kind, String documentType, String parser
 			if (price != null && CURRENCY.equals(priceCurrency)) {
 				attributes.put("price", price);
 			}
-			AccountRef account = new AccountRef.DepotPosition(depot, security.isin(), security.wkn(), security.name());
+			AccountRef account = security == null ? new AccountRef.DepotPosition(depot, null, null, null)
+				: new AccountRef.DepotPosition(depot, security.isin(), security.wkn(), security.name());
 			return new ProposedPosting(account, signed(kind, quantity), value(kind), null, key, null, attributes);
 		}
 
@@ -312,15 +324,24 @@ record BankForm(Type type, DocumentKind kind, String documentType, String parser
 		boolean isOfSecurities = type.isOfSecurities();
 		Coverage coverage = isOfAccount ? Coverage.of(document) : null;
 		List<ProposedTransaction> transactions = isOfSecurities ? document.transactions() : List.of();
-		// The fields are those of the whole document.
-		Map<String, Object> fields = transactions.size() == 1 ? document.fields() : Map.of();
+		List<Map<String, Object>> fields = fields(document, transactions.size());
 		List<ProposedSnapshotPosition> positions = isOfSecurities ? document.snapshots().stream().flatMap(snapshot -> snapshot.positions().stream()).toList() : List.of();
 		return new BankForm(type, document.kind(), document.documentType(), document.parserVersion(), document.bank(), account(type, document.account()),
 			isOfAccount ? coverage.to() : day(document), isOfAccount ? BankDescription.accountType(document) : null, coverage,
 			isOfAccount ? BankLine.of(document) : List.of(),
 			transactions.stream().flatMap(transaction -> transaction.postings().stream()).map(ProposedPosting::account).filter(AccountRef.Iban.class::isInstance)
 				.map(account -> ((AccountRef.Iban) account).iban()).findFirst().orElse(null),
-			transactions.stream().map(transaction -> Settlement.of(transaction, fields)).toList(), positions, isOfSecurities ? total(document.snapshots()) : null);
+			IntStream.range(0, transactions.size()).mapToObj(n -> Settlement.of(transactions.get(n), fields.get(n))).toList(), positions, isOfSecurities ? total(document.snapshots()) : null);
+	}
+
+	/** What the document states besides its postings, for each transaction. */
+	@SuppressWarnings("unchecked")
+	private static List<Map<String, Object>> fields(ParseResult document, int transactions) {
+		if (document.fields().get(FormReader.PARTS) instanceof List<?> parts && parts.size() == transactions) {
+			return (List<Map<String, Object>>) parts;
+		}
+		// If there are no parts, the fields are those of the whole document.
+		return transactions == 1 ? List.of(document.fields()) : Collections.nCopies(transactions, Map.of());
 	}
 
 	private static Type type(ParseResult document) {
@@ -345,8 +366,8 @@ record BankForm(Type type, DocumentKind kind, String documentType, String parser
 	}
 
 	private static LocalDate day(ParseResult document) {
-		return document.snapshots().stream().map(ProposedSnapshot::snapshotDate).max(Comparator.naturalOrder())
-			.orElseGet(() -> document.transactions().stream().map(ProposedTransaction::executedAt).max(Comparator.naturalOrder()).orElse(document.date()));
+		return document.snapshots().stream().map(ProposedSnapshot::snapshotDate).filter(Objects::nonNull).max(Comparator.naturalOrder())
+			.orElseGet(() -> document.transactions().stream().map(ProposedTransaction::executedAt).filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(document.date()));
 	}
 
 	private static BigDecimal total(Collection<ProposedSnapshot> snapshots) {

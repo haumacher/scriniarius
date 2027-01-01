@@ -50,13 +50,22 @@
  * Result structure and functions: see ../README.md.
  */
 doc -> {
-	// Label of an amount line (its start, compared without case) -> category of its posting.
+	// Label of an amount line (its start, compared without case) -> category of its posting. No check notices a tax
+	// that is taken for a fee, so the names of the taxes are the same ones as in Ertragsabrechnung.tlscript.
 	categories = {
 		"kapitalertragsteuer": "tax",
 		"kapitalertragssteuer": "tax",
+		"kapst": "tax",
+		"abgeltungsteuer": "tax",
+		"abgeltungssteuer": "tax",
 		"solidaritätszuschlag": "tax",
+		"solz": "tax",
 		"kirchensteuer": "tax",
+		"kist": "tax",
 		"quellensteuer": "tax",
+		"qust": "tax",
+		"ausländische quellensteuer": "tax",
+		"einbehaltene quellensteuer": "tax",
 		"stückzinsen": "interest"
 	};
 	// Categories that increase the amount of a sell instead of reducing it.

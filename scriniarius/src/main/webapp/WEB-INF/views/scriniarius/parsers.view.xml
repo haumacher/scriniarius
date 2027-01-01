@@ -26,6 +26,17 @@
 			inputs="selected, written"
 			observed-types="scriniarius:Parser, scriniarius:Document"
 		/>
+		<!-- What was tried with other documents is known of the draft only. -->
+		<derived-channel name="trials"
+			expr="if($sample != null and $selected.get(`scriniarius:Parser#state`) == `scriniarius:ParserReleaseState#draft`, $sample.get(`scriniarius:Document#parserRequest`).get(`scriniarius:ParserRequest#trials`).toList(), [])"
+			inputs="selected, sample"
+			observed-types="scriniarius:Parser, scriniarius:ParserRequest, scriniarius:ParserTrial"
+		/>
+		<derived-channel name="trialsText"
+			expr="if($trials.isEmpty(), null, scriniariusParserTrials($sample))"
+			inputs="sample, trials"
+			observed-types="scriniarius:ParserRequest, scriniarius:ParserTrial"
+		/>
 		<derived-channel name="checks"
 			expr="if($written, scriniariusParserChecks($selected), null)"
 			inputs="selected, written"
@@ -95,8 +106,8 @@
 							<de>Freigeben</de>
 						</label>
 						<tooltip>
-							<en>From now on, documents are read and booked with this parser, in all areas, also those that lack a parser now</en>
-							<de>Ab jetzt werden Dokumente mit diesem Parser gelesen und gebucht, in allen Bereichen, auch die, denen bisher ein Parser fehlt</de>
+							<en>From now on, documents are read with this parser in all areas, also those that lack a parser now. Those that look like the one shown are booked, others wait until you confirm them</en>
+							<de>Ab jetzt werden Dokumente in allen Bereichen mit diesem Parser gelesen, auch die, denen bisher ein Parser fehlt. Die so aussehen wie das gezeigte, werden gebucht, andere warten, bis Sie sie bestätigen</de>
 						</tooltip>
 						<executability>
 							<visible-if expr="$written and $selected.get(`scriniarius:Parser#state`) != `scriniarius:ParserReleaseState#active`"/>
@@ -242,6 +253,7 @@
 							with-inset="true"
 						>
 							<field attribute="documentType"/>
+							<field attribute="kind"/>
 							<field attribute="state"/>
 							<field attribute="requestedBy"/>
 							<field attribute="requestedAt"/>
@@ -280,6 +292,39 @@
 								/>
 							</view-ref>
 						</inset>
+						<visible-if
+							expr="!$trials.isEmpty()"
+							input="trials"
+						>
+							<fields with-inset="true">
+								<group border="subtle">
+									<label>
+										<en>Other documents of the area</en>
+										<de>Andere Dokumente des Bereichs</de>
+									</label>
+									<text
+										input="trialsText"
+										value="$trialsText"
+									/>
+									<object-list
+										element-channel="trial"
+										gap="default"
+										inputs="trials"
+										items="$trials"
+									>
+										<item>
+											<form
+												input="trial"
+												mode-switch="false"
+											>
+												<field attribute="document"/>
+												<field attribute="reason"/>
+											</form>
+										</item>
+									</object-list>
+								</group>
+							</fields>
+						</visible-if>
 						<form
 							input="selected"
 							mode-switch="false"

@@ -64,6 +64,9 @@ public class ParserFunctions extends TLScriptFunctions {
 	/** The entry {@link #numberRows(List, Boolean)} adds to a row. */
 	public static final String ROW_NUMBER = "rowNumber";
 
+	/** Behind the kind of a charge: it is paid to the customer. */
+	private static final String RECEIVED = "received";
+
 	/**
 	 * The number of pages of a document.
 	 *
@@ -1287,6 +1290,277 @@ public class ParserFunctions extends TLScriptFunctions {
 		String message = leftLabel + " = " + leftValue.toPlainString() + (passed ? " matches " : " differs from ")
 			+ rightLabel + " = " + rightValue.toPlainString() + " (tolerance " + limit.toPlainString() + ")";
 		return check(name, passed, message);
+	}
+
+	// What a document says, as a reader finds it. These functions look at all pages and return texts as they are printed.
+
+	/**
+	 * The amount at the end of the line that begins with a label, whatever is printed between them: <code>Costs (see page 2) .......... EUR
+	 * 4,00-</code> gives <code>EUR 4,00-</code>.
+	 *
+	 * @param source
+	 *        The document, a part of it, a page, a region or a text.
+	 * @param label
+	 *        The label, or a list of labels for the same thing, of which the first one that is printed counts. A label that is a whole
+	 *        text comes before one a text only begins with. If it is printed more than once with different values, this fails.
+	 * @param after
+	 *        A text only behind which the label counts.
+	 * @param before
+	 *        A text only before which the label counts. Without effect if it is not printed.
+	 * @param which
+	 *        Which one counts if the label is printed with different values: <code>first</code> or <code>last</code>.
+	 */
+	@SideEffectFree
+	public static String lineAmount(@Mandatory Object source, @Mandatory Object label, String after, String before, String which) {
+		PrintedLines lines = PrintedLines.of(source);
+		return lines.amount(texts(label), lines.area(after, before), which);
+	}
+
+	/**
+	 * The text beside a label: what follows the label in the same text, or else the next text on the line.
+	 *
+	 * @param source
+	 *        The document, a part of it, a page, a region or a text.
+	 * @param label
+	 *        The label, or a list of labels for the same thing, as for the amount at the end of a line.
+	 * @param after
+	 *        A text only behind which the label counts.
+	 * @param before
+	 *        A text only before which the label counts. Without effect if it is not printed.
+	 * @param which
+	 *        Which one counts if the label is printed with different values: <code>first</code> or <code>last</code>.
+	 * @param lines
+	 *        On how many lines the text may be printed, 1 if it is not given. A further line belongs to it if it begins below it and has
+	 *        no label of its own.
+	 */
+	@SideEffectFree
+	public static String textBeside(@Mandatory Object source, @Mandatory Object label, String after, String before, String which, Integer lines) {
+		PrintedLines document = PrintedLines.of(source);
+		return document.beside(texts(label), document.area(after, before), which, lines == null ? 1 : lines.intValue());
+	}
+
+	/**
+	 * The text below a header.
+	 *
+	 * @param source
+	 *        The document, a part of it, a page, a region or a text.
+	 * @param label
+	 *        The label, or a list of labels for the same thing, as for the amount at the end of a line.
+	 * @param after
+	 *        A text only behind which the label counts.
+	 * @param before
+	 *        A text only before which the label counts. Without effect if it is not printed.
+	 * @param which
+	 *        Which one counts if the label is printed with different values: <code>first</code> or <code>last</code>.
+	 * @param lines
+	 *        On how many lines the text may be printed, 1 if it is not given. A further line belongs to it if it begins below it and has
+	 *        no label of its own.
+	 */
+	@SideEffectFree
+	public static String textBelow(@Mandatory Object source, @Mandatory Object label, String after, String before, String which, Integer lines) {
+		PrintedLines document = PrintedLines.of(source);
+		return document.below(texts(label), document.area(after, before), which, lines == null ? 1 : lines.intValue());
+	}
+
+	/**
+	 * What follows some words, wherever they are printed, also within a text: the rest of the line and the line below it.
+	 *
+	 * @param source
+	 *        The document, a part of it, a page, a region or a text.
+	 * @param words
+	 *        The words, or a list of alternatives.
+	 * @param before
+	 *        The words the text ends before.
+	 * @param after
+	 *        A text only behind which the words count.
+	 * @param which
+	 *        Which one counts if the words are printed before different texts: <code>first</code> or <code>last</code>.
+	 */
+	@SideEffectFree
+	public static String textAfter(@Mandatory Object source, @Mandatory Object words, String before, String after, String which) {
+		PrintedLines lines = PrintedLines.of(source);
+		return lines.after(texts(words), before, lines.area(after, null), which);
+	}
+
+	/**
+	 * The parts of a document that are about one thing each, e.g. several settlements. Each has the functions of the whole document that
+	 * search for a text or a table.
+	 *
+	 * @param source
+	 *        The document, a page, a region or a part.
+	 * @param begin
+	 *        The text a part begins with, or a list of texts. Each part ends before the next one.
+	 * @param above
+	 *        How many lines above this text belong to the part, too, 0 if it is not given.
+	 * @param after
+	 *        A text only behind which the parts count.
+	 * @param before
+	 *        A text the last part ends before. Without effect if it is not printed.
+	 */
+	@SideEffectFree
+	public static List<Object> parts(@Mandatory Object source, @Mandatory Object begin, Integer above, String after, String before) {
+		PrintedLines lines = PrintedLines.of(source);
+		return List.copyOf(lines.parts(texts(begin), above == null ? 0 : above.intValue(), lines.area(after, before)));
+	}
+
+	/**
+	 * Whether some words are printed.
+	 *
+	 * @param source
+	 *        The document, a part of it, a page, a region or a text.
+	 * @param words
+	 *        The words.
+	 */
+	@SideEffectFree
+	public static boolean has(@Mandatory Object source, @Mandatory String words) {
+		return PrintedLines.of(source).has(words);
+	}
+
+	/**
+	 * The amounts at the end of all lines that begin with one of the given labels. What is not printed or 0 is left out.
+	 *
+	 * @param source
+	 *        The document, a part of it, a page, a region or a text.
+	 * @param kinds
+	 *        What each label stands for: <code>fee</code>, <code>tax</code> or <code>income</code>, followed by <code>received</code> if
+	 *        it is paid to the customer.
+	 * @param after
+	 *        A text only behind which the lines count.
+	 * @param before
+	 *        A text only before which the lines count.
+	 * @return The charges of a settlement, see <code>FORMS.md</code>.
+	 */
+	@SideEffectFree
+	public static List<Map<String, Object>> charges(@Mandatory Object source, @Mandatory Map<?, ?> kinds, String after, String before) {
+		PrintedLines lines = PrintedLines.of(source);
+		Map<String, String> byLabel = new LinkedHashMap<>();
+		kinds.forEach((label, kind) -> byLabel.put(String.valueOf(label), String.valueOf(kind).strip()));
+		List<Map<String, Object>> result = new ArrayList<>();
+		for (Map.Entry<String, ValueParsers.Printed> line : lines.amounts(byLabel.keySet(), lines.area(after, before))) {
+			if (line.getValue().value().signum() != 0) {
+				String kind = byLabel.get(line.getKey());
+				boolean isReceived = kind.endsWith(RECEIVED);
+				result.add(dict("kind", isReceived ? kind.substring(0, kind.length() - RECEIVED.length()).strip() : kind, "label", line.getKey(),
+					"amount", line.getValue().text(), "received", Boolean.valueOf(isReceived)));
+			}
+		}
+		return result;
+	}
+
+	/**
+	 * The rows of a table over all pages, or of a file with separated values.
+	 *
+	 * @param source
+	 *        The document, a page or a region.
+	 * @param headers
+	 *        The headers as they are printed, each with alternatives separated by <code>|</code>. Their order is of no
+	 *        importance.
+	 * @param after
+	 *        A text only behind which the table counts.
+	 * @param before
+	 *        A text the table ends before. Without effect if it is not printed.
+	 * @return The rows, each with the texts by the header. The lines of a cell are separated by a line break, an empty cell has no entry.
+	 *         Balances, carry-overs and totals are no rows.
+	 */
+	@SideEffectFree
+	public static List<Map<String, String>> rows(@Mandatory Object source, @Mandatory List<?> headers, String after, String before) {
+		PrintedLines lines = PrintedLines.of(source);
+		return PrintedTable.read(lines, texts(headers), lines.area(after, before));
+	}
+
+	/**
+	 * The amount of a line that has one column for debits and one for credits, negative for a debit.
+	 *
+	 * @param debit
+	 *        The text in the column of the debits, <code>null</code> if it is empty.
+	 * @param credit
+	 *        The text in the column of the credits, <code>null</code> if it is empty.
+	 */
+	@SideEffectFree
+	public static Double debitOrCredit(String debit, String credit) {
+		boolean isDebit = debit != null && !debit.isBlank();
+		if (isDebit && credit != null && !credit.isBlank()) {
+			throw new ParseBlockException("There is a debit and a credit on the same line: " + debit + " and " + credit);
+		}
+		if (!isDebit && (credit == null || credit.isBlank())) {
+			throw ParseBlockException.missing("neither a debit nor a credit on the line");
+		}
+		BigDecimal amount = ValueParsers.amountIn(isDebit ? debit : credit).value();
+		return number(isDebit ? amount.abs().negate() : amount);
+	}
+
+	/**
+	 * One line of a text, <code>null</code> if it has fewer.
+	 *
+	 * @param text
+	 *        The text or a part of the document, <code>null</code> for none.
+	 * @param number
+	 *        The number of the line, beginning with 1. <code>-1</code> is the last one.
+	 */
+	@SideEffectFree
+	public static String line(Object text, int number) {
+		List<String> lines = linesOf(text);
+		int index = index(lines, number);
+		return index < 0 || index >= lines.size() ? null : lines.get(index);
+	}
+
+	/**
+	 * A text from one of its lines to its end, in one line. <code>null</code> if it has fewer.
+	 *
+	 * @param text
+	 *        The text or a part of the document, <code>null</code> for none.
+	 * @param number
+	 *        The number of the first line, beginning with 1. <code>-1</code> is the last one.
+	 */
+	@SideEffectFree
+	public static String linesFrom(Object text, int number) {
+		List<String> lines = linesOf(text);
+		int index = index(lines, number);
+		return index < 0 || index >= lines.size() ? null : String.join(" ", lines.subList(index, lines.size()));
+	}
+
+	private static List<String> linesOf(Object text) {
+		return text instanceof PrintedLines part ? part.lines().stream().map(PrintedLines.Line::text).toList() : lines(text == null ? null : text.toString());
+	}
+
+	private static int index(List<?> lines, int number) {
+		if (number == 0) {
+			throw new ParseBlockException("The first one has the number 1, not 0");
+		}
+		return number > 0 ? number - 1 : lines.size() + number;
+	}
+
+	/**
+	 * The amount in a text, for computing with it: negative for a minus or an <code>S</code> before or behind it. Fails if the text has
+	 * several that differ and nobody says which one is meant.
+	 *
+	 * @param text
+	 *        The text.
+	 * @param number
+	 *        Which one of several numbers, beginning with 1. <code>-1</code> is the last one.
+	 */
+	@SideEffectFree
+	public static double numberIn(@Mandatory String text, Integer number) {
+		if (number == null) {
+			return ValueParsers.amountIn(text).value().doubleValue();
+		}
+		List<ValueParsers.Printed> all = ValueParsers.printed(text);
+		int index = index(all, number.intValue());
+		if (index < 0 || index >= all.size()) {
+			throw new ParseBlockException("There are only " + all.size() + " numbers in the text", text);
+		}
+		return all.get(index).value().doubleValue();
+	}
+
+	private static List<String> texts(Object labels) {
+		List<String> result = new ArrayList<>();
+		for (Object label : labels instanceof Collection<?> several ? several : List.of(labels)) {
+			if (!(label instanceof String)) {
+				throw new ParseBlockException("A label is a text or a list of texts, found " + label);
+			}
+			result.add((String) label);
+		}
+		return result;
 	}
 
 	private static BigDecimal decimalOf(Double value, String label) {

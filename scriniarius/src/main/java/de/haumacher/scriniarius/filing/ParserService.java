@@ -5,6 +5,7 @@ package de.haumacher.scriniarius.filing;
 
 import static de.haumacher.scriniarius.filing.Archive.*;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -27,11 +28,14 @@ import com.top_logic.model.search.expr.query.QueryExecutor;
 import com.top_logic.util.model.ModelService;
 
 import de.haumacher.scriniarius.account.ParserRequests;
+import de.haumacher.scriniarius.account.ParserRequests.Tried;
 import de.haumacher.scriniarius.account.ParserRequests.Work;
 import de.haumacher.scriniarius.bank.parser.DraftException;
 import de.haumacher.scriniarius.bank.parser.DraftException.Reason;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter;
+import de.haumacher.scriniarius.bank.parser.ParserDrafter.Draft;
 import de.haumacher.scriniarius.bank.parser.WrittenParser;
+import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
 
 /**
  * Has the language model write the parsers somebody has asked for, one after the other.
@@ -119,55 +123,108 @@ public class ParserService extends ConfiguredManagedClass<ParserService.Config> 
 			// There is only this thread: what is being written here was cut off.
 			List<TLObject> cutOff = ParserRequests.writing();
 			if (!cutOff.isEmpty()) {
-				inTransaction(I18NConstants.TX_WRITING_PARSER, () -> cutOff.forEach(ParserRequests::restart));
+				inTransaction(I18NConstants.TX_WRITING_PARSER, () -> cutOff.forEach(ParserRequests::cutOff));
 			}
 			return ParserRequests.waiting().stream().findFirst().orElse(null);
 		});
 		if (request == null) {
 			return BackgroundLoop.IDLE_TIME;
 		}
-		Work work = changing(administrator(), () -> {
-			Work[] result = new Work[1];
-			inTransaction(I18NConstants.TX_WRITING_PARSER, () -> result[0] = ParserRequests.begin(request));
-			return result[0];
-		});
+		Work work;
+		try {
+			work = changing(administrator(), () -> {
+				Work[] result = new Work[1];
+				inTransaction(I18NConstants.TX_WRITING_PARSER, () -> result[0] = ParserRequests.begin(request));
+				return result[0];
+			});
+		} catch (Error ex) {
+			// The next one would never have its turn.
+			log(ex);
+			changing(administrator(), () -> {
+				inTransaction(I18NConstants.TX_WRITING_PARSER, () -> ParserRequests.fail(request, null));
+				return null;
+			});
+			return 0;
+		}
 		if (work != null) {
 			write(request, work);
 		}
 		return 0;
 	}
 
-	private void write(TLObject request, Work work) {
-		Reason reason;
+	private void write(TLObject request, Work begun) {
+		Work work = begun;
+		DraftException failure;
 		try {
 			if (work.file() == null) {
 				throw new DraftException(Reason.UNREADABLE);
 			}
 			Person account = work.account() == null ? administrator() : work.account();
-			WrittenParser parser = inContext(account, () -> new ParserDrafter(this::ask, written -> ParserRequests.fitsOther(written, work))
-				.draft(work.file(), work.order(), round -> change(request, work, () -> ParserRequests.round(request, round))));
-			change(request, work, () -> ParserRequests.store(request, work, parser));
+			Work full = inContext(account, begun::withSimilar);
+			work = full;
+			Draft draft = inContext(account, () -> new ParserDrafter(this::ask, written -> ParserRequests.fitsOther(written, full), ParserRequests::problems,
+				ParserRequests.archive(full, this::checkRunning))
+				.draft(full.file(), full.order(), progress(request, full)));
+			List<Tried> others = inContext(account, () -> ParserRequests.tryOthers(draft, full, this::checkRunning));
+			change(request, full, () -> ParserRequests.store(request, full, draft, others));
 			return;
 		} catch (CutOff ex) {
 			return;
 		} catch (DraftException ex) {
-			reason = ex.getReason();
-		} catch (RuntimeException ex) {
-			// Never tried again by itself: it would fail for ever. The message may quote the document, its class and place do not.
-			Logger.error("Writing a parser failed: " + ex.getClass().getName() + where(ex), ParserService.class);
-			reason = null;
+			failure = ex;
+		} catch (RuntimeException | Error ex) {
+			// Never tried again by itself: it would fail for ever, and the language model costs something each time.
+			log(ex);
+			failure = null;
 		}
-		Reason failure = reason;
+		DraftException reason = failure;
 		try {
-			change(request, work, () -> ParserRequests.fail(request, failure));
+			change(request, work, () -> ParserRequests.fail(request, reason));
 		} catch (CutOff ex) {
 			// Nobody wants to know.
 		}
 	}
 
-	private static String where(Throwable ex) {
+	/** Stores each step at once, so that everybody sees what is going on. */
+	private ParserDrafter.Progress progress(TLObject request, Work work) {
+		return new ParserDrafter.Progress() {
+			@Override
+			public void kind(DocumentKind kind) {
+				change(request, work, () -> ParserRequests.kind(request, kind));
+			}
+
+			@Override
+			public void round(int round) {
+				change(request, work, () -> ParserRequests.round(request, round));
+			}
+
+			@Override
+			public void shown(int documents) {
+				change(request, work, () -> ParserRequests.shown(request, documents));
+			}
+
+			@Override
+			public void tried(int round, WrittenParser parser, Collection<String> leftOut, List<ResKey> reasons) {
+				change(request, work, () -> ParserRequests.tried(request, round, parser, leftOut, reasons));
+			}
+
+			@Override
+			public void taken(int round, WrittenParser parser, Collection<String> leftOut) {
+				change(request, work, () -> ParserRequests.taken(request, round, parser, leftOut));
+			}
+		};
+	}
+
+	private void checkRunning() {
+		if (_loop.isStopped()) {
+			throw new CutOff();
+		}
+	}
+
+	/** The message may quote the document, its class and place do not. */
+	private static void log(Throwable ex) {
 		StackTraceElement[] trace = ex.getStackTrace();
-		return trace.length == 0 ? "" : " at " + trace[0];
+		Logger.error("Writing a parser failed: " + ex.getClass().getName() + (trace.length == 0 ? "" : " at " + trace[0]), ParserService.class);
 	}
 
 	/**
@@ -177,9 +234,7 @@ public class ParserService extends ConfiguredManagedClass<ParserService.Config> 
 	 *         If the request is not wanted any more, or has begun anew since the document has another file.
 	 */
 	private void change(TLObject request, Work work, Runnable change) {
-		if (_loop.isStopped()) {
-			throw new CutOff();
-		}
+		checkRunning();
 		boolean done = changing(administrator(), () -> {
 			if (!ParserRequests.isWanted(request, work)) {
 				return Boolean.FALSE;

@@ -2,7 +2,8 @@
 
 <!--
 	What has become of the parser somebody has asked for, for the document in the "document" channel. Nothing if nobody has.
-	The page can be left meanwhile: the request is stored at the document.
+	The page can be left meanwhile: the request is stored at the document, and with it what the language model has written in each
+	attempt.
 -->
 <view>
 	<channels>
@@ -12,31 +13,92 @@
 			inputs="document"
 			observed-types="scriniarius:Document, scriniarius:ParserRequest, scriniarius:Parser"
 		/>
+		<derived-channel name="rounds"
+			expr="if($progress == null, [], $document.get(`scriniarius:Document#parserRequest`).get(`scriniarius:ParserRequest#rounds`).toList())"
+			inputs="document, progress"
+			observed-types="scriniarius:ParserRequest, scriniarius:ParserRound"
+		/>
 	</channels>
-	<switch input="progress">
-		<case test="$progress != null and $progress['failed']">
-			<alert
-				inputs="progress"
-				message-expr="$progress['text']"
-				severity="warning"
-			>
-				<title>
-					<en>There is no parser yet.</en>
-					<de>Es gibt noch keinen Parser.</de>
-				</title>
-			</alert>
-		</case>
-		<case test="$progress != null">
-			<alert
-				inputs="progress"
-				message-expr="$progress['text']"
-				severity="info"
-			>
-				<title>
-					<en>Parser</en>
-					<de>Parser</de>
-				</title>
-			</alert>
-		</case>
-	</switch>
+	<stack gap="default">
+		<switch input="progress">
+			<case test="$progress != null and $progress['failed']">
+				<alert
+					inputs="progress"
+					message-expr="$progress['text']"
+					severity="warning"
+				>
+					<title>
+						<en>There is no parser yet.</en>
+						<de>Es gibt noch keinen Parser.</de>
+					</title>
+				</alert>
+			</case>
+			<case test="$progress != null">
+				<alert
+					inputs="progress"
+					message-expr="$progress['text']"
+					severity="info"
+				>
+					<title>
+						<en>Parser</en>
+						<de>Parser</de>
+					</title>
+				</alert>
+			</case>
+		</switch>
+		<visible-if
+			expr="!$rounds.isEmpty()"
+			input="rounds"
+		>
+			<fields with-inset="true">
+				<group
+					border="subtle"
+					collapsed="true"
+					collapsible="true"
+				>
+					<label>
+						<en>Attempts of the language model</en>
+						<de>Versuche des Sprachmodells</de>
+					</label>
+					<object-list
+						element-channel="round"
+						gap="default"
+						inputs="rounds"
+						items="$rounds"
+					>
+						<item>
+							<form
+								input="round"
+								mode-switch="false"
+							>
+								<field attribute="number"/>
+								<field attribute="reason"/>
+								<!-- An answer that was no parser has no script. -->
+								<visible-if
+									expr="$round.get(`scriniarius:ParserRound#script`) != null"
+									input="round"
+								>
+									<group
+										collapsed="true"
+										collapsible="true"
+									>
+										<label>
+											<en>Script</en>
+											<de>Skript</de>
+										</label>
+										<field attribute="signature"/>
+										<field attribute="script">
+											<input-control class="com.top_logic.layout.react.codeedit.CodeEditorControlProvider"
+												language="PLAIN"
+											/>
+										</field>
+									</group>
+								</visible-if>
+							</form>
+						</item>
+					</object-list>
+				</group>
+			</fields>
+		</visible-if>
+	</stack>
 </view>

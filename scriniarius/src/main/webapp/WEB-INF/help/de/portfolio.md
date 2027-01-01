@@ -23,7 +23,7 @@ Eine Akte, die Sie schon haben, wird mit *Ist ein Depot* unter *Akte bearbeiten*
 Öffnen Sie das Dokument. Unter *Angaben der Bank* sehen Sie, was aus der Abrechnung gelesen wurde: das Wertpapier, die Stücke, den Kurs, den Bruttobetrag,
 jede Gebühr und Steuer, den Endbetrag und den Zahltag. Genau das bucht Scriniarius. Vorher prüft es, ob Stücke und Kurs den Bruttobetrag ergeben und
 Bruttobetrag, Gebühren und Steuern den Endbetrag. Passt das nicht, wird nichts gebucht, und der Grund steht dort und unter
-[Offene Punkte](doc:open-items#auszug-nicht-gebucht).
+[Offene Punkte](doc:open-items#dokument-nicht-gebucht).
 
 ## Abrechnung und Bankkonto
 

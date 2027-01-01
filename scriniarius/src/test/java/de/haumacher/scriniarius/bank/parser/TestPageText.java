@@ -63,6 +63,75 @@ public class TestPageText extends TestCase {
 		assertTrue("The space behind it does not count.", day.right() < 200);
 	}
 
+	private static List<String> texts(ArtificialPdf pdf) throws IOException {
+		return DocumentText.load(pdf.toPdf()).page(0).runs().stream().map(TextRun::text).filter(text -> !text.isBlank()).toList();
+	}
+
+	/** A blank the next letter is printed over is not to be seen, whatever it has come from. */
+	public void testHiddenBlank() throws IOException {
+		for (String text : List.of("27.04.2031", "1.250,00", "Dauerauftrag", "DE02120300000000202051")) {
+			for (int n = 1; n < text.length(); n++) {
+				ArtificialPdf pdf = new ArtificialPdf().text(60, 60, text);
+				// From another text that lies over this one, and from a file that goes back behind it.
+				float left = 60 + pdf.widthOf(text.substring(0, n));
+				assertEquals(List.of(text), texts(new ArtificialPdf().text(60, 60, text).text(left - 1, 60, " ")));
+				assertEquals(List.of(text), texts(new ArtificialPdf().joined(60, 60, text.substring(0, n), left, text.substring(n))));
+				assertEquals("A gap as between two letters.", List.of(text), texts(new ArtificialPdf().joined(60, 60, text.substring(0, n), left + 0.5f, text.substring(n))));
+			}
+		}
+		// One over another is one, and two beside each other are two.
+		for (float beside : new float[] { -1.5f, -1, 0.5f, 1, 1.5f }) {
+			assertEquals(List.of("Alter Text"), texts(new ArtificialPdf().text(60, 60, "Alter Text").text(60 + beside + new ArtificialPdf().widthOf("Alter"), 60, " ")));
+		}
+		assertEquals(List.of("Alter  Text"), texts(new ArtificialPdf().text(60, 60, "Alter  Text")));
+		// One that is to be seen stays, also a narrow one.
+		assertEquals(List.of("1 250,00 EUR"), texts(new ArtificialPdf().text(60, 60, "1 250,00 EUR")));
+		ArtificialPdf pdf = new ArtificialPdf();
+		assertEquals(List.of("1 250,00"), texts(new ArtificialPdf().joined(60, 60, "1", 60 + pdf.widthOf("1") + 1.5f, "250,00")));
+		// The letters are still where they are printed.
+		TextRun run = DocumentText.load(new ArtificialPdf().text(60, 60, "27.04.2031").text(63, 60, " ").toPdf()).page(0).runs().get(0);
+		assertEquals(10, run.letters().size());
+		assertEquals(60 + pdf.widthOf("1"), run.letters().get(1).left(), 0.1f);
+		assertEquals(2, run.letters().get(1).end());
+	}
+
+	/** Spaced letters have gaps of their own, and the blanks between them are wider. */
+	public void testSpacedLetters() throws IOException {
+		assertEquals("Ein Text 1 250,00", PrintedLines.of(DocumentText.load(new ArtificialPdf().spaced(1).text(60, 60, "Ein Text 1 250,00").toPdf())).lines().get(0).text());
+		assertEquals(List.of("27.04.2031"), texts(new ArtificialPdf().spaced(1).joined(60, 60, "2", 60 + new ArtificialPdf().widthOf("2") + 1, "7.04.2031")));
+	}
+
+	/** In a font with a blank of almost no width, PDFBox takes each gap for one. */
+	public void testFontWithNarrowBlank() throws IOException {
+		assertEquals(List.of("27.04.2031"), texts(new ArtificialPdf().narrowBlank().joined(60, 60, "2", 60 + new ArtificialPdf().widthOf("2") + 0.3f, "7.04.2031")));
+		assertEquals(List.of("27.04.2031"), texts(new ArtificialPdf().narrowBlank().text(60, 60, "2").text(60 + new ArtificialPdf().widthOf("2") + 0.3f, 60, "7.04.2031")));
+	}
+
+	/** The mark of a footnote is no digit of the number it stands at. */
+	public void testFootnoteMark() throws IOException {
+		for (String number : List.of("-412,00", "1.412,00 S", "412,00-", "12,50 EUR", "27.04.2031", "27.04.")) {
+			for (String mark : List.of("1", "12", "1)", "*", "a", "1,2")) {
+				for (float up : new float[] { 2, 3.5f, 6 }) {
+					float right = 60 + new ArtificialPdf().widthOf(number);
+					assertEquals(List.of(number), texts(new ArtificialPdf().text(60, 60, number).size(5).text(right + 0.2f, 60 - up, mark)));
+				}
+			}
+		}
+		float right = 60 + new ArtificialPdf().widthOf("412,00");
+		assertEquals("The sign stands behind it.", "412,00 S", PrintedLines.of(DocumentText.load(new ArtificialPdf().text(60, 60, "412,00").size(5).text(right, 56.5f, "1").size(9).text(right + 5, 60, "S").toPdf()))
+			.lines().get(0).text());
+		assertEquals("Before the number.", List.of("412,00"), texts(new ArtificialPdf().text(60, 60, "412,00").size(5).text(57, 56.5f, "1")));
+		// What may be the decimals of the number is not thrown away, and is no part of its digits either.
+		for (String number : List.of("412", "1.412", "1,412")) {
+			right = 60 + new ArtificialPdf().widthOf(number);
+			assertEquals(List.of(number, "50"), texts(new ArtificialPdf().text(60, 60, number).size(5).text(right, 56.5f, "50")));
+		}
+		// On the same base line, or in the same size, it is no mark.
+		right = 60 + new ArtificialPdf().widthOf("412,00");
+		assertEquals(List.of("412,001"), texts(new ArtificialPdf().text(60, 60, "412,00").size(5).text(right, 60, "1")));
+		assertEquals(List.of("412,00", "7"), texts(new ArtificialPdf().text(60, 60, "412,00").text(right + 30, 60, "7")));
+	}
+
 	/**
 	 * A text written with real spaces is one run, running text is a run per word, and a run has the
 	 * position it was placed at.

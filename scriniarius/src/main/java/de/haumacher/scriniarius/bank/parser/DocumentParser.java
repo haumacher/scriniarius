@@ -32,6 +32,8 @@ import com.top_logic.model.search.expr.visit.DefaultDescendingVisitor;
 import com.top_logic.util.model.ModelService;
 
 import de.haumacher.scriniarius.bank.parser.DocumentParseException.Reason;
+import de.haumacher.scriniarius.bank.parser.result.DocumentKind;
+import de.haumacher.scriniarius.bank.parser.result.FormReader;
 import de.haumacher.scriniarius.bank.parser.result.MalformedResultException;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
 import de.haumacher.scriniarius.bank.parser.result.ParseResultReader;
@@ -42,7 +44,8 @@ import de.haumacher.scriniarius.bank.parser.result.ParseResultReader;
  * <p>
  * A parser is one TL-Script expression per document type: a function of the {@link DocumentText}
  * (a PDF with pages or a text file such as a CSV export)
- * that returns a dictionary of the structure {@link ParseResultReader} validates. The parser only
+ * that returns a dictionary of the structure {@link ParseResultReader} validates, or a {@link FormScript} with one
+ * expression for each entry of the form of a kind of document, as {@link ScriptSource#form} says. The parser only
  * extracts; it books nothing. To find out which
  * parser fits, see {@link BankDocuments}.
  * </p>
@@ -74,6 +77,13 @@ public class DocumentParser {
 		 * @return The TL-Script source, <code>null</code> if there is no parser for the type.
 		 */
 		String script(String documentType) throws IOException;
+
+		/**
+		 * The kind of the documents whose form the script fills in, <code>null</code> if it returns a whole result.
+		 */
+		default DocumentKind form(String documentType) {
+			return null;
+		}
 	}
 
 	/**
@@ -204,10 +214,35 @@ public class DocumentParser {
 		return parse(documentType, script(documentType), text);
 	}
 
-	private ParseResult parse(String documentType, String script, DocumentText text)
-			throws DocumentParseException {
-		QueryExecutor executor = compile(documentType, script);
+	/**
+	 * What a document says, with the form a script has filled in, <code>null</code> if it returns a whole result.
+	 */
+	record Parsed(ParseResult result, FormReading form) {
+		// Pure data.
+	}
 
+	private ParseResult parse(String documentType, String script, DocumentText text) throws DocumentParseException {
+		return parsed(documentType, script, text).result();
+	}
+
+	/** Like {@link #parse(String, DocumentText)}. */
+	Parsed parsed(String documentType, DocumentText text) throws DocumentParseException {
+		return parsed(documentType, script(documentType), text);
+	}
+
+	private Parsed parsed(String documentType, String script, DocumentText text)
+			throws DocumentParseException {
+		DocumentKind form = _scripts.form(documentType);
+		if (form != null) {
+			FormReading reading = FormScript.of(script).read(text, form);
+			if (!reading.fits()) {
+				throw new DocumentParseException(Reason.EVALUATION_FAILED, documentType,
+					"The document does not fit the parser for '" + documentType + "': " + String.join("; ", reading.problems()), null);
+			}
+			return new Parsed(result(documentType, script, text, reading), reading);
+		}
+
+		QueryExecutor executor = compile(documentType, script);
 		Object value;
 		try {
 			value = executor.execute(text);
@@ -219,11 +254,20 @@ public class DocumentParser {
 		try {
 			ParseResult result = ParseResultReader.read(documentType, version(script), value);
 			// A failed check of the script stops the document already, and it names the cause better.
-			return result.allChecksPassed() ? result.withChecks(DocumentChecks.failures(text, result)) : result;
+			return new Parsed(result.allChecksPassed() ? result.withChecks(DocumentChecks.failures(text, result)) : result, null);
 		} catch (MalformedResultException ex) {
 			throw new DocumentParseException(Reason.MALFORMED_RESULT, documentType,
 				"The parser for '" + documentType + "' returned a malformed result: " + ex.getMessage(), ex);
 		}
+	}
+
+	/** What the document says by the form a script has filled in, also if some of its entries could not be read. */
+	static ParseResult result(String documentType, String script, DocumentText text, FormReading reading) {
+		ParseResult result = FormReader.read(documentType, version(script), reading);
+		if (reading.leftBehind() != null) {
+			result = result.withChecks(List.of(DocumentChecks.leftBehind(reading.leftBehind())));
+		}
+		return result.withChecks(result.allChecksPassed() ? DocumentChecks.failures(text, result) : DocumentChecks.wrongIdentifiers(result));
 	}
 
 	private String script(String documentType) throws DocumentParseException {
@@ -244,35 +288,44 @@ public class DocumentParser {
 		}
 	}
 
-	private QueryExecutor compile(String documentType, String script) throws DocumentParseException {
+	private static QueryExecutor compile(String documentType, String script) throws DocumentParseException {
+		try {
+			return compile(script);
+		} catch (IllegalArgumentException ex) {
+			throw invalidScript(documentType, ex.getMessage(), ex);
+		}
+	}
+
+	/**
+	 * Compiles a script or a part of one.
+	 *
+	 * @throws IllegalArgumentException
+	 *         If it is no TL-Script, or does more than read the document. The message says why.
+	 */
+	static QueryExecutor compile(String script) {
 		SearchExpression expression;
 		TLModel model = ModelService.getApplicationModel();
 		try {
-			Expr expr = script.isBlank() ? null : ExprFormat.INSTANCE.getValue("parser " + documentType, script);
+			Expr expr = script.isBlank() ? null : ExprFormat.INSTANCE.getValue("parser", script);
 			if (expr == null) {
-				return failEmpty(documentType);
+				throw new IllegalArgumentException("the script is empty");
 			}
 			expression = SearchBuilder.toSearchExpression(model, expr);
 		} catch (ConfigurationException | RuntimeException ex) {
-			throw invalidScript(documentType, rootMessage(ex), ex);
+			throw new IllegalArgumentException(rootMessage(ex), ex);
 		}
 
 		List<String> violations = new ArrayList<>();
 		expression.visit(SideEffectCheck.INSTANCE, violations);
 		if (!violations.isEmpty()) {
-			throw invalidScript(documentType,
-				"a parser script only reads the document, it must not use: " + String.join(", ", violations), null);
+			throw new IllegalArgumentException("a parser script only reads the document, it must not use: " + String.join(", ", violations));
 		}
 
 		try {
 			return QueryExecutor.compile(PersistencyLayer.getKnowledgeBase(), model, expression);
 		} catch (RuntimeException ex) {
-			throw invalidScript(documentType, rootMessage(ex), ex);
+			throw new IllegalArgumentException(rootMessage(ex), ex);
 		}
-	}
-
-	private static QueryExecutor failEmpty(String documentType) throws DocumentParseException {
-		throw invalidScript(documentType, "the script is empty", null);
 	}
 
 	private static DocumentParseException invalidScript(String documentType, String problem, Throwable cause) {
@@ -284,19 +337,27 @@ public class DocumentParser {
 	 * The message of the block failure that caused the given exception, or else of the innermost
 	 * cause.
 	 */
-	private static String rootMessage(Throwable ex) {
+	static String rootMessage(Throwable ex) {
+		ParseBlockException block = block(ex);
+		if (block != null) {
+			return block.getMessage();
+		}
 		Throwable root = ex;
-		for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
-			if (cause instanceof ParseBlockException) {
-				return cause.getMessage();
-			}
-			root = cause;
-			if (cause.getCause() == cause) {
-				break;
-			}
+		while (root.getCause() != null && root.getCause() != root) {
+			root = root.getCause();
 		}
 		String message = root.getMessage();
 		return message == null ? root.getClass().getSimpleName() : message;
+	}
+
+	/** The failure of a block that caused the given exception, <code>null</code> if there is none. */
+	static ParseBlockException block(Throwable ex) {
+		for (Throwable cause = ex; cause != null; cause = cause.getCause() == cause ? null : cause.getCause()) {
+			if (cause instanceof ParseBlockException block) {
+				return block;
+			}
+		}
+		return null;
 	}
 
 	/**

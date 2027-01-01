@@ -21,6 +21,8 @@ import com.top_logic.tool.boundsec.simple.SimpleBoundCommandGroup;
 import com.top_logic.util.TLContext;
 import com.top_logic.util.error.TopLogicException;
 
+import de.haumacher.scriniarius.account.ParserRequests;
+
 /**
  * Keeps the objects of an area together, whoever changes them: a form, the filing, a file manager
  * or a script of the assistant.
@@ -118,6 +120,7 @@ public class AreaKeeper implements TLLifecycleHandler, TLChangeHandler {
 				payment.tUpdate(invoice, null);
 			}
 		}
+		ParserRequests.leaveArea(document);
 	}
 
 	private static TLObject areaOf(TLObject object) {

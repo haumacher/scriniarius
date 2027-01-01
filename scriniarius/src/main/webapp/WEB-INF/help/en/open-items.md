@@ -1,5 +1,5 @@
 ---
-description: Open items - what Scriniarius cannot decide itself about payments and statements, assigning payments, an invoice without an account, a payment for several contracts, another amount than a contract expects, a new contract or a change of one in a letter, advance payments that differ from the bill, the statement of a loan that differs, a possible duplicate, a statement that is not booked, a document without a parser.
+description: Open items - what Scriniarius cannot decide itself about payments and statements, assigning payments, an invoice without an account, a payment for several contracts, another amount than a contract expects, a new contract or a change of one in a letter, advance payments that differ from the bill, the statement of a loan that differs, a possible duplicate, a document of a bank that is not booked, a document without a parser.
 order: 47
 ---
 
@@ -97,10 +97,14 @@ Until then, the line is not booked, and the balance differs from the statement.
 A [settlement of a security](doc:portfolio#settlement-and-bank-account) asks the same way if several payments may be its money. Its units are booked
 already. With *None of these*, it goes on waiting for the statement.
 
-## Statement not booked
+## Document not booked
 
 The amounts do not add up to the balance of the statement, or something else is wrong. The reason is at the top. Open the document and
 compare. If the file is incomplete, [replace](doc:documents) it. *Read again* reads the same file once more, which helps after an update of Scriniarius.
+
+If the reason names texts that are in no confirmed document of the parser, nothing is wrong with the amounts, but the document looks different from those its parser
+has booked so far. The reason names some of these texts, *New texts* below it has all. It may be a sale where it reads purchases, or a cancellation. An administrator compares it and [confirms it](doc:admin/documents/parsers#confirming-a-document),
+or you have a parser written for it.
 
 A statement whose account does not exist yet is not here but in the [inbox](doc:filing).
 
@@ -114,11 +118,11 @@ parser. Otherwise there are two answers:
   minutes. You can leave the page meanwhile.
 - *Needs no parser* settles the item. If the document is read again or its file is replaced, the item comes back.
 
-When the parser is written, you see what it reads: the period, the balances and the payments. Compare them with the document. Nothing is booked
+When the parser is written, you see what it reads, such as the balances and payments of an account or the amounts of a purchase. Compare it with the document. Nothing is booked
 until an [administrator](doc:admin/documents/parsers) releases the parser. Then the document is read again by itself, and so are others
 of the same form.
 
-If there is no parser in the end, the item says why, and *Try again* starts once more. The document needs a text of its own; a scan is not
+If there is no parser in the end, the item says why, and *Try again* starts once more. *Attempts of the language model* shows each attempt and what was wrong with it. The document needs a text of its own; a scan is not
 enough. You can have a parser written at every document, too, in the menu *More*.
 
 Documents that were read before this page existed are not here. Read one again if you want to have it here.

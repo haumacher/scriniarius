@@ -13,6 +13,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -37,8 +38,10 @@ import com.top_logic.util.error.TopLogicException;
 import de.haumacher.scriniarius.bank.parser.BankDocuments;
 import de.haumacher.scriniarius.bank.parser.DraftException;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter;
+import de.haumacher.scriniarius.bank.parser.ParserDrafter.Draft;
 import de.haumacher.scriniarius.bank.parser.ParserDrafter.Trial;
 import de.haumacher.scriniarius.bank.parser.ParserScripts;
+import de.haumacher.scriniarius.bank.parser.PrintedTexts;
 import de.haumacher.scriniarius.bank.parser.WrittenParser;
 import de.haumacher.scriniarius.bank.parser.result.CheckResult;
 import de.haumacher.scriniarius.bank.parser.result.ParseResult;
@@ -54,8 +57,10 @@ import de.haumacher.scriniarius.filing.TypeQueries;
  * </p>
  *
  * <p>
- * What a written parser reads is booked as anything else, except for a kind of document nobody has seen when it was released
- * ({@link #kinds(ParseResult)}).
+ * What a written parser reads is booked by itself only if the document looks like one a person has confirmed: it is of a kind somebody has
+ * seen ({@link #kinds(ParseResult)}), and each of its texts besides the values is in a confirmed document of this parser
+ * ({@link PrintedTexts}). Otherwise it waits until an administrator confirms it, and is known from then on. The texts are kept at the confirmed
+ * document, so they have its rights and go with it, and nothing of it is at the parser.
  * </p>
  */
 public final class Parsers {
@@ -64,6 +69,8 @@ public final class Parsers {
 
 	static final String DOCUMENT_TYPE = "documentType";
 
+	static final String KIND = "kind";
+
 	static final String STATE = "state";
 
 	static final String SIGNATURE = "signature";
@@ -71,6 +78,8 @@ public final class Parsers {
 	static final String SCRIPT = "script";
 
 	static final String CHECKS = "checks";
+
+	static final String LEFT_OUT = "leftOut";
 
 	static final String RELEASED_KINDS = "releasedKinds";
 
@@ -83,6 +92,17 @@ public final class Parsers {
 	static final String RELEASED_BY = "releasedBy";
 
 	static final String RELEASED_AT = "releasedAt";
+
+	/** Of a document: the parsers somebody has confirmed it for. */
+	private static final String CONFIRMATIONS = "parserConfirmations";
+
+	private static final String CONFIRMATION = "ParserConfirmation";
+
+	/** Of a confirmation. */
+	private static final String PARSER = "parser";
+
+	/** Of a confirmation: the texts of its document, one in each line. Empty as long as they were not read yet. */
+	private static final String TEXTS = "texts";
 
 	static final String DRAFT = "draft";
 
@@ -108,18 +128,32 @@ public final class Parsers {
 	/** What the file of the document states, <code>null</code> if no shipped and no active parser fits it. */
 	static ParseResult read(TLObject document, BinaryData file) {
 		List<TLObject> active = active();
-		return BankDocuments.read(file, active.stream().map(Parsers::toParser).toList(), result -> checkKind(active, result),
-			"document " + document.tIdLocal());
-	}
+		return BankDocuments.read(file, active.stream().map(Parsers::toParser).toList(), new BankDocuments.Review() {
+			@Override
+			public Collection<String> persons() {
+				return names(document);
+			}
 
-	/** What a written parser has read, with a failed check if it is not released for this kind. */
-	private static ParseResult checkKind(List<TLObject> active, ParseResult result) {
-		TLObject written = writer(active, result);
-		if (written == null || releasedKinds(written).containsAll(kinds(result))) {
-			return result;
-		}
-		// Shown to nobody: BankProblems has a text for it.
-		return result.withChecks(List.of(new CheckResult(KIND_CHECK, false, "This kind of document was not released.")));
+			@Override
+			public Set<String> known(ParseResult result) {
+				TLObject written = writer(active, result);
+				return written == null ? Set.of() : confirmedTexts(written);
+			}
+
+			@Override
+			public ParseResult review(ParseResult result, List<String> unknown) {
+				TLObject written = writer(active, result);
+				List<CheckResult> checks = new ArrayList<>();
+				if (written != null && !releasedKinds(written).containsAll(kinds(result))) {
+					// Shown to nobody: BankProblems has a text for it.
+					checks.add(new CheckResult(KIND_CHECK, false, "This kind of document was not released."));
+				}
+				if (!unknown.isEmpty() && result.allChecksPassed()) {
+					checks.add(new CheckResult(BankDocuments.UNKNOWN_TEXTS, false, PrintedTexts.together(unknown)));
+				}
+				return result.withChecks(checks);
+			}
+		}, "document " + document.tIdLocal());
 	}
 
 	/** Whether the beginning of the file says that one of the parsers in use may fit it. */
@@ -161,10 +195,13 @@ public final class Parsers {
 		BankRecords.update(parser, RELEASED_KINDS, String.join(",", kinds));
 	}
 
-	/** The active parser that has read the document but is not released for its kind, <code>null</code> if that is not so. */
+	/**
+	 * The active parser that has read the document, if nothing but the confirmation of a person is missing: the document is of a kind that is
+	 * not released yet, or has texts no confirmed one has. <code>null</code> if that is not so.
+	 */
 	static TLObject unreleased(TLObject document) {
 		TLObject part = BankRecords.part(document);
-		if (part == null || !BankProblems.names((String) part.tValueByName("problem"), I18NConstants.CHECK_KIND)) {
+		if (part == null || !BankProblems.isUnconfirmed((String) part.tValueByName("problem"))) {
 			return null;
 		}
 		Object type = part.tValueByName(DOCUMENT_TYPE);
@@ -186,6 +223,78 @@ public final class Parsers {
 		TLObject part = BankRecords.part(document);
 		String type = part == null ? null : (String) part.tValueByName(DOCUMENT_TYPE);
 		return type != null && isShipped(type) ? type : null;
+	}
+
+	// Confirmed documents
+
+	/** All texts of the documents somebody has confirmed for the parser. */
+	private static Set<String> confirmedTexts(TLObject parser) {
+		return confirmations(parser).stream().map(confirmation -> (String) confirmation.tValueByName(TEXTS)).filter(Objects::nonNull).flatMap(String::lines)
+			.collect(Collectors.toSet());
+	}
+
+	private static List<TLObject> confirmations(TLObject parser) {
+		return referers(parser, CONFIRMATION, PARSER);
+	}
+
+	/**
+	 * Takes the document for one that is what the parser says, so that another one with no other texts is booked without a question.
+	 *
+	 * @return Whether the parser reads it without a mistake. Otherwise nothing is confirmed.
+	 */
+	static boolean confirm(TLObject parser, TLObject document) {
+		String texts = texts(parser, document);
+		if (texts == null) {
+			return false;
+		}
+		TLObject confirmation = confirmations(parser).stream().filter(known -> known.tContainer() == document).findFirst().orElse(null);
+		if (confirmation == null) {
+			confirmation = BankRecords.create(CONFIRMATION, document);
+			confirmation.tUpdateByName(PARSER, parser);
+			Set<Object> all = new LinkedHashSet<>(Payments.objects(document.tValueByName(CONFIRMATIONS)));
+			all.add(confirmation);
+			document.tUpdateByName(CONFIRMATIONS, all);
+		}
+		BankRecords.update(confirmation, TEXTS, texts);
+		return true;
+	}
+
+	private static String texts(TLObject parser, TLObject document) {
+		BinaryData file = BankImport.file(document);
+		PrintedTexts texts = file == null ? null : BankDocuments.texts(file, toParser(parser), names(document));
+		return texts == null ? null : String.join("\n", texts.all());
+	}
+
+	/** The documents a parser of a former version has booked, as long as nobody has looked for their texts. */
+	public static List<TLObject> withoutTexts() {
+		return PersistencyLayer.getKnowledgeBase().search(queryResolved(TypeQueries.allOfType((TLClass) TLModelUtil.findType("scriniarius:" + CONFIRMATION)), TLObject.class)).stream()
+			.filter(confirmation -> confirmation.tValid() && confirmation.tValueByName(TEXTS) == null).map(TLObject::tContainer).filter(Objects::nonNull).distinct().toList();
+	}
+
+	/** What {@link #storeTexts} is told about the document: the texts by the confirmations that have none. It needs no transaction. */
+	public static Map<TLObject, String> readTexts(TLObject document) {
+		Map<TLObject, String> result = new HashMap<>();
+		for (TLObject confirmation : Payments.objects(document.tValueByName(CONFIRMATIONS))) {
+			if (confirmation.tValueByName(TEXTS) == null) {
+				TLObject parser = (TLObject) confirmation.tValueByName(PARSER);
+				result.put(confirmation, parser == null ? null : texts(parser, document));
+			}
+		}
+		return result;
+	}
+
+	/** Stores the texts of a document a parser of a former version has booked. One that has no text the others do not have is not kept. */
+	public static void storeTexts(Map<TLObject, String> read) {
+		read.forEach((confirmation, texts) -> {
+			if (!confirmation.tValid()) {
+				return;
+			}
+			if (texts == null || confirmedTexts((TLObject) confirmation.tValueByName(PARSER)).containsAll(texts.lines().toList())) {
+				confirmation.tDelete();
+			} else {
+				confirmation.tUpdateByName(TEXTS, texts);
+			}
+		});
 	}
 
 	// Documents to read
@@ -223,12 +332,15 @@ public final class Parsers {
 		document.tUpdateByName("filingState", filingState("pending"));
 	}
 
-	/** Has the documents read again that the parser has read, or that it fits and a shipped one has read, but that are not booked. */
+	/**
+	 * Has the documents read again that are not booked and that the parser has read, or that it fits and a shipped one has read or one that
+	 * nobody has confirmed them for.
+	 */
 	static void queueFailed(TLObject parser) {
 		Object type = parser.tValueByName(DOCUMENT_TYPE);
 		WrittenParser written = toParser(parser);
 		BankRecords.inState("failed").stream().map(TLObject::tContainer).filter(document -> document != null)
-			.filter(document -> type.equals(BankRecords.part(document).tValueByName(DOCUMENT_TYPE)) || shippedReader(document) != null && fits(document, written))
+			.filter(document -> type.equals(BankRecords.part(document).tValueByName(DOCUMENT_TYPE)) || (shippedReader(document) != null || unreleased(document) != null) && fits(document, written))
 			.forEach(Parsers::queue);
 	}
 
@@ -290,7 +402,7 @@ public final class Parsers {
 	}
 
 	static WrittenParser toParser(TLObject parser) {
-		return new WrittenParser((String) parser.tValueByName(DOCUMENT_TYPE), (String) parser.tValueByName(SIGNATURE),
+		return new WrittenParser((String) parser.tValueByName(DOCUMENT_TYPE), BankForms.documentKind(parser), (String) parser.tValueByName(SIGNATURE),
 			(String) parser.tValueByName(SCRIPT));
 	}
 
@@ -313,6 +425,18 @@ public final class Parsers {
 
 	/** The names a parser written for the document must not have in it: of the persons of the archive, and of its recipient. */
 	static Collection<String> names(TLObject document) {
+		return names(persons(), document);
+	}
+
+	private static Collection<String> names(List<String> persons, TLObject document) {
+		List<String> result = new ArrayList<>(persons);
+		if (document.tValueByName("recipient") instanceof String recipient) {
+			result.add(recipient);
+		}
+		return result;
+	}
+
+	private static List<String> persons() {
 		List<String> result = new ArrayList<>();
 		// As many as there are accounts and entered persons.
 		for (TLObject person : PersistencyLayer.getKnowledgeBase()
@@ -321,25 +445,36 @@ public final class Parsers {
 				result.add(MetaLabelProvider.INSTANCE.getLabel(person));
 			}
 		}
-		if (document.tValueByName("recipient") instanceof String recipient) {
-			result.add(recipient);
-		}
 		return result;
 	}
 
+	/** The types of the parsers a new one for the document replaces: those written for it, and the shipped one that has read it. */
+	static Set<Object> typesFor(TLObject sample) {
+		Set<Object> own = of(sample).stream().map(former -> former.tValueByName(DOCUMENT_TYPE)).collect(Collectors.toCollection(HashSet::new));
+		own.add(shippedReader(sample));
+		return own;
+	}
+
 	/**
-	 * The type of a document of another parser that this one fits, too, <code>null</code> if there is none.
+	 * The type of a document of another parser that this one would book, too, <code>null</code> if there is none. One that has texts the
+	 * sample does not have would not be booked: the parser for a sale may have the signature of the one for a purchase.
 	 *
 	 * <p>
 	 * Of the newest {@value #REGRESSION_LIMIT} documents of banks, {@value #REGRESSION_PER_TYPE} are tried for each other
 	 * parser. The documents a parser for the same sample has read are left out, and those of the shipped one that has read the
-	 * sample: this one is to replace it.
+	 * sample: this one is to replace it. So are those that wait for a confirmation, as nobody knows yet whose they are.
 	 * </p>
 	 */
 	static String fitsOther(WrittenParser parser, TLObject sample) {
-		Set<Object> own = of(sample).stream().map(former -> former.tValueByName(DOCUMENT_TYPE)).collect(Collectors.toCollection(HashSet::new));
+		Set<Object> own = typesFor(sample);
 		own.add(parser.documentType());
-		own.add(shippedReader(sample));
+		List<String> persons = persons();
+		BinaryData ownFile = BankImport.file(sample);
+		PrintedTexts known = ownFile == null ? null : BankDocuments.texts(ownFile, parser, names(persons, sample));
+		if (known == null) {
+			// It does not read its own document, and is not used.
+			return null;
+		}
 		TLClass documents = (TLClass) TLModelUtil.findType("scriniarius:BankDocument");
 		Map<String, Integer> tried = new HashMap<>();
 		for (TLObject part : PersistencyLayer.getKnowledgeBase().search(
@@ -351,8 +486,8 @@ public final class Parsers {
 				continue;
 			}
 			TLObject document = part.tContainer();
-			BinaryData file = document == null || document == sample ? null : BankImport.file(document);
-			if (file != null && BankDocuments.fits(file, parser)) {
+			BinaryData file = document == null || document == sample || BankProblems.isUnconfirmed((String) part.tValueByName("problem")) ? null : BankImport.file(document);
+			if (file != null && BankDocuments.isLike(file, parser, names(persons, document), known)) {
 				return type;
 			}
 		}
@@ -375,12 +510,13 @@ public final class Parsers {
 		WrittenParser written = toParser(parser);
 		Trial trial;
 		try {
-			trial = ParserDrafter.run(written, file, names(sample));
+			trial = ParserDrafter.run(written, file, names(sample), FormChecks::ofParser);
 		} catch (DraftException ex) {
 			throw new TopLogicException(I18NConstants.ERROR_PARSER_NOT_PASSED);
 		}
 		if (!trial.isPassed()) {
-			throw new TopLogicException(I18NConstants.ERROR_PARSER_NOT_PASSED);
+			ResKey reasons = BankProblems.withoutValues(trial.reasons());
+			throw new TopLogicException(reasons == null ? I18NConstants.ERROR_PARSER_NOT_PASSED : I18NConstants.ERROR_PARSER_NOT_PASSED__REASONS.fill(reasons));
 		}
 		String other = fitsOther(written, sample);
 		if (other != null) {
@@ -390,14 +526,17 @@ public final class Parsers {
 	}
 
 	/** Stores a parser that was written for the document, in place of a former draft for it. */
-	static TLObject store(TLObject document, WrittenParser written, ParseResult result, Person requestedBy, Date requestedAt) {
+	static TLObject store(TLObject document, Draft draft, ParseResult result, Person requestedBy, Date requestedAt) {
 		of(document).stream().filter(former -> isIn(former, DRAFT)).forEach(TLObject::tDelete);
+		WrittenParser written = draft.parser();
 		TLObject parser = BankRecords.create("Parser", null);
 		parser.tUpdateByName(DOCUMENT_TYPE, written.documentType());
+		parser.tUpdateByName(KIND, written.kind() == null ? null : BankForms.constant(written.kind()));
 		parser.tUpdateByName(SIGNATURE, written.signature());
 		parser.tUpdateByName(SCRIPT, written.script());
 		// Their messages quote the document.
 		parser.tUpdateByName(CHECKS, result.checks().stream().map(CheckResult::name).distinct().collect(Collectors.joining("\n")));
+		parser.tUpdateByName(LEFT_OUT, draft.leftOut().isEmpty() ? null : String.join("\n", draft.leftOut()));
 		parser.tUpdateByName(SAMPLE, document);
 		parser.tUpdateByName(REQUESTED_BY, requestedBy == null ? null : MetaLabelProvider.INSTANCE.getLabel(requestedBy));
 		parser.tUpdateByName(REQUESTED_AT, requestedAt);

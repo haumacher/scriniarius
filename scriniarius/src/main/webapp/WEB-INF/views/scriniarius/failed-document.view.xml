@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8" ?>
 
-<!-- The statement in the "document" channel that is not booked, with the reason and what it states. -->
+<!-- The document of a bank in the "document" channel that is not booked, with the reason and what it states. -->
 <view>
 	<channels>
 		<channel name="document"/>
+		<derived-channel name="newTexts"
+			expr="if($document == null, [], scriniariusNewTexts($document))"
+			inputs="document"
+			observed-types="scriniarius:Document, scriniarius:BankDocument"
+		/>
 	</channels>
 	<panel
 		fill="true"
@@ -11,11 +16,11 @@
 		minimizable="true"
 	>
 		<title>
-			<en>Statement not booked</en>
-			<de>Auszug nicht gebucht</de>
+			<en>Document not booked</en>
+			<de>Dokument nicht gebucht</de>
 		</title>
 		<commands>
-			<!-- The only thing missing is that an administrator has seen a document of this kind. -->
+			<!-- The only thing missing is that an administrator confirms that the document is what its parser takes it for. -->
 			<generic-command
 				image="css:bi bi-check-lg"
 				inputs="document"
@@ -23,22 +28,48 @@
 				placement="TOOLBAR"
 			>
 				<label>
-					<en>Release kind</en>
-					<de>Art freigeben</de>
+					<en>Confirm</en>
+					<de>Bestätigen</de>
 				</label>
 				<tooltip>
-					<en>From now on, the parser that has read the document also books documents of this kind, in all areas</en>
-					<de>Ab jetzt bucht der Parser, der das Dokument gelesen hat, auch Dokumente dieser Art, in allen Bereichen</de>
+					<en>Says that the values below are those of the document. It is booked, and from now on the parser also books documents of this kind with these texts, in all areas</en>
+					<de>Sagt, dass die Angaben unten mit dem Dokument übereinstimmen. Es wird gebucht, und ab jetzt bucht der Parser auch Dokumente dieser Art mit diesen Texten, in allen Bereichen</de>
 				</tooltip>
 				<executability>
 					<visible-if expr="$document != null and scriniariusCanReleaseKind($document)"/>
 				</executability>
 				<with-transaction>
 					<commitMessage>
-						<en>Released a kind of document for a parser.</en>
-						<de>Art von Dokument für einen Parser freigegeben.</de>
+						<en>Confirmed a document for its parser.</en>
+						<de>Dokument für seinen Parser bestätigt.</de>
 					</commitMessage>
 					<execute-script function="scriniariusReleaseKind($document)"/>
+				</with-transaction>
+			</generic-command>
+			<!-- What a parser has read that nobody has confirmed may be something else, which needs one of its own. -->
+			<generic-command
+				image="css:bi bi-braces"
+				inputs="document"
+				observed-types="scriniarius:Document, scriniarius:ParserRequest, scriniarius:Parser"
+				placement="TOOLBAR"
+			>
+				<label>
+					<en>Have a parser written</en>
+					<de>Parser schreiben lassen</de>
+				</label>
+				<tooltip>
+					<en>If the document is something else than the parser takes it for, the language model writes one of its own for it. An administrator has to release it.</en>
+					<de>Ist das Dokument etwas anderes, als der Parser annimmt, schreibt das Sprachmodell einen eigenen dafür. Ein Administrator muss ihn freigeben.</de>
+				</tooltip>
+				<executability>
+					<visible-if expr="$document != null and canWrite($document) and scriniariusParserProgress($document) == null and scriniariusParserRefusal($document) == null"/>
+				</executability>
+				<with-transaction>
+					<commitMessage>
+						<en>Asked for a parser.</en>
+						<de>Parser angefordert.</de>
+					</commitMessage>
+					<execute-script function="scriniariusWriteParser($document)"/>
 				</with-transaction>
 			</generic-command>
 			<generic-command
@@ -73,6 +104,37 @@
 				to="document"
 			/>
 		</view-ref>
+		<!-- Who confirms the document has seen all of them: the reason above names only some. -->
+		<visible-if
+			expr="!$newTexts.isEmpty()"
+			input="newTexts"
+		>
+			<fields with-inset="true">
+				<group
+					border="subtle"
+					collapsible="true"
+				>
+					<label>
+						<en>New texts</en>
+						<de>Neue Texte</de>
+					</label>
+					<text
+						input="newTexts"
+						value="#('{0} in no confirmed document of the parser'@en, '{0} in keinem bestätigten Dokument des Parsers'@de).fill($newTexts.size())"
+						variant="label"
+					/>
+					<object-list
+						element-channel="newText"
+						inputs="newTexts"
+						items="$newTexts"
+					>
+						<item>
+							<text input="newText"/>
+						</item>
+					</object-list>
+				</group>
+			</fields>
+		</visible-if>
 		<view-ref view="scriniarius/parser-progress.view.xml">
 			<bind
 				channel="document"

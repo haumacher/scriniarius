@@ -28,7 +28,7 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey1 ERROR_NO_CURRENCY__CODE;
 
 	/**
-	 * @en The accounts of a payment must have the same currency.
+	 * @en accounts of a payment must have the same currency.
 	 * @de Die Konten einer Zahlung müssen dieselbe Währung haben.
 	 */
 	public static ResKey ERROR_CURRENCIES;
@@ -142,10 +142,28 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey CHECK_CONVERSION;
 
 	/**
+	 * @en The amount in the other currency and its exchange rate do not give the amount in EUR.
+	 * @de Der Betrag in der anderen Währung und sein Kurs ergeben nicht den Betrag in EUR.
+	 */
+	public static ResKey CHECK_RATE;
+
+	/**
 	 * @en An amount that was read is not in the document.
 	 * @de Ein gelesener Betrag steht nicht im Dokument.
 	 */
 	public static ResKey CHECK_NUMBERS;
+
+	/**
+	 * @en The document states more than was read: a further security, a further settlement, or a further line.
+	 * @de Das Dokument enthält mehr, als gelesen wurde: ein weiteres Wertpapier, eine weitere Abrechnung oder einen weiteren Umsatz.
+	 */
+	public static ResKey CHECK_COMPLETE;
+
+	/**
+	 * @en The settlements of the document are of several portfolios or accounts. They cannot be booked together.
+	 * @de Die Abrechnungen des Dokuments gehören zu mehreren Depots oder Konten. Sie lassen sich nicht zusammen buchen.
+	 */
+	public static ResKey CHECK_SEVERAL_ACCOUNTS;
 
 	/**
 	 * @en The amount of a line cannot be read.
@@ -268,8 +286,8 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey OPEN_UNDECIDED_LINE;
 
 	/**
-	 * @en Statement not booked
-	 * @de Auszug nicht gebucht
+	 * @en Document not booked
+	 * @de Dokument nicht gebucht
 	 */
 	public static ResKey OPEN_FAILED_DOCUMENT;
 
@@ -284,6 +302,18 @@ public class I18NConstants extends I18NConstantsBase {
 	 * @de Dokumente dieser Art hat ein Administrator für den Parser noch nicht freigegeben.
 	 */
 	public static ResKey CHECK_KIND;
+
+	/**
+	 * @en The document has texts that are in no confirmed document of its parser.
+	 * @de Das Dokument hat Texte, die in keinem bestätigten Dokument seines Parsers stehen.
+	 */
+	public static ResKey CHECK_NEW_TEXTS;
+
+	/**
+	 * @en New texts that are in no confirmed document of the parser ({0}): {1}. An administrator checks what was read and confirms the document.
+	 * @de Neue Texte, die in keinem bestätigten Dokument des Parsers stehen ({0}): {1}. Ein Administrator prüft, was gelesen wurde, und bestätigt das Dokument.
+	 */
+	public static ResKey2 CHECK_NEW_TEXTS__NUMBER_TEXTS;
 
 	/**
 	 * @en Only administrators create, change and release parsers.
@@ -316,16 +346,28 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey ERROR_PARSER_NOT_PASSED;
 
 	/**
+	 * @en The parser cannot be released, since nothing could be booked with it. {0} Have it written again.
+	 * @de Der Parser lässt sich nicht freigeben, denn damit ließe sich nichts buchen. {0} Lassen Sie ihn neu schreiben.
+	 */
+	public static ResKey1 ERROR_PARSER_NOT_PASSED__REASONS;
+
+	/**
 	 * @en The parser also fits documents that "{0}" reads. Have it written again.
 	 * @de Der Parser passt auch zu Dokumenten, die „{0}“ liest. Lassen Sie ihn neu schreiben.
 	 */
 	public static ResKey1 ERROR_PARSER_FITS_OTHER__TYPE;
 
 	/**
-	 * @en All documents of this kind are released already.
-	 * @de Alle Dokumente dieser Art sind bereits freigegeben.
+	 * @en The document does not wait for a confirmation any more.
+	 * @de Das Dokument wartet nicht mehr auf eine Bestätigung.
 	 */
 	public static ResKey ERROR_KIND_RELEASED;
+
+	/**
+	 * @en The document has new texts that were not shown yet. Read it again and compare it then.
+	 * @de Das Dokument hat neue Texte, die noch nicht gezeigt wurden. Lesen Sie es erneut und vergleichen Sie es dann.
+	 */
+	public static ResKey ERROR_NEW_TEXTS;
 
 	/**
 	 * @en The document has no file.
@@ -382,6 +424,12 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey PARSER_WAITING;
 
 	/**
+	 * @en The language model is finding out what the document is. Then it writes a parser. This can take several minutes. You can leave this page.
+	 * @de Das Sprachmodell stellt fest, was für ein Dokument es ist. Danach schreibt es einen Parser. Das kann einige Minuten dauern. Sie können diese Seite verlassen.
+	 */
+	public static ResKey PARSER_SORTING;
+
+	/**
 	 * @en The language model is writing a parser: attempt {0} of at most {1}. This can take several minutes. You can leave this page.
 	 * @de Das Sprachmodell schreibt einen Parser: Versuch {0} von höchstens {1}. Das kann einige Minuten dauern. Sie können diese Seite verlassen.
 	 */
@@ -404,6 +452,42 @@ public class I18NConstants extends I18NConstantsBase {
 	 * @de Der geschriebene Parser wird nicht verwendet: Ein Administrator hat ihn abgeschaltet oder gelöscht.
 	 */
 	public static ResKey PARSER_DISCARDED;
+
+	/**
+	 * @en Everything is read that is needed for booking.
+	 * @de Alles gelesen, was zum Buchen nötig ist.
+	 */
+	public static ResKey PARSER_PASSED;
+
+	/**
+	 * @en Not found by the language model and left out, since no check and no amount depends on it: {0}.
+	 * @de Vom Sprachmodell nicht gefunden und weggelassen, da keine Prüfung und kein Betrag davon abhängt: {0}.
+	 */
+	public static ResKey1 PARSER_LEFT_OUT__FIELDS;
+
+	/**
+	 * @en Taken for something else by the language model, so the parser does not fit it.
+	 * @de Vom Sprachmodell für etwas anderes gehalten, daher passt der Parser nicht dazu.
+	 */
+	public static ResKey PARSER_EXCLUDED;
+
+	/**
+	 * @en Attempt {0} is taken after all, since none of the later ones was better.
+	 * @de Versuch {0} wird doch genommen, da keiner der späteren besser war.
+	 */
+	public static ResKey1 PARSER_TAKEN__ROUND;
+
+	/**
+	 * @en The language model was shown {0} documents for it.
+	 * @de Dem Sprachmodell wurden dafür {0} Dokumente gezeigt.
+	 */
+	public static ResKey1 PARSER_SHOWN__COUNT;
+
+	/**
+	 * @en Fits {0,choice,1#one other document|1<{0} other documents}. Read completely: {1}.
+	 * @de Passt zu {0,choice,1#einem weiteren Dokument|1<{0} weiteren Dokumenten}. Vollständig gelesen: {1}.
+	 */
+	public static ResKey2 PARSER_TRIALS__COUNT_COMPLETE;
 
 	/**
 	 * @en The file cannot be opened.
@@ -430,6 +514,24 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey NO_PARSER_NO_ANSWER;
 
 	/**
+	 * @en The language model did not say what kind of document this is. Try it again, and say so in the remark.
+	 * @de Das Sprachmodell hat nicht gesagt, was für ein Dokument das ist. Versuchen Sie es noch einmal, und nennen Sie die Art in der Bemerkung.
+	 */
+	public static ResKey NO_PARSER_NO_KIND;
+
+	/**
+	 * @en This is none of the documents of a bank that can be booked, so no parser was written.
+	 * @de Das ist keines der Dokumente einer Bank, die sich buchen lassen. Deshalb wurde kein Parser geschrieben.
+	 */
+	public static ResKey NO_PARSER_OTHER_KIND;
+
+	/**
+	 * @en Nothing is booked from a document of this kind ({0}), so it needs no parser.
+	 * @de Aus einem Dokument dieser Art ({0}) wird nichts gebucht. Es braucht deshalb keinen Parser.
+	 */
+	public static ResKey1 NO_PARSER_NOTHING_TO_BOOK__KIND;
+
+	/**
 	 * @en The language model has written no parser that passes the checks.
 	 * @de Das Sprachmodell hat keinen Parser geschrieben, der die Prüfungen besteht.
 	 */
@@ -440,6 +542,12 @@ public class I18NConstants extends I18NConstantsBase {
 	 * @de Beim Schreiben des Parsers ist ein Fehler aufgetreten. Den Grund nennt das Protokoll der Anwendung.
 	 */
 	public static ResKey NO_PARSER_ERROR;
+
+	/**
+	 * @en Writing the parser was cut off twice, e.g. by a restart of the application. It is not begun again by itself.
+	 * @de Das Schreiben des Parsers wurde zweimal unterbrochen, z. B. durch einen Neustart der Anwendung. Es beginnt nicht von selbst noch einmal.
+	 */
+	public static ResKey NO_PARSER_CUT_OFF;
 
 	/**
 	 * @en Automatically assigned: {0}, because of {1}
@@ -542,6 +650,12 @@ public class I18NConstants extends I18NConstantsBase {
 	 * @de Zahlungen in anderer Währung sind in EUR umgerechnet
 	 */
 	public static ResKey PASSED_CONVERSION;
+
+	/**
+	 * @en The amount in the other currency and its exchange rate give the amount in EUR
+	 * @de Der Betrag in der anderen Währung und sein Kurs ergeben den Betrag in EUR
+	 */
+	public static ResKey PASSED_RATE;
 
 	/**
 	 * @en The amounts read are in the document
@@ -1414,28 +1528,352 @@ public class I18NConstants extends I18NConstantsBase {
 	public static ResKey1 CHECK_MISSING__FIELD;
 
 	/**
-	 * @en the day
+	 * @en day
 	 * @de der Tag
 	 */
 	public static ResKey FIELD_DAY;
 
 	/**
-	 * @en the number of units
+	 * @en number of units
 	 * @de die Stückzahl
 	 */
 	public static ResKey FIELD_QUANTITY;
 
 	/**
-	 * @en the gross amount
+	 * @en gross amount
 	 * @de der Bruttobetrag
 	 */
 	public static ResKey FIELD_GROSS;
 
 	/**
-	 * @en the amount of a fee or a tax
+	 * @en amount of a fee or a tax
 	 * @de der Betrag einer Gebühr oder Steuer
 	 */
 	public static ResKey FIELD_CHARGE;
+
+	/**
+	 * @en taxes
+	 * @de die Steuern
+	 */
+	public static ResKey FIELD_TAXES;
+
+	/**
+	 * @en net amount
+	 * @de der Nettobetrag
+	 */
+	public static ResKey FIELD_NET;
+
+	/**
+	 * @en end of the period
+	 * @de das Ende des Zeitraums
+	 */
+	public static ResKey FIELD_PERIOD;
+
+	/**
+	 * @en opening balance
+	 * @de der Anfangssaldo
+	 */
+	public static ResKey FIELD_OPENING;
+
+	/**
+	 * @en closing balance
+	 * @de der Endsaldo
+	 */
+	public static ResKey FIELD_CLOSING;
+
+	/**
+	 * @en lines
+	 * @de die Umsätze
+	 */
+	public static ResKey FIELD_LINES;
+
+	/**
+	 * @en positions
+	 * @de die Positionen
+	 */
+	public static ResKey FIELD_POSITIONS;
+
+	/**
+	 * @en total value
+	 * @de der Gesamtwert
+	 */
+	public static ResKey FIELD_TOTAL;
+
+	/**
+	 * @en name of the bank
+	 * @de der Name der Bank
+	 */
+	public static ResKey FIELD_BANK;
+
+	/**
+	 * @en number of the securities account
+	 * @de die Nummer des Depots
+	 */
+	public static ResKey FIELD_PORTFOLIO;
+
+	/**
+	 * @en ISIN
+	 * @de die ISIN
+	 */
+	public static ResKey FIELD_ISIN;
+
+	/**
+	 * @en WKN
+	 * @de die WKN
+	 */
+	public static ResKey FIELD_WKN;
+
+	/**
+	 * @en name of the security
+	 * @de der Name des Wertpapiers
+	 */
+	public static ResKey FIELD_SECURITY;
+
+	/**
+	 * @en price
+	 * @de der Kurs
+	 */
+	public static ResKey FIELD_PRICE;
+
+	/**
+	 * @en currency of the price
+	 * @de die Währung des Kurses
+	 */
+	public static ResKey FIELD_PRICE_CURRENCY;
+
+	/**
+	 * @en gross amount in the other currency
+	 * @de der Bruttobetrag in der anderen Währung
+	 */
+	public static ResKey FIELD_ORIGINAL_AMOUNT;
+
+	/**
+	 * @en other currency
+	 * @de die andere Währung
+	 */
+	public static ResKey FIELD_ORIGINAL_CURRENCY;
+
+	/**
+	 * @en exchange rate
+	 * @de der Wechselkurs
+	 */
+	public static ResKey FIELD_EXCHANGE_RATE;
+
+	/**
+	 * @en fees and taxes
+	 * @de die Gebühren und Steuern
+	 */
+	public static ResKey FIELD_CHARGES;
+
+	/**
+	 * @en value date
+	 * @de die Valuta
+	 */
+	public static ResKey FIELD_PAYMENT_DAY;
+
+	/**
+	 * @en IBAN
+	 * @de die IBAN
+	 */
+	public static ResKey FIELD_IBAN;
+
+	/**
+	 * @en title
+	 * @de der Titel
+	 */
+	public static ResKey FIELD_LABEL;
+
+	/**
+	 * @en reference
+	 * @de die Referenz
+	 */
+	public static ResKey FIELD_REFERENCE;
+
+	/**
+	 * @en time of the trade
+	 * @de der Zeitpunkt des Geschäfts
+	 */
+	public static ResKey FIELD_EXECUTION_TIME;
+
+	/**
+	 * @en {0} (missing)
+	 * @de {0} (fehlt)
+	 */
+	public static ResKey1 FIELD_MISSING__FIELD;
+
+	/**
+	 * @en {0} (printed with a minus: the document may take something back)
+	 * @de {0} (mit Minus gedruckt: Das Dokument nimmt vielleicht etwas zurück)
+	 */
+	public static ResKey1 FIELD_WITH_MINUS__FIELD;
+
+	/**
+	 * @en {0} ({1})
+	 * @de {0} ({1})
+	 */
+	public static ResKey2 FIELD_FOUND__FIELD_TEXTS;
+
+	/**
+	 * @en whether the units came in or went out
+	 * @de ob die Stücke zu- oder abgingen
+	 */
+	public static ResKey FIELD_MOVEMENT;
+
+	/**
+	 * @en whether it is a split
+	 * @de ob es ein Split ist
+	 */
+	public static ResKey FIELD_SPLIT;
+
+	/**
+	 * @en number of units bought with the income
+	 * @de die Stückzahl der vom Ertrag gekauften Anteile
+	 */
+	public static ResKey FIELD_REINVESTED;
+
+	/**
+	 * @en price of the units bought with the income
+	 * @de der Preis der vom Ertrag gekauften Anteile
+	 */
+	public static ResKey FIELD_REINVESTED_PRICE;
+
+	/**
+	 * @en ISIN of the security that is only named
+	 * @de die ISIN des nur genannten Wertpapiers
+	 */
+	public static ResKey FIELD_ABOUT;
+
+	/**
+	 * @en settlements in the document
+	 * @de die Abrechnungen im Dokument
+	 */
+	public static ResKey FIELD_PARTS;
+
+	/**
+	 * @en name of the account
+	 * @de der Name des Kontos
+	 */
+	public static ResKey FIELD_ACCOUNT_NAME;
+
+	/**
+	 * @en beginning of the period
+	 * @de der Beginn des Zeitraums
+	 */
+	public static ResKey FIELD_FROM;
+
+	/**
+	 * @en day of the opening balance
+	 * @de der Tag des Anfangssaldos
+	 */
+	public static ResKey FIELD_OPENING_DAY;
+
+	/**
+	 * @en day of the export
+	 * @de der Tag des Exports
+	 */
+	public static ResKey FIELD_EXPORTED_AT;
+
+	/**
+	 * @en amount
+	 * @de der Betrag
+	 */
+	public static ResKey FIELD_AMOUNT;
+
+	/**
+	 * @en payee or payer
+	 * @de der Zahlungspartner
+	 */
+	public static ResKey FIELD_COUNTERPARTY;
+
+	/**
+	 * @en account of the payee or payer
+	 * @de das Konto des Zahlungspartners
+	 */
+	public static ResKey FIELD_COUNTERPARTY_ACCOUNT;
+
+	/**
+	 * @en BIC of the payee or payer
+	 * @de die BIC des Zahlungspartners
+	 */
+	public static ResKey FIELD_COUNTERPARTY_BIC;
+
+	/**
+	 * @en purpose
+	 * @de der Verwendungszweck
+	 */
+	public static ResKey FIELD_PURPOSE;
+
+	/**
+	 * @en booking text
+	 * @de der Buchungstext
+	 */
+	public static ResKey FIELD_BOOKING_TEXT;
+
+	/**
+	 * @en balance
+	 * @de der Saldo
+	 */
+	public static ResKey FIELD_BALANCE;
+
+	/**
+	 * @en end-to-end reference
+	 * @de die Ende-zu-Ende-Referenz
+	 */
+	public static ResKey FIELD_END_TO_END;
+
+	/**
+	 * @en mandate reference
+	 * @de die Mandatsreferenz
+	 */
+	public static ResKey FIELD_MANDATE;
+
+	/**
+	 * @en creditor ID
+	 * @de die Gläubiger-ID
+	 */
+	public static ResKey FIELD_CREDITOR;
+
+	/**
+	 * @en value
+	 * @de der Wert
+	 */
+	public static ResKey FIELD_VALUE;
+
+	/**
+	 * @en cost
+	 * @de der Einstandswert
+	 */
+	public static ResKey FIELD_COST;
+
+	/**
+	 * @en {0} of a line
+	 * @de {0} einer Zeile
+	 */
+	public static ResKey1 FIELD_OF_LINE__FIELD;
+
+	/**
+	 * @en {0} of a position
+	 * @de {0} einer Position
+	 */
+	public static ResKey1 FIELD_OF_POSITION__FIELD;
+
+	/**
+	 * @en Not read correctly: {0}.
+	 * @de Nicht richtig gelesen: {0}.
+	 */
+	public static ResKey1 CHECK_NOT_READ__FIELDS;
+
+	/**
+	 * @en Not read correctly: {1}.
+	 * @de Nicht richtig gelesen: {1}.
+	 */
+	public static ResKey2 CHECK_NOT_READ__FIELDS_DETAILS;
+
+	/**
+	 * @en Nothing was read that could be booked.
+	 * @de Es wurde nichts gelesen, was sich buchen ließe.
+	 */
+	public static ResKey CHECK_NOTHING;
 
 	/**
 	 * @en The document "{0}" of the bank says what this payment is for. Delete the document to change that.

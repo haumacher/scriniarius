@@ -9,9 +9,16 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Currency;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Blocks converting the texts of German bank documents to values.
@@ -538,6 +545,337 @@ public final class ValueParsers {
 		}
 		return result;
 	}
+
+	// Values anywhere in a text
+
+	/**
+	 * A number as it is printed within a text.
+	 *
+	 * @param value
+	 *        The number, negative for a minus or <code>S</code> / <code>Soll</code> before or behind it.
+	 * @param isPercent
+	 *        Whether it is followed by a percent sign.
+	 * @param mark
+	 *        What says whether it is a debit or a credit: a sign or a letter, <code>null</code> if there is none.
+	 * @param currency
+	 *        The code of its currency, <code>null</code> if none is printed beside it.
+	 * @param text
+	 *        The number as it is printed, with everything that belongs to it.
+	 */
+	public record Printed(BigDecimal value, boolean isPercent, String mark, String currency, String text) {
+
+		/** Whether something says that this is an amount of money. */
+		boolean isMoney() {
+			return !isPercent && (mark != null || currency != null || value.scale() == 2);
+		}
+	}
+
+	private static final String AMOUNT_DIGITS = "(\\d{1,3}(?:['\u2019]\\d{3})+(?:[.,]\\d+)?|\\d{1,3}(?:,\\d{3})+\\.\\d+|\\d{1,3}(?:\\.\\d{3})+(?:,(?:\\d+|-{1,2}|\u2013))?"
+		+ "|\\d{1,3}(?:[ \u00a0\u202f]\\d{3})+,\\d{2}(?!\\d)|\\d+(?:,(?:\\d+|-{1,2}|\u2013))?|\\d+\\.\\d+)";
+
+	/** What may follow a number without a blank. */
+	private static final String UNIT_AT_ONCE = "(?:[SH]|[A-Z]{3}|Euro?|Soll|Haben|St(?:k|\u00fcck)?)(?![\\p{L}\\d])";
+
+	private static final String AMOUNT_CURRENCY = "([A-Z]{3}(?![\\p{L}\\p{N}])|Euro?(?!\\p{L})|[\u20AC$\u00A3%])";
+
+	private static final Pattern AMOUNT_IN_TEXT = Pattern.compile("(?<![\\p{L}\\d.,/:'])(?:(S|H|Soll|Haben)\\s+)?(?:([A-Z]{3}|Euro?|[\u20AC$\u00A3])\\s*)?(?:([+\\-\u2212])\\s?)?"
+		+ AMOUNT_DIGITS + "(?!\\d|[.,/:']\\d|(?!" + UNIT_AT_ONCE + ")\\p{L})(?:\\s?([+\\-\u2212])(?!\\s*\\d))?(?:\\s*" + AMOUNT_CURRENCY
+		+ ")?(?:\\s?([+\\-\u2212])(?!\\s*\\d))?(?:(?<!%)\\s*(S|H|Soll|Haben)(?![\\p{L}\\d]))?");
+
+	/** What has digits and is no number: times, and words with letters and digits. Dates and IBANs have patterns of their own. */
+	private static final Pattern NO_AMOUNT = Pattern.compile("\\d{1,2}:\\d{2}(?::\\d{2})?|(?<![\\p{L}\\d.,])(?=[\\p{L}\\d]*\\d)(?=[\\p{L}\\d]*\\p{L})(?!EUR\\d|\\d+" + UNIT_AT_ONCE + ")[\\p{L}\\d]+");
+
+	private static final Set<String> CURRENCIES = Currency.getAvailableCurrencies().stream().map(Currency::getCurrencyCode).collect(Collectors.toUnmodifiableSet());
+
+	private static final Pattern CURRENCY_AT_END = Pattern.compile("(?<=[\\s(])([A-Z]{3})\\)?[\\s:]*$");
+
+	private static final List<String> MONTHS = List.of("jan", "feb", "m\u00e4r|mar|mrz", "apr", "mai|may", "jun", "jul", "aug", "sep", "okt|oct", "nov", "dez|dec");
+
+	private static final Pattern DAY_IN_TEXT = Pattern.compile("(?<![\\d.,])(?:(?<iso>\\d{4}-\\d{2}-\\d{2})(?!\\d)"
+		+ "|(?<day>\\d{1,2})(?:\\.\\s?(?<month>\\d{1,2})\\.(?:(?:\\s?(?=\\d{4}))?(?<year>\\d{4}|\\d{2})(?!\\d|\\.\\d|,\\d))?(?!\\d|,\\d)"
+		+ "|[/-](?<month2>\\d{1,2})[/-](?<year2>\\d{4})(?!\\d)"
+		+ "|\\.?\\s?(?<name>(?i:jan|feb|m\u00e4r|mar|mrz|apr|mai|may|jun|jul|aug|sep|okt|oct|nov|dez|dec)\\p{L}*)\\.?\\s(?<year3>\\d{4})(?!\\d)))");
+
+	private static final Pattern WKN_IN_TEXT = Pattern.compile("(?<![\\p{L}\\d])(?=[A-Z0-9]*\\d)[A-HJ-NP-Z0-9]{6}(?![\\p{L}\\d])");
+
+	private static final Pattern IBAN_START = Pattern.compile("(?<![A-Za-z0-9])[A-Z]{2}\\d{2}(?=[ \u00a0]?[A-Z0-9])");
+
+	/** The length of the IBANs of some countries. */
+	private static final Map<String, Integer> IBAN_LENGTHS = Map.ofEntries(Map.entry("DE", 22), Map.entry("AT", 20), Map.entry("CH", 21), Map.entry("LI", 21),
+		Map.entry("LU", 20), Map.entry("FR", 27), Map.entry("NL", 18), Map.entry("BE", 16), Map.entry("IT", 27), Map.entry("ES", 24), Map.entry("GB", 22),
+		Map.entry("IE", 22), Map.entry("DK", 18), Map.entry("PL", 28), Map.entry("CZ", 24), Map.entry("LT", 20), Map.entry("EE", 20));
+
+	/**
+	 * All numbers in a text, in the order they are printed. Days, times, identifiers and numbers that are part of a word are none.
+	 */
+	public static List<Printed> printed(String text) {
+		if (text == null) {
+			return List.of();
+		}
+		String rest = text;
+		for (Pattern other : List.of(DAY_IN_TEXT, IBAN_IN_TEXT, NO_AMOUNT)) {
+			// Something that is neither a digit nor a blank, so that nothing grows together.
+			rest = other.matcher(rest).replaceAll(found -> "#".repeat(found.group().length()));
+		}
+		List<Printed> result = new ArrayList<>();
+		Matcher matcher = AMOUNT_IN_TEXT.matcher(rest);
+		while (matcher.find()) {
+			String before = matcher.group(2) == null || isCurrency(matcher.group(2)) ? matcher.group(2) : null;
+			String behind = matcher.group(6) == null || isCurrency(matcher.group(6)) ? matcher.group(6) : null;
+			String mark = Stream.of(1, 3, 5, 7, 8).map(matcher::group).filter(Objects::nonNull).findFirst().orElse(null);
+			boolean isDebit = Stream.of(1, 3, 5, 7, 8).map(matcher::group).anyMatch(part -> part != null && List.of("-", "\u2212", "S", "Soll").contains(part));
+			boolean isPercent = "%".equals(behind);
+			BigDecimal value = printedNumber(matcher.group(4));
+			String currency = before != null ? before : isPercent ? null : behind;
+			result.add(new Printed(isDebit ? value.negate() : value, isPercent, mark, currency == null ? null : currencyCode(currency), matcher.group().strip()));
+		}
+		return result;
+	}
+
+	/** The code of the currency a text ends with, <code>null</code> if it ends with something else. */
+	static String currencyAtEnd(String text) {
+		Matcher matcher = CURRENCY_AT_END.matcher(text);
+		return matcher.find() && CURRENCIES.contains(matcher.group(1)) ? matcher.group(1) : null;
+	}
+
+	private static final Pattern SYMBOL = Pattern.compile("[\u20AC$\u00A3]|Euro?");
+
+	/** The code of the currency a text names and nothing else, <code>null</code> if it is none. */
+	static String currencyOf(String text) {
+		String name = text.strip();
+		return CURRENCIES.contains(name) || SYMBOL.matcher(name).matches() ? currencyCode(name) : null;
+	}
+
+	private static final Pattern IN_EUR = Pattern.compile("(?i)\u20AC|(?<!\\p{L})(?:EUR|Euro)(?!\\p{L})");
+
+	/** Whether the text names EUR. */
+	static boolean isInEur(String text) {
+		return IN_EUR.matcher(text).find();
+	}
+
+	private static final Set<String> DEBITS = Set.of("-", "\u2212", "s", "soll", "d", "dr", "debit", "belastung", "lastschrift", "ausgang");
+
+	private static final Set<String> CREDITS = Set.of("+", "h", "haben", "c", "cr", "credit", "gutschrift", "eingang");
+
+	/** Whether a text that names one of both and nothing else says that an amount is a debit, <code>null</code> if it says something else. */
+	static Boolean isDebit(String text) {
+		String name = text.strip().toLowerCase(Locale.ROOT);
+		return DEBITS.contains(name) ? Boolean.TRUE : CREDITS.contains(name) ? Boolean.FALSE : null;
+	}
+
+	private static final Set<String> MARKS = Set.of("+", "-", "\u2212", "s", "h", "soll", "haben", "d", "c", "dr", "cr", "debit", "credit");
+
+	/** Whether a text that is no word of a payment says that an amount is a debit or a credit. */
+	static boolean isMark(String text) {
+		return MARKS.contains(text.strip().toLowerCase(Locale.ROOT));
+	}
+
+	/** Whether the text is a dash, which may stand for nothing. */
+	static boolean isDash(String text) {
+		return text.strip().matches("[-\u2212\u2013]");
+	}
+
+	private static final Pattern OF_UNITS = Pattern.compile("(?i)(?:st(?:\u00fcck|k|\u00fccke)?|ant(?:eile?)?|nom(?:inal)?|shares?)\\.?|%");
+
+	/** Whether the text is a currency, says that units are counted, or has a number of its own. */
+	static boolean isCurrencyOrUnit(String text) {
+		return isDash(text) || currencyOf(text) != null || OF_UNITS.matcher(text.strip()).matches() || isNumber(text);
+	}
+
+	private static boolean isCurrency(String text) {
+		return text.length() != 3 || CURRENCIES.contains(text);
+	}
+
+	private static String currencyCode(String printed) {
+		return switch (printed) {
+			case "\u20AC", "Euro", "Eur" -> "EUR";
+			case "$" -> "USD";
+			case "\u00A3" -> "GBP";
+			default -> printed;
+		};
+	}
+
+	private static BigDecimal printedNumber(String text) {
+		String digits = text.replaceAll("[ \u00a0\u202f'\u2019]", "").replaceAll(",(?:-{1,2}|\u2013)$", "");
+		int comma = digits.lastIndexOf(',');
+		int dot = digits.lastIndexOf('.');
+		if (comma > dot) {
+			return new BigDecimal(digits.replace(".", "").replace(',', '.'));
+		}
+		if (comma >= 0) {
+			return new BigDecimal(digits.replace(",", ""));
+		}
+		// Dots before groups of three digits, unless there is nothing to group: 0.125.
+		boolean isGrouped = dot >= 0 && !digits.startsWith("0") && digits.matches("\\d{1,3}(?:\\.\\d{3})+");
+		return new BigDecimal(isGrouped ? digits.replace(".", "") : digits);
+	}
+
+	/**
+	 * The one number in a text, whatever is printed around it. Of several, it is the one that is an amount of money: with a currency, a
+	 * sign or two decimals.
+	 *
+	 * @throws ParseBlockException
+	 *         If the text has no number, or several ones that differ.
+	 */
+	public static Printed amountIn(String text) {
+		List<Printed> all = printed(required(text, "Number"));
+		List<Printed> numbers = all.stream().filter(number -> !number.isPercent()).toList();
+		if (numbers.isEmpty()) {
+			numbers = all;
+		}
+		if (values(numbers) > 1 && numbers.stream().anyMatch(Printed::isMoney)) {
+			numbers = numbers.stream().filter(Printed::isMoney).toList();
+		}
+		if (numbers.isEmpty()) {
+			throw new ParseBlockException("No number in the text", text);
+		}
+		if (values(numbers) > 1) {
+			throw new ParseBlockException("Several numbers in the text", text);
+		}
+		return numbers.get(0);
+	}
+
+	private static long values(List<Printed> numbers) {
+		return numbers.stream().map(number -> number.value().stripTrailingZeros()).distinct().count();
+	}
+
+	/**
+	 * All days in a text, in the order they are printed: <code>21.02.2031</code>, <code>21.02.31</code>, <code>21.02.</code>,
+	 * <code>21. Februar 2031</code>, <code>2031-02-21</code>, <code>21/02/2031</code>.
+	 *
+	 * @param near
+	 *        The year of a day without one is chosen so that it is as near as possible to this day. Without it, to the next day in the text
+	 *        that has a year, and if there is none, the day is left out.
+	 */
+	public static List<LocalDate> daysIn(String text, LocalDate near) {
+		List<LocalDate> result = new ArrayList<>();
+		if (text == null) {
+			return result;
+		}
+		LocalDate reference = near;
+		if (reference == null) {
+			Matcher matcher = DAY_IN_TEXT.matcher(text);
+			while (reference == null && matcher.find()) {
+				reference = day(matcher, null);
+			}
+		}
+		Matcher matcher = DAY_IN_TEXT.matcher(text);
+		while (matcher.find()) {
+			LocalDate day = day(matcher, reference);
+			if (day != null) {
+				result.add(day);
+			}
+		}
+		return result;
+	}
+
+	/** The text with something else in the place of each day. */
+	static String withoutDays(String text, String mark) {
+		return DAY_IN_TEXT.matcher(text).replaceAll(Matcher.quoteReplacement(mark));
+	}
+
+	/** Whether the text begins with a day, or is one if it is a whole cell. */
+	static boolean beginsWithDay(String text) {
+		return DAY_IN_TEXT.matcher(text.strip()).lookingAt();
+	}
+
+	/** Whether a day is printed without its year. */
+	static boolean isWithoutYear(String text) {
+		Matcher matcher = DAY_IN_TEXT.matcher(text);
+		return matcher.find() && matcher.group("month") != null && matcher.group("year") == null;
+	}
+
+	private static LocalDate day(Matcher matcher, LocalDate reference) {
+		if (matcher.group("iso") != null) {
+			String[] parts = matcher.group("iso").split("-");
+			return dayOf(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
+		}
+		int day = Integer.parseInt(matcher.group("day"));
+		if (matcher.group("month") != null) {
+			String year = matcher.group("year");
+			// The same rules for a year with two digits or none as for the other dates.
+			Matcher printed = ANY_DATE.matcher(day + "." + matcher.group("month") + "." + (year == null ? "" : year));
+			return printed.matches() ? resolve(printed, reference) : null;
+		}
+		if (matcher.group("month2") != null) {
+			return dayOf(Integer.parseInt(matcher.group("year2")), Integer.parseInt(matcher.group("month2")), day);
+		}
+		String name = matcher.group("name").toLowerCase(Locale.ROOT);
+		for (int n = 0; n < MONTHS.size(); n++) {
+			if (Stream.of(MONTHS.get(n).split("\\|")).anyMatch(name::startsWith)) {
+				return dayOf(Integer.parseInt(matcher.group("year3")), n + 1, day);
+			}
+		}
+		return null;
+	}
+
+	/** The first IBAN in a text, without the spaces of its groups; one with correct check digits before others. <code>null</code> if there is none. */
+	public static String findIban(String text) {
+		if (text == null) {
+			return null;
+		}
+		String result = null;
+		Matcher matcher = IBAN_START.matcher(text);
+		while (matcher.find()) {
+			Integer length = IBAN_LENGTHS.get(text.substring(matcher.start(), matcher.start() + 2));
+			String rest = text.substring(matcher.start());
+			String found = length == null ? ibans(rest).stream().findFirst().orElse(null) : begin(rest, length.intValue());
+			if (found != null && IBAN.matcher(found).matches()) {
+				if (ibanValid(found)) {
+					return found;
+				}
+				result = result == null ? found : result;
+			}
+		}
+		return result;
+	}
+
+	/** So many letters and digits at the beginning of the text, <code>null</code> if there are fewer. */
+	private static String begin(String text, int length) {
+		StringBuilder result = new StringBuilder();
+		for (char c : text.toCharArray()) {
+			if (result.length() == length) {
+				return Character.isLetterOrDigit(c) ? null : result.toString();
+			}
+			if (Character.isLetterOrDigit(c)) {
+				result.append(c);
+			} else if (!Character.isWhitespace(c) && c != '\u00a0') {
+				return null;
+			}
+		}
+		return result.length() == length ? result.toString() : null;
+	}
+
+	/** The first WKN in a text, <code>null</code> if there is none. One in brackets or behind the letters WKN comes before others. */
+	public static String findWkn(String text) {
+		if (text == null) {
+			return null;
+		}
+		Matcher named = Pattern.compile("(?:WKN[\\s:.)]*|\\()(" + WKN_IN_TEXT.pattern() + ")").matcher(text);
+		if (named.find()) {
+			return named.group(1);
+		}
+		Matcher matcher = WKN_IN_TEXT.matcher(text);
+		return matcher.find() ? matcher.group() : null;
+	}
+
+	/** Whether the text has a number that is no day. */
+	static boolean isNumber(String text) {
+		return !printed(text).isEmpty();
+	}
+
+	/** Whether the text consists of numbers and days only, with a unit or a currency. */
+	static boolean isNumeric(String text) {
+		if (text.chars().noneMatch(Character::isDigit)) {
+			return false;
+		}
+		String rest = DAY_IN_TEXT.matcher(text).replaceAll(" ");
+		Matcher matcher = AMOUNT_IN_TEXT.matcher(rest);
+		rest = matcher.replaceAll(" ").strip();
+		return rest.isEmpty() || rest.length() <= 7 && UNIT_ONLY.matcher(rest).matches();
+	}
+
+	private static final Pattern UNIT_ONLY = Pattern.compile("(?i)(?:st(?:\u00fcck|k|\u00fccke)?|ant(?:eile?)?|nom(?:inal)?|shares?|[a-z]{3}|[%\u20ac*-])\\.?");
 
 	private static String required(String text, String what) {
 		if (text == null) {
